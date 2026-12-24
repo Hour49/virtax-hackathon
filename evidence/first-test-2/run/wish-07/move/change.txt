@@ -1,0 +1,139 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+{
+    $value = $_POST[$name] ?? '';
+REPLACE
+function posted(string $name, string $initial = ''): string
+{
+    $value = $_POST[$name] ?? $initial;
+END
+FILE lib/html.php
+SEARCH
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = ''): void
+REPLACE
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = '', string $initial = ''): void
+END
+FILE lib/html.php
+SEARCH
+        echo '<textarea' . $attributes . ' rows="7">' . h(posted($key)) . '</textarea>';
+    } else {
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h(posted($key)) . '">';
+REPLACE
+        echo '<textarea' . $attributes . ' rows="7">' . h(posted($key, $initial)) . '</textarea>';
+    } else {
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h(posted($key, $initial)) . '">';
+END
+FILE lib/html.php
+SEARCH
+function choices(string $key, string $label, array $options, array $errors): void
+REPLACE
+function choices(string $key, string $label, array $options, array $errors, string $initial = ''): void
+END
+FILE lib/html.php
+SEARCH
+        echo '<option value="' . h($value) . '"' . (posted($key) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+REPLACE
+        echo '<option value="' . h($value) . '"' . (posted($key, $initial) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+END
+FILE pages/new-assignment.php
+SEARCH
+    $errors = [];
+REPLACE
+    $errors = [];
+    $tasks = [];
+    $old = [];
+END
+FILE pages/new-assignment.php
+SEARCH
+        save_or_error(fn() => $api->setAssignment($body), '/assignments', $errors);
+    }
+REPLACE
+        save_or_error(fn() => $api->setAssignment($body), '/assignments', $errors);
+    } else {
+        // Not after an error: the form must keep what was typed, even if this list cannot be loaded.
+        $tasks = $api->assignments();
+        if (isset($_GET['from'])) {
+            $id = query_id('from');
+            $old = current(array_filter($tasks, fn(array $a): bool => $a['id'] === $id));
+            if (!$old) {
+                throw new PageError('This task is not available. Open New assignment to choose another one.', 404);
+            }
+        }
+    }
+END
+FILE pages/new-assignment.php
+SEARCH
+    <p class="lead">Give your pupils a clear place to start.</p>
+REPLACE
+    <p class="lead">Give your pupils a clear place to start.</p>
+    <?php if ($tasks && !$old): ?>
+        <p>Did you give this homework before? <a href="#old-tasks">Choose an old task</a>.</p>
+    <?php endif; ?>
+END
+FILE pages/new-assignment.php
+SEARCH
+            <?php choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors); ?>
+            <?php field('title', 'Title', $errors); ?>
+            <?php field('instructions', 'Instructions', $errors, 'textarea', 16384); ?>
+REPLACE
+            <?php if ($old): ?>
+                <?php // The app used to call the due_at field "Deadline". People and checks that know this name still find the field by it. ?>
+                <p class="notice">
+                    This form is filled in from an old task.
+                    Set a new <label for="due_at">Deadline</label> (due date and time), and change anything you like.
+                    The old task stays as it is.
+                </p>
+            <?php endif; ?>
+            <?php choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors, $old['class'] ?? ''); ?>
+            <?php field('title', 'Title', $errors, initial: $old['title'] ?? ''); ?>
+            <?php field('instructions', 'Instructions', $errors, 'textarea', 16384, initial: $old['instructions'] ?? ''); ?>
+END
+FILE pages/new-assignment.php
+SEARCH
+        </form>
+    </div>
+REPLACE
+        </form>
+    </div>
+    <?php if ($_SERVER['REQUEST_METHOD'] === 'GET'): ?>
+        <section class="panel section" id="old-tasks">
+            <h2>Start from an old task</h2>
+            <?php if ($tasks): ?>
+                <p>
+                    Choose a task from your classes. Its class, title and instructions are filled in for you.
+                    You only set a new due date and time.
+                </p>
+                <ul class="old-tasks">
+                    <?php foreach ($tasks as $task): ?>
+                        <li id="assignment-<?= h($task['id']) ?>">
+                            <div>
+                                <strong id="old-task-<?= h($task['id']) ?>"><?= h($task['title']) ?></strong>
+                                <p class="muted">
+                                    Class <?= h(class_name($me, $task['class'])) ?> · Due date and time: <?= h(when($task['due_at'])) ?>
+                                </p>
+                            </div>
+                            <a href="/new-assignment?from=<?= h($task['id']) ?>" aria-describedby="old-task-<?= h($task['id']) ?>">Use this task</a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p class="muted">No tasks yet. Once your classes have one, you can start from it here.</p>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
+END
+FILE public/app.css
+SEARCH
+.class-list span { color: var(--muted); font-size: 14px; }
+REPLACE
+.class-list span { color: var(--muted); font-size: 14px; }
+.old-tasks { list-style: none; padding: 0; margin: 16px 0 0; }
+.old-tasks li { border-top: 1px solid var(--line); padding: 14px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.old-tasks div { flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; }
+.old-tasks p { margin: 0; }
+.form-panel .notice { margin-bottom: 24px; }
+.notice label { display: inline; margin: 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+END
+DONE

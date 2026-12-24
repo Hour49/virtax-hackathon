@@ -1,0 +1,431 @@
+{
+ "version": 1,
+ "names": {
+  "links": [],
+  "headings": [
+   "Two deadlines on the same day"
+  ],
+  "labels": [
+   "Set assignment anyway"
+  ],
+  "records": []
+ },
+ "scenes": [
+  {
+   "as": "teacher-2",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Listen for an owl"
+       },
+       {
+        "label": "Instructions",
+        "value": "Stand outside at dusk. Write down what you hear."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-29T09:00"
+       }
+      ]
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Two deadlines on the same day"
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Listen for an owl"
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-2",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Describe a \"quiet\" winter's day"
+       },
+       {
+        "label": "Instructions",
+        "value": "\"Snow\" or \"light\": choose one word. Write four sentences about it."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-29T18:30"
+       }
+      ]
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Two deadlines on the same day"
+     }
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment anyway"
+      },
+      "fields": []
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Describe a \"quiet\" winter's day"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "29 Dec 2026, 18:30 UTC"
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-5",
+   "steps": [
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Describe a \"quiet\" winter's day"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Listen for an owl"
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-1",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Map the way to school"
+       },
+       {
+        "label": "Instructions",
+        "value": "Draw the streets. Mark two trees."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-29T10:00"
+       }
+      ]
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Two deadlines on the same day"
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Map the way to school"
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-1",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Fold a paper snowflake"
+       },
+       {
+        "label": "Instructions",
+        "value": "Fold the paper three times. Cut out a pattern."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-24T16:00"
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Fold a paper snowflake"
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-1",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7a"
+       },
+       {
+        "label": "Title",
+        "value": "Write a winter riddle"
+       },
+       {
+        "label": "Instructions",
+        "value": "Write three clues. Hide the answer."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-25T00:30"
+       }
+      ]
+     }
+    },
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7a"
+       },
+       {
+        "label": "Title",
+        "value": "Look back at one year"
+       },
+       {
+        "label": "Instructions",
+        "value": "Compare your first drawing with your last one."
+       },
+       {
+        "label": "Deadline",
+        "value": "2027-12-24T16:00"
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Write a winter riddle"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Look back at one year"
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-1",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7a"
+       },
+       {
+        "label": "Title",
+        "value": "Name one bright star"
+       },
+       {
+        "label": "Instructions",
+        "value": "Look up after dark. Write down its name."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-24T23:30"
+       }
+      ]
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Two deadlines on the same day"
+     }
+    },
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7a"
+       },
+       {
+        "label": "Title",
+        "value": "Paint a snowy roof"
+       },
+       {
+        "label": "Instructions",
+        "value": "Use two colours. Let the paint dry."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-25T20:00"
+       }
+      ]
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Two deadlines on the same day"
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Name one bright star"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Paint a snowy roof"
+     }
+    }
+   ]
+  }
+ ]
+}

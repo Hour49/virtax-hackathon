@@ -109,6 +109,8 @@ fn rebuild_asks_once() {
         rebuilt,
         Rebuilt {
             change: parse(NEW_CHANGE).unwrap(),
+            // Whole, and without the page that the change leaves alone.
+            files: vec![file("pages/tasks.php", "one\nfour\n")],
             made_by
         }
     );
@@ -232,6 +234,26 @@ fn a_rebuild_says_why_it_failed() {
         part(&asked[1], "WHAT HAPPENED"),
         as_part("It does not fit.")
     );
+}
+
+/// A release that names an image can have such a file, and nobody sees it before. The owner reads this.
+#[test]
+fn a_rebuild_names_a_file_that_is_no_text() {
+    let mut fakes = world(vec![says(1, NEW_CHANGE)]);
+    let new = vec![
+        file("pages/home.php", "home\r\n"),
+        file("pages/tasks.php", "one\nthree\n"),
+    ];
+    fakes.add_release("release-3", Arc::new(PlainApp), new);
+    let order = RebuildOrder {
+        release: release("release-3"),
+        ..order(1)
+    };
+    let why = "pages/home.php is not UTF-8 text with LF line ends.".to_owned();
+    let answer = rebuild(&fakes, &order);
+    assert_eq!(answer, Err(RebuildError::NotUsable { why }));
+    // The AI would not get the whole app, so nobody pays for a question.
+    assert_eq!(fakes.model.asked(), []);
 }
 
 #[test]

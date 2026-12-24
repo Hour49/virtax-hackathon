@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "names": {
+    "links": ["Parents' evening", "Open pupil page"],
+    "headings": ["On time", "Late", "Never came"],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Ana Mără"}}},
+        {"expect_text": {"target": {"page": true}, "contains": "Ana Mără"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Observe the winter sky"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Measure a shadow"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Build a careful field notebook"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "A short reflection"}},
+        {"expect_text": {"target": {"heading": "Never came"}, "contains": "Read a weather chart"}},
+        {"expect_text": {"target": {"heading": "Never came"}, "contains": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Observe the winter sky"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Measure a shadow"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Build a careful field notebook"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "A short reflection"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Count the garden birds"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Dorian O'Vale"}}},
+        {"expect_text": {"target": {"page": true}, "contains": "Dorian O'Vale"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Measure a shadow"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Observe the winter sky"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Read a weather chart"}},
+        {"expect_text": {"target": {"heading": "Never came"}, "contains": "Observe the winter sky"}},
+        {"expect_text": {"target": {"heading": "Never came"}, "contains": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Measure a shadow"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Compare two leaves"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Élia Vânt"}}},
+        {"expect_text": {"target": {"page": true}, "contains": "Élia Vânt"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Observe the winter sky"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Measure a shadow"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Compare two leaves"}},
+        {"expect_text": {"target": {"heading": "Never came"}, "contains": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Read a weather chart"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Nico Fenn"}}},
+        {"expect_text": {"target": {"page": true}, "contains": "Nico Fenn"}},
+        {"expect_text": {"target": {"heading": "Late"}, "contains": "Observe the winter sky"}},
+        {"expect_absent": {"target": {"heading": "Late"}, "text": "Measure a shadow"}},
+        {"expect_absent": {"target": {"heading": "Late"}, "text": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "Late"}, "text": "Compare two leaves"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Measure a shadow"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Read a weather chart"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Observe the winter sky"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Lina Mără"}}},
+        {"expect_text": {"target": {"page": true}, "contains": "Lina Mără"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Count the garden birds"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Observe the winter sky"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Measure a shadow"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Read a weather chart"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Compare two leaves"}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Sorin Pell"}}},
+        {"expect_text": {"target": {"page": true}, "contains": "Sorin Pell"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Count the garden birds"}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=3"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "Friday was the warmest day."}]}},
+        {"open": "/assignment?id=6"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "I learned how to use a ruler. How old is our oldest tree?"}]}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "Parents' evening"}},
+        {"follow": {"link": "Open pupil page", "within": {"item": "Ana Mără"}}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Observe the winter sky"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "Measure a shadow"}},
+        {"expect_text": {"target": {"heading": "On time"}, "contains": "A short reflection"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "On time"}, "text": "Compare two leaves"}},
+        {"expect_text": {"target": {"heading": "Late"}, "contains": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "Late"}, "text": "Observe the winter sky"}},
+        {"expect_absent": {"target": {"heading": "Late"}, "text": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "Late"}, "text": "A short reflection"}},
+        {"expect_text": {"target": {"heading": "Never came"}, "contains": "Compare two leaves"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "A short reflection"}},
+        {"expect_absent": {"target": {"heading": "Never came"}, "text": "Build a careful field notebook"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+system prompt: "For time estimates only: you"
+reminder: "As you answer the user's"
+address: there is an e-mail address in that reminder, not repeated here
+system message, after the task: "Environment You have been invoked"
+folder: a working directory in that message, not repeated here
+computer notes: git status, platform, shell and OS version in that message, not repeated here
+instruction: "Downloaded files and extracted archives"
+instruction: "In `curl`, send untrusted values"
+instruction: "You have no tools that"
+name (of the model): "You are powered by the"
+knowledge cutoff: "Assistant knowledge cutoff is October"
+date: "Today's date is 2026-12-24"
+
+files: not given
+memory: not given
+instructions from a CLAUDE.md: not given
+tools: not given
+skills: not given
+servers: not given

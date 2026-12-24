@@ -1,0 +1,499 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 2,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart Not handed in · overdue Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves Not handed in · overdue Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 3,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart Not handed in · overdue Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves Not handed in · overdue Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 4,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart Not handed in · overdue Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves Not handed in · overdue Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 5,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart Not handed in · overdue Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves Not handed in · overdue Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 6,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart Not handed in · overdue Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves Not handed in · overdue Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 7,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 9,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 10,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 11,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 12,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 12,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignment?id=5",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 13,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 13,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignment?id=5",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 14,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 15,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 15,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignment?id=4",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages ← Back to assignments CLASS 7a Compare two leaves Deadline: 21 Dec 2026, 16:00 UTC Instructions Draw two leaves. Explain one difference. Hand in work Write your answer below. Once handed in, it cannot be changed. The deadline has passed. You can still hand in your work. Work Hand in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 16,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 17,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 18,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 2,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 4,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 4,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 5,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 5,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 6,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 7,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 7,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignment?id=8",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages ← Back to assignments CLASS 7b Plan next week's walk Deadline: 29 Dec 2026, 16:00 UTC Instructions Choose a route. List two things to look for. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 8,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignment?id=8",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages ← Back to assignments CLASS 7b Plan next week's walk Deadline: 29 Dec 2026, 16:00 UTC Instructions Choose a route. List two things to look for. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 3,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 4,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 5,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 6,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 4,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 4,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Sorin PellPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 23 Dec 2026, 18:00 UTC Name the evening star Not handed in Class 7bDeadline: 26 Dec 2026, 09:00 UTC Listen for an owl Not handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Class 7bDeadline: 30 Jan 2027, 16:00 UTC Grow a bean in a jar Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 4,
+  "step": 5,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 5,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Sorin PellPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 23 Dec 2026, 18:00 UTC Name the evening star Not handed in Class 7bDeadline: 26 Dec 2026, 09:00 UTC Listen for an owl Not handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Class 7bDeadline: 30 Jan 2027, 16:00 UTC Grow a bean in a jar Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 4,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 7,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 9,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 9,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Sorin PellPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 23 Dec 2026, 18:00 UTC Name the evening star Not handed in Class 7bDeadline: 26 Dec 2026, 09:00 UTC Listen for an owl Not handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Class 7bDeadline: 30 Jan 2027, 16:00 UTC Grow a bean in a jar Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 3,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 6,
+   "step": 3,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Sorin PellPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 23 Dec 2026, 18:00 UTC Name the evening star Not handed in Class 7bDeadline: 24 Dec 2026, 08:00 UTC Sketch a snowflake Not handed in Class 7bDeadline: 26 Dec 2026, 09:00 UTC Listen for an owl Not handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Class 7bDeadline: 30 Jan 2027, 16:00 UTC Grow a bean in a jar Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ }
+]

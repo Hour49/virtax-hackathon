@@ -31,6 +31,7 @@ use crate::switch::{Ended, Switcher};
 use record::{Going, Halt, not_now};
 pub use results::Stands;
 use rounds::Round;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Fleet;
@@ -61,6 +62,9 @@ pub struct Parts {
     pub switcher: Arc<Switcher>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
+    /// The addresses of all pages of the app, without a query. The owner writes them down. A version chooses
+    /// its own addresses, so the reason for the next try names no other one.
+    pub known_pages: BTreeSet<String>,
 }
 
 /// How an update stands after one piece of work.
