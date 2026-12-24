@@ -6,6 +6,8 @@
 // Headings alone prove nothing, so the page of the wish also has to show rows. With TEACHER=teacher-1 that is a task which
 // she sets a moment before (class app). She sets another one, which the child hands in: with HANDED_IN=never it may not be on the
 // page, otherwise it is only written down if it is. Without a teacher, ROWS says it: {"there": [...], "never": [...]}.
+// With UPDATE=yes the owner updates the app at "@ update", after both wishes. Then everybody opens it again, and what each of them
+// saw comes as JSON with "@ saw": whoever started this knows what is right (then-update.sh).
 // With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. All checks stay the same.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -23,8 +25,9 @@ const STAYS = "pupil-3";
 /** Makes the same wish and says no. */
 const NO = "parent-2";
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, ROWS, HANDED_IN = "either", FILM } = process.env;
+const { TEACHER, ROWS, HANDED_IN = "either", FILM, UPDATE } = process.env;
 assert.ok(TEACHER || ROWS, "TEACHER or ROWS has to say what the page of the wish shows");
+assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
 const OLD_TASK = "Observe the winter sky";
@@ -210,6 +213,29 @@ class Person {
     return true;
   }
 
+  /**
+   * Opens the app after an update, in the browser that they had before. Whatever goes wrong is part of the answer, as `error`.
+   * `tried` is what the trial showed. `open` and `handed_in`: are these two tasks on the page of the wish?
+   */
+  async tells(marks, open, done) {
+    const saw = { who: this.name, tried: this.tried ?? [] };
+    const tab = await this.tab();
+    try {
+      await goes(tab, app);
+      const text = async (what) => (await tab.locator(what).allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
+      saw.label = await text(".whose");
+      saw.bar = await text(".notice");
+      saw.seen = await this.sees(tab, marks);
+      const has = (row) => this.read.includes(row);
+      [saw.open, saw.handed_in] = [has(open), has(done)];
+    } catch (error) {
+      saw.error = error.message.split("\n")[0];
+    }
+    await this.picture(tab, "after-the-update").catch((error) => console.log(`            no picture: ${error.message.split("\n")[0]}`));
+    await tab.close();
+    return saw;
+  }
+
   /** Our label above the app, and which of these words are on its first page or behind a link with that name. */
   async sees(tab, marks) {
     const seen = new Set();
@@ -364,7 +390,8 @@ class Teacher extends Person {
       await frame.getByLabel("Class", { exact: true }).selectOption("class-7a");
       await frame.getByLabel("Title", { exact: true }).fill(task);
       await frame.getByLabel("Instructions", { exact: true }).fill("Write down what you see.");
-      await frame.getByLabel("Deadline", { exact: true }).fill(await tonight());
+      // Release 2 calls it "Due date and time".
+      await frame.getByLabel(/^(Deadline|Due date and time)$/).fill(await tonight());
       await frame.getByRole("button", { name: "Set assignment" }).click();
       await frame.getByText(task, { exact: true }).waitFor();
     }
@@ -497,6 +524,16 @@ async function goldenPath() {
   await hasItsOwn(marks, "after somebody else's no");
   await stays.hasTheNormalApp([...marks, ...second], "in the end");
   await moment(`no ${no.name}`);
+  if (UPDATE) await throughAnUpdate([...new Set([...marks, ...second])]);
+}
+
+async function throughAnUpdate(marks) {
+  await hasItsOwn(marks, "before the update", "before-the-update");
+  await moment("update");
+  const { there, never } = await teacher.writesFor(CHILD[YES]);
+  const saw = [];
+  for (const one of [yes, no, stays, teacher]) saw.push(await one.tells(marks, there[0], never.at(-1)));
+  await moment(`saw ${JSON.stringify(saw)}`);
 }
 
 try {

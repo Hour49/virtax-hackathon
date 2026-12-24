@@ -172,6 +172,8 @@ the_page_says_the_truth() { # CASE
 after_the_update() { # JSON
     local case
     echo "$1" >"$work/saw.json"
+    # A switch that went back has made another one.
+    database=$(live_database | head -n 1) || true
     look
     case=$(the_case "$(version_now "$WISHER")")
     echo "== what became of the wish: $case"

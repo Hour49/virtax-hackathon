@@ -15,16 +15,29 @@
 # to show the other one, and with HANDED_IN=never not the one that is handed in. For a wish that shows no tasks of today,
 # ROWS says what has to stand there instead (people.js).
 #
+# UPDATE=yes adds the second half, in the same installation: after both wishes the owner begins release 2 on their page, people
+# save meanwhile, and then everybody opens the app again. What has to hold then is in then-update.sh. It takes the wish "Show me
+# one page with what my child still has to hand in.", and its results are called wish-update-DATE-TIME.
+#
 # KEEP is a folder for what the people saw and what the programs and the AI said. A run that fails keeps it without KEEP
 # too, and says where. BESIDE says what else runs on this computer meanwhile.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
+UPDATE=${UPDATE:-}
+case $UPDATE in '' | yes) ;; *) echo "UPDATE is yes or not set" >&2; exit 2 ;; esac
+NAME=golden-1
+if [ -n "$UPDATE" ]; then
+    NAME=wish-update
+    WORDS=${WORDS:-Show me one page with what my child still has to hand in.}
+    HANDED_IN=never
+fi
 WORDS=${WORDS:-Show me one page with everything for this week.} # wish 3 of evidence/ten-wishes, which was built before
 FILM=${FILM:-} # "yes" films the tab in which the first wish is made. The pictures go to KEEP/shots/film
 HANDED_IN=${HANDED_IN:-either} # "never" if the wish says that work which is handed in may not be on its page
-CAP=5000000 # micro-dollars
+CAP=5000000 # micro-dollars. The ledger of the AI lets no question begin that could pass it
+OWNER=teacher-2 # of the update. Has no browser here
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
@@ -34,14 +47,15 @@ RESULTS=evidence/golden-1/results
 [ -z "${KEEP:-}" ] || [ -d "$KEEP" ] || die "KEEP is not a folder: $KEEP"
 . "$ROOT/apps/control/tests/in-the-vm.sh"
 . "$ROOT/apps/control/tests/saves-helpers.sh"
-keep_output golden-1
+keep_output "$NAME"
 . "$ROOT/apps/control/tests/live-helpers.sh"
 . "$HERE/helpers.sh"
 . "$HERE/behind.sh"
+. "$HERE/then-update.sh"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 # The wishes get the name of the output, or nobody finds the two together.
-stamp=${KEPT_OUTPUT##*/golden-1-}
+stamp=${KEPT_OUTPUT##*/"$NAME"-}
 stamp=${stamp%.txt}
 
 work=$(mktemp -d)
@@ -103,12 +117,14 @@ nobody_uses_the_vm
 load "at the start"
 
 part "build, the images, the doorman, and the first start of control"
-build -p control --bins --example golden-1-live
+build -p control --bins --example golden-1-live ${UPDATE:+--example golden-2-live}
 bin=$(target_folder)/debug
 program=$bin/examples/golden-1-live
+updater=$bin/examples/golden-2-live
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null
 database_image=$(push postgres:start)
 app_image=$(class_app class-app:start)
+[ -z "$UPDATE" ] || next_image=$(class_app class-app:release-2 class-app-v2)
 mkdir -p "$work/releases" "$work/shots"
 CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
@@ -124,7 +140,7 @@ account=$(jq -er .oauthAccount.emailAddress "$of_account")
 export CONTROL_CLAUDE_ADDRESS=$account
 mkdir -m 700 "$work/ai" "$work/ai/scratch"
 echo '{"spent_before_micro_dollars":0}' >"$work/ai/spent.jsonl"
-jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" --argjson cap "$CAP" '. + {ai: "claude",
+jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" --argjson cap "$CAP" --arg owner "${UPDATE:+$OWNER}" 'if $owner == "" then . else .owners = [$owner] end | . + {ai: "claude",
     ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1, ai_input_price: 4000000,
     ai_output_price: 20000000, ai_cap: $cap, ai_folder: $ai, claude_program: $program,
     claude_scratch: ($ai + "/scratch"), claude_config: $config}' "$work/live.json" >"$work/with-ai.json"
@@ -142,7 +158,9 @@ database=$(live_database)
 part "three people, and the wish \"$WORDS\""
 echo "            a task that the child has handed in may be on its page: $HANDED_IN"
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
-TEACHER=teacher-1 HANDED_IN=$HANDED_IN FILM=${FILM:+$work/shots/film} start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
+most_seconds=4500
+[ -z "$UPDATE" ] || most_seconds=$((most_seconds + LONGEST * 60))
+TEACHER=teacher-1 HANDED_IN=$HANDED_IN UPDATE=$UPDATE FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
 part "the AI, and what is kept"
@@ -157,7 +175,7 @@ for prompt in wish-check wish-code; do
 done
 look
 # The people and the school are invented. The wishes, their tests and their code are the AI's answers.
-jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/golden-1-$stamp-wishes.json"
+jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \

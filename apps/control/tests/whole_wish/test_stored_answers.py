@@ -11,6 +11,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PROMPTS = HERE.parents[3] / "crates/wishes/src/build/prompts"
 WISH = "Show me one page with everything for this week."
+SECOND = "Show me one page with what my child still has to hand in."
+GUESTS = HERE.parents[3] / "guests"
 
 
 def question(wish=WISH, who="parent", **more):
@@ -19,11 +21,11 @@ def question(wish=WISH, who="parent", **more):
 
 
 class StoredAnswers(unittest.TestCase):
-    def asks(self, prompt, text, model="claude-opus-5-6", more=b"", wrong=False):
+    def asks(self, prompt, text, model="claude-opus-5-6", more=b"", wrong=False, collides=False):
         """Its exit code, what it printed, and what it wrote down."""
         with tempfile.TemporaryDirectory() as folder:
-            if wrong:
-                Path(folder, "wrong").touch()
+            for name in ("wrong",) * wrong + ("collides",) * collides:
+                Path(folder, name).touch()
             instructions = Path(folder, "instructions")
             instructions.write_bytes((PROMPTS / prompt).read_bytes() + more)
             command = [sys.executable, HERE / "stored_answers.py", "-p", "--model", model, "--system-prompt-file", instructions]
@@ -63,6 +65,24 @@ class StoredAnswers(unittest.TestCase):
     def test_a_second_try_gets_none_and_the_reason_is_kept(self):
         for name in ("WHY IT CANNOT BE USED", "WHAT HAPPENED"):
             self.refuses("the link was not there", "wish-code-3.md", question(**{name: "the link was not there"}))
+
+    def test_the_second_sentence_gets_the_answers_of_its_own_run(self):
+        for prompt, begins in (("wish-check-2", '{"says":'), ("wish-code-3", "CHANGE 1\nNEW pages/still-to-hand-in.php\n")):
+            code, printed, said = self.asks(f"{prompt}.md", question(wish=SECOND))
+            self.assertEqual((code, said), (0, f"{prompt}\n"))
+            self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
+        self.refuses("AN EARLIER CHANGE: old", "wish-code-3.md", question(wish=SECOND, **{"AN EARLIER CHANGE": "old"}))
+
+    def test_the_change_that_collides_fits_release_1_alone_and_comes_again_when_an_update_asks(self):
+        first = json.loads(self.asks("wish-code-3.md", question(wish=SECOND), collides=True)[1])["result"]
+        head, search, rest = first.split("\nSEARCH\n")[0], first.split("\nSEARCH\n")[1].split("\nREPLACE\n")[0], first.split("\nEND\n", 1)[1]
+        self.assertEqual(head, "CHANGE 1\nFILE pages/home.php")
+        fits = [search in (GUESTS / app / "pages/home.php").read_text(encoding="utf-8").splitlines() for app in ("class-app", "class-app-v2")]
+        self.assertEqual(fits, [True, False])
+        self.assertTrue(rest.startswith("NEW pages/still-to-hand-in.php\n"), rest[:100])
+        parts = {"THE APP: pages/home.php": "<?php", "THE WISH": SECOND, "AN EARLIER CHANGE": first, "WHAT HAPPENED": "it did not fit"}
+        asked = "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
+        self.assertEqual(json.loads(self.asks("wish-code-3.md", asked, collides=True)[1])["result"], first)
 
     def test_a_question_in_another_form_gets_none(self):
         self.refuses("another form", "wish-check-2.md", WISH)

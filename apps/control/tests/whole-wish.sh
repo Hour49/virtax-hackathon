@@ -5,6 +5,10 @@
 # only to the two questions that they were for. Nothing is asked of a real AI.
 # Then once more, with everything new and one word of the stored code wrong: that wish must never be ready to try.
 # If it fails, it says at which step the wish stands, and why.
+#
+# `whole-wish.sh update` is the rehearsal of evidence/golden-1/live.sh with UPDATE=yes: the people in Chromium make a wish, and then
+# the owner begins release 2. Twice, with everything new: with the stored version of the wish, which git can move, and with one
+# that collides with release 2 and that nobody builds again. It needs `npm ci --ignore-scripts` in evidence/browser.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
 set -euo pipefail
@@ -12,6 +16,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; *) echo "usage: $0 [update]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -35,26 +40,33 @@ trap clean EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+first=${CASES%% *}
 echo "== build"
 # Its path, and not `cargo test` again below: that could wait for another build while the time limit runs.
 test_program=$(cargo test -q --locked -p control --test whole_wish --no-run --message-format=json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable).executable')
 [ -x "$test_program" ]
-docker build -q -t "$RUN-right:plain" infra/images/postgres >/dev/null
+docker build -q -t "$RUN-$first:plain" infra/images/postgres >/dev/null
 # A point is a disk as after a power cut, so each copy recovers first. Postgres then syncs every file on its own, which
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
-printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-right:plain" |
-    docker build -q -t "$RUN-right:postgres" - >/dev/null
-docker build -q -t "$RUN-right:plain" guests/class-app >/dev/null
-printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-right:plain" |
-    docker build -q -t "$RUN-right:release-1" - >/dev/null
-for image in postgres release-1; do docker tag "$RUN-right:$image" "$RUN-wrong:$image"; done
+printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:plain" |
+    docker build -q -t "$RUN-$first:postgres" - >/dev/null
+docker build -q -t "$RUN-$first:plain" guests/class-app >/dev/null
+printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
+    docker build -q -t "$RUN-$first:release-1" - >/dev/null
+if [ "$first" = comes ]; then
+    docker build -q -t "$RUN-$first:plain" guests/class-app-v2 >/dev/null
+    printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" | docker build -q -t "$RUN-$first:release-2" - >/dev/null
+fi
+for image in $(docker images --format '{{.Tag}}' "$RUN-$first"); do docker tag "$RUN-$first:$image" "$RUN-${CASES##* }:$image"; done
 
 # The names are invented: the fake of virtax knows which image each one is.
 named() { printf '%s@sha256:%s' "$1" "$(printf "$2%.0s" {1..64})"; } # NAME DIGIT
 VX_WISH_APP=$(named class-app a)
 mkdir "$work/releases"
-releases/make --to "$work/releases" --image "release-1=$VX_WISH_APP"
+VX_WISH_NEXT_APP=$(named class-app b)
+if [ "$first" = comes ]; then export VX_WISH_NEXT_APP; else VX_WISH_NEXT_APP=; fi
+releases/make --to "$work/releases" --image "release-1=$VX_WISH_APP" ${VX_WISH_NEXT_APP:+--image "release-2=$VX_WISH_NEXT_APP"}
 export VX_WISH_APP
 export CONTROL_CLAUDE_ADDRESS=nobody@example.test
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
@@ -78,20 +90,33 @@ wish() { # CASE TEST
     mkdir "$its"
     mkdir -m 700 "$its/ai" "$its/ai/scratch" "$its/ai/config"
     echo '{"spent_before_micro_dollars":0}' >"$its/ai/spent.jsonl"
-    if [ "$1" = wrong ]; then touch "$its/ai/config/wrong"; fi
+    case $1 in wrong) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
     jq --arg its "$its" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
+        --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" \
         '.ledger_file = $its + "/ledger.sqlite" | .releases = $releases
         | .app_image = $app | .database_image = $database
+        | if $owner == "" then . else .owners = [$owner] end
         | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1,
             ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 5000000, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
-    CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 800 "$test_program" --ignored --nocapture --exact "$2" &
+    if [ "$first" = comes ]; then
+        "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$test_program" "$2" "$updater" &
+    else
+        CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 800 "$test_program" --ignored --nocapture --exact "$2" &
+    fi
     program=$!
     wait "$program" || code=$?
     program=''
     return "$code"
 }
+if [ "$first" = comes ]; then
+    updater=$(cargo build -q --locked -p control --example golden-2-live --message-format=json-render-diagnostics |
+        jq -r 'select(.reason == "compiler-artifact" and .target.name == "golden-2-live" and .executable).executable')
+    [ -x "$updater" ]
+    for case in $CASES; do wish "$case" a_wish_goes_through_an_update_while_the_script_asks; done
+    exit
+fi
 wish right a_sentence_becomes_an_app_of_ones_own_through_the_live_wiring
 wish wrong a_change_that_fails_the_wishs_own_test_is_never_ready_to_try
