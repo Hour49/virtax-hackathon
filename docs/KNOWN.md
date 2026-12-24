@@ -34,12 +34,11 @@ State them plainly. The README and the video script are written from this file.
   saved.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
-  15 checks passed). It is one wish and one
-  update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`). Times come from a busy desktop
-  and are not for publishing.
+  15 checks passed). Times come from a busy desktop and are not for publishing.
 - The bakery wish survived the real update in a fork on virtax, in two rounds on 24 December (28 and 30 checks, the second one
   with a real browser). It doesn't show the whole product: scripts did it and not `control`, nobody was switched to the new
   version, and the wish was built again for the new release before, so the fork only got the finished files.
+  It is one wish and one update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`).
 - During its update, a Pixelfed fork shows no page for 9 to 22 seconds. The original keeps answering.
 - Making a disk from the Pixelfed image took 58 to 146 seconds. It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
