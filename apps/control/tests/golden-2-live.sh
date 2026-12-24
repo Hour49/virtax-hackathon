@@ -6,8 +6,8 @@
 # docs/specs/05-update-tester.md, "Golden path 2 on virtax".
 #
 # Everything is `control` with its own wiring, and nothing stands in for a part of it. A test program starts it
-# (golden_2/live/desk.rs), because the owner's page about updates is not connected yet: it calls what the buttons
-# of that page call. The script keeps everything it says in evidence/golden-2/results. The times are of a nested
+# (golden_2/live/desk.rs), so that the script can look into its ledger. The owner presses "Begin" and "It is fine" on
+# their real pages, over HTTP (golden_2/live/owner.rs). The script keeps everything it says in evidence/golden-2/results. The times are of a nested
 # VM and not for publishing.
 #
 # AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
@@ -35,6 +35,7 @@ RESULTS=evidence/golden-2/results
 keep_output golden-2
 LONGEST=120 # minutes for the update. The longest so far took 35
 PUBLIC=127.0.0.1:18180
+OWNER=teacher-2 # has no version, so nothing else about them is different
 DATA=127.0.0.1:18110
 
 work=$(mktemp -d)
@@ -43,13 +44,17 @@ clean() {
     local code=$? pid
     trap - EXIT
     nothing_stops_the_cleanup
-    for pid in $control $desk $savers $watcher $waits; do kill -9 "$pid" 2>/dev/null || true; done
+    # These also hold the input of the program open.
+    for pid in $savers $watcher $waits; do kill -9 "$pid" 2>/dev/null || true; done
+    [ -z "$desk" ] || [ -z "${to_desk:-}" ] || exec {to_desk}>&-
+    [ -z "$control" ] || kill -TERM "$control" 2>/dev/null || true
+    ends_by_itself 30 $control $desk
     stop_probe || true
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads,looks,got} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/"{answers,spent.jsonl} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
@@ -91,9 +96,20 @@ others_since() { # SINCE KINDS
     seen=$(seen_since "$1")
     if [ -z "$seen" ]; then echo "no look at all"; else grep -cvE "^($2) " <<<"$seen" || true; fi
 }
+# What the people who save got instead of a page, but not these.
+others_got() { awk '{ print $4, $5 }' "$work/got" | grep -cvE "^($1) " || true; } # KINDS
 kinds() { sort | uniq -c | awk '{ printf "%s%s %s: %d", (NR > 1 ? ", " : ""), $2, $3, $1 }'; }
 # "old" and "new" in the order in which this person had them, each change once.
 order() { seen_since 0 "$1" | sed -n 's/^page \(old\|new\)-.*/\1/p' | uniq | paste -sd ' '; } # PERSON
+
+# The page of each of the five, with its style sheet, beside the result: evidence/ and the front page show them.
+keeps_the_pages() { # WHEN
+    local folder=${KEPT_OUTPUT%.txt}-shown lines
+    mkdir -p "$folder"
+    lines=$("$program" shows "$PUBLIC" "$folder" "$1" 2>&1 || true)
+    sed 's/^/            /' <<<"$lines"
+    expect "the page and the style sheet of each person are kept, $1 the update" 5 "$(grep -c '^kept ' <<<"$lines" || true)"
+}
 
 # --- the memory of the server, each second: when, MiB in use, MiB that forks hold, MiB of virtax's storage
 LOOKS=$(cat <<'REMOTE'
@@ -141,7 +157,7 @@ database_image=$(push postgres:start)
 app_image=$(class_app class-app:start)
 next_image=$(class_app class-app:release-2 class-app-v2)
 mkdir "$work/releases"
-touch "$work/seen"
+touch "$work/seen" "$work/got"
 CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
 export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=$VIRTAX_API_KEY
@@ -149,6 +165,8 @@ doorman "$CONTROL_DOORMAN_KEY" "$DATA"
 start_probe
 memory "before anything of ours is there"
 profile live "$RUN"
+jq --arg owner "$OWNER" '.owners = [$owner]' "$work/live.json" >"$work/with-owner.json"
+mv "$work/with-owner.json" "$work/live.json"
 if [ "$AI" = claude ]; then
     signed_in=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
     account=$HOME/.claude.json
@@ -184,8 +202,9 @@ save_with 3000 1 25 4 teacher-1 pupil-1 pupil-2 teacher-2
 away=save-pupil-1-1
 is_saved() { grep -q " $away saved\$" "$work/saves" 2>/dev/null; }
 soon 60 is_saved
-expect "the parent puts a message away with their version" "put away" "$("$program" puts-away "$PUBLIC" "$away")"
+expect "the parent puts a message away with their version" "put away" "$("$program" puts-away "$PUBLIC" "$work/saves" "$away")"
 some_saves 4
+keeps_the_pages before
 before=$(things "$RUN")
 echo "            machines, disks, networks, points: $before"
 memory "before the update"
@@ -197,9 +216,8 @@ python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
 waits=$!
 load "when the update begins"
 begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again=''
-desk begin release-2
-echo "            $heard"
-expect "it has begun" yes "$([[ "$heard" == "Ok("* ]] && echo yes)"
+begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
+expect "the owner presses \"Begin\" on their page" "begun: 200 Updates · Wishtree" "$begins"
 end=$(($(ms) + LONGEST * 60 * 1000))
 while :; do
     [ "$(ms)" -lt "$end" ] || die "the update takes longer than $LONGEST minutes: $stands"
@@ -242,8 +260,10 @@ while :; do
         desk found
         echo "$heard" >"$work/found"
         switching=$(ms)
-        desk says yes
-        expect "the owner says yes to each question" said "$heard"
+        "$program" owner-says-yes "$PUBLIC" "$OWNER" >"$work/yes" 2>>"$work/owner.said" || die "the owner could not say yes"
+        sed 's/^/            /' "$work/yes"
+        expect "the owner looks at the pages of each question and says yes there" \
+            "$(tr ' ' '\n' <<<"${asked##* asks-the-owner }" | sort | paste -sd ' ')" "$(cut -d : -f 1 "$work/yes" | sort | paste -sd ' ')"
         ;;
     *" over "*) break ;;
     esac
@@ -325,6 +345,7 @@ done
 # On the main app nothing can be put away.
 case "${shows[parent-1]}" in *-with-wish-*) wanted=away ;; *) wanted='the wish is not there' ;; esac
 expect "the message is still away for whoever has the wish, and the others are there" "$wanted" "$("$program" still-away "$PUBLIC" "$away")"
+keeps_the_pages after
 touch "$work/seen.stop" "$work/waits.stop"
 wait "$watcher"
 wait "$waits"
@@ -348,7 +369,12 @@ echo "            the commits into the ledger, by journal: $(awk '$2 == "commit"
     awk '$2 == "commit" { n[int($1 / 1000)]++ } END { for (s in n) if (n[s] > most) most = n[s]; print most + 0 }' "$work/waits") in one second"
 echo "            our looks into the ledger, in the same queue as the data requests: $(awk '$2 == "read" { print $3 }' "$work/reads" | sort -g |
     awk '{ ms[NR] = $1 } END { if (!NR) print "none"; else printf "%d, middle %.2f ms, 99%% under %.2f ms, longest %.2f ms", NR, ms[int((NR + 1) / 2)], ms[int(NR * 0.99 + 0.99)], ms[NR] }')"
-expect "nobody saw a broken page" 0 "$(others_since 0 'page|asked-to-wait|asked-to-open-again|told-of-the-update')"
+echo "            the people who save got instead of a page: $(awk '{ print $4, $5 }' "$work/got" | kinds)"
+no_broken='page|asked-to-wait|asked-to-open-again|told-of-the-update'
+expect "nobody saw a broken page: of those who look, and of those who save" "0 0" "$(others_since 0 "$no_broken") $(others_got "$no_broken|given-back|refused")"
+expect "no save was refused in the whole run" 0 "$(awk '$4 == "refused"' "$work/saves" | wc -l)"
+expect "each page with messages that the parent saw is a line in looks" "$(awk '$3 == "parent-1" && $4 == "page"' "$work/seen" | wc -l)" \
+    "$(jq -s '[.[] | select(.who == "parent-1" and has("saves"))] | length' "$work/looks")"
 # Whoever has the app open at the switch hears of it at the next click, once (spec 03, status 409).
 echo "            told of the update in the page that was open: $(awk '$4 == "told-of-the-update" { printf "%s after %d ms, ", $3, $2 - since }' since="$switches" "$work/seen")"
 expect "nobody was told of the update twice, or before the switch" 0 "$(awk -v since="$switches" \

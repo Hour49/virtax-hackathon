@@ -134,7 +134,6 @@ async fn after_a_try(
     found: serde_json::Value,
     owner: Option<bool>,
 ) -> String {
-    let office = Office::during(UpdateState::Migrated, None).await;
     let new = json!({
         "version": "steps-2",
         "build": built("steps").build.unwrap().hash,
@@ -142,7 +141,13 @@ async fn after_a_try(
         "records_of": {},
         "owner": owner.map(|is_fine| json!({ "by": OWNER, "is_fine": is_fine })),
     });
-    let tries = json!({ "parent": null, "number": number, "last": { "built": new } });
+    with_the_last_try(number, result, json!({ "built": new })).await
+}
+
+/// `last` as it stands in the ledger.
+async fn with_the_last_try(number: u8, result: VersionResult, last: serde_json::Value) -> String {
+    let office = Office::during(UpdateState::Migrated, None).await;
+    let tries = json!({ "parent": null, "number": number, "last": last });
     let tested = json!({ "tries": tries, "old_version": null });
     let mut row = record("first", UpdateState::Migrated);
     let tested = serde_json::from_value(tested).unwrap();
@@ -195,6 +200,41 @@ fn after_a_no_to_a_check_that_proves_nothing_no_other_try_is_announced() {
             }
             assert_eq!(text.contains(" of 3."), words != SAID_NO, "{text}");
         }
+    });
+}
+
+/// Until the third try has a result of its own, the one before counts, and that one failed. The third can still pass.
+#[test]
+fn a_third_try_that_is_on_its_way_is_not_a_wish_that_does_not_work() {
+    const SO_FAR: &str = "It does not work with the new release so far. Try 3 of 3.";
+    const OVER: &str = "It does not work with the new release. Try 3 of 3.";
+    play(async {
+        for (last, words) in [("running", SO_FAR), ("not_usable", OVER)] {
+            let text = with_the_last_try(3, VersionResult::Failed, json!(last)).await;
+            assert!(text.contains(words), "{last}: {text}");
+        }
+        for (found, words) in [
+            (json!({}), SO_FAR),
+            (
+                json!({ "own_check": "passed", "comparison": "unsure" }),
+                SO_FAR,
+            ),
+            (json!({ "own_check": "failed" }), OVER),
+        ] {
+            let text = after_a_try(3, VersionResult::Failed, found, None).await;
+            assert!(text.contains(words), "{words}: {text}");
+        }
+    });
+}
+
+/// It can also wait for a person, or stay behind because of a no. Then nothing shows that it does not work.
+#[test]
+fn a_wish_whose_parent_gives_it_nothing_does_not_say_that_the_parent_does_not_work() {
+    play(async {
+        let text = with_the_last_try(1, VersionResult::ParentFailed, json!("running")).await;
+        let words = "The version that it is built on does not come along.";
+        assert!(text.contains(words), "{text}");
+        assert!(!text.contains("does not work"), "{text}");
     });
 }
 

@@ -211,6 +211,12 @@ async fn obey(
             stage.updates().await;
             json!({})
         }
+        // From now on, Access gives up a read of every page, or of none.
+        "slow" => {
+            let does = command["does"].as_bool().unwrap();
+            stage.watch.data_takes_too_long(does);
+            json!({})
+        }
         "ask" => ask(frame, manage, command).await,
         "sent" => {
             let sent = stage.watch.sent().into_iter().map(|sent| {

@@ -110,3 +110,8 @@ path = "tests/golden_2/live/main.rs"
 [[example]]
 name = "map-show"
 path = "tests/manage_map/show/main.rs"
+
+# The tree with invented wishes as files, to look at and to measure.
+[[example]]
+name = "tree-show"
+path = "tests/manage_tree/show/main.rs"

@@ -19,6 +19,8 @@ stands() { # TEXT "RELEASE OPEN COLUMNS" RELEASES
 # A list that fails says nothing.
 is_there() { local all; all=$(our_ids machine "$RUN") || return 1; if [[ "$all" == *"$1"* ]]; then echo there; else echo gone; fi; } # MACHINE
 title() { "$program" looks "$PUBLIC"; }
+# 0 or 1. Without a page nobody knows.
+sees_the_next() { local page; page=$(title) && [ -n "$page" ] || { echo no-answer; return 0; }; grep -c 'the next one' <<<"$page" || true; }
 
 part "two later releases: the same app with another title, and one invented database change"
 printf 'FROM %s\nRUN sed -i "s/ Classroom/ Classroom, the next one/" /var/www/html/lib/html.php\n' \
@@ -29,7 +31,7 @@ export VX_NEXT_APP
 start_desk
 start_savers
 some_saves 12
-expect "people see the old app" 0 "$(title | grep -c 'the next one' || true)"
+expect "people see the old app" 0 "$(sees_the_next)"
 
 part "a database change that fails in the middle"
 database=$(live_database)
@@ -88,7 +90,7 @@ does switch update-4 switch-4 release-2 good never
 expect "it is the new release" yes "$([[ "$heard" == *"Ok(NewRelease)"* ]] && echo yes)"
 stands "after the switch" "release-2 t 1" 2
 echo "            a save meanwhile waited $(longest "$begun")"
-expect "people see the new app" 1 "$(title | grep -c 'the next one' || true)"
+expect "people see the new app" 1 "$(sees_the_next)"
 
 part "kill -9 right after the next switch, before anybody wrote it down"
 desk switch update-5 switch-5 release-3 none after
