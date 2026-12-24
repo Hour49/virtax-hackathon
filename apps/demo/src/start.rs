@@ -4,6 +4,7 @@ use crate::checks;
 use crate::containers::{Container, Line};
 use crate::docker::{Docker, DockerError, Image, NewContainer, Thing};
 use crate::product::{Product, host};
+use crate::recorded::Recorded;
 use crate::remove::remove;
 use crate::run::Run;
 use crate::versions::{Finished, VersionsError, finished, hostile};
@@ -33,6 +34,8 @@ pub struct Settings {
     pub system: &'static str,
     /// In bytes. `None`: the computer doesn't say.
     pub free_memory: Option<u64>,
+    /// The wishes that can be made, in the order in which the form names them.
+    pub recorded: Vec<Recorded>,
 }
 
 /// The lines of the start, in order. Each is printed after its check has passed.
@@ -114,7 +117,8 @@ fn names(left: &[Thing]) -> String {
 }
 
 /// The whole demo. It ends when `stop` does, or after the last check with `check`, or with the first
-/// failure, and it removes what it made before it answers. `Ok`: nothing is left.
+/// failure, and it removes what it made before it answers. `Ok`: nothing is left. Dropping it is like
+/// `kill -9`: nothing of it goes on, no task and no open port.
 pub async fn run(
     settings: Settings,
     docker: Arc<dyn Docker>,

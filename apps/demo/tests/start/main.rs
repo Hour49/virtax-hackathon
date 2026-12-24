@@ -12,6 +12,7 @@ mod browser;
 mod docker;
 mod ends;
 mod program;
+mod wish;
 
 use app::Who;
 use browser::{Browser, get};

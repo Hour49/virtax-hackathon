@@ -1,6 +1,7 @@
 //! `demo [--check] [--port <number>]`: the demo without virtax. `demo/start` starts it.
 
 use demo::docker::Cli;
+use demo::recorded::recorded;
 use demo::run::Run;
 use demo::start::{Failed, Settings, run};
 use std::env::consts::OS;
@@ -106,6 +107,7 @@ async fn start(words: Words) -> Result<(), Failed> {
         free_memory: std::fs::read_to_string("/proc/meminfo")
             .ok()
             .and_then(|text| free_memory(&text)),
+        recorded: recorded(),
     };
     run(settings, Arc::new(Cli), &mut io::stdout(), stop).await
 }

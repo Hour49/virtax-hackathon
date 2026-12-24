@@ -65,6 +65,7 @@ fn settings(check: bool) -> Settings {
         app: concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/class-app").into(),
         system: "linux",
         free_memory: Some(LEAST_MEMORY),
+        recorded: vec![],
     }
 }
 

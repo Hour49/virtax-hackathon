@@ -1,5 +1,6 @@
-//! The demo without virtax (docs/specs/09-evidence.md): three people, one address, three apps. Containers
-//! stand in for the machines, and the fakes for the ledger and the database.
+//! The demo without virtax (docs/specs/09-evidence.md): three people, one address, three apps, and
+//! a wish. Containers stand in for the machines, the fakes for the ledger and the database, and recorded
+//! answers for the AI.
 
 pub mod cast;
 mod checks;
@@ -7,6 +8,7 @@ mod containers;
 pub mod docker;
 mod files;
 mod product;
+pub mod recorded;
 mod remove;
 pub mod run;
 pub mod school;

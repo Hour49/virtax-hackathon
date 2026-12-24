@@ -1,15 +1,18 @@
-//! What the demo brings with it: the finished wishes, its school, and how a run is told from another.
+//! What the demo brings with it: the finished and the recorded wishes, its school, and how a run is told from another.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use demo::cast::{ANA, MIRA, WORK_OF_ANA, WORK_OF_DORIAN};
+use demo::recorded::{FAMILY, Player, Recorded, recorded};
 use demo::run::Run;
 use demo::school::school;
 use demo::versions::{VersionsError, finished};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use yours_core::access::Role;
 use yours_core::formats::change::FilePath;
 use yours_core::ids::{BuildHash, Hash};
+use yours_core::ports::model::{Model, ModelError, Question};
 use yours_core::version::{BuiltOn, WishState};
 use yours_testkit::build::release;
 use yours_testkit::school::School;
@@ -204,5 +207,81 @@ fn only_our_labels_are_read() {
         "1-+2",
     ] {
         assert_eq!(Run::read(other), None, "{other:?}");
+    }
+}
+
+/// The answers to the letter, for whom they were given, and the words that the AI had.
+#[test]
+fn the_recorded_wishes_are_the_real_ones() {
+    let folder = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../crates/wishes/src/build/tests/recorded"
+    );
+    let read = |name: String| std::fs::read_to_string(format!("{folder}/{name}")).unwrap();
+    let ours = recorded();
+    for (number, role) in [(1, Role::Teacher), (2, Role::Pupil), (3, Role::Parent)] {
+        let mut of_role = ours.iter().filter(|wish| wish.role == role);
+        let wish = of_role.next().expect("a wish for each role");
+        assert!(of_role.next().is_none(), "one for each role");
+        assert_eq!(wish.check, read(format!("wish-{number}-check.txt")));
+        assert_eq!(wish.code, read(format!("wish-{number}-code.txt")));
+        let words = format!("> \"{}\"\n", wish.words);
+        assert!(WISHES.contains(&words), "{words} is not in wishes.md");
+        assert_eq!(wish.code.contains(FAMILY), role == Role::Pupil);
+    }
+    assert_eq!(ours.len(), 3);
+}
+
+/// A question as the builder writes it, with the parts that say what it is about.
+fn question(prompt: &str, who: &str, words: &str, try_number: u8) -> Question {
+    let part = |name: &str, text: &str| format!("=== 0123456789abcdef {name} ===\n{text}\n");
+    let input = [
+        part("THE APP: pages/home.php", "<?php // THE WISH"),
+        part("FAMILY ID", "family-of-this-wish"),
+        part("WHO ASKS", who),
+        part("THE WISH", words),
+    ];
+    Question {
+        model: "recorded".to_owned(),
+        prompt: prompt.to_owned(),
+        prompt_version: 1,
+        instructions: "Answer.".to_owned(),
+        input: input.concat(),
+        try_number,
+        max_answer_tokens: 1_000,
+    }
+}
+
+#[tokio::test]
+async fn a_recording_answers_its_own_wish_once_and_nothing_else() {
+    let wish = Recorded {
+        role: Role::Pupil,
+        words: "Give me a parrot.".to_owned(),
+        check: "the test".to_owned(),
+        code: format!("save('{FAMILY}'); load('{FAMILY}');"),
+    };
+    let words = wish.words.clone();
+    let player = Player { wishes: vec![wish] };
+    let ask = async |question: Question| player.ask(&question).await;
+
+    let check = ask(question("wish-check", "pupil", &words, 1)).await;
+    let check = check.unwrap();
+    assert_eq!(check.text, "the test");
+    assert_eq!(check.usage.cost_micro_dollars, 0);
+    let code = ask(question("wish-code", "pupil", &words, 1)).await;
+    let own = "save('family-of-this-wish'); load('family-of-this-wish');";
+    assert_eq!(code.unwrap().text, own);
+
+    for other in [
+        // `Refused` or `Busy` would let the wish wait for ever.
+        question("wish-check", "pupil", &words, 2),
+        question("wish-code", "pupil", &words, 2),
+        question("wish-check", "teacher", &words, 1),
+        question("wish-check", "pupil", "Give me a cat.", 1),
+        question("wish-code", "pupil", "Give me a parrot. Now.", 1),
+        question("something-else", "pupil", &words, 1),
+    ] {
+        let answer = ask(other.clone()).await;
+        assert_eq!(answer, Err(ModelError::NoText), "{other:?}");
     }
 }

@@ -1,11 +1,13 @@
 //! Who is in the demo, and what the start looks for. The table is in the spec.
 
 /// Stands on each of our own pages, and on none of the app.
-pub const SAYS: &str = "Demo without virtax: containers stand in for its machines. The finished wishes were made in first test 2.";
+pub const SAYS: &str = "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. The finished wishes were made in first test 2.";
 
 pub const ANA: &str = "pupil-1";
 pub const MIRA: &str = "teacher-1";
 pub const TOMA: &str = "teacher-2";
+/// Uses the normal app too, until she has made a wish. The start says which one.
+pub const IONA: &str = "parent-1";
 /// Uses the hostile version.
 pub const DORIAN: &str = "pupil-2";
 

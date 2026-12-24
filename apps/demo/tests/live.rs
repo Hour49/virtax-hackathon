@@ -11,13 +11,15 @@
 mod browser;
 
 use browser::{Browser, between};
-use demo::cast::{ANA, DORIAN, MIRA, TOMA};
+use demo::cast::{ANA, DORIAN, IONA, MIRA, TOMA};
 use demo::docker::{Cli, Docker, Image};
+use demo::recorded::recorded;
 use demo::start::READY;
 use std::io::{BufRead, BufReader, Read};
-use std::net::SocketAddr;
+use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
+use yours_core::access::Role;
 
 const LABEL: &str = "yours-demo";
 
@@ -42,7 +44,7 @@ fn networks() -> String {
 
 /// A port that was free a moment ago.
 fn free_port() -> u16 {
-    let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
     door.local_addr().unwrap().port()
 }
 
@@ -217,6 +219,58 @@ async fn a_version_is_shut_in() {
     let page = page.app_page("/hostile?do=ask&path=/v1/me").await;
     assert!(page.contains("<pre id=\"got\">200 "), "{page}");
     assert_eq!(program.ends_with("-TERM"), Some(0));
+    assert_eq!(labelled(LABEL), Vec::<String>::new());
+}
+
+/// Sends the recorded wish of this role, waits until it can be tried, and keeps it.
+async fn makes_and_keeps(browser: &Browser, role: Role, path: &str, sees: &str) {
+    let wishes = recorded();
+    let wish = wishes.iter().find(|wish| wish.role == role).unwrap();
+    let answer = browser.wishes(&wish.words).await;
+    assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
+    browser.waits_for("/trial/yes").await;
+    let (now, tried) = (browser.app_page(path).await, browser.tried_page(path).await);
+    assert!(!now.contains(sees), "before the yes: {now}");
+    assert!(tried.contains(sees), "{tried}");
+    let answer = browser.decides("/trial/yes").await;
+    assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
+}
+
+/// The recorded answers in the real app: tested, tried and kept.
+#[tokio::test]
+#[ignore = "needs Docker: demo/test"]
+async fn two_wishes_are_made_in_the_real_app() {
+    let program = Program::start();
+    let public = program.public;
+    let iona = Browser::sign_in(public, IONA).await;
+    let page = iona.app_page("/this-week").await;
+    assert!(page.starts_with("HTTP/1.1 404"), "{page}");
+    makes_and_keeps(&iona, Role::Parent, "/this-week", "Due this week").await;
+    let page = iona.app_page("/this-week").await;
+    let due = between(&page, "Due this week", "</section>");
+    assert!(due.contains("Keep a field notebook"), "{due}");
+    assert!(page.contains("Messages this week"), "{page}");
+    let toma = Browser::sign_in(public, TOMA).await;
+    let page = toma.app_page("/this-week").await;
+    assert!(page.starts_with("HTTP/1.1 404"), "{page}");
+
+    // This one saves something, so it needs its own family.
+    let (elia, long) = ("pupil-3", "/assignment?id=5");
+    let browser = Browser::sign_in(public, elia).await;
+    makes_and_keeps(&browser, Role::Pupil, long, "Save ticks").await;
+    let page = browser.app_page(long).await;
+    assert_eq!(page.matches("name=\"step-").count(), 6, "{page}");
+    assert!(!page.contains(" checked"), "{page}");
+    browser
+        .saves(long, "Save ticks", "save=ticks&step-2=1")
+        .await;
+    browser.signs_out().await;
+    let page = Browser::sign_in(public, elia).await.app_page(long).await;
+    assert_eq!(page.matches(" checked").count(), 1, "{page}");
+    let second = between(&page, "name=\"step-2\"", ">");
+    assert!(second.contains(" checked"), "{page}");
+
+    assert_eq!(program.ends_with("-INT"), Some(0));
     assert_eq!(labelled(LABEL), Vec::<String>::new());
 }
 

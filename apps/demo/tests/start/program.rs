@@ -2,6 +2,7 @@
 
 use crate::browser::between;
 use crate::docker::StandIn;
+use demo::recorded::{FAMILY, Recorded};
 use demo::run::Run;
 use demo::start::{Failed, LEAST_MEMORY, READY, Settings, run};
 use std::io;
@@ -12,6 +13,7 @@ use std::time::Duration;
 use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
+use yours_core::access::Role;
 
 /// This process, but begun at another time: a program that has ended.
 pub fn over() -> Run {
@@ -47,7 +49,40 @@ pub fn settings(run: Run) -> Settings {
         )),
         system: "linux",
         free_memory: Some(LEAST_MEMORY),
+        recorded: recorded(),
     }
+}
+
+/// What each wish of these tests adds to the first page.
+pub const PARROT: &str = "It can talk.";
+
+/// The answers of `demo::recorded::recorded` need the real app. These fit the one of the stand-in.
+pub fn recorded() -> Vec<Recorded> {
+    let wish = |role, person: &str, words: &str| {
+        let steps = format!(
+            r#"{{"open":"/"}},{{"expect_text":{{"target":{{"heading":"Parrot"}},"contains":"{PARROT}"}}}}"#
+        );
+        Recorded {
+            role,
+            words: words.to_owned(),
+            check: format!(
+                r#"{{"says":"The test looks for the parrot.","check":{{"version":1,"names":{{"links":[],"headings":["Parrot"],"labels":[],"records":[]}},"scenes":[{{"as":"{person}","steps":[{steps}]}}]}}}}"#
+            ),
+            code: format!(
+                "CHANGE 1\nNEW pages/wish.php\nCONTENT\n<section><h2>Parrot</h2><p>{PARROT}</p>\n{}</section>\nEND\nDONE",
+                if role == Role::Pupil {
+                    format!("<p>kept under {FAMILY}</p>\n")
+                } else {
+                    String::new()
+                }
+            ),
+        }
+    };
+    vec![
+        wish(Role::Pupil, "pupil-3", "Give me a parrot for my tasks."),
+        wish(Role::Teacher, "teacher-2", "Give me a parrot for my class."),
+        wish(Role::Parent, "parent-1", "Give me a parrot for the week."),
+    ]
 }
 
 struct Said(watch::Sender<String>);
@@ -102,6 +137,15 @@ impl Demo {
         }
         let port = between(&said, "http://app.localhost:", " ").parse();
         SocketAddr::from(([127, 0, 0, 1], port.unwrap()))
+    }
+
+    /// Until it has said this.
+    pub async fn waits_for(&mut self, text: &str) {
+        let said = self.said.wait_for(|said| said.contains(text));
+        let said = timeout(Duration::from_secs(60), said).await;
+        let is_said = matches!(said, Ok(Ok(_)));
+        drop(said);
+        assert!(is_said, "no {text:?} in {}", self.says());
     }
 
     pub fn says(&self) -> String {
