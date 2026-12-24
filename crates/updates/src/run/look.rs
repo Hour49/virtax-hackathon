@@ -97,7 +97,7 @@ impl Updates {
             new: Some(&release),
         };
         let world = self.world(record, &wanted).await.map_err(not_now)?;
-        match self.ask(&world, &questions).await.map_err(not_now)? {
+        match self.ask(&world, 1, &questions).await.map_err(not_now)? {
             Says::Passed => Ok(()),
             Says::Failed(_) | Says::Silent(_) | Says::Unsure { .. } => {
                 Err(not_now("the new app does not pass now"))

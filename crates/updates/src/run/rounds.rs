@@ -243,67 +243,69 @@ impl Updates {
         self.note(going, round, event, why).await
     }
 
-    /// All in one world: its own check, those of the versions that it is built on, and the owner's.
+    /// Its own check, then those of the versions that it is built on, then the owner's. Each answer is stored
+    /// at once, so nothing is asked twice.
     async fn checks(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<bool, Halt> {
         let own = vec![Question {
             check: build_of(&sides.old)?.check.clone(),
             wish: Some(sides.old.family.clone()),
         }];
         let owners = owner_checks(&sides.release);
-        let all = [
-            (Part::OwnCheck, &own),
-            (Part::ParentChecks, &sides.inherited),
-            (Part::OwnerChecks, &owners),
-        ];
-        let open: Vec<_> = all
-            .into_iter()
-            .filter(|(part, _)| round.parts.contains(part))
-            .collect();
-        if open.is_empty() {
-            return Ok(true);
+        // Each wish was written and tested alone, so it may hide what the next check looks for. Those of the
+        // owner are written to go together, and the plain new app has passed them so.
+        let together = owners.len().max(1);
+        for (part, questions, in_a_world) in [
+            (Part::OwnCheck, &own, 1),
+            (Part::ParentChecks, &sides.inherited, 1),
+            (Part::OwnerChecks, &owners, together),
+        ] {
+            if !round.parts.contains(&part) {
+                continue;
+            }
+            let mut says = Says::Passed;
+            let numbers = (1..).step_by(in_a_world);
+            for (first, some) in numbers.zip(questions.chunks(in_a_world)) {
+                says = says.and(self.in_a_fresh_world(going, sides, first, some).await?);
+                if matches!(says, Says::Failed(_)) {
+                    break;
+                }
+            }
+            let found = match says {
+                Says::Passed => (Verdict::Passed, None),
+                Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(part, silent))),
+                Says::Unsure { .. } => (Verdict::Unsure, None),
+                Says::Failed(failed) => (Verdict::Failed, Some(why_failed(part, failed))),
+            };
+            if !self.found(going, round, part, found).await? {
+                return Ok(false);
+            }
         }
-        let checks = open.iter().flat_map(|(_, all)| all.iter());
+        Ok(true)
+    }
+
+    async fn in_a_fresh_world(
+        &self,
+        going: &Going,
+        sides: &Sides,
+        first: usize,
+        questions: &[Question],
+    ) -> Result<Says, Halt> {
         let wanted = Wanted {
             app: app_of(&sides.new)?,
-            people: people_of(checks.map(|one| &one.check)),
+            people: people_of(questions.iter().map(|one| &one.check)),
             new: Some(&sides.release),
         };
         let world = match self.world(&going.record, &wanted).await {
             Ok(world) => world,
             Err(error) => {
-                let unknown = unsure_without(error)?;
-                for (part, _) in open {
-                    self.found(going, round, part, unknown.clone()).await?;
-                }
-                return Ok(true);
+                let why = error.to_string();
+                unsure_without(error)?;
+                return Ok(Says::Unsure { why });
             }
         };
-        let goes_on = self.ask_each(going, round, &world, &open).await;
+        let says = self.ask(&world, first, questions).await;
         self.drop_worlds(&[world]).await.map_err(not_now)?;
-        goes_on
-    }
-
-    /// Each answer is stored at once, so nothing is asked twice.
-    async fn ask_each(
-        &self,
-        going: &mut Going,
-        round: &Round,
-        world: &TestWorld,
-        all: &[(Part, &Vec<Question>)],
-    ) -> Result<bool, Halt> {
-        for (part, questions) in all {
-            let says = self.ask(world, questions).await.map_err(Halt::Unclear)?;
-            let found = match says {
-                Says::Passed => (Verdict::Passed, None),
-                Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(*part, silent))),
-                Says::Unsure { .. } => (Verdict::Unsure, None),
-                Says::Failed(failed) => (Verdict::Failed, Some(why_failed(*part, failed))),
-            };
-            if !self.found(going, round, *part, found).await? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        says.map_err(Halt::Unclear)
     }
 
     /// The app that a version is built on, before and after the update.

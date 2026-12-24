@@ -61,7 +61,7 @@ impl Updates {
             | NoWorld::NobodyThere
             | NoWorld::Ours { .. } => not_now(error),
         })?;
-        let says = self.ask(&world, &questions).await;
+        let says = self.ask(&world, 1, &questions).await;
         let dropped = self.drop_worlds(&[world]).await;
         match says.map_err(Halt::NotNow)? {
             Says::Passed => dropped.map_err(not_now)?,
