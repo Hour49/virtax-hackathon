@@ -150,6 +150,12 @@ State them plainly. The README and the video script are written from this file.
   nothing, and a second round that ends at the same place counts against the version. If our doorman gives up twice in the same place, a good
   version loses a try. That includes a doorman that doesn't hear in time which machine is calling. If virtax's worker fails outright, the
   doorman says 403, and that still counts against the version the first time.
+- The test of people's saved records looks a second time at once after such a page, not in a second round. The two looks are only seconds
+  apart, so a longer slow spell of ours can hit the same page twice and cost a good version one try, if the server is quick again when we ask.
+  If a page of the old version is broken both times and not all of somebody's records were found, nobody knows what was behind it. If that
+  page is really broken, the version stays unsure, and nobody is moved to it.
+- One page of an old version that always says 502, 503 or 504 makes its test with the new data end without an answer, so it doesn't count
+  as safe, and its people get the normal app until they have a new version.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
