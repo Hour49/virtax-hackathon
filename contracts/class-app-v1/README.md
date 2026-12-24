@@ -20,11 +20,36 @@ There is no endpoint that accepts an operation name from the guest.
   filter restricts the allowed rows; it never broadens access.
 - Lists contain `{"items": [...]}`. An authorized empty list is a success.
   Sort assignments by `(deadline, id)`, submissions by `(assignment, pupil, id)`,
-  and messages by `(sent_at, id)`, ascending. Lists have at most 1,000 items.
-  V1 has no pagination: refuse an oversized result; never truncate it silently.
+  and messages by `(sent_at, id)`, ascending. There is no pagination. See
+  "Long lists and senders" for the limits.
 - One request has at most 1 MiB of raw input. The router caps a page response at
   5 MiB. Data responses also fit 5 MiB before sending; larger results are refused.
 - `/health` is a guest endpoint with no data or pass, outside this data API.
+
+## Long lists and senders
+
+These rules belong to the data, so they are the same in every version of this
+contract. The reasons are in `docs/specs/02-data-service.md`, "Long lists".
+
+- Text size is the UTF-8 bytes of the stored text a person typed: `text` of a
+  message, `title` plus `instructions` of an assignment. JSON escapes, other fields
+  and field names do not count.
+- `assignments.list` and `messages.list` return the newest items within 1,000 items
+  and 409,600 bytes (400 KiB) of text, both inclusive. Take items by
+  `(created_at, id)` or `(sent_at, id)`, descending, and stop before the first one
+  that exceeds a limit. Never use `deadline` for this. Then sort as above.
+  This is the only exception to "complete or refused": the answer has no field that
+  says that older items are missing.
+- `submissions.list` is never cut. Refuse it over 1,000 items or over 5 MiB.
+- Apply rights and filters first. Rows they leave out do not count.
+- One person may create 50 messages with 73,728 bytes (72 KiB) of text in 24 hours,
+  and separately 50 assignments with 73,728 bytes, all inclusive. Count the rows of
+  this author with `now - created_at` (or `sent_at`) below 86,400 seconds, to all
+  receivers and classes and through every contract version, plus the new one. Refuse
+  a save over a limit with the usual 403; it saves nothing and consumes no repeat
+  key. Submissions and small records are not counted.
+- Check the sender's limit after the repeat record, in the transaction of the save.
+  Concurrent saves of one sender must not both take the last place.
 
 ## Headers and the form ID
 

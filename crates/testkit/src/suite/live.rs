@@ -51,6 +51,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_closed_gate_stops_saves_and_not_reads
         only_the_current_version_and_epoch_may_save
         small_records_belong_to_one_person_and_wish
+        the_keys_of_the_accepted_records_are_known
         a_person_has_at_most_1000_records_of_a_wish
         a_trial_keeps_its_records_apart
         yes_makes_the_records_of_the_trial_count
@@ -570,6 +571,25 @@ fn both(value: &str) -> Three {
 
 fn after_the_trial() -> Three {
     [Some(json!("new")), None, Some(json!("new"))]
+}
+
+/// Only of this person, this wish and this world, and without those of a trial.
+async fn the_keys_of_the_accepted_records_are_known(setup: Setup) {
+    let (_, trial) = trial_with_records(&setup).await;
+    let keys = async |world: &World, who: &str, family_id: &str| {
+        let (who, family) = (person(who), family(family_id));
+        let keys = setup.store.records(world, &who, &family).await.unwrap();
+        keys.iter().map(ToString::to_string).collect::<Vec<_>>()
+    };
+    assert_eq!(records(&setup, &trial).await, after_the_trial());
+    let live = World::Live;
+    // It is in the invented school, for both pupils.
+    const KEY: &str = "assignment-5.step-1";
+    let anas = keys(&live, "pupil-1", "family-steps").await;
+    assert_eq!(anas, ["a", KEY, "b"]);
+    assert_eq!(keys(&live, "pupil-2", "family-steps").await, [KEY]);
+    let none = Vec::<String>::new();
+    assert_eq!(keys(&live, "pupil-1", "family-below").await, none);
 }
 
 async fn a_trial_keeps_its_records_apart(setup: Setup) {

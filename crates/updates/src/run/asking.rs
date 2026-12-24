@@ -6,14 +6,14 @@ use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
 
-pub(super) struct Question {
+pub(crate) struct Question {
     pub check: Check,
     /// Whose check it is. `None`: the owner's.
     pub wish: Option<FamilyId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Says {
+pub(crate) enum Says {
     Passed,
     Failed(Failed),
     /// Every step that failed had no answer. It can be the app, and once it proves nothing.
@@ -25,7 +25,7 @@ pub(super) enum Says {
 
 /// The first step without an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct NoAnswer {
+pub(crate) struct NoAnswer {
     /// Of the check, if several are asked. The first is 1.
     pub check: usize,
     pub failure: Failure,
@@ -41,7 +41,7 @@ impl NoAnswer {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Failed {
+pub(crate) enum Failed {
     AtStep(Failure),
     /// The check has to type into a field that is something else in this app.
     NotTyped {
@@ -78,7 +78,7 @@ pub(super) fn blame(error: CheckError) -> Blame {
     }
 }
 
-fn says(run: CheckRun, check: &Check, number: usize) -> Says {
+pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     if run.passed(check) {
         return Says::Passed;
     }

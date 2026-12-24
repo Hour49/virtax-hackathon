@@ -449,6 +449,7 @@ fn a_test_world_starts_with_the_rows_of_its_point_and_a_closed_gate() {
             .await;
         moved.unwrap();
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(version("steps")),
             app: base,
             serves: main_app("release-1"),
@@ -481,6 +482,7 @@ fn a_test_school_has_the_rows_of_the_invented_school() {
         let app = build(&fleet, next.as_str(), &app).await.unwrap();
         let base = ledger.base(&next).await.unwrap().unwrap();
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(version("steps")),
             app,
             serves: main_app("release-2"),
@@ -515,6 +517,7 @@ fn a_crash_stops_nobody_else() {
             };
             fleet.publish(&new).await.unwrap();
             let copy = WorldCopy {
+                beside: None,
                 made_for: MadeFor::Check(version("steps")),
                 app: base.clone(),
                 serves: shared("steps"),

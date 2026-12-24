@@ -6,11 +6,11 @@ use crate::orders::in_every_order;
 use crate::stage::{Stage, app, fork_of, play, room_for, settle};
 use std::sync::{Arc, Mutex};
 use yours_core::formats::release::AppSource;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, WorldCopy};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, SecondApp, WorldCopy};
 use yours_core::ports::platform::{Machines, Phase, Which};
 use yours_fleet::machines::Settings;
-use yours_testkit::build::{main_app, version};
-use yours_testkit::platform::{PlatformCall, PlatformFault};
+use yours_testkit::build::{main_app, point, version};
+use yours_testkit::platform::{PlatformCall, PlatformFault, Server};
 
 const PEOPLE: [&str; 8] = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
 
@@ -202,6 +202,7 @@ fn a_test_world_that_does_not_fit_leaves_nothing() {
     play(async {
         let stage = Stage::new().await;
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(version("steps")),
             app: stage.base().await,
             serves: main_app("release-1"),
@@ -215,6 +216,71 @@ fn a_test_world_that_does_not_fit_leaves_nothing() {
         settle().await;
         assert_eq!(stage.platform.everything(), before);
         stage.lease(&fork_of("ana")).await.unwrap();
+        stage.assert_clean();
+    });
+}
+
+/// The same with a second app: one byte less than both apps and the database need is too little.
+#[test]
+fn a_test_world_for_two_apps_needs_room_for_both() {
+    play(async {
+        let stage = Stage::new().await;
+        let base = stage.base().await;
+        let copy = WorldCopy {
+            made_for: MadeFor::Check(version("steps")),
+            app: base.clone(),
+            serves: main_app("release-1"),
+            database: stage.database().await,
+            beside: Some(SecondApp {
+                app: base,
+                serves: main_app("release-2"),
+            }),
+        };
+        let before = stage.platform.everything();
+        let settings = Settings::default();
+        // The machine that the database point comes from is still there.
+        let there = settings.app.memory_bytes;
+        let needs = there + 2 * settings.app.memory_bytes + settings.database.memory_bytes;
+        for (total_bytes, fits) in [(needs - 1, false), (needs, true)] {
+            stage.platform.set_server(Server {
+                total_bytes,
+                ..room_for(0)
+            });
+            let world = stage.fleet.copy_world(&copy).await;
+            assert_eq!(world.is_ok(), fits, "{total_bytes}: {world:?}");
+            if !fits {
+                assert_eq!(world.err(), Some(FleetError::Full));
+                settle().await;
+                assert_eq!(stage.platform.everything(), before);
+            }
+        }
+        stage.assert_clean();
+    });
+}
+
+/// Whoever is asleep would have to wake up again, and for nothing.
+#[test]
+fn a_second_app_without_a_clean_point_costs_nobody_their_machine() {
+    play(async {
+        // The machine that the database point comes from takes one place, and Ana's fork the other one.
+        let stage = Stage::with_room_for(2).await;
+        let copy = WorldCopy {
+            made_for: MadeFor::Check(version("steps")),
+            app: stage.base().await,
+            serves: main_app("release-1"),
+            database: stage.database().await,
+            beside: Some(SecondApp {
+                app: point("no-such-point"),
+                serves: main_app("release-2"),
+            }),
+        };
+        let ana = stage.visit(&fork_of("ana")).await.unwrap();
+        let before = stage.watch.calls().len();
+        let world = stage.fleet.copy_world(&copy).await;
+        assert_eq!(world.err(), Some(FleetError::NotBuilt));
+        let calls = stage.watch.calls().split_off(before);
+        assert!(calls.iter().all(|call| call.asks), "it only asked");
+        assert_eq!(stage.phase(&ana).await, Ok(Phase::Running));
         stage.assert_clean();
     });
 }

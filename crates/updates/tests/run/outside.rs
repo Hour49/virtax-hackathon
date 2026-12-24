@@ -86,6 +86,7 @@ through!(LiveStore for FakeLive {
     #[plain] read_v2(from: &'a Arrived, read: &'a Read, now: Time) -> serde_json::Value, DataError;
     #[plain] save_v2(from: &'a Arrived, step: SaveStep, write: &'a yours_core::formats::class_app_v2::Write, now: Time) -> Saved, DataError;
     #[plain] record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
+    #[plain] records(world: &'a World, person: &'a PersonId, family: &'a yours_core::ids::FamilyId) -> Vec<yours_core::ids::ExtraKey>, StoreError;
     #[plain] access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
     #[plain] everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
     change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time) -> PersonAccess, ChangeError;

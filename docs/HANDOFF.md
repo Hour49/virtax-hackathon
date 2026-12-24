@@ -19,7 +19,8 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   the class app's stub with the product's rules (#102), the first machine of the live database (#103),
   recovery after a crash (#105), CI in three jobs (#104), one reader for hostile pages in `crates/pages` (#106), Pixelfed
   with the wish on virtax (#107), one hash for each field of an operation (#109), `control` started on virtax (#110),
-  the wish builder in four parts (#112, #115, #119, #121), contract `v2` beside `v1` (#114), the whole update (#113), the attacks (#116), and a version that stays silent (#120).
+  the wish builder in four parts (#112, #115, #119, #121), contract `v2` beside `v1` (#114), the whole update (#113), the attacks (#116), a version that stays silent (#120), the steps
+  on a page as a crate (#118), saves that wait during a copy (#122), and a rehearsal of the attacks that no time decides (#125).
 - **The wish builder is complete as code** (#38). It has only run on recorded answers of an AI. Its pages (#39) and the yes
   of the person (#46) are missing, and after a crash nobody goes on with open wishes until #39 calls `Builder::waiting()`.
 - **Attacks (#37):** `evidence/attacks/README.md` has the table. Two still work, see KNOWN.md.
@@ -30,9 +31,13 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   saves, and finds it again after a restart; golden path 3 holds there too.
 - **Golden path 2 passes offline** (#113), with fakes for the six sides in `apps/control/src/wiring/missing.rs`. So the
   `live` profile can't start an update yet. Those sides are #108, #47, #29 and #41; the owner's button is #117.
-- Being built: the limits for long lists (#111), the steps on a page as a crate of
-  their own (`steps-crate`, #118), and holding saves during a copy (#40, `w2-5-hold-saves`). Running on virtax: the copy and the switch (#40, #42). Parked: the measurement tool (#32, `w1-13-measure`).
-  With Tudor's agents: trying and accepting a wish (#46),
+- **GitHub starts no CI job since 24 December, 07:28**, because of the billing of the organisation. Until the owner decides,
+  only what had a green CI goes on `next`.
+- Being built: the limits for long lists (#111), the recorder (#47), the sides for the tests of an update (#108: #126, #127).
+  After that: the owner's checks for our two releases (#124) and the owner's button (#117). Parked: the measurement tool (#32, `w1-13-measure`).
+- The switch, the way back and kills with -9 ran on virtax: 43 of 43 checks in the last runs, no confirmed save lost or
+  doubled (#42). A copy of the live system: 32 of 32, no save refused (#40). The scripts are in #123, not on `next` yet.
+- With Tudor's agents: trying and accepting a wish (#46),
   the pages for wishes (#39), and one try to build a version again (#41).
 - CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
   invented test key (#88).
