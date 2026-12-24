@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 # The first start of the `live` profile with a real Postgres for each machine that has a database, and the
-# command `first-database`. Only virtax is a fake. About 15 seconds when built. Needs Docker.
-#
-#     DATABASE_IMAGE=... live-database.sh    with another image than the official Postgres
+# command `first-database`. The databases are from our own image, only virtax is a fake. About 20 seconds
+# when built. Needs Docker.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUN=live-database-$$-$RANDOM
-IMAGE=${DATABASE_IMAGE:-postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325}
 PASSWORD=synthetic-$RANDOM$RANDOM$RANDOM-of-the-machines-0123456789
 
 work=$(mktemp -d)
@@ -15,6 +13,7 @@ clean() {
     local code=$?
     trap - EXIT
     docker rm -fv "$RUN-1" "$RUN-2" >/dev/null 2>&1 || true
+    docker image rm "$RUN" >/dev/null 2>&1 || true
     rm -f "${work:?}"/{said,live.json,ledger.sqlite,ledger.sqlite.first-database}
     rmdir "${work:?}" || code=1
     exit "$code"
@@ -26,15 +25,15 @@ cd "$HERE/../../.."
     nice -n 15 cargo test -q --locked -j 3 -p control --test live_database --no-run)
 bin=$(cargo metadata --format-version 1 --no-deps | jq -er .target_directory)/debug
 
+docker build -q -t "$RUN" infra/images/postgres >/dev/null
 # With every statement in its log, so that the password would be seen there.
 for name in "$RUN-1" "$RUN-2"; do
-    docker run -d --name "$name" --memory 512m -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=starting-password \
-        "$IMAGE" -c log_statement=all >/dev/null
+    docker run -d --name "$name" --memory 512m -p 127.0.0.1::5432 "$RUN" \
+        -c log_statement=all >/dev/null
 done
 port() { local at; at=$(docker port "$1" 5432/tcp); printf %s "${at##*:}"; }
-# Not at 127.0.0.1: the official image lets everybody in from there.
 sql() { # CONTAINER PASSWORD QUERY
-    docker exec -e PGPASSWORD="$2" "$1" sh -c 'psql -h "$(hostname -i)" -U postgres -qAtc "$1"' - "$3" 2>&1
+    docker exec -e PGPASSWORD="$2" "$1" psql -h 127.0.0.1 -U postgres -qAtc "$3" 2>&1
 }
 
 checks=0 failed=0
