@@ -146,5 +146,5 @@ def sweep(label="ft2"):
         docker("rm", "-f", *found)
     if found := listed("network", "ls"):
         docker("network", "rm", *found)
-    if label == "ft2" and (found := listed("images")):
+    if label == "ft2" and (found := listed("images", "-a")):  # without -a, Docker 29 hides untagged images
         docker("rmi", "-f", *found)

@@ -220,6 +220,20 @@ class Merge(unittest.TestCase):
         self.assertEqual(ft2.merged(old, mine, old | {"pages/a.php": "1\ntwo\nthree\nfour\nfive\nsix\n"})[1], ["pages/a.php"])
 
 
+class Clean(unittest.TestCase):
+    def test_untagged_images_go_too(self):
+        # All of ours are untagged, and Docker 29 lists such images only with -a.
+        done = []
+
+        def docker(*args, **more):
+            done.append(args)
+            return "an-image" if args[0] == "images" and "-a" in args else ""
+
+        with mock.patch.object(world, "docker", docker):
+            world.sweep()
+        self.assertIn(("rmi", "-f", "an-image"), done)
+
+
 PAGE = """<!doctype html><body><nav><a href="/new">Menu link</a></nav><main><h1>Tasks</h1>
 <section><h2>Short steps</h2><ul id="assignment-5">
  <li>Plant a <b>bea</b>n<ul><li>inner</li></ul> <a href="/a">Open</a> <label><input type="checkbox" name="b1" value="1" checked>Done</label></li>
