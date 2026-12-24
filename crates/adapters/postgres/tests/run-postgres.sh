@@ -28,7 +28,7 @@ timeout --foreground 600 nice -n 15 cargo build --locked -j 2 -p yours-adapter-p
     --example postgres_fixture
 logs=$(mktemp -d "${TMPDIR:-/tmp}/vx-pg-run.XXXXXX")
 printf 'Postgres test logs: %s\n' "$logs"
-parts=(preflight data quotas concurrency port author)
+parts=(preflight data quotas concurrency connections port author)
 containers=()
 pids=()
 cleanup() {
@@ -72,7 +72,7 @@ run_part() (
     local selection=(--test live_database)
     local filters=()
     case "$part" in
-        data|quotas|concurrency) filters=("$part::") ;;
+        data|quotas|concurrency|connections) filters=("$part::") ;;
         port) filters=(live_store_and_release_state_port_suite --exact) ;;
         author) selection=(--lib); filters=(--ignored) ;;
         *) echo "ERROR: unknown test part: $part" >&2; exit 2 ;;

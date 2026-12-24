@@ -1,6 +1,5 @@
 //! The old machines and points: when they may go. And two calls at once.
 
-use crate::outside::Places;
 use crate::stage::{Going, Stage};
 use yours_core::operation::RunError;
 use yours_core::ports::fleet::{Fleet, Retire};
@@ -9,6 +8,7 @@ use yours_core::ports::platform::Points;
 use yours_core::serves::{AppVersion, World};
 use yours_testkit::build::{person, point, version};
 use yours_testkit::fleet::{FleetCall, FleetFault, private};
+use yours_testkit::places::Places;
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_updates::switch::Ended;
@@ -19,7 +19,7 @@ fn calls(stage: &Stage) -> Vec<String> {
         run(program.switcher.switch(&stage.order)),
         Ok(Ended::NewRelease)
     );
-    program.places.calls.lock().unwrap().clone()
+    program.places.calls()
 }
 
 /// The order of spec 05. Where nothing is said about two steps, nothing is asked.
@@ -89,7 +89,7 @@ fn nothing_old_goes_before_the_switch_is_certain() {
             break;
         }
         if !stage.is_switched() {
-            let calls = program.places.calls.lock().unwrap();
+            let calls = program.places.calls();
             assert!(!calls.contains(&"retire".into()), "{calls:?}");
             assert!(!calls.contains(&"remove the point".into()), "{calls:?}");
         }

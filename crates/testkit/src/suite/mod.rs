@@ -12,6 +12,7 @@
 )]
 
 pub mod checks;
+pub mod connections;
 pub mod fleet;
 pub mod gate;
 pub mod guest;
