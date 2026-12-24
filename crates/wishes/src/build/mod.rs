@@ -15,6 +15,7 @@ mod steps;
 mod tests;
 
 pub use frozen::FrozenCheck;
+pub use steps::LAST_TRY;
 
 use answer::Known;
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,7 @@ use yours_core::ports::model::Model;
 use yours_core::ports::system::Clock;
 use yours_core::ports::versions::Checks;
 use yours_core::serves::AppVersion;
+use yours_core::time::Time;
 use yours_core::version::{MadeBy, WishWords};
 
 /// All that the builder works with.
@@ -76,6 +78,33 @@ pub struct NewWish {
     pub role: Role,
     pub words: WishWords,
     pub parent: AppVersion,
+    /// When the person sent it.
+    pub at: Time,
+}
+
+/// How a wish stands, for its page. Don't log it: `Debug` shows what the AI wrote.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Look {
+    Working {
+        /// When the person sent it.
+        since: Time,
+        doing: Doing,
+        /// 1 for the first try. The test and the code have `LAST_TRY` tries each.
+        try_number: u8,
+    },
+    Ended(End),
+}
+
+/// What we do with an open wish now, or did last before our own side got into trouble.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doing {
+    /// Nobody has begun with it.
+    Nothing,
+    /// Also while the test is tried on the app without the wish.
+    WritesTest,
+    WritesCode,
+    /// The test runs on the app with the wish, also without one of its blocks.
+    RunsTest,
 }
 
 /// How a wish ended. Don't log it: `Debug` shows what the AI wrote.
@@ -209,6 +238,18 @@ impl Builder {
             tools: Arc::new(tools),
             settings,
         })
+    }
+
+    /// Writes a wish down and does nothing else: first its row, then the operation. The same ID again changes
+    /// nothing. After a crash in between there is a row without an operation: that is no wish.
+    pub async fn take(&self, _: NewWish) -> Result<(), NotYet> {
+        Err(later("not written yet"))
+    }
+
+    /// How a wish stands. It only reads, and is in nobody's way: unlike `go_on`, it never works on the wish
+    /// and never keeps somebody else from it.
+    pub async fn look(&self, _: &VersionId) -> Result<Look, NotYet> {
+        Err(later("not written yet"))
     }
 
     /// Takes a wish and works on it until it ends, or until our own side is in trouble. That takes

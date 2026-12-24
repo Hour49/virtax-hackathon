@@ -147,6 +147,7 @@ fn wish() -> NewWish {
         role: Role::Teacher,
         words: Text::new("Let me keep notes.").unwrap(),
         parent: AppVersion::Main,
+        at: school_time(),
     }
 }
 

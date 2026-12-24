@@ -26,7 +26,7 @@ use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::answers::{FakeChecks, check_run};
-use yours_testkit::build::{family, person, version};
+use yours_testkit::build::{family, person, school_time, version};
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::model::Recording;
 use yours_testkit::run;
@@ -51,6 +51,7 @@ pub fn wish() -> NewWish {
         role: Role::Teacher,
         words: Text::new("Let me keep a short note for myself on each task.").unwrap(),
         parent: AppVersion::Main,
+        at: school_time(),
     }
 }
 

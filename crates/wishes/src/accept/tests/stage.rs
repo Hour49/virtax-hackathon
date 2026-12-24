@@ -235,6 +235,7 @@ impl Stage {
             role: Role::Pupil,
             words: Text::new(idea.words).unwrap(),
             parent: idea.parent.clone(),
+            at: school_time(),
         }));
         self.outside.forget();
         match ended {

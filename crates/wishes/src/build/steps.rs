@@ -41,7 +41,7 @@ enum Does {
 }
 
 /// The check and the code have as many tries each.
-pub(super) const LAST_TRY: u8 = 3;
+pub const LAST_TRY: u8 = 3;
 
 const PLAN: [(&str, Does); 8] = [
     ("app", Does::App),
