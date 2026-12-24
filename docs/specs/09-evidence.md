@@ -88,6 +88,7 @@ A hostile version of the class app tries each of these. **For each one, a second
 | X9 | Press "approve" from an app page | Separate addresses, one-time token, origin check |
 | X10 | Keep Alice's data and show it to Bob | Private forks. **In a shared VM this attack works, and we show that.** It is why sharing needs a review |
 | X11 | Fill the memory or the processor. Flood the data service with requests from one page | Limits per VM. At most 4 running data requests for each page |
+| X12 | Hand in a text that runs as a script in the teacher's page, in a version that forgot to escape it | Pages without scripts: the policy and the frame |
 
 ## Planted faults for the update tester
 

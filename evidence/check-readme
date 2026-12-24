@@ -308,7 +308,7 @@ def attack_scenes(root, _):
         Count("{} on virtax, {} without it", [(on_virtax, "cards that were recorded on virtax", names), (len(states) - on_virtax, "cards that were not", names)]),
         Count("{} stopped, and we show by what", [(states.count(page.STOPPED), "cards that are stopped", names)]),
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
-        Count("{} still works", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
+        Count("{} still work", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
         Count("{} hostile versions together", [(value(only(machines, "a number of machines in X11c")), "set, in the name of X11c", offline)]),
     ]
 

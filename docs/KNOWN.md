@@ -27,6 +27,10 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
+- **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the browser
+  runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left open takes the
+  reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in Chromium and Firefox, on
+  25 December. It needs that click, and can only do what the teacher may do. A style in the text can hide or cover parts of the page. The AI is told to escape every text, and no check of ours looks for one that isn't escaped.
 - **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
   believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
   one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.

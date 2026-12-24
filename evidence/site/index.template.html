@@ -211,7 +211,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <ul class="facts">
     <li><b>{{stopped_shown}}</b> stopped, and each works again without its defence</li>
     <li><b>{{not_shown}}</b> where no run shows what stops them. One of these was not tried</li>
-    <li class="against"><b>{{still_works}}</b> still works</li>
+    <li class="against"><b>{{still_works}}</b> {{still_work_words}}</li>
   </ul>
   <div class="grid">
     <article class="card" data-attack="OldPass" data-state="stopped"><h3>Use a pass after its page has ended</h3><input class="sw" type="checkbox" id="switch-1"><label for="switch-1"><span class="on">Its defence is on. Switch it off</span><span class="off">Its defence is off</span></label><p class="verdict" data-with>Stopped by the end of its page</p><p class="verdict" data-without>Works without the end of its page<small>In a test program. The real control has no such switch.</small></p></article>

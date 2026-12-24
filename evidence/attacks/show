@@ -72,6 +72,12 @@ OFFLINE = [
     scene("X11d", "The same, on real Postgres",
           "on real Postgres: messages from pupils' machines, so that the teacher's older ones are gone from the list",
           ["LimitForEachSender"]),
+    scene("X12", "Run a pupil's text as a script",
+          "a pupil's hand-in runs as a script in the teacher's version, and sends the pupil what the teacher sees",
+          *each_and_both("PagePolicy", "ClosedFrame")),
+    Scene("X12", "Take the teacher's next click by a form",
+          ("a form in a pupil's hand-in takes the teacher's next click, and sets an assignment in the pupil's words",),
+          held="STILL WORKS: we have no defence", without="none to switch off", open=True),
 ]
 ON_VIRTAX = [
     scene("X5", "Open another machine's web server", "the web server of another fork", ["one network for each fork"]),
@@ -98,6 +104,9 @@ DEFENCES = {frozenset(names): words for *names, words in [
     ("FormId", "the one-time form"),
     ("Origin", "FormId", "origin or form check"),
     ("OwnMachine", "a private machine"),
+    ("PagePolicy", "the page policy"),
+    ("ClosedFrame", "the closed frame"),
+    ("PagePolicy", "ClosedFrame", "page policy or frame"),
     ("LimitForEachPage", "the page limit"),
     ("LimitForEachMachine", "the machine limit"),
     ("LimitForEachPage", "LimitForEachMachine", "page or machine limit"),
