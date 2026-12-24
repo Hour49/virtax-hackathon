@@ -122,6 +122,9 @@ const APPS: [(&str, &str); 2] = [
 #[test]
 fn a_check_on_live_data_opens_no_page_that_loads_all_hand_ins() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let releases = fs::read_dir(root.join("releases")).unwrap();
+    let folders = releases.filter(|one| one.as_ref().unwrap().path().is_dir());
+    assert_eq!(folders.count(), APPS.len(), "a release is missing in APPS");
     let mut opened = Vec::new();
     for (release, app) in APPS {
         let loads_all = |path: &str| {
