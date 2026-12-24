@@ -53,6 +53,9 @@ Neither needs virtax. What ran on virtax ran on our desktop, and there you have 
 
 ## What was hard
 
+**A merge without a conflict can still break the app.** Git alone merged [4 of our 10 wishes](evidence/first-test-2/RESULT.md) into a new release without a conflict,
+and in 3 of these 4 a page was unavailable (502): it was one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
+
 **After an update every page may look different, so we have to find out whose fault each difference is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
@@ -68,21 +71,18 @@ Killed before the switch, it went back, and killed right after it, it went forwa
 [that run](evidence/copy-switch/README.md) did not pass: after two kills, an app that nobody needs was left over until the next start.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
-So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready. Otherwise nobody could say which of them it has.
+So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 
 **An address alone doesn't say who is calling, because it is used again.** When a fork is removed, the next one [can get its address](spikes/live/README.md). So we
 [ask virtax twice](apps/doorman/src/door.rs) who is calling, before we read a request and after it, and refuse if the answers differ.
 
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
-may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
+may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs). If
 the old version isn't safe, the person gets the normal app.
 
 **An AI writes the code of a version and nobody reviews it, so every version counts as hostile.** It has no key, no way to the internet and no
 connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and against what virtax says about the caller.
-
-**If virtax doesn't answer in time, the machine that we asked for may exist or not.** That is a
-[result of its own](crates/core/src/ports/platform.rs), `Unknown`. We look for the machine by its label and don't create a second one.
 
 ## What virtax does here
 

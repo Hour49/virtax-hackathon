@@ -532,6 +532,37 @@ def our_tens(root):
     ]
 
 
+class Merges(NamedTuple):
+    """What git alone made of the wishes of first test 2, before the AI was asked."""
+
+    wishes: tuple
+    without_conflict: tuple
+    unavailable: tuple
+    status: tuple
+
+
+def merges(root):
+    moves, name = [data(path) for path in files(root, f"{FIRST_TEST_2}/move/result.json")], f"{FIRST_TEST_2}/move/result.json"
+    clean = [move for move in moves if move["conflicts"] == []]
+    # The text of a failed merge has the step that failed, with the answer that the page gave.
+    texts = [move["merge"]["text"] for move in clean if "merge" in move]
+    answers = [json.JSONDecoder().raw_decode(said, said.index("{"))[0]["observed"]["status"] for said in texts]
+    broken = [status for status in answers if status >= 500]
+    return Merges(
+        (len(moves), "wishes", name),
+        (len(clean), "wishes that git merged without a conflict", name),
+        (len(broken), "of these: a page was unavailable after it", name),
+        (same(broken), "the answer of these pages, when they were unavailable", name),
+    )
+
+
+def our_merges(root):
+    git = merges(root)
+    return [Count("Git alone merged {} of our {} wishes into a new release without a conflict, and in {} of these {} a page was unavailable ({})", [
+        git.without_conflict, git.wishes, git.unavailable, git.without_conflict, git.status,
+    ])]
+
+
 def our_faults(root):
     rows = list(show.rows(data(root / FAULTS)))
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
@@ -563,7 +594,7 @@ def our_memory(root):
     ]
 
 
-OUTSIDE = (our_updates, our_ways, our_tens, our_faults, our_kills, our_copies, our_memory)
+OUTSIDE = (our_updates, our_ways, our_tens, our_merges, our_faults, our_kills, our_copies, our_memory)
 
 
 def the_pages_memory(root):
@@ -590,7 +621,15 @@ def the_pages_wishes(root):
     ]
 
 
-SITE = (the_pages_memory, the_pages_idle_forks, the_pages_wishes)
+def the_pages_merges(root):
+    git = merges(root)
+    return [
+        Count("{} of {} wishes that git alone merged into the new release had no conflict", [git.without_conflict, git.wishes]),
+        Count("{} of these {} then had a page that was unavailable ({})", [git.unavailable, git.without_conflict, git.status]),
+    ]
+
+
+SITE = (the_pages_memory, the_pages_idle_forks, the_pages_wishes, the_pages_merges)
 
 
 # Comparing

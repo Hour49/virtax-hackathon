@@ -86,6 +86,16 @@ def a_moved_wish_lost_a_right_line():
     return with_json("evidence/first-test-2/run/wish-06/judge.json", a_right_line_is_lost)
 
 
+def a_merge(number, change):
+    """The stored move of this wish is another one."""
+    return with_json(f"evidence/first-test-2/run/wish-{number:02}/move/result.json", change)
+
+
+def the_page_was_there(move):
+    old = '"status": 502'
+    move["merge"]["text"] = the_same(move["merge"]["text"], old) and move["merge"]["text"].replace(old, '"status": 200')
+
+
 def a_run_less(run):
     return {f"{run}.txt": None}
 
@@ -102,6 +112,8 @@ RAW = {
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
     "a moved wish lost a right line": ([OUTSIDE, SITE], a_moved_wish_lost_a_right_line, "moved"),
+    "a merge more had a conflict": ([OUTSIDE, SITE], lambda: a_merge(6, lambda move: move.update(conflicts=["public/app.css"])), "without a conflict"),
+    "a page less was unavailable after a merge": ([OUTSIDE, SITE], lambda: a_merge(8, the_page_was_there), "unavailable"),
     "a harmless change less": ([OUTSIDE], lambda: with_json(faults(), lambda result: [first("H")(result) for _ in range(20)]), "harmless"),
     "other times for the idle forks": ([SITE], lambda: once(SECONDS, "(22, 256, (408, ", "(22, 256, (409, "), "idle"),
 }
@@ -124,7 +136,7 @@ class OutsideOfTheTable(unittest.TestCase):
         self.assertGreater(len(counted), 15, said)
         begin, end = table()
         without = README[:begin] + " " * (end - begin) + README[end:]
-        for hide in (r"(?s)```.*?```|<!--.*?-->", r"`[^`\n]*`|\]\([^)]*\)|\brelease \d+"):
+        for hide in (r"(?s)```.*?```|<!--.*?-->", r"`[^`\n]*`|\]\([^)]*\)|\brelease \d+|\([1-4]\)"):  # The last ones are the marks of the picture.
             without = re.sub(hide, lambda found: " " * len(found[0]), without)
         self.assertEqual(len(without), len(README))
         places = [found.span() for found in re.finditer(rf"\b(?:{'|'.join(map(re.escape, set(counted)))})\b", without, re.I)]
@@ -205,6 +217,8 @@ class TheTemplate(unittest.TestCase):
             "a fork": r"One more fork added (\d+) MiB", "a machine": r"one more whole machine (\d+)", "the idle fork": r"after (\d+) seconds",
             "wishes that came along": r"<b>(\d+) of 10</b> wishes came along", "the target": r"written down (\d+) as the target",
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
+            "without a conflict": r"<b>(\d+) of \d+</b> wishes that git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes that git alone merged",
+            "unavailable": r"<b>(\d+) of these \d+</b>", "all without a conflict": r"<b>\d+ of these (\d+)</b>", "the answer": r"was unavailable \((\d+)\)",
             "the fork again": r"<b>(\d+) MiB</b> for one more fork", "a container": r"for one more fork, (\d+) for one more container",
         }
         for name, (code, said) in side_by_side(lambda name: check({TEMPLATE: another_number(text, wanted[name], 1)}), list(wanted)):

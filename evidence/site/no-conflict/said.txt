@@ -1,0 +1,10 @@
+wish 1: no conflict. teacher-1 opens /missed-deadlines: 502 (stored: 502). With ['due_at'] in place of ['deadline'] and nothing else changed: 200
+wish 2: conflict in pages/assignment.php
+wish 3: no conflict. parent-2 opens /this-week: 502 (stored: 502). With ['due_at'] in place of ['deadline'] and nothing else changed: 200
+wish 4: conflict in pages/assignments.php, pages/home.php
+wish 5: conflict in pages/assignment.php, pages/assignments.php, pages/messages.php
+wish 6: no conflict. It changes only the looks and has no check, so nothing was opened
+wish 7: conflict in pages/new-assignment.php
+wish 8: no conflict. teacher-1 opens /pupil?id=pupil-1: 502 (stored: 502). With ['due_at'] in place of ['deadline'] and nothing else changed: 200
+wish 9: conflict in pages/messages.php
+wish 10: conflict in pages/new-assignment.php

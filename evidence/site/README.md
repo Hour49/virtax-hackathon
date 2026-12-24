@@ -12,7 +12,8 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 |---|---|
 | `fill.py` | `--run RESULT.txt --break-it PAGE.html --template index.template.html --out index.html [--shown FOLDER] [--wish-run FILE] [--draft]` |
 | `index.template.html` | The page, with a mark `{{name}}` for each value. `{{#draft}}...{{/draft}}` stays only in a draft, `{{^draft}}...{{/draft}}` only in the real page |
-| `pictures.sh` | `SHOWN OUT`: the eight pictures of the page from the pages that a run stored |
+| `pictures.sh` | `SHOWN OUT`: the eight pictures of the page from the pages that a run stored, and a copy of `no-conflict/no-conflict.png` |
+| `no-conflict/` | The block "Git said: no conflict": `make.py OUT` merges the ten wishes of first test 2 with git and opens the merged pages in containers (Docker and uv, no virtax, no AI). `said.txt`, `page.html` and `page.css` are what it gave on 24 December 2026. `picture.sh OUT` makes the page's picture of them, and `film.png` for the video |
 | `preview.sh` | `OUT`: `preview.png`, 1200 by 630, the picture that a shared link shows. It is the top of the filled page after "After the update", as a browser shows it |
 | `test_fill.py`, `test_pictures.py` | Both on the files in this repository: runs 7, 8 and 10, and invented pages. The second one needs a Chromium for two of its tests |
 
@@ -53,6 +54,9 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   never asked about the build with the planted mistake". For two that passed the page has no words yet.
 - **The counts under them:** the saves that were answered and are there once, the looks at a page and how many showed
   an error or a note of the app, the saves during the switch, and how many of the run's wishes came along.
+- **The block "Git said: no conflict"** is fixed text in the template, about first test 2 and not about the run of the page. `evidence/check-readme` counts its numbers in
+  `evidence/first-test-2/run/wish-*/move/result.json`. That one renamed field broke all three pages is in `no-conflict/said.txt`: with nothing changed but its name, each of them answers 200.
+  Its picture is a page that a container answered, and says so on it.
 - **No time.** The runs are made in a nested VM on a busy computer, and their files say that their times are not for
   publishing.
 - **Who pressed the owner's buttons:** in `golden-2-live.sh` a test program does, and the page says so. Which

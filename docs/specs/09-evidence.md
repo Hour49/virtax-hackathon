@@ -382,7 +382,7 @@ compared only where the command knows the sentence, because most of them are no 
 is written in digits. The help text of the command says so too. If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
 changes its words in the command. A number is found also in "14MiB", "_14_" and "(14)". Not read: code, notes in `<!-- -->`, days, years and the marks 1 to 4 of the picture in brackets, versions, "release 2", and what a computer needs
 ("4 GB", "4 processors"), also where such a number would be a result. Counted there: how often the update and the way from a sentence to a
-yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, the faults, the answered saves of the newest run with kills, the latest save in a copy of the database, and what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages).
+yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, those that git alone merged without a conflict and the pages that were unavailable after it (`move/result.json` of first test 2), the faults, the answered saves of the newest run with kills, the latest save in a copy of the database, and what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages).
 
 **Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
 
