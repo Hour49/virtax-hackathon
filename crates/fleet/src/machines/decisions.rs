@@ -66,6 +66,7 @@ pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
     use yours_core::ids::{DiskId, MachineId, NetworkId};
     use yours_core::machine::MachineState;
     use yours_testkit::build::{epoch, operation, person, school_time, version};
@@ -90,7 +91,11 @@ mod tests {
     #[test]
     fn idle_boundaries() {
         let row = row();
-        let settings = Settings::default();
+        let settings = Settings {
+            sleep_after: Duration::from_secs(600),
+            remove_after: Duration::from_secs(86_400),
+            ..Settings::default()
+        };
         for (elapsed, is_awake, answer) in [
             (599, true, Idle::Keep),
             (600, true, Idle::Sleep),

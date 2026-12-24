@@ -82,7 +82,7 @@ If a fork would be removed before sleeping has paid off, it never sleeps, and it
 | The time | An input. The rule never reads a clock | |
 | Memory of a fork, size on disk, both waits | Settings (`policy::Costs`), from measurements | **A number that nobody measured counts as the most that it can be,** and is named below |
 
-**virtax doesn't say how much memory one machine has used.** The port `Capacity` has only numbers for the whole server (`ports/platform.rs`, `Room`), because the crate has no more. The tool `virtax-module-look` knows it, but it is not in virtax's release, and we use it for measurements only. So the costs are the same for every fork, and the rule comes down to two times for all of them. That is less than the word "smart" promises. What it gives over the guesses is that the times follow from measured numbers, and the promise above.
+**virtax doesn't say how much memory one machine has used.** The port `Capacity` has only numbers for the whole server (`ports/platform.rs`, `Room`), because the crate (0.1.19) says for one machine only how much it was given, and what is in use only for a whole server. The tool `virtax-module-look` knows it, but it is not in virtax's release, and we use it for measurements only. So the costs are the same for every fork, and the rule comes down to two times for all of them. That is less than the word "smart" promises. What it gives over the guesses is that the times follow from measured numbers, and the promise above.
 
 ### What keeps a fork awake
 
@@ -104,8 +104,8 @@ All from a nested VM with a stand-in for the app or a tiny program, **not for pu
 
 | Number | Now | From | Still to be measured |
 |---|---|---|---|
-| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{1,5,10}-pages-run{1,2,3}.json`. Virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
-| Size of a sleeping fork | 256 MiB | **Never measured.** It is the declared size, so the most that it can be | **Nothing measures it yet.** E1 looks at the memory only |
+| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
+| Size of a sleeping fork | 256 MiB | **Never measured.** It is the declared size, so the most that it can be | **No tool of ours measures it yet.** The crate has two numbers for the whole server that should show it, before and after ten forks fall asleep: `used` of the pool (`Client::pool`), and `memory_put_away` of the worker. Not tried |
 | Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one |
 | New fork | 294 ms | 244 / 294 / 599 in 40 runs, from copying the disk to the first answer: `spikes/live/results/again/first-out-200ms-run1.json` | E2: first page of a new fork, less that of a running one |
 | Disk against memory | 50 to 1 | A guess | It is a price, not a measurement |
@@ -122,7 +122,7 @@ With these, a fork sleeps after **408 seconds** (7 minutes) and goes after **2,1
 
 So the size of a sleeping fork decides if it is worth keeping for the evening or not even for the next lesson. It has to be measured before anything is said about these times.
 
-**What the rule leaves out:** the work of writing a fork to the disk, and the visitor who comes while it is just falling asleep. That took 2.7 to 6.7 s in six runs with a larger machine, and 0.2 to 0.5 s with a tiny one.
+**What the rule leaves out:** the work of writing a fork to the disk, and the visitor who comes while it is just falling asleep. Falling asleep took 2.7 to 6.7 s in six runs of our adapter, and 0.2 to 0.5 s with a tiny program.
 
 ## Room: how many machines fit
 

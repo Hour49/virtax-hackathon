@@ -75,6 +75,9 @@ fn what_keeps_a_fork_awake_counts_the_same_for_every_choice() {
             &world(9),
             Choice::ALL.map(|choice| (choice, bill(seconds, 0, 0, 1))),
         );
+        // A draw is no win.
+        let nobody = Verdict::DoesNotBeat(vec![Choice::AlwaysKeep, Choice::AlwaysDelete]);
+        assert_eq!(compare(&clicks, &world(9)).unwrap().verdict, nobody);
     }
 }
 
