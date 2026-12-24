@@ -28,6 +28,9 @@ pub enum Error {
     /// Its page was not sent with this form (`contracts/pass`). Nothing was saved.
     #[error("the save names another form than its page")]
     OtherForm,
+    /// A read had no answer when its time was over, and was given up. It changed nothing.
+    #[error("the data took too long")]
+    TookTooLong,
     #[error("the pass could not be signed")]
     NotSigned,
     /// Its page is watched, and the list of its operations would miss this one. Nothing was read or
@@ -45,7 +48,8 @@ impl Error {
             | Self::StoreUnavailable
             | Self::GateClosed
             | Self::NotSigned
-            | Self::NotWrittenDown => true,
+            | Self::NotWrittenDown
+            | Self::TookTooLong => true,
             Self::Refused(refusal) => match refusal {
                 Refusal::MachineUnknown
                 | Refusal::MachineServesNobody

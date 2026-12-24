@@ -1,6 +1,6 @@
 # The bakery wish on Pixelfed v0.16.0-beta1
 
-`bakery.patch` changes [Pixelfed](https://github.com/pixelfed/pixelfed) and is under the same licence, AGPL-3.0. The full text is
+`bakery.patch` changes [Pixelfed](https://github.com/pixelfed/pixelfed) and is under the same licence, AGPL-3.0-only. The full text is
 in [AGPL-3.0.txt](../AGPL-3.0.txt).
 
 The wish, in the user's words: **"Turn my profile into a shop window for my bakery, with pickup times."**

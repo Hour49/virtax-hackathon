@@ -16,7 +16,7 @@ use yours_wishes::accept::Problem;
 use yours_wishes::build::{End, Look, No};
 
 /// Two wishes that end because something is wrong on our side: the AI can't get the app, and the new version doesn't
-/// start. The second one also has to wait once. The answer: the ID of each, and why it ended.
+/// start. The second one also has to wait twice: for the AI, and for room. The answer: the ID of each, and why it ended.
 async fn ends_for_the_owner(town: &Town) -> [(String, String); 2] {
     let _works = town.works();
     let mut ben = town.signs_in(BEN).await;
@@ -31,10 +31,12 @@ async fn ends_for_the_owner(town: &Town) -> [(String, String); 2] {
     let why = WHY.to_owned();
     town.model.faults.next((), ModelError::Refused { why });
     let fleet = &town.stage().fleet.faults;
+    fleet.next(FleetCall::Publish, FleetFault::Full);
     fleet.next(FleetCall::Publish, FleetFault::CannotStart);
     let page = ben.opens("/").await;
     ben.sends(&page, CLOCK).await;
-    sleep(Duration::from_secs(10)).await;
+    sleep(Duration::from_secs(60)).await;
+    assert_eq!(fleet.left(), 0);
 
     let made = town.made().await;
     let states: Vec<_> = made.iter().map(|wish| wish.state).collect();
@@ -67,7 +69,8 @@ async fn starts_in_trouble(town: &Town) {
     assert_eq!(live.left() + ledger.left(), 0);
 }
 
-/// One warning for each, without the reason: it can repeat a row, or lines that the AI wrote.
+/// One warning for each, without the text of an error: it can repeat a row, or lines that the AI wrote. What kind of
+/// trouble it was, the log does say.
 #[test]
 fn whoever_has_to_act_hears_of_it_once() {
     let log = Log::default();
@@ -90,7 +93,11 @@ fn whoever_has_to_act_hears_of_it_once() {
     for (about, says) in [
         (first.as_str(), "the owner has to look at it"),
         (second, "the owner has to look at it"),
-        (second, "has to wait"),
+        // The step says what it was, and then whoever goes on with the wish says that it waits.
+        (second, "kind=\"AI: refused the question\""),
+        (second, "kind=\"it can't be built now\" seconds="),
+        (second, "step=\"publish\" kind=\"fleet: no room\""),
+        (second, "kind=\"fleet: no room\" seconds="),
         ("no answer from the stores", "an open yes"),
         ("wishing", "no list of the open wishes"),
     ] {
