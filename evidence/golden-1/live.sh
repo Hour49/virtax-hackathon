@@ -88,7 +88,7 @@ before_the_wishes() {
     expect "everybody is on the main app, and nobody tries anything" 0 "$(grep -vc ' main -$' <<<"$before" || true)"
     echo "            machines, disks, networks, points: $(things "$RUN")"
 }
-is_ready() { # PERSON: a line for the people
+can_try() { # PERSON: a line for the people
     local version epoch trial trial_epoch
     look
     read -r version epoch trial trial_epoch <<<"$(row "$1")"
@@ -170,7 +170,7 @@ exec {to}>"$work/to" {from}<"$work/from"
 while IFS= read -r line <&"$from"; do
     case $line in
     "@ before") before_the_wishes; echo >&"$to" ;;
-    "@ ready "*) is_ready "${line##* }" >"$work/marks" 2>"$work/checks"
+    "@ ready "*) can_try "${line##* }" >"$work/marks" 2>"$work/checks"
         cat "$work/checks"
         # They ran in this shell, so they are counted.
         echo "            only the wish has: $(<"$work/marks")"
