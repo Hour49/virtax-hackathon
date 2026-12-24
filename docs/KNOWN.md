@@ -61,15 +61,19 @@ State them plainly. The README and the video script are written from this file.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
   together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
-  row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: there is
+  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
   only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
-  or the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew.
+  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
+  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
+  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
 - The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
   nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
 - The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
   up passes, and then nothing can be saved on that page.
 - If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
   first one. We don't check which one that is.
+- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
+  journey opens that one too.
 - The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
