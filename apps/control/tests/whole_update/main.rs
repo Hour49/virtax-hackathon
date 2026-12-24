@@ -8,6 +8,7 @@ mod apps;
 #[path = "../browser/mod.rs"]
 mod browser;
 mod docker;
+mod film;
 mod virtax;
 #[allow(dead_code)]
 #[path = "../release_checks/wire.rs"]
@@ -27,6 +28,7 @@ use control::wiring::kept_pages::KeptPagesFolder;
 use control::wiring::live::{self, Live};
 use control::wiring::visitors;
 use docker::Docker;
+use film::Film;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -40,6 +42,7 @@ use yours_core::formats::release::ImageRef;
 use yours_core::ids::MachineId;
 use yours_core::ports::connections::Connections;
 use yours_core::ports::kept_pages::KeptPages;
+use yours_core::ports::ledger::Ledger;
 use yours_core::serves::World;
 use yours_fleet::machines;
 use yours_testkit::build::{person, release, version};
@@ -156,6 +159,7 @@ impl Server {
         Open {
             browser: Browser { address },
             update: parts.owners_update.unwrap(),
+            ledger: parts.ledger,
             shell: Shell::start(public, data, parts.work, self.settings.limits),
         }
     }
@@ -178,6 +182,8 @@ impl Server {
 struct Open {
     browser: Browser,
     update: Arc<OwnersUpdate>,
+    /// Only for reading.
+    ledger: Arc<dyn Ledger>,
     shell: Shell,
 }
 
@@ -288,7 +294,14 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let open = server.opens().await;
     let (sessions, visitor) = open.first_visits().await;
 
-    let update = open.update.begin(&release("release-2")).await.unwrap();
+    let film = Film::of_this_run();
+    let update = match &film {
+        Some(film) => {
+            film.gets_ready(&open).await;
+            film.begins(&open).await
+        }
+        None => open.update.begin(&release("release-2")).await.unwrap(),
+    };
     let (stops, pages) = open.goes_on(&visitor).await;
     assert!(pages > 10, "{pages} pages");
     let Stops::Asks(questions) = stops else {
@@ -309,17 +322,24 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     for (page, app) in [(&home.old, OLD), (&home.new, NEW)] {
         assert!(page.html.contains(ASKS.reads()) && page.html.contains(app));
     }
-    let answer = OwnerSays {
-        version: question.version.clone(),
-        build: question.build.clone(),
-        by: person("teacher-1"),
-        is_fine: true,
-    };
-    open.update.owner_says(&answer).await.unwrap();
+    if let Some(film) = &film {
+        film.says_yes(&open, &update).await;
+    } else {
+        let answer = OwnerSays {
+            version: question.version.clone(),
+            build: question.build.clone(),
+            by: person(film::OWNER),
+            is_fine: true,
+        };
+        open.update.owner_says(&answer).await.unwrap();
+    }
     let (stops, _) = open.goes_on(&visitor).await;
     assert_eq!(stops, Stops::Over(How::Switched));
     let left = shown.kept(&update, &question.version).await.unwrap();
     assert!(left.is_none(), "copies of people's pages are left");
+    if let Some(film) = &film {
+        film.is_over().await;
+    }
 
     let page = open.sees(&sessions[0]).await;
     assert!(page.contains(NEW) && page.contains(FITS.says), "{page}");
