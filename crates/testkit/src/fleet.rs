@@ -404,6 +404,16 @@ impl FakeFleet {
     }
 
     async fn sleep_longest_idle(&self) -> Result<Option<MachineId>, FleetError> {
+        let longest = self.awake_and_idle().await?.into_iter().next();
+        if let Some(machine) = &longest {
+            self.platform.sleep(machine).await?;
+            self.note(machine, MachineState::Sleeping).await?;
+        }
+        Ok(longest)
+    }
+
+    /// The one that was used longest ago comes first.
+    async fn awake_and_idle(&self) -> Result<Vec<MachineId>, FleetError> {
         let mut idle: Vec<(u64, MachineId)> = {
             let state = lock(&self.state);
             let machines = state.machines.values();
@@ -415,18 +425,15 @@ impl FakeFleet {
             .collect()
         };
         idle.sort();
+        let mut awake = Vec::new();
         for (_, machine) in idle {
-            let runs = match self.platform.phase(&machine).await {
-                Err(PlatformError::Gone) => false,
-                phase => phase? == Phase::Running,
-            };
-            if runs {
-                self.platform.sleep(&machine).await?;
-                self.note(&machine, MachineState::Sleeping).await?;
-                return Ok(Some(machine));
+            match self.platform.phase(&machine).await {
+                Ok(Phase::Running) => awake.push(machine),
+                Ok(_) | Err(PlatformError::Gone) => {}
+                Err(error) => return Err(error.into()),
             }
         }
-        Ok(None)
+        Ok(awake)
     }
 
     /// Writes the new state of a machine into the ledger.
@@ -884,6 +891,7 @@ impl Fleet for FakeFleet {
             let _turn = self.turn().await;
             Ok(FreeRoom {
                 bytes: self.platform.room().await?.left_bytes(),
+                idle_bytes: SIZE.memory_bytes * self.awake_and_idle().await?.len() as u64,
                 app_bytes: SIZE.memory_bytes,
                 database_bytes: SIZE.memory_bytes,
             })

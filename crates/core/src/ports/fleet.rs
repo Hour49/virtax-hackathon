@@ -47,7 +47,8 @@ pub trait Fleet: Send + Sync {
     /// A new test world with a database of its own. All its machines are ready, or none is left.
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError>;
 
-    /// What is free now, without putting anybody's app to sleep. It is only a look: it keeps nothing free.
+    /// What is free now, and what idle forks would add. It is only a look: it keeps nothing free and puts
+    /// nobody to sleep.
     fn free_room(&self) -> Answer<'_, FreeRoom, FleetError>;
 
     /// Done when everything of it is gone. Repeating it does no harm.
@@ -86,14 +87,19 @@ pub struct SecondApp {
 /// All of it in declared sizes, because these decide what fits (spec 01, "Room").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FreeRoom {
+    /// Free without putting anybody's app to sleep.
     pub bytes: u64,
+    /// What the forks take that are awake and that nobody uses. `copy_world` and `lease` put them to sleep
+    /// when they need the room. It is not in `bytes`.
+    pub idle_bytes: u64,
     /// The size of an app machine, and of the database of a test world.
     pub app_bytes: u64,
     pub database_bytes: u64,
 }
 
 impl FreeRoom {
-    /// How many test worlds with so many app machines each fit, if room for `kept` more app machines stays free.
+    /// How many test worlds with so many app machines each fit, if room for `kept` more app machines stays free
+    /// and nobody's app goes to sleep.
     pub fn worlds(&self, apps: u64, kept: usize) -> usize {
         let kept = self.app_bytes.saturating_mul(kept as u64);
         let world = self.app_bytes.saturating_mul(apps);
@@ -181,6 +187,7 @@ mod tests {
     fn worlds_fit_only_beside_the_room_that_is_kept() {
         let room = |bytes| FreeRoom {
             bytes,
+            idle_bytes: 1000,
             app_bytes: 10,
             database_bytes: 20,
         };

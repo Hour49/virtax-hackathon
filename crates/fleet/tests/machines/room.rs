@@ -3,7 +3,7 @@
 
 use crate::orders::actors::actor;
 use crate::orders::in_every_order;
-use crate::stage::{Stage, app, fork_of, play, room_for, settle};
+use crate::stage::{Stage, app, fork_of, play, room_for, settle, shared};
 use std::sync::{Arc, Mutex};
 use yours_core::formats::release::AppSource;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, SecondApp, WorldCopy};
@@ -285,7 +285,7 @@ fn a_second_app_without_a_clean_point_costs_nobody_their_machine() {
     });
 }
 
-/// Whoever asks must not put somebody's app to sleep, also not one that is idle.
+/// Whoever asks must not put somebody's app to sleep, also not one that is idle. So it is told apart.
 #[test]
 fn an_idle_app_that_is_awake_is_no_free_room() {
     play(async {
@@ -296,15 +296,33 @@ fn an_idle_app_that_is_awake_is_no_free_room() {
             assert_eq!(room.app_bytes, app);
             let database = Settings::default().database.memory_bytes;
             assert_eq!(room.database_bytes, database);
-            room.bytes / app
+            (room.bytes / app, room.idle_bytes / app)
         };
-        assert_eq!(free().await, 3);
+        assert_eq!(free().await, (3, 0));
         let ana = stage.lease(&fork_of("ana")).await.unwrap();
-        assert_eq!(free().await, 2);
+        assert_eq!(free().await, (2, 0), "she uses it");
         ana.finish();
-        assert_eq!(free().await, 2, "her app is idle, and awake");
+        assert_eq!(free().await, (2, 1), "her app is idle, and awake");
         stage.put_idle_to_sleep().await;
-        assert_eq!(free().await, 3);
+        assert_eq!(free().await, (3, 0));
         stage.assert_clean();
+    });
+}
+
+/// Everybody uses the app of a shared version, so it never goes to sleep to make room.
+#[test]
+fn only_what_may_go_to_sleep_counts_as_idle() {
+    play(async {
+        let stage = Stage::with_room_for(3).await;
+        stage.visit(&shared()).await.unwrap();
+        let idle = async |stage: &Stage| stage.fleet.free_room().await.unwrap().idle_bytes;
+        assert_eq!(idle(&stage).await, 0);
+        stage.visit(&fork_of("ana")).await.unwrap();
+        let app = Settings::default().app.memory_bytes;
+        assert_eq!(idle(&stage).await, app);
+        // A row can be wrong about a machine, for example after a crash. The platform knows.
+        let ana = stage.visit(&fork_of("ana")).await.unwrap();
+        Machines::sleep(&*stage.platform, &ana).await.unwrap();
+        assert_eq!(idle(&stage).await, 0);
     });
 }
