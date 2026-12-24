@@ -28,6 +28,10 @@ State them plainly. The README and the video script are written from this file.
   until they delete them. A real installation needs a domain on the Public Suffix List.
 - Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
   once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
+- **If the whole server loses its power, answered saves can be lost.** On virtax, a flush inside a machine waits for no disk: its docs say that a
+  worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
+  is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
+  while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
