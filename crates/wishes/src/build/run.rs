@@ -13,6 +13,7 @@ use yours_core::ids::{FamilyId, MachineId, TestWorldId};
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
 use yours_core::ports::live::{AccessChange, ChangeError};
+use yours_core::ports::platform::PlatformError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 
@@ -181,7 +182,15 @@ impl Job {
         for file in files {
             let command = ["php", "-l", file.path.as_str()].map(str::to_owned);
             let checked = ports.workspace.run(machine, &command, LIMITS).await;
-            let checked = checked.map_err(later)?;
+            let checked = checked.map_err(|error| match error {
+                // `/health` ran the change. If the machine is too busy now, or has ended, that can be its doing.
+                PlatformError::Unknown { .. }
+                | PlatformError::NotNow { .. }
+                | PlatformError::Gone => Stop::NoAnswer {
+                    why: error.to_string(),
+                },
+                PlatformError::Refused { .. } | PlatformError::Full { .. } => later(error),
+            })?;
             if checked.exit_code != 0 {
                 said += String::from_utf8_lossy(&checked.output).trim();
                 said += "\n";

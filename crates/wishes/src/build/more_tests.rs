@@ -440,6 +440,9 @@ fn a_check_that_types_into_a_list_of_the_app_is_written_again() {
     assert!(input.ends_with(&what), "{input}");
 }
 
+const SILENT: &str = "WHAT HAPPENED ===\nWith this change, a request of the test got no whole answer, or one that is \
+                      too large. The test ran 3 times.\n";
+
 /// A version can hang up on purpose, or end its own web server, again and again. As our own trouble, that would keep
 /// its wish waiting for ever.
 #[test]
@@ -485,9 +488,11 @@ fn a_change_that_gives_no_answer_uses_its_try() {
         let (end, asked, setup) = broken(3, &errors);
         assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
         assert_eq!(asked, 3);
-        let what = "WHAT HAPPENED ===\nWith this change, a request of the test got no whole answer, or one that is \
-                    too large. The test ran 3 times.\n";
-        assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
+        assert!(
+            setup.last_input().ends_with(SILENT),
+            "{}",
+            setup.last_input()
+        );
     }
 
     let waits = |first, errors: [&VisitError; 3], questions| {
@@ -585,4 +590,44 @@ fn an_ai_that_gives_no_text_gets_three_questions() {
     assert_eq!(code.model.asked().len(), asked + 3);
     let what = "WHAT HAPPENED ===\nThere was no answer.\n";
     assert!(code.last_input().ends_with(what), "{}", code.last_input());
+}
+
+/// `/health` ran the change, so a machine that is too busy for `php -l`, or has ended, can be its doing.
+#[test]
+fn a_change_that_keeps_php_from_answering_uses_its_try() {
+    let broken = "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR\nEND\nDONE\n";
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, broken),
+        ("wish-code", 2, CHANGE),
+    ];
+    let fails = |fault, times| {
+        let setup = with_runs(&answers, |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            _ => passes(check),
+        });
+        for _ in 0..times {
+            setup.platform.faults.next(PlatformCall::Command, fault);
+        }
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(setup.platform.everything(), setup.before);
+        (end, setup)
+    };
+    for fault in [PlatformFault::Lost, PlatformFault::NotNow] {
+        let (end, setup) = fails(fault, 3);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+        assert!(
+            setup.last_input().ends_with(SILENT),
+            "{}",
+            setup.last_input()
+        );
+        // The third run can still say what is wrong.
+        let (end, setup) = fails(fault, 2);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+        let said = "The app does not start with this change: syntax error in pages/a.php\n";
+        assert!(setup.last_input().ends_with(said), "{}", setup.last_input());
+    }
+    // Then our own request is wrong.
+    let (end, _) = fails(PlatformFault::Refused, 1);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
 }
