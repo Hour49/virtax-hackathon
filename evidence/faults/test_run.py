@@ -39,6 +39,19 @@ class ClearingUp(unittest.TestCase):
             if not call.startswith(("rm ", "network rm ", "rmi ")):
                 self.assertIn("label=faults=mine", call, "it would remove what others made")
 
+    def test_a_docker_that_gives_no_list_does_not_say_that_no_container_is_left(self):
+        clean = re.search(r"^clean\(\) \{.*?^\}", RUN, re.M | re.S)[0]
+        for ps, code, word in (("exit 0", 0, ""), ("echo one", 1, "STILL THERE"), ("exit 1", 1, "NOBODY KNOWS")):
+            with self.subTest(ps), tempfile.TemporaryDirectory() as folder:
+                docker = pathlib.Path(folder, "docker")
+                docker.write_text(f"#!/bin/sh\n{ps}\n", encoding="utf-8")
+                docker.chmod(0o755)
+                script = f"set -euo pipefail\nLABEL=faults=mine\nremove() {{ :; }}\nremove_images() {{ :; }}\n{clean}\ntrap clean EXIT\n"
+                env = os.environ | {"PATH": f"{folder}:{os.environ['PATH']}"}
+                done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(done.returncode, code, done.stderr)
+                self.assertIn(word, done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

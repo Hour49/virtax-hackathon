@@ -1,5 +1,6 @@
 //! The owner begins an update, sees how far it is, and stops it (spec 03, "The owner's page about updates").
 
+mod ended;
 mod look;
 pub mod shown;
 mod words;
@@ -112,7 +113,8 @@ impl UpdatePages {
         };
         let Some(update) = rows.open() else {
             let begin = button(BEGIN, "Begin");
-            let main = words::nothing_open(&rows.all, &begin);
+            let mut main = words::nothing_open(&rows.all, &begin);
+            main += &ended::list(&*self.outside.ledger).await;
             return self.says(session, Says::Fine, "Updates", &main, None);
         };
         let versions = self.versions(update).await;

@@ -317,6 +317,126 @@ as "4 of 5" and only with a `--faults` file; the sentence about X10 is `data-not
 **To look at before it is merged,** because no test sees it: the page in Chromium and Firefox at 1920, 1280 and 390 px, light and dark, with
 a switch pressed by hand and with the keyboard. At 1920x1080 the first screen shows the heading, the counts and the first row of cards.
 
+## The page "End our server"
+
+**Job:** a stranger ends our server at any place of an update, in their own browser, and sees that nobody lost anything. Then they switch one
+rule off and see saves disappear. So they know that the first result means something. **It shows nothing about virtax,** and says so.
+
+**What runs there** is the update engine, `crates/updates`, without a change, compiled for the browser. virtax, the database and the AI are the
+fakes of `crates/testkit`, and the school is the one of the crash tests (`crates/updates/tests/run/stage.rs`).
+
+| Part | Where |
+|---|---|
+| The program `end-it`: a command in, JSON lines out | `crates/updates/tests/end_it/ends.rs`, started by `show/main.rs` as an example of the package `yours-updates` |
+| The page, and the small part of WASI that the program needs | `evidence/end-it/` |
+| Tests | `cargo test -p yours-updates --test end_it`, `cargo test -p yours-testkit`, `python3 evidence/end-it/test_build.py`, `npm run end-it` in `evidence/browser` |
+
+The program is an example and not a crate of its own: it shares the stage with the crash tests, as `tests/run_more` does, nothing that we
+ship can call it, and the layer table stays as it is.
+
+### The program
+
+Its school has three wishes, one person each: one that still fits release 2, one that the AI has to build again, and one that can't be built
+again and whose old version is safe. An update to release 2 is begun, and the program ends at a **place**: before or after a call to the
+outside, or at a moment of a step. Then it starts again, repairs, and goes on until there is nothing to do.
+
+| Command | Says |
+|---|---|
+| `places` | One line for each place of an update that nobody ends: `[number, when, what]`. The numbers go from 1 without a gap |
+| `at N` | One line, the whole story of an end at place N, see below. `null` if the update has no such place |
+| `from N STEP` | A line `[number, how, answered, lost]` for the places N, N + STEP, and so on to the last one |
+| each with `off` at its end | The same without the rule "no saves from before the backup until after the switch" |
+
+- **`when`** is `before` or `after` for a call, and for a step `step-before`, `step-started`, `step-acted`, `step-recorded`, `undo-before`,
+  `undo-acted` or `undo-recorded`, as in `When` (`crates/core/src/operation.rs`). `what` is the name of the call or of the step.
+- **`how`** is `none` if the update never got into the ledger, `old` if release 1 is live at the end, and `new` if release 2 is.
+- **Saves.** At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something of
+  their own, one after the other. `answered` counts the saves that got an answer, and `lost` those of them that are not there at the end. It
+  is 60 and not all, because the fake copies its whole database for each save.
+- **`at N`** is `{"place", "when", "what", "how", "died", "repair", "after", "saves"}`. `died` and `after` say what somebody finds who looks from outside:
+  `release`, `machines` (that are not gone), `test_worlds`, `snapshots`, `half_done` (the kinds of the open operations) and `people`, a list of
+  `[person, version, release]` with `main` for the normal app. `repair` lists the places that the program passed after its restart, as `[when, what]`.
+  `saves` is `{"tried", "answered", "lost"}`, where `lost` is a list of `[place, person]`. After the restart the places count on: the first one
+  after an end at place N is N + 1. A save can be lost there too, until the repair has put the old state back.
+- **The checks are those of the crash tests** (`Stage::check`, `Stage::nothing_is_left`), after every end. One that fails ends the program with an
+  error, and no line stands there for that place. The check is handed to the program (`Look`), so a test can plant one that fails: the example
+  `end-it-failing` does that at one place. Only the browser test builds it, and it is not in the folder of the page.
+- **The rule is switched off by a fault of the fake:** `LiveFault::ThroughThePause` lets one save through although saves are paused. It is planned for
+  each save, like every other fault. So it belongs to one fake database and to no other, and nothing in `src/` of a crate that we ship names it.
+- Another command, a number that is none, or 0 says how to use it and ends with code 2. Nothing is on its standard output then.
+- **The same command gives the same bytes,** here and in the browser. There is no clock in it.
+
+### Making the page
+
+```bash
+evidence/end-it/build --out FOLDER [--kills FILE]    # needs Rust with the target wasm32-wasip1
+python3 -m http.server -d FOLDER                     # then open http://localhost:8000/end-it/
+```
+
+`FOLDER` must be new or empty. In it come `end-it/`, with everything the page needs, and `_headers`, with the rules for that address. **Nothing of it is in git.**
+Rust is the version of `rust-toolchain.toml`. The command installs nothing: without the target it says `rustup target add wasm32-wasip1` and ends with 2.
+The target is not in `rust-toolchain.toml`, because then every build on every computer would load it.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The page is written |
+| 1 | The page is written, and the `--kills` file has a check that failed. The page says so |
+| 2 | Nothing is written: the folder isn't empty, a file can't be shown, or the program can't be built. The reason names it |
+
+**The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
+page then says in one line that our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
+one, and a link to `/break-it`. Without a file it says "No run with real kills on virtax is stored yet."
+
+**Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
+the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
+else. Cloudflare joins two rules for the same header with a comma, and then no script would run, so the line `! Content-Security-Policy` is needed, and this
+part has to come after the rule for `/*`. **After publishing,** `curl -sI` on the address shows one rule with `script-src 'self'`, and `/` still shows the old one.
+
+### What the page says and does
+
+1. The title is "End our server at any moment". The first sentence under it says that this is **the part of our server that carries out updates**.
+   These words are on the page once.
+2. **The strip** has one bar for each place. It has four parts with their names: copy, build and test each wish, switch, clear up. The switch gets half of
+   the width, and the page says so. A bar shows by its height *and* its colour whether it is not tried yet, `none`, `old`, `new` or lost.
+3. **One bar is marked when the page opens,** with a button that says what to press. It is the last place before the call `switch`. After that end the mark goes to the next bar,
+   the first place after that call: one bar further, and everybody is on the new release. After that it goes away. Any other end leaves the mark where it is.
+4. An end shows three things: what lay around when it died, what it did after its restart, and what each person has now. The sentence above them says how it ended, and how many
+   answered saves are there. **All of it is what `at N` says, and never nicer.** So these words are fixed, and the tests compare them:
+   - In the sentence: `went back`, `went on` or `no update had begun`, and the number of answered saves, or of lost ones if there are any.
+   - When it died, and what is left: `release 1` or `release 2` (when it died), `N app machines`, `N test worlds`, `N snapshots`, also with 0.
+     When it died also `Half done:` with the name of each open operation, such as `switch`, or `Nothing was half done`.
+   - What it did: `Put the live database back` and `Made N test worlds` only if it did, and `N more places` where it could have died.
+   - What each person has: `the normal app` or not, and the release, such as `release 1`. Then `N saves answered`, and `N lost` or `every one is there`,
+     and `N more were told to wait` for the saves that got no answer, if there are any.
+5. **"Try every place"** does all of them and says how many ended how, and how many answered saves are there. If nothing is lost and no check failed, the words are
+   `went back ... N times`, `went on ... N times` and `N times no update had begun`. While it runs, the page can be used and no old result is shown.
+6. **One switch** takes the rule away. That clears everything that was shown. The bars of the places where a save is lost are then `lost`.
+7. "What is real here" and what is not: the engine is ours, virtax, the database and the AI are the fakes of our tests, and the page shows nothing about virtax,
+   speed or memory. It also says at which places somebody saves.
+8. If the engine can't start, the page says so. If only a part of it can't, it says so too, or it does every place without that part. If a check of the crash tests fails at a place, that bar is `lost`, and the sentence says that a check failed and which,
+   both for a single end and for "Try every place". If saves are lost too, it says both.
+9. Under the text stands the commit it was made from, and "with changes that are not committed" if that is so.
+
+Everything can be done with the keyboard: on the strip, the arrows go one place, Page Up and Page Down 25, Home and End to the first and last place.
+
+**Marks for the tests,** so that the look stays free:
+
+| Mark | On | Says |
+|---|---|---|
+| `data-engine` | `main` | `loading`, `ready` or `failed` |
+| `data-strip` | the strip, with `role="slider"`, `aria-valuenow`, `aria-valuemax` and `aria-valuetext` | nothing |
+| `data-bars` | the strip | one letter for each place: `.` not tried, `n` none, `o` old, `w` new, `x` lost |
+| `data-mark` | the button at the marked bar | the number of its place |
+| `data-result` | the result of one end. Hidden if there is none | the number of its place, and `data-how` with `none`, `old`, `new` or `lost` |
+| `data-part` | the three things of an end, and the sentence above them | `died`, `repair`, `after` or `sentence` |
+| `data-person` | the line of a person in `after` | the person, such as `pupil-1` |
+| `data-all`, `data-off` | the button and the checkbox | nothing |
+| `data-sweep` | the sentence after "Try every place", there only when it is done | the number of places, and `data-answered` and `data-lost` |
+| `data-real`, `data-virtax`, `data-commit` | the texts of 7, of the run on virtax, and of 9 | nothing |
+
+**To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: before the first click, after it, after "Try every place", and
+the same without the rule. **Not tried yet:** Safari and a real phone.
+
 ## The numbers in the README
 
 **Job:** a number in the table "What ran, and what didn't pass" of [README.md](../../README.md) can't be other than what the stored run says. An
@@ -338,7 +458,9 @@ evidence/check-readme [--root DIR]      # DIR/README.md against the files below 
 
 | Row | Raw file | Counted there |
 |---|---|---|
-| An update | The file that the row links to, and its `-saves.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
+| An update | The file that the row links to, and its `-saves.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Those that did not pass: before the first that passed, between the first and the last, and after the last. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
+| The same update with mistakes that we planted | The file that the row links to. For how often it passed, all `golden-2-*.txt` beside it that name a wish with a planted mistake | The wishes that it names. Those that were stopped by the comparison alone: the wish's own check and the owner's checks had passed, and the owner was never asked about that build. Lines `ok` and all checks. Runs that passed, and earlier ones that didn't |
+| From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
 | 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
@@ -351,7 +473,7 @@ its file), and the one wish and one update for Pixelfed (the releases named in i
 
 When a row gets a new run, its raw file changes here, in the command and in the README together.
 
-**The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 185,000 lines of Rust, about 121,000 of them tests
+**The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust, about 126,000 of them tests
 and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
 count in the last line. They are checked without the table too, and the table without them.
 
@@ -368,3 +490,5 @@ count in the last line. They are checked without the table too, and the table wi
 - [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, and the sentence about the first commit and the lines of Rust in the history.
 - [ ] Every attack has both runs: defence on, defence off.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
+- [ ] The page "End our server" is made by one command. Its program says the same natively and in the browser, no answered save is lost at any
+      place, and without the rule some are.

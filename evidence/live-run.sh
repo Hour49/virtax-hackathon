@@ -58,7 +58,7 @@ end_of() {
 }
 
 the_end() {
-    local code=$? try left=unknown
+    local code=$? try left=unknown containers
     trap '' HUP INT TERM PIPE # once it cleans up, nothing stops it
     trap - EXIT
     set +e
@@ -77,7 +77,13 @@ the_end() {
         echo "STILL THERE after $try tries, with the label $LABEL"
         code=1
     fi
-    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL"; code=1; }
+    if ! containers=$(docker ps -aq --filter "label=$LABEL"); then
+        echo "NOBODY KNOWS if there are still containers with the label $LABEL: docker gave no answer"
+        code=1
+    elif [ -n "$containers" ]; then
+        echo "STILL THERE: containers with the label $LABEL"
+        code=1
+    fi
     [ "$code" = 0 ] && echo "as expected, everything removed" || echo "NOT as expected, see above"
     printf '\nended with: %s\n' "$code"
     exec >/dev/null 2>&1
