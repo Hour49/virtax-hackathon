@@ -46,7 +46,7 @@ nothing else.
 | What all pages share is compared on its own: `head`, `header`, `nav`, `footer`. The rest of the page keeps a mark where such a part stood | `the_menu_is_compared_on_its_own`, `the_head_is_compared_on_its_own`, `a_change_is_found_everywhere` |
 | A part that the wish doesn't change is the one of the new app | `a_page_without_the_wish_is_the_one_of_the_new_app` |
 | The same difference: everything that the wish adds, changes or takes away, at its place, and everything new of the release | `the_wish_has_to_make_the_same_difference`, `one_change_anywhere_is_never_the_same` |
-| If the wish and the release add something at the same place, either may come first. **Of styles and scripts the wish's comes last,** because the last style wins and could take away what the wish did | `the_menu_is_compared_on_its_own`, `the_head_is_compared_on_its_own`, `the_style_of_the_wish_comes_last`, `saves_of_the_app_stay_with_the_wish` |
+| If the wish and the release add something at the same place, either may come first. On a page that is only so for two of a kind (below). **Of styles and scripts the wish's comes last,** because the last style wins and could take away what the wish did | `the_menu_is_compared_on_its_own`, `the_head_is_compared_on_its_own`, `the_style_of_the_wish_comes_last`, `saves_of_the_app_stay_with_the_wish` |
 | Noise excuses only the part of the page that it is in | `an_app_that_differs_from_itself_is_for_a_person`, `noise_excuses_nothing_else` |
 | Style files are compared line by line. A file that only the version has is for a person, because a rebuilt wish may name its file in another way. If its page must not link to it, the page fails | `styles_are_compared_too`, `a_style_file_can_come_and_go` |
 | Saves are the same exactly: operation, person, class, content, order, how often, and if they were allowed | `saves_are_the_same_or_wrong`, `saves_of_the_app_stay_with_the_wish` |
@@ -66,6 +66,22 @@ nothing else.
 | Pages just under the limits are compared to their end, and long lists come to an end | `a_page_that_is_almost_too_much_is_compared`, `a_large_page_is_compared_to_its_end`, `long_lists_that_differ_everywhere_come_to_an_end` |
 | A reason names the cause and not what came of it. It says where, and nothing that a page chose | `the_reason_counts_more_than_what_came_of_it`, `a_reason_says_where_and_nothing_of_the_page` |
 | Pages that no step opened are listed and change no verdict | `pages_that_no_step_opened_are_listed` |
+
+## Rules that these tests leave open
+
+Their tests are in `../compare_more`. Run them with `cargo test -p yours-updates --test compare_more`.
+
+| Rule | Tests |
+|---|---|
+| **Which row became which one** is known by its ID, or else by its words: the two have more words in common than each of them has with any other changed one of its kind, and no word has moved: if the two have lost one and the others have it more often now, or the other way round, nobody knows. A word that is gone everywhere or new everywhere is no question. If there is only one on each side, it is taken for the same one. If nobody knows, then what both sides change there is never the same | `an_id_says_which_of_two_equal_items_was_changed`, `a_mark_at_another_record_is_never_the_same`, `a_place_does_not_say_which_record_it_is`, `a_mark_does_not_go_to_the_row_that_took_over_the_words_of_its_own`, `a_change_in_another_save_is_never_the_same`, `a_changed_save_does_not_take_over_the_wish_of_another_one`, `a_value_that_only_one_save_has_lost_is_no_question` |
+| **Something new belongs to what stands beside it.** If the other side has taken away or moved what stood right before it or right after it, nobody knows where it belongs. If the neighbour only changed, that is no question. A space or an empty line is no neighbour | `something_new_does_not_stay_without_what_stood_beside_it`, `a_mark_stays_with_its_record_in_a_flat_list`, `a_save_does_not_stay_without_the_one_beside_it` |
+| **Two new things at one place of a page** may come in either order only if both are the same kind of element, such as two links in a menu. Otherwise one can be a mark and the other one a new record, and nobody knows at which record the mark belongs, so a person decides. An empty line, a dot between two links, a style and a script are neither of the two, but a star is a mark. If one side adds nothing else than these, there is no question, and of styles and scripts the wish's comes last. Saves may come in either order, because a save says itself what it is about | `a_mark_at_a_new_record_is_for_a_person`, `one_style_is_enough_for_the_wish_to_come_last` |
+| **The price for saves:** where nobody knows, a person decides about a page, but nobody can look at a save, so it has failed. If a release drops or moves a save right beside one that the wish adds, a right version fails too, and so it does if values move from one save of a step to another one and the wish changes these saves. No new try repairs that | `a_save_does_not_stay_without_the_one_beside_it`, `a_change_in_another_save_is_never_the_same`, `a_changed_save_does_not_take_over_the_wish_of_another_one` |
+| **How often something is there:** at most as often as in the one of A+ and B that has it more often, and at least as often as in the other one. So what the new app does by itself now is not done twice | `what_both_change_is_for_a_person`, `a_save_that_the_new_app_does_by_itself_now_is_not_done_twice`, `a_save_that_both_still_do_is_not_lost` |
+| **What a page runs, loads or opens by itself** can show anything, and nobody has recorded it: a script, a picture, a film, a refresh, what a style loads. If the version has it and the new app doesn't have it on this page, or not so often, a person decides. For that alone it never fails. What our policy blocks doesn't count, such as frames | `what_nobody_has_recorded_is_never_the_same`, `what_the_new_app_does_by_itself_is_no_question`, `what_a_style_file_loads_is_never_the_same_either` |
+| A part that all pages share is compared on its own only if it is surely the same one: there is one of it, and if an ID stood around it, it is the same ID. All others stay in their place, and the page is compared as a whole | `the_id_around_a_shared_part_says_whose_it_is`, `a_shared_part_is_not_known_by_its_number_alone`, `a_shared_part_that_is_there_twice_now_is_for_a_person` |
+| Of two fields with one name the wish's comes last, because PHP takes the last one | `of_two_fields_with_one_name_the_wishs_comes_last` |
+| Headers are compared by their names, so their order means nothing | `headers_can_come_in_another_order` |
 
 ## The planted faults
 
@@ -119,13 +135,14 @@ How many a real update shows is measured later (#53).
   message or a piece of work.
 - Of what the parser drops we compare only how often. Two pages that drop other things equally often are the same, and what
   stands in or after a `frameset` isn't counted at all.
-- Scripts and images that a page loads are not compared, only that it loads them. The class app has no scripts, and a change
-  can only bring `.php`, `.css` and `.html` files.
+- What stands behind an address is not compared. If the new app loads the same picture or script on this page, we don't see
+  that the version has put something else there.
 - Of a read we only know whose data it was as far as the request says it. The list of handed-in work names its task and not
   the class, so the work of another class shows only on the page.
 - The list of renames can't say that a field is gone. A wish that saved such a field fails.
 - The address where a step ended is not compared. It shows in its page, and a new number in it is harmless (H28).
 - Noise is excused in the whole part of the page that it is in, and not only at its place. A person sees that part.
 - A style file that gets another address with the release is another file. A wish that changed the old one then fails.
-- Not decided, so both answers pass the tests: a read that the wish made needless and that the new version still does, and
-  something that the wish takes away and the release changes.
+- Not decided, so both answers pass these tests: a read that the wish made needless and that the new version still does, and
+  something that the wish takes away and the release changes. The code takes the strict one: the first has failed, and the
+  second is never the same.
