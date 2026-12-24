@@ -274,7 +274,7 @@ fn only_names_on_this_computer_do_without_a_certificate() {
         if fits {
             assert!(read.is_ok(), "{host}: {read:?}");
         } else {
-            assert_field(read, "scheme", Problem::Wrong);
+            assert_field(read, "scheme", Problem::NotOnlyHere);
         }
     }
 }
