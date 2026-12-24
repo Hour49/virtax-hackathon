@@ -39,7 +39,7 @@ our check types into the field "Deadline", and the release renamed it.
 | **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed three times, last with [47 of 47 checks](evidence/golden-2/results/golden-2-2026-12-24-210426.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
-| **29 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 14 without it | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
+| **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
 | **Faults that we planted,** beside changes that do no harm | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but 11 of 20 harmless changes were stopped by mistake, and a person is asked about 8 more.** These are 40 of 60 planned |
@@ -75,9 +75,9 @@ compare saves on [branches of a database](https://mwhittaker.github.io/publicati
 or let [an AI rewrite a patch](https://github.com/with-fh/forkhub) for each release. We put them together for many people's versions of one live app,
 and found no other system that does.
 
-**Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
+**Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
-everything can be taken back, after it nothing, because people have saved since. Tests on fakes [end our program at every
+everything can be taken back, after it nothing. Tests on fakes [end our program at every
 place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts (`kill -9`), and our server did the repair.
 Killed before the switch, it went back, and killed right after it, it went forward, with each of 90 answered saves there once. But
 [that run](evidence/copy-switch/README.md) did not pass: after two kills, an app that nobody needs was left over until the next start.
@@ -91,7 +91,7 @@ So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may damage the new data. So on a copy, we [play the owner's checks and look around as that person](crates/updates/src/old_version/mod.rs). If
 the old version isn't safe, the person gets the normal app.
 
-**An AI writes the code of a version and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
+**An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection. For each page it gets a signed pass that names person, version and machine, and ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
 
 **If virtax doesn't answer in time, a machine may exist or not:** a [result of its own](crates/core/src/ports/platform.rs), `Unknown`, and we look for our labels before creating another.
@@ -99,7 +99,7 @@ page. [Every data request is checked](crates/access/src/service.rs) against the 
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from it.
-In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point. That has run on virtax, but not with a hard stop afterwards, which could then lose writes.
+In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point. That has run on virtax, but not with a hard stop of that machine afterwards, which could then lose writes.
 
 | We need | We use | Code |
 |---|---|---|
@@ -109,7 +109,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
 
-**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md)
+**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md), with a stand-in app,
 in three runs with virtax 0.1.19 in a VM on a desktop PC.
 
 ## How it is built
@@ -170,7 +170,7 @@ open "Updates", type `offline-2` and press "Begin": the real update runs on fake
 ```bash
 # the school app alone. It prints an address, where you choose one of ten people
 guests/class-app/test --serve
-# the attacks that need no virtax. Needs Rust, a C compiler and jq too
+# the attacks that need no virtax. Needs Rust, a C compiler, jq and the browsers of evidence/browser too
 evidence/attacks/run.sh
 ```
 
