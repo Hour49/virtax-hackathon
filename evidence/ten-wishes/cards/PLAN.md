@@ -32,3 +32,14 @@ lines named, and if that is equal, less noise. That makes 12 questions. Nothing 
   back.
 - The same Claude agent counts, and the same model wrote the code. No person reads the cards.
 - Nine builds, one question each. The cards with the steps are for the test school only.
+
+## Changed at 15:15, while the first six questions ran and before anybody had read an answer
+
+Those who build this answered on #179, and it was agreed. So:
+
+- **A person reads at most three cards.** The texts ask for five, with the strongest first, and stay as they are, so that all twelve questions are alike. We count the first three cards
+  of each answer. What only the fourth or fifth names is given apart.
+- **A second kind of card** is thought of: "We couldn't try this: ...", for a decision whose case isn't in the test school. We count which of the seven lines would need it: named
+  by a card whose steps didn't show it. And, by looking at the test school, for which of the seven steps can't make the case at all.
+- The question of the product gets the words, the change **and the app**, so the writer's parts. We try the reader on the three wishes all the same.
+- The stop stays: fewer than three of the seven, by cards of either kind among the first three.
