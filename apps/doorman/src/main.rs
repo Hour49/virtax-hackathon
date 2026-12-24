@@ -30,7 +30,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         worker,
         config,
     } = Settings::read(std::env::args(), &|name| std::env::var(name).ok())?;
-    let identity = WorkerIdentity::new(worker, config.limits.identity_timeout);
+    // The door's own limit ends first, so that the log can tell "too slow" from "failed".
+    let identity = WorkerIdentity::new(worker, config.limits.identity_timeout * 2);
     let listener = TcpListener::bind(listen)
         .await
         .map_err(ServeError::Listener)?;
