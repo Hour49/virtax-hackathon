@@ -223,9 +223,7 @@ python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
 waits=$!
 load "when the update begins"
 begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again='' mistaken='' refused=''
-if is_filmed; then
-    pointer_begins
-else
+if ! pointer_begins; then
     begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
     expect "the owner presses \"Begin\" on their page" "begun: 200 Updates · Wishtree" "$begins"
 fi
@@ -278,19 +276,20 @@ while :; do
         refused+=$mistaken
         # A filmed run looks at everything in the same way, and leaves only the press to the pointer.
         by_pointer='' does=owner-answers
-        if is_filmed && [ -z "$mistaken" ]; then by_pointer=yes does=owner-looks; fi
+        if pointer_can_press && [ -z "$mistaken" ]; then by_pointer=yes does=owner-looks; fi
         # shellcheck disable=SC2086 # each wish is a word
         "$program" "$does" "$PUBLIC" "$OWNER" $mistaken >"$work/yes" 2>>"$work/owner.said" || die "the owner could not answer"
         sed 's/^/            /' "$work/yes"
         expect "the owner opens each question, with its pairs of pages if it has any, and answers there" \
             "$(tr ' ' '\n' <<<"${asked##* asks-the-owner }" | sort | paste -sd ' ')" "$(cut -d : -f 1 "$work/yes" | sort | paste -sd ' ')"
-        [ -z "$by_pointer" ] || pointer_says_yes "${questions[@]}"
+        # If the pointer did not get to all of them, the next round asks the test program about the rest.
+        [ -z "$by_pointer" ] || pointer_says_yes "${questions[@]}" || asked=''
         ;;
     *" over "*) break ;;
     esac
     sleep 0.3
 done
-take_hears switched "$stands"
+take_hears_the_switch
 expect "it has switched, and everything is cleared up" "Done over Switched" "$stands"
 echo "            the owner was asked: ${asked:-never}"
 some_saves 3

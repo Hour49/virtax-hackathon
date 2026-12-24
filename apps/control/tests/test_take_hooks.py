@@ -16,7 +16,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 TEXT = (HERE / "golden-2-live.sh").read_text()
 PART = TEXT[TEXT.index('part "the owner begins the update"'):TEXT.index('part "what became of the four versions"')]
-PATIENCE = 20  # seconds. Only a failing test waits that long.
+PATIENCE = 10  # seconds. Only a failing test waits that long.
 # What `desk stands` says, one after the other. The last one stays.
 STANDS = ["Planned works", "Copied works", "Migrated works", "Migrated asks-the-owner missed-deadlines put-away",
           "VersionsTested works", "Switching works", "Done works", "Done over Switched"]
@@ -33,6 +33,10 @@ vx() { :; }
 python3() { :; }
 sleep() { command sleep 0.01; }
 live_database() { echo database; }
+# Whose version the database names: KEEPS has the people who still have the one with their wish.
+sql() { does sql; case "$KEEPS" in none) ;; *) for one in teacher-1:missed-deadlines pupil-3:handed-in parent-2:this-week; do
+    [[ $2 != *"'${one%%:*}'"* ]] || { [[ " $KEEPS " == *" ${one%%:*} "* ]] && echo "${one#*:}" || echo another; }; done ;; esac; }
+KEEPS=${KEEPS-parent-2}
 load() { :; }
 part() { :; }
 took() { :; }
@@ -45,22 +49,33 @@ desk() {
     case $1 in
     stands)
         IFS= read -r heard <"$work/stands"
-        # In a filmed run it stays as it is until the pointer has pressed, or until the test program has answered.
+        # In a filmed run nothing begins before the pointer presses, and a question stays until one of its wishes has an
+        # answer. What comes then is the next line: a piece of work, the other question, or the end.
         case "${TAKE_FACTS:+filmed}$heard" in
-        "filmed nothing") [ -e "$work/pressed.begin" ] || return 0 ;;
-        filmed*asks-the-owner*) [ -e "$work/pressed.yes" ] || return 0 ;;
+        "filmed nothing") [ -e "$work/pressed.begin" ] || return 0; next_line ;;
+        filmed*asks-the-owner*) has_one_answer ${heard#*asks-the-owner} || return 0; next_line ;;
         esac
         [ "$(wc -l <"$work/stands")" = 1 ] || sed -i 1d "$work/stands" ;;
-    found) does desk found; heard=$(<"$work/ledger") ;;
+    found)
+        does desk found
+        # The ledger has the owner's yes for each wish that was pressed, or what the test wants it to have.
+        heard=$(cat "$work/ledger" 2>/dev/null) || heard=$(for wish in missed-deadlines put-away; do
+            echo "$wish $([ -e "$work/pressed.$wish" ] && echo true || echo false)"; done | jq -Rn '{to: "release-2", versions: ([inputs / " "
+                | {key: .[0], value: {tries: {last: {built: {owner: (if .[1] == "true" then {by: "teacher-2", is_fine: true} else null end)}}}}}]
+                | from_entries)}') ;;
     esac
 }
+next_line() { sed -i 1d "$work/stands"; IFS= read -r heard <"$work/stands"; }
+has_one_answer() { local wish; for wish in "$@"; do [ ! -e "$work/pressed.$wish" ] || return 0; done; return 1; }
 program_() {
     does program "$@"
     case $1 in
-    owner-begins) echo "begun: 200 Updates · Wishtree" ;;
+    owner-begins) touch "$work/pressed.begin"; echo "begun: 200 Updates · Wishtree" ;;
     owner-answers | owner-looks)
-        [ "$1" = owner-looks ] || touch "$work/pressed.yes"
-        printf 'missed-deadlines: asked\nput-away: asked\n' ;;
+        for wish in "${questions[@]}"; do
+            [ "$1" = owner-looks ] || touch "$work/pressed.$wish"
+            echo "$wish: asked"
+        done ;;
     esac
 }
 """
@@ -103,7 +118,8 @@ class Run:
             self.work.mkdir()
             self.facts.mkdir()
             (self.work / "stands").write_text("\n".join(stands) + "\n")
-            (self.work / "ledger").write_text(found or ledger(missed_deadlines=YES, put_away=YES))
+            if found:
+                (self.work / "ledger").write_text(found)
             (self.work / "calls").touch()
             environment = {key: value for key, value in os.environ.items() if key != "TAKE_FACTS"} | env
             if take:
@@ -131,8 +147,14 @@ class Run:
         (self.facts / f"{name}.tmp").write_text(text)
         (self.facts / f"{name}.tmp").rename(self.facts / name)
 
-    def presses(self, button):
-        (self.work / f"pressed.{button}").touch()
+    def presses(self, *buttons):
+        for button in buttons:
+            (self.work / f"pressed.{button}").touch()
+
+    def waits_until_it_stands(self, line):
+        end = time.monotonic() + PATIENCE
+        while time.monotonic() < end and not (self.work / "stands").read_text().startswith(line):
+            time.sleep(0.01)
 
 
 def pressing(run):
@@ -140,7 +162,7 @@ def pressing(run):
     run.waits_for("begin")
     run.presses("begin")
     run.waits_for("asks")
-    run.presses("yes")
+    run.presses("missed-deadlines", "put-away")
 
 
 class NotFilmed(unittest.TestCase):
@@ -167,10 +189,10 @@ class Filmed(unittest.TestCase):
         self.assertNotIn("owner-answers", run.calls)
         self.assertIn("program owner-looks 127.0.0.1:18180 teacher-2", run.calls)
         self.assertEqual(run.told["asks"].split(), ["missed-deadlines", "put-away"])
-        self.assertIn("switched", run.told)
+        self.assertEqual(run.told["switched"].split(), ["parent-2"])
         # Everything else is the same, in the same order.
         same = [line for line in AS_BEFORE.splitlines() if not line.startswith("program ")]
-        rest = [line.strip() for line in run.calls.splitlines() if not line.startswith("program ")]
+        rest = [line.strip() for line in run.calls.splitlines() if not line.startswith(("program ", "sql"))]
         self.assertEqual([line for line in rest if line != "desk found"], [line for line in same if line != "desk found"])
 
     def test_it_asks_for_the_press_only_after_every_check_of_the_question(self):
@@ -181,23 +203,59 @@ class Filmed(unittest.TestCase):
         self.assertNotIn("asks", run.told)
 
     def test_a_question_without_the_owners_own_yes_in_the_ledger_is_red(self):
-        for why, no in (("a no", YES | {"is_fine": False}), ("somebody else", YES | {"by": "teacher-1"}), ("no answer", None)):
+        for why, no in (("a no", YES | {"is_fine": False}), ("somebody else", YES | {"by": "teacher-1"})):
             with self.subTest(why):
                 run = self.run_with(found=ledger(missed_deadlines=YES, put_away=no))
                 self.assertIn("FAILED  the owner has said yes on their page", run.said)
 
-    def test_a_take_that_gives_up_ends_the_run_and_says_why(self):
+    def test_between_the_two_answers_the_update_asks_nobody_and_that_is_not_the_end_of_the_questions(self):
+        # vx-read's first must on #339: after the first yes it works for a moment, and then it asks the rest again.
+        rest = "Migrated asks-the-owner put-away"
+
+        def one_after_the_other(run):
+            run.waits_for("begin")
+            run.presses("begin")
+            run.waits_for("asks")
+            run.presses("missed-deadlines")
+            run.waits_until_it_stands(rest)
+            run.presses("put-away")
+        run = Run(take=one_after_the_other, stands=[*self.BEFORE[:5], "Migrated works", rest, *STANDS[4:]])
+        self.assertEqual(run.code, 0, run.said)
+        self.assertIn("failed: 0", run.said)
+        self.assertEqual(run.calls.count("program owner-looks"), 1, "it asks only once")
+
+    def test_a_take_that_gives_up_before_begin_costs_the_film_and_not_the_run(self):
         def gives_up(run):
             run.waits_for("begin")
             run.tells("filmed", "no button Begin")
         run = self.run_with(take=gives_up)
-        self.assertEqual(run.code, 1, run.said)
-        self.assertIn("die: the take has ended before the owner pressed \"Begin\": no button Begin", run.said)
+        self.assertEqual(run.code, 0, run.said)
+        self.assertIn("the take has ended before the owner pressed \"Begin\": no button Begin. The test program presses from now on", run.said)
+        self.assertIn("program owner-begins", run.calls)
+        self.assertIn("program owner-answers 127.0.0.1:18180 teacher-2", run.calls)
+        self.assertNotIn("asks", run.told)
+        self.assertIn("no button Begin", run.told["lost"])
 
-    def test_a_pointer_that_never_presses_ends_the_run_after_its_limit(self):
+    def test_a_pointer_that_never_presses_costs_the_film_and_hears_that_it_must_not_press_any_more(self):
         run = self.run_with(take=lambda run: None, TAKE_PRESS_SECONDS="1")
-        self.assertEqual(run.code, 1, run.said)
-        self.assertIn("die: the take is too slow, not within 1 seconds: the owner pressed \"Begin\"", run.said)
+        self.assertEqual(run.code, 0, run.said)
+        self.assertIn("not within 1 seconds: the owner pressed \"Begin\"", run.told["lost"])
+        self.assertIn("program owner-begins", run.calls)
+
+    def test_a_take_that_gives_up_after_the_first_yes_leaves_the_rest_to_the_test_program(self):
+        rest = "Migrated asks-the-owner put-away"
+
+        def gives_up(run):
+            run.waits_for("begin")
+            run.presses("begin")
+            run.waits_for("asks")
+            run.presses("missed-deadlines")
+            run.waits_until_it_stands(rest)
+            run.tells("filmed", "the window owner is gone")
+        run = Run(take=gives_up, stands=[*self.BEFORE[:5], "Migrated works", rest, *STANDS[4:]])
+        self.assertEqual(run.code, 0, run.said)
+        self.assertIn("program owner-answers 127.0.0.1:18180 teacher-2", run.calls)
+        self.assertIn("failed: 0", run.said)
 
     def test_nobody_says_yes_to_a_planted_mistake(self):
         def begins(run):
@@ -206,6 +264,12 @@ class Filmed(unittest.TestCase):
         run = self.run_with(take=begins, MISTAKEN="put-away ")
         self.assertIn("program owner-answers 127.0.0.1:18180 teacher-2 put-away", run.calls)
         self.assertNotIn("asks", run.told)
+
+
+    def test_the_take_hears_who_keeps_the_old_version_and_a_database_that_says_nothing_is_not_nobody(self):
+        for keeps, told in (("parent-2 pupil-3", ["pupil-3", "parent-2"]), ("", []), ("none", ["unknown"])):
+            with self.subTest(keeps):
+                self.assertEqual(self.run_with(KEEPS=keeps).told["switched"].split(), told)
 
 
 class Around(unittest.TestCase):
