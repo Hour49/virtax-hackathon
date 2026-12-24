@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CHECK = Path(__file__).parent / "check.py"
+PERSON = re.compile(r"^(\S+): (\d+) looks, (\d+) of them of the new release$", re.M)
 LAST = re.compile(r"(\d+) looks, (\d+) times a finished save had to be there, (\d+) of them across the switch")
 A, B = "save-pupil-1-1", "save-pupil-1-2"
 
@@ -84,6 +85,39 @@ class Rules(unittest.TestCase):
         for looks in ([seen, look(1700, 1800, "parent-1", "old")], [look(1200, 1300, "parent-1", "old"), seen]):
             self.says(SAVES, LOOKS + looks, 1, [("missing", "parent-1", A)])
 
+    def test_whoever_sees_one_of_somebody_sees_all_of_them(self):
+        # The parent only reads, and is left on an old copy of the data: what they had stays, and nothing new comes.
+        saves = [*SAVES, (5200, 5300, B, "saved")]
+        looks = [*LOOKS, look(5400, 5500, "pupil-1", "new", A, B), look(1500, 1600, "parent-1", "old", A)]
+        self.says(saves, [*looks, look(6000, 6100, "parent-1", "new", A)], 1, [("missing", "parent-1", B)])
+        self.says(saves, [*looks, look(6000, 6100, "parent-1", "new", A, B)], 0)
+        # Not finished yet, or perhaps not.
+        for asked in (5250, 5300):
+            self.says(saves, [*looks, look(asked, 6100, "parent-1", "new", A)], 0)
+        # It holds also for a page before the first one that has any of them.
+        looks = [*LOOKS, look(5400, 5500, "pupil-1", "new", A, B), look(6000, 6100, "parent-1", "new", A, B)]
+        self.says(saves, [look(1500, 1600, "parent-1", "old"), *looks], 1, [("missing", "parent-1", A)])
+
+    def test_those_of_another_sender_are_another_matter(self):
+        other = "save-pupil-2-1"
+        saves = [*SAVES, (1000, 1100, other, "saved")]
+        looks = [*LOOKS, look(1200, 1300, "pupil-2", "old", other), look(1500, 1600, "parent-1", "old", A)]
+        self.says(saves, looks, 0)
+
+    def test_a_save_without_an_answer_counts_for_the_others_once_it_was_seen(self):
+        saves = [*SAVES, (1000, 1100, B, "unknown")]
+        first, last = LOOKS
+        looks = [first, {**last, "saves": [A, B]}, look(1500, 1600, "parent-1", "old", A)]
+        # The sender has it on a page that is there at 5100. Before that, nobody knows.
+        self.says(saves, [*looks, look(5100, 5200, "parent-1", "new", A)], 0)
+        self.says(saves, [*looks, look(5101, 5200, "parent-1", "new", A)], 1, [("missing", "parent-1", B)])
+
+    def test_a_page_can_finish_it_before_the_answer_comes(self):
+        saves = [(1000, 1190, A, "saved")]
+        seen = look(1010, 1050, "teacher-1", "old", A)
+        self.says(saves, [*LOOKS, seen, look(1050, 1150, "pupil-1", "old")], 0)
+        self.says(saves, [*LOOKS, seen, look(1051, 1150, "pupil-1", "old")], 1, [("missing", "pupil-1", A)])
+
     def test_nobody_else_has_to_see_it(self):
         self.says(SAVES, [*LOOKS, look(1700, 1800, "teacher-2", "old")], 0)
 
@@ -102,7 +136,7 @@ class Rules(unittest.TestCase):
         self.says(saves, [first, shows, {**last, "saves": [A, B]}], 0)
         self.says(saves, [first, shows, last], 1, [("missing", "pupil-1", B)])
         # Somebody else has seen it, and so had whoever sent it to.
-        shows = look(1400, 1500, "teacher-1", "old", B)
+        shows = look(1400, 1500, "teacher-1", "old", A, B)
         self.says(saves, [first, shows, last], 1, [("missing", "pupil-1", B)])
 
     def test_a_save_that_was_not_done(self):
@@ -128,7 +162,15 @@ class Rules(unittest.TestCase):
         self.says(SAVES, [*LOOKS, look(6000, 6100, "pupil-1", "new", A, B)], 1, [("nowhere", "pupil-1", B)])
         saves = [*SAVES, (7000, 7100, B, "saved")]
         self.says(saves, [*LOOKS, look(6000, 6100, "pupil-1", "new", A, B)], 1, [("nowhere", "pupil-1", B)])
-        self.says(saves, [*LOOKS, look(6000, 7000, "pupil-1", "new", A, B)], 0)
+        self.says(saves, [*LOOKS, look(6000, 7000, "pupil-1", "new", A, B), look(7200, 7300, "pupil-1", "new", A, B)], 0)
+
+    def test_what_should_not_be_there_says_nothing_else(self):
+        for heard, rule in (("refused", "refused"), ("nothing", "refused"), (None, "nowhere")):
+            saves = [*SAVES, (1000, 1100, B, heard)] if heard else SAVES
+            shows = look(1500, 1600, "teacher-2", "old", B)
+            with self.subTest(heard):
+                # Nobody has to see it, and the teacher doesn't have to see the other one.
+                self.says(saves, [*LOOKS, shows, look(6000, 6100, "teacher-2", "new")], 1, [(rule, "teacher-2", B)])
 
     def test_a_message_that_somebody_put_away(self):
         parent = [look(1500, 1600, "parent-1", "old", A), away(1700, 1800, "parent-1", A)]
@@ -182,6 +224,27 @@ class ProvesNothing(unittest.TestCase):
     def test_a_mistake_counts_more_than_that(self):
         self.assertEqual(check(SAVES, [look(1200, 1300, "pupil-1", "old", A, A)])[0], 1)
 
+    def test_a_save_that_its_sender_never_looked_for(self):
+        saves = [*SAVES, (5200, 5300, B, "saved")]
+        others = look(6000, 6100, "parent-1", "new", A, B)
+        for name, looks in (
+            ("no look", [*LOOKS, others]),
+            ("one before the answer was there", [*LOOKS, others, look(5250, 5400, "pupil-1", "new", A, B)]),
+            ("one in the same millisecond", [*LOOKS, others, look(5300, 5400, "pupil-1", "new", A, B)]),
+        ):
+            with self.subTest(name):
+                code, wrong, _, said = check(saves, looks)
+                self.assertEqual((code, wrong), (2, []), said)
+                self.assertIn(B, said)
+        self.assertEqual(check(saves, [*LOOKS, others, look(5301, 5400, "pupil-1", "new", A, B)])[0], 0)
+        # Nobody has to look for the others.
+        for heard in ("nothing", "refused", "unknown"):
+            self.assertEqual(check([*SAVES, (5200, 5300, B, heard)], LOOKS)[0], 0, heard)
+
+    def test_it_says_how_many_looks_each_person_has(self):
+        said = check(SAVES, [*LOOKS, look(1500, 1600, "parent-1", "old", A)])[3]
+        self.assertEqual(sorted(PERSON.findall(said)), [("parent-1", "1", "0"), ("pupil-1", "2", "1")])
+
     def test_a_line_that_nobody_can_read(self):
         good = json.dumps(LOOKS[0])
         for name, saves, looks in (
@@ -195,15 +258,41 @@ class ProvesNothing(unittest.TestCase):
             ("too few words", [*SAVES, "1 2 save-pupil-1-2"], LOOKS),
             ("not from a person", [*SAVES, (1, 2, "save-7", "saved")], LOOKS),
             ("one text twice", [*SAVES, *SAVES], LOOKS),
+            # Python gives up on it, and would end with 1.
+            ("a very deep one", SAVES, [*LOOKS, "[" * 200_000]),
+        ):
+            with self.subTest(name):
+                code, wrong, _, said = check(saves, looks)
+                self.assertEqual((code, wrong), (2, []), said)
+
+    def test_a_mistake_beside_a_line_that_nobody_can_read(self):
+        twice = look(6000, 6100, "pupil-1", "new", A, A)
+        for saves, looks in ((SAVES, [*LOOKS, twice, "page"]), ([*SAVES, "1 2"], [*LOOKS, twice])):
+            code, wrong, _, said = check(saves, looks)
+            self.assertEqual((code, wrong), (1, [("twice", "pupil-1", A)]), said)
+
+    def test_the_lost_line_can_be_the_reason(self):
+        for name, saves, looks in (
+            ("it was sent there", [*SAVES, "1000 1100 save-pupil-1-2"], [*LOOKS, look(6000, 6100, "pupil-1", "new", A, B)]),
+            ("it was put away there", SAVES, [*LOOKS, look(1500, 1600, "parent-1", "old", A), '{"asked": 1700, "ha', look(6000, 6100, "parent-1", "new")]),
+            ("perhaps it was not saved", [*SAVES, (1000, 1100, B, "saved"), (1000, 1100, B, "refused")], LOOKS),
+            ("one of the two is right", [*SAVES, (1000, 1100, B, "refused"), (1000, 1100, B, "saved")], [*LOOKS, look(6000, 6100, "pupil-1", "new", A, B)]),
         ):
             with self.subTest(name):
                 code, wrong, _, said = check(saves, looks)
                 self.assertEqual((code, wrong), (2, []), said)
 
     def test_a_file_that_is_not_there(self):
-        ran = subprocess.run([sys.executable, CHECK, "/no/saves", "/no/looks"], capture_output=True, text=True, timeout=60)
-        self.assertEqual(ran.returncode, 2, ran.stderr)
-        self.assertNotIn("Traceback", ran.stderr)
+        with tempfile.TemporaryDirectory() as folder:
+            saves, looks = Path(folder, "saves"), Path(folder, "looks")
+            saves.write_text("".join(" ".join(map(str, one)) + "\n" for one in SAVES), encoding="utf-8")
+            looks.write_text("".join(json.dumps(one) + "\n" for one in LOOKS), encoding="utf-8")
+            for files in ((saves, "/no/looks"), ("/no/saves", looks), ("/no/saves", "/no/looks")):
+                ran = subprocess.run([sys.executable, CHECK, *files], capture_output=True, text=True, timeout=60)
+                self.assertEqual(ran.returncode, 2, ran.stdout + ran.stderr)
+                self.assertNotIn("WRONG", ran.stdout)
+                self.assertIn("/no/", ran.stdout + ran.stderr)
+                self.assertNotIn("Traceback", ran.stderr)
 
 
 SEES = {"pupil-1": ("pupil-1", "teacher-1", "parent-1"), "pupil-2": ("pupil-2", "teacher-1"), "teacher-1": ("teacher-1", "pupil-1", "parent-1")}
@@ -238,6 +327,9 @@ def a_run(seed):
             # The parent stays on their old version.
             release = "new" if at >= switch and person != "parent-1" else "old"
             looks.append(look(asked, had, person, release, *shown))
+        # Everybody looks once more at the end.
+        shown = [text for text in may if moments[text] <= 102_000]
+        looks.append(look(102_000, 102_500, person, "old" if person == "parent-1" else "new", *shown))
     chance.shuffle(looks)
     return saves, looks
 
@@ -277,6 +369,34 @@ class WholeRuns(unittest.TestCase):
                         return page["who"], text
 
         self.finds("missing", plant)
+
+    def test_somebody_who_is_left_on_an_old_copy(self):
+        def plant(saves, looks):
+            mine = [page for page in looks if page["who"] == "parent-1"]
+            then = max((page for page in mine if page["had"] < 50_000), key=lambda page: page["had"])
+            later = {text for sent, _, text, _ in saves if sent > then["had"]}
+            for page in mine:
+                if page["asked"] > then["had"]:
+                    page["saves"] = [text for text in page["saves"] if text not in later]
+            lost = (text for sent, _, text, heard in saves if sent > then["had"] and heard == "saved" and "pupil-1" in text)
+            return "parent-1", next(lost)
+
+        self.finds("missing", plant)
+
+    def test_looks_that_were_not_written_down(self):
+        def without(is_lost):
+            def one(seed):
+                saves, looks = a_run(seed)
+                return check(saves, [page for page in looks if not is_lost(page)])
+            return many(one)
+
+        for name, is_lost in (
+            ("those of one sender", lambda page: page["who"] == "pupil-2"),
+            ("all from soon after the switch on", lambda page: page["asked"] > 60_000),
+        ):
+            for seed, (code, wrong, _, said) in enumerate(without(is_lost)):
+                self.assertEqual((code, wrong), (2, []), f"{name}, seed {seed}: {said}")
+                self.assertRegex(said, r"save-pupil-2-\d+")
 
     def test_a_page_with_a_refused_save(self):
         def plant(saves, looks):
