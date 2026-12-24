@@ -5,8 +5,10 @@ use crate::stage::{
 };
 use yours_core::formats::release::Migration;
 use yours_core::ids::ReleaseId;
+use yours_core::machine::{MachineState, Purpose};
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState, Switch};
-use yours_core::serves::World;
+use yours_core::serves::{Serves, World};
 use yours_core::version::UpdateState;
 use yours_testkit::build::{operation, person, release};
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -236,6 +238,39 @@ fn a_switch_that_goes_back_leaves_everything_as_it_was() {
     assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
     assert!(stage.has("pupil-1", "steps", "late"));
     assert!(stage.saves("pupil-1", "steps", "after"));
+}
+
+/// The switch starts the new main app before it holds anybody's page. When it goes back, that app and its release
+/// stay until the update is cleared up, which a new program does as well.
+#[test]
+fn the_new_app_of_a_switch_that_went_back_goes_when_the_update_is_cleared_up() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = until_the_switch(&stage);
+    stage
+        .live
+        .faults
+        .next(LiveCall::Migrate, LiveFault::Refuses);
+    assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    let record = stage.record();
+    assert_eq!(record.state, UpdateState::Stopped);
+    let new_app = Purpose::App(Serves::Everyone {
+        release: record.to.clone(),
+    });
+    let has_new_app = || {
+        let rows = run(stage.ledger.machines()).unwrap();
+        rows.iter().any(|row| {
+            row.purpose == new_app && row.world == World::Live && row.state != MachineState::Gone
+        })
+    };
+    assert!(has_new_app());
+    assert!(run(stage.ledger.base(&record.to)).unwrap().is_some());
+
+    drop(program);
+    let program = stage.program_after_a_crash();
+    assert!(matches!(program.ends(), How::Stopped { .. }));
+    assert!(!has_new_app());
+    assert_eq!(run(stage.ledger.base(&record.to)), Ok(None));
+    assert!(!stage.check(&program));
 }
 
 /// Brings an update so far that only the switch is left.

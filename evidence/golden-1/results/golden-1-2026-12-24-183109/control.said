@@ -1,0 +1,9 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="65ce627ab9b5" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28601 output_tokens=2355 cost_micro_dollars=161504 spent_micro_dollars=161504
+ INFO yours_adapter_llm: asked the AI question="2d4507f51c7a" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27730 output_tokens=1692 cost_micro_dollars=144760 spent_micro_dollars=306264
+ INFO yours_wishes::build::code: a test ran with the change wish=7cdab15ffbda019650a78307e1ba6911 try_number=1 own=true steps=26 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=7cdab15ffbda019650a78307e1ba6911 try_number=1 own=true steps=26 passed=true
+ INFO yours_adapter_llm: asked the AI question="65ce627ab9b5" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=306264
+ INFO yours_adapter_llm: asked the AI question="29eb8e3c2f44" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27681 output_tokens=1582 cost_micro_dollars=142364 spent_micro_dollars=448628
+ INFO yours_wishes::build::code: a test ran with the change wish=fbca0f7105958302bf8d849d412016cc try_number=1 own=true steps=26 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=fbca0f7105958302bf8d849d412016cc try_number=1 own=true steps=26 passed=true

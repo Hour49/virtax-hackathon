@@ -93,6 +93,7 @@ class Stored(unittest.TestCase):
                 head, body = text.split("\n\n", 1)
                 self.assertIn(f"command:  apps/control/tests/copy-switch-live.sh {what}\ncommit:   {run.commit}\ndate:     20", head)
                 self.assertIn("\nvirtax:   vx 0.0.0, a fake\n", head)
+                self.assertRegex(head, r"\nfolder:   the run's own, with the ledger, was in /\S+/tmp \(\S+\)\n")
                 self.assertIn(f"== {what}: kill -9 in the middle (after ", body)
                 self.assertTrue(body.endswith("all checks passed, everything removed\n\nended with: 0\n"), body)
                 # What the terminal got, and after it only the name of the file.
