@@ -267,6 +267,15 @@ fn what_the_parser_leaves_out_adds_up() {
 /// The two pages of a line differ in something that is easy to lose.
 const STILL_COUNTS: &str = "
 a space next to a comment | <p>Ana<!-- A --> Mara</p> | <p>Ana<!-- A -->Mara</p>
+beside a hidden block | <div>Mark: 1 <p hidden>x</p>0</div> | <div>Mark: 1<p hidden>x</p>0</div>
+behind a hidden block | <div>Mark: 1<p hidden>x</p> 0</div> | <div>Mark: 1<p hidden>x</p>0</div>
+beside a hidden form | <div>Mark: 1 <form hidden>x</form>0</div> | <div>Mark: 1<form hidden>x</form>0</div>
+beside a popover | <div>Mark: 1 <div popover>x</div>0</div> | <div>Mark: 1<div popover>x</div>0</div>
+beside a closed dialog | <div>Mark: 1 <dialog>x</dialog>0</div> | <div>Mark: 1<dialog>x</dialog>0</div>
+beside an open dialog | <div>Mark: 1 <dialog open>x</dialog>0</div> \
+    | <div>Mark: 1<dialog open>x</dialog>0</div>
+beside a table at the side | <div>Mark: 1 <table align=left></table>0</div> \
+    | <div>Mark: 1<table align=left></table>0</div>
 spaces in an element of a pre | <pre><b>a  b</b></pre> | <pre><b>a b</b></pre>
 spaces in a listing | <listing>a  b</listing> | <listing>a b</listing>
 spaces in a drawing | <svg><text>a  b</text></svg> | <svg><text>a b</text></svg>

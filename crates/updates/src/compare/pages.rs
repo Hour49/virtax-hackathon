@@ -434,9 +434,19 @@ fn edges(text: Source) -> [bool; 2] {
     let beside = [text.prev_sibling(), text.next_sibling()];
     beside.map(|beside| {
         in_head
-            || beside
-                .or(around)
-                .is_some_and(|node| is_one_of(node, &BLOCKS))
+            || match beside {
+                Some(beside) => is_one_of(beside, &BLOCKS) && !is_out_of_line(beside),
+                None => around.is_some_and(|around| is_one_of(around, &BLOCKS)),
+            }
+    })
+}
+
+/// HTML itself shows these at the side, on top or not at all. So the texts before and after them are one line.
+fn is_out_of_line(node: Source) -> bool {
+    node.value().as_element().is_some_and(|element| {
+        let has = |name| element.attr(name).is_some();
+        let is_at_side = element.name() == "table" && has("align");
+        element.name() == "dialog" || has("hidden") || has("popover") || is_at_side
     })
 }
 
