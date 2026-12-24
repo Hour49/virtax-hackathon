@@ -18,6 +18,7 @@ mod results;
 mod room;
 mod side_by_side;
 mod slow;
+mod speed;
 mod stage;
 mod stops;
 mod told;

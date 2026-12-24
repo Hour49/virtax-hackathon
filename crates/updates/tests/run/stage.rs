@@ -270,7 +270,11 @@ pub struct Trouble {
     pub main_app: AtomicBool,
     /// The ledger can't save what the next try has built.
     pub after_a_build: AtomicBool,
+    /// Happens once, in the middle of a round: while the records of a person are looked for.
+    pub meanwhile: Mutex<Option<Meanwhile>>,
 }
+
+type Meanwhile = Box<dyn FnOnce() + Send>;
 
 /// Which checks ran in which world: `None` is an owner's.
 type Ran = Arc<Mutex<Vec<(TestWorldId, Option<FamilyId>)>>>;
@@ -509,6 +513,9 @@ impl Eyes {
                 "no copy of the live database"
             );
         }
+        if let Some(happens) = self.trouble.meanwhile.lock().unwrap().take() {
+            happens();
+        }
         if takes_one(&self.trouble.records) {
             return Err(our_failure());
         }
@@ -602,8 +609,7 @@ impl Stage {
         let first = release(OLD);
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
-        let main = main_app(OLD);
-        drop(fleet.lease(&World::Live, &main).await.unwrap());
+        drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
         let new_app = Arc::new(Mutex::new(GOOD));
         let eyes = Eyes {
             ledger: ledger.clone(),
