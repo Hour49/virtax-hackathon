@@ -18,7 +18,7 @@ fn a_page_that_nobody_can_read_is_never_the_same() {
     let at = right.find('\u{fffd}').unwrap();
     let mut broken = right.clone().into_bytes();
     broken.splice(at..at + 3, [0xff]);
-    let large = page(&"x".repeat(600 * 1024)).into_bytes();
+    let large = page(&"x".repeat(4 << 20)).into_bytes();
     let right = worlds(&right, &right, &right, &right);
     assert_eq!(said(&right), Same);
     let troubles: [Trouble; 4] = [
