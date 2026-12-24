@@ -11,6 +11,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -46,7 +47,9 @@ take() {
 # No pause is waited for. Only a loop that asks again (0.2) lets the others work for a moment, and so does the strip's line
 # (1). By bash itself: a program for each pause made nearly all the time of these tests.
 exec {nothing}<><(:)
+# Nobody else ends a take whose test is gone: it is in a session of its own, where ctrl+c does not reach it.
 sleep() {
+    kill -0 "$TEST" 2>/dev/null || exit 1
     case $1 in 0.*) ;; *) echo "sleep $1" >>"$LOG" ;; esac
     case $1 in 0.2) read -rt 0.01 -u "$nothing" ;; 1) read -rt 0.5 -u "$nothing" ;; esac
     return 0
@@ -131,7 +134,7 @@ FACTS = {"public": "127.0.0.1:18180", "owner": "teacher-2", "release": "release-
 class Take:
     """update-take.sh, and `run` in a thread of its own as the run that it films."""
 
-    def __init__(self, run, patience=PATIENCE, **env):
+    def __init__(self, run, after_ready=None, **env):
         self.folder = pathlib.Path(tempfile.mkdtemp(prefix="take-"))
         try:
             for name in ("bin", "stage", "facts", "model"):
@@ -148,12 +151,14 @@ class Take:
             self.log.touch()
             environment = os.environ | {
                 "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "STAGE": str(self.folder / "stage"), "TAKE_FACTS": str(self.facts),
-                "PLAYWRIGHT": "/nowhere", "MODEL": str(self.folder / "model"), "LOG": str(self.log)} | env
+                "PLAYWRIGHT": "/nowhere", "TEST": str(os.getpid()), "MODEL": str(self.folder / "model"), "LOG": str(self.log)} | env
             script = subprocess.Popen(["bash", self.folder / "update-take.sh"], env=environment, text=True, stdin=subprocess.DEVNULL,
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
             threading.Thread(target=run, args=(self,), daemon=True).start()
+            if after_ready is not None:
+                self.waits_for("facts", "ready")
             try:
-                self.said, _ = script.communicate(timeout=patience)
+                self.said, _ = script.communicate(timeout=PATIENCE if after_ready is None else after_ready)
             except subprocess.TimeoutExpired:
                 # With everything that it has started: they have its output too, and would keep us waiting for its end.
                 os.killpg(script.pid, signal.SIGKILL)
@@ -306,7 +311,24 @@ class TheTake(unittest.TestCase):
 
     def test_a_take_that_does_not_end_is_a_failed_test_and_not_one_that_hangs(self):
         with self.assertRaisesRegex(AssertionError, "it did not end"):
-            Take(lambda take: take.tells("run.json", json.dumps(FACTS)), patience=1)
+            # The film runs then, so there are children that have its output.
+            Take(lambda take: take.tells("run.json", json.dumps(FACTS)), after_ready=0.1)
+
+    def test_a_take_ends_when_its_test_is_killed(self):
+        begins = "import json, test_update_take as t; t.Take(lambda take: take.tells('run.json', json.dumps(t.FACTS)))"
+        with tempfile.TemporaryDirectory(prefix="killed-") as folder:
+            test = subprocess.Popen([sys.executable, "-c", begins], cwd=HERE, env=os.environ | {"TMPDIR": folder, "PYTHONDONTWRITEBYTECODE": "1"})
+            said = lambda name: self.until(lambda: list(pathlib.Path(folder).glob(f"take-*/facts/{name}")))
+            self.assertTrue(said("ready"))
+            test.kill()
+            test.wait()
+            self.assertTrue(said("filmed"), "the take lives on")
+
+    def until(self, asks):
+        end = time.monotonic() + PATIENCE
+        while not (answer := asks()) and time.monotonic() < end:
+            time.sleep(0.01)
+        return answer
 
     def test_without_its_run_it_gives_up_after_its_limit(self):
         take = Take(lambda take: None, RUN_SECONDS="0")
