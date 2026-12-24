@@ -98,13 +98,13 @@ fn without_the_reason_the_line_says_what_is_true_for_both() {
     });
 }
 
-/// The bar of the trial, as a person reads it.
+/// The sentences in the bar of the trial, to the letter.
 fn trial_bar(page: &Shown) -> String {
     assert!(page.has_frame(), "{}", page.html);
-    let (parsed, bar) = (page.parsed(), selector("header.trial"));
-    let bar = parsed.select(&bar).next().unwrap();
-    let words: Vec<_> = bar.text().flat_map(str::split_whitespace).collect();
-    words.join(" ")
+    let (parsed, what) = (page.parsed(), selector("header.trial p"));
+    let sentences = parsed.select(&what);
+    let sentences: Vec<String> = sentences.map(|one| one.text().collect()).collect();
+    sentences.join(" ")
 }
 
 #[test]
