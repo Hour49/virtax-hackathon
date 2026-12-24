@@ -88,6 +88,21 @@ answer. **Not seen on virtax:** how long one round takes, and whether its one qu
 `control` starts and ends the other sessions of the live database. That is why it has to be read once more, and
 tried alone on the VM, before it runs beside a run that counts.
 
+## A take from the film of one tab
+
+The scene from a sentence to a yes is not recorded on this stage. `evidence/golden-1/live.sh` films the one tab in which
+the test program makes the wish (1920x1200, only the page, at its real times), and `label.sh` makes a take of that file:
+
+```bash
+demo/record/label.sh FILM.mp4 TAKE.mp4 'One run, 24 December 2026.'
+```
+
+The take is the upper 1920x1080, cut and not scaled, with one line in every picture: "A test program types and clicks."
+and then the third argument, which is the date of that run and how many runs there were. The first half is fixed in the
+script, so no take of such a run is made without it. It refuses a film of another size and replaces nothing. The line
+and where the take came from are written beside it. `python3 demo/record/test_label.py` tests it with a fake ffmpeg. One
+real take was made from a film of the offline rehearsal on 24 December 2026 and looked at; none from a run on virtax yet.
+
 ## Rules for a take
 
 They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:

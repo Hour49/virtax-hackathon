@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# label.sh IN.mp4 OUT.mp4 REST: makes a take for the film out of the film of one tab of golden path 1
+# (evidence/golden-1/live.sh with FILM=yes: 1920x1200, only the page, at its real times).
+#
+# OUT is the upper 1920x1080 of IN, cut and not scaled (scaled down, the letters of the page get too small), with one
+# line in every picture: "A test program types and clicks." and then REST, which is the date of that run and how many
+# runs there were, for example 'One run, 24 December 2026.' The first half is fixed here, so that no take of such a
+# run is made without it: nobody typed or clicked there. The line also goes into OUT's .txt, with where it came from.
+#
+# Nothing is replaced. It needs ffmpeg with drawtext, ffprobe and a font (LABEL_FONT, else DejaVu Sans).
+set -euo pipefail
+LINE="A test program types and clicks."
+die() { echo "label.sh: $*" >&2; exit 2; }
+[ $# = 3 ] || die "usage: label.sh IN.mp4 OUT.mp4 'One run, 24 December 2026.'"
+in=$1 out=$2 rest=$3
+font=${LABEL_FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}
+[ -f "$in" ] || die "there is no $in"
+[[ $out == *.mp4 ]] || die "OUT has to end with .mp4: $out"
+to=${out%.mp4}
+[ ! -e "$out" ] && [ ! -e "$to.txt" ] || die "$out or its .txt is there already: nothing is replaced"
+[ -n "${rest//[[:space:]]/}" ] || die "REST is empty: the date of the run and how many runs there were"
+[[ $rest != *$'\n'* ]] || die "REST has to be one line"
+[ -f "$font" ] || die "there is no font $font (LABEL_FONT)"
+# The filter gets two paths, and these signs would end them.
+case "$to$font" in *[":,;'[]\\"]*) die "a path of OUT or of the font has one of : , ; ' [ ] \\ in it" ;; esac
+size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$in") || die "$in can't be read"
+[ "$size" = 1920,1200 ] || die "$in is $size, and the film of a tab is 1920,1200: nothing is scaled here"
+printf '%s %s' "$LINE" "$rest" >"$to.line"
+ffmpeg -hide_banner -loglevel error -xerror -y -i "$in" -an \
+    -vf "crop=1920:1080:0:0,drawtext=fontfile=$font:textfile=$to.line:fontsize=34:fontcolor=white:box=1:boxcolor=black@0.75:boxborderw=18:x=(w-text_w)/2:y=h-text_h-54" \
+    -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "$to.part.mp4" || die "the take failed, and $to.part.mp4 is not a take"
+mv "$to.part.mp4" "$out"
+# What it can be made from again.
+here=$(cd "$(dirname "$0")" && pwd)
+printf 'take:    %s\nfrom:    %s\nline:    %s\ncommit:  %s%s\ndate:    %s\n' "$(basename "$out")" "$in" "$(cat "$to.line")" "$(git -C "$here" rev-parse HEAD 2>/dev/null || echo 'not in a git repository')" \
+    "$([ -z "$(git -C "$here" status --porcelain 2>/dev/null | head -1)" ] || echo ' with changes that are not committed')" "$(date -u +%FT%TZ)" >"$to.txt"
