@@ -6,17 +6,24 @@ use crate::stage::{
     BREAKS_APP, BROKEN, GOOD, How, NOT_NOW, Now, Program, Stage, Wish, a_wish, id, no_answer,
     our_failure,
 };
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use yours_core::ports::ledger::Ledger;
+use yours_core::formats::change::Change;
+use yours_core::ids::Hash;
+use yours_core::ports::fleet::FleetError;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::platform::{Points, Which};
+use yours_core::ports::versions::{RebuildError, Rebuilt};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_core::version::{OldVersionSafety, UpdateState};
+use yours_core::version::{MadeBy, OldVersionSafety, UpdateState};
+use yours_testkit::answers::FakeRebuild;
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::places::{Hangs, Places};
 use yours_testkit::run;
 use yours_testkit::updates::Makes;
 use yours_updates::plan::{MOST_GOES, MOST_ROUNDS};
+use yours_updates::rebuild::{Ports, Rebuilder};
 
 const fn steps(tries: &'static [&'static str], old: Option<OldVersionSafety>) -> Wish {
     a_wish("steps", &["pupil-1"], tries, old)
@@ -261,6 +268,77 @@ fn what_is_ours_for_certain_costs_no_go() {
         }
         assert_eq!(program.looks(), 0, "{name}");
         stage.builds.plan(&id("steps"), 1, Makes::CarriedOver);
+        assert_eq!(program.goes_on(), Now::NoUpdate, "{name}");
+        assert!(stage.check(&program));
+        assert_eq!(stage.uses("pupil-1"), "steps, new", "{name}");
+    }
+}
+
+/// The real `Rebuilder` builds `steps` again. Its old files can't be made any more, so the first try asks the AI, and
+/// the answer is the change of before.
+fn built_for_real(stage: &Stage) -> Arc<FakeRebuild> {
+    let old = stage.version("steps").build.unwrap();
+    stage.change_version("steps", |row| {
+        let files = &mut row.build.as_mut().unwrap().files;
+        *files.values_mut().next().unwrap() = Hash::of(b"other bytes");
+    });
+    let rebuild = Arc::<FakeRebuild>::default();
+    let ports = Ports {
+        fleet: stage.fleet.clone(),
+        workspace: stage.platform.clone(),
+        rebuild: rebuild.clone(),
+    };
+    *stage.real_builds.lock().unwrap() = Some(Arc::new(Rebuilder::new(ports)));
+    answers(&rebuild, Ok(old.change));
+    rebuild
+}
+
+fn answers(rebuild: &FakeRebuild, answer: Result<Change, FleetError>) {
+    let answer = answer.map(|change| Rebuilt {
+        change,
+        made_by: MadeBy {
+            model: "a-model".to_owned(),
+            prompt_version: "wish-code-3".to_owned(),
+        },
+    });
+    rebuild.answer(&id("steps"), 1, answer.map_err(RebuildError::Fleet));
+}
+
+/// Trouble for the real `Rebuilder`: on the stage, or in what `Rebuild` says.
+type FailsForReal<'a> = &'a dyn Fn(&Stage, &FakeRebuild);
+
+/// No code of a wish runs where these happen. The plain new app works a moment later, and all the same no go is used
+/// up: three short failures of ours would leave a good version behind.
+#[test]
+fn short_trouble_of_ours_while_a_version_is_built_costs_no_go() {
+    let no_ledger = || {
+        let why = "a planned failure".to_owned();
+        LedgerError::Failed { why }.into()
+    };
+    let ways: [(&str, FailsForReal<'_>); 3] = [
+        ("the ledger fails before the question", &|_, rebuild| {
+            answers(rebuild, Err(no_ledger()));
+        }),
+        ("no room to read the new main app", &|stage, _| {
+            fleet(FleetCall::Workspace, FleetFault::Full)(stage);
+        }),
+        ("no room for the new clean point", &|stage, _| {
+            fleet(FleetCall::Publish, FleetFault::Full)(stage);
+        }),
+    ];
+    for (name, fails) in ways {
+        let stage = Stage::new(&[steps(&[GOOD], None)]);
+        let change = stage.version("steps").build.unwrap().change;
+        let rebuild = built_for_real(&stage);
+        let program = before_the_versions(&stage);
+        for _ in 0..2 * MOST_GOES {
+            fails(&stage, &rebuild);
+            waits(&program, name);
+            assert_eq!(stage.fleet.faults.left(), 0, "{name}");
+            assert_eq!(stage.goes("steps"), 0, "{name}");
+        }
+        assert_eq!(program.looks(), 0, "{name}: nobody has to look");
+        answers(&rebuild, Ok(change));
         assert_eq!(program.goes_on(), Now::NoUpdate, "{name}");
         assert!(stage.check(&program));
         assert_eq!(stage.uses("pupil-1"), "steps, new", "{name}");
