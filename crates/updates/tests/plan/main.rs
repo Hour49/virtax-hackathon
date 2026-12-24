@@ -4,6 +4,7 @@
 mod decide;
 mod goes;
 mod impossible;
+mod kept;
 mod owner;
 mod people;
 mod stage;

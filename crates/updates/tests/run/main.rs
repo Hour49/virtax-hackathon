@@ -15,6 +15,7 @@ mod order;
 mod outside;
 mod owner;
 mod results;
+mod side_by_side;
 mod stage;
 mod stops;
 mod told;

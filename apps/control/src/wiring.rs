@@ -3,6 +3,7 @@
 pub mod databases;
 pub mod facts;
 mod installation;
+pub mod kept_pages;
 pub mod live;
 mod passes;
 pub mod recovering;
@@ -11,6 +12,7 @@ pub mod system;
 pub mod tidying;
 
 use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::wishes::no_ai::NoAi;
 use crate::manage::wishes::work::{self, Settling, Wishing};
 use crate::manage::wishes::{self, Wishes};
@@ -32,6 +34,7 @@ use yours_core::ids::ReleaseId;
 use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
@@ -43,6 +46,7 @@ use yours_core::secret::Secret;
 use yours_core::time::Time;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
@@ -61,6 +65,8 @@ pub struct Ports {
     pub fleet: Arc<dyn Fleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
+    /// `Mounted` hands it on to the run of an update, so there is only one.
+    pub kept: Arc<dyn KeptPages>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
     /// The one of the whole program, or two could work on the same operation.
@@ -97,6 +103,10 @@ pub struct Mounted {
     pub rebuild: Arc<dyn Rebuild>,
     /// It also writes down each open yes, which an update asks for (`OpenYeses`).
     pub trials: Arc<Trials>,
+    /// Where the run of an update keeps the pages for the owner. `shown` reads the same ones.
+    pub kept: Arc<dyn KeptPages>,
+    /// The kept pages in their closed frames. It gives the owner's page their addresses.
+    pub shown: Arc<ShownPages>,
 }
 
 /// `pass_key` signs the passes. It is random and made at every start.
@@ -115,13 +125,7 @@ pub async fn mount_with(
     pass_key: [u8; 32],
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
-    let access = Arc::new(Access::new(
-        Secret::new(pass_key),
-        ports.clock.clone(),
-        ports.ledger.clone(),
-        ports.live.clone(),
-        vec![],
-    ));
+    let access = access(&ports, pass_key);
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.sentence = sentence;
     let observations = visits_to_test_worlds(&ports, access.clone());
@@ -139,7 +143,9 @@ pub async fn mount_with(
         clock: ports.clock,
         ids: ports.ids,
     };
+    let shown_at = shown::Settings::new(&router.scheme, &router.host);
     let router = Arc::new(Router::start(outside.clone(), router).await);
+    let shown = shown_pages(ports.kept.clone(), &outside, router.clone(), shown_at);
     let outside = frame::Outside {
         live: outside.live,
         ledger: outside.ledger,
@@ -158,7 +164,7 @@ pub async fn mount_with(
             app: frame.clone(),
             trial: frame,
             manage: Arc::new(manage),
-            views: router.clone(),
+            views: shown.clone(),
         },
         gate: router,
         work: vec![
@@ -170,7 +176,19 @@ pub async fn mount_with(
         rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
+        kept: ports.kept,
+        shown,
     })
+}
+
+fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
+    Arc::new(Access::new(
+        Secret::new(pass_key),
+        ports.clock.clone(),
+        ports.ledger.clone(),
+        ports.live.clone(),
+        vec![],
+    ))
 }
 
 /// `access` is the one of the data endpoint, or every page would be refused.
@@ -279,6 +297,21 @@ impl Made {
     }
 }
 
+fn shown_pages(
+    kept: Arc<dyn KeptPages>,
+    outside: &router::Outside,
+    router: Arc<Router>,
+    settings: shown::Settings,
+) -> Arc<ShownPages> {
+    let outside = shown::Outside {
+        kept,
+        clock: outside.clock.clone(),
+        ids: outside.ids.clone(),
+        router,
+    };
+    Arc::new(ShownPages::new(outside, settings))
+}
+
 /// Everybody in the invented school. A visitor chooses one of them.
 fn invented_people() -> Vec<TestPerson> {
     let people = School::invented().people.into_iter();
@@ -367,6 +400,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         fleet,
         workspace: platform.clone(),
         dialer: platform,
+        kept: Arc::new(FakeKeptPages::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,

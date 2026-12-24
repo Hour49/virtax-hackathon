@@ -5,12 +5,14 @@
 //! whether the world that they get is right.
 
 use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
+use yours_core::formats::Route;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{
     FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId,
@@ -19,6 +21,7 @@ use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{OperationState, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
 use yours_core::ports::guest::DialError;
+use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::live_database::LiveDatabase;
@@ -31,7 +34,9 @@ use yours_core::ports::updates::{
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
-use yours_core::version::{Candidate, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord};
+use yours_core::version::{
+    Candidate, NotSeen, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord,
+};
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
     Visitor, built, extra, file, main_app, person, put, release, school_time, step, version, wish,
@@ -40,6 +45,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -80,6 +86,8 @@ pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
+/// Another build: the same page twice would be the same build.
+pub const LOOKS_NEW_TOO: &str = "looks different in another way";
 pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
@@ -132,6 +140,7 @@ pub struct Stage {
     pub checks: Arc<FakeChecks>,
     pub four_way: Arc<FakeFourWay>,
     pub old_with_new: Arc<FakeOldWithNew>,
+    pub kept: Arc<FakeKeptPages>,
     pub yeses: Arc<FakeOpenYeses>,
     records: Arc<FakeRecords>,
     clock: Arc<FakeClock>,
@@ -393,7 +402,7 @@ impl Eyes {
         ));
         let verdict = match new_wish.text.as_str() {
             DIFFERS => Verdict::Failed,
-            LOOKS_NEW => Verdict::LooksDifferent,
+            LOOKS_NEW | LOOKS_NEW_TOO => Verdict::LooksDifferent,
             NOT_COMPARED | SILENT => Verdict::Unsure,
             _ => Verdict::Passed,
         };
@@ -402,7 +411,17 @@ impl Eyes {
             SILENT => Some(no_page()),
             _ => None,
         };
-        Compared { verdict, failure }
+        let is_known = matches!(verdict, Verdict::Passed | Verdict::LooksDifferent);
+        Compared {
+            differs: (verdict == Verdict::LooksDifferent).then(two_pages),
+            not_seen: if is_known {
+                not_seen()
+            } else {
+                Default::default()
+            },
+            verdict,
+            failure,
+        }
     }
 
     /// Both run the plain new app, and everybody who plays there uses it.
@@ -452,6 +471,30 @@ impl Eyes {
         } else {
             Verdict::Passed
         })
+    }
+}
+
+/// What the comparison keeps of a page that looks different.
+pub fn two_pages() -> Differs {
+    let page = |text: &str| KeptPage {
+        address: Route::new("/messages").unwrap(),
+        html: format!("<main>{text}</main>"),
+        styles: BTreeMap::new(),
+    };
+    Differs {
+        pairs: vec![PagePair {
+            place: "journey check, step 1, on /messages".to_owned(),
+            old: page("before"),
+            new: page("after"),
+        }],
+        left_out: vec!["journey check, step 2, on /".to_owned()],
+    }
+}
+
+pub fn not_seen() -> NotSeen {
+    NotSeen {
+        pages: ["/messages".to_owned()].into(),
+        journeys: [JourneyId::new("teacher").unwrap()].into(),
     }
 }
 
@@ -519,6 +562,7 @@ impl Stage {
             ),
             records: Arc::new(FakeRecords::new(move |one| records.records(one))),
             old_with_new: Arc::default(),
+            kept: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
             joined_later: eyes.joined_later,
@@ -685,6 +729,7 @@ impl Stage {
             four_way: seam(&places, self.four_way.clone() as Arc<_>),
             records: seam(&places, self.records.clone() as Arc<_>),
             old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            kept: seam(&places, self.kept.clone()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
@@ -834,6 +879,7 @@ impl Stage {
         assert_eq!(run(self.live.gate(&World::Live)), Ok(Gate::Open));
         assert_eq!(run(self.ledger.open_operations()).unwrap(), vec![]);
         self.nothing_is_left();
+        assert_eq!(self.kept.all(), [], "pages of people are left");
         self.everybody_has_an_app();
         is_new
     }

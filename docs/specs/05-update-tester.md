@@ -31,7 +31,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Copy | the copier's own operation | the point, or nothing. It takes another one then |
 | New main app: base, database changes on a copy, the owner's checks, and a comparison with itself | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
 | One try of a version | `TryBegins` with its number, and `GoBegins`, because one try can begin up to three times. The build of the try before is removed first, because the row forgets it now | the same try again. The go that was cut off is used up. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
-| One round of tests | `TestsBegin` with its number | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
+| One round of tests | `TestsBegin` with its number, and the two pages before "a person decides" | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
 | The question to the owner | nothing | the same question. No answer never switches |
 | Go to the switch | who uses which version now | `ready` |
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held. If the new main app can't be had, or the point takes too long, the answer is "not now", and the switch comes again after the usual pause. The owner sees why and can stop the update |
@@ -94,7 +94,7 @@ To give something back, the run reads the row again, because the failure may hav
 
 1. After a switch, `cannot_start` is set for each old version that has no new one that passed and is not known to be safe. That includes one that was accepted in the last moment and is in no test. This comes first, so that nobody can go back to it while the rest is cleared up.
 2. A new version that passed becomes a candidate for sharing again, if the old one was shared.
-3. The test worlds and the point of the copy go away.
+3. The test worlds, the point of the copy and the pages that were kept for the owner go away.
 4. The clean points of versions that nobody uses go away. **These count as used:** the version of everybody's row, also of a running trial; every accepted version, until a newer one of its family is accepted and works with the live release; and every version that one of these is built on. The row of a version stays, without its build.
 5. If the update stopped, all new versions and the new release go away, unless that release is live.
 
@@ -165,7 +165,7 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 | Answer | Then |
 |---|---|
 | Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
-| Not usable | It costs a try. After the third one the version has failed, and the last reason goes to the owner |
+| Not usable | It costs a try. After the third one the version has failed. The owner sees the reason of each |
 | Not now: something could not be reached, and we don't know why | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
 | Ours: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | It costs no try. The same one comes again later, without a limit |
 
@@ -255,7 +255,22 @@ Every world has the same fixed time. `Observations` takes care of that.
 | No answer in time, or a run was cut off | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
-**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
+**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them is not in the check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
+
+### Side by side
+
+If a person decides, they need the two pages. But then the test worlds are gone, and the new version runs only on the new data, so nobody can open it. So the comparison keeps the pages (`Compared::differs`):
+
+- **Which ones:** each step that needs a person, by the name of its journey and its number. "Old" is A+, what people use now. "New" is B+, what they would get. Each comes with its style files, as they were recorded. The same two pages are kept once.
+- **Limits (starting values):** four pairs, and 2 MiB for all of them together with their style files. A pair that does not fit is left out, and the next one may still fit. **What is left out is named by its place,** as in a reason for the AI, so nobody says yes without knowing that there is more.
+- **Where:** in files next to the ledger (`KeptPages`, a port of its own; the folder is the ledger file's name with `.pages`). In the update's row they would be written again after every step, and a table of their own would be a new format of the ledger. Only our own user can read the files, because they are copies of what real people wrote. A new file takes the place of the old one in one step. A damaged one is an error, and never "there is none".
+- **When:** before the verdict goes into the ledger. In the other order, a crash between the two would leave a question without its pages for good. If they can't be stored, that is our own failure: "not now", and the round is given back.
+- **Whose:** one update, one version and one build. The pages of an earlier try are never shown for the next one.
+- **How long:** until the update is cleared up, also if it was stopped. `cleared_up` comes after they are gone.
+
+How the owner sees them is in [03](03-router.md), "Two pages side by side".
+
+**The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one. When the parent is built again, the tries and their reasons begin again.
 
 ## 4. Is the old version still safe?
 
@@ -421,3 +436,4 @@ People who stay on their old version get a fresh fork of it.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
 - [ ] A page opened while a copy is taken is answered at once. A save sent then waits and is applied once, or is given back to the person with a clear message.
 - [ ] A failing database change leaves the live app as it was.
+- [ ] Wherever the program ends, no question to the owner is without its two pages, and none of them is left after the update.
