@@ -178,6 +178,8 @@ fn class(operation: &Operation) -> Option<ClassId> {
             write: Write::CreateAssignment(new),
             ..
         } => Some(new.class.clone()),
+        // Not built yet, see `describe`.
+        Operation::ReadV2(_) | Operation::SaveV2 { .. } => None,
         Operation::Read(_) | Operation::Save { .. } => None,
     }
 }

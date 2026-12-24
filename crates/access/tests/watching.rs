@@ -3,13 +3,14 @@
 mod support;
 
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use support::*;
 use yours_access::{Access, Error, Operation, Output, Watched};
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::Read;
 use yours_core::formats::class_app_v2::Write;
-use yours_core::formats::release::{ContractName, OperationKind, OperationName};
-use yours_core::ids::{Hash, PersonId};
+use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName};
+use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::system::Clock;
 use yours_core::ports::versions::DataOperation;
@@ -116,6 +117,14 @@ fn another_pass_with_the_same_page_puts_nothing_into_the_list() {
     rig.wire = Some(signed(&claims(&other)));
     ask(&access, &rig, Read::Me).unwrap_err();
     assert_eq!(end(&access, &rig).unwrap().operations, []);
+}
+
+/// Each field by itself.
+fn hashes(fields: &Value) -> BTreeMap<FieldName, Hash> {
+    let fields = fields.as_object().unwrap().iter();
+    let hash = |value: &Value| Hash::of(value.to_string().as_bytes());
+    let fields = fields.map(|(name, value)| (FieldName::new(name.as_str()).unwrap(), hash(value)));
+    fields.collect()
 }
 
 /// A request, and what has to be written down about it: name, whose, fields, and whether it is allowed.
@@ -243,7 +252,12 @@ fn what_a_page_asks_in_contract_2_is_written_down_with_its_contract() {
                 OperationKind::Write
             },
             about,
-            content: Hash::of(fields.to_string().as_bytes()),
+            classes: fields["class"]
+                .as_str()
+                .map(|id| ClassId::new(id).unwrap())
+                .into_iter()
+                .collect(),
+            content: hashes(&fields),
             allowed,
         });
     }

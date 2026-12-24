@@ -5,6 +5,16 @@
     "from": "assignments.create",
     "to": "assignments.schedule",
     "kind": "write",
+    "renamed_fields": { "deadline": "due_at" },
     "why": "Both add one assignment to one class, for the same people and under the same rules. Only the field for its time has another name, and the value in it is the same."
+  },
+  {
+    "from_contract": "class-app-v1",
+    "to_contract": "class-app-v2",
+    "from": "messages.create",
+    "to": "messages.create",
+    "kind": "write",
+    "new_fields": { "teacher_only": false },
+    "why": "Both send one message to the same person under the same rules. A message of release 1 could always be read by everyone who may read it now with teacher_only false, and the change gives all old messages that value."
   }
 ]

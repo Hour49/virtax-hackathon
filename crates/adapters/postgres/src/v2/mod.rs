@@ -5,7 +5,9 @@
 //! So the store is `v1::Postgres` for both.
 
 use serde::Deserialize;
-use yours_core::formats::release::{ContractName, OperationKind, OperationName};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName};
 use yours_core::ports::live::StoreError;
 
 /// `migrate` has to know it, as it knows the tables of release 1.
@@ -13,7 +15,7 @@ pub const CHANGE: &str = include_str!("change.sql");
 
 const RENAMES: &str = include_str!("renames.json");
 
-/// An operation of release 2 with another name than in release 1. The owner has to read it before it
+/// An operation of release 2 with another name, or other fields, than in release 1. The owner has to read it before it
 /// goes into a release: only then it is a `Rename`, with their name and the time.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +25,11 @@ pub struct ProposedRename {
     pub from: OperationName,
     pub to: OperationName,
     pub kind: OperationKind,
+    /// As in `Rename`.
+    #[serde(default)]
+    pub renamed_fields: BTreeMap<FieldName, FieldName>,
+    #[serde(default)]
+    pub new_fields: BTreeMap<FieldName, Value>,
     /// Why both are the same operation.
     pub why: String,
 }
