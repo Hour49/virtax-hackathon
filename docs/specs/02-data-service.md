@@ -74,6 +74,37 @@ The VM only ever learns "refused", never why.
 
 **At most 4 data requests of one page run at once** (starting value). One more is refused at once. Otherwise a hostile page could answer one click with thousands of saves and hold all connections of the database, and everyone else would wait.
 
+## A read has 1.5 seconds
+
+The doorman waits 2 seconds for `control`. If `control` does not know that, a stall ends in the doorman: `control` sees only a connection that closes, and nobody learns what the request waited for. So `control` gives up first.
+
+- **1.5 seconds in all for a read** (starting value), from the moment when the whole request is here: the ledger, the connection to the database and the statements together. After that the read is given up, and the machine hears "refused", as always.
+- **Never for a save.** Cut off, nobody would know whether it was done. So `control` never gives a save up. **The doorman still can:** its 2 seconds hold for every request, and when it hangs up, `control` drops the save where it is. What the person reads then depends on how far the save got. **As soon as the ledger has answered,** the page counts it as uncertain, and the person reads "Was it saved?" with what they typed, whatever the app says. They read that too if the save was still waiting for a connection and nothing was saved. **While it still waits for the ledger,** nothing is saved, and the page counts nothing: if the app answers with a status from 500 on, as the class app does, the person reads the same page of ours, and otherwise they see what the app says. In a test world, a save that has no answer yet after 1.5 seconds is our failure as long as it has none, so it costs a version no try. One that got as far as the store stays uncertain, which costs no try either.
+- **An answer that is there when the time ends counts.**
+- **The page remembers it,** and the router asks when the page ends ([03](03-router.md), "When the data takes too long"). Only what counts as a request of this page is remembered: its pass, from its machine. A call with a strange, changed or old pass can't mark somebody's page.
+- **Only our own limit counts as "too long".** If the caller closes the connection, nothing is remembered, because a version can do that itself.
+- **One line in the log for each read that was given up,** with the machine, the operation, what it waited for in that moment (`ledger`, `connection` or `statement`), and how many milliseconds it spent in the ledger and in the database. It has no key, no pass and nothing that somebody wrote.
+- **For a page in a test world,** it is a failure of ours and never the version's.
+
+Only the store knows whether it waits for a connection or for a statement. `Access` opens a `tracing` span for each read, with an empty field `waits_for`, and the store fills it in. So no port changes for it, and a store that says nothing leaves `database`.
+
+**A read that is given up keeps its connection until the database has answered,** or for 15 seconds at most. Then the connection is closed, and never used again. So there are never more than 16 connections, also in a stall. The other side of it: if 16 reads were given up and the database still stands still, nobody gets a connection. A new read waits for one and is given up after its 1.5 seconds. A save waits in the same line, first come, first served, and after 2 seconds the doorman ends it, as above.
+
+### Rows of the ledger from memory
+
+**Not built, and nobody builds it until a live run shows that reads wait for the ledger.** Each data request reads one machine and each version in the chain, and it waits in one queue with every write of the ledger. These two kinds of rows could come from memory. The rules:
+
+1. **Only `machine` and `version`.** Everything else is read from the file, as today.
+2. **The memory knows a row or says "not known".** Whoever finds "not known" goes the way of today: into the queue, and then to the file. It never means "there is no such row".
+3. **Before a commit begins, its rows become "not known".** Only after the commit has said yes do they get their new value, and only then does the writer hear its answer. So between the commit and the memory nobody gets the old row. In that moment they wait in the queue, behind the commit.
+4. **After a commit without a clear answer, the rows stay "not known"** until the file has been read again. If that fails, whoever asks hears that the ledger is unavailable, and is refused.
+5. **After a start the memory is empty,** and is filled from the file. A crash between the commit and the memory therefore leaves nothing old.
+6. **One thread writes,** the one that has the file. Nobody else changes the memory, and no other process writes to the file.
+
+What it must never do: let an old epoch or a machine that is gone pass, not for one moment.
+
+**The test that has to come with it:** a machine becomes `retiring`, and a version gets another build. The writer is stopped at each place: before the rows become "not known", after that, after the commit, and before the memory has the new value. At each place another caller reads the row, and it gets the old one only if the commit has not begun. Then the same with a commit whose answer is lost, with a file that can't be read afterwards, and with a new start at each place. It runs on the real file. If rule 3 is taken out, so that the memory changes only after the commit, the test must fail.
+
 ## One save, one transaction
 
 1. **The gate.** Take a shared lock, then read the `gate` row: is saving open? A pause takes the same lock alone, so it waits for running saves by itself. The gate is stored in the database, so a pause survives a crash.
@@ -166,6 +197,9 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] Tick 1 is accepted. In a trial the person unticks 1 and ticks 2. The current version still shows only 1. After "no" it shows only 1, after "yes" only 2.
 - [ ] A "yes" that would end with more than 1,000 records is refused, and nothing has changed.
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
+- [ ] A read that takes longer than 1.5 seconds is given up, its page knows it, and one line in the log says what it waited for. A save is never given up.
+- [ ] There are never more than 16 connections, also when reads are given up while the database stands still. When it goes on, or never does, the places are free again.
+- [ ] A page view can't save, with any operation of any contract and whatever the app sends.
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.
 - [ ] After a change of the data, every operation of the older contract gives a right answer or is refused, and what is private stays private through each contract. Same tests on the fake and on real Postgres.

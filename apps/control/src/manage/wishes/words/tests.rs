@@ -155,7 +155,10 @@ fn a_problem_is_never_answered_as_fine() {
         Problem::Owner { why: why() },
         Problem::Updating,
         Problem::TooManyRecords,
-        Problem::Later { why: why() },
+        Problem::Later {
+            kind: "virtax: no answer",
+            why: why(),
+        },
     ] {
         let page = first(
             &Now::Normal,

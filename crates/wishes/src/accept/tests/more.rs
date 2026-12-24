@@ -402,7 +402,7 @@ fn a_start_that_waits_keeps_the_reason() {
         let stage = Stage::new();
         stage.outside.trouble(number, Trouble::Lost);
         if let Err(problem) = run(stage.program().start(&ana(), &steps())) {
-            let Problem::Later { why } = problem else {
+            let Problem::Later { why, .. } = problem else {
                 panic!("call {number}, {name}: {problem:?}")
             };
             assert!(why.contains("a planned lost answer"), "{name}: {why}");

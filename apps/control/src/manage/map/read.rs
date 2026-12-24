@@ -8,7 +8,7 @@ use yours_core::ids::ReleaseId;
 use yours_core::machine::MachineRecord;
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::platform::Room;
-use yours_core::serves::World;
+use yours_core::serves::{AppVersion, World};
 use yours_core::time::Time;
 use yours_core::version::{UpdateRecord, VersionRecord};
 use yours_updates::run::Stands;
@@ -22,19 +22,24 @@ pub(super) struct Facts {
     pub versions: Vec<VersionRecord>,
     /// Without those that are gone.
     pub machines: Vec<MachineRecord>,
+    /// Oldest first.
+    pub updates: Vec<UpdateRecord>,
     /// The one that is not cleared up yet.
     pub update: Option<UpdateRecord>,
     pub results: Option<Vec<Stands>>,
     pub live: Option<ReleaseId>,
     pub room: Option<Room>,
+    /// How many use what. Also `None` if nobody wanted to know it.
+    pub people: Option<Vec<(AppVersion, usize)>>,
     /// When we looked.
     pub now: Time,
 }
 
-pub(super) async fn all(outside: &Outside) -> Result<Facts, LedgerError> {
+/// `has_people`: count them too. That is for the tree.
+pub(super) async fn all(outside: &Outside, has_people: bool) -> Result<Facts, LedgerError> {
     let now = outside.clock.now();
     let updates = outside.ledger.updates().await?;
-    let update = updates.into_iter().find(|one| !one.cleared_up);
+    let update = updates.iter().find(|one| !one.cleared_up).cloned();
     let versions = outside.ledger.versions().await?;
     let machines = outside.ledger.machines_there().await?;
 
@@ -48,14 +53,22 @@ pub(super) async fn all(outside: &Outside) -> Result<Facts, LedgerError> {
     };
     let live = in_time("the live release", outside.release.live(&World::Live));
     let room = in_time("the memory of the server", outside.capacity.room());
-    let (results, live, room) = tokio::join!(results, live, room);
+    let people = async {
+        match has_people {
+            true => in_time("how many people use what", outside.people.count()).await,
+            false => None,
+        }
+    };
+    let (results, live, room, people) = tokio::join!(results, live, room, people);
     Ok(Facts {
         versions,
         machines,
+        updates,
         update,
         results,
         live: live.map(|live| live.release),
         room,
+        people,
         now,
     })
 }

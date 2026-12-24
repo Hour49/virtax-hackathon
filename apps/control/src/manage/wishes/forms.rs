@@ -204,8 +204,8 @@ impl Wishes {
                 problem @ (Problem::Updating | Problem::TooManyRecords | Problem::Later { .. }),
             ) => problem,
         };
-        if matches!(problem, Problem::Later { .. }) {
-            tracing::warn!(%wish, "our own side is in trouble, so somebody has to answer again");
+        if let Problem::Later { kind, .. } = &problem {
+            tracing::warn!(%wish, kind, "our own side is in trouble, so somebody has to answer again");
         }
         match self.stands(asks.person()).await {
             // The question stays, with what went wrong above it.
@@ -281,8 +281,8 @@ impl Wishes {
             Err(Problem::NoSuchWish) => return frame.manage_has_no_such_page(),
             Err(problem) => problem,
         };
-        if matches!(problem, Problem::Later { .. }) {
-            tracing::warn!(app = %to, "our own side is in trouble, so somebody has to choose again");
+        if let Problem::Later { kind, .. } = &problem {
+            tracing::warn!(app = %to, kind, "our own side is in trouble, so somebody has to choose again");
         }
         match self.facts(person).await {
             // Only the answer got lost.

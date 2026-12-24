@@ -1,6 +1,6 @@
 //! The person's row says how a wish stands. The ledger and the machines follow it.
 
-use super::ports::later;
+use super::ports::{later, moved_on};
 use super::steps::Asked;
 use super::{Ports, Problem, Stands};
 use std::collections::BTreeSet;
@@ -60,9 +60,7 @@ impl Ports {
     async fn accept(&self, record: VersionRecord) -> Result<(), Problem> {
         let changed = change_version(&*self.ledger, record, with_yes).await;
         match changed.map_err(later)? {
-            Change::NotNeeded(now) if !is_accepted(&now) => {
-                Err(later(format!("the wish is {:?} by now", now.state)))
-            }
+            Change::NotNeeded(now) if !is_accepted(&now) => Err(moved_on(&now)),
             Change::Stored | Change::NotNeeded(_) => Ok(()),
         }
     }

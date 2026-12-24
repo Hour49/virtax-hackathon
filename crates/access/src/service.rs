@@ -2,10 +2,14 @@
 
 use crate::pages::{ActivePage, PageEnd, Pages, SaveUncertain};
 use crate::pass::{Key, authentic, sign};
-use crate::watch::{Note, Watch, Watched};
+use crate::watch::{Note, Watch, Watched, name_of};
 use crate::{Error, Operation, Output};
 use std::fmt;
-use std::sync::Arc;
+use std::pin::Pin;
+use std::sync::{Arc, OnceLock};
+use std::task::Poll;
+use std::time::Instant;
+use tracing::Instrument;
 use yours_core::Answer;
 use yours_core::access::{Arrival, Arrived, Refusal, Wishes, check_arrival};
 use yours_core::formats::pass::Pass;
@@ -103,12 +107,95 @@ impl Access {
         operation: &'a Operation,
     ) -> Answer<'a, Output, Error> {
         Box::pin(async move {
-            let result = self.answer(machine, pass, operation).await;
-            if let Err(error) = &result {
-                tracing::warn!(%machine, ?operation, ?error, "no data for this request");
-            }
-            result
+            let store_asked = OnceLock::new();
+            let result = self.answer(machine, pass, operation, &store_asked);
+            say_if_refused(machine, operation, result.await)
         })
+    }
+
+    /// Like `execute`, but a read is given up when `time_is_up` ends. A save never is: cut off, nobody would
+    /// know whether it was done.
+    ///
+    /// `time_is_up` is asked only when the read has to wait. So the time has to begin with its first look, not
+    /// before: many callers answer at once, and have no runtime that could wait.
+    pub fn execute_within<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        pass: Option<&'a Secret<String>>,
+        operation: &'a Operation,
+        mut time_is_up: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
+    ) -> Answer<'a, Output, Error> {
+        let name = match operation {
+            Operation::Read(read) | Operation::ReadV2(read) => name_of(read),
+            Operation::Save { .. } | Operation::SaveV2 { .. } => {
+                return Box::pin(self.save(machine, pass, operation, time_is_up));
+            }
+        };
+        Box::pin(async move {
+            // The store may say in here what exactly it waits for.
+            let span = tracing::warn_span!("read", waits_for = tracing::field::Empty);
+            let (began, store_asked) = (Instant::now(), OnceLock::new());
+            let answer = self.answer(machine, pass, operation, &store_asked);
+            let mut answer = Box::pin(answer.instrument(span.clone()));
+            let in_time = std::future::poll_fn(|context| match answer.as_mut().poll(context) {
+                Poll::Ready(result) => Poll::Ready(Some(result)),
+                Poll::Pending => time_is_up.as_mut().poll(context).map(|()| None),
+            });
+            let in_time = in_time.await;
+            // Whoever still waits hears now that nobody wants the answer any more.
+            drop(answer);
+            let _in_the_span = span.enter();
+            let Some(result) = in_time else {
+                if let Some(own) = self.own_pass(machine, pass) {
+                    self.pages.read_given_up(&own);
+                }
+                say_what_took_so_long(machine, name, began, store_asked.get());
+                return Err(Error::TookTooLong);
+            };
+            say_if_refused(machine, operation, result)
+        })
+    }
+
+    /// It goes on when its time is over. But the doorman hangs up soon after that, and what the app shows then
+    /// is not the version's fault. So a watched page has a late save until its answer is there.
+    async fn save(
+        &self,
+        machine: &MachineId,
+        pass: Option<&Secret<String>>,
+        operation: &Operation,
+        mut time_is_up: Pin<Box<dyn Future<Output = ()> + Send + '_>>,
+    ) -> Result<Output, Error> {
+        let own = self.own_pass(machine, pass);
+        let own = own.as_ref();
+        let mut is_late = false;
+        let mut save = self.execute(machine, pass, operation);
+        let result = std::future::poll_fn(|context| {
+            let answer = save.as_mut().poll(context);
+            if answer.is_pending() && !is_late && time_is_up.as_mut().poll(context).is_ready() {
+                is_late = true;
+                if let Some(own) = own {
+                    self.pages.watching(own, Watch::a_save_is_late);
+                }
+            }
+            answer
+        });
+        let result = result.await;
+        if let Some(own) = own.filter(|_| is_late) {
+            self.pages.watching(own, Watch::a_late_save_has_its_answer);
+        }
+        result
+    }
+
+    /// The pass, if it is ours, unchanged, and for this machine.
+    fn own_pass(&self, machine: &MachineId, wire: Option<&Secret<String>>) -> Option<Pass> {
+        let pass = authentic(&self.key, wire?)?;
+        (pass.machine == *machine).then_some(pass)
+    }
+
+    /// Was a read of this page given up because its time was over? We saw that ourselves, whatever its app
+    /// says. Ask before `end`, which forgets the page.
+    pub fn data_took_too_long(&self, request: &RequestId) -> bool {
+        self.pages.took_too_long(request)
     }
 
     async fn answer(
@@ -116,26 +203,30 @@ impl Access {
         machine: &MachineId,
         wire: Option<&Secret<String>>,
         operation: &Operation,
+        store_asked: &OnceLock<Instant>,
     ) -> Result<Output, Error> {
         let pass = wire.and_then(|wire| authentic(&self.key, wire));
         let own = pass.as_ref().filter(|pass| pass.machine == *machine);
         // Before the first `await`, so the list has the order in which they arrived.
         let note = own.map(|pass| Note::new(&self.pages, pass, operation));
         let note = note.transpose()?.flatten();
-        let result = self.decide(machine, pass.as_ref(), own, operation).await;
+        let decided = self.decide(machine, pass.as_ref(), own, operation, store_asked);
+        let result = decided.await;
         if let Some(note) = note {
             note.over(&result);
         }
         result
     }
 
-    /// `own` is the pass, if it is for this machine.
+    /// `own` is the pass, if it is for this machine. `store_asked` gets the moment when the ledger has
+    /// answered and the store is asked.
     async fn decide(
         &self,
         machine: &MachineId,
         pass: Option<&Pass>,
         own: Option<&Pass>,
         operation: &Operation,
+        store_asked: &OnceLock<Instant>,
     ) -> Result<Output, Error> {
         // Before the first `await`: whoever waits for the ledger has a place already.
         let place = self.pages.place(own, self.most_running)?;
@@ -161,6 +252,7 @@ impl Access {
             wishes.as_ref().map_err(|error| *error)?;
             Ok(checked)
         })?;
+        store_asked.get_or_init(Instant::now);
         let result = self.act(&arrived, operation, time).await;
         if saves && result != Err(Error::SaveUncertain) {
             place.save_is_certain();
@@ -217,6 +309,35 @@ impl Access {
             }
         }
     }
+}
+
+fn say_if_refused(
+    machine: &MachineId,
+    operation: &Operation,
+    result: Result<Output, Error>,
+) -> Result<Output, Error> {
+    if let Err(error) = &result {
+        tracing::warn!(%machine, ?operation, ?error, "no data for this request");
+    }
+    result
+}
+
+/// One line for a read that was given up. The store knows more than `database`, and says it in the span.
+fn say_what_took_so_long(
+    machine: &MachineId,
+    operation: &'static str,
+    began: Instant,
+    store_asked: Option<&Instant>,
+) {
+    let now = Instant::now();
+    let waits_for = match store_asked {
+        None => "ledger",
+        Some(_) => "database",
+    };
+    let store_asked = store_asked.copied().unwrap_or(now);
+    let ledger_ms = store_asked.duration_since(began).as_millis();
+    let database_ms = now.duration_since(store_asked).as_millis();
+    tracing::warn!(%machine, operation, waits_for, ledger_ms, database_ms, "data took too long");
 }
 
 /// Lines 1 to 4 of the decision, and whether the page may save with this form, which only a save

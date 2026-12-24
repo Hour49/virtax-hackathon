@@ -3,6 +3,7 @@
 use super::app::App;
 use super::steps::{Job, Stop, later};
 use super::{No, NotUsable};
+use crate::kind::HasKind;
 use std::collections::BTreeSet;
 use std::future::poll_fn;
 use std::task::Poll;
@@ -51,7 +52,12 @@ impl Job {
         }
         // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
         // or two can still be our own trouble.
-        if is_silent && !files.is_empty() {
+        if let Err(silent @ Stop::NoAnswer { .. }) = &run
+            && is_silent
+            && !files.is_empty()
+        {
+            let (wish, kind) = (&self.asked.wish.version, silent.kind());
+            tracing::warn!(%wish, kind, "a changed app gave no answer in any run");
             let why = format!(
                 "With this change, a request of the test got no whole answer, or one that is too large. The \
                  test ran {RUNS} times."
@@ -97,6 +103,7 @@ impl Job {
         let worlds = Retire::Worlds(self.made_for());
         let removed = self.tools.ports.fleet.retire(&worlds).await;
         removed.map_err(|error| Stop::Left {
+            kind: error.kind(),
             why: error.to_string(),
         })
     }
@@ -130,9 +137,10 @@ impl Job {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
                 let results = run.steps.len();
-                Err(later(format!(
-                    "a run has {results} results for {steps} steps"
-                )))
+                Err(Stop::Later {
+                    kind: "check: a run has not one result for each step",
+                    why: format!("a run has {results} results for {steps} steps"),
+                })
             }
             Some(Ok(run)) => Ok(run),
             // It cannot change any more, and the code is not at fault.
@@ -146,6 +154,7 @@ impl Job {
             // With the change, `/health` was fine in this world. If the machine is gone now, that can be the
             // version's doing, too.
             Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
+                kind: error.kind(),
                 why: error.to_string(),
             }),
             // The app answered, so another run would show the same.
@@ -153,6 +162,7 @@ impl Job {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
+                kind: error.kind(),
                 why: error.to_string(),
             }),
             None if is_with_it => Err(NotUsable(format!(
@@ -161,6 +171,7 @@ impl Job {
             .into()),
             // A slow app is not the fault of the check.
             None => Err(Stop::Visit {
+                kind: "check: a run without the wish took too long",
                 why: format!("a run without the wish took more than {LONGEST_RUN} seconds"),
             }),
         }
@@ -168,7 +179,7 @@ impl Job {
 
     /// Does the app start with these files? If not, the AI reads why.
     async fn starts(&self, machine: &MachineId, files: &[SourceFile]) -> Result<(), Stop> {
-        let ports = &self.tools.ports;
+        let (ports, wish) = (&self.tools.ports, &self.asked.wish.version);
         let request = PageRequest {
             method: Method::Get,
             path: "/health".to_owned(),
@@ -180,7 +191,12 @@ impl Job {
             // Only this one is our own trouble: nothing of the change has run yet. A page file that never ends
             // is no reason to wait.
             Err(error @ DialError::NotReached { .. }) => return Err(later(error)),
-            Ok(_) | Err(DialError::NoAnswer { .. } | DialError::TooLarge) => {}
+            // The AI hears only that the app does not start. It can be our own trouble all the same, so the log
+            // says what `/health` did.
+            Ok(page) => tracing::warn!(%wish, status = page.status, "a changed app is not healthy"),
+            Err(error @ (DialError::NoAnswer { .. } | DialError::TooLarge)) => {
+                tracing::warn!(%wish, kind = error.kind(), "a changed app is not healthy");
+            }
         }
         let mut said = String::new();
         for file in files {
@@ -191,6 +207,7 @@ impl Job {
                 PlatformError::Unknown { .. }
                 | PlatformError::NotNow { .. }
                 | PlatformError::Gone => Stop::NoAnswer {
+                    kind: error.kind(),
                     why: error.to_string(),
                 },
                 PlatformError::Refused { .. } | PlatformError::Full { .. } => later(error),

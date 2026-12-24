@@ -52,5 +52,5 @@ All people and photos are invented.
 - **It is one wish, one app and one update,** in containers on one PC, and then in forks on virtax. There too the saved times were
   gone after the plain update, and still there after the one with the wish: [../vm](../vm/README.md).
 - **Don't send the patches to Pixelfed.** The project does not accept contributions written by AI. We use them only in our own
-  copy, under Pixelfed's licence. Its full text is in [AGPL-3.0.txt](AGPL-3.0.txt), the `LICENSE` file of
+  copy, under Pixelfed's licence, AGPL-3.0-only, like everything in [experiments/pixelfed](../LICENSE). Its full text is in [AGPL-3.0.txt](AGPL-3.0.txt), the `LICENSE` file of
   [v0.16.0-beta1](https://github.com/pixelfed/pixelfed/blob/v0.16.0-beta1/LICENSE).
