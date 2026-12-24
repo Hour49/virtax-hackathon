@@ -59,3 +59,8 @@ path = "tests/frame/log.rs"
 [[example]]
 name = "golden-3-live"
 path = "tests/golden_3/live/main.rs"
+
+# Golden path 3 at the real `control`. `tests/live-start.sh` starts it.
+[[example]]
+name = "live-start"
+path = "tests/golden_3/at_control/main.rs"

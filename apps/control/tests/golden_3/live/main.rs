@@ -13,35 +13,30 @@ mod scenes;
 mod switches;
 #[path = "../town.rs"]
 mod town;
+#[path = "../versions.rs"]
+mod versions;
 
 use control::shell::settings::Virtax;
 use control::wiring::live::{self, Live, Platform};
-use control::wiring::system::{SystemClock, SystemIds};
+use control::wiring::system::SystemIds;
 use hostile::{Hostile, Loopback};
-use scenes::{ANA, BEN, session_key};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use town::Doors;
-use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{OperationId, PointId};
-use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{AccessChange, LiveStore, Session};
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::platform::{Machines, Networks, Tag};
-use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::system::Ids;
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines;
 use yours_testkit::build::{built, person, release, version, wish};
 use yours_testkit::guest::Inside;
 use yours_testkit::platform::FakePlatform;
-
-/// Both versions are the class app with this one file.
-const PAGE: &[u8] = include_bytes!("../../../../../guests/hostile/minimal/pages/hostile.php");
 
 fn setting(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set: start this with live.sh"))
@@ -90,63 +85,17 @@ impl<P: Platform> Program<P> {
         Machines::remove(platform, &machine).await.unwrap();
         point
     }
-
-    /// Ana uses `hostile` and Ben `steps`, each in a fork of their own that already runs.
-    async fn versions(&self) {
-        let release = release("release-1");
-        let app = AppSource::Image {
-            reference: self.image.clone(),
-        };
-        let school = self.school().await;
-        let base = self.live.fleet.build_base(&release, &app, &school).await;
-        let base = base.unwrap();
-        for (name, id) in [(ANA, "hostile"), (BEN, "steps")] {
-            let build = NewBuild {
-                version: version(id),
-                parent: base.clone(),
-                files: vec![SourceFile {
-                    path: FilePath::new("pages/hostile.php").unwrap(),
-                    content: PAGE.to_vec(),
-                }],
-            };
-            let mut record = built(id);
-            let point = self.live.fleet.publish(&build).await.unwrap();
-            record.build.as_mut().unwrap().clean_point = point;
-            self.live.ledger.save_version(&record).await.unwrap();
-            self.starts(name, id).await;
-        }
-    }
-
-    async fn starts(&self, name: &str, id: &str) {
-        let (person, now) = (person(name), SystemClock.now());
-        let change = AccessChange::MoveTo(wish(id));
-        let row = self
-            .live
-            .store
-            .change_access(&World::Live, &person, &change, now)
-            .await;
-        let session = Session {
-            key: Secret::new(session_key(name)),
-            person: person.clone(),
-            until: now.plus(3600),
-        };
-        self.live.store.add_session(&session).await.unwrap();
-        let serves = Serves::Private {
-            version: version(id),
-            person,
-            epoch: row.unwrap().epoch(),
-        };
-        let since = Instant::now();
-        let lease = self.live.fleet.lease(&World::Live, &serves).await.unwrap();
-        drop(lease);
-        println!("        {name} has a fork after {:?}", since.elapsed());
-    }
 }
 
 /// `true` if every line is as it should be.
 async fn play<P: Platform>(platform: Arc<P>, data: TcpListener) -> bool {
     let program = Program::new(platform).await;
-    program.versions().await;
+    let app = AppSource::Image {
+        reference: program.image.clone(),
+    };
+    let (fleet, school) = (&program.live.fleet, program.school().await);
+    let base = fleet.build_base(&release("release-1"), &app, &school).await;
+    versions::put_in(&program.live, &base.unwrap()).await;
     let doors = Doors {
         public: TcpListener::bind("127.0.0.1:0").await.unwrap(),
         data,
@@ -156,20 +105,12 @@ async fn play<P: Platform>(platform: Arc<P>, data: TcpListener) -> bool {
     pass_key[16..].copy_from_slice(&SystemIds.random());
     let key = Secret::new(setting("GOLDEN3_DOORMAN_KEY"));
     let release = release("release-1");
-    let (town, shell) = town::open(program.live.ports(), doors, key, pass_key, release).await;
-    let checks = town.plays_every_scene().await;
-    for check in &checks {
-        println!(
-            "{}  {}",
-            if check.ok { "    ok" } else { "FAILED" },
-            check.what
-        );
-    }
-    let failed = checks.iter().filter(|check| !check.ok).count();
-    println!("{} checks, {failed} failed", checks.len());
+    let (town, switches, shell) =
+        town::open(program.live.ports(), doors, key, pass_key, release).await;
+    let is_good = scenes::prints(&town.plays_every_scene(&switches).await);
     let cut_off = shell.stop().await;
     println!("        stopped, {} requests cut off", cut_off.requests);
-    failed == 0
+    is_good
 }
 
 async fn on_virtax(data: TcpListener) -> bool {
