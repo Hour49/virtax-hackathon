@@ -209,12 +209,14 @@ class TheTake(unittest.TestCase):
         self.assertIn("stage_down", take.does[film:])
 
     def test_the_screen_says_who_moves_the_pointer_and_what_stands_in_for_virtax(self):
-        for facts, note, strips in ((FACTS, "note=REHEARSAL without virtax. A script moves the pointer and presses the owner's buttons", 0),
-                                    ({key: value for key, value in FACTS.items() if key != "stands_in"}, "note=A script moves the pointer and presses the owner's buttons", 1)):
+        # At the top, because a note takes its place from the strip's line, and on virtax that is about 100 letters long.
+        title = "back title=The update: the owner and four people. A script moves the pointer and presses the owner's buttons"
+        for facts, note, strips in ((FACTS, "&note=REHEARSAL without virtax", 0),
+                                    ({key: value for key, value in FACTS.items() if key != "stands_in"}, "&note=", 1)):
             with self.subTest(note):
                 take = Take(lambda take, facts=facts: whole(take, facts=facts))
                 self.assertEqual(take.code, 0, take.said)
-                self.assertTrue(any(line.startswith("back ") and line.endswith(note) for line in take.does), take.does)
+                self.assertEqual([line for line in take.does if line.startswith("back ")], [title + note])
                 self.assertEqual(sum(line.startswith("strip ") and line.endswith("/work golden2-x") for line in take.does), strips)
 
     def test_an_answer_that_our_page_did_not_take_is_given_again(self):

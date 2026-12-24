@@ -151,15 +151,14 @@ mapfile -t people < <(jq -r '.people[].person' "$TAKE_FACTS/run.json")
 says "the stage"
 stage_up
 starts_pages
-note="A script moves the pointer and presses the owner's buttons"
-[ -z "$stands_in" ] || note="$stands_in. $note"
 if [ -n "$stands_in" ]; then
-    (while kill -0 $$ 2>/dev/null; do status "$stands_in: nobody asks virtax or the database"; sleep 1; done) >/dev/null 2>&1 &
+    (while kill -0 $$ 2>/dev/null; do status "nobody asks virtax or the database"; sleep 1; done) >/dev/null 2>&1 &
 else
     TESTS=$HERE/../../apps/control/tests own bash "$HERE/strip-live.sh" "$work" "$mark" "$STAGE_RUN/frame" >"$STAGE_RUN/strip.txt" 2>&1 &
 fi
 remember $!
-back "title=The update: the owner's page above, four people below&note=$note"
+# A note takes its place from the strip's line, which is long on virtax. So what is always true stands at the top.
+back "title=The update: the owner and four people. A script moves the pointer and presses the owner's buttons&note=$stands_in"
 
 says "five windows sign in"
 app=http://app.localhost:$port manage=http://manage.localhost:$port
