@@ -91,14 +91,15 @@ State them plainly. The README and the video script are written from this file.
   on the owner's list of pages. `control` reads that list when it starts, so it says nothing about a page of a release that came later: then
   the AI hears only which step failed, and not on which page.
 - Without an AI, a wish comes along to a new release only if git can carry it over. Otherwise its person stays on the old version while that one is
-  safe, or gets the normal app. In the `live` profile there is no AI yet.
+  safe, or gets the normal app. In our `live` profile the AI is off.
+- With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. The `live` profile has no AI
-  yet, so there they say that nobody can make a wish.
+- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is
+  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a wish with a real AI yet.
 - Whoever chooses the same invented person sees that person's wishes, with their words.
 - A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
