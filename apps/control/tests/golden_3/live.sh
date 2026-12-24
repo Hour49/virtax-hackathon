@@ -7,6 +7,7 @@
 # `control` (the program in live/, which has the switches) and Postgres run on this computer. The doorman
 # runs in the VM as a host service, and reaches `control` at the VM's own 127.0.0.1 through an ssh tunnel.
 # However it ends, it removes its machines, the host service, its secret, the tunnel and the database.
+# Everything that a run on virtax says goes into a file in evidence/golden-3/results.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +23,7 @@ DATA=127.0.0.1:18109
 RUN=golden3-$(random)
 POSTGRES=postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
 . "$HERE/../in-the-vm.sh"
+[ -z "$live" ] || keep_output golden-3
 
 work=$(mktemp -d)
 clean() {
