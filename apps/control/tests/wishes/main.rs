@@ -16,6 +16,7 @@ mod buttons;
 mod decide;
 mod follow;
 mod make;
+mod more_pages;
 mod no_ai;
 mod others;
 mod porter;

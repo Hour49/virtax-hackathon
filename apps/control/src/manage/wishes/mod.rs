@@ -228,8 +228,8 @@ impl Wishes {
         // A trial begins when the builder is done. In the other order, the two answers may not fit together.
         let tried = parts.trials.look(&facts.person, &wish.id).await;
         let built = Built::from(parts.builder.look(&wish.id).await);
-        let nobody = Doing::Nothing;
-        let is_in_line = matches!(built, Built::Working { doing, .. } if doing == nobody);
+        let nobody_has_begun = Doing::Nothing;
+        let is_in_line = matches!(built, Built::Working { doing, .. } if doing == nobody_has_begun);
         let before = if is_in_line {
             let open = parts.builder.waiting().await.map_err(no_ledger)?;
             facts.before(wish, &open)

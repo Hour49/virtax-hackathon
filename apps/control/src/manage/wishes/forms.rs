@@ -56,6 +56,8 @@ enum Taken {
     Yes,
     /// They have an open one.
     OneIsOpen,
+    /// There is no AI.
+    NoAi,
 }
 
 impl Wishes {
@@ -89,10 +91,15 @@ impl Wishes {
             Err(refused) if !self.parts.frame.is_from_manage(asks.request) => return *refused,
             is_deed => is_deed.is_ok(),
         };
-        if !self.parts.has_ai {
-            return self.shows(asks, &Shows::NoAi { typed });
-        }
-        let not_sent = |why| self.shows(asks, &Shows::NotSent { typed, why });
+        let no_ai = || self.shows(asks, &Shows::NoAi { typed });
+        let not_sent = |why| {
+            if self.parts.has_ai {
+                self.shows(asks, &Shows::NotSent { typed, why })
+            } else {
+                // The form would come again, and nobody can send one.
+                no_ai()
+            }
+        };
         if !is_deed {
             return not_sent(NotSent::TooOld);
         }
@@ -105,8 +112,13 @@ impl Wishes {
             return not_sent(NotSent::TooLong);
         };
         match self.take(asks.person(), &number, words).await {
-            Ok(Taken::Yes) => self.parts.frame.manage_goes_to("/"),
+            Ok(Taken::Yes) => {
+                // Also if it was there before: the request that brought it can have ended too early for this.
+                self.parts.wishing.wake();
+                self.parts.frame.manage_goes_to("/")
+            }
             Ok(Taken::OneIsOpen) => self.shows(asks, &Shows::OneAtATime { typed }),
+            Ok(Taken::NoAi) => no_ai(),
             Err(unclear) => {
                 tracing::error!(%unclear, "nobody knows if a wish was written down");
                 let why = NotSent::NoAnswer;
@@ -129,6 +141,9 @@ impl Wishes {
         if facts.mine().any(|wish| wish.id == version) {
             return Ok(Taken::Yes);
         }
+        if !self.parts.has_ai {
+            return Ok(Taken::NoAi);
+        }
         if self.page(&facts).await?.now.is_open() {
             return Ok(Taken::OneIsOpen);
         }
@@ -144,7 +159,6 @@ impl Wishes {
         };
         let taken = self.parts.builder.take(wish).await;
         taken.map_err(|_| Unclear("the ledger"))?;
-        self.parts.wishing.wake();
         Ok(Taken::Yes)
     }
 
@@ -206,11 +220,13 @@ impl Wishes {
         if to == *facts.access.version() {
             return frame.manage_goes_to(THE_APP);
         }
-        let is_open = match self.page(&facts).await {
-            Ok(page) => page.now.is_open(),
-            Err(unclear) => return frame.manage_failed(&unclear),
-        };
-        match facts.wish().filter(|_| is_open) {
+        // If nobody can say how it stands, they are asked, too. So no wish ends by accident, and trouble with one
+        // doesn't close the way back.
+        let has_ended = self
+            .page(&facts)
+            .await
+            .is_ok_and(|page| !page.now.is_open());
+        match facts.wish().filter(|_| !has_ended) {
             Some(open) if may_end.is_none_or(|wish| wish.id != open.id) => {
                 let (wish, words) = (&open.id, &open.words);
                 self.shows(
