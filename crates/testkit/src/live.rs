@@ -57,6 +57,9 @@ pub enum LiveFault {
     /// it, so it lands then. Calls that only read see the old rows until then: `read`, `record`,
     /// `access` and `everyone`.
     Late,
+    /// Only for `Save`: it is let through although saves are paused, as if nobody had that rule. Everything
+    /// else is checked as always, and if saves are not paused, it is a save like any other.
+    ThroughThePause,
 }
 
 type ExtraId = (PersonId, FamilyId, ExtraKey);
@@ -236,7 +239,7 @@ impl FakeLive {
         match fault {
             Some(LiveFault::Fails) => return Err(failed().into()),
             Some(LiveFault::Lost) => return Err(no_answer().into()),
-            None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
+            None | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {}
         }
         let mut state = lock(&self.state);
         state.land();
@@ -268,7 +271,12 @@ impl FakeLive {
         match self.faults.take(&call) {
             None => Ok(()),
             Some(LiveFault::Fails) => Err(failed()),
-            Some(LiveFault::Lost | LiveFault::LostButDone | LiveFault::Late) => Err(no_answer()),
+            Some(
+                LiveFault::Lost
+                | LiveFault::LostButDone
+                | LiveFault::Late
+                | LiveFault::ThroughThePause,
+            ) => Err(no_answer()),
         }
     }
 
@@ -282,7 +290,7 @@ impl FakeLive {
         match fault {
             Some(LiveFault::Fails) => return Err(failed()),
             Some(LiveFault::Lost) => return Err(no_answer()),
-            None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
+            None | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {}
         }
         let mut state = lock(&self.state);
         state.database(&World::Live)?;
@@ -766,7 +774,10 @@ impl ReleaseState for FakeLive {
             let done = match fault {
                 Some(LiveFault::Lost) => return Err(no_answer()),
                 Some(LiveFault::Fails) => migrations.get(..1).unwrap_or_default(),
-                None | Some(LiveFault::LostButDone | LiveFault::Late) => migrations,
+                None
+                | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {
+                    migrations
+                }
             };
             self.transaction(None, world, |database| {
                 let names = done.iter().map(|migration| migration.id.clone());

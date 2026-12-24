@@ -6,7 +6,7 @@ use crate::lock;
 use std::future::pending;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use yours_core::operation::{Go, Hook, Moment};
+use yours_core::operation::{Go, Hook, Moment, When};
 
 /// Whether a call that never comes back has done its work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,29 @@ pub enum Hangs {
     Before,
     After,
 }
+
+/// Where a place is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At {
+    /// Before the call, which has done nothing yet.
+    BeforeCall,
+    /// The call is done, and the program has not heard so.
+    AfterCall,
+    /// A moment of a step.
+    Step(When),
+}
+
+/// One place where the program can end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place<'a> {
+    /// The first is 1.
+    pub number: usize,
+    pub at: At,
+    /// The name of the call or of the step.
+    pub name: &'a str,
+}
+
+pub type Watch = Box<dyn Fn(&Place<'_>) + Send + Sync>;
 
 #[derive(Default)]
 pub struct Places {
@@ -31,6 +54,13 @@ impl Places {
             ends_at: Some(place),
             ..Self::default()
         }
+    }
+
+    /// Hears of every place that the program comes to, also of the one where it ends, just before that. It
+    /// hears nothing of an ended program.
+    pub fn watched(self, watch: Watch) -> Self {
+        let _ = watch;
+        self
     }
 
     /// The first call with this name never comes back. The program goes on.

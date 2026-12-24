@@ -27,6 +27,11 @@ yours-pages.workspace = true
 yours-testkit.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 
+# An update that ends at any place, for the page "End our server" (evidence/end-it).
+[[example]]
+name = "end-it"
+path = "tests/end_it/show/main.rs"
+
 [[test]]
 name = "compare"
 path = "tests/compare/main.rs"

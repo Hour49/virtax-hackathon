@@ -10,6 +10,9 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
 
+`npm run end-it` ends our server on the page of `evidence/end-it` (spec 09, "End our server"): the first click, every place with the rule and without it, the keyboard, no network, and
+an engine that does not start. It builds the page first, or takes a folder: `npm run end-it -- FOLDER`. `BROWSERS=chromium` takes one browser. Its pictures go into `scratch/`.
+
 - **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.
 - **"Stopped" is not decided by waiting.** The hostile page sends a marker last. After that, the same way runs once more without protection. When that one has got out, we look at the others.
 - **`address.js`:** whether a form save arrives, whether cookies can lock a person out, and what the next version finds of the one before it. On `localhost` and on `v.localhost`.

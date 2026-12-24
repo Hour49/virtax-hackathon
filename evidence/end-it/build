@@ -1,0 +1,5 @@
+#!/usr/bin/env -S python3 -I
+"""The page "End our server" (docs/specs/09-evidence.md): evidence/end-it/build --out FOLDER [--kills FILE]"""
+import sys
+
+sys.exit("not built yet")

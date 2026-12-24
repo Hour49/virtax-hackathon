@@ -167,9 +167,119 @@ as "4 of 5" and only with a `--faults` file; the sentence about X10 is `data-not
 **To look at before it is merged,** because no test sees it: the page in Chromium and Firefox at 1920, 1280 and 390 px, light and dark, with
 a switch pressed by hand and with the keyboard. At 1920x1080 the first screen shows the heading, the counts and the first row of cards.
 
+## The page "End our server"
+
+**Job:** a stranger ends our server at any place of an update, in their own browser, and sees that nobody lost anything. Then they switch one
+rule off and see saves disappear. So they know that the first result means something. **It shows nothing about virtax,** and says so.
+
+**What runs there** is the update engine, `crates/updates`, without a change, compiled for the browser. virtax, the database and the AI are the
+fakes of `crates/testkit`, and the school is the one of the crash tests (`crates/updates/tests/run/stage.rs`).
+
+| Part | Where |
+|---|---|
+| The program `end-it`: a command in, JSON lines out | `crates/updates/tests/end_it/ends.rs`, started by `show/main.rs` as an example of the package `yours-updates` |
+| The page, and the small part of WASI that the program needs | `evidence/end-it/` |
+| Tests | `cargo test -p yours-updates --test end_it`, `cargo test -p yours-testkit`, `python3 evidence/end-it/test_build.py`, `npm run end-it` in `evidence/browser` |
+
+The program is an example and not a crate of its own: it shares the stage with the crash tests, as `tests/run_more` does, nothing that we
+ship can call it, and the layer table stays as it is.
+
+### The program
+
+Its school has three wishes, one person each: one that still fits release 2, one that the AI has to build again, and one that can't be built
+again and whose old version is safe. An update to release 2 is begun, and the program ends at a **place**: before or after a call to the
+outside, or at a moment of a step. Then it starts again, repairs, and goes on until there is nothing to do.
+
+| Command | Says |
+|---|---|
+| `places` | One line for each place of an update that nobody ends: `[number, when, what]`. The numbers go from 1 without a gap |
+| `at N` | One line, the whole story of an end at place N, see below. `null` if the update has no such place |
+| `from N STEP` | A line `[number, how, answered, lost]` for the places N, N + STEP, and so on to the last one |
+| each with `off` at its end | The same without the rule "no saves from before the backup until after the switch" |
+
+- **`when`** is `before` or `after` for a call, and for a step `step-before`, `step-started`, `step-acted`, `step-recorded`, `undo-before`,
+  `undo-acted` or `undo-recorded`, as in `When` (`crates/core/src/operation.rs`). `what` is the name of the call or of the step.
+- **`how`** is `none` if the update never got into the ledger, `old` if release 1 is live at the end, and `new` if release 2 is.
+- **Saves.** At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something of
+  their own, one after the other. `answered` counts the saves that got an answer, and `lost` those of them that are not there at the end. It
+  is 60 and not all, because the fake copies its whole database for each save.
+- **`at N`** is `{"place", "when", "what", "how", "died", "repair", "after", "saves"}`. `died` and `after` say what somebody finds who looks from outside:
+  `release`, `machines` (that are not gone), `test_worlds`, `snapshots`, `half_done` (the kinds of the open operations) and `people`, a list of
+  `[person, version, release]` with `main` for the normal app. `repair` lists the places that the program passed after its restart, as `[when, what]`.
+  `saves` is `{"tried", "answered", "lost"}`, where `lost` is a list of `[place, person]`.
+- **The checks are those of the crash tests** (`Stage::check`, `Stage::nothing_is_left`), after every end. One that fails ends the program with an
+  error, and no line stands there for that place.
+- **The rule is switched off by a fault of the fake:** `LiveFault::ThroughThePause` lets one save through although saves are paused. It is planned for
+  each save, like every other fault. So it belongs to one fake database and to no other, and nothing in `src/` of a crate that we ship names it.
+- Another command, a number that is none, or 0 says how to use it and ends with code 2. Nothing is on its standard output then.
+- **The same command gives the same bytes,** here and in the browser. There is no clock in it.
+
+### Making the page
+
+```bash
+evidence/end-it/build --out FOLDER [--kills FILE]    # needs Rust with the target wasm32-wasip1
+python3 -m http.server -d FOLDER                     # then open http://localhost:8000/end-it/
+```
+
+`FOLDER` must be new or empty. In it come `end-it/`, with everything the page needs, and `_headers`, with the rules for that address. **Nothing of it is in git.**
+Rust is the version of `rust-toolchain.toml`. The command installs nothing: without the target it says `rustup target add wasm32-wasip1` and ends with 2.
+The target is not in `rust-toolchain.toml`, because then every build on every computer would load it.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The page is written |
+| 1 | The page is written, and the `--kills` file has a check that failed. The page says so |
+| 2 | Nothing is written: the folder isn't empty, a file can't be shown, or the program can't be built. The reason names it |
+
+**The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
+page then says in one line that our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
+one, and a link to `/break-it`. Without a file it says "No run with real kills on virtax is stored yet."
+
+**Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
+the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
+else. Cloudflare joins two rules for the same header with a comma, and then no script would run, so the line `! Content-Security-Policy` is needed, and this
+part has to come after the rule for `/*`. **After publishing,** `curl -sI` on the address shows one rule with `script-src 'self'`, and `/` still shows the old one.
+
+### What the page says and does
+
+1. The title is "End our server at any moment". The first sentence under it says that this is **the part of our server that carries out updates**.
+   These words are on the page once.
+2. **The strip** has one bar for each place. It has four parts with their names: copy, build and test each wish, switch, clear up. The switch gets half of
+   the width, and the page says so. A bar shows by its height *and* its colour whether it is not tried yet, `none`, `old`, `new` or lost.
+3. **One bar is marked when the page opens,** with a button that says what to press. It is the last place before the call `switch`. After that end the mark goes to the next bar,
+   the first place after that call: one bar further, and everybody is on the new release. After that it goes away. Any other end leaves the mark where it is.
+4. An end shows three things: what lay around when it died, what it did after its restart, and what each person has now. The sentence above them says how it ended, and how many
+   answered saves are there.
+5. **"Try every place"** does all of them and says how many ended how, and how many answered saves are there. While it runs, the page can be used and no old result is shown.
+6. **One switch** takes the rule away. That clears everything that was shown. The bars of the places where a save is lost are then `lost`.
+7. "What is real here" and what is not: the engine is ours, virtax, the database and the AI are the fakes of our tests, and the page shows nothing about virtax,
+   speed or memory. It also says at which places somebody saves.
+8. If the engine can't start, the page says so. If a check of the crash tests fails at a place, that bar is `lost`, and the sentence says that a check failed and which.
+9. Under the text stands the commit it was made from, and "with changes that are not committed" if that is so.
+
+Everything can be done with the keyboard: on the strip, the arrows go one place, Page Up and Page Down 25, Home and End to the first and last place.
+
+**Marks for the tests,** so that the look stays free:
+
+| Mark | On | Says |
+|---|---|---|
+| `data-engine` | `main` | `loading`, `ready` or `failed` |
+| `data-strip` | the strip, with `role="slider"`, `aria-valuenow`, `aria-valuemax` and `aria-valuetext` | nothing |
+| `data-bars` | the strip | one letter for each place: `.` not tried, `n` none, `o` old, `w` new, `x` lost |
+| `data-mark` | the button at the marked bar | the number of its place |
+| `data-result` | the result of one end. Hidden if there is none | the number of its place, and `data-how` with `none`, `old`, `new` or `lost` |
+| `data-all`, `data-off` | the button and the checkbox | nothing |
+| `data-sweep` | the sentence after "Try every place", there only when it is done | the number of places, and `data-answered` and `data-lost` |
+| `data-real`, `data-virtax`, `data-commit` | the texts of 7, of the run on virtax, and of 9 | nothing |
+
+**To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: before the first click, after it, after "Try every place", and
+the same without the rule. **Not tried yet:** Safari and a real phone.
+
 ## Done when
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
 - [ ] Every attack has both runs: defence on, defence off.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
+- [ ] The page "End our server" is made by one command. Its program says the same natively and in the browser, no answered save is lost at any
+      place, and without the rule some are.
