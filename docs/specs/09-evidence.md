@@ -115,6 +115,7 @@ It is only a reader of two files, so it costs a run nothing.
   `{"asked": 1798120981942, "had": 1798120982869, "who": "pupil-1", "release": "old", "saves": ["save-pupil-1-1"]}`. `saves` has each text as often as the page has it. A text is a whole paragraph, so
   `save-pupil-1-10` is not taken for `save-pupil-1-1`. A page of ours that asks to wait is no look.
 - In the same file, when somebody puts a message away with their wish: `{"asked": ..., "had": ..., "who": "parent-1", "away": "save-pupil-1-1"}`.
+- Other fields may be there. The checker leaves them alone.
 
 All times come from one computer. **What overlaps in time is never a mistake:** "before" means that the one was over, by at least 1 ms, when the other one began.
 

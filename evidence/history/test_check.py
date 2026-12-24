@@ -59,6 +59,9 @@ class Rules(unittest.TestCase):
     def test_a_good_run(self):
         self.assertEqual(self.says(SAVES, LOOKS, 0)[2], (2, 2, 1))
 
+    def test_other_fields_mean_nothing(self):
+        self.says(SAVES, [{**one, "wish": False} for one in LOOKS], 0)
+
     def test_an_answered_save_is_missing(self):
         for release, at in (("old", 0), ("new", 1)):
             looks = list(LOOKS)
