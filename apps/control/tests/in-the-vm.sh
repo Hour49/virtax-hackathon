@@ -16,7 +16,13 @@ store='' tunnel='' installs=''
 # what else may run on this computer meanwhile.
 RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
-    [ -z "${OUTPUT_IS_KEPT:-}" ] || return 0
+    if [ -n "${OUTPUT_IS_KEPT:-}" ]; then
+        # Without these, bash can give the cleanup a 0 after ctrl+c, and a run that was cut off says that it passed.
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        return 0
+    fi
     local file code=0 changed
     changed=$(git -C "$ROOT" status --porcelain -- . ":!$RESULTS" | head -1)
     mkdir -p "$ROOT/$RESULTS"

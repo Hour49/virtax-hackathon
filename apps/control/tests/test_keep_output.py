@@ -19,11 +19,14 @@ use_our_vm() {{ :; }}
 . "{HERE}/in-the-vm.sh"
 keep_output cut-off
 clean() {{
+    local code=$?
     trap - EXIT
     say "cleaning up"
     echo "still cleaning up"
     touch "$ROOT/removed"
     say "everything removed"
+    [ "$code" = 0 ] && say "all checks passed" || say "FAILED"
+    exit "$code"
 }}
 trap clean EXIT
 # The one who says it is the one we wait for. So the signal finds it there, and nobody waits for a later one.
@@ -63,6 +66,13 @@ class KeepOutput(unittest.TestCase):
                 # Bash may put a line of its own between them, such as "Terminated".
                 for words in ("ready", "cleaning up", "still cleaning up", "everything removed"):
                     self.assertIn(words, kept.splitlines())
+
+    def test_a_run_that_was_cut_off_never_says_that_it_passed(self):
+        for how in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(how.name):
+                kept = self.cut_off(how)
+                self.assertNotIn("all checks passed", kept)
+                self.assertIn("FAILED", kept.splitlines())
 
 
 if __name__ == "__main__":

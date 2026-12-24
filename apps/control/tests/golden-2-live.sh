@@ -54,7 +54,6 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 143' TERM
 
 # --- the program that takes the place of `control`: it gets one line and answers with one
 start_desk() {
