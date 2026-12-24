@@ -1,6 +1,6 @@
 //! How a check, a page or a machine that goes wrong counts.
 
-use crate::stage::{App, Ends, OLD_CHECKS, Stage};
+use crate::stage::{App, Ends, OF_A_WORLD, OLD_CHECKS, Stage};
 use yours_core::formats::check::FailureReason;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::versions::{CheckError, VisitError};
@@ -114,10 +114,11 @@ fn a_page_of_the_old_version_that_nobody_would_see_makes_it_unsafe() {
     );
 }
 
+/// Beside others it is asked again (`side_by_side`).
 #[test]
-fn an_app_that_does_not_start_says_nothing() {
+fn an_app_that_does_not_start_when_it_is_alone_says_nothing() {
     for fault in [FleetFault::CannotStart, FleetFault::StillStarting] {
-        let stage = Stage::new(|_| {});
+        let stage = Stage::new(|plan| plan.room = OF_A_WORLD);
         stage.fleet.faults.next(FleetCall::CopyWorld, fault);
         stage.assert_unknown();
     }

@@ -10,7 +10,9 @@ use yours_core::ids::{DiskId, MachineId, NetworkId, PointId, ReleaseId, TestWorl
 use yours_core::lease::Lease;
 use yours_core::operation::StepError;
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{
@@ -344,11 +346,15 @@ impl Fleet for Seam<OddFleet> {
             }
             let world = self.inner.fleet.copy_world(copy).await?;
             if strange == Some(Strange::IsOpen) {
-                let id = World::Test(world.id.clone());
-                self.inner.live.open_gate(&id).await.unwrap();
+                let live = &self.inner.live;
+                let rows = live.take_from(&world.database).unwrap();
+                live.leave_in(world.database.clone(), rows.with_gate(Gate::Open));
             }
             Ok(world)
         })
+    }
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.inner.fleet.free_room()
     }
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
         through!(self, "retire", self.inner.fleet.retire(what))

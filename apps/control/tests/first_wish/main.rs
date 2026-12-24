@@ -10,10 +10,12 @@ mod stage;
 mod wire;
 
 use notes::Notes;
-use stage::Stage;
+use serde_json::json;
+use stage::{Stage, Wish, changed};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 use yours_adapter_llm::{Claude, Client, Paid, Price, Settings, Way};
 use yours_core::secret::Secret;
 use yours_testkit::model::{FakeModel, Recording};
@@ -65,7 +67,11 @@ async fn the_stage_tells_a_right_change_from_a_wrong_one() {
         answers.map(|(prompt, number, text)| Recording::new(prompt, &text).on_try(number));
     let stage = Stage::new().await;
     let (end, said) = stage
-        .build(Arc::new(FakeModel::new(answers.into())), "a-model")
+        .build(
+            Wish::first(),
+            Arc::new(FakeModel::new(answers.into())),
+            "a-model",
+        )
         .await;
     let Ok(End::Checked(checked)) = end else {
         panic!("{end:?}: {said:#?}");
@@ -92,16 +98,10 @@ async fn the_stage_tells_a_right_change_from_a_wrong_one() {
     );
 }
 
-fn of(name: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| panic!("{name} is missing"))
-}
+const MODEL: &str = "claude-opus-5-6";
 
-/// One attempt with the real AI. Whatever comes of it is a result, so it only fails if the wish has not ended.
-#[tokio::test]
-#[ignore = "asks the AI, with the sign-in of this computer: tests/first-wish.sh ai"]
-async fn a_wish_through_claude_p() {
-    let folder = PathBuf::from(of("FIRST_WISH_FOLDER"));
-    let model = "claude-opus-5-6";
+/// `claude -p` with the normal sign-in, and a cap in micro-dollars of list price.
+fn paid(folder: &Path) -> Paid {
     let price = Price {
         input: 4_000_000,
         output: 20_000_000,
@@ -112,38 +112,77 @@ async fn a_wish_through_claude_p() {
         address: Secret::new(of("CLAUDE_ADDRESS")),
         scratch: folder.join("scratch"),
     };
+    Paid {
+        way: Way::Claude(claude),
+        prices: BTreeMap::from([(MODEL.to_owned(), price)]),
+        cap_micro_dollars: of("FIRST_WISH_CAP").parse().unwrap(),
+    }
+}
+
+fn of(name: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| panic!("{name} is missing"))
+}
+
+/// The frozen words, and nothing of what the judge gets.
+#[test]
+fn a_frozen_wish_is_its_words_and_its_role() {
+    let wish = Wish::frozen("10");
+    let words = "Warn me before I give a class two deadlines on the same day.";
+    assert_eq!((wish.author, wish.words.as_str()), ("teacher-1", words));
+    for number in 1..=10 {
+        let words = Wish::frozen(&number.to_string()).words;
+        assert!(!words.contains(['\n', '*', '"']), "{words}");
+    }
+}
+
+/// One attempt with the real AI. Whatever comes of it is a result, so it only fails if the wish has not ended.
+#[tokio::test]
+#[ignore = "asks the AI, with the sign-in of this computer: tests/first-wish.sh ai"]
+async fn a_wish_through_claude_p() {
+    let folder = PathBuf::from(of("FIRST_WISH_FOLDER"));
+    let (name, wish) = match std::env::var("FIRST_WISH_NUMBER") {
+        Ok(number) => (format!("wish-{number:0>2}"), Wish::frozen(&number)),
+        Err(_) => ("attempt".to_owned(), Wish::first()),
+    };
     let client = Client::open(Settings {
         folder: folder.join("client"),
-        paid: Some(Paid {
-            way: Way::Claude(claude),
-            prices: BTreeMap::from([(model.to_owned(), price)]),
-            cap_micro_dollars: 5_000_000,
-        }),
+        paid: Some(paid(&folder)),
     });
-    let notes = Notes::new(client.unwrap(), folder.join("attempt"));
-
+    let notes = Notes::new(client.unwrap(), folder.join(name));
     let stage = Stage::new().await;
-    let started = std::time::Instant::now();
-    let (end, said) = stage.build(notes.clone(), model).await;
-    notes.say(&format!("ended after {} s", started.elapsed().as_secs()));
-    for (step, why) in &said {
-        notes.say(&format!("{step}: {}", why.as_deref().unwrap_or("used")));
-    }
+    let started = Instant::now();
+    let (words, role) = (wish.words.clone(), wish.role);
+    let (end, said) = stage.build(wish, notes.clone(), MODEL).await;
+    let steps = said
+        .iter()
+        .map(|(step, why)| json!({ "step": step, "why_not_used": why }));
+    let mut result = json!({
+        "words": words,
+        "role": role,
+        "seconds": started.elapsed().as_secs(),
+        "questions": notes.asked(),
+        "steps": steps.collect::<Vec<_>>(),
+    });
     match &end {
         Ok(End::Checked(checked)) => {
-            notes.say(&format!("checked. It says: {}", checked.says));
-            let blocks = checked.change.as_slice().len();
-            let (missed, unseen) = (&checked.not_noticed, &checked.not_looked_at);
-            notes.say(&format!(
-                "{blocks} blocks, not noticed: {missed:?}, not looked at: {unseen:?}"
-            ));
-            for (name, page) in stage.look(&checked.change).await {
-                notes.keep(&name, &page);
+            result["end"] = json!("checked");
+            result["says"] = json!(checked.says);
+            result["blocks"] = json!(checked.change.as_slice().len());
+            result["not_noticed"] = json!(checked.not_noticed);
+            result["not_looked_at"] = json!(checked.not_looked_at);
+            notes.keep(
+                "check.json",
+                format!("{:#}\n", json!(checked.check)).as_bytes(),
+            );
+            for file in changed(&checked.change) {
+                notes.keep(&format!("files/{}", file.path), &file.content);
             }
         }
-        Ok(End::No(no)) => notes.say(&format!("not built: {no}")),
-        Err(NotYet::Later { .. }) => notes.say("our own side is in trouble, see the last question"),
-        Err(other) => notes.say(&format!("not ended: {other}")),
+        Ok(End::No(no)) => result["end"] = json!({ "no": no, "text": no.to_string() }),
+        Err(NotYet::Later { .. }) => result["end"] = json!("later"),
+        Err(other) => result["end"] = json!(other.to_string()),
     }
+    notes.keep("result.json", format!("{result:#}\n").as_bytes());
+    println!("{result:#}");
     assert!(end.is_ok(), "the wish has not ended");
 }

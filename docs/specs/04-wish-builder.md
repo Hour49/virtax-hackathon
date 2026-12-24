@@ -68,7 +68,24 @@ Two rules for whoever writes or reviews a check:
 
 **What the check does not notice:** we take out one block of the change at a time and run the check again. Blocks that it does not miss are listed for the user and the owner as "not tested". This is information, not a barrier: a change of colour is allowed to be on the list.
 
+**Where the new thing is.** A person who tries a wish is told where to look, but only if the check has proved it. No question goes to the AI for that. When the check is frozen, our code takes the first scene in which all of this holds:
+
+- Its test person has the role of the person who made the wish.
+- It opens `/`, and its next step follows a link. The step has no `within`, so the link does not depend on what is in a row.
+- The link is in the check's `names`.
+- Without the wish, exactly this step failed with `not_found`, in both runs. So nobody had this link before, also if the wish is built on another one.
+
+The check has to pass with the wish before anybody can try it, so the link is on the first page then. Its text is kept with the frozen check. If no scene fits, nothing is said: a wrong hint is worse than none. **It is proved for the test person, not for this one:** a page that shows the link only to some people of a role can still make the hint wrong.
+
 This does not make a check complete. A page that simply prints the expected name passes. The four-way comparison in [05](05-update-tester.md) is the second line of defence.
+
+## What the person reads
+
+Three pages say less, or something else, than one would expect. The words of all of them are in `apps/control/tests/wishes/words.rs`.
+
+- **While they wait:** "You can close this page. You find your wish under "My wishes"." and "This page reloads every 10 seconds. Stop reloading". No duration, until we have measured ones.
+- **After the yes,** on the page about an app of their own: "When you said yes, only your app changed." The page stands there for as long as they use the version, so it says nothing about the others today: an update changes everybody's app, other people can have a version too, and with [sharing](06-sharing.md) they can join this one.
+- **The second question** ("Keep this version?") has the wish, "It becomes your app. You can go back at any time.", and its two buttons. **What the test can't tell stays there if there is something:** "Try it" in the app leads past the page that says it first. What the AI says about its test stands only on that page.
 
 ## AI client
 
@@ -158,14 +175,14 @@ A reason is for the owner. It can have words of Claude Code in it, so one with t
 
 **If `claude` is missing or signed out, or the plan is used up,** `control` starts, and each new question is `Unavailable` with the reason. Kept answers still come, and versions, updates without a rebuild and all pages work.
 
-**Settings of `control`.** `Ai { model, settings, at_once }` stays as it is: `model` is the `Client`, as `Arc<dyn Model>`, and doesn't show which way it goes. The proposal for the `live` profile:
+**Settings of `control`.** `Ai { model, settings, at_once }` stays as it is: `model` is the `Client`, as `Arc<dyn Model>`, and doesn't show which way it goes. The `live` profile (`apps/control/src/shell/settings/ai.rs`):
 
 | Setting | |
 |---|---|
-| `ai` | `"off"`, `"claude"` or `"key"`. Without a default, like everything there |
+| `ai` | `"off"`, `"claude"` or `"key"`. Without a default, like everything there. Our profile says `"off"`, and then no other field of this table may be there. **`"claude"` is refused unless `host` is `localhost` or ends with `.localhost`, and `public_address` is a loopback address (127.0.0.0/8 or ::1):** a personal sign-in is for the wishes of its owner. The name alone is not enough, because anybody can write it into a request. Plain `http` has the same rule |
 | `ai_model`, `ai_max_answer_tokens`, `ai_at_once` | For `Ai::settings` and `Ai::at_once` |
 | `ai_input_price`, `ai_output_price`, `ai_cap` | In micro-dollars |
-| `ai_folder` | The ledger and the kept answers |
+| `ai_folder` | The ledger and the kept answers. A person makes the folder and writes the first line of `spent.jsonl`, or `control` doesn't start and says so |
 | `claude_program`, `claude_scratch`, `claude_config` | Whole paths. Only with `"claude"`. The last one is the folder of the sign-in |
 | `CONTROL_CLAUDE_ADDRESS` or `CONTROL_AI_KEY` | The address of the account, or the key. From the environment, because neither may be in a file of the repo |
 

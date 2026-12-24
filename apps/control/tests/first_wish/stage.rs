@@ -11,9 +11,11 @@ use std::sync::{Arc, Mutex};
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{NoHook, Runner, StepState};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{CommandResult, DialError, Method, Page, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, OperationLog};
@@ -24,6 +26,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::WishWords;
 use yours_testkit::build::{family, operation, person, release, school_time, version};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, Visit};
 use yours_testkit::ledger::FakeLedger;
@@ -31,13 +34,13 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
-use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Role, Settings};
+use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Settings};
 use yours_wishes::change::apply;
 
 const RELEASE: &str = "release-1";
 const WISH: &str = "first-wish";
-const WORDS: &str =
-    "Show me the tasks that I haven't handed in yet, the one that is due soonest first.";
+/// The records of a wish are kept under it. The test school has some of `family-steps`, and the prompt names `f7c2`.
+const FAMILY: &str = "k4m9";
 /// The folders of the app that a change can reach.
 const FOLDERS: [&str; 3] = ["lib", "pages", "public"];
 
@@ -107,6 +110,53 @@ impl GuestApp for Container {
     }
 }
 
+/// Who asks, and their words.
+pub struct Wish {
+    pub role: Role,
+    pub author: &'static str,
+    pub words: String,
+}
+
+impl Wish {
+    pub fn first() -> Self {
+        let words =
+            "Show me the tasks that I haven't handed in yet, the one that is due soonest first.";
+        Self::of("pupil", words)
+    }
+
+    /// One of the ten frozen wishes. Nothing but the role and the words leaves that file.
+    pub fn frozen(number: &str) -> Self {
+        let all = include_str!("../../../../evidence/plans/wishes.md");
+        let its = all
+            .split("\n## Wish ")
+            .find_map(|one| one.strip_prefix(&format!("{number}: ")));
+        let its = its.unwrap_or_else(|| panic!("there is no wish {number}"));
+        let role = its.split_once(',').unwrap().0;
+        let words = its
+            .split_once("\n> \"")
+            .unwrap()
+            .1
+            .split_once("\"\n")
+            .unwrap()
+            .0;
+        Self::of(role, words)
+    }
+
+    fn of(role: &str, words: &str) -> Self {
+        let (role, author) = match role {
+            "pupil" => (Role::Pupil, "pupil-1"),
+            "teacher" => (Role::Teacher, "teacher-1"),
+            "parent" => (Role::Parent, "parent-1"),
+            other => panic!("nobody is a {other}"),
+        };
+        Self {
+            role,
+            author,
+            words: words.to_owned(),
+        }
+    }
+}
+
 /// The main app as it is in the repo.
 fn app() -> Files {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app");
@@ -122,11 +172,19 @@ fn app() -> Files {
     files
 }
 
+/// Every file that the change touches, as it is after it.
+pub fn changed(change: &Change) -> Vec<SourceFile> {
+    let files = app().into_iter();
+    let files = files.map(|(path, content)| SourceFile { path, content });
+    apply(&files.collect::<Vec<_>>(), change.as_slice()).unwrap()
+}
+
 pub struct Stage {
     platform: Arc<FakePlatform>,
     ledger: Arc<FakeLedger>,
     live: Arc<FakeLive>,
     fleet: Arc<FakeFleet>,
+    connections: Arc<FakeConnections>,
     clock: Arc<FakeClock>,
     visits: Arc<Visits>,
 }
@@ -178,7 +236,9 @@ impl Stage {
             ids: Arc::new(FakeIds::default()),
         };
         let visits = Visits::new(visits, visits::Settings::new(school_time()));
+        let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
         Self {
+            connections,
             platform,
             ledger,
             live,
@@ -188,10 +248,11 @@ impl Stage {
         }
     }
 
-    /// The wish of a pupil, from its words to its end. With it, every step that asked the AI, and why its answer
+    /// A wish, from its words to its end. With it, every step that asked the AI, and why its answer
     /// could not be used.
     pub async fn build(
         &self,
+        wish: Wish,
         model: Arc<dyn Model>,
         name: &str,
     ) -> (Result<End, NotYet>, Vec<(String, Option<String>)>) {
@@ -200,6 +261,7 @@ impl Stage {
             model,
             checks: Arc::new(CheckRunner::new(self.visits.clone()).unwrap()),
             fleet: self.fleet.clone(),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             store: self.live.clone(),
@@ -214,11 +276,12 @@ impl Stage {
         };
         let wish = NewWish {
             version: version(WISH),
-            family: family("f7c2"),
-            author: person("pupil-1"),
-            role: Role::Pupil,
-            words: WishWords::new(WORDS).unwrap(),
+            family: family(FAMILY),
+            author: person(wish.author),
+            role: wish.role,
+            words: WishWords::new(wish.words).unwrap(),
             parent: AppVersion::Main,
+            at: school_time(),
         };
         let end = Builder::new(ports, settings).unwrap().start(wish).await;
         let steps = self.ledger.operation(&operation(WISH)).await.unwrap();
@@ -250,6 +313,8 @@ impl Stage {
         let world = self.fleet.copy_world(&copy).await.unwrap();
         self.platform.write(&world.app, changed).await.unwrap();
         let its = World::Test(world.id.clone());
+        let connected = self.connections.connect(&its, &world.database).await;
+        connected.unwrap();
         self.live.open_gate(&its).await.unwrap();
         world
     }
@@ -257,11 +322,7 @@ impl Stage {
     /// What people see in the version with this change: the start page, the tasks and each new page.
     pub async fn look(&self, change: &Change) -> Vec<(String, Vec<u8>)> {
         let before = app();
-        let files = before.iter().map(|(path, content)| SourceFile {
-            path: path.clone(),
-            content: content.clone(),
-        });
-        let changed = apply(&files.collect::<Vec<_>>(), change.as_slice()).unwrap();
+        let changed = changed(change);
         let world = self.world(&changed).await;
         let its = World::Test(world.id.clone());
 

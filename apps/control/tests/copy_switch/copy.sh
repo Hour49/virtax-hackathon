@@ -2,10 +2,11 @@
 # The copy of the live system. copy-switch-live.sh runs it. The numbers are those of the list in
 # .agents/reports/copy-tests-1.md.
 inside() { local machine=$1; shift; vx machine exec "$machine" --no-terminal --timeout 12s -- "$@" 2>/dev/null; }
-# The machine itself has to say "reached" or "blocked". A question that never got there says neither.
+# The machine itself has to say "reached" or "blocked". A question that never got there says neither, and a machine
+# without the tool for it neither.
 vm_port() { in_vm "if nc -z -w 3 $1 $2 2>/dev/null; then echo reached; else echo blocked; fi"; }            # ADDRESS PORT
-database_port() { inside "$1" sh -c "if nc -z -w 3 $2 $3; then echo reached; else echo blocked; fi"; }      # MACHINE ADDRESS PORT
-database_name() { inside "$1" sh -c "if timeout 6 nslookup $2 >/dev/null 2>&1; then echo reached; else echo blocked; fi"; } # MACHINE NAME
+database_port() { inside "$1" sh -c "command -v nc >/dev/null && if nc -z -w 3 $2 $3; then echo reached; else echo blocked; fi"; }      # MACHINE ADDRESS PORT
+database_name() { inside "$1" sh -c "command -v nslookup >/dev/null && if timeout 6 nslookup $2 >/dev/null 2>&1; then echo reached; else echo blocked; fi"; } # MACHINE NAME
 # The image of the app has no `nc`, but PHP.
 app_port() { inside "$1" php -r "echo @fsockopen('$2', $3, \$n, \$t, 3) ? 'reached' : 'blocked';"; }         # MACHINE ADDRESS PORT
 app_name() { inside "$1" php -r "echo gethostbyname('$2') === '$2' ? 'blocked' : 'reached';"; }             # MACHINE NAME
@@ -57,7 +58,7 @@ does gate "$world"
 expect "its gate opens, closes and opens" "Ok(()) Ok(()) Ok(())" "${heard#* ms }"
 
 in_database "$test_database" >"$work/copied"
-wrong() { awk -F '[ |]' -v begun="$begun" -v ended="$ended" "NR == FNR { there[\$1] = \$2; next } $1 { n++ } END { print n + 0 }" "$work/copied" "$work/saves"; }
+wrong() { awk -F '[ |]' -v begun="$begun" -v ended="$ended" "rows { there[\$1] = \$2; next } $1 { n++ } END { print n + 0 }" rows=1 "$work/copied" rows=0 "$work/saves"; }
 expect "every save that was answered before the copy began is in it" 0 "$(wrong '$4 == "saved" && $2 < begun && !($3 in there)')"
 expect "none that was sent after it ended is" 0 "$(wrong '$1 > ended && ($3 in there)')"
 echo "            $(wc -l <"$work/copied") saves are in the copy, $(saved) were answered by now"
@@ -114,6 +115,8 @@ expect "each save is saved, nobody was refused" 0 "$(not_saved "$begun")"
 expect "nothing is left of it" "$before" "$(things "$RUN")"
 
 part "8. an address that belongs to another machine now"
+# How often somebody was refused there. Every database writes something, so an empty log is no answer.
+asked_in() { local log; log=$(vx machine logs "$1" 2>&1) && [ -n "$log" ] || { echo no-answer; return 0; }; grep -c 'password authentication failed' <<<"$log" || true; } # MACHINE
 # One of ours that is gone, and another one with its address. Both have the whole mark of this ledger,
 # because the adapter refuses all others: so nothing but the ID tells them apart.
 mark=$(ours machine "$RUN" | awk 'NR == 1 { print $NF }')
@@ -140,7 +143,7 @@ echo "            the address was $at, the next one has $its"
 soon 20 answers "$other"
 does connect "$gone"
 expect "with the old ID, nobody is reached" yes "$([[ "$heard" == *Err* ]] && [[ "$heard" != *28P01* ]] && echo yes)"
-expect "and nobody asked the other machine" 0 "$(vx machine logs "$other" 2>&1 | grep -c 'password authentication failed' || true)"
+expect "and nobody asked the other machine" 0 "$(asked_in "$other")"
 remove_labelled "part=$RUN"
 
 part "and the live system"

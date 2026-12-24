@@ -1,0 +1,64 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   716c71c49e2686cf0b5912766e0c370741278828
+date:     2026-12-24T16:02:30Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 16.96 at the start). Times are not for publishing
+beside:   no build and no test of ours (this run held all five places of our queue), but other programs of this computer's owner
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 2233 MiB, of that held by machines and points 0, by virtax's storage 683
+            the AI: claude, wishes that have to come along: missed-deadlines put-away handed-in, wishes with a planted mistake: none
+      3 ms  control stopped
+    ok  control stopped cleanly
+== four people have a version, and one has none (after 78 s)
+            each sees the old release, four with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 6 6 6 6
+            memory, before the update: 6 machines with 1792 MiB declared; in use on the server 2716 MiB, of that held by machines and points 370, by virtax's storage 713
+== the owner begins the update (after 94 s)
+            load of this computer, when the update begins: 12.68 19.73 29.05 (1, 5 and 15 minutes), 16 processors
+FAILED  the owner presses "Begin" on their page: wanted 'begun: 200 Updates', got 'begun: 200 Updates · Wishtree'
+    118 ms  Planned works
+            load of this computer, then: 12.68 19.73 29.05 (1, 5 and 15 minutes), 16 processors
+    723 ms  Copied works
+            load of this computer, then: 12.68 19.73 29.05 (1, 5 and 15 minutes), 16 processors
+            a save during the copy waited 158 ms at most, saved 8, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+  37948 ms  Migrated works
+            load of this computer, then: 12.12 18.69 28.31 (1, 5 and 15 minutes), 16 processors
+ 239757 ms  Migrated asks-the-owner missed-deadlines put-away
+            load of this computer, then: 10.89 14.74 24.86 (1, 5 and 15 minutes), 16 processors
+    ok  teacher-1 still sees their old version
+    ok  parent-1 still sees their old version
+    ok  parent-2 still sees their old version
+    ok  pupil-3 still sees their old version
+404 There is no such page · Wishtree
+error: the owner could not say yes
+==> /tmp/tmp.OtmWoEqdsG/control.said <==
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+
+==> /tmp/tmp.OtmWoEqdsG/desk.said <==
+
+==> /tmp/tmp.OtmWoEqdsG/first.said <==
+the live database is in the machine mch_ef2d88b44a2db0bdda23
+
+==> /tmp/tmp.OtmWoEqdsG/probe.said <==
+
+==> /tmp/tmp.OtmWoEqdsG/savers.said <==
+
+==> /tmp/tmp.OtmWoEqdsG/waits.said <==
+
+==> /tmp/tmp.OtmWoEqdsG/watcher.said <==
+
+==> /tmp/tmp.OtmWoEqdsG/wishes.said <==
+apps/control/tests/golden-2-live.sh: line 43: 388168 Killed                  "$program" "$work/live.json" serves "$work/steps" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
+apps/control/tests/golden-2-live.sh: line 43: 388227 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
+apps/control/tests/golden-2-live.sh: line 43: 392519 Killed                  python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" vx machine exec "$(live_database)" --no-terminal --timeout 10s -- su postgres -c 'psql -qAtc "SELECT 1"' 2> "$work/waits.said"
+apps/control/tests/golden-2-live.sh: line 43: 393318 Killed                  "$program" saves "$PUBLIC" "$work/saves" "$@" 2>> "$work/savers.said"
+1798128184 INFO ready listen=10.64.255.201:80
+cp: cannot stat '/tmp/tmp.OtmWoEqdsG/machines': No such file or directory
+cp: cannot stat '/tmp/tmp.OtmWoEqdsG/people': No such file or directory
+FAILED, see above
+
+ended with: 1

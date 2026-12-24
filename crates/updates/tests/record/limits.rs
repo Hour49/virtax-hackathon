@@ -4,6 +4,7 @@ use crate::site::*;
 use serde_json::{Value, json};
 use std::time::Duration;
 use yours_core::ports::versions::CheckError;
+use yours_testkit::build::person;
 use yours_updates::compare::RunState;
 
 fn opens(count: usize) -> Value {
@@ -27,6 +28,25 @@ fn journeys_that_are_too_long_are_not_begun() {
             assert_eq!(stage.seen(), []);
         } else {
             assert_eq!(ends.unwrap().steps.len(), 5);
+        }
+    }
+}
+
+/// Before anything is sent, nobody knows at how many pages the check ends. So each of its steps counts once more for
+/// everybody who opens them.
+#[test]
+fn the_pages_of_the_check_count_too() {
+    for (steps, is_over) in [(4, false), (3, true)] {
+        let mut stage = stage(opens(2));
+        stage.author = Some(person("pupil-3"));
+        stage.limits.steps = steps;
+        let ends = stage.tries();
+        if is_over {
+            assert!(matches!(ends, Err(CheckError::BadCheck { .. })));
+            assert_eq!(stage.seen(), []);
+        } else {
+            // Both steps end at the same page.
+            assert_eq!(ends.unwrap().steps.len(), 3);
         }
     }
 }

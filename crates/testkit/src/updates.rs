@@ -11,7 +11,7 @@ use yours_core::Answer;
 use yours_core::formats::change::{Block, Change, SourceFile};
 use yours_core::ids::{BuildHash, Hash, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, change_version};
 use yours_core::ports::live::{LiveStore, StoreError};
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, How, Itself, NewRelease, NoBuild, OldWithNew,
@@ -21,7 +21,9 @@ use yours_core::ports::updates::{
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Few;
-use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord, WishState};
+use yours_core::version::{
+    Build, MadeBy, NotSeen, OldVersionSafety, Verdict, VersionRecord, WishState,
+};
 
 #[derive(Default)]
 pub struct FakeReleases {
@@ -181,11 +183,14 @@ pub struct FakeFourWay {
     judge: Judge,
     twice: JudgeOfTwo,
     releases: Mutex<Vec<NewRelease>>,
+    players: Mutex<Vec<Vec<PersonId>>>,
     pub faults: Faults<(), CheckError>,
     /// The next comparison says this.
     pub says: Faults<(), Compared>,
     /// Whoever is in a journey of the owner.
     pub people: Mutex<BTreeSet<PersonId>>,
+    /// The next question who is in the journeys of this release fails like this.
+    pub people_faults: Faults<ReleaseId, CheckError>,
     /// The next look at the new app next to itself says this.
     pub itself: Faults<(), Result<Itself, CheckError>>,
 }
@@ -196,9 +201,11 @@ impl FakeFourWay {
             judge: Box::new(judge),
             twice: Box::new(|_| Itself::Same),
             releases: Mutex::default(),
+            players: Mutex::default(),
             faults: Faults::default(),
             says: Faults::default(),
             people: Mutex::default(),
+            people_faults: Faults::default(),
             itself: Faults::default(),
         }
     }
@@ -214,10 +221,17 @@ impl FakeFourWay {
         lock(&self.releases).clone()
     }
 
+    /// Who used the version in each comparison, in order.
+    pub fn players(&self) -> Vec<Vec<PersonId>> {
+        lock(&self.players).clone()
+    }
+
     pub fn all_same() -> Self {
         Self::new(|_| Compared {
             verdict: Verdict::Passed,
             failure: None,
+            differs: None,
+            not_seen: NotSeen::default(),
         })
     }
 }
@@ -226,6 +240,7 @@ impl FourWay for FakeFourWay {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             lock(&self.releases).push(worlds.release.clone());
+            lock(&self.players).push(worlds.people.to_vec());
             match self.faults.take(&()) {
                 Some(error) => Err(error),
                 None => Ok(match self.says.take(&()) {
@@ -236,8 +251,13 @@ impl FourWay for FakeFourWay {
         })
     }
 
-    fn people(&self) -> BTreeSet<PersonId> {
-        lock(&self.people).clone()
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        Box::pin(async move {
+            match self.people_faults.take(&release.id) {
+                Some(error) => Err(error),
+                None => Ok(lock(&self.people).clone()),
+            }
+        })
     }
 
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
@@ -316,16 +336,20 @@ impl FakeOpenYeses {
 
     async fn write_all(&self) -> Result<(), YesNotWritten> {
         let everyone = self.live.everyone(&World::Live).await;
-        for (_, access) in everyone.map_err(not_written)? {
+        for (_, access) in everyone.map_err(YesNotWritten::NotRead)? {
             let AppVersion::Wish(id) = access.version() else {
                 continue;
             };
             let row = self.ledger.version(id).await.map_err(not_written)?;
-            if let Some(mut row) = row.filter(|row| row.state == WishState::Trying) {
-                row.state = WishState::Accepted;
-                let saved = self.ledger.save_version(&row).await;
-                saved.map_err(not_written)?;
-            }
+            let Some(row) = row else { continue };
+            let said = |row: &VersionRecord| {
+                (row.state == WishState::Trying).then(|| VersionRecord {
+                    state: WishState::Accepted,
+                    ..row.clone()
+                })
+            };
+            let saved = change_version(&*self.ledger, row, said).await;
+            let _ = saved.map_err(not_written)?;
         }
         Ok(())
     }
@@ -333,7 +357,7 @@ impl FakeOpenYeses {
 
 fn not_written(why: impl ToString) -> YesNotWritten {
     let why = why.to_string();
-    YesNotWritten { why }
+    YesNotWritten::NotStored { why }
 }
 
 impl OpenYeses for FakeOpenYeses {

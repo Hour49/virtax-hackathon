@@ -10,10 +10,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-# To do a few things at the same time and still read the answers in their order.
-futures-util = { workspace = true, features = ["alloc"] }
+diffy = "0.5.2"
+# To do a few things at the same time and still read the answers in their order, and a lock that is held over a
+# save (`std`).
+futures-util = { workspace = true, features = ["alloc", "std"] }
 # Only for the tree that `yours-pages` gives out, so it has to be the same version.
 scraper = { version = "0.29", default-features = false }
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

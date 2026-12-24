@@ -1,7 +1,7 @@
 //! Stands between the router and the fakes. It can hold a call back until the test lets it go, and it
 //! writes down everything that is never right, whatever the test is about.
 
-use control::router::{OpenPage, OurPage, OurPages, PassError, Passes, Saves, TO_THE_APP};
+use control::router::{Ended, OpenPage, OurPage, OurPages, PassError, Passes, Saves, TO_THE_APP};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -12,7 +12,9 @@ use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{AppSource, Migration};
 use yours_core::ids::{JobId, MachineId, PersonId, PointId, ReleaseId, RequestId, SaveStep};
 use yours_core::lease::Lease;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::guest::{DialError, Dialer, Limits, Method, Page, PageRequest};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -86,8 +88,13 @@ struct State {
     /// How many requests were in machines when each pass was closed.
     closed_with: Vec<usize>,
     sessions: Sessions,
+    /// How often somebody asked who uses what.
+    asked_for_everyone: usize,
+    everyone_is_silent: bool,
     /// The database gives no answer to saves.
     saves_are_uncertain: bool,
+    /// Access gives up a read of every page.
+    data_takes_too_long: bool,
     in_machines: usize,
     must_be_empty: bool,
     wrong: Vec<String>,
@@ -148,6 +155,11 @@ impl Watch {
         self.state().saves_are_uncertain = saves == Saves::Uncertain;
     }
 
+    /// Whether Access gives up a read of each page, from now on. The app hears only "refused".
+    pub fn data_takes_too_long(&self, does: bool) {
+        self.state().data_takes_too_long = does;
+    }
+
     /// Every machine that was asked for, in order.
     pub fn leases(&self) -> Vec<Serves> {
         self.state().leases.clone()
@@ -155,6 +167,32 @@ impl Watch {
 
     pub fn sent(&self) -> Vec<Sent> {
         self.state().sent.clone()
+    }
+
+    #[allow(dead_code)] // The router's own tests don't need it, and neither the next one.
+    pub fn asked_for_everyone(&self) -> usize {
+        self.state().asked_for_everyone
+    }
+
+    /// The store never says who uses what.
+    #[allow(dead_code)]
+    pub fn everyone_is_silent(&self, is_silent: bool) {
+        self.state().everyone_is_silent = is_silent;
+    }
+
+    async fn read_everyone(
+        &self,
+        world: &World,
+    ) -> Result<Vec<(PersonId, PersonAccess)>, StoreError> {
+        let is_silent = {
+            let mut state = self.state();
+            state.asked_for_everyone += 1;
+            state.everyone_is_silent
+        };
+        if is_silent {
+            std::future::pending::<()>().await;
+        }
+        self.live.everyone(world).await
     }
 
     pub fn sessions_are(&self, sessions: Sessions) {
@@ -372,7 +410,7 @@ impl Passes for Watch {
         Ok(Secret::new(token))
     }
 
-    fn close(&self, request: &RequestId) -> Saves {
+    fn close(&self, request: &RequestId) -> Ended {
         let mut state = self.state();
         let in_machines = state.in_machines;
         state.closed_with.push(in_machines);
@@ -382,10 +420,14 @@ impl Passes for Watch {
             wrote |= is_it && page.may_write;
             !is_it
         });
-        if wrote && state.saves_are_uncertain {
+        let saves = if wrote && state.saves_are_uncertain {
             Saves::Uncertain
         } else {
             Saves::Known
+        };
+        Ended {
+            saves,
+            data_took_too_long: state.data_takes_too_long,
         }
     }
 }
@@ -487,6 +529,7 @@ passes_on! { Fleet to fleet {
     workspace(from: &'a PointId) -> Lease, FleetError;
     publish(build: &'a NewBuild) -> PointId, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
+    free_room() -> FreeRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
     }
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
@@ -504,7 +547,6 @@ passes_on! { LiveStore to live {
     record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef)
         -> Option<serde_json::Value>, StoreError;
     role(world: &'a World, person: &'a PersonId) -> Option<Role>, StoreError;
-    everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
     change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time)
         -> PersonAccess, ChangeError;
     add_session(session: &'a Session) -> (), StoreError;
@@ -519,6 +561,12 @@ passes_on! { LiveStore to live {
         person: &'a PersonId,
     ) -> Answer<'a, Option<PersonAccess>, StoreError> {
         Box::pin(self.read_access(person))
+    }
+    fn everyone<'a>(
+        &'a self,
+        world: &'a World,
+    ) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError> {
+        Box::pin(self.read_everyone(world))
     }
     fn session<'a>(
         &'a self,

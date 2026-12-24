@@ -9,12 +9,14 @@ use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
 use yours_core::lease::GivenBack;
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::platform::{Machines, Phase, PlatformError};
 use yours_core::serves::{Serves, World};
 use yours_testkit::build::{file, main_app, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault, SIZE};
 use yours_testkit::guest::{BROKEN, Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -202,6 +204,75 @@ fn a_full_server_puts_the_longest_idle_machine_to_sleep() {
         assert_eq!(lease("b").await.err(), Some(FleetError::Full));
         drop(c);
         assert_eq!(*lease("b").await.unwrap().machine(), second);
+    });
+}
+
+/// Three places: one is free, one is idle, and somebody uses the other one.
+#[test]
+fn the_room_for_worlds_has_the_idle_machines_in_it() {
+    run(async {
+        let fakes = fakes();
+        let Fakes { fleet, app, .. } = &fakes;
+        let base = build(fleet, "release-1", app).await.unwrap();
+        for id in ["a", "b"] {
+            let build = NewBuild {
+                version: version(id),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&build).await.unwrap();
+        }
+        fakes.platform.set_server(Server {
+            total_bytes: 3 * SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
+        drop(fleet.lease(&World::Live, &shared("b")).await.unwrap());
+        for (worlds, fits) in [(1, true), (2, false)] {
+            let room = fleet.free_room().await.unwrap();
+            let (needs, there) = (room.taken_by(worlds), room.with_idle());
+            assert_eq!(needs, 2 * worlds as u64 * SIZE.memory_bytes);
+            assert_eq!(there, 2 * SIZE.memory_bytes);
+            assert_eq!(needs <= there, fits);
+        }
+    });
+}
+
+/// The same three places.
+#[test]
+fn what_is_idle_is_told_apart_from_what_is_free() {
+    run(async {
+        let fakes = fakes();
+        let Fakes { fleet, app, .. } = &fakes;
+        let base = build(fleet, "release-1", app).await.unwrap();
+        for id in ["a", "b"] {
+            let build = NewBuild {
+                version: version(id),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&build).await.unwrap();
+        }
+        fakes.platform.set_server(Server {
+            total_bytes: 3 * SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
+        let idle = fleet.lease(&World::Live, &shared("b")).await.unwrap();
+        let machine = idle.machine().clone();
+        drop(idle);
+        let free = async || {
+            let room = fleet.free_room().await.unwrap();
+            (
+                room.bytes / SIZE.memory_bytes,
+                room.idle_bytes / SIZE.memory_bytes,
+            )
+        };
+        assert_eq!(free().await, (1, 1));
+        fakes.platform.sleep(&machine).await.unwrap();
+        assert_eq!(free().await, (2, 0));
     });
 }
 
@@ -439,7 +510,11 @@ fn a_broken_base_is_not_kept() {
 fn a_test_world_starts_with_the_rows_of_its_point_and_a_closed_gate() {
     run(async {
         let Fakes {
-            fleet, app, live, ..
+            fleet,
+            app,
+            live,
+            platform,
+            ..
         } = fakes();
         let base = build(&fleet, "release-1", &app).await.unwrap();
         let database = fleet.capture_database().await.unwrap();
@@ -455,8 +530,12 @@ fn a_test_world_starts_with_the_rows_of_its_point_and_a_closed_gate() {
             serves: main_app("release-1"),
             database,
         };
-        let world = fleet.copy_world(&copy).await.unwrap();
-        let world = World::Test(world.id);
+        let made = fleet.copy_world(&copy).await.unwrap();
+        let world = World::Test(made.id);
+        // As in the product: until then, every question about this world is an error.
+        live.gate(&world).await.unwrap_err();
+        let connections = FakeConnections::new(platform, live.clone());
+        connections.connect(&world, &made.database).await.unwrap();
         assert_eq!(live.gate(&world).await, Ok(Gate::Closed));
         assert_eq!(live.gate(&World::Live).await, Ok(Gate::Open));
         let access = live.access(&world, &ana).await.unwrap();
@@ -473,6 +552,7 @@ fn a_test_school_has_the_rows_of_the_invented_school() {
             app,
             live,
             ledger,
+            platform,
             ..
         } = fakes();
         let (ana, moves) = (person("pupil-1"), AccessChange::MoveTo(wish("steps")));
@@ -488,7 +568,10 @@ fn a_test_school_has_the_rows_of_the_invented_school() {
             serves: main_app("release-2"),
             database: base.school,
         };
-        let world = World::Test(fleet.copy_world(&copy).await.unwrap().id);
+        let made = fleet.copy_world(&copy).await.unwrap();
+        let world = World::Test(made.id);
+        let connections = FakeConnections::new(platform, live.clone());
+        connections.connect(&world, &made.database).await.unwrap();
         assert_eq!(live.live(&world).await.unwrap().release, next);
         let row = live.access(&world, &ana).await.unwrap();
         assert_eq!(row, Some(PersonAccess::new_person()));
@@ -504,6 +587,7 @@ fn a_crash_stops_nobody_else() {
         FleetCall::Publish,
         FleetCall::Lease,
         FleetCall::CopyWorld,
+        FleetCall::FreeRoom,
         FleetCall::Retire,
     ];
     for call in calls {
@@ -532,6 +616,7 @@ fn a_crash_stops_nobody_else() {
                     FleetCall::Publish => drop(fleet.publish(&new).await),
                     FleetCall::Lease => drop(fleet.lease(&World::Live, &shared("steps")).await),
                     FleetCall::CopyWorld => drop(fleet.copy_world(&copy).await),
+                    FleetCall::FreeRoom => drop(fleet.free_room().await),
                     FleetCall::Retire => {
                         let nothing = Retire::Machines(version("other"));
                         drop(fleet.retire(&nothing).await);

@@ -27,7 +27,8 @@ To click through the app:
 guests/class-app/test --serve
 ```
 
-Open the printed `http://127.0.0.1:<port>/__dev` address and choose any of the ten
+It says what its address is for: the school app alone, without our server. Open
+`http://127.0.0.1:<port>/__dev` and choose any of the ten
 invented people. Return to `/__dev` to switch. Press Enter or Ctrl-C in the terminal
 to remove the containers. Only the development router publishes a host port, bound
 to loopback. The app lives on an internal Docker network with the stub.

@@ -1,4 +1,9 @@
 //! Asks the worker which machine has an address: `WhoIs` of virtax 0.1.19's `hosted.proto`.
+//!
+//! **Why the gRPC frames are written here,** although `virtax-cluster-proto` has the messages and a client: the
+//! doorman has to stay small, because changing it changes the worker (docs/ARCHITECTURE.md, D3). It asks this one
+//! question. The crate has the types of the whole cluster and needs tonic with its server parts. In the tests, a
+//! stand-in for the worker reads our question and writes its answer with the messages of the crate.
 
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};

@@ -1,7 +1,7 @@
 //! The tests of an update run in a copy of the live data, so what a page shows there is about real people.
 //! None of it is stored, and the next try, which may ask an AI, never gets it.
 
-use crate::silent::{before_its_tests, shows};
+use crate::silent::{MISSING, before_its_tests, shows};
 use crate::stage::{Now, Program, Stage};
 use yours_core::formats::check::Failure;
 use yours_core::formats::check::FailureReason::{self, ExpectationFailed, RequestFailed};
@@ -83,7 +83,11 @@ fn nor_does_a_silent_one() {
 fn nor_does_the_check_of_the_owner() {
     let (stage, program) = before_its_tests();
     let run = on_a_page_of_somebody(&stage, ExpectationFailed);
-    round(&stage, &program, vec![shows(&stage, &[]), run]);
+    round(
+        &stage,
+        &program,
+        vec![shows(&stage, &[]), shows(&stage, MISSING), run],
+    );
     assert_eq!(program.goes_on(), Now::NoUpdate);
     let heard = format!("{:?}", stage.builds.orders()[1].last_failure);
     assert!(heard.contains("ExpectationFailed"), "{heard}");
@@ -102,6 +106,8 @@ fn nor_does_the_comparison() {
     let says = Compared {
         verdict: Verdict::Failed,
         failure: Some(LastFailure::CheckFailed(failure)),
+        differs: None,
+        not_seen: Default::default(),
     };
     stage.four_way.says.next((), says);
     round(&stage, &program, vec![]);

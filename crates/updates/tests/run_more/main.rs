@@ -8,14 +8,22 @@
 )]
 
 mod failures;
+#[path = "../run/held.rs"]
+mod held;
+#[path = "../run/held_fleet.rs"]
+mod held_fleet;
 mod itself;
 #[path = "../run/outside.rs"]
 mod outside;
 mod page_text;
+mod proves;
+mod results;
 mod returns;
 mod silent;
 #[path = "../run/stage.rs"]
 mod stage;
+#[path = "../run/turnstile.rs"]
+mod turnstile;
 mod versions;
 
 use stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Now, Stage, Wish, a_wish, answer};

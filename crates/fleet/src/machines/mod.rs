@@ -44,6 +44,7 @@ mod tests;
 
 pub(crate) use compare::Unreadable;
 
+use crate::policy::Costs;
 use crate::recover::Pass;
 use build::NewBase;
 use std::sync::Arc;
@@ -53,7 +54,9 @@ use yours_core::formats::release::AppSource;
 use yours_core::ids::{OperationId, PointId, ReleaseId};
 use yours_core::lease::Lease;
 use yours_core::operation::{Hook, Outcome, Resume, RunError};
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live_database::LiveDatabase;
@@ -96,7 +99,8 @@ pub struct Settings {
     pub start_within: Duration,
     /// How long `retire` waits for open leases.
     pub lease_limit: Duration,
-    /// A private fork that was idle for so long goes to sleep.
+    /// A private fork that was idle for so long goes to sleep. This and the next one come from what a fork costs
+    /// (`policy.rs`).
     pub sleep_after: Duration,
     /// A private fork that was idle for so long, asleep or not, is removed.
     pub remove_after: Duration,
@@ -104,6 +108,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
+        let idle = Costs::default().times();
         Self {
             app: Size {
                 processors: 1,
@@ -117,8 +122,8 @@ impl Default for Settings {
             answer_within: Duration::from_secs(5),
             start_within: Duration::from_secs(30),
             lease_limit: Duration::from_secs(30),
-            sleep_after: Duration::from_secs(10 * 60),
-            remove_after: Duration::from_secs(24 * 60 * 60),
+            sleep_after: idle.sleep_after,
+            remove_after: idle.remove_after,
         }
     }
 }
@@ -204,6 +209,10 @@ impl Fleet for MachineFleet {
         Box::pin(async move {
             coordinator::wait(tokio::spawn(async move { inner.copy_world(copy).await })).await
         })
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        Box::pin(self.inner.free_room())
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

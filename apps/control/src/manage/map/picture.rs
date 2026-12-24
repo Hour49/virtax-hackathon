@@ -188,7 +188,7 @@ impl Sky<'_> {
         };
         // Nobody could read a number on a cross or a bar, so it stands beside them.
         let (x, y) = match how {
-            Outcome::Failed | Outcome::ParentFailed => {
+            Outcome::Failed | Outcome::LeftBehind | Outcome::ParentFailed => {
                 let far = place.size * 1.7;
                 (place.angle.cos() * far, place.angle.sin() * far)
             }

@@ -1,0 +1,10 @@
+CHANGE 1
+FILE pages/pupil.php
+SEARCH
+    $submissions = array_filter($api->submissions(), fn(array $s): bool => $s['pupil'] === $id);
+REPLACE
+    $class = current(array_filter($me['classes'], fn(array $c): bool => isset($classes[$c['id']])));
+    $first = $class['pupils'][0]['id'];
+    $submissions = array_filter($api->submissions(), fn(array $s): bool => $s['pupil'] === $first);
+END
+DONE

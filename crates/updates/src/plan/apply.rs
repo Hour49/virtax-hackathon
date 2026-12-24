@@ -1,15 +1,19 @@
 //! From one record to the next.
 
-use super::standing::{Parent, candidate, last_try, parent, result, rounds, tested, tries};
+use super::standing::{
+    Parent, candidate, has_another, last_try, parent, result, rounds, tested, tries,
+};
 use super::work::{is_open_for_versions, needs_old_version};
-use super::{Event, InUse, MOST_GOES, MOST_ROUNDS, MOST_TRIES, Refused, VersionEvent, Versions};
+use super::{
+    Event, InUse, MOST_GOES, MOST_LOST_SWITCHES, MOST_ROUNDS, Refused, VersionEvent, Versions,
+};
 use std::collections::BTreeMap;
 use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, How, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence, TestedVersion,
-    Tries, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
+    Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
+    TestedVersion, Tries, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
 };
 
 /// The next record. The caller stores it before it does anything else.
@@ -42,6 +46,17 @@ pub fn apply(
         }
         if let Event::SwitchPutOff(_) = event {
             next.switch = None;
+        }
+        if let (Event::SwitchLost { why, .. }, UpdateState::Switching) = (event, record.state) {
+            next.lost_switches += 1;
+            if next.state == UpdateState::Ready {
+                next.switch = None;
+            } else {
+                next.why_stopped = Some(format!(
+                    "during {MOST_LOST_SWITCHES} switches, the live database could not be reached or could not do \
+                     its part. It did not refuse the new release. The last reason: {why}"
+                ));
+            }
         }
         if *event == Event::ClearedUp {
             next.cleared_up = true;
@@ -84,11 +99,17 @@ fn next_state(
             same_switch(record, operation, Stopped)
         }
         (Event::SwitchPutOff(operation), Switching) => same_switch(record, operation, Ready),
+        (Event::SwitchLost { switch, .. }, Switching) => {
+            let is_last = record.lost_switches + 1 >= MOST_LOST_SWITCHES;
+            same_switch(record, switch, if is_last { Stopped } else { Ready })
+        }
         // The record has forgotten that switch.
-        (Event::SwitchPutOff(_), Ready) => Ok(Ready),
+        (Event::SwitchPutOff(_) | Event::SwitchLost { .. }, Ready) => Ok(Ready),
         // Only a switch that had begun can have ended like this.
-        (Event::SwitchNeverHappened(operation), Stopped) if record.switch.is_some() => {
-            same_switch(record, operation, Stopped)
+        (Event::SwitchNeverHappened(switch) | Event::SwitchLost { switch, .. }, Stopped)
+            if record.switch.is_some() =>
+        {
+            same_switch(record, switch, Stopped)
         }
         (Event::Stopped, Planned | Copied | Migrated | VersionsTested | Ready | Stopped) => {
             Ok(Stopped)
@@ -104,6 +125,7 @@ fn next_state(
             | Event::Switched(_)
             | Event::SwitchNeverHappened(_)
             | Event::SwitchPutOff(_)
+            | Event::SwitchLost { .. }
             | Event::Stopped
             | Event::ClearedUp,
             _,
@@ -171,7 +193,7 @@ impl Change<'_> {
             }
             VersionEvent::TryFails { number, why } => {
                 self.current(*number)?;
-                row.last_failure = Some(why.clone());
+                fails(row, *number, why);
             }
             VersionEvent::TryBegins { parent, number } => {
                 begins(row, self.begin(parent, *number)?);
@@ -199,6 +221,9 @@ impl Change<'_> {
                 part,
                 verdict,
             } => row.tries = Some(self.found(build, part, *verdict)?),
+            VersionEvent::NotSeen { build, not_seen } => {
+                row.tries = Some(self.not_seen(build, not_seen)?);
+            }
             VersionEvent::Silent { build, part, why } => {
                 row.tries = Some(self.silent(build, *part, why, row)?);
             }
@@ -208,11 +233,7 @@ impl Change<'_> {
                 verdict,
             } => row.tries = Some(self.records_of(build, person, *verdict)?),
             VersionEvent::OwnerSays { build, by, is_fine } => {
-                let answer = OwnerAnswer {
-                    by: by.clone(),
-                    is_fine: *is_fine,
-                };
-                row.tries = Some(self.owner_says(build, answer)?);
+                row.tries = Some(self.owner_says(build, by, *is_fine)?);
             }
         }
         Ok(())
@@ -220,7 +241,8 @@ impl Change<'_> {
 
     fn found(&self, build: &BuildHash, part: &Part, verdict: Verdict) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
-            if verdict == Verdict::LooksDifferent && *part != Part::Comparison {
+            let can_be_open = matches!(part, Part::OwnCheck | Part::Comparison);
+            if verdict == Verdict::LooksDifferent && !can_be_open {
                 return Err(Refused::WrongVerdict);
             }
             note(&mut new.found, part, verdict);
@@ -240,8 +262,9 @@ impl Change<'_> {
         let before = row.silent.get(&part).filter(|one| one.build == *build);
         let is_again = before.is_some_and(|one| one.round < round && is_there_too(one, why));
         if is_again {
-            row.last_failure = Some(why.clone());
-            return self.found(build, &part, Verdict::Failed);
+            let failed = self.found(build, &part, Verdict::Failed)?;
+            fails(row, failed.number, why);
+            return Ok(failed);
         }
         let silence = Silence {
             build: build.clone(),
@@ -267,12 +290,25 @@ impl Change<'_> {
         })
     }
 
-    fn owner_says(&self, build: &BuildHash, answer: OwnerAnswer) -> Result<Tries, Refused> {
+    fn not_seen(&self, build: &BuildHash, not_seen: &NotSeen) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            new.not_seen = not_seen.clone();
+            Ok(())
+        })
+    }
+
+    fn owner_says(
+        &self,
+        build: &BuildHash,
+        by: &PersonId,
+        is_fine: bool,
+    ) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
             if tested(new, self.info) != Some(Verdict::LooksDifferent) {
                 return Err(Refused::NotAsked);
             }
-            new.owner = Some(answer);
+            let by = by.clone();
+            new.owner = Some(OwnerAnswer { by, is_fine });
             Ok(())
         })
     }
@@ -336,15 +372,16 @@ impl Change<'_> {
             None => 1,
             Some(tries) if tries.number == number => return Ok(tries.clone()),
             Some(tries) if last_try(tries, self.info) == Some(VersionResult::Failed) => {
-                tries.number.saturating_add(1)
+                let next = tries.number.saturating_add(1);
+                if number == next && !has_another(tries) {
+                    return Err(Refused::NoTryLeft);
+                }
+                next
             }
             Some(_) => return Err(Refused::NotTheNextTry),
         };
         if number != next {
             return Err(Refused::NotTheNextTry);
-        }
-        if number > MOST_TRIES {
-            return Err(Refused::NoTryLeft);
         }
         Ok(Tries {
             parent: on.clone(),
@@ -405,6 +442,7 @@ impl Change<'_> {
                 found: BTreeMap::new(),
                 records_of: BTreeMap::new(),
                 owner: None,
+                not_seen: NotSeen::default(),
             }),
         )
     }
@@ -432,13 +470,20 @@ impl Change<'_> {
     }
 }
 
+/// The last reason is for the next try, and all of them are for the owner.
+fn fails(row: &mut TestedVersion, number: u8, why: &LastFailure) {
+    row.last_failure = Some(why.clone());
+    row.failures.insert(number, why.clone());
+}
+
 fn begins(row: &mut TestedVersion, begun: Tries) {
     if row.tries.as_ref() == Some(&begun) {
         return;
     }
     if begun.number == 1 {
-        // It was about tries on another parent.
+        // They were about tries on another parent.
         row.last_failure = None;
+        row.failures.clear();
     }
     row.goes = 0;
     row.tries = Some(begun);

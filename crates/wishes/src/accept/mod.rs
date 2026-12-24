@@ -7,9 +7,10 @@ mod ports;
 mod settle;
 mod steps;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
+use crate::kind::Kind;
 use ports::{later, refused};
 use settle::is_accepted;
 use std::collections::BTreeMap;
@@ -21,7 +22,7 @@ use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::operation::{NewOperation, Operation, Resume, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Workspace;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{AccessChange, ChangeError, Gate, LiveStore, ReleaseState};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
@@ -47,7 +48,7 @@ pub enum Stands {
     Trying(Box<Trying>),
     /// "This is your app now. You can go back at any time."
     Accepted,
-    /// "This trial is over. Your app is as it was before."
+    /// "This trial is over. The trial changed nothing in your own app."
     Ended,
 }
 
@@ -84,7 +85,11 @@ pub enum Problem {
     /// Our own side is in trouble. `Trials::tidy` goes on with a start that the ledger has, and with an
     /// answer that the row has. Everything else is forgotten, so the person has to send it again.
     #[error("We can't do this right now. Please try again in a minute.")]
-    Later { why: String },
+    Later {
+        /// This may go into a log.
+        kind: Kind,
+        why: String,
+    },
 }
 
 /// Lets people try their checked versions, and keep them or not. The program has only one of these: it
@@ -133,6 +138,16 @@ impl Trials {
         }
         let (asked, epoch) = self.trial(person, wish).await?;
         self.ports.settle(&asked, epoch).await
+    }
+
+    /// Every wish whose start is written down and not done, so nobody can answer it yet. The program calls `start` for
+    /// each of them, as it calls `Builder::go_on` for those of `Builder::waiting`. It asks no live database.
+    pub async fn waiting(&self) -> Result<Vec<VersionId>, LedgerError> {
+        let open = self.ports.ledger.open_operations().await?;
+        let starts = open.iter().filter(|one| one.kind == KIND);
+        // Nobody knows what one is for that can't be read. `tidy` reports it.
+        let asked = starts.filter_map(|one| Asked::read(one).ok());
+        Ok(asked.map(|asked| asked.wish).collect())
     }
 
     /// What the person tries now, for our pages. `None` also while its start is not done, because nobody
@@ -350,8 +365,15 @@ impl Trials {
         match self.builder.go_on(&record.id).await {
             Ok(End::Checked(checked)) => Ok(Asked::new(record, *checked)),
             Ok(End::No(_)) | Err(NotYet::NoSuchWish) => Err(Problem::NoSuchWish),
-            Err(NotYet::Later { why }) => Err(Problem::Later { why }),
-            Err(error @ (NotYet::Running | NotYet::Ledger(_))) => Err(later(error)),
+            Err(NotYet::Later { why }) => Err(Problem::Later {
+                kind: "the builder can't go on",
+                why,
+            }),
+            Err(NotYet::Ledger(error)) => Err(later(error)),
+            Err(error @ NotYet::Running) => Err(Problem::Later {
+                kind: "somebody else works on it",
+                why: error.to_string(),
+            }),
         }
     }
 
@@ -375,14 +397,12 @@ impl OpenYeses for Trials {
     fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
         Box::pin(async move {
             let everyone = self.ports.store.everyone(&World::Live).await;
-            let everyone = everyone.map_err(|error| YesNotWritten {
-                why: error.to_string(),
-            })?;
+            let everyone = everyone.map_err(YesNotWritten::NotRead)?;
             let mut first = Ok(());
             for (_, row) in &everyone {
                 first = first.and(self.ports.write_down_yes(row.version()).await);
             }
-            first.map_err(|error| YesNotWritten {
+            first.map_err(|error| YesNotWritten::NotStored {
                 why: error.to_string(),
             })
         })

@@ -20,14 +20,17 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{PersonId, PointId, ReleaseId};
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
@@ -120,7 +123,9 @@ impl Outside {
         if let Some(build) = &mut record.build {
             build.clean_point = point;
         }
-        self.ledger.save_version(&record).await.map_err(text)?;
+        // It is new: if there is a row already, this says so.
+        let added = self.ledger.replace_version(None, &record).await;
+        added.map_err(text)?;
         let uses = AccessChange::MoveTo(AppVersion::Wish(record.id));
         let (world, now) = (World::Live, self.clock.now());
         let moved = self.live.change_access(&world, &record.author, &uses, now);
@@ -142,14 +147,22 @@ impl Outside {
     }
 
     fn ports(&self) -> Ports {
+        // Only the builder of wishes connects a database, and nobody can make a wish here.
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
         Ports {
             live: self.live.clone(),
             release: self.live.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: Arc::new(connections),
+            workspace: self.platform.clone(),
             dialer: self.platform.clone(),
+            // No update runs here, so nothing is ever kept.
+            kept: Arc::new(FakeKeptPages::default()),
             clock: self.clock.clone(),
             ids: Arc::new(SystemIds),
+            runner: Arc::new(Runner::new(self.ledger.clone(), Arc::new(NoHook))),
+            ai: None,
         }
     }
 }
@@ -184,7 +197,10 @@ impl Product {
         outside.is_as_it_should().await?;
 
         let router = router::Settings::new("http", &host(port));
-        let mounted = mount_with(outside.ports(), router, key(), Some(SAYS.to_owned())).await;
+        let sentence = Some(SAYS.to_owned());
+        // Nobody is the owner here: their pages are about updates.
+        let mounted = mount_with(outside.ports(), router, vec![], key(), sentence);
+        let mounted = mounted.await.map_err(text)?;
         let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
         let header = HeaderValue::from_str(&doorman).map_err(text)?;
         let endpoint = Arc::new(DataEndpoint::new(Secret::new(doorman), mounted.access));

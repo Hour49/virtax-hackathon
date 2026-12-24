@@ -6,6 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
 use yours_core::Answer;
+use yours_core::formats::Label;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{
     AppSource, AssetPath, Catalog, ContractName, Release, ReleaseError as Refused,
@@ -41,10 +42,13 @@ const OURS: [Contract; 2] = [
     },
 ];
 
+/// What our app calls things before any wish.
+const NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
+
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
 pub struct ReleaseFolder {
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
 }
 
 impl ReleaseFolder {
@@ -65,11 +69,11 @@ impl Releases for ReleaseFolder {
     }
 }
 
-fn damaged(why: impl Into<String>) -> ReleaseError {
+pub(super) fn damaged(why: impl Into<String>) -> ReleaseError {
     ReleaseError::Damaged { why: why.into() }
 }
 
-fn failed(what: &str, error: &dyn std::error::Error) -> ReleaseError {
+pub(super) fn failed(what: &str, error: &dyn std::error::Error) -> ReleaseError {
     let why = format!("{what}: {error}");
     ReleaseError::Failed { why }
 }
@@ -125,7 +129,7 @@ impl Found {
         let text = text.map_err(|_| damaged(format!("{MANIFEST} is not UTF-8")))?;
         let release = Release::read(text, &catalogs()?).map_err(|error| match error {
             Refused::NotReadable(error) => not_the_format(MANIFEST, &error),
-            Refused::Rename { .. } => damaged(error.to_string()),
+            Refused::Rename { .. } | Refused::Label { .. } => damaged(error.to_string()),
         })?;
         fits_together(&release)?;
         self.has_our_contract(&release)?;
@@ -140,8 +144,13 @@ impl Found {
             serde_json::from_slice::<Check>(&text)
                 .map_err(|error| not_the_format(one.path.as_str(), &error))
         });
+        let checks = checks.collect::<Result<Vec<_>, _>>()?;
+        // No update uses the list yet. One that can't be used is refused all the same, before anything begins.
+        release
+            .label_renames(&our_labels()?, &checks)
+            .map_err(|error| damaged(error.to_string()))?;
         Ok(NewRelease {
-            owner_checks: checks.collect::<Result<_, _>>()?,
+            owner_checks: checks,
             id: release.id,
             previous: release.previous,
             app: release.app,
@@ -294,7 +303,7 @@ fn manifest(folder: &Path) -> Result<Option<(ReleaseId, Vec<u8>)>, ReleaseError>
 
 /// An ordinary file. Nothing on the way to it is a link either, so it is in the folder. `None`: it is not
 /// there.
-fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
+pub(super) fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
     let mut place = folder.to_owned();
     let mut parts = path.split('/').peekable();
     while let Some(part) = parts.next() {
@@ -315,7 +324,7 @@ fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
     Ok(Some(file))
 }
 
-fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
+pub(super) fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
     let mut bytes = Vec::new();
     // One more, to see that there is more.
     let read = file.take(MOST_BYTES + 1).read_to_end(&mut bytes);
@@ -337,8 +346,18 @@ fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
     all.collect()
 }
 
+fn our_labels() -> Result<BTreeSet<Label>, ReleaseError> {
+    #[derive(serde::Deserialize)]
+    struct Names {
+        labels: BTreeSet<Label>,
+    }
+    let names = serde_json::from_str(NAMES);
+    let Names { labels } = names.map_err(|error| failed("the names of our app", &error))?;
+    Ok(labels)
+}
+
 /// The rules of `contracts/release/README.md` that look at more than one field. Those of the renames are
-/// in `Release::read`.
+/// in `Release::read` and `Release::label_renames`.
 fn fits_together(release: &Release) -> Result<(), ReleaseError> {
     let migrations = release.migrations.as_slice().iter();
     let checks = release.owner_checks.as_slice().iter();

@@ -2,6 +2,8 @@
 //! the class app"). Whether the owner's checks pass is in `release_checks/`, because it needs the real app.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod facts;
+mod labels;
 mod tree;
 
 use serde_json::{Value, json};
@@ -331,7 +333,8 @@ async fn an_id_never_gets_other_content() {
         all.map(|entry| entry.unwrap().file_name()).collect()
     };
     let before = names();
-    assert_eq!(before.len(), 2);
+    // And what the owner says about each app.
+    assert_eq!(before.len(), 4);
     tree.make(&["--to", to]).unwrap();
     assert_eq!(names(), before);
 

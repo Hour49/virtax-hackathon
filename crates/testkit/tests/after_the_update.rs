@@ -28,6 +28,7 @@ fn passed() -> Candidate {
         found: ALL.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person("ana"), Verdict::Passed)].into(),
         owner: None,
+        not_seen: Default::default(),
     }
 }
 
@@ -59,6 +60,7 @@ fn the_update(before: &PersonAccess, steps: Option<TestedVersion>) -> UpdateReco
             .into_iter()
             .collect(),
         used_before: [(person("ana"), used)].into(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up: false,
     }

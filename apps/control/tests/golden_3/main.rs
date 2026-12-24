@@ -20,12 +20,14 @@ use switches::Switches;
 use tokio::net::TcpListener;
 use town::Doors;
 use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{built, contract_2, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
 use yours_testkit::ledger::FakeLedger;
@@ -103,11 +105,16 @@ async fn offline() -> (Town, Arc<Switches>, Shell, Arc<FakeLive>) {
     let ports = Ports {
         live: live.clone(),
         release: live.clone(),
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet: Arc::new(fleet),
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
+        workspace: platform.clone(),
         dialer: platform,
+        kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
+        ai: None,
     };
     let doors = Doors { public, data };
     let key = Secret::new(DOORMAN.to_owned());

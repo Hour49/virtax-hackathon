@@ -5,7 +5,7 @@ use crate::browser::{
 };
 use crate::deeds::FROM_ELSEWHERE;
 use crate::stage::{ANA, play};
-use control::frame::{FORM_ID, ManagePage, NORMAL_APP, Says};
+use control::frame::{FORM_ID, ManagePage, NORMAL_APP, SIGN_OUT, Says};
 use scraper::Html;
 use std::num::NonZeroU8;
 use std::sync::Arc;
@@ -58,6 +58,27 @@ fn the_bar_says_who_it_is_and_leads_to_the_other_pages() {
     });
 }
 
+/// For everybody else there are no such pages, so nothing says that there are.
+#[test]
+fn only_an_owner_has_links_to_the_map_and_to_the_updates() {
+    play(async {
+        let ours = Ours::with(|settings| settings.owners = vec![person(ANA)]).await;
+        let app = || link("https://app.yours.test/", "Open my app");
+        let [wishes, map, updates] = [
+            ("/", "My wishes"),
+            ("/map", "The map"),
+            ("/updates", "Updates"),
+        ]
+        .map(|(to, text)| link(to, text));
+        let bar = |who, path| links(&ours.frame.manage_bar(&session(who), path));
+        assert_eq!(bar(ANA, "/"), [map.clone(), updates.clone(), app()]);
+        assert_eq!(bar(ANA, "/map"), [wishes.clone(), updates.clone(), app()]);
+        assert_eq!(bar(ANA, "/updates"), [wishes.clone(), map, app()]);
+        assert_eq!(bar("parent-1", "/"), [app()]);
+        assert_eq!(bar("parent-1", "/trial/yes"), [wishes, app()]);
+    });
+}
+
 #[test]
 fn a_name_in_the_bar_is_only_a_text() {
     play(async {
@@ -85,9 +106,14 @@ fn a_page_with_the_bar_can_still_load_itself_again() {
         };
         let answer = ours.frame.manage_page(&page);
         assert_eq!(header(&answer, "refresh"), "5");
-        for what in ["form", "button", "input"] {
-            assert!(all(&bar, what, "name").is_empty(), "<{what}> in {bar}");
+        // Its only form is the way out. The frame looks for exactly these letters, and otherwise a page with it
+        // would never load itself again.
+        assert_eq!(all(&bar, "form", "action"), [SIGN_OUT]);
+        assert_eq!(all(&bar, "form", "method"), ["post"]);
+        for (at, _) in bar.match_indices("<input") {
+            assert!(bar[at..].starts_with("<input type=\"hidden\" "), "{bar}");
         }
+        assert!(text(&bar).ends_with("Sign out"), "{bar}");
     });
 }
 

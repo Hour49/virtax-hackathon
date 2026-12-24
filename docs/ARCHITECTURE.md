@@ -76,7 +76,9 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 
 ## Ports
 
-Each port has one real and one fake implementation. **The same test suite runs against both**, so a fake cannot drift away from the real thing.
+Each port has a real implementation and a fake one. **For most ports the same test suite runs against both** (`crates/testkit/src/suite`), so a fake cannot drift away from the real thing. The suites for virtax itself (`Machines`, `Points`, `Networks`, `Disks`, `Capacity`, `Workspace`, `Dialer`) need a virtax server, so they run by hand and not on every change.
+
+No shared suite yet: `Releases`, `OpenYeses`, `FourWay`, `RecordsOfPeople`, `OldWithNew`, `LiveDatabase`, `Clock` and `Ids`. `Identity` has one, and only the fake runs it. The doorman has tests of its own.
 
 | Port | What it does | Real | Fake |
 |---|---|---|---|
@@ -91,7 +93,17 @@ Each port has one real and one fake implementation. **The same test suite runs a
 | `LiveStore` | Reads, and **one** `save` call that does the whole save transaction of [02](specs/02-data-service.md). Also sessions, jobs, and who uses which version | Postgres | In memory. It cannot prove locking, so that is tested on real Postgres |
 | `ReleaseState` | Close and open the gate, run database changes, the switch, read which release is live | Postgres | In memory |
 | `Rebuild` | Make a version again on a new parent | `crates/wishes` | Fixed answers |
-| `Observations` | The data operations a machine made, and the pages it returned | `crates/access`, `Dialer` | A list |
+| `Observations` | The data operations a machine made, and the pages it returned | `apps/control`, with `crates/access` and `Dialer` | A list |
+| `Releases` | Read a release and what the owner says about it | A folder, read by `apps/control` | A list |
+| `BuildAgain` | One try to build a version on the new release: merge, or ask the AI | `crates/updates` | Fixed answers |
+| `FourWay` | Compare the old and the new app, each with and without the wish | `crates/updates` | Fixed answers |
+| `RecordsOfPeople` | Does the new version still find what a real person has saved? | `crates/updates` | Fixed answers |
+| `OldWithNew` | Does the old version still work with the new data? | `crates/updates` | Fixed answers |
+| `KeptPages` | Keep both pages when one looks different, until the owner has answered | A folder, `apps/control` | In memory |
+| `OpenYeses` | Write each "yes" that only the live database knows into the ledger | `crates/wishes` | In memory |
+| `PageGate` | Hold page requests during a copy or a switch | The router in `apps/control` | In memory |
+| `LiveDatabase` | Which machine is the live database, and go back to a point of it | `crates/updates` | In memory |
+| `Connections` | Tell the data service which machine has the database of a world | Postgres | In memory |
 | `Ledger` | Machines, versions, updates, planned actions | SQLite | In memory |
 | `Model` | Ask the AI for a change or a check | LLM client | Recorded replies |
 | `Checks` | Run a check against a version | `crates/checks` | Fixed answers |
@@ -100,9 +112,19 @@ Each port has one real and one fake implementation. **The same test suite runs a
 A sketch, to show the style:
 
 ```rust
-pub trait Points {
-    async fn capture(&self, machine: &MachineId, op: OperationId) -> Result<PointId, PlatformError>;
-    async fn ready(&self, point: &PointId) -> Result<(), PlatformError>;
+/// A boxed future, so that a port can be an `Arc<dyn Port>` and `apps/control` picks the real or the fake side.
+pub type Answer<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send + 'a>>;
+
+/// A label on everything we create: which step of which operation made it.
+pub struct Tag {
+    pub operation: OperationId,
+    pub step: usize,
+}
+
+pub trait Points: Send + Sync {
+    fn capture<'a>(&'a self, machine: &'a MachineId, tag: &'a Tag) -> Answer<'a, PointId, PlatformError>;
+    fn ready<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError>;
+    // and copy_boot_disk, remove, list
 }
 
 pub enum PlatformError {
@@ -161,7 +183,7 @@ pub enum PlatformError {
 
 ## Settings
 
-One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Only `owners` may be missing, and then nobody is the owner ([03](specs/03-router.md), "The owner's page about updates"). Secrets come only from the environment.
+One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Only two may be missing. Without `owners`, nobody is the owner ([03](specs/03-router.md), "The owner's page about updates"). Without `school`, a new live database begins with the test school ([07](specs/07-class-app.md), "The school of the demo"). Secrets come only from the environment.
 
 ## Watching it run
 

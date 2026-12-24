@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Runs each test here that is not Rust and that needs neither Docker nor virtax nor a key, side by side.
+
+    scripts-test/run            all of them
+    scripts-test/run FILE...    only these
+    scripts-test/run --list     every test file: how it is run, or why not here and who runs it
+
+What is a test file? A script with a name like `test`, `test_x.py`, `x-test.sh` or `x.spec.js`, a script in a folder
+`tests`, and a `package.json` with a script `test`. A test with another name, such as `live.sh`, is not noticed.
+
+A `test_x.py` is run by itself. Every other test file has to be named in tests.toml. It ends with 1 if
+
+- a test failed, a file ran no test, or more tests were skipped than tests.toml allows for this file,
+- something called docker, podman, vx or claude. A test finds only programs with these names that refuse. One that
+  looks for them in another place than PATH is not stopped,
+- a test file is not in tests.toml and would not run, or tests.toml names a file that is not there.
+"""
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = {".py", ".sh", ".bash", ".js", ".mjs", ".cjs", ".ts", ".php", ".pl", ".rb"}
+A_TEST = re.compile(r"tests?([-_.].*)?|.*[-_.](test|spec)(\.\w+)?")
+REFUSED = ("docker", "docker-compose", "podman", "vx", "claude")
+SECRET = re.compile(r"KEY|TOKEN|SECRET|PASSWORD")
+MOST_SECONDS = 300  # only for one that hangs: a busy computer is no failure
+REFUSES = """#!/bin/sh
+echo "$(basename "$0") $*" >>"$REFUSED"
+echo "scripts-test/run: a test here can't use $(basename "$0")" >&2
+exit 97
+"""
+
+
+def is_script(path):
+    if path.suffix in SCRIPTS:
+        return True
+    return not path.suffix and (ROOT / path).read_bytes()[:2] == b"#!"
+
+
+def has_npm_test(path):
+    return path.name == "package.json" and "test" in json.loads((ROOT / path).read_text(encoding="utf-8")).get("scripts", {})
+
+
+def test_files():
+    """Also those that are not committed yet."""
+    command = ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    names = subprocess.run(command, check=True, capture_output=True, text=True).stdout.split("\0")
+    paths = [Path(name) for name in sorted(set(names)) if name and (ROOT / name).is_file()]
+    is_test = lambda path: A_TEST.fullmatch(path.name) or "tests" in path.parts[:-1]
+    return [str(path) for path in paths if is_test(path) and is_script(path) or has_npm_test(path)]
+
+
+def plan(files, known):
+    """What runs, by file, and what is wrong with tests.toml."""
+    commands, wrong = {}, []
+    for file in files:
+        named = [part for part in ("run", "not_here") if file in known[part]]
+        if len(named) == 2:
+            wrong.append(f"{file} is in tests.toml twice")
+        elif named == ["run"]:
+            commands[file] = shlex.split(known["run"][file])
+        elif not named and re.fullmatch(r"test[-_].*\.py", Path(file).name):
+            commands[file] = python(file)
+        elif not named:
+            wrong.append(f"{file} is a test that nobody runs: name it in scripts-test/tests.toml")
+    for part in ("run", "not_here", "may_skip", "may_call"):
+        wrong += [f"tests.toml names {file}, and there is no such test" for file in known[part] if file not in files]
+    return commands, wrong
+
+
+def python(file):
+    """uv, if the file says which packages it needs."""
+    if "\n# /// script\n" not in "\n" + (ROOT / file).read_text(encoding="utf-8"):
+        return [sys.executable, file]
+    locked = ["--locked"] if (ROOT / f"{file}.lock").exists() else []
+    return ["uv", "run", "--quiet", *locked, "--script", file]
+
+
+def counted(said):
+    """How many tests ran, how many of them were skipped, and what a script says of itself if not all passed."""
+    scripts = re.findall(r"^((\d+) of (\d+) passed)$", said, re.M)
+    ran = [int(number) for number in re.findall(r"^Ran (\d+) tests? in ", said, re.M)]
+    ran += [int(passed) for _, passed, _ in scripts]
+    skipped = sum(int(number) for number in re.findall(r"\bskipped=(\d+)", said))
+    return sum(ran), skipped, [f"only {line}" for line, passed, of in scripts if passed != of]
+
+
+def run(file, command, may_skip, may_call, folder):
+    """(is it fine, its line, what it said)"""
+    place = Path(tempfile.mkdtemp(dir=folder))
+    programs, refused = place / "bin", place / "refused"
+    programs.mkdir()
+    for name in set(REFUSED) - set(may_call):
+        (programs / name).write_text(REFUSES)
+        (programs / name).chmod(0o755)
+    (place / "tmp").mkdir()
+    env = {key: value for key, value in os.environ.items() if not SECRET.search(key)}
+    env |= {"PATH": f"{programs}:{env['PATH']}", "REFUSED": str(refused), "TMPDIR": str(place / "tmp"),
+            "DOCKER_HOST": f"unix://{place}/no-docker", "PYTHONDONTWRITEBYTECODE": "1"}
+    begin, late = time.monotonic(), False
+    process = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace", start_new_session=True)
+    try:
+        said, _ = process.communicate(timeout=MOST_SECONDS)
+    except subprocess.TimeoutExpired:
+        late = True
+        os.killpg(process.pid, signal.SIGKILL)
+        said, _ = process.communicate()
+    tests, skipped, why = counted(said)
+    if late:
+        why.append(f"was not done after {MOST_SECONDS} s")
+    elif process.returncode:
+        why.append(f"ended with {process.returncode}")
+    if refused.exists():
+        why.append(f"called {refused.read_text().splitlines()[0]}")
+    if not tests:
+        why.append("ran no test")
+    if skipped > may_skip.get("tests", 0):
+        why.append(f"skipped {skipped}")
+    notes = f" ({skipped} skipped: {may_skip['why']})" if skipped and not why else ""
+    line = f"{'FAILED' if why else 'ok':6} {tests:4} tests {time.monotonic() - begin:5.1f} s  {file}{notes}{': ' if why else ''}{', '.join(why)}"
+    return not why, tests, line, said
+
+
+def tests_can_be_cut_off():
+    """What is ignored here (nohup, or `run &` in a script) is ignored in every program that we start too, and a bash that
+    begins so can't trap it. What is caught here begins there as usual, so we catch it and do nothing."""
+    for one in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(one) == signal.SIG_IGN:
+            signal.signal(one, lambda *_: None)
+
+
+def main(wanted):
+    tests_can_be_cut_off()
+    known = {"run": {}, "not_here": {}, "may_skip": {}, "may_call": {}} | tomllib.loads((ROOT / "scripts-test/tests.toml").read_text(encoding="utf-8"))
+    files = test_files()
+    commands, wrong = plan(files, known)
+    if wanted == ["--list"]:
+        for file in files:
+            print(f"{file}\n    {'here: ' + shlex.join(commands[file]) if file in commands else known['not_here'].get(file, 'NOBODY RUNS IT')}")
+        wanted = []
+        commands = {}
+    elif wanted:
+        wrong = [f"{file} is not run here" for file in wanted if file not in commands]
+        commands = {file: command for file, command in commands.items() if file in wanted}
+    failed = total = 0
+    with tempfile.TemporaryDirectory(prefix="scripts-test-", ignore_cleanup_errors=True) as folder, ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        jobs = [pool.submit(run, file, command, known["may_skip"].get(file, {}), known["may_call"].get(file, {}), folder) for file, command in commands.items()]
+        for job in as_completed(jobs):
+            fine, tests, line, said = job.result()
+            total += tests
+            failed += not fine
+            print(line, flush=True)
+            if not fine:
+                print("".join(f"       | {one}\n" for one in said.splitlines()[-40:]), end="", flush=True)
+    for one in wrong:
+        print(f"WRONG  {one}")
+    print(f"{len(commands)} files, {total} tests, {failed} failed, {len(wrong)} wrong. {len(known['not_here'])} more need Docker, virtax or something else: --list")
+    return 1 if failed or wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

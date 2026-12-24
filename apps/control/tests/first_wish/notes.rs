@@ -1,7 +1,8 @@
 //! What each question to the AI took and gave, for the report about an attempt.
 
+use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use yours_adapter_llm::Client;
 use yours_core::Answer;
@@ -10,20 +11,27 @@ use yours_core::ports::model::{Model, ModelError, Question, Reply};
 pub struct Notes {
     client: Client,
     folder: PathBuf,
+    asked: Mutex<Vec<Value>>,
 }
 
 impl Notes {
     pub fn new(client: Client, folder: PathBuf) -> Arc<Self> {
-        std::fs::create_dir_all(&folder).unwrap();
-        Arc::new(Self { client, folder })
-    }
-
-    pub fn say(&self, line: &str) {
-        println!("{line}");
+        Arc::new(Self {
+            client,
+            folder,
+            asked: Mutex::default(),
+        })
     }
 
     pub fn keep(&self, name: &str, text: &[u8]) {
-        std::fs::write(self.folder.join(name), text).unwrap();
+        let path = self.folder.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    /// Every question so far, in its order.
+    pub fn asked(&self) -> Vec<Value> {
+        self.asked.lock().unwrap().clone()
     }
 }
 
@@ -32,34 +40,31 @@ impl Model for Notes {
         Box::pin(async move {
             let started = Instant::now();
             let reply = self.client.ask(question).await;
-            let Question {
-                prompt,
-                prompt_version,
-                try_number,
-                ..
-            } = question;
-            let name = format!("{prompt}-{prompt_version}, try {try_number}");
-            let seconds = started.elapsed().as_secs();
+            let (prompt, number) = (&question.prompt, question.try_number);
+            let mut line = json!({
+                "prompt": format!("{prompt}-{}", question.prompt_version),
+                "try": number,
+                "seconds": started.elapsed().as_secs(),
+            });
             match &reply {
                 Ok(Reply { text, usage }) => {
-                    self.keep(&format!("{prompt}-try-{try_number}.txt"), text.as_bytes());
-                    self.say(&format!(
-                        "{name}: an answer after {seconds} s, {} tokens in, {} out, {} micro-dollars",
-                        usage.input_tokens, usage.output_tokens, usage.cost_micro_dollars
-                    ));
+                    self.keep(&format!("{prompt}-try-{number}.txt"), text.as_bytes());
+                    line["got"] = json!("an answer");
+                    line["input_tokens"] = json!(usage.input_tokens);
+                    line["output_tokens"] = json!(usage.output_tokens);
+                    line["list_price_micro_dollars"] = json!(usage.cost_micro_dollars);
                 }
                 // The reason can hold words of the service, and with them the address of the account.
                 Err(ModelError::Unavailable { why }) if !why.contains('@') => {
-                    self.say(&format!(
-                        "{name}: nobody can ask now, after {seconds} s: {why}"
-                    ));
+                    line["got"] = json!(format!("nobody can ask now: {why}"));
                 }
                 Err(error) => {
                     let kind = format!("{error:?}");
-                    let kind = kind.split([' ', '{']).next().unwrap_or_default();
-                    self.say(&format!("{name}: {kind} after {seconds} s"));
+                    line["got"] = json!(kind.split([' ', '{']).next());
                 }
             }
+            println!("{line}");
+            self.asked.lock().unwrap().push(line);
             reply
         })
     }

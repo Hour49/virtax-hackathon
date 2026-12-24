@@ -333,17 +333,38 @@ fn nobody_is_shown_the_trial_of_somebody_else() {
     assert!(run(trials.trying(&ana())).unwrap().is_some());
 }
 
-#[test]
-fn a_start_that_cannot_be_read_stops_nobody() {
-    let stage = Stage::new();
-    let damaged = Operation {
+fn damaged() -> Operation {
+    Operation {
         id: operation("damaged"),
         kind: KIND.to_owned(),
         input: json!("what is this?"),
         steps: vec![],
         state: OperationState::Open,
-    };
-    run(stage.ledger.add_operation(&damaged)).unwrap();
+    }
+}
+
+/// So the program finds each start that was cut off or had to wait.
+#[test]
+fn a_start_that_is_not_done_is_on_the_list() {
+    for (number, name) in calls_of_a_start().iter().enumerate() {
+        let stage = Stage::new();
+        run(stage.ledger.add_operation(&damaged())).unwrap();
+        stage.outside.trouble(number, Trouble::CrashBefore);
+        assert_eq!(play(stage.program().start(&ana(), &steps())), None);
+        let start = id(&steps()).unwrap();
+        let is_open = stage.open().iter().any(|one| one.id == start);
+        let list: Vec<_> = is_open.then(steps).into_iter().collect();
+        let waiting = || run(stage.program().waiting());
+        assert_eq!(waiting(), Ok(list), "it ended before call {number}, {name}");
+        assert!(run(stage.program().start(&ana(), &steps())).is_ok());
+        assert_eq!(waiting(), Ok(vec![]), "{name}");
+    }
+}
+
+#[test]
+fn a_start_that_cannot_be_read_stops_nobody() {
+    let stage = Stage::new();
+    run(stage.ledger.add_operation(&damaged())).unwrap();
     let answer = run(stage.program().start(&ana(), &steps()));
     assert!(matches!(answer, Ok(Stands::Trying(_))), "{answer:?}");
 }
@@ -374,6 +395,24 @@ fn each_person_starts_one_wish_at_a_time() {
     drop(first);
     let after = run(trials.start(&ana, &plans));
     assert!(matches!(after, Ok(Stands::Trying(_))), "{after:?}");
+}
+
+/// `why` is for whoever runs this. The builder is asked too, and its own text for trouble names no reason.
+#[test]
+fn a_start_that_waits_keeps_the_reason() {
+    let mut waits = 0;
+    for (number, name) in calls_of_a_start().into_iter().enumerate() {
+        let stage = Stage::new();
+        stage.outside.trouble(number, Trouble::Lost);
+        if let Err(problem) = run(stage.program().start(&ana(), &steps())) {
+            let Problem::Later { why, .. } = problem else {
+                panic!("call {number}, {name}: {problem:?}")
+            };
+            assert!(why.contains("a planned lost answer"), "{name}: {why}");
+            waits += 1;
+        }
+    }
+    assert!(waits > 0);
 }
 
 /// Ana moved while the trial began, so the wish ends and its build goes away. Something fails right there, and

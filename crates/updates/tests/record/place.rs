@@ -11,7 +11,7 @@ use yours_core::version::Verdict as Said;
 use yours_updates::compare::{
     CompareInput, Comparison, Fault, Gap, Look, Reason, StepKey, Verdict,
 };
-use yours_updates::record::compared;
+use yours_updates::record::{PAGES_OF_THE_CHECK, compared};
 
 /// Two steps on a page that is on our list, and a third one on a page of the wish.
 fn stage_with_pages() -> Stage {
@@ -59,12 +59,27 @@ fn why(input: &CompareInput, comparison: &Comparison) -> String {
     }
 }
 
+/// The owner reads it, and nobody wrote a journey with our name for it.
+#[test]
+fn a_page_that_only_the_author_opened_is_said_in_words() {
+    let mut stage = stage_with_pages();
+    stage.author = Some(yours_testkit::build::person("pupil-3"));
+    let input = stage.records();
+    let its = key(PAGES_OF_THE_CHECK, 2, "pupil-3");
+    assert!(input.steps.contains(&its));
+    let why = why(&input, &failed(Fault::Content, Some(its)));
+    let expected = "page 2 of the check as the wish's author sees it, on /messages: other content";
+    assert_eq!(why, expected);
+}
+
 /// Only a verdict about the version may cost it a try, and nothing unknown may pass.
 #[test]
 fn what_each_verdict_means_for_the_version() {
     let input = stage_with_pages().records();
     let says = |comparison: &Comparison| {
-        let Compared { verdict, failure } = compared(&input, comparison).unwrap();
+        let Compared {
+            verdict, failure, ..
+        } = compared(&input, comparison).unwrap();
         (verdict, failure.is_some())
     };
     assert_eq!(says(&whole(Verdict::Same)), (Said::Passed, false));
@@ -243,12 +258,15 @@ fn the_comparison_judges_what_was_recorded() {
     let passed = Compared {
         verdict: Said::Passed,
         failure: None,
+        differs: None,
+        not_seen: Default::default(),
     };
     assert_eq!(stage.compares(), Ok(passed));
     stage.at(B_PLUS, "GET /kestrel", html("something else"));
     let Ok(Compared {
         verdict: Said::Failed,
         failure: Some(_),
+        ..
     }) = stage.compares()
     else {
         panic!("another page has to fail");

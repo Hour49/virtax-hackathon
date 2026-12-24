@@ -144,7 +144,7 @@ fn our_own_failure_ends_the_call_and_is_no_verdict() {
 type Fails = fn(&Stage);
 
 /// A version could cause the first four itself, and the others are ours for certain.
-const OURS: [(&str, Fails); 10] = [
+const OURS: [(&str, Fails); 11] = [
     ("check", |stage| {
         stage.checks.faults.next((), our_failure());
         stage.checks.faults.next((), our_failure());
@@ -168,6 +168,12 @@ const OURS: [(&str, Fails); 10] = [
     }),
     // It worked on the copy for the plain new app, so it is not the fault of the version.
     ("database change", |stage| {
+        stage
+            .live
+            .faults
+            .next(LiveCall::Migrate, LiveFault::Refuses);
+    }),
+    ("database change, not reached", |stage| {
         stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
     }),
     ("release", |stage| {

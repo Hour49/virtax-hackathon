@@ -7,15 +7,17 @@ use crate::build::{
 use serde_json::json;
 use std::pin::Pin;
 use std::sync::Arc;
+use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
-use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::ledger::{Change, Ledger, LedgerError, change_version};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    Approval, Base, Candidate, How, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
-    TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
+    Approval, Base, Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
+    Sharing, Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict,
+    VersionRecord, WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -39,8 +41,11 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         what_is_not_there_is_none
         a_row_is_added_then_replaced
         machines_that_are_gone_are_left_out_where_nobody_wants_them
+        a_row_that_has_changed_since_it_was_read_is_not_replaced
+        a_yes_and_an_answer_about_sharing_are_not_lost_to_an_older_row
         all_rows_survive_a_restart
         a_row_from_before_we_wrote_down_how_is_still_read
+        a_row_from_before_we_counted_lost_switches_is_still_read
         two_releases_have_a_base_each
         a_yes_can_be_taken_back_and_given_again
         a_plan_is_added_once
@@ -84,11 +89,16 @@ fn a_candidate() -> Candidate {
             by: person("owner-1"),
             is_fine: true,
         }),
+        not_seen: NotSeen {
+            pages: ["/messages".to_owned()].into(),
+            journeys: [JourneyId::new("teacher").unwrap()].into(),
+        },
     }
 }
 
-fn an_update() -> UpdateRecord {
-    let tested = TestedVersion {
+/// With something in every field.
+fn a_tested_version() -> TestedVersion {
+    TestedVersion {
         tries: Some(Tries {
             parent: Some(build("the parent")),
             number: 2,
@@ -114,14 +124,23 @@ fn an_update() -> UpdateRecord {
         last_failure: Some(LastFailure::OtherTest {
             why: "a page differs".to_owned(),
         }),
-    };
+        failures: [1, 2]
+            .map(|number| {
+                let why = format!("try {number} did not pass");
+                (number, LastFailure::OtherTest { why })
+            })
+            .into(),
+    }
+}
+
+fn an_update() -> UpdateRecord {
     UpdateRecord {
         id: update("update-1"),
         from: release("release-1"),
         to: release("release-2"),
         state: UpdateState::VersionsTested,
         switch: Some(operation("the-switch")),
-        versions: [(version("steps"), tested)].into(),
+        versions: [(version("steps"), a_tested_version())].into(),
         used_before: [(
             person("pupil-1"),
             UsedBefore {
@@ -130,6 +149,7 @@ fn an_update() -> UpdateRecord {
             },
         )]
         .into(),
+        lost_switches: 2,
         why_stopped: Some("the owner called it off".to_owned()),
         cleared_up: true,
     }
@@ -217,6 +237,65 @@ async fn a_row_is_added_then_replaced(setup: Setup) {
     assert_eq!(ledger.updates().await, Ok(vec![update]));
 }
 
+async fn a_row_that_has_changed_since_it_was_read_is_not_replaced(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let changed = Err(LedgerError::Changed);
+    let first = asked("steps");
+    let second = built("steps");
+    // There is none to replace, and nothing is added.
+    let answer = ledger.replace_version(Some(&first), &second).await;
+    assert_eq!(answer, changed);
+    assert_eq!(ledger.versions().await, Ok(vec![]));
+    ledger.replace_version(None, &first).await.unwrap();
+    assert_eq!(ledger.replace_version(None, &second).await, changed);
+    assert_eq!(ledger.version(&first.id).await, Ok(Some(first.clone())));
+    let answer = ledger.replace_version(Some(&first), &second).await;
+    assert_eq!(answer, Ok(()));
+    let answer = ledger.replace_version(Some(&first), &first).await;
+    assert_eq!(answer, changed);
+    assert_eq!(ledger.versions().await, Ok(vec![second]));
+
+    let first = an_update();
+    let mut second = first.clone();
+    second.state = UpdateState::Stopped;
+    let answer = ledger.replace_update(Some(&first), &second).await;
+    assert_eq!(answer, changed);
+    ledger.replace_update(None, &first).await.unwrap();
+    assert_eq!(ledger.replace_update(None, &second).await, changed);
+    let answer = ledger.replace_update(Some(&first), &second).await;
+    assert_eq!(answer, Ok(()));
+    let answer = ledger.replace_update(Some(&first), &first).await;
+    assert_eq!(answer, changed);
+    assert_eq!(ledger.updates().await, Ok(vec![second]));
+}
+
+/// The rows are read, an answer is written, and then somebody has the older row in their hand.
+async fn a_yes_and_an_answer_about_sharing_are_not_lost_to_an_older_row(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let mut row = built("steps");
+    (row.state, row.sharing) = (WishState::Trying, Sharing::WaitingForOwner);
+    ledger.replace_version(None, &row).await.unwrap();
+    let read = ledger.versions().await.unwrap().remove(0);
+
+    (row.state, row.sharing) = (WishState::Accepted, Sharing::OwnerRefused);
+    ledger.replace_version(Some(&read), &row).await.unwrap();
+    let marked = |now: &VersionRecord| {
+        let mut now = now.clone();
+        now.cannot_start = true;
+        Some(now)
+    };
+    let old = marked(&read).unwrap();
+    let answer = ledger.replace_version(Some(&read), &old).await;
+    assert_eq!(answer, Err(LedgerError::Changed));
+
+    let changed = change_version(&*ledger, read, marked).await;
+    assert_eq!(changed, Ok(Change::Stored));
+    row.cannot_start = true;
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row)));
+}
+
 async fn all_rows_survive_a_restart(setup: Setup) {
     let ledger = (setup.open)().await;
     let machine = Visitor::new("ana").on("steps", "steps", 3.try_into().unwrap());
@@ -261,6 +340,20 @@ async fn a_row_from_before_we_wrote_down_how_is_still_read(setup: Setup) {
     let last = &steps.tries.as_ref().unwrap().last;
     let nobody_knows = matches!(last, Try::Built(new) if new.how.is_none());
     assert!(nobody_knows, "{last:?}");
+}
+
+async fn a_row_from_before_we_counted_lost_switches_is_still_read(setup: Setup) {
+    let mut old = json!(an_update());
+    let count = old.as_object_mut().unwrap().remove("lost_switches");
+    assert_eq!(count, Some(json!(2)));
+    let row: UpdateRecord = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(row.lost_switches, 0);
+    let ledger = (setup.open)().await;
+    ledger.save_update(&row).await.unwrap();
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let read = ledger.update(&row.id).await.unwrap().unwrap();
+    assert_eq!(json!(read), old);
 }
 
 fn a_base(id: &str, letter: &str) -> Base {

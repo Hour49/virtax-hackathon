@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use yours_core::access::PersonAccess;
 use yours_core::ids::{PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::Retire;
+use yours_core::ports::ledger::change_version;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{Sharing, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 
@@ -124,6 +125,8 @@ impl Updates {
         self.offer_to_share(&found.rows, &successors).await?;
         let cleared = self.parts.copier.clear(&going.record.id).await;
         cleared.map_err(not_now)?;
+        let removed = self.parts.kept.remove(&going.record.id).await;
+        removed.map_err(not_now)?;
 
         for (old, new) in &made {
             if !successors.contains_key(old) {
@@ -157,12 +160,15 @@ impl Updates {
             .iter()
             .filter(|row| left.contains(&row.id) && !row.cannot_start);
         for row in marked {
-            let row = VersionRecord {
-                cannot_start: true,
-                ..row.clone()
+            // What the tests have found is about this build.
+            let marked = |now: &VersionRecord| {
+                (now.build == row.build && !now.cannot_start).then(|| VersionRecord {
+                    cannot_start: true,
+                    ..now.clone()
+                })
             };
-            let saved = self.parts.ledger.save_version(&row).await;
-            saved.map_err(not_now)?;
+            let saved = change_version(&*self.parts.ledger, row.clone(), marked).await;
+            let _ = saved.map_err(not_now)?;
         }
         Ok(())
     }
@@ -175,15 +181,16 @@ impl Updates {
                 continue;
             };
             let sharing = sharing_of_new_build(old.sharing, false);
-            if new.sharing != Sharing::Private || sharing == Sharing::Private {
-                continue;
-            }
-            let row = VersionRecord {
-                sharing,
-                ..new.clone()
+            // Whoever has said something about the new build meanwhile is right.
+            let offered = |now: &VersionRecord| {
+                let is_open = now.build == new.build && now.sharing == Sharing::Private;
+                is_open.then(|| VersionRecord {
+                    sharing,
+                    ..now.clone()
+                })
             };
-            let saved = self.parts.ledger.save_version(&row).await;
-            saved.map_err(not_now)?;
+            let saved = change_version(&*self.parts.ledger, new.clone(), offered).await;
+            let _ = saved.map_err(not_now)?;
         }
         Ok(())
     }

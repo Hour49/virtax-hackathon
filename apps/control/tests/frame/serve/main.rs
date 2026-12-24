@@ -23,6 +23,7 @@ mod headers {
 }
 
 use control::frame::{self, Frame};
+use control::manage::updates::shown::{self, ShownPages};
 use control::manage::updates::{self, UpdatePages};
 use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
 use control::shell::serve::{Entrance, Shell};
@@ -44,13 +45,18 @@ use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::text::Text;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::person;
+use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::system::FakeIds;
 
-/// Says only which page it is.
+/// Says only which page it is. The one of a machine that starts is the real one: `starting.js` looks at it.
 struct Names;
 
 impl OurPages for Names {
     fn html(&self, page: &OurPage) -> Vec<u8> {
+        if matches!(page, OurPage::Starting { .. }) {
+            return frame::Pages.html(page);
+        }
         let name = format!("{page:?}");
         let name = name.split([' ', '{']).next().unwrap();
         format!("<!doctype html><title>ours</title><p id=ours>{name}</p>").into_bytes()
@@ -117,19 +123,30 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
         clock: stage.clock.clone(),
         ids: Arc::new(browser::Numbers::default()),
     };
-    let settings = frame::Settings::new("http", host, browser::people());
+    let mut settings = frame::Settings::new("http", host, browser::people());
+    settings.has_ai = true;
     Frame::new(outside, settings)
 }
 
 /// The real page `/updates` for Ana as the owner. No update is going on, and the run only notes what it is
 /// asked.
-fn updates(stage: &Stage, frame: &Arc<Frame>) -> UpdatePages {
+fn updates(stage: &Stage, frame: &Arc<Frame>, router: Arc<Router>, host: &str) -> UpdatePages {
     let script = Arc::new(office::Script::default());
+    let kept = Arc::new(FakeKeptPages::default());
+    let outside = shown::Outside {
+        kept: kept.clone(),
+        clock: stage.clock.clone(),
+        ids: Arc::new(browser::Numbers::default()),
+        router,
+    };
+    let shown = ShownPages::new(outside, shown::Settings::new("http", host));
     let outside = updates::Outside {
         frame: frame.clone(),
         ledger: stage.ledger.clone(),
         work: Arc::new(OwnersUpdate::new(script.clone(), stage.clock.clone())),
         results: script,
+        kept,
+        shown: Arc::new(shown),
         clock: stage.clock.clone(),
     };
     UpdatePages::new(outside, vec![person(stage::ANA)])
@@ -187,6 +204,14 @@ async fn obey(
             stage.tries(word("person"), word("version")).await;
             json!({})
         }
+        // So many requests come before the machine is there.
+        "starts" => {
+            for _ in 0..command["requests"].as_u64().unwrap() {
+                let faults = &stage.fleet.faults;
+                faults.next(FleetCall::Lease, FleetFault::StillStarting);
+            }
+            json!({})
+        }
         "words" => {
             let words = Text::new(word("words")).unwrap();
             let change = |record: &mut VersionRecord| record.words = words;
@@ -196,6 +221,12 @@ async fn obey(
         // To `release-2`. See `Stage::updates` for who gets what.
         "update" => {
             stage.updates().await;
+            json!({})
+        }
+        // From now on, Access gives up a read of every page, or of none.
+        "slow" => {
+            let does = command["does"].as_bool().unwrap();
+            stage.watch.data_takes_too_long(does);
             json!({})
         }
         "ask" => ask(frame, manage, command).await,
@@ -250,7 +281,7 @@ fn main() {
         let stage = Stage::new().await;
         let router = router(&stage, &host).await;
         let frame = Arc::new(frame(&stage, router.clone(), &host));
-        let manage = updates(&stage, &frame);
+        let manage = updates(&stage, &frame, router.clone(), &host);
         let (shell, port) = listens(router.clone()).await;
         say(&json!({ "port": port }));
         let (sender, mut commands) = mpsc::unbounded_channel();

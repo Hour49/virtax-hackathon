@@ -46,6 +46,8 @@ struct Open {
     /// Saves that started and have no certain answer: they still run, were dropped, or the store
     /// did not say.
     uncertain_saves: usize,
+    /// We gave up one of its reads. It stays so until the page ends.
+    took_too_long: bool,
     /// Only for a visit to a test world.
     watch: Option<Watch>,
 }
@@ -134,6 +136,26 @@ impl Pages {
         }
     }
 
+    /// We gave up a read that came with this pass. Only the open page that has exactly this pass knows it.
+    pub(crate) fn read_given_up(&self, pass: &Pass) {
+        let mut table = self.lock();
+        let open = table.open.get_mut(&pass.request);
+        if let Some(open) = open.filter(|open| open.page.pass == *pass) {
+            open.took_too_long = true;
+            if let Some(watch) = open.watch.as_mut() {
+                watch.our_failure(Error::TookTooLong);
+            }
+        }
+    }
+
+    pub(crate) fn took_too_long(&self, request: &RequestId) -> bool {
+        let table = self.lock();
+        table
+            .open
+            .get(request)
+            .is_some_and(|open| open.took_too_long)
+    }
+
     /// A place for one more data request, before it costs anything. One whose pass is the pass of an
     /// open page takes a place of that page. All others can only be refused, and they share `most`
     /// places among everyone.
@@ -173,6 +195,7 @@ impl Open {
             page,
             running: 0,
             uncertain_saves: 0,
+            took_too_long: false,
             watch,
         }
     }

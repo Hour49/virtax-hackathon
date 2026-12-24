@@ -4,8 +4,10 @@
 mod decide;
 mod goes;
 mod impossible;
+mod kept;
 mod owner;
 mod people;
+mod proves;
 mod stage;
 mod states;
 mod tree;

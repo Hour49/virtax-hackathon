@@ -1,0 +1,45 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   337fcb48f751bb76ec73425f5594ce51951650c2
+date:     2026-12-24T10:35:40Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 24.36 at the start). Times are not for publishing
+
+== build, the images, the doorman, and the first start of control (after 1 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 4099 MiB, of that held by machines and points 0, by virtax's storage 2576
+    154 ms  control stopped
+    ok  control stopped cleanly
+== three people have a version, and one has none (after 177 s)
+            three people have a version
+awk: cannot open "/tmp/tmp.tYqZoCPOnR/seen" (No such file or directory)
+            each sees the old release, three with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 5 5 5 5
+            memory, before the update: 5 machines with 1536 MiB declared; in use on the server 4569 MiB, of that held by machines and points 361, by virtax's storage 2616
+== the owner begins the update (after 215 s)
+            Ok(UpdateId("d53c1b8def09511df869e923178006c8"))
+    ok  it has begun
+    353 ms  Planned works
+   3793 ms  Copied works
+            a save during the copy waited 3488 ms at most, saved 6, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+  12051 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
+  17211 ms  Copied works
+  22530 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
+  32362 ms  Copied works
+  38516 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
+  58571 ms  Copied works
+  63466 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
+ 103368 ms  Copied works
+ 108629 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
+ 188567 ms  Copied works
+ 199691 ms  Copied tries-again there is no test school: the database failed: the school: we have the tables of release-1 only, not of release-2 (W2-8)
+apps/control/tests/golden-2-live.sh: line 97: wait: pid 3485041 is not a child of this shell
+/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/live-helpers.sh: line 24: 3545794 Killed                  "$program" "$work/live.json" serves "$wishes" "$work/releases" "$work" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
+/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/live-helpers.sh: line 24: 3553588 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
+/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/live-helpers.sh: line 24: 3565173 Killed                  "$program" saves "$PUBLIC" "$work/saves" "$@" 2>> "$work/savers.said"
+/home/bogdan/.herdr/worktrees/virtax-hackathon/w2-11-golden-2/apps/control/tests/in-the-vm.sh: line 145: wait: pid 3474680 is not a child of this shell
+cp: cannot stat '/tmp/tmp.tYqZoCPOnR/found': No such file or directory
+all checks passed, everything removed
+
+ended with: 143

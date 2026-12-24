@@ -27,12 +27,14 @@ use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
+    Fleet, FleetError, FreeRoom, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
-use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{ReleaseState, StoreError};
-use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Points, Size, Tag};
+use yours_core::ports::ledger::{Ledger, change_version};
+use yours_core::ports::live::{Gate, StoreError};
+use yours_core::ports::platform::{
+    Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
+};
 use yours_core::ports::system::Clock;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Invalid;
@@ -51,6 +53,7 @@ pub enum FleetCall {
     Publish,
     Lease,
     CopyWorld,
+    FreeRoom,
     Retire,
 }
 
@@ -169,7 +172,8 @@ impl FakeFleet {
         }
     }
 
-    /// Test worlds then have rows too: `copy_world` makes a world of the same name in this database.
+    /// Test worlds then have rows too: `copy_world` leaves them in the machine of the database, and the
+    /// world gets them with `Connections::connect`.
     pub fn with_live(mut self, live: Arc<FakeLive>) -> Self {
         self.live = Some(live);
         self
@@ -402,6 +406,16 @@ impl FakeFleet {
     }
 
     async fn sleep_longest_idle(&self) -> Result<Option<MachineId>, FleetError> {
+        let longest = self.awake_and_idle().await?.into_iter().next();
+        if let Some(machine) = &longest {
+            self.platform.sleep(machine).await?;
+            self.note(machine, MachineState::Sleeping).await?;
+        }
+        Ok(longest)
+    }
+
+    /// The one that was used longest ago comes first.
+    async fn awake_and_idle(&self) -> Result<Vec<MachineId>, FleetError> {
         let mut idle: Vec<(u64, MachineId)> = {
             let state = lock(&self.state);
             let machines = state.machines.values();
@@ -413,18 +427,15 @@ impl FakeFleet {
             .collect()
         };
         idle.sort();
+        let mut awake = Vec::new();
         for (_, machine) in idle {
-            let runs = match self.platform.phase(&machine).await {
-                Err(PlatformError::Gone) => false,
-                phase => phase? == Phase::Running,
-            };
-            if runs {
-                self.platform.sleep(&machine).await?;
-                self.note(&machine, MachineState::Sleeping).await?;
-                return Ok(Some(machine));
+            match self.platform.phase(&machine).await {
+                Ok(Phase::Running) => awake.push(machine),
+                Ok(_) | Err(PlatformError::Gone) => {}
+                Err(error) => return Err(error.into()),
             }
         }
-        Ok(None)
+        Ok(awake)
     }
 
     /// Writes the new state of a machine into the ledger.
@@ -634,12 +645,13 @@ impl FakeFleet {
         let database = self.fork(&copy.database, Purpose::Database, &place).await?;
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
-            let database = self.database.as_ref();
-            let kept = kept.or_else(|| database?.rows(&copy.database));
+            let points = self.database.as_ref();
+            let kept = kept.or_else(|| points?.rows(&copy.database));
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
-            live.start_from(&rows.map_err(store)?, world.clone());
-            live.close_gate(&world).await.map_err(store)?;
+            // As in the product: no world has them until somebody connects it to this machine.
+            let rows = rows.map_err(store)?.with_gate(Gate::Closed);
+            live.leave_in(database.clone(), rows);
         }
         let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;
@@ -715,8 +727,14 @@ impl FakeFleet {
             }
         }
         if let Some(row) = self.ledger.version(version).await? {
-            let row = VersionRecord { build: None, ..row };
-            self.ledger.save_version(&row).await?;
+            let gone = |row: &VersionRecord| {
+                let build = None;
+                row.build.is_some().then(|| VersionRecord {
+                    build,
+                    ..row.clone()
+                })
+            };
+            let _ = change_version(&*self.ledger, row, gone).await?;
         }
         let mut state = lock(&self.state);
         state.versions.remove(version);
@@ -873,6 +891,18 @@ impl Fleet for FakeFleet {
             let known = (world.clone(), copy.serves.clone());
             lock(&self.state).worlds.insert(id, known);
             Ok(world)
+        }))
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        // Not beside a call that makes machines: half of a world would count.
+        Box::pin(self.planned(FleetCall::FreeRoom, async move {
+            Ok(FreeRoom {
+                bytes: self.platform.room().await?.left_bytes(),
+                idle_bytes: SIZE.memory_bytes * self.awake_and_idle().await?.len() as u64,
+                app_bytes: SIZE.memory_bytes,
+                database_bytes: SIZE.memory_bytes,
+            })
         }))
     }
 

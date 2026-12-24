@@ -11,6 +11,7 @@
 //! - "We don't know" is never a pass, and never costs a try. The rounds and the goes have a limit.
 //! - A failure of our own costs nobody their version: its round or go is given back before `go_on` answers.
 //!   If the version can have caused it, a look at the plain new app says whose it was.
+//! - The owner is asked first. An old version that nobody needs after a yes is tested last, and a yes ends that.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
 pub(crate) mod asking;
@@ -22,31 +23,38 @@ mod old_version;
 mod record;
 mod results;
 mod rounds;
+mod speed;
 mod switching;
 mod tries;
 mod used;
 pub(crate) mod worlds;
 
 use crate::copy::{Copier, Recovered};
-use crate::pause::{OnePause, Pausing};
-use crate::plan::{Event, Refused, TreeError, VersionEvent, Versions, Work, new_update, work};
+use crate::pause::OnePause;
+use crate::plan::{
+    Doubt, Event, Refused, TreeError, VersionEvent, Versions, Work, doubt, new_update,
+    waits_for_the_owner, work,
+};
 use crate::switch::{Ended, Switcher};
-use record::{Going, Halt, not_now};
-pub use results::Stands;
-use rounds::Round;
+use futures_util::lock::Mutex;
+use old_version::OldTest;
+use record::{Alone, Going, Halt, after, not_now};
+pub use results::{AfterFailure, Asks, OldVersionCan, Stands};
+use rounds::{MOST_WORLDS, Round};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, UpdateId, VersionId};
-use yours_core::ports::fleet::Fleet;
+use yours_core::ports::fleet::{Fleet, FleetError};
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::{
     BuildAgain, FourWay, OldWithNew, RecordsOfPeople, ReleaseError, Releases,
 };
-use yours_core::ports::versions::{Checks, LastFailure};
+use yours_core::ports::versions::{Checks, LastFailure, Observations};
 use yours_core::serves::World;
-use yours_core::version::{Candidate, Try, UpdateRecord, UpdateState};
+use yours_core::version::{Try, UpdateRecord, UpdateState};
 
 /// What the run works with. The copier and the switcher share one `OnePause`.
 #[derive(Clone)]
@@ -61,6 +69,10 @@ pub struct Parts {
     pub four_way: Arc<dyn FourWay>,
     pub records: Arc<dyn RecordsOfPeople>,
     pub old_with_new: Arc<dyn OldWithNew>,
+    /// For the look at the plain new app: is our server quick enough now?
+    pub observations: Arc<dyn Observations>,
+    /// What the owner looks at before an answer.
+    pub kept: Arc<dyn KeptPages>,
     pub copier: Arc<Copier>,
     pub switcher: Arc<Switcher>,
     pub clock: Arc<dyn Clock>,
@@ -94,7 +106,8 @@ pub enum How {
     Stopped { why: String },
 }
 
-/// A page of the wish looks different, and all else fits. The owner sees both side by side.
+/// A page of the wish looks different, and the owner sees both side by side. Or its check passes without the wish
+/// too, so it proves nothing (`plan::doubt`). All else fits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
     /// The one that people use now.
@@ -132,6 +145,14 @@ pub enum NotBegun {
     /// It has no release before it, so it is only for a first installation.
     #[error("the release is for a first installation, and {live} is live")]
     FollowsNone { live: ReleaseId },
+    /// The comparison could never have all its worlds, and the update would wait for ever.
+    #[error(
+        "an update needs {needs_mib} MiB of memory at the same time, and the server has {there_mib} MiB"
+    )]
+    NoRoom { needs_mib: u64, there_mib: u64 },
+    /// Nobody knows how much room there is.
+    #[error(transparent)]
+    Fleet(#[from] FleetError),
     #[error(transparent)]
     Release(#[from] ReleaseError),
     #[error(transparent)]
@@ -165,11 +186,16 @@ pub struct NotRecovered {
     pub why: String,
 }
 
+const MIB: u64 = 1 << 20;
+
 /// Use one for the whole program.
 pub struct Updates {
     parts: Parts,
     /// One call works at a time.
     busy: OnePause,
+    /// One store of the update's row at a time (`record`).
+    row: Mutex<()>,
+    old_test: OldTest,
 }
 
 impl Updates {
@@ -177,12 +203,14 @@ impl Updates {
         Self {
             parts,
             busy: OnePause::default(),
+            row: Mutex::default(),
+            old_test: OldTest::default(),
         }
     }
 
     /// Writes down that the live release is to be replaced by this one. Nothing else happens before
-    /// `go_on`. The release has to be readable and to follow the live one, and no other update may be there
-    /// that is not cleared up.
+    /// `go_on`. The release has to be readable and to follow the live one, no other update may be there that
+    /// is not cleared up, and there has to be room for its tests.
     pub async fn begin(&self, to: &ReleaseId) -> Result<UpdateId, NotBegun> {
         let _busy = self.busy.take().ok_or(NotBegun::Busy)?;
         if let Some(other) = self.going_on().await? {
@@ -202,8 +230,16 @@ impl Updates {
             let why = "it has no owner's check".to_owned();
             return Err(ReleaseError::Damaged { why }.into());
         }
+        let room = self.parts.fleet.free_room().await?;
+        let (needs, there) = (room.taken_by(MOST_WORLDS), room.with_idle());
+        if there < needs {
+            return Err(NotBegun::NoRoom {
+                needs_mib: needs.div_ceil(MIB),
+                there_mib: there / MIB,
+            });
+        }
         let update = new_update(UpdateId::random(&*self.parts.ids), live, to.clone());
-        self.parts.ledger.save_update(&update).await?;
+        self.parts.ledger.replace_update(None, &update).await?;
         Ok(update.id)
     }
 
@@ -229,10 +265,11 @@ impl Updates {
         }
     }
 
-    /// The owner's answer to a question. A "no" makes this try fail, and the next one gets the reason. It
-    /// may be changed until the tests are over.
+    /// The owner's answer to a question, also while a piece of work is running. A "no" makes this try fail, and
+    /// the next one gets the reason, unless its check proves nothing: then there is no next one. It may be changed
+    /// until the tests are over.
     pub async fn owner_says(&self, answer: &OwnerSays) -> Result<(), NotDone> {
-        let (_busy, mut going) = self.for_the_owner().await?;
+        let (alone, mut going) = self.for_the_owner().await?;
         let id = &answer.version;
         let says = VersionEvent::OwnerSays {
             build: answer.build.clone(),
@@ -241,23 +278,44 @@ impl Updates {
         };
         let mut events = vec![Event::Version(id.clone(), says)];
         let row = going.record.versions.get(id);
-        if let (false, Some(tries)) = (answer.is_fine, row.and_then(|row| row.tries.as_ref())) {
-            let why =
-                "a page looks different from before, and the owner did not want that".to_owned();
-            let why = LastFailure::OtherTest { why };
+        if let (false, Some((row, tries))) = (
+            answer.is_fine,
+            row.and_then(|row| Some((row, row.tries.as_ref()?))),
+        ) {
+            let why = match doubt(row) {
+                Some(Doubt::Check) => {
+                    "its check does not show whether it works, and the owner left it behind"
+                }
+                Some(Doubt::CheckAndPage) => {
+                    "its check does not show whether it works, a page looks different from before, and the owner \
+                     left it behind"
+                }
+                Some(Doubt::Page) | None => {
+                    "a page looks different from before, and the owner did not want that"
+                }
+            };
+            let why = LastFailure::OtherTest {
+                why: why.to_owned(),
+            };
             let number = tries.number;
             events.push(Event::Version(
                 id.clone(),
                 VersionEvent::TryFails { number, why },
             ));
         }
-        self.tell(&mut going, &events).await
+        let next = after(&going, &events)?;
+        // The next try can have begun to remove it without being stored.
+        if !self.has_its_build(&next, id).await? {
+            return Err(Refused::OtherBuild.into());
+        }
+        Ok(self.store(&alone, &mut going, next).await?)
     }
 
     /// The owner does not want to answer now. The people of these versions stay on the old one if it is
     /// safe, and otherwise get the main app. It is refused while tests are still going on.
     pub async fn go_without_the_owner(&self) -> Result<(), NotDone> {
-        let (_busy, mut going) = self.for_the_owner().await?;
+        let _busy = self.busy.take().ok_or(NotDone::Busy)?;
+        let (alone, mut going) = self.for_the_owner().await?;
         let is_open = |one: Work| match one {
             Work::Build { version, .. }
             | Work::Test { version, .. }
@@ -270,8 +328,8 @@ impl Updates {
             return Err(Refused::StillTesting(open).into());
         }
         let without_the_owner = true;
-        let event = Event::Tested { without_the_owner };
-        self.tell(&mut going, &[event]).await
+        let next = after(&going, &[Event::Tested { without_the_owner }])?;
+        Ok(self.store(&alone, &mut going, next).await?)
     }
 
     /// The owner calls the update off, as long as the switch has not begun. `go_on` clears up after it.
@@ -282,14 +340,14 @@ impl Updates {
     }
 
     /// The owner answers only while versions are tested: after that, everybody's place is fixed.
-    async fn for_the_owner(&self) -> Result<(Pausing, Going), NotDone> {
-        let busy = self.busy.take().ok_or(NotDone::Busy)?;
+    async fn for_the_owner(&self) -> Result<(Alone<'_>, Going), NotDone> {
+        let alone = self.alone().await;
         let record = self.going_on().await?.ok_or(NotDone::NoUpdate)?;
         if record.state != UpdateState::Migrated {
             return Err(Refused::WrongState(record.state).into());
         }
         let versions = self.versions(&record).await?;
-        Ok((busy, Going { record, versions }))
+        Ok((alone, Going::new(record, versions)))
     }
 
     /// Both are tried, whatever comes of the other one: the copy keeps people from saving, and the switch
@@ -334,7 +392,7 @@ impl Updates {
             | UpdateState::Done
             | UpdateState::Stopped => Versions::new([].into()).map_err(not_now)?,
         };
-        let mut going = Going { record, versions };
+        let mut going = Going::new(record, versions);
         let done = match going.record.state {
             UpdateState::Planned => self.copy(&mut going).await,
             UpdateState::Copied => self.test_new_app(&mut going).await,
@@ -355,10 +413,18 @@ impl Updates {
         Ok(Now::GoOn)
     }
 
-    /// The first thing that `plan::work` names. The owner is asked when nothing else is left.
+    /// The first thing that `plan::work` names, and last of all the tests of old versions that nobody needs after
+    /// a yes. `go_on` says that it waits for the owner when nothing else is left.
     async fn next_version(&self, going: &mut Going) -> Result<Now, Halt> {
         let mut questions = Vec::new();
-        for one in work(&going.record, &going.versions) {
+        let mut all = work(&going.record, &going.versions);
+        all.sort_by_key(|one| match one {
+            Work::TestOldVersion { version, .. } => {
+                waits_for_the_owner(&going.record, &going.versions, version)
+            }
+            Work::Build { .. } | Work::Test { .. } | Work::AskOwner { .. } => false,
+        });
+        for one in all {
             let done = match one {
                 Work::Build {
                     version,
@@ -385,8 +451,8 @@ impl Updates {
                 Work::TestOldVersion { version, build } => {
                     self.test_old_version(going, &version, &build).await
                 }
-                Work::AskOwner { version, build } => {
-                    questions.extend(question(&going.record, version, build));
+                Work::AskOwner { version, .. } => {
+                    questions.extend(question(&going.record, &version));
                     continue;
                 }
             };
@@ -402,17 +468,17 @@ impl Updates {
     }
 }
 
-fn question(record: &UpdateRecord, version: VersionId, build: BuildHash) -> Option<Question> {
-    let tries = record.versions.get(&version)?.tries.as_ref()?;
-    let new = match &tries.last {
-        Try::Built(Candidate { version, .. }) => version.clone(),
-        Try::Running | Try::NotUsable => return None,
-    };
-    Some(Question {
-        version,
-        new,
-        build,
-    })
+/// About the last build of this version.
+fn question(record: &UpdateRecord, version: &VersionId) -> Option<Question> {
+    let tries = record.versions.get(version)?.tries.as_ref()?;
+    match &tries.last {
+        Try::Built(new) => Some(Question {
+            version: version.clone(),
+            new: new.version.clone(),
+            build: new.build.clone(),
+        }),
+        Try::Running | Try::NotUsable => None,
+    }
 }
 
 fn not_recovered(why: impl ToString) -> NotRecovered {

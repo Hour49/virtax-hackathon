@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Planted faults and harmless changes in front of the real detectors, in containers. README.md says what it means.
+#
+#     evidence/faults/run.sh              all lines of lines.json
+#     evidence/faults/run.sh F01 H03      only these, and their wishes without a fault
+#     OLD_LABEL=1 evidence/faults/run.sh  the same with a release 2 that has not renamed the label "Deadline"
+#
+# It needs Docker, uv and jq, and no virtax, no key and no AI. Each wish has a network of its own without a way out, so
+# AT_ONCE of them (3) run side by side. It opens no port. However it ends, it removes its containers, networks and images.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+RUN=faults-$$-$RANDOM
+export HERE ROOT RUN LABEL=faults=$RUN
+cd "$ROOT"
+
+work=$(mktemp -d)
+export work
+# The containers and networks with this label. By name, because Docker refuses a "prune" while another one
+# runs, and the wishes run side by side.
+remove() { # LABEL
+    docker ps -aq --filter "label=$1" | xargs -r docker rm -f >/dev/null
+    docker network ls -q --filter "label=$1" | xargs -r docker network rm >/dev/null
+}
+remove_images() { # LABEL
+    docker images -q --filter "label=$1" | sort -u | xargs -r docker rmi -f >/dev/null
+}
+export -f remove
+clean() {
+    local code=$?
+    trap '' INT TERM HUP
+    trap - EXIT
+    set +e
+    remove "$LABEL"
+    remove_images "$LABEL"
+    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL" >&2; code=1; }
+    exit "$code"
+}
+trap clean EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+echo "== build. Raw output: $work"
+uv run -q "$HERE/versions.py" "$work" "$@"
+program=$(cargo test --locked -q -p control --test faults --no-run --message-format json |
+    jq -r 'select(.reason == "compiler-artifact" and .target.name == "faults") | .executable // empty')
+[ -x "$program" ] || { echo "no test program" >&2; exit 1; }
+export program
+for one in "1 class-app" "2 class-app-v2"; do
+    read -r number guest <<<"$one"
+    docker build -q --label "$LABEL" -t "$RUN:$number" "guests/$guest" >/dev/null &
+    builds+=($!)
+done
+for build in "${builds[@]}"; do wait "$build"; done
+
+# One wish: its apps, and the detectors beside them, where they are "data".
+one_wish() { # WISH
+    set -euo pipefail
+    local name=$RUN-$1 plan=$work/plan-$1.json app number
+    jq --argjson wish "$1" 'map(select(.wish == $wish))' "$work/plan.json" >"$plan"
+    docker network create --internal --label "$LABEL" --label "wish=$name" "$name" >/dev/null
+    local apps
+    mapfile -t apps < <(jq -r '["old", "new"] + [.[] | .old_with_wish, .new, .new_with_wish] | unique[]' "$plan")
+    for app in "${apps[@]}"; do
+        case $app in old*) number=1 ;; *) number=2 ;; esac
+        docker create --name "$name-$app" --label "$LABEL" --label "wish=$name" --network "$name" --network-alias "$app" --memory 256m \
+            -e APP_DATA_URL=http://data:9000 "$RUN:$number" >/dev/null
+        docker cp -q "$work/apps/$app/." "$name-$app:/var/www/html/"
+        docker start "$name-$app" >/dev/null
+    done
+    for app in "${apps[@]}"; do
+        for _ in $(seq 150); do
+            if docker exec "$name-$app" php -r 'exit(@file_get_contents("http://127.0.0.1/health") ? 0 : 1);'; then continue 2; fi
+            sleep 0.2
+        done
+        echo "$app does not start: $(docker exec "$name-$app" php -r 'echo file_get_contents("http://127.0.0.1/health", false, stream_context_create(["http" => ["ignore_errors" => true]]));')" >&2
+        return 1
+    done
+    mkdir "$work/said-$1"
+    docker run --rm --name "$name-tests" --label "$LABEL" --network "$name" --network-alias data --memory 1g \
+        --user "$(id -u):$(id -g)" -v "$ROOT:$ROOT:ro" -v "$program:$program:ro" -v "$plan:/plan.json:ro" -v "$work/said-$1:/said" \
+        -e OLD_LABEL="${OLD_LABEL:-}" -e FAULTS_PLAN=/plan.json -e FAULTS_SAID=/said/lines -w "$ROOT/apps/control" \
+        --entrypoint "$program" "$RUN:1" --ignored --nocapture >"$work/tests-$1" 2>&1 ||
+        { echo "wish $1 failed:" >&2; tail -20 "$work/tests-$1" >&2; return 1; }
+    echo "wish $1: $(wc -l <"$work/said-$1/lines") lines"
+    # Nobody needs its apps any more, and all wishes together have about seventy.
+    remove "wish=$name"
+}
+export -f one_wish
+
+echo "== the detectors, after $SECONDS s"
+jq -r 'map(.wish) | unique[]' "$work/plan.json" | xargs -P "${AT_ONCE:-3}" -I{} bash -c 'one_wish {}'
+
+mkdir -p "$HERE/results"
+file=$HERE/results/$(date -u +%F-%H%M%S).json
+changed=$(git status --porcelain -- apps crates contracts guests releases evidence/faults ':!evidence/faults/results' | head -1)
+cat "$work"/said-*/lines | jq -s --arg command "${OLD_LABEL:+OLD_LABEL=$OLD_LABEL }evidence/faults/run.sh${*:+ $*}" --arg date "$(date -u +%FT%TZ)" \
+    --arg commit "$(git rev-parse HEAD)${changed:+ with changes that are not committed}" \
+    '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", lines: sort_by(.id)}' >"$file"
+echo "${file#"$ROOT"/}, after $SECONDS s"

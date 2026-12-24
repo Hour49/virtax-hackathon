@@ -2,7 +2,7 @@
 
 use super::outside::{Outside, Through, Trouble};
 use crate::accept::{Ports, Problem, Stands, Trials};
-use crate::build::{self, Builder, Checked, End, NewWish, Role, Settings};
+use crate::build::{self, Builder, Checked, End, NewWish, Settings};
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -10,7 +10,7 @@ use std::pin::{Pin, pin};
 use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
-use yours_core::access::PersonAccess;
+use yours_core::access::{PersonAccess, Role};
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{Hash, PersonId, PointId, VersionId};
@@ -27,6 +27,7 @@ use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
     Visitor, extra, family, file, operation, person, put, release, school_time, step, version, wish,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
@@ -235,6 +236,7 @@ impl Stage {
             role: Role::Pupil,
             words: Text::new(idea.words).unwrap(),
             parent: idea.parent.clone(),
+            at: school_time(),
         }));
         self.outside.forget();
         match ended {
@@ -291,6 +293,10 @@ impl Stage {
             model: self.model.clone(),
             checks: Arc::new(FakeChecks::new(judge)),
             fleet: ports.fleet.clone(),
+            connections: Arc::new(FakeConnections::new(
+                self.platform.clone(),
+                self.live.clone(),
+            )),
             workspace: ports.workspace.clone(),
             dialer: self.platform.clone(),
             store: ports.store.clone(),
@@ -413,7 +419,7 @@ impl Stage {
         let save = {
             let stage = tried();
             run(stage.program().yes(&ana(), &steps())).unwrap();
-            stage.number_of("save_version")
+            stage.number_of("replace_version")
         };
         self.outside.trouble(save, how);
         let told = run(self.program().yes(&ana(), &steps()));

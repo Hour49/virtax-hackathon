@@ -3,11 +3,11 @@
 
 use crate::orders::actors::actor;
 use crate::orders::in_every_order;
-use crate::stage::{Stage, app, fork_of, play, room_for, settle};
+use crate::stage::{Stage, app, fork_of, play, room_for, settle, shared};
 use std::sync::{Arc, Mutex};
 use yours_core::formats::release::AppSource;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, SecondApp, WorldCopy};
-use yours_core::ports::platform::{Machines, Phase, Which};
+use yours_core::ports::platform::{Machines, Phase, Size, Which};
 use yours_fleet::machines::Settings;
 use yours_testkit::build::{main_app, point, version};
 use yours_testkit::platform::{PlatformCall, PlatformFault, Server};
@@ -282,5 +282,142 @@ fn a_second_app_without_a_clean_point_costs_nobody_their_machine() {
         assert!(calls.iter().all(|call| call.asks), "it only asked");
         assert_eq!(stage.phase(&ana).await, Ok(Phase::Running));
         stage.assert_clean();
+    });
+}
+
+/// What it says is what happens: the worlds are made after it, and they fit exactly if it says so.
+#[test]
+fn the_room_for_worlds_is_what_they_take() {
+    play(async {
+        for worlds in [1, 2, 5] {
+            let settings = Settings::default();
+            let world = settings.app.memory_bytes + settings.database.memory_bytes;
+            let needs_bytes = worlds as u64 * world;
+            for (missing, fits) in [(0, true), (1, false)] {
+                let stage = Stage::new().await;
+                let copy = WorldCopy {
+                    beside: None,
+                    made_for: MadeFor::Check(version("steps")),
+                    app: stage.base().await,
+                    serves: main_app("release-1"),
+                    database: stage.database_in_its_size().await,
+                };
+                // The machine that the database point comes from is still there.
+                stage.platform.set_server(Server {
+                    total_bytes: settings.database.memory_bytes + needs_bytes - missing,
+                    ..room_for(0)
+                });
+                let room = stage.fleet.free_room().await.unwrap();
+                assert_eq!(room.taken_by(worlds), needs_bytes);
+                assert_eq!(room.with_idle(), needs_bytes - missing);
+                assert_eq!(room.taken_by(worlds) <= room.with_idle(), fits);
+                let mut made = 0;
+                while made < worlds && stage.fleet.copy_world(&copy).await.is_ok() {
+                    made += 1;
+                }
+                assert_eq!(made == worlds, fits, "{made} of {worlds}");
+                stage.assert_clean();
+            }
+        }
+    });
+}
+
+/// Nobody has to change a second number when the machines get another size.
+#[test]
+fn the_need_of_the_worlds_comes_from_the_settings() {
+    play(async {
+        let stage = Stage::new().await;
+        let size = |mib: u64| Size {
+            processors: 1,
+            memory_bytes: mib << 20,
+        };
+        let settings = Settings {
+            app: size(100),
+            database: size(700),
+            ..Settings::default()
+        };
+        let room = stage.fleet_with(settings).free_room().await;
+        assert_eq!(room.unwrap().taken_by(5), 4000 << 20);
+    });
+}
+
+/// Ana's fork is idle, and somebody uses Bea's. It is only a look: Ana's fork runs on, and the room is still
+/// there for the next one.
+#[test]
+fn idle_forks_are_room_for_worlds_and_stay_awake() {
+    play(async {
+        let stage = Stage::with_room_for(4).await;
+        let ana = stage.lease(&fork_of("ana")).await.unwrap();
+        let machine = ana.machine.clone();
+        ana.finish();
+        let _bea = stage.lease(&fork_of("bea")).await.unwrap();
+        let place = Settings::default().app.memory_bytes;
+        for _ in 0..3 {
+            let room = stage.fleet.free_room().await.unwrap();
+            assert_eq!(room.with_idle(), 3 * place, "all but the one of Bea");
+        }
+        assert_eq!(stage.phase(&machine).await, Ok(Phase::Running));
+        assert_eq!(stage.watch.count("sleep"), 0);
+
+        // Asleep, it takes no room. It must not count twice.
+        stage.put_idle_to_sleep().await;
+        assert_eq!(stage.phase(&machine).await, Ok(Phase::Asleep));
+        let room = stage.fleet.free_room().await.unwrap();
+        assert_eq!(room.with_idle(), 3 * place);
+        stage.assert_clean();
+    });
+}
+
+#[test]
+fn without_an_answer_of_the_platform_nobody_knows_the_room() {
+    play(async {
+        let stage = Stage::new().await;
+        let faults = &stage.platform.faults;
+        faults.next(PlatformCall::Room, PlatformFault::Lost);
+        let room = stage.fleet.free_room().await;
+        assert!(matches!(room, Err(FleetError::Platform(_))), "{room:?}");
+        assert_eq!(stage.platform.faults.left(), 0);
+    });
+}
+
+/// Whoever asks must not put somebody's app to sleep, also not one that is idle. So it is told apart.
+#[test]
+fn an_idle_app_that_is_awake_is_no_free_room() {
+    play(async {
+        let stage = Stage::with_room_for(3).await;
+        let app = Settings::default().app.memory_bytes;
+        let free = async || {
+            let room = stage.fleet.free_room().await.unwrap();
+            assert_eq!(room.app_bytes, app);
+            let database = Settings::default().database.memory_bytes;
+            assert_eq!(room.database_bytes, database);
+            (room.bytes / app, room.idle_bytes / app)
+        };
+        assert_eq!(free().await, (3, 0));
+        let ana = stage.lease(&fork_of("ana")).await.unwrap();
+        assert_eq!(free().await, (2, 0), "she uses it");
+        ana.finish();
+        assert_eq!(free().await, (2, 1), "her app is idle, and awake");
+        stage.put_idle_to_sleep().await;
+        assert_eq!(free().await, (3, 0));
+        stage.assert_clean();
+    });
+}
+
+/// Everybody uses the app of a shared version, so it never goes to sleep to make room.
+#[test]
+fn only_what_may_go_to_sleep_counts_as_idle() {
+    play(async {
+        let stage = Stage::with_room_for(3).await;
+        stage.visit(&shared()).await.unwrap();
+        let idle = async |stage: &Stage| stage.fleet.free_room().await.unwrap().idle_bytes;
+        assert_eq!(idle(&stage).await, 0);
+        stage.visit(&fork_of("ana")).await.unwrap();
+        let app = Settings::default().app.memory_bytes;
+        assert_eq!(idle(&stage).await, app);
+        // A row can be wrong about a machine, for example after a crash. The platform knows.
+        let ana = stage.visit(&fork_of("ana")).await.unwrap();
+        Machines::sleep(&*stage.platform, &ana).await.unwrap();
+        assert_eq!(idle(&stage).await, 0);
     });
 }
