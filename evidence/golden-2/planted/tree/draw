@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# draw FILE.png: the film's picture of run 11, from the ledger beside it and the page of `control` itself.
+# Needs Rust, and evidence/browser with its packages and its Chromium.
+set -euo pipefail
+picture=$(realpath "${1:?which file?}")
+cd "$(dirname "$0")"
+folder=$(mktemp -d)
+# From a copy: opening a ledger can write into it, and this one is evidence.
+cp live.ledger people "$folder"
+cargo run -q --locked -p control --example tree-show -- "$folder" "$folder/live.ledger" "$folder/people" release-2
+node picture.mjs "$folder/stored-words.html" "$picture"
