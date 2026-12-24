@@ -15,6 +15,7 @@ mod ours;
 mod outside;
 mod stage;
 mod texts;
+mod together;
 
 use stage::{ALL_PEOPLE, App, Did, OLD_CHECKS, Stage, What};
 use std::collections::BTreeSet;
