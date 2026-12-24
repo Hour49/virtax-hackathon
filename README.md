@@ -144,7 +144,7 @@ and you see what it repairs after its restart. virtax and the database are stand
 
 ```bash
 # our server on fakes. Then open http://app.localhost:8080
-cargo run -p control -- apps/control/profiles/offline.json
+cargo run -p control --features offline -- apps/control/profiles/offline.json
 # the tests without Docker. They need at least Python 3 too
 cargo test
 ```
@@ -152,6 +152,9 @@ cargo test
 The first command shows our page with the closed frame, but the app in it is a fake that says only "The offline app". Sign in as the teacher Mira Lumen, who is the owner there,
 open "Updates", type `offline-2` and press "Begin": the real update runs on fake machines. On an empty computer we have tried only this command so far: in Debian 13
 (a container with 4 processors and 4 GB), with nothing but git, curl, gcc and Rust installed, our page answered.
+
+The fakes are in `control` only with `--features offline`. `cargo test` turns that on too and leaves such a `target/debug/control`, so build it again
+with `cargo build -p control` before you look at the program.
 
 **With Docker and Python 3,** on Linux:
 

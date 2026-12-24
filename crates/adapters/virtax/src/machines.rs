@@ -42,6 +42,7 @@ impl Virtax {
         let size = virtax::Size::new(size.processors, Bytes::new(size.memory_bytes));
         let machine = self.client.machines().create_oci(&disk, size);
         let machine = machine.net(only_net(network));
+        let machine = machine.name(labels::name("machine", tag));
         let labels = self.labels(tag).into_iter();
         let machine = labels.fold(machine, |machine, (key, value)| machine.label(key, value));
         match machine.await {
@@ -60,6 +61,7 @@ impl Virtax {
     ) -> Result<virtax::DiskId, PlatformError> {
         let one_at_a_time = self.image.clone().lock_owned().await;
         let disk = self.client.disks().from_image(image.as_str());
+        let disk = disk.name(labels::name("disk", tag));
         let disk = disk.labels(self.labels(tag));
         let virtax = self.clone();
         let made = tokio::spawn(async move {
@@ -99,6 +101,7 @@ impl Virtax {
         let machines = self.client.machines();
         let fork = machines.create_from_point(point.as_str(), boot.as_str());
         let fork = fork.net(only_net(network));
+        let fork = fork.name(labels::name("fork", tag));
         // All of them, or the fork has the labels of its point.
         let labels = self.labels(tag).into_iter();
         let fork = labels.fold(fork, |fork, (key, value)| fork.label(key, value));
