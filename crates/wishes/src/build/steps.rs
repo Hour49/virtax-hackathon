@@ -423,7 +423,7 @@ impl Job {
             main => main.map_err(later)?,
         };
         let files = files_of(main, &made_of.builds)
-            .map_err(|error| owner(ForOwner::NotStored, error.to_string()))?;
+            .map_err(|error| owner(ForOwner::BelowHasOtherFiles, error.to_string()))?;
         let files = as_text(files).map_err(|NotUsable(why)| owner(ForOwner::AppFiles, why))?;
         Ok(App {
             release,
@@ -444,7 +444,7 @@ impl Job {
             // An update has built the parent again. It never does that with one below it alone.
             NoWay::NotBuilt(id) if *parent == AppVersion::Wish(id.clone()) => Stop::No(No::Updated),
             error @ NoWay::NotBuilt(_) => {
-                let (reason, why) = (ForOwner::NotStored, error.to_string());
+                let (reason, why) = (ForOwner::BelowIsGone, error.to_string());
                 Stop::No(No::Owner { reason, why })
             }
         })?;
@@ -453,7 +453,7 @@ impl Job {
             let why = format!(
                 "It would stand on {below} other wishes, and at most {MOST_ON_EACH_OTHER} can stand on each other."
             );
-            let reason = ForOwner::NotStored;
+            let reason = ForOwner::TooManyBelow;
             return Err(Stop::No(No::Owner { reason, why }));
         }
         Ok(made_of)

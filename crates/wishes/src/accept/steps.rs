@@ -366,7 +366,7 @@ impl Job {
                 Stop::Ends(Reason::Changed)
             }
             error @ NoWay::NotBuilt(_) => {
-                let (reason, why) = (ForOwner::NotStored, error.to_string());
+                let (reason, why) = (ForOwner::BelowIsGone, error.to_string());
                 Stop::Ends(Reason::Owner { reason, why })
             }
         })?;
@@ -387,7 +387,7 @@ impl Job {
         let main = self.ports.workspace.read_all(lease.machine()).await?;
         lease.finish();
         let app = files_of(main, &made_of.builds)
-            .map_err(|error| owner(ForOwner::NotStored, error.to_string()))?;
+            .map_err(|error| owner(ForOwner::BelowHasOtherFiles, error.to_string()))?;
         let files = changed_by(&app, &self.asked.change, &self.asked.files);
         // Its text repeats no line of the code.
         files.map_err(|why| {

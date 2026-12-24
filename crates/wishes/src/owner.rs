@@ -14,10 +14,18 @@ pub enum ForOwner {
     NotStored,
     /// We have them, but the AI can't get them: too large, or one is no plain text.
     AppFiles,
-    /// virtax refused the machine or the files. That can be our key, a full disk, or a link among the files.
+    /// The main app has started, and its files can't be read. If it doesn't start, the wish waits.
     AppNotRead,
     /// The check of an earlier wish, on which this one is built.
     EarlierCheck,
+    /// A version below the one that this wish is built on.
+    BelowIsGone,
+    /// The stored change of a version below no longer makes the files that its build names.
+    BelowHasOtherFiles,
+    /// Each update would test this wish with the checks of all of them.
+    TooManyBelow,
+    /// No test world starts with what this wish is built on, and one with the main app does.
+    BelowDoesNotWork,
     /// The check itself is at fault.
     CheckNotUsable,
     /// The last code had something else in a place where the check types.
@@ -42,11 +50,20 @@ impl ForOwner {
                 "The AI can't get the files of the app: they are too large, or one of them is not plain text."
             }
             Self::AppNotRead => {
-                "We couldn't read the files of the app, because virtax refused it. It can be about our key, a full disk, \
-                 or a file that is no normal one."
+                "We couldn't read the files of the app: one of them is a link, for example, or virtax refused it."
             }
             Self::EarlierCheck => {
                 "The check of an earlier wish is gone, and this wish is built on that one."
+            }
+            Self::BelowIsGone => "It is built on earlier wishes, and one of them is gone.",
+            Self::BelowHasOtherFiles => {
+                "It is built on earlier wishes, and one of them doesn't make its files any more."
+            }
+            Self::TooManyBelow => {
+                "It would stand on more than 32 earlier wishes, and that is the limit."
+            }
+            Self::BelowDoesNotWork => {
+                "It is built on earlier wishes, and the app doesn't work with them any more."
             }
             Self::CheckNotUsable => "The check of the wish can't be used.",
             Self::NoTextField => {

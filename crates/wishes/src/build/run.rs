@@ -141,7 +141,7 @@ impl Job {
             "The version {below}, which it is built on, started in none of {RUNS} test worlds, and the main app \
              did. The last time: {why}"
         );
-        let reason = ForOwner::NotStored;
+        let reason = ForOwner::BelowDoesNotWork;
         Ok(No::Owner { reason, why })
     }
 
