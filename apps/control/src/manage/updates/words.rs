@@ -423,9 +423,7 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
                 "Its check does not show whether it works with the new release, and a page looks different."
             }
         },
-        Some(VersionResult::ParentFailed) => {
-            "The version that it is built on does not work with the new release."
-        }
+        Some(VersionResult::ParentFailed) => "The version that it is built on does not come along.",
         Some(VersionResult::Unsure) => {
             "The tests did not say whether it works, so it counts as not working."
         }

@@ -7,6 +7,7 @@ use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
 use sha2::Sha256;
 use std::sync::Arc;
+use std::time::Duration;
 use yours_access::{Access, Output};
 use yours_core::ids::MachineId;
 use yours_core::ports::live::Saved;
@@ -15,6 +16,9 @@ use yours_core::secret::Secret;
 pub const KEY_HEADER: &str = "x-doorman-key";
 pub const MACHINE_HEADER: &str = "x-vm-id";
 const MOST_OUTPUT: usize = 5 << 20;
+/// For a read, in all (starting value). The doorman waits 2 seconds, and we have to give up first: otherwise
+/// nobody learns what the read waited for.
+const READ_TIME: Duration = Duration::from_millis(1500);
 
 pub struct DataEndpoint {
     key: Secret<String>,
@@ -81,9 +85,11 @@ impl DataEndpoint {
         let pass = Secret::new(pass.to_owned());
         let operation = request::operation(&request)?;
         let status = request::status(&operation);
+        // Begins with its first look, as `execute_within` wants it.
+        let time_is_up = Box::pin(async { tokio::time::sleep(READ_TIME).await });
         let output = self
             .access
-            .execute(&machine, Some(&pass), &operation)
+            .execute_within(&machine, Some(&pass), &operation, time_is_up)
             .await?;
         answer(output, status)
     }
@@ -95,6 +101,8 @@ impl Site for DataEndpoint {
             let machine = self.known_machine(request.headers());
             match self.execute(request).await {
                 Ok(answer) => answer,
+                // It has its line in the log already.
+                Err(Error::Access(yours_access::Error::TookTooLong)) => refused(),
                 Err(error) => refuse(machine.as_ref(), &error),
             }
         })

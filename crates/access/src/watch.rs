@@ -18,6 +18,8 @@ pub(crate) struct Watch {
     most: usize,
     too_many: bool,
     failure: Option<Error>,
+    /// Saves whose time is over, and that have no answer yet.
+    late_saves: usize,
 }
 
 /// What `Access::end_watched` knows about the page that has just ended.
@@ -40,16 +42,31 @@ impl Watch {
             most,
             too_many: false,
             failure: None,
+            late_saves: 0,
         }
     }
 
     pub(crate) fn ended(self, save_uncertain: bool) -> Watched {
+        let too_late = (self.late_saves > 0).then_some(Error::TookTooLong);
         Watched {
             operations: self.operations,
             too_many: self.too_many,
-            failure: self.failure,
+            failure: self.failure.or(too_late),
             save_uncertain,
         }
+    }
+
+    /// The first failure that is not the version's fault stays.
+    pub(crate) fn our_failure(&mut self, error: Error) {
+        self.failure.get_or_insert(error);
+    }
+
+    pub(crate) fn a_save_is_late(&mut self) {
+        self.late_saves += 1;
+    }
+
+    pub(crate) fn a_late_save_has_its_answer(&mut self) {
+        self.late_saves = self.late_saves.saturating_sub(1);
     }
 
     /// The place in the list. `None`: the list is full.
@@ -59,7 +76,7 @@ impl Watch {
             return Ok(None);
         }
         let Some(described) = describe(&pass.person, operation) else {
-            self.failure.get_or_insert(Error::NotWrittenDown);
+            self.our_failure(Error::NotWrittenDown);
             return Err(Error::NotWrittenDown);
         };
         self.operations.push(described);
@@ -100,9 +117,7 @@ impl<'a> Note<'a> {
                     operation.allowed = true;
                 }
             }
-            Err(error) if error.is_ours() => {
-                watch.failure.get_or_insert(*error);
-            }
+            Err(error) if error.is_ours() => watch.our_failure(*error),
             Err(_) => {}
         });
     }
@@ -137,27 +152,35 @@ struct Asked {
     fields: Value,
 }
 
+/// The name in the contracts. Nothing in it comes from a person or an app.
+pub(crate) fn name_of(read: &Read) -> &'static str {
+    match read {
+        Read::Me => "me.get",
+        Read::Assignments { .. } => "assignments.list",
+        Read::Submissions { .. } => "submissions.list",
+        Read::Messages { .. } => "messages.list",
+        Read::Extra(_) => "extras.get",
+    }
+}
+
 fn a_read(asks: &PersonId, read: &Read) -> Asked {
     let own = || vec![asks.clone()];
     let named = |pupil: &Option<PersonId>| vec![pupil.as_ref().unwrap_or(asks).clone()];
-    let (name, about, fields) = match read {
-        Read::Me => ("me.get", own(), json!({})),
-        Read::Assignments { class } => ("assignments.list", vec![], json!({ "class": class })),
+    let (about, fields) = match read {
+        Read::Me => (own(), json!({})),
+        Read::Assignments { class } => (vec![], json!({ "class": class })),
         Read::Submissions { assignment, pupil } => (
-            "submissions.list",
             named(pupil),
             json!({ "assignment": assignment, "pupil": pupil }),
         ),
-        Read::Messages { about_pupil } => (
-            "messages.list",
-            named(about_pupil),
-            json!({ "about_pupil": about_pupil }),
-        ),
-        Read::Extra(record) => ("extras.get", own(), json!(record)),
+        Read::Messages { about_pupil } => {
+            (named(about_pupil), json!({ "about_pupil": about_pupil }))
+        }
+        Read::Extra(record) => (own(), json!(record)),
     };
     let fields = without_unset(fields);
     Asked {
-        name,
+        name: name_of(read),
         about,
         fields,
     }

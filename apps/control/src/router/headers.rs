@@ -5,6 +5,9 @@ use http::{HeaderMap, HeaderValue, Request, Response, StatusCode, Uri};
 use yours_core::ports::guest::{APP_HOST, Page};
 
 pub(super) const HEADER_BYTES: usize = 32 * 1024;
+/// The seconds before our page about slow data loads again (starting value). Without an address after it, the
+/// browser loads the same page.
+const LOADS_AGAIN_AFTER: &str = "2";
 /// Room for our own markup around a thousand fields.
 const MARKUP_BYTES: usize = 256 * 1024;
 
@@ -83,6 +86,13 @@ pub(crate) fn is_part_of_a_page(headers: &HeaderMap) -> bool {
         "audio", "font", "image", "manifest", "script", "style", "track", "video",
     ];
     single(headers, "sec-fetch-dest").is_ok_and(|part| PARTS.contains(&part))
+}
+
+/// Is this the page in our frame, and not something that a page asks for? A script's own request is none.
+/// Old browsers don't say it, and then it counts as the page.
+pub(crate) fn is_the_page(headers: &HeaderMap) -> bool {
+    !headers.contains_key("sec-fetch-dest")
+        || single(headers, "sec-fetch-dest").ok() == Some("iframe")
 }
 
 /// Where a redirect goes, as a path on the same address. `from` is what was asked for. Dots stay in
@@ -240,6 +250,7 @@ impl Router {
                 | OurPage::Starting { .. }
                 | OurPage::Updating { .. }
                 | OurPage::Failed { .. }
+                | OurPage::SlowData { .. }
                 | OurPage::GivenBack { .. } => OurPage::TooLarge,
             };
             html = self.outside.pages.html(&page);
@@ -251,6 +262,10 @@ impl Router {
             "content-type",
             HeaderValue::from_static("text/html; charset=utf-8"),
         );
+        if page == (OurPage::SlowData { loads_again: true }) {
+            let after = HeaderValue::from_static(LOADS_AGAIN_AFTER);
+            response.headers_mut().insert("refresh", after);
+        }
         response
     }
 
