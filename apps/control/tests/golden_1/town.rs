@@ -27,6 +27,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::{extra, file, release, school_time};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
 use yours_testkit::kept_pages::FakeKeptPages;
@@ -104,6 +105,7 @@ impl Town {
         the_main_app(&fleet, app).await;
         let author = Arc::new(Author::new(an_answer_takes));
         let ports = Ports {
+            connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
             live: live.clone(),
             release: live.clone(),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
