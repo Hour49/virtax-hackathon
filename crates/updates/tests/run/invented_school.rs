@@ -1,13 +1,18 @@
-//! The checks of wishes run in the invented school of the new release, and everything else in the copy of the live
-//! data (spec 05, "Which data a test has"). In the live school of the stage, somebody has set one more task.
+//! The checks of wishes run in the invented school of the new release, and so do the owner's. Those of the owner that
+//! only read, and everything else, have the copy of the live data (spec 05, "Which data a test has"). In the live
+//! school of the stage, somebody has set one more task.
 //!
 //! The gate of the fake school is open, as that of the real one is: nobody has paused it.
 
-use crate::stage::{BROKEN, Data, GOOD, Now, Stage, TESTER, Wish, a_wish};
+use crate::stage::{
+    BROKEN, Data, GOOD, How, NOT_NOW, NOT_REACHED, Now, Program, READS, Stage, TESTER, TYPES, Wish,
+    a_wish, answer, first_step,
+};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_core::version::{Part, Verdict};
+use yours_core::version::{Part, UpdateState, Verdict};
 use yours_testkit::build::{family, person};
+use yours_testkit::run;
 use yours_testkit::school::School;
 
 const COUNTS: Wish = a_wish("steps", &["pupil-1"], &[GOOD, GOOD, GOOD], Some(Unsafe));
@@ -44,12 +49,13 @@ fn nor_the_wish_that_is_built_on_it() {
 }
 
 #[test]
-fn only_the_checks_of_wishes_have_the_invented_school() {
+fn each_test_has_its_data() {
     let child = Wish {
         parent: "steps",
         ..a_wish("words", &["pupil-2"], &[GOOD], None)
     };
     let stage = Stage::new(&[COUNTS, child]);
+    stage.owner_also_reads();
     let program = stage.updates();
     assert!(stage.check(&program));
     let found = stage.asked_on.lock().unwrap().clone();
@@ -68,6 +74,12 @@ fn only_the_checks_of_wishes_have_the_invented_school() {
             "check of steps without it, in main",
             "check of words on words",
             "check of words without it, in steps",
+            "the owner's check on main",
+            "the owner's check on steps",
+            "the owner's check on words",
+            "the owner's reading check on main",
+            "the owner's reading check on steps",
+            "the owner's reading check on words",
         ]
     );
     assert_eq!(
@@ -78,9 +90,9 @@ fn only_the_checks_of_wishes_have_the_invented_school() {
             "records of pupil-1 in steps",
             "records of pupil-2 in words",
             "the new app with itself",
-            "the owner's check on main",
-            "the owner's check on steps",
-            "the owner's check on words",
+            "the owner's reading check on main",
+            "the owner's reading check on steps",
+            "the owner's reading check on words",
         ]
     );
 }
@@ -97,7 +109,7 @@ fn a_check_does_not_need_its_people_in_the_live_school() {
     stage.begins(&program);
     let mut found = None;
     loop {
-        let now = yours_testkit::run(program.updates.go_on());
+        let now = run(program.updates.go_on());
         found = stage.candidate("steps").map(|one| one.found).or(found);
         match now {
             Now::GoOn | Now::Over { .. } => {}
@@ -124,4 +136,117 @@ fn a_broken_version_still_fails_its_check() {
         matches!(heard, Some(LastFailure::CheckFailed(_))),
         "{heard:?}"
     );
+}
+
+/// Somebody has written the sentence that must not be there, or has used up the messages of a day. The owner's check
+/// that types fails on such data, and the app is right.
+#[test]
+fn what_somebody_wrote_stops_no_update_and_no_version() {
+    for on in ["main", "steps"] {
+        let good = a_wish("steps", &["pupil-1"], &[GOOD, GOOD, GOOD], Some(Safe));
+        let stage = Stage::new(&[good]);
+        stage.owner_also_reads();
+        *stage.owner_fails.lock().unwrap() = Some((TYPES, Data::LiveCopy, on));
+        let program = stage.updates();
+        assert!(stage.check(&program), "{on}: nobody gets the release");
+        assert_eq!(stage.uses("pupil-1"), "steps, new", "{on}");
+        assert_eq!(count_tries(&stage), 1, "{on}: no other one is paid for");
+    }
+}
+
+/// The look at the plain new app has the same rule. Otherwise "not now" would never end.
+#[test]
+fn nor_does_it_make_the_look_say_that_we_have_trouble() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[NOT_NOW], Some(Safe))]);
+    stage.owner_also_reads();
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().state != UpdateState::Migrated {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    // Since the plain new app has passed. So this is about the look alone.
+    *stage.owner_fails.lock().unwrap() = Some((TYPES, Data::LiveCopy, "main"));
+    program.goes_on_after_each_pause();
+    assert!(program.looks() > 0);
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, old");
+}
+
+/// A database change can spoil old rows. The comparison takes that for what the release does, so only a check of the
+/// owner that reads live data sees it. And a page can break only with the data of the new release.
+#[test]
+fn a_reading_check_has_to_pass_on_both_data() {
+    for data in [Data::LiveCopy, Data::School] {
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+        stage.owner_also_reads();
+        *stage.owner_fails.lock().unwrap() = Some((READS, data, "main"));
+        let program = stage.program();
+        stage.begins(&program);
+        let How::Stopped { why } = program.ends() else {
+            panic!("{data:?}: it was switched");
+        };
+        assert!(why.contains("the owner's check"), "{data:?}: {why}");
+        assert_eq!(stage.uses("pupil-1"), "steps, old");
+
+        let tries = &[GOOD, GOOD, GOOD];
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, Some(Safe))]);
+        stage.owner_also_reads();
+        *stage.owner_fails.lock().unwrap() = Some((READS, data, "steps"));
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        assert_eq!(stage.uses("pupil-1"), "steps, old", "{data:?}");
+        assert_eq!(count_tries(&stage), 3, "{data:?}");
+    }
+}
+
+/// Two wishes whose checks need a task that the live school does not have, and a third one.
+fn with_two_that_nobody_has_seen() -> (Stage, Program) {
+    let stage = Stage::new(&[
+        a_wish("steps", &["pupil-1"], &[NOT_REACHED], Some(Safe)),
+        a_wish("notes", &["pupil-2"], &[NOT_REACHED], Some(Safe)),
+        a_wish("good", &["pupil-3"], &[GOOD], None),
+    ]);
+    let program = stage.program();
+    stage.begins(&program);
+    (stage, program)
+}
+
+/// Everything has passed, but no page of these wishes was opened with live data. So nothing goes live before the owner
+/// has read it.
+#[test]
+fn a_wish_that_nobody_saw_with_live_data_waits_until_the_owner_has_read_it() {
+    let (stage, program) = with_two_that_nobody_has_seen();
+    let open = program.questions();
+    let mut wishes: Vec<_> = open.iter().map(|one| one.version.as_str()).collect();
+    wishes.sort_unstable();
+    assert_eq!(wishes, ["notes", "steps"], "both at once");
+    for wish in wishes {
+        let new = stage.candidate(wish).unwrap();
+        assert_eq!(new.not_seen.check_step, Some(first_step()));
+        assert_eq!(new.found[&Part::Comparison], Verdict::Passed, "no fault");
+    }
+    for name in ["pupil-1", "pupil-2", "pupil-3"] {
+        assert!(stage.uses(name).ends_with(", old"), "{name}");
+    }
+    for one in &open {
+        assert_eq!(run(program.updates.owner_says(&answer(one, true))), Ok(()));
+    }
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+    assert_eq!(stage.uses("pupil-2"), "notes, new");
+    assert_eq!(count_tries(&stage), 3, "reading it costs no try");
+}
+
+/// As with every question that has no answer.
+#[test]
+fn without_that_its_people_keep_the_old_version() {
+    let (stage, program) = with_two_that_nobody_has_seen();
+    assert_eq!(program.questions().len(), 2);
+    assert_eq!(run(program.updates.go_without_the_owner()), Ok(()));
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, old");
+    assert_eq!(stage.uses("pupil-2"), "notes, old");
+    assert_eq!(stage.uses("pupil-3"), "good, new");
 }

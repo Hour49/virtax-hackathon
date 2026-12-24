@@ -44,6 +44,7 @@ async fn every_case(make: impl AsyncFn() -> School) {
         a_list_of_assignments_has_400_kib_of_text
         a_person_sends_50_messages_in_24_hours
         a_teacher_makes_50_assignments_in_24_hours
+        what_was_sent_later_does_not_count
         a_person_sends_72_kib_of_messages_in_24_hours
         a_teacher_makes_72_kib_of_assignments_in_24_hours
         hand_ins_have_no_such_limit_and_are_never_cut
@@ -332,6 +333,29 @@ async fn fifty(
     assert_eq!(saved, Err(REFUSED));
     let now = first.plus(86_410);
     school.new_row("teacher-1", now, write(51)).await;
+}
+
+/// A test world has the fixed time of the invented school, also with a copy of the live data in it, where everything was
+/// sent later. If that counted, whoever has ever written 50 messages could save nothing in a test, and no update
+/// would pass any more.
+async fn what_was_sent_later_does_not_count(school: School) {
+    let message = || message("pupil-1", "pupil-1", "Hello");
+    let task = || assignment("class-7a", "A task", "Write.", day(30));
+    for number in 0..50 {
+        let now = day(1).plus(1 + number * 3600);
+        school.new_row("teacher-1", now, message()).await;
+        school.new_row("teacher-1", now, task()).await;
+    }
+    for write in [message(), task()] {
+        // The first one of the 50 is in the same second, so it does count, and 49 more fit.
+        for _ in 0..49 {
+            school
+                .new_row("teacher-1", day(1).plus(1), write.clone())
+                .await;
+        }
+        let saved = school.save("teacher-1", day(1).plus(1), write).await;
+        assert_eq!(saved, Err(REFUSED));
+    }
 }
 
 async fn a_person_sends_72_kib_of_messages_in_24_hours(school: School) {

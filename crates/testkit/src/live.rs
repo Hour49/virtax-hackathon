@@ -106,9 +106,16 @@ impl DatabasePoint {
     pub fn of_the_school(release: &ReleaseId) -> Result<Self, StoreError> {
         let made = FakeLive::new(School::invented(), release.clone());
         let mut point = made.point(&World::Live)?;
-        if release.as_str() == "release-2" {
-            point.0.migrations.push(contract_2().id);
-            point.0.is_changed = true;
+        match release.as_str() {
+            "release-1" => {}
+            "release-2" => {
+                point.0.migrations.push(contract_2().id);
+                point.0.is_changed = true;
+            }
+            _ => {
+                let why = format!("we have no tables of {release}");
+                return Err(StoreError::Refused { why });
+            }
         }
         Ok(point)
     }

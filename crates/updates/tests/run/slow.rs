@@ -403,6 +403,26 @@ fn a_check_on_a_slow_version_ends_after_two_minutes() {
     }
 }
 
+/// The check without the wish has the same limit. A wish that is built on another one asks it in the new version of
+/// that one, which can be slow on purpose. Nobody knows then if the check still proves something.
+#[test]
+fn so_does_the_check_without_the_wish() {
+    let child = Wish {
+        parent: "steps",
+        ..a_wish("words", &["pupil-2"], &[GOOD], Some(Safe))
+    };
+    let stage = Stage::new(&[steps(&[GOOD], None), child]);
+    *stage.slow.lock().unwrap() = Some((Some(family("words")), 200));
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+    assert_eq!(stage.uses("pupil-2"), "words, old");
+    let opened = stage.opened.lock().unwrap().clone();
+    let most = MOST_SECONDS / SLOW_PAGE + 1;
+    assert!(!opened.is_empty());
+    assert!(opened.iter().all(|pages| *pages <= most), "{opened:?}");
+}
+
 /// Once can be a slow moment, so the same build is tested again. The second time counts, and the next try hears it.
 #[test]
 fn the_next_try_hears_that_the_pages_are_too_slow() {

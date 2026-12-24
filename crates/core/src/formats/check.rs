@@ -50,6 +50,15 @@ impl Check {
         scenes.map(|scene| scene.steps.as_slice().len()).sum()
     }
 
+    /// Other people's data can make such a check of the owner fail, although the app is right: it types, counts,
+    /// says an order, or expects that something is not there. So an update runs it on the invented school only
+    /// (spec 05, "Which data a test has").
+    ///
+    /// Not built yet: this is the answer of today, and `tests/check_data.rs` is red.
+    pub fn is_only_for_the_school(&self) -> bool {
+        false
+    }
+
     /// Every place where a step looks for a label. A release can give one another text, and this is the only
     /// function that says where it counts.
     pub(super) fn labels_looked_for(&mut self) -> impl Iterator<Item = &mut Label> {

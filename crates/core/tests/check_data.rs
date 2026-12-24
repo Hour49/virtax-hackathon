@@ -1,0 +1,81 @@
+//! Which checks of the owner other people's data can disturb (spec 05, "Which data a test has"). The steps say it, and
+//! no mark that somebody sets by hand.
+#![allow(clippy::unwrap_used)]
+
+use serde_json::{Value, json};
+use yours_core::formats::check::Check;
+
+fn check(scenes: &[Value]) -> Check {
+    let scenes: Vec<_> = scenes
+        .iter()
+        .map(|steps| json!({ "as": "pupil-1", "steps": steps }))
+        .collect();
+    let check = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": scenes,
+    });
+    serde_json::from_value(check).unwrap()
+}
+
+/// Whatever others save, these stay true: nobody can change or delete what was there.
+fn reads() -> [Value; 8] {
+    let page = json!({ "page": true });
+    [
+        json!({ "open": "/messages" }),
+        json!({ "follow": { "link": "Messages" } }),
+        json!({ "follow": { "data_id": "message-1" } }),
+        json!({ "expect_status": 200 }),
+        json!({ "expect_text": { "target": page, "contains": "Hello" } }),
+        json!({ "expect_text": { "target": { "data_id": "message-1" }, "contains": "Hello" } }),
+        json!({ "expect_field": { "label": "Message", "value": "" } }),
+        json!({ "expect_record": { "record": "done", "parameters": {}, "equals": true } }),
+    ]
+}
+
+/// A new message or task of somebody can make each of them fail, or a limit that somebody has used up.
+fn is_disturbed() -> [Value; 7] {
+    let page = json!({ "page": true });
+    [
+        json!({ "submit": { "form": { "label": "Send" }, "fields": [] } }),
+        json!({ "submit": {
+            "form": { "heading": "Send a message" },
+            "fields": [{ "label": "Message", "value": "Hello" }],
+        } }),
+        json!({ "expect_count": { "in": page, "exactly": 3 } }),
+        json!({ "expect_count": { "in": page, "at_least": 3 } }),
+        json!({ "expect_count": { "in": { "heading": "Messages" }, "at_most": 3 } }),
+        json!({ "expect_order": { "in": page, "texts": ["First", "Second"] } }),
+        json!({ "expect_absent": { "target": page, "text": "Hello" } }),
+    ]
+}
+
+#[test]
+fn a_check_that_only_reads_runs_on_live_data_too() {
+    for step in reads() {
+        let only = check(&[json!([{ "open": "/" }, step])]);
+        assert!(!only.is_only_for_the_school(), "{step}");
+    }
+    let all = check(&[Value::from(reads().to_vec())]);
+    assert!(!all.is_only_for_the_school());
+}
+
+/// One such step is enough, wherever it stands.
+#[test]
+fn a_check_that_types_counts_orders_or_misses_something_is_only_for_the_school() {
+    let read = json!([{ "open": "/" }, { "expect_status": 200 }]);
+    let mut unnoticed = Vec::new();
+    for step in is_disturbed() {
+        let mut last = reads().to_vec();
+        last.push(step.clone());
+        for scenes in [
+            vec![json!([step]), read.clone()],
+            vec![read.clone(), read.clone(), last.into()],
+        ] {
+            if !check(&scenes).is_only_for_the_school() {
+                unnoticed.push(step.to_string());
+            }
+        }
+    }
+    assert_eq!(unnoticed, [""; 0]);
+}

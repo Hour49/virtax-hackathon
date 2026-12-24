@@ -38,6 +38,9 @@ pub const FINE: &str = "/updates/fine";
 /// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left. Not if its check
 /// proves nothing: another build has the same one.
 pub const NOT_FINE: &str = "/updates/not-fine";
+/// `POST`: the owner has read which wishes nobody has seen with live data (`NotSeen::check_step`). One button for the
+/// whole list. Not built yet: the page has no such button, and nobody answers here.
+pub const HAVE_READ: &str = "/updates/have-read";
 /// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
 /// What they read there if the question is only about the check of the wish.
