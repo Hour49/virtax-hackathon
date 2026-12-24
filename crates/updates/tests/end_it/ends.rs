@@ -64,8 +64,12 @@ fn parse(words: &[&str]) -> Result<(Command, Pause), Usage> {
     Ok((command, pause))
 }
 
-/// Carries out one command, such as `["at", "7", "off"]`, and says each line as soon as it is known.
-pub fn answer(words: &[&str], say: &mut dyn FnMut(String)) -> Result<(), Usage> {
+/// Looks at everything once the update has ended at this place and the repair is done. It panics if something is wrong.
+pub type Look<'a> = &'a dyn Fn(usize, &Stage, &Program);
+
+/// Carries out one command, such as `["at", "7", "off"]`, and says each line as soon as it is known. After every end
+/// comes `look`, before the line for that place.
+pub fn answer(words: &[&str], look: Look<'_>, say: &mut dyn FnMut(String)) -> Result<(), Usage> {
     let (command, pause) = parse(words)?;
     match command {
         Command::Places => {
@@ -73,12 +77,12 @@ pub fn answer(words: &[&str], say: &mut dyn FnMut(String)) -> Result<(), Usage> 
                 say(json!([number, when, what]).to_string());
             }
         }
-        Command::At(place) => say(end_at(place, pause)
+        Command::At(place) => say(end_at(place, pause, look)
             .map_or(Value::Null, End::story)
             .to_string()),
         Command::From { first, step } => {
             let mut next = Some(first);
-            while let Some(end) = next.and_then(|place| end_at(place, pause)) {
+            while let Some(end) = next.and_then(|place| end_at(place, pause, look)) {
                 say(end.short().to_string());
                 next = end.place.checked_add(step);
             }
@@ -221,7 +225,7 @@ impl End {
 }
 
 /// `None`: the update has no such place.
-fn end_at(place: usize, pause: Pause) -> Option<End> {
+fn end_at(place: usize, pause: Pause, look: Look<'_>) -> Option<End> {
     let stage = Arc::new(Stage::new(&SCHOOL));
     let watcher = Arc::new(Watcher {
         stage: stage.clone(),
@@ -239,7 +243,7 @@ fn end_at(place: usize, pause: Pause) -> Option<End> {
     assert_eq!(run(program.updates.recover()), Ok(()));
     program.goes_on();
     let after = found(&stage);
-    check(&stage, &program);
+    look(place, &stage, &program);
     assert_eq!(stage.live.faults.left(), 0, "a save that nobody tried");
 
     let saves = watcher.saves.lock().unwrap();

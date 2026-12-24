@@ -35,6 +35,19 @@ function said(...words) {
   return run.stdout.trim().split("\n").map((line) => JSON.parse(line));
 }
 
+/** The same program with a check that fails at one place: its bytes, that place, and what the check says. */
+function failing() {
+  const cargo = ["build", "--release", "--locked", "-p", "yours-updates", "--example", "end-it-failing", "--target", "wasm32-wasip1"];
+  const build = spawnSync("cargo", cargo, { cwd: here("../.."), encoding: "utf8" });
+  assert.equal(build.status, 0, build.stderr);
+  const file = join(process.env.CARGO_TARGET_DIR ?? here("../../target"), "wasm32-wasip1/release/examples/end-it-failing.wasm");
+  const run = spawnSync("node", [here("../end-it/run.js"), file, "from", "1", "1"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  assert.notEqual(run.status, 0, "nothing was planted");
+  const why = "this check was planted to fail";
+  assert.ok(run.stderr.includes(why), run.stderr);
+  return { body: readFileSync(file), place: run.stdout.trim().split("\n").length + 1, why };
+}
+
 /** The headers of one address: rules in their order, `! Name` takes away, twice the same name is joined. */
 function headersOf(path, rules) {
   const headers = {};
@@ -71,7 +84,7 @@ async function serve() {
 }
 
 /** The page, ready. `wrong` gets everything that a browser complains about, and every address outside of ours. */
-async function open(browser, url, { size = [1280, 800], colorScheme = "light", before = () => {}, state = "ready" } = {}) {
+async function open(browser, url, { size = [1280, 800], colorScheme = "light", before = () => {}, states = ["ready"] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, colorScheme });
   const tab = await context.newPage();
   tab.setDefaultTimeout(30_000);
@@ -81,7 +94,7 @@ async function open(browser, url, { size = [1280, 800], colorScheme = "light", b
   tab.on("request", (request) => !request.url().startsWith(url) && !/^(blob:|data:)/.test(request.url()) && !request.url().endsWith("/favicon.ico") && wrong.push(request.url()));
   await before(tab);
   await tab.goto(url);
-  await tab.locator(`main[data-engine="${state}"]`).waitFor();
+  await tab.locator(states.map((state) => `main[data-engine="${state}"]`).join()).waitFor();
   const strip = tab.locator("[data-strip]");
   return {
     context, tab, wrong, strip,
@@ -102,6 +115,50 @@ const LETTERS = { none: "n", old: "o", new: "w" };
 /** The bars as they have to be after every place, from what the program says. */
 const barsOf = (ends) => ends.map(([, how, , lost]) => (lost ? "x" : LETTERS[how])).join("");
 const sum = (ends, at) => ends.reduce((all, end) => all + end[at], 0);
+const numbers = (text) => (text.replaceAll(",", "").match(/\d+/g) ?? []).map(Number);
+
+/** Goes to a place with the keyboard. */
+async function goTo(page, place) {
+  await page.strip.focus();
+  await page.tab.keyboard.press("Home");
+  for (let at = 1; at + 25 <= place; at += 25) await page.tab.keyboard.press("PageDown");
+  while ((await page.now()) < place) await page.tab.keyboard.press("ArrowRight");
+  return page.ended(place);
+}
+
+/** The words of a single end have to be what the program says about it, and never nicer. */
+async function tellsTheTruth(page, story) {
+  const about = `place ${story.place}`;
+  const part = async (name) => (await page.result.locator(`[data-part="${name}"]`).innerText()).replaceAll(",", "");
+  const count = (text, one) => Number(text.match(new RegExp(`(\\d+) ${one}s?\\b`))?.[1] ?? NaN);
+  const releases = (text) => [...new Set([...text.matchAll(/release (\d)/g)].map((found) => `release-${found[1]}`))];
+  const [sentence, died, repair, after] = [await part("sentence"), await part("died"), await part("repair"), await part("after")];
+  const { saves } = story, lost = saves.lost.length;
+
+  assert.equal(await page.result.getAttribute("data-how"), lost ? "lost" : story.how, about);
+  const words = { none: /no update had begun/i, old: /went back/i, new: /went on/i };
+  if (!lost) assert.match(sentence, words[story.how], about);
+  for (const [how, others] of Object.entries(words)) if (how !== story.how) assert.doesNotMatch(sentence, others, about);
+  assert.ok(numbers(sentence.replace(/^.*?:/, "")).includes(lost || saves.answered), `${about}: ${sentence}`);
+  assert.equal(count(after, "save"), saves.answered, `${about}: ${after}`);
+  assert.equal(Number(after.match(/(\d+) lost\b/)?.[1] ?? 0), lost, `${about}: ${after}`);
+  assert.equal(after.includes("every one is there"), !lost, `${about}: ${after}`);
+
+  assert.deepEqual(releases(died), [story.died.release], about);
+  for (const [text, found] of [[died, story.died], [after, story.after]]) {
+    assert.deepEqual(["app machine", "test world", "snapshot"].map((one) => count(text, one)), [found.machines, found.test_worlds, found.snapshots], `${about}: ${text}`);
+  }
+  for (const [person, version, release] of story.after.people) {
+    const line = await page.result.locator(`[data-part="after"] [data-person="${person}"]`).innerText();
+    assert.equal(line.includes("the normal app"), version === "main", `${about}: ${line}`);
+    assert.deepEqual(releases(line), [release], `${about}: ${line}`);
+  }
+
+  const did = (when, what) => story.repair.filter((one) => one[0] === when && one[1] === what).length;
+  assert.equal(repair.includes("Put the live database back"), did("after", "go_back") > 0, `${about}: ${repair}`);
+  assert.equal(Number(repair.match(/Made (\d+) test world/)?.[1] ?? 0), did("after", "copy_world"), `${about}: ${repair}`);
+  assert.equal(Number(repair.match(/(\d+) more place/)?.[1] ?? 0), story.repair.length, `${about}: ${repair}`);
+}
 const inView = ({ x, y, width, height }, [wide, high]) => x >= 0 && y >= 0 && x + width <= wide && y + height <= high;
 
 const TESTS = {
@@ -188,6 +245,45 @@ const TESTS = {
     await page.end();
   },
 
+  async "the words of one end are those of the program"({ browser, url, places, ends, endsOff }) {
+    const decides = places.findLast(([, when, what]) => when === "before" && what === "switch")[0];
+    const both = [["none", "old", "new"].map((how) => ends.find((end) => end[1] === how)[0]), [endsOff.find((end) => end[3])[0]]];
+    for (const [isOff, some] of both.entries()) {
+      const page = await open(browser, url);
+      if (isOff) await page.off.check();
+      for (const place of [...some, decides, decides + 1, places.length]) {
+        await goTo(page, place);
+        await tellsTheTruth(page, said("at", String(place), ...(isOff ? ["off"] : []))[0]);
+      }
+      assert.deepEqual(page.wrong, []);
+      await page.end();
+    }
+  },
+
+  async "a check that fails is never a good end"({ browser, url, ends, endsOff }) {
+    const { body, place, why } = failing();
+    for (const [isOff, all] of [ends, endsOff].entries()) {
+      const page = await open(browser, url, { before: (tab) => tab.route("**/*.wasm", (route) => route.fulfill({ status: 200, contentType: "application/wasm", body })) });
+      if (isOff) await page.off.check();
+      await page.all.click();
+      await page.sweep.waitFor();
+      const [others, bars] = [all.filter((end) => end[0] !== place), barsOf(all)];
+      assert.equal(await page.bars(), `${bars.slice(0, place - 1)}x${bars.slice(place)}`);
+      assert.equal(await page.sweep.getAttribute("data-answered"), String(sum(others, 2)));
+      assert.equal(await page.sweep.getAttribute("data-lost"), String(sum(others, 3)));
+      const text = await page.sweep.innerText();
+      assert.ok(text.includes(why) && numbers(text).includes(place), text);
+      if (isOff) assert.ok(numbers(text).includes(sum(others, 3)), `it doesn't say what is lost: ${text}`);
+
+      assert.equal(await goTo(page, place), "lost");
+      const one = await page.result.locator('[data-part="sentence"]').innerText();
+      assert.ok(one.includes(why), one);
+      assert.doesNotMatch(await page.result.innerText(), /every one is there|went back|went on|no update had begun/i);
+      assert.deepEqual(page.wrong, []);
+      await page.end();
+    }
+  },
+
   async "every place, with the rule and without it, says what the program says"({ browser, url, places, ends, endsOff }) {
     const page = await open(browser, url);
     await page.strip.focus();
@@ -206,7 +302,7 @@ const TESTS = {
       return page.sweep.innerText();
     };
     const good = await check(ends);
-    const numbers = (text) => (text.replaceAll(",", "").match(/\d+/g) ?? []).map(Number);
+    const picture = await page.strip.screenshot();
     for (const number of [places.length, sum(ends, 2)]) assert.ok(numbers(good).includes(number), `${number} is not in: ${good}`);
 
     await page.off.check();
@@ -214,14 +310,12 @@ const TESTS = {
     assert.equal(await page.sweep.count() + await page.result.count(), 0, "something of the other rule is still there");
     await page.all.click();
     const bad = await check(endsOff);
+    // Only the lost places end in another way without the rule, so only they can make another picture.
+    assert.deepEqual(ends.map((end) => end[1]), endsOff.map((end) => end[1]));
+    assert.ok(!picture.equals(await page.strip.screenshot()), "a lost place is drawn like a good one");
     assert.ok(numbers(bad).includes(sum(endsOff, 3)), bad);
     const lost = endsOff.find((end) => end[3])[0];
-    await page.strip.focus();
-    await page.tab.keyboard.press("Home");
-    await page.ended(1);
-    for (let place = 1; place + 25 <= lost; place += 25) await page.tab.keyboard.press("PageDown");
-    while ((await page.now()) < lost) await page.tab.keyboard.press("ArrowRight");
-    assert.equal(await page.ended(lost), "lost");
+    assert.equal(await goTo(page, lost), "lost");
     assert.match(await page.result.innerText(), new RegExp(`\\b${endsOff[lost - 1][3]}\\b`));
 
     await page.off.uncheck();
@@ -234,14 +328,22 @@ const TESTS = {
 
   async "the page can be used while it tries every place"({ browser, url, places, ends }) {
     const page = await open(browser, url);
-    await page.all.click();
-    // The rule changes in the middle: nothing of the first round may come through.
     await page.off.check();
+    await page.all.click();
+    // The rule changes in the middle: nothing of the first round may come through, not even for a moment.
     await page.off.uncheck();
     await page.tab.locator(`[data-strip][data-bars="${".".repeat(places.length)}"]`).waitFor();
+    await page.strip.evaluate((strip) => {
+      window.lostBars = 0;
+      const look = () => { window.lostBars += strip.dataset.bars.includes("x") ? 1 : 0; };
+      new MutationObserver(look).observe(strip, { attributes: true, attributeFilter: ["data-bars"] });
+    });
     await page.all.click();
     await page.sweep.waitFor();
+    assert.equal(await page.tab.evaluate(() => window.lostBars), 0, "a lost save of the first round was shown");
     assert.equal(await page.bars(), barsOf(ends));
+    assert.equal(await page.sweep.getAttribute("data-answered"), String(sum(ends, 2)));
+    assert.equal(await page.sweep.getAttribute("data-lost"), "0");
     assert.deepEqual(page.wrong, []);
     await page.end();
   },
@@ -265,12 +367,41 @@ const TESTS = {
     };
     assert.ok(WebAssembly.validate(FAILS));
     for (const [name, answer] of Object.entries(ways)) {
-      const page = await open(browser, url, { state: "failed", before: (tab) => tab.route("**/*.wasm", answer) });
+      const page = await open(browser, url, { states: ["failed"], before: (tab) => tab.route("**/*.wasm", answer) });
       const text = await page.tab.locator("main").innerText();
       assert.match(text, /could not be started|can't be started|did not start/i, name);
       assert.equal(await page.mark.filter({ visible: true }).count(), 0, "a mark that does nothing");
       assert.ok(await page.all.isDisabled());
       await page.end();
+    }
+  },
+
+  async "one worker that can't load is not kept quiet"({ browser, url, ends }) {
+    // The first worker is broken, then the second, and so on, until the page has no more of them.
+    for (let which = 0; ; which += 1) {
+      const before = (tab) => tab.addInitScript((which) => {
+        let made = 0;
+        window.Worker = class extends Worker {
+          constructor(address, options) {
+            super(made === which ? "not-there.js" : address, options);
+            made += 1;
+            window.isBroken = made > which;
+          }
+        };
+      }, which);
+      const page = await open(browser, url, { states: ["ready", "failed"], before });
+      const [isBroken, state] = await page.tab.evaluate(() => [window.isBroken, document.querySelector("main").dataset.engine]);
+      if (state === "ready") {
+        await page.all.click();
+        await page.sweep.waitFor();
+        assert.equal(await page.bars(), barsOf(ends), `worker ${which}`);
+      }
+      await page.end();
+      if (!isBroken) {
+        assert.ok(which > 0, "the page has no worker");
+        assert.equal(state, "ready");
+        return;
+      }
     }
   },
 

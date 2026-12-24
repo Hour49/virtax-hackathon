@@ -33,6 +33,11 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 name = "end-it"
 path = "tests/end_it/show/main.rs"
 
+# The same with a check that fails, for the test of that page.
+[[example]]
+name = "end-it-failing"
+path = "tests/end_it/failing/main.rs"
+
 [[test]]
 name = "compare"
 path = "tests/compare/main.rs"

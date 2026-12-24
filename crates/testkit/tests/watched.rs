@@ -4,6 +4,7 @@
 
 use std::future::Future;
 use std::pin::pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::operation::{Go, Hook, Moment, When};
@@ -63,16 +64,19 @@ fn a_watch_hears_the_name_of_every_place_in_order() {
 /// It hears of the end while the world is as the program leaves it: what comes after the place did not happen.
 #[test]
 fn it_hears_of_the_place_of_the_end_and_of_none_after_it() {
-    for (end, is_done) in [(1, false), (2, true)] {
-        let (places, heard) = watched(Places::ending_at(end));
-        let done = Mutex::new(false);
-        let call = async { *done.lock().unwrap() = true };
+    for (end, expected) in [(1, vec![(1, false)]), (2, vec![(1, false), (2, true)])] {
+        let done = Arc::new(AtomicBool::new(false));
+        let heard = Arc::new(Mutex::new(vec![]));
+        let (is_done, hears) = (done.clone(), heard.clone());
+        let places = Places::ending_at(end).watched(Box::new(move |place| {
+            let one = (place.number, is_done.load(Ordering::Relaxed));
+            hears.lock().unwrap().push(one);
+        }));
+        let call = async { done.store(true, Ordering::Relaxed) };
         assert_eq!(poll(places.around("capture", call)), None);
-        assert_eq!(*done.lock().unwrap(), is_done);
         assert_eq!(moment(&places, "switch", When::Before), Go::Stop);
         assert_eq!(poll(places.around("remove", async {})), None);
-        let numbers: Vec<_> = heard.lock().unwrap().iter().map(|one| one.0).collect();
-        assert_eq!(numbers, (1..=end).collect::<Vec<_>>());
+        assert_eq!(*heard.lock().unwrap(), expected);
     }
 }
 

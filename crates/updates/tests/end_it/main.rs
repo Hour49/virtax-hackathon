@@ -16,7 +16,7 @@ mod stage;
 
 use ends::{Usage, answer};
 use serde_json::{Value, json};
-use stage::{GOOD, Stage, a_wish};
+use stage::{GOOD, Program, Stage, a_wish};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -39,9 +39,13 @@ const WHENS: [&str; 9] = [
     "undo-recorded",
 ];
 
+fn looks(_: usize, stage: &Stage, program: &Program) {
+    ends::check(stage, program);
+}
+
 fn says(words: &[&str]) -> Result<Vec<Value>, Usage> {
     let mut lines = vec![];
-    answer(words, &mut |line| {
+    answer(words, &looks, &mut |line| {
         assert!(!line.contains('\n'), "one line at a time: {line}");
         lines.push(serde_json::from_str(&line).unwrap());
     })?;
@@ -257,23 +261,22 @@ fn a_lost_save_has_its_place_and_its_person() {
     let story = at(place, &["off"]);
     let lost = story["saves"]["lost"].as_array().unwrap();
     assert_eq!(lost.len(), WITHOUT_IT[place - 1].lost);
-    // From the snapshot until the repair has put it back. The places after the restart count on.
-    let snapshot = last("before", "capture");
+    // Without the rule every save gets an answer. A save still gets into the snapshot until that is ready. So all of them
+    // are lost from then on until the repair has put it back, and no other. The places after the restart count on.
+    assert_eq!(story["saves"]["answered"], story["saves"]["tried"]);
+    let snapshot = last("before", "ready");
     let repair = story["repair"].as_array().unwrap();
     let back = repair
         .iter()
         .position(|one| *one == json!(["after", "go_back"]));
-    let back = place + back.unwrap() + 1;
     let mut places = vec![];
     for one in lost {
-        let at = usize::try_from(one[0].as_u64().unwrap()).unwrap();
-        assert!(at >= snapshot && at <= back, "{one}");
+        places.push(usize::try_from(one[0].as_u64().unwrap()).unwrap());
         assert!(["pupil-1", "pupil-2", "pupil-3"].contains(&one[1].as_str().unwrap()));
-        places.push(at);
     }
-    assert!(places.is_sorted_by(|one, next| one < next), "{places:?}");
-    assert!(places.iter().any(|at| *at <= place), "{places:?}");
-    assert!(places.iter().any(|at| *at > place), "{places:?}");
+    let expected: Vec<_> = (snapshot + 1..=place + back.unwrap()).collect();
+    assert_eq!(places, expected);
+    assert!(snapshot < place, "nothing is lost before the end");
 }
 
 #[test]
@@ -350,7 +353,8 @@ fn other_words_are_no_command() {
     ];
     for words in wrong {
         let mut lines = 0;
-        assert_eq!(answer(words, &mut |_| lines += 1), Err(Usage), "{words:?}");
+        let said = answer(words, &looks, &mut |_| lines += 1);
+        assert_eq!(said, Err(Usage), "{words:?}");
         assert_eq!(lines, 0, "{words:?}");
     }
 }
@@ -368,6 +372,29 @@ fn the_checks_of_the_crash_tests_look_too() {
     run(Networks::create(&*stage.platform, &tag)).unwrap();
     let looks = catch_unwind(AssertUnwindSafe(|| ends::check(&stage, &program)));
     assert!(looks.is_err(), "nobody noticed the network that was left");
+}
+
+/// A check that fails ends the program before it says anything about that place.
+#[test]
+fn a_place_whose_check_fails_has_no_line() {
+    let said = |words: &[&str], bad: usize| {
+        let look = |place, _: &Stage, _: &Program| assert!(place != bad, "planted");
+        let mut lines = vec![];
+        let ended = catch_unwind(AssertUnwindSafe(|| {
+            answer(words, &look, &mut |line| {
+                lines.push(serde_json::from_str::<Value>(&line).unwrap()[0].clone());
+            })
+        }));
+        assert!(ended.is_err(), "nobody looked: {words:?}");
+        lines
+    };
+    for rule in [&[][..], &["off"][..]] {
+        assert_eq!(said(&[&["at", "5"], rule].concat(), 5), [json!(null); 0]);
+        assert_eq!(said(&[&["from", "1", "2"], rule].concat(), 7), [1, 3, 5]);
+    }
+    // The program behind the page looks with the checks of the crash tests.
+    let program = include_str!("show/main.rs");
+    assert!(program.contains("|_, stage, program| ends::check(stage, program)"));
 }
 
 fn rust_files(folder: &Path, found: &mut Vec<PathBuf>) {

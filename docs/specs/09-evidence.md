@@ -209,7 +209,8 @@ outside, or at a moment of a step. Then it starts again, repairs, and goes on un
   `saves` is `{"tried", "answered", "lost"}`, where `lost` is a list of `[place, person]`. After the restart the places count on: the first one
   after an end at place N is N + 1. A save can be lost there too, until the repair has put the old state back.
 - **The checks are those of the crash tests** (`Stage::check`, `Stage::nothing_is_left`), after every end. One that fails ends the program with an
-  error, and no line stands there for that place.
+  error, and no line stands there for that place. The check is handed to the program (`Look`), so a test can plant one that fails: the example
+  `end-it-failing` does that at one place. Only the browser test builds it, and it is not in the folder of the page.
 - **The rule is switched off by a fault of the fake:** `LiveFault::ThroughThePause` lets one save through although saves are paused. It is planned for
   each save, like every other fault. So it belongs to one fake database and to no other, and nothing in `src/` of a crate that we ship names it.
 - Another command, a number that is none, or 0 says how to use it and ends with code 2. Nothing is on its standard output then.
@@ -250,12 +251,17 @@ part has to come after the rule for `/*`. **After publishing,** `curl -sI` on th
 3. **One bar is marked when the page opens,** with a button that says what to press. It is the last place before the call `switch`. After that end the mark goes to the next bar,
    the first place after that call: one bar further, and everybody is on the new release. After that it goes away. Any other end leaves the mark where it is.
 4. An end shows three things: what lay around when it died, what it did after its restart, and what each person has now. The sentence above them says how it ended, and how many
-   answered saves are there.
+   answered saves are there. **All of it is what `at N` says, and never nicer.** So these words are fixed, and the tests compare them:
+   - In the sentence: `went back`, `went on` or `no update had begun`, and the number of answered saves, or of lost ones if there are any.
+   - When it died, and what is left: `release 1` or `release 2` (when it died), `N app machines`, `N test worlds`, `N snapshots`, also with 0.
+   - What it did: `Put the live database back` and `Made N test worlds` only if it did, and `N more places` where it could have died.
+   - What each person has: `the normal app` or not, and the release, such as `release 1`. Then `N saves answered`, and `N lost` or `every one is there`.
 5. **"Try every place"** does all of them and says how many ended how, and how many answered saves are there. While it runs, the page can be used and no old result is shown.
 6. **One switch** takes the rule away. That clears everything that was shown. The bars of the places where a save is lost are then `lost`.
 7. "What is real here" and what is not: the engine is ours, virtax, the database and the AI are the fakes of our tests, and the page shows nothing about virtax,
    speed or memory. It also says at which places somebody saves.
-8. If the engine can't start, the page says so. If a check of the crash tests fails at a place, that bar is `lost`, and the sentence says that a check failed and which.
+8. If the engine can't start, the page says so. If only a part of it can't, it says so too, or it does every place without that part. If a check of the crash tests fails at a place, that bar is `lost`, and the sentence says that a check failed and which,
+   both for a single end and for "Try every place". If saves are lost too, it says both.
 9. Under the text stands the commit it was made from, and "with changes that are not committed" if that is so.
 
 Everything can be done with the keyboard: on the strip, the arrows go one place, Page Up and Page Down 25, Home and End to the first and last place.
@@ -269,6 +275,8 @@ Everything can be done with the keyboard: on the strip, the arrows go one place,
 | `data-bars` | the strip | one letter for each place: `.` not tried, `n` none, `o` old, `w` new, `x` lost |
 | `data-mark` | the button at the marked bar | the number of its place |
 | `data-result` | the result of one end. Hidden if there is none | the number of its place, and `data-how` with `none`, `old`, `new` or `lost` |
+| `data-part` | the three things of an end, and the sentence above them | `died`, `repair`, `after` or `sentence` |
+| `data-person` | the line of a person in `after` | the person, such as `pupil-1` |
 | `data-all`, `data-off` | the button and the checkbox | nothing |
 | `data-sweep` | the sentence after "Try every place", there only when it is done | the number of places, and `data-answered` and `data-lost` |
 | `data-real`, `data-virtax`, `data-commit` | the texts of 7, of the run on virtax, and of 9 | nothing |
