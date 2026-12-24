@@ -25,6 +25,7 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | It is not on the public listener, and has no pages | `serve::pages_and_data_have_their_own_listeners` | shell |
 | **Contract:** every operation and its status | `data::every_read_gives_what_the_store_says`, `every_create_answers_201_and_a_repeat_gets_the_same_answer`, `small_records_are_put_and_deleted`, `two_steps_are_two_saves` | rule |
 | Strict headers, bodies, addresses and methods | `data::the_headers_of_a_save_are_strict`, `the_body_of_a_save_is_strict`, `addresses_and_methods_that_the_contract_does_not_have_are_refused`, `a_read_has_no_body_and_no_save_headers_and_a_delete_no_body` | rule |
+| **Contract 2:** its operations, statuses and fields, and none of the other contract's | `contracts::*` | rule |
 | One refusal for everything | `data::what_access_or_the_store_refuses_is_the_same_refusal`, and every refused case above | rule |
 | Also for a body that is too large, broken or never whole, and for a panic | `refusals::a_body_that_does_not_come_whole_gets_the_same_refusal`, `a_data_request_that_panics_gets_the_same_refusal` | shell |
 | The key comes before the body | `refusals::without_the_key_the_body_is_not_read` | shell |

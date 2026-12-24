@@ -7,6 +7,7 @@
 pub mod change;
 pub mod check;
 pub mod class_app_v1;
+pub mod class_app_v2;
 pub mod journey;
 pub mod pass;
 pub mod record;
