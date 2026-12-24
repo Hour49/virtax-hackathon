@@ -5,6 +5,7 @@ mod code;
 mod first_page;
 mod look;
 mod more_take;
+mod on_a_wish;
 mod rebuild;
 mod runs;
 mod support;

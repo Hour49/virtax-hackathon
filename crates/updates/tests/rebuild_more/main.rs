@@ -157,16 +157,17 @@ fn a_machine_that_ends_itself_holds_up_nobody() {
             let answer = answers(story, 1, start(app, error.clone()));
             assert_eq!(answer, Ok(How::CarriedOver), "{app:?}: {error:?}");
         }
-        // When the new version is published from it, and at the look of `Rebuild`.
-        let looks = [
-            start(App::NewParent, error.clone()),
-            Broken {
-                answer: Some(error.into()),
-                ..Broken::default()
-            },
-        ];
-        for broken in looks {
-            only_a_wish_as_parent_costs_a_try(2, &broken);
+        // When the new version is published from it.
+        let broken = start(App::NewParent, error.clone());
+        only_a_wish_as_parent_costs_a_try(2, &broken);
+        // `Rebuild` starts only main apps, so this is never about the parent.
+        let broken = Broken {
+            answer: Some(error.into()),
+            ..Broken::default()
+        };
+        for story in [&on_a_wish, &on_the_main_app] {
+            let answer = answers(story, 2, broken.clone());
+            assert!(!costs_a_try(&answer), "{broken:?}: {answer:?}");
         }
     }
     // While the fork for the new version starts, with and without a question before it.
