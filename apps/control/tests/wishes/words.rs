@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 57] = [
+const PAGES: [(&str, Says, &str); 58] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -304,14 +304,19 @@ Your own app is kept.
 {another}"),
     ("the normal app, theirs is left behind", Says::Fine, "
 # You use the normal app
-Your own app is kept.
 ## Which app do you use?
 - The normal app | You use this
 - \"Tick off steps.\" | It doesn't work with the last update of the app. | [Ask again](/?again=steps)
 {another}"),
+    ("the normal app, one of theirs is left behind", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
+- \"Show a clock.\" | It doesn't work with the last update of the app. | [Ask again](/?again=clock)
+{another}"),
     ("the normal app, during an update", Says::Fine, "
 # You use the normal app
-Your own app is kept.
 ## Which app do you use?
 - The normal app | You use this
 - \"Tick off steps.\" | One moment, we are updating.
@@ -335,14 +340,14 @@ Your own app is kept.
 
     ("the trial is over", Says::Fine, "
 # This trial is over
-Your app is as it was before.
+The trial changed nothing in your own app.
 Say it another way
 [Tick off steps.]
 {send}"),
     ("the trial is over, no AI", Says::Fine, "
 # This trial is over
 > Tick off steps.
-Your app is as it was before.
+The trial changed nothing in your own app.
 {no AI}"),
     ("not built", Says::Fine, "
 # We didn't build this wish
@@ -700,6 +705,15 @@ pub fn shown(name: &str) -> ManagePage<'static> {
         "the normal app" => made(&first(&page(Now::Normal, apps(InUse, Possible), vec![]))),
         "the normal app, theirs is left behind" => {
             made(&first(&page(Now::Normal, apps(InUse, LeftBehind), vec![])))
+        }
+        "the normal app, one of theirs is left behind" => {
+            let clock = App {
+                version: wish("clock"),
+                words: Some(text("Show a clock.")),
+                is: LeftBehind,
+            };
+            let apps = [apps(InUse, Possible), vec![clock]].concat();
+            made(&first(&page(Now::Normal, apps, vec![])))
         }
         "the normal app, during an update" => {
             made(&first(&page(Now::Normal, apps(InUse, Updating), vec![])))

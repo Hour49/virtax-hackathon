@@ -47,7 +47,7 @@ pub enum Stands {
     Trying(Box<Trying>),
     /// "This is your app now. You can go back at any time."
     Accepted,
-    /// "This trial is over. Your app is as it was before."
+    /// "This trial is over. The trial changed nothing in your own app."
     Ended,
 }
 

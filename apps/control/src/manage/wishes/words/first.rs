@@ -26,7 +26,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     // "Ask again" opens the form, so it is only there if a wish would be taken.
     let can_ask = around.has_ai && !page.now.is_open();
 
-    let mut below = went_wrong(problem) + &about(&page.now, around);
+    let mut below = went_wrong(problem) + &about(page, around);
     if waits {
         below += &waiting(changes);
     }
@@ -61,8 +61,8 @@ fn heading(now: &Now, has_ai: bool) -> &'static str {
 }
 
 /// What has become of the wish, or which app they use now.
-fn about(now: &Now, around: &Around<'_>) -> String {
-    match now {
+fn about(page: &Page, around: &Around<'_>) -> String {
+    match &page.now {
         Now::NoWish | Now::Again { .. } if !around.has_ai => {
             NEEDS_AI.to_owned() + &act(&[open_my_app(around)])
         }
@@ -98,11 +98,8 @@ fn about(now: &Now, around: &Around<'_>) -> String {
             let open = act(&[open_my_app(around)]);
             format!("{words}<p>You can go back at any time.</p>{open}")
         }
-        Now::Normal => "<p>Your own app is kept.</p>".to_owned(),
-        Now::Over { words } => {
-            let told = "<p>Your app is as it was before.</p>";
-            say_again(told, "Say it another way", words, around)
-        }
+        Now::Normal => kept(&page.apps).to_owned(),
+        Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words, around),
         Now::NotBuilt { words, no } => not_built(words, no, around),
         Now::OutOfDate { words } => {
             say_again(&sentence(&Problem::Changed), "Your wish", words, around)
@@ -110,10 +107,22 @@ fn about(now: &Now, around: &Around<'_>) -> String {
     }
 }
 
+/// Also if an update ended the trial, or they went to another app: then their app is not "as it was before".
+const NOT_CHANGED: &str = "<p>The trial changed nothing in your own app.</p>";
 const SAFE: &str =
     "<p>Only your own app changes. You try it first, and you can always go back.</p>";
 const WAITS: &str =
     "<p>We can't go on with your wish right now. It is kept. We try again by ourselves.</p>";
+
+/// Only if they can go back to every app of theirs. Otherwise its line below says what became of it.
+fn kept(apps: &[App]) -> &'static str {
+    let mut own = apps.iter().filter(|app| app.version != AppVersion::Main);
+    if own.all(|app| app.is == Choice::Possible) {
+        "<p>Your own app is kept.</p>"
+    } else {
+        ""
+    }
+}
 
 /// For the first wish.
 fn example(role: Role) -> &'static str {
