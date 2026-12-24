@@ -24,7 +24,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
-use yours_testkit::live::FakeLive;
+use yours_testkit::live::{DatabasePoint, FakeLive};
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
@@ -361,10 +361,15 @@ impl Fleet for Seam<OddFleet> {
     }
 }
 
-pub struct FakeSchools(pub Arc<FakePlatform>);
+/// The machines, and the database that has to know what is in them.
+pub struct FakeSchools(pub Arc<FakePlatform>, pub Arc<FakeDatabase>);
 
 impl SchoolMaker for Seam<FakeSchools> {
-    fn make<'a>(&'a self, _: &'a ReleaseId, tag: &'a Tag) -> Answer<'a, MachineId, StepError> {
+    fn make<'a>(
+        &'a self,
+        release: &'a ReleaseId,
+        tag: &'a Tag,
+    ) -> Answer<'a, MachineId, StepError> {
         through!(self, "make a school", async {
             let platform = &*self.inner.0;
             let image = ImageRef::new(format!("school@sha256:{}", "f".repeat(64))).unwrap();
@@ -372,6 +377,8 @@ impl SchoolMaker for Seam<FakeSchools> {
             let network = Networks::create(platform, tag).await?;
             let machine = Machines::create(platform, &image, SIZE, &network, tag).await?;
             platform.arrived(&machine).await?;
+            let rows = DatabasePoint::of_the_school(release).unwrap();
+            self.inner.1.add_school(machine.clone(), rows);
             Ok(machine)
         })
     }

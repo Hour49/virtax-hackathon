@@ -180,9 +180,19 @@ impl Points for FakeDatabase {
         tag: &'a Tag,
     ) -> Answer<'a, PointId, PlatformError> {
         Box::pin(async move {
+            let is_school = {
+                let state = lock(&self.state);
+                let is_school = state.schools.contains_key(machine);
+                if !is_school && *machine != state.machine {
+                    // Its point would have the rows of the live database, and nobody would notice.
+                    let why = format!("nobody said what is in the database {machine}");
+                    return Err(PlatformError::Refused { why });
+                }
+                is_school
+            };
             let point = self.platform.capture(machine, tag).await?;
-            let mut state = lock(&self.state);
-            if state.schools.contains_key(machine) {
+            if is_school {
+                let mut state = lock(&self.state);
                 state.of_schools.insert(point.clone(), machine.clone());
             }
             Ok(point)

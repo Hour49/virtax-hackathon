@@ -31,7 +31,7 @@ use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which}
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
-    RecordsOfPeople, TryOrder, Twice, Worlds,
+    RecordsOfPeople, Releases, TryOrder, Twice, Worlds,
 };
 use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, LastFailure, Observation, StepRun, VisitError,
@@ -93,6 +93,9 @@ pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 /// Another build: the same page twice would be the same build.
 pub const LOOKS_NEW_TOO: &str = "looks different in another way";
+/// The live school does not have what its check needs, so the comparison is the same everywhere and has not seen the
+/// wish.
+pub const NOT_REACHED: &str = "is behind a task that only the invented school has";
 pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
@@ -130,6 +133,11 @@ pub const fn a_wish(
         old,
     }
 }
+
+/// The check of the owner that types something. Every release here has it.
+pub const TYPES: &str = "the owner's check";
+/// The one that only reads, after `Stage::owner_also_reads`.
+pub const READS: &str = "the owner's reading check";
 
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
@@ -193,6 +201,8 @@ pub struct Stage {
     pub asked_on: Arc<Mutex<Vec<(String, Data)>>>,
     /// The checks of these wishes count the tasks of the school, and were frozen on the invented one.
     pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
+    /// This check of the owner, `TYPES` or `READS`, fails on this data in the plain new app, or in a version.
+    pub owner_fails: Arc<Mutex<Option<(&'static str, Data, &'static str)>>>,
     /// This check of the version `steps` opens so many pages, each of them slowly. `None`: the owner's.
     pub slow: Arc<Mutex<Option<(Option<FamilyId>, u64)>>>,
     pub opened: Arc<Mutex<Vec<u64>>>,
@@ -245,7 +255,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             previous: (id == NEW).then(|| release(OLD)),
             app,
             migrations: migrations(),
-            owner_checks: vec![check_of(TEACHER)],
+            owner_checks: vec![check_that_types(TEACHER)],
             contract: 1.try_into().unwrap(),
             keeps: vec![],
             renames: vec![],
@@ -254,13 +264,27 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
     releases
 }
 
-fn check_of(who: &str) -> Check {
+fn check_with(who: &str, first: serde_json::Value) -> Check {
     let check = serde_json::json!({
         "version": 1,
         "names": { "links": [], "headings": [], "labels": [], "records": [] },
-        "scenes": [{ "as": who, "steps": [{ "open": "/" }, { "expect_status": 200 }] }],
+        "scenes": [{ "as": who, "steps": [first, { "expect_status": 200 }] }],
     });
     serde_json::from_value(check).unwrap()
+}
+
+/// It only reads.
+fn check_of(who: &str) -> Check {
+    check_with(who, serde_json::json!({ "open": "/" }))
+}
+
+fn check_that_types(who: &str) -> Check {
+    let form = serde_json::json!({ "form": { "label": "Send message" }, "fields": [] });
+    check_with(who, serde_json::json!({ "submit": form }))
+}
+
+fn only_reads(check: &Check) -> bool {
+    *check == check_of(check.scenes.as_slice()[0].person.as_str())
 }
 
 pub fn no_answer() -> CheckError {
@@ -324,6 +348,7 @@ struct Eyes {
     asked: Asked,
     asked_on: Arc<Mutex<Vec<(String, Data)>>>,
     counts: Arc<Mutex<BTreeSet<FamilyId>>>,
+    owner_fails: Arc<Mutex<Option<(&'static str, Data, &'static str)>>>,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
@@ -365,6 +390,7 @@ impl Eyes {
             asked: Asked::default(),
             asked_on: Arc::default(),
             counts: Arc::default(),
+            owner_fails: Arc::default(),
             joined_later: Arc::default(),
             trouble: Arc::default(),
             ran: Arc::default(),
@@ -481,9 +507,11 @@ impl Eyes {
             }
         }
         let (what, is_own) = match wish {
-            None => ("the owner's check".to_owned(), false),
+            None if only_reads(check) => (READS.to_owned(), false),
+            None => (TYPES.to_owned(), false),
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
         };
+        let owner_fails = *self.owner_fails.lock().unwrap() == Some((&*what, runs.data, own));
         self.note(format!("{what} on {own}"), runs.data);
         let mut ran = self.ran.lock().unwrap();
         let before = ran.iter().filter(|(id, _)| *id == world.id);
@@ -493,7 +521,7 @@ impl Eyes {
         ran.push((world.id.clone(), wish.cloned()));
         drop(ran);
         let counts = wish.is_some_and(|wish| self.counts.lock().unwrap().contains(wish));
-        let is_miscounted = counts && runs.data == Data::LiveCopy;
+        let is_miscounted = counts && runs.data == Data::LiveCopy || owner_fails;
         let fails = match runs.text.as_str() {
             // As the check runner says it.
             HANGS_UP if is_own || own == "main" => {
@@ -561,10 +589,13 @@ impl Eyes {
         let is_known = matches!(verdict, Verdict::Passed | Verdict::LooksDifferent);
         Compared {
             differs: (verdict == Verdict::LooksDifferent).then(two_pages),
-            not_seen: if is_known {
-                not_seen()
-            } else {
-                Default::default()
+            not_seen: NotSeen {
+                check_step: (new_wish.text == NOT_REACHED).then(first_step),
+                ..if is_known {
+                    not_seen()
+                } else {
+                    Default::default()
+                }
             },
             verdict,
             failure,
@@ -680,7 +711,13 @@ pub fn not_seen() -> NotSeen {
     NotSeen {
         pages: ["/messages".to_owned()].into(),
         journeys: [JourneyId::new("teacher").unwrap()].into(),
+        check_step: None,
     }
+}
+
+/// The first one that no world could do.
+pub fn first_step() -> String {
+    "journey check, step 2, on /assignments".to_owned()
 }
 
 pub fn another_page() -> LastFailure {
@@ -760,6 +797,7 @@ impl Stage {
             asked: eyes.asked,
             asked_on: eyes.asked_on,
             counts: eyes.counts,
+            owner_fails: eyes.owner_fails,
             slow: Arc::default(),
             opened: Arc::default(),
             joined_later: eyes.joined_later,
@@ -779,6 +817,13 @@ impl Stage {
         };
         stage.four_way.people.lock().unwrap().insert(person(PLAYER));
         stage
+    }
+
+    /// The new release gets a second check of the owner, which types nothing.
+    pub fn owner_also_reads(&self) {
+        let mut new = run(self.releases.release(&release(NEW))).unwrap();
+        new.owner_checks.push(check_of(TEACHER));
+        self.releases.add(new);
     }
 
     fn add(&self, wish: &Wish) {

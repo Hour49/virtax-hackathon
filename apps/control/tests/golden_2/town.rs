@@ -170,6 +170,9 @@ fn migrations() -> Vec<Migration> {
     vec![serde_json::from_value(change).unwrap()]
 }
 
+/// The first step that no world could do.
+pub const NOT_REACHED: &str = "journey check, step 2, on /assignments";
+
 /// Opens the first page and looks for this text.
 fn check_for(text: &str) -> Check {
     let check = json!({
@@ -498,6 +501,21 @@ impl Town {
             failure: None,
             differs: None,
             not_seen: NotSeen::default(),
+        });
+        Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
+    }
+
+    /// The checks of both wishes need a task that only the invented school has. So everything passes, and nobody has seen
+    /// the wishes with live data.
+    pub async fn where_the_live_school_lacks_a_task() -> Self {
+        let pages = FakeFourWay::new(|_| Compared {
+            verdict: Verdict::Passed,
+            failure: None,
+            differs: None,
+            not_seen: NotSeen {
+                check_step: Some(NOT_REACHED.to_owned()),
+                ..NotSeen::default()
+            },
         });
         Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
     }

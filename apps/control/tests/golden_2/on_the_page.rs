@@ -3,7 +3,7 @@
 //! `manage_updates/` and `manage_map/`.
 
 use crate::shell::status;
-use crate::town::{ANA, BEN, OWNER, Town, VISITOR, ZOE, between};
+use crate::town::{ANA, BEN, NOT_REACHED, OWNER, Town, VISITOR, ZOE, between};
 use std::collections::BTreeSet;
 use std::time::Duration;
 use tokio::time::sleep;
@@ -17,8 +17,11 @@ const FINE: &str = "/updates/fine";
 const NOT_FINE: &str = "/updates/not-fine";
 /// Only an update that waits for the owner has this button.
 const GO_ON: &str = "action=\"/updates/go-on\"";
+/// One button for all wishes that nobody has seen with live data.
+const HAVE_READ: &str = "/updates/have-read";
 /// The tree of the new release.
 const NEXT: &str = "data-map=\"next\"";
+const IS_LIVE: &str = "The new release is live";
 
 async fn page(town: &Town, path: &str) -> String {
     let page = town.manage(OWNER, path).await;
@@ -218,4 +221,44 @@ async fn while_a_wish_is_built_again_the_page_of_the_other_question_is_there() {
         sleep(Duration::from_millis(1)).await;
     }
     assert!(meanwhile > 0, "nobody looked while it was built");
+}
+
+/// Every test of these wishes has passed. The owner reads once, on the page of the update, which wishes nobody has seen
+/// with live data and where each of them ended. Before that, nobody gets them.
+#[tokio::test(start_paused = true)]
+async fn a_wish_that_nobody_saw_with_live_data_goes_live_only_after_the_owner_has_read_it() {
+    let town = Town::where_the_live_school_lacks_a_task().await;
+    let field = field_of(&page(&town, UPDATES).await, BEGIN);
+    let body = format!("_form_id={field}&release=release-2");
+    assert_eq!(status(&town.sends(OWNER, BEGIN, &body).await), "303");
+    let stops = |updates: &str| updates.contains(GO_ON) || updates.contains(IS_LIVE);
+    works_until(&town, stops).await;
+    let updates = page(&town, UPDATES).await;
+    assert!(!updates.contains(IS_LIVE), "nobody has read it: {updates}");
+
+    let button = format!("action=\"{HAVE_READ}\"");
+    assert_eq!(updates.matches(&button).count(), 1, "{updates}");
+    // Before the button, or somebody presses it without having seen the list.
+    let (list, _) = updates.split_once(&button).unwrap();
+    assert_eq!(list.matches(NOT_REACHED).count(), 2, "{list}");
+    // There are no two pages to compare, and no page looks different.
+    assert!(!updates.contains(&look("")), "{updates}");
+    assert!(!updates.contains("looks different"), "{updates}");
+    for name in [ANA, BEN] {
+        assert!(town.sees(name).await.contains("old app"), "{name}");
+    }
+
+    let body = format!("_form_id={}", field_of(&updates, HAVE_READ));
+    let mut said = Vec::new();
+    while said.last().is_none_or(|last| last != "303") {
+        let answer = town.sends(OWNER, HAVE_READ, &body).await;
+        said.push(status(&answer).to_owned());
+        assert!(["303", "409"].contains(&status(&answer)), "{answer}");
+        assert!(said.len() < 1_000, "it is put off for ever");
+        sleep(Duration::from_millis(1)).await;
+    }
+    works_until(&town, |updates| updates.contains(IS_LIVE)).await;
+    for name in [ANA, BEN] {
+        assert!(town.sees(name).await.contains("the wish"), "{name}");
+    }
 }

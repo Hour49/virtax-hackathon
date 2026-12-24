@@ -229,6 +229,7 @@ pub struct Tries {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[expect(clippy::large_enum_variant, reason = "an update has few of them")]
 pub enum Try {
     /// It has begun. After a crash it goes on with the same number.
     Running,
@@ -255,7 +256,7 @@ pub struct Candidate {
     pub not_seen: NotSeen,
 }
 
-/// What the journeys of a comparison did not reach. All of it is from the owner's own lists.
+/// What the journeys of a comparison did not reach. No text of a page or of a version is in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotSeen {
     /// The addresses of the pages that no journey opened in the tested version.
@@ -263,6 +264,14 @@ pub struct NotSeen {
     /// The journeys that were not played, because somebody in them neither made the wish nor is in its
     /// check, and so does not use the version.
     pub journeys: BTreeSet<JourneyId>,
+    /// The first step of the wish's own check that no world could do, such as "journey check, step 2, on /assignments".
+    /// The live school does not have what it needs, so nobody has seen with live data what comes after it. The version
+    /// goes live only after the owner has read this (spec 05, "Which data a test has"). Left out when there is none, as
+    /// `how` is in `Candidate`.
+    ///
+    /// Not built yet: nobody fills it in, and nobody reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_step: Option<String>,
 }
 
 /// How a version was built again for a new release.
