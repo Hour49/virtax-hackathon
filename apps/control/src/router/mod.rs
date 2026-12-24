@@ -1,14 +1,26 @@
 //! The router: sessions, random addresses, choice of version, the gate and headers (spec 03).
 //!
-//! It answers only on random addresses, `<label>.<host>`. The pages on `app`, `try` and `manage` are
-//! ours and live elsewhere. Only the signatures are here. `tests/router` says what they have to do.
+//! `transport` bounds HTTP input; `views` authenticates an address and its one-use entry code;
+//! `forms` validates saves; `gate` admits whole requests before `routing` reads current rights.
+//! `request` then leases a machine, opens a pass and calls the dialer. `headers` filters the whole
+//! answer before adding browser protection. Drop guards close passes, return leases and release
+//! admission on every exit, including cancellation. No state lock crosses an await.
+//!
+//! Only random addresses are served here. The outer frame and manage pages live elsewhere.
 
-use http::{Request, Response};
+mod forms;
+mod gate;
+mod headers;
+mod request;
+mod routing;
+mod transport;
+mod views;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
 use yours_core::ids::{FormId, RequestId};
@@ -210,50 +222,42 @@ impl Settings {
 pub struct Router {
     outside: Outside,
     settings: Settings,
+    views: std::sync::Mutex<views::Views>,
+    gate: gate::Gate,
+    requests: Semaphore,
 }
 
 impl Router {
     /// The gate starts as the live database says, so it is closed after a crash during a switch. If
     /// the database does not say, it is closed too.
     pub async fn start(outside: Outside, settings: Settings) -> Self {
-        Self { outside, settings }
+        let state = tokio::time::timeout(
+            settings.request_time,
+            outside.release.gate(&yours_core::serves::World::Live),
+        )
+        .await;
+        let closed = !matches!(state, Ok(Ok(yours_core::ports::live::Gate::Open)));
+        Self {
+            outside,
+            settings,
+            views: std::sync::Mutex::default(),
+            gate: gate::Gate::new(closed),
+            requests: Semaphore::new(256),
+        }
     }
 
     pub fn settings(&self) -> &Settings {
         &self.settings
-    }
-
-    /// For our page around the frame, which knows the session.
-    pub async fn view(&self, _: &Secret<String>, _: Show) -> Result<View, ViewError> {
-        let _ = &self.outside;
-        let why = NOT_BUILT.to_owned();
-        Err(StoreError::Failed { why }.into())
-    }
-
-    /// Answers one whole request. Dropping it is the same as a visitor who leaves.
-    pub async fn answer(&self, _: Request<Vec<u8>>) -> Response<Vec<u8>> {
-        not_built()
-    }
-
-    /// Answers HTTP/1.1 on this socket until it is dropped.
-    pub async fn serve(self: Arc<Self>, _: TcpListener) -> std::io::Result<()> {
-        Err(std::io::Error::other(NOT_BUILT))
     }
 }
 
 /// The switch closes the database's gate only after this one.
 impl PageGate for Router {
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(async {})
+        Box::pin(self.gate.close())
     }
 
-    fn open(&self) {}
-}
-
-const NOT_BUILT: &str = "the router is not built yet";
-
-fn not_built() -> Response<Vec<u8>> {
-    let mut answer = Response::new(NOT_BUILT.into());
-    *answer.status_mut() = http::StatusCode::NOT_IMPLEMENTED;
-    answer
+    fn open(&self) {
+        self.gate.open();
+    }
 }
