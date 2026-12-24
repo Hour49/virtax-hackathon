@@ -7,13 +7,14 @@
 
 | Operation | Result |
 |---|---|
-| `build_base(release)` | A clean point of this release's main app. The points of two releases exist side by side during an update |
+| `build_base(release, school)` | A clean point of this release's main app. The caller has made `school` first: the clean point of a database with this release's schema and the invented school, for test worlds. A release is never recorded without it. The points of two releases exist side by side during an update |
 | `workspace(from_point)` | A machine for building a change, with test data only |
 | `publish(version, from_point)` | A clean point for a new version, made from a fresh build that no person has used |
 | `lease(version, person)` | For the main app: `lease(release)`. A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
 | `retire(world, version or release)` | Everything of it is gone |
+| `retire(all worlds of a wish or an update)` | Also a half-made one that nobody could name after a crash. Every wish check and every update test begins with it |
 
 **The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.
 
@@ -43,6 +44,7 @@ A fork continues with the memory of its point. The point must therefore hold no 
 - **`unknown`:** we got no answer to a call. The machine gets no requests until we have looked it up.
 
 - To retire a machine, we first stop giving out leases and wait until the last one is back. **Only then** does it become `retiring`, which refuses all data, and is removed with its disk and its network. If a lease does not come back in time (30 seconds as a starting value), the machine is retired anyway.
+- **A machine that the platform reports as failed is not waited for.** It can't send an answer any more, so its leases protect nothing. It becomes `retiring` at once, which also refuses its data requests, and the next request gets a new machine. A slow answer or an unanswered health question is not a failure: only the platform's own report counts.
 - A fork never changes its person or its version. A new version means a new fork.
 
 ## Smart forks
@@ -94,6 +96,7 @@ At start, before any request is served, and then every few minutes:
 |---|---|
 | No answer to a create call | The operation stays open and the machine is `unknown`. We search by label. An empty list is not proof, because the machine can still appear. We try again under a **new** operation, and remove the old machine if it shows up later |
 | A point fails before it is ready | Remove it and capture again, twice at most |
+| The platform reports a machine as failed | Retire it at once, also with open leases, and start a new one. In a test world: `CannotStart` |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |
 | A woken fork has an old epoch | Retire it and start one of the current version |
 

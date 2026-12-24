@@ -68,6 +68,8 @@ Every line must hold, in this order. The first that fails ends the request, and 
 
 The VM only ever learns "refused", never why.
 
+**At most 4 data requests of one page run at once** (starting value). One more is refused at once. Otherwise a hostile page could answer one click with thousands of saves and hold all connections of the database, and everyone else would wait.
+
 ## One save, one transaction
 
 1. **The gate.** Take a shared lock, then read the `gate` row: is saving open? A pause takes the same lock alone, so it waits for running saves by itself. The gate is stored in the database, so a pause survives a crash.
