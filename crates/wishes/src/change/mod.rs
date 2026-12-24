@@ -3,6 +3,8 @@
 //! needs it too.
 
 mod calls;
+#[cfg(test)]
+mod calls_tests;
 mod diff;
 #[cfg(test)]
 mod more_tests;
