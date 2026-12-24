@@ -119,7 +119,8 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
         clock: stage.clock.clone(),
         ids: Arc::new(browser::Numbers::default()),
     };
-    let settings = frame::Settings::new("http", host, browser::people());
+    let mut settings = frame::Settings::new("http", host, browser::people());
+    settings.has_ai = true;
     Frame::new(outside, settings)
 }
 
