@@ -157,11 +157,22 @@ def one_check_less():
     return {name: re.sub(r"^\d+(?= checks, )", lambda sum_: str(int(sum_[0]) - 1), text, flags=re.M)}
 
 
+def one_new_version_that_does_not_run():
+    """One of the machines at the end has another version than the one that was built."""
+    name = f"{update()}.txt"
+    line = re.search(r'^ +"live" .+"version":"([0-9a-f]{32})".*$', read(name), re.M)
+    return once(name, line[0], line[0].replace(line[1], "another"))
+
+
 # The first words of a row, one change in one of its raw files, and by how much the counts of some of its numbers differ
 # then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 CHANGES = {
     "a page more is broken": ("An update", one_broken_page_more, [1]),
     "a check less": ("An update", one_check_less, [-1, -1]),
+    "the AI built a wish again that git had moved": ("An update", lambda: once(f"{update()}.txt", '"how":"carried_over"', '"how":"rebuilt"'), [-1, 1]),
+    "a new version doesn't run at the end": ("An update", one_new_version_that_does_not_run, [-1, -1]),
+    "the owner was not asked about a wish": ("An update", lambda: once(f"{update()}.txt", '"owner":{', '"nobody":{'), [-1]),
+    "nobody was told of the update": ("An update", lambda: once(f"{update()}-pages.txt", " told-of-the-update ", " page "), [-1]),
     "a save was given back": ("An update", lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
     "a check less in one of the runs": ("A hostile version", lambda: {
         GOLDEN_3: once(GOLDEN_3, "    ok  each of them has a machine of their own\n", "")[GOLDEN_3].replace("51 checks", "50 checks")
