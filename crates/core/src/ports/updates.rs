@@ -24,7 +24,7 @@ pub struct NewRelease {
     pub migrations: Vec<Migration>,
     /// The owner's checks of the plain new app, and never none.
     pub owner_checks: Vec<Check>,
-    /// Operations and fields that have other names in it than before (`operation_renames`).
+    /// What has another name than in the release before. A person has read each one.
     pub renames: Vec<Rename>,
 }
 
@@ -139,7 +139,7 @@ pub trait FourWay: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct Worlds<'a> {
     pub check: &'a Check,
-    /// The one that `new` and `new_with_wish` run.
+    /// What the two new worlds run. Its renames belong to the comparison.
     pub release: &'a NewRelease,
     pub old: &'a TestWorld,
     pub old_again: &'a TestWorld,
