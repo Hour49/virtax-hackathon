@@ -1,6 +1,5 @@
 //! What the copy talks to: the fakes, with a place around every call where the program can end.
 
-use std::collections::BTreeMap;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -10,6 +9,7 @@ use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{DiskId, MachineId, NetworkId, PointId, ReleaseId, TestWorldId};
 use yours_core::lease::Lease;
 use yours_core::operation::StepError;
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::live_database::LiveDatabase;
@@ -17,13 +17,14 @@ use yours_core::ports::platform::{
     Disks, Machines, Networks, Phase, PlatformError, Points, Seen, Size, Tag, Which,
 };
 use yours_core::serves::{Serves, World};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
-use yours_updates::copy::{Connections, PauseLimit, SchoolMaker};
+use yours_updates::copy::{PauseLimit, SchoolMaker};
 
 /// A call that can be left in the middle.
 pub struct Going<'a, T>(Pin<Box<dyn Future<Output = T> + 'a>>);
@@ -77,53 +78,22 @@ pub enum Strange {
     NamesTheLiveOne,
     /// Saving is open in the new world.
     IsOpen,
-    /// The data service can't connect.
-    CannotConnect,
 }
 
 pub type Oddity = Arc<Mutex<Option<Strange>>>;
 
-/// The databases that the data service is connected to. Until it is, the connections from the point
-/// hold their locks, and nothing can be done in a world. That was so in 60 of 60 copies.
-pub struct FakeConnections {
-    pub platform: Arc<FakePlatform>,
-    pub now: Mutex<BTreeMap<World, MachineId>>,
-    pub strange: Oddity,
-}
-
-impl FakeConnections {
-    pub fn to(&self, world: &World) -> Option<MachineId> {
-        self.now.lock().unwrap().get(world).cloned()
-    }
-}
-
+/// Until the data service is connected to a machine, the connections from the point hold their locks,
+/// and nothing can be done in its world. That was so in 60 of 60 copies.
 impl Connections for Seam<FakeConnections> {
     fn connect<'a>(
         &'a self,
         world: &'a World,
         machine: &'a MachineId,
     ) -> Answer<'a, (), StoreError> {
-        through!(self, "connect", async move {
-            let inner = &self.inner;
-            if *inner.strange.lock().unwrap() == Some(Strange::CannotConnect) {
-                let why = "a planned failure".to_owned();
-                return Err(StoreError::Failed { why });
-            }
-            assert_eq!(inner.platform.phase(machine).await, Ok(Phase::Running));
-            let mut now = inner.now.lock().unwrap();
-            let others = now.iter().filter(|(other, _)| *other != world);
-            for (other, its) in others {
-                assert_ne!(its, machine, "{world:?} gets the database of {other:?}");
-            }
-            now.insert(world.clone(), machine.clone());
-            Ok(())
-        })
+        through!(self, "connect", self.inner.connect(world, machine))
     }
     fn disconnect<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
-        through!(self, "disconnect", async {
-            self.inner.now.lock().unwrap().remove(world);
-            Ok(())
-        })
+        through!(self, "disconnect", self.inner.disconnect(world))
     }
 }
 

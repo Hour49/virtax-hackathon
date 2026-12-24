@@ -17,6 +17,7 @@ Fakes for every port of `crates/core`, the test suites for the ports, and test d
 | Port | Fake |
 |---|---|
 | `LiveStore`, `ReleaseState` | `live::FakeLive` |
+| `Connections` | `connections::FakeConnections`, on a `FakePlatform` and a `FakeLive` |
 | `LiveDatabase`, and `Points` of the live database | `live_database::FakeDatabase`, on a `FakePlatform` and a `FakeLive` |
 | `Machines`, `Points`, `Networks`, `Disks`, `Capacity`, `Workspace`, `Dialer`, `Identity` | `platform::FakePlatform`, with a `guest::GuestApp` in each machine |
 | `Fleet` | `fleet::FakeFleet`, on a `FakePlatform` and a ledger |

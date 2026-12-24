@@ -18,12 +18,13 @@ use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId, TestWorldId, UpdateId};
 use yours_core::operation::{RunError, Runner, StepError};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, FleetError, TestWorld};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{ReleaseState, StoreError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, PlatformError, Points, Tag};
-use yours_core::serves::{Serves, World};
+use yours_core::serves::Serves;
 
 /// The kind of the operation that takes a copy. While one is open, no switch may begin.
 pub const KIND: &str = "updates/copy";
@@ -35,23 +36,6 @@ pub trait PauseLimit: Send + Sync {
     /// Called when the pause begins, before the gate is closed: whoever saves waits from then on.
     /// Done when it has lasted long enough.
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
-}
-
-/// Which database the data service talks to, in each world.
-pub trait Connections: Send + Sync {
-    /// From now on, `world` is the database in this machine. First it ends every connection that
-    /// this database had in its memory, with what they had begun. Then it opens new ones, to this
-    /// machine and no other. Done when none of ours to an earlier machine of this world is left.
-    /// Repeating it does no harm.
-    fn connect<'a>(
-        &'a self,
-        world: &'a World,
-        machine: &'a MachineId,
-    ) -> Answer<'a, (), StoreError>;
-
-    /// `world` has no database from now on: every call about it fails, and none goes to another
-    /// world. For a world without one it is a success.
-    fn disconnect<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError>;
 }
 
 /// Makes the database of the test school.

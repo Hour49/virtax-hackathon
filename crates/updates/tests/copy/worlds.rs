@@ -8,6 +8,7 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Machines, Phase};
 use yours_core::serves::World;
 use yours_testkit::build::{operation, update};
+use yours_testkit::connections::{ConnectionsCall, ConnectionsFault};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::places::Places;
 use yours_testkit::run;
@@ -92,17 +93,19 @@ fn the_live_database_is_never_taken_for_a_copy() {
 fn a_world_that_fails_is_gone() {
     let (stage, program) = with_point();
     let before = stage.left();
-    for strange in [Strange::CannotConnect, Strange::IsOpen] {
-        *stage.strange.lock().unwrap() = Some(strange);
+    for is_strange in [false, true] {
+        let strange = is_strange.then_some(Strange::IsOpen);
+        *stage.strange.lock().unwrap() = strange;
+        if !is_strange {
+            let (call, fault) = (ConnectionsCall::Connect, ConnectionsFault::Fails);
+            program.connections.faults.next(call, fault);
+        }
         let failed = world(&stage, &program).unwrap_err();
         let is_open = failed == WorldFailed::NotPaused;
-        assert_eq!(is_open, strange == Strange::IsOpen, "{failed:?}");
+        assert_eq!(is_open, is_strange, "{failed:?}");
+        assert_eq!(program.connections.faults.left(), 0);
         assert_eq!(stage.left(), before, "{strange:?}");
-        assert_eq!(
-            program.connections.now.lock().unwrap().len(),
-            1,
-            "{strange:?}"
-        );
+        assert_eq!(program.connections.count(), 1, "{strange:?}");
     }
     *stage.strange.lock().unwrap() = None;
     for fault in [FleetFault::Full, FleetFault::CannotStart, FleetFault::Lost] {
@@ -200,11 +203,7 @@ fn clearing_up_takes_what_belongs_to_this_update_only() {
     assert!(stage.left().is_disjoint(&mine));
     let theirs_is = program.connections.to(&World::Test(theirs.id));
     assert_eq!(theirs_is, Some(theirs.database));
-    assert_eq!(
-        program.connections.now.lock().unwrap().len(),
-        2,
-        "the live one and theirs"
-    );
+    assert_eq!(program.connections.count(), 2, "the live one and theirs");
     assert_eq!(world(&stage, &program), Err(WorldFailed::NoPoint));
     run(program.copier.clear(&other)).unwrap();
     assert_eq!(stage.left(), [].into());

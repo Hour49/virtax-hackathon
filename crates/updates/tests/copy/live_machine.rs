@@ -1,6 +1,6 @@
 //! The way back: another machine takes the place of the live database.
 
-use crate::outside::{FakeConnections, Going, Seam};
+use crate::outside::{Going, Seam};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::formats::release::ImageRef;
@@ -12,6 +12,7 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Points, Tag};
 use yours_core::serves::World;
 use yours_testkit::build::{operation, school_time};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::SIZE;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -84,11 +85,8 @@ impl Stage {
 
     fn start(&self, places: Places) -> Program {
         let places = Arc::new(places);
-        let connections = Arc::new(FakeConnections {
-            platform: self.platform.clone(),
-            now: Default::default(),
-            strange: Default::default(),
-        });
+        let connections = FakeConnections::new(self.platform.clone(), Arc::default());
+        let connections = Arc::new(connections);
         let platform = Arc::new(Seam {
             inner: self.platform.clone(),
             places: places.clone(),
@@ -109,9 +107,8 @@ impl Stage {
         // As `control` does it at every start.
         if let Ok(now) = now {
             let is_there = run(self.platform.phase(&now)) == Ok(Phase::Running);
-            let mut to = connections.now.lock().unwrap();
             if is_there {
-                to.insert(World::Live, now);
+                connections.starts_with(World::Live, now);
             }
         }
         Program {

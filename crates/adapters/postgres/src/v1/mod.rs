@@ -25,7 +25,8 @@ use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::Migration;
-use yours_core::ids::{JobId, PersonId, SaveStep};
+use yours_core::ids::{JobId, MachineId, PersonId, SaveStep};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
     Session, StoreError, Switch, SwitchError,
@@ -36,6 +37,11 @@ use yours_core::time::Time;
 
 /// How long closing the gate may take in all (spec 05, "Copy").
 const PAUSE_LIMIT: Duration = Duration::from_secs(5);
+
+/// Where the database in a machine is, and how to sign in there. The program knows it.
+pub trait Addresses: Send + Sync {
+    fn of<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, Secret<String>, StoreError>;
+}
 
 /// The live database and the copies of test worlds, each with its own connections.
 pub struct Postgres {
@@ -91,6 +97,12 @@ impl Postgres {
             worlds,
             pause_limit: PAUSE_LIMIT,
         })
+    }
+
+    /// No world has a database yet: `Connections` gives them theirs.
+    pub fn on_machines(addresses: Arc<dyn Addresses>) -> Self {
+        let _ = addresses;
+        not_built()
     }
 
     /// A world we don't know is an error. It never gets the live database instead.
@@ -229,4 +241,26 @@ impl ReleaseState for Postgres {
     fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
         write!(self.pool(world), |tx| release::switch(&tx, switch))
     }
+}
+
+impl Connections for Postgres {
+    fn connect<'a>(
+        &'a self,
+        world: &'a World,
+        machine: &'a MachineId,
+    ) -> Answer<'a, (), StoreError> {
+        let _ = (world, machine);
+        not_built()
+    }
+
+    fn disconnect<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
+        let _ = world;
+        not_built()
+    }
+}
+
+/// Goes away with the first real code.
+#[allow(clippy::panic)]
+fn not_built<T>() -> T {
+    panic!("the connections are not built yet")
 }

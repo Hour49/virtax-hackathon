@@ -3,6 +3,7 @@
 
 pub mod answers;
 pub mod build;
+pub mod connections;
 pub mod fault;
 pub mod fleet;
 pub mod gate;

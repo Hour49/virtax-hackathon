@@ -1,6 +1,6 @@
 //! A live school, and the programs that take copies of it.
 
-use crate::outside::{FakeConnections, FakeSchools, Limit, OddFleet, Oddity, Seam, State};
+use crate::outside::{FakeSchools, Limit, OddFleet, Oddity, Seam, State};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -15,6 +15,7 @@ use yours_core::serves::{Serves, World};
 use yours_testkit::build::{
     Visitor, extra, main_app, operation, person, put, release, school_time, step, update, wish,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
@@ -112,13 +113,10 @@ impl Stage {
             let places = places.clone();
             Arc::new(Seam { inner, places })
         }
-        let connections = Arc::new(FakeConnections {
-            platform: self.platform.clone(),
-            now: Default::default(),
-            strange: self.strange.clone(),
-        });
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+        let connections = Arc::new(connections);
         let live = run(self.database.machine()).unwrap();
-        connections.now.lock().unwrap().insert(World::Live, live);
+        connections.starts_with(World::Live, live);
         let state = State {
             live: self.live.clone(),
             connections: connections.clone(),
