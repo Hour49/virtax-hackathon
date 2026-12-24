@@ -432,11 +432,12 @@ People who stay on their old version get a fresh fork of it.
 | `teacher-1` | Two deadlines missed in a row (wish 1) | With an AI it comes along. Without one it stays behind |
 | `parent-1` | Put messages away (wish 9). One message is put away before the update | With an AI it comes along, and the message is still away. Without one it stays behind |
 | `parent-2` | One page for this week (wish 3) | Fails three times, because its check fills in the label "Deadline", and release 2 calls it "Due date and time". Nothing was broken for this run. The person keeps the old version if its test says "safe", and gets the main app and our text if not |
+| `pupil-3` (from the run after run 7 on) | Whether a task is handed in (`evidence/fourth-wish`) | Git alone moves it, at the first try and without a question to the AI. The comparison may say "passed" or "looks different" |
 | `teacher-2` | None | Gets the new main app |
 
-Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the four people above, one after the other, from the beginning to the end.
+Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the five people above, one after the other, from the beginning to the end.
 
-The ledger keeps only the last failure of a version. So the program reads the ledger ten times a second and writes down each change of a version's row with its time. This came after the second run, which had lost the reason of a failure.
+The ledger keeps only the last failure of a version. So the program reads the ledger five times a second, through `control`'s own connection, and writes down each change of a version's row with its time. This came after the second run, which had lost the reason of a failure. Until run 7 it opened the ledger file a second time, and that can hold up `control`'s commits.
 
 **What is checked, and what it would show:**
 
@@ -452,6 +453,17 @@ The ledger keeps only the last failure of a version. So the program reads the le
 | Whoever could not come along is safe | The live database says which version they use, and it has to be the one that follows from the test of the old version. Then their page is opened | The main app although the old version is safe, the old version although it is not, or no text that says why |
 | The change of the data was done once | The columns of the live database | The old column is still there |
 | Nothing is left | Machines, disks and networks, compared with before the update. There is one database | A test world is still there |
+
+**The run with planted mistakes** (written before it, 24 December 2026). `PLANTED="missed-deadlines put-away"` puts two answers of the AI, each with one mistake that we made on purpose, where `control` keeps the answers it already has. No part of `control` is replaced.
+
+| Wish | The mistake | What should happen |
+|---|---|---|
+| 1, at try 2 | A teacher's message is sent twice | Its own check and the owner's checks pass. The comparison fails, and its reason names `/messages` |
+| 9, at try 1 | "Upcoming work" is in the wrong order | The same, and the reason names `/upcoming` |
+
+A version that stops for another reason doesn't count as caught. Then the real AI gets the reason and one more question. Nobody knows whether it repairs the mistake, so these two wishes may stay behind, and then the check "did it come along" fails. If a prompt has changed since run 7, the planted answers are never used, and the check says "never".
+
+**What `control` waits for** is measured from outside (`apps/control/tests/control_waits.py`), because nobody knows yet what the 502 of run 7 waited for: each commit into the ledger, the ledger's thread on the disk, threads without a processor, and once a second a `SELECT 1` in the database's machine. For each page that took over 2 s, the script prints what of this happened meanwhile. `control` and its ledger run on the computer itself, and only the machines are in the VM.
 
 **The memory** is written down before, at the start and at the end, and once a second in between: what is declared, what is really in use, what the forks and points hold, and what virtax's storage program holds. The fullest moment is a comparison: five worlds beside the live system and three versions. By declared size that is 6 databases of 512 MiB and 9 apps of 256 MiB: 5,376 MiB of the server's 7,934. This is arithmetic. Run 2 had all of it at once, and virtax took it. Without an AI no comparison may be needed, and then a run has fewer worlds.
 
