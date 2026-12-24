@@ -4,7 +4,7 @@
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
 /// `docker` with these words. What it says is trimmed.
@@ -69,7 +69,9 @@ impl Docker {
         let address = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}";
         let address = docker(words(&["inspect", "-f", address, &name])).await;
         container.address = address.unwrap();
-        for _ in 0..200 {
+        // Mostly a second. A busy computer can take much longer.
+        let since = Instant::now();
+        while since.elapsed() < Duration::from_secs(90) {
             let asked = [words(&["exec", &name]), words(works)].concat();
             if docker(asked).await.is_ok() {
                 return container;

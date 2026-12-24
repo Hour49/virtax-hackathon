@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Golden path 2 with everything real except virtax: `control` in its `live` wiring, a real Postgres for each
-# machine with a database, both releases of the real class app, and two wishes. About three minutes when built.
+# machine with a database, both releases of the real class app, and two wishes. Three to seven minutes when built,
+# and under 300 MB.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network.
 set -euo pipefail
@@ -57,7 +58,7 @@ export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-fo
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
 echo "== the update"
-timeout -k 5 500 cargo test -q --locked -p control --test whole_update -- --ignored --nocapture &
+timeout -k 5 1000 cargo test -q --locked -p control --test whole_update -- --ignored --nocapture &
 program=$!
 code=0
 wait "$program" || code=$?
