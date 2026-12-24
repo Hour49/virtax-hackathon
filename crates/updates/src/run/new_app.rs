@@ -2,7 +2,7 @@
 //! passed the owner's checks and was compared with itself.
 
 use super::Updates;
-use super::asking::{Failed, Question, Says};
+use super::asking::{Failed, NoAnswer, Question, Says};
 use super::look::plain_new_app;
 use super::record::{Going, Halt, not_now};
 use super::worlds::NoWorld;
@@ -16,6 +16,15 @@ use yours_core::version::Verdict;
 pub(crate) fn owner_checks(release: &NewRelease) -> Vec<Question> {
     let checks = release.owner_checks.iter().cloned();
     checks.map(|check| Question { check, wish: None }).collect()
+}
+
+/// The owner's check got no page of the new app that it could read.
+fn no_page(silent: &NoAnswer, checks: &[Question]) -> Halt {
+    match silent.too_large(checks) {
+        // It would be as large the next time.
+        Some(why) => Halt::Stop(format!("the new app can't be tested: {why}")),
+        None => Halt::NotNow(format!("the new app gave no answer: {}", silent.place())),
+    }
 }
 
 impl Updates {
@@ -71,10 +80,7 @@ impl Updates {
                 let why = format!("the new app does not pass the owner's check: {why}");
                 return Err(Halt::Stop(why));
             }
-            Says::Silent(silent) => {
-                let why = format!("the new app gave no answer: {}", silent.place());
-                return Err(Halt::NotNow(why));
-            }
+            Says::Silent(silent) => return Err(no_page(&silent, &questions)),
             Says::Unsure { why } => return Err(Halt::NotNow(why)),
         }
         self.next_to_itself(going, &release, wanted).await?;

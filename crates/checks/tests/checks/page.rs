@@ -534,7 +534,7 @@ fn hostile_pages_end() {
         assert_eq!(visit(200, bytes), ["ok", "ok"], "{name}");
     }
     for (name, bytes) in hostile_pages::too_much() {
-        assert_eq!(visit(200, bytes), ["request_failed", "-"], "{name}");
+        assert_eq!(visit(200, bytes), ["page_too_large", "-"], "{name}");
     }
     // A version can also send a status that does not exist.
     for status in [0, 99, 600, 999] {

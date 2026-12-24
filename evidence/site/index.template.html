@@ -211,7 +211,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <ul class="facts">
     <li><b>{{stopped_shown}}</b> stopped, and each works again without its defence</li>
     <li><b>{{not_shown}}</b> where no run shows what stops them. One of these was not tried</li>
-    <li class="against"><b>{{still_works}}</b> still works</li>
+    <li class="against"><b>{{still_works}}</b> {{still_work_words}}</li>
   </ul>
   <div class="grid">
     <article class="card" data-attack="OldPass" data-state="stopped"><h3>Use a pass after its page has ended</h3><input class="sw" type="checkbox" id="switch-1"><label for="switch-1"><span class="on">Its defence is on. Switch it off</span><span class="off">Its defence is off</span></label><p class="verdict" data-with>Stopped by the end of its page</p><p class="verdict" data-without>Works without the end of its page<small>In a test program. The real control has no such switch.</small></p></article>
@@ -231,7 +231,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
     <tbody>
       <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and every wish is merged or written again and tested there.</td></tr>
-      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
+      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
       <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
       <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
       <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>

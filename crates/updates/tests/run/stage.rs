@@ -89,6 +89,7 @@ pub const HIDES: &str = "hides what other checks look for";
 /// The same, the other way round: after an owner's check, the ones of the wishes fail.
 pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
+pub const TOO_LARGE: &str = "shows a page that our tests can't read";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 /// Another build: the same page twice would be the same build.
@@ -252,6 +253,14 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
         });
     }
     releases
+}
+
+/// Scene, step and reason, when a check fails in an app that does this.
+fn failure_of(text: &str) -> &'static [(u64, u64, FailureReason)] {
+    match text {
+        TOO_LARGE => &[(1, 1, FailureReason::PageTooLarge)],
+        _ => &[(1, 2, FailureReason::ExpectationFailed)],
+    }
 }
 
 fn check_of(who: &str) -> Check {
@@ -483,14 +492,15 @@ impl Eyes {
                 return Ok(run);
             }
             BROKEN => is_own,
+            TOO_LARGE => is_own || own == "main",
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
             HIDES => after_a_wish,
             DISTURBED => after_the_owner,
             _ => false,
         };
-        let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
-        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+        let planned = if fails { failure_of(&runs.text) } else { &[] };
+        Ok(check_run(check, planned).unwrap())
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
