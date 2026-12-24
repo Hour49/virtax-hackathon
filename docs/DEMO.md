@@ -1,69 +1,13 @@
-# The demo: what makes somebody say "wow", and what is missing for it
+# The demo: the story, the film and one command
 
-Written on 24 December 2026 from `next` at 649b44b. This is a plan. Nothing in it is built, and a scene goes into the video only after it has
-really run. What works today is in [KNOWN.md](KNOWN.md).
+Written on 24 December 2026. This is a plan. A scene goes into the video only after it has really run, and the command
+`demo/start` below is not built yet. What works today, and what doesn't, is
+in [KNOWN.md](KNOWN.md).
 
-**In short**
+**The scene in short:** three people have the same address open and see three different apps. The app gets a new release, for everybody at one
+moment. One wish came along. One could not, and its owner still has it, with everything she saved.
 
-- **The scene:** three people have the same address open and see three different apps. The app gets a new release, for everybody at one
-  moment. One wish came along. One could not, and its owner still has it, with everything she saved.
-- **Today a visitor sees almost nothing of this.** `main` has no README and no code. The server that starts without virtax shows one heading,
-  "The offline app". "My wishes" leads to a page that says "Control is running offline".
-- **The strongest parts are invisible:** the attacks with each defence switched off, the crash tests, the frozen test that missed its target.
-- **First to build:** the real class app behind our server without virtax, with two finished wishes in it (step 1 of [the command](#one-command)).
-  By reading the code, it needs nothing that is not on `next`.
-
-## 1. What a stranger meets
-
-A fresh clone of local `next`, README followed word for word, on the shared desktop (16 cores, load 15 to 47, at most 4 build jobs). The times
-are from this busy computer and are not for publishing.
-
-| Step | What happened | Verdict |
-|---|---|---|
-| Open the repository | `main` has `CLAUDE.md`, `SPEC.md` and `docs/`. No README, no code. The repo is private, and has no licence | **Broken** for everybody who doesn't know about `next` |
-| Read the README | It explains the idea well in four sentences. Then come eight boxes that say "GAP", two of them before the first real section | Looks unfinished on the first screen |
-| `guests/class-app/test --serve` | Works. 34 s for the first release and 9 s for the second, with the base images already here. Prints seven hashes, then "Development router: http://127.0.0.1:33776/__dev" | Works. The output is noise, and the address says "dev" |
-| Look around in it | Calm, readable, good on a phone, nothing too wide at 390 px. It is the best-looking part of the project | **Good** |
-| `cargo run -p control -- apps/control/profiles/offline.json` | 281 s to build 254 crates, then one line: `ready public=127.0.0.1:8080 data=127.0.0.1:8081`. It doesn't say what to open | Slow, and silent at the end |
-| Open `localhost:8080`, as everybody would | 404 with an empty body: a white page. The README warns of it, the program doesn't | Broken for whoever skips a line |
-| Open `app.localhost:8080`, choose a person | Ten equal grey buttons. Then our bar, and under it "The offline app" in the browser's default font | **The worst moment.** Five minutes of building for one heading |
-| Click "My wishes" | "Control is running offline. The local services are ready." No way back | Dead end. `mount` gives the `live` profile the same page (`apps/control/src/wiring.rs`, `ManagePage`) |
-| Start it a second time | `cannot bind public_address`, without the address or what to do | Unclear |
-| End both | `control` stops in 0.1 s. The class app leaves no container, network or image behind | **Good** |
-| `cargo test` | 199 s after the build above, 128 of them for the tests' own build. 1,590 passed, 0 failed, 53 ignored | **Good.** True as the README says it |
-| `evidence/attacks/run.sh` | 239 s, 138 of them for the main build. 32 runs, "all as expected" | **Good,** but it prints 36 lines of raw JSON. Nobody sees what it has just proved |
-
-**First test 2 can't be repeated on this computer as it is.** `docker create` refuses `evidence/first-test-2/world.py`, line 81: "cannot attach both
-user-defined and non-user-defined network-modes" (Docker 29.10.2; the test ran on Windows with 29.6.1). With a second network of its own in place of
-`bridge`, Docker accepts it. Whoever repeats our most honest result should not meet this first.
-
-Not tried: a computer without our Docker cache, Firefox, Safari, macOS, a real phone, and everything on virtax (the VM was in use).
-
-**What a viewer would notice in the pictures**
-
-- **Nothing says that this is Ana's own version.** The bar says "You are Ana Mără, pupil" for everybody (`apps/control/src/frame/around.rs`).
-  Only a small link "Normal app" is there more. The whole point of the project has no place on the screen.
-- **After an update our bar tells nobody anything,** except people who were sent back to the main app. SPEC.md promises "switched to it and told".
-- **Release 2 looks like release 1.** The home page differs by one line in the menu. Only the page of one assignment has a new layout. So an
-  update that works looks as if nothing had happened.
-- **The test data is on camera.** Ana's only message is `Display this as text: <script>alert('hello')</script>`, and her most important
-  task has a title of 40 words, which fills the first screen of a phone.
-- **Two headers.** Our bar and the app's header both name the person. On a phone our bar takes two lines.
-- **In dark mode** our bar is dark and the app under it white.
-
-**How the finished wishes look.** We started the frozen builds of first test 2 on both releases and looked at them, in containers.
-
-- **Ana's steps are the best picture that we have:** six lines with a box each, and what is done is struck through. They look right on release 2 too
-  (the AI's first answer, which the counted result refused because of the label).
-- **Mira's list has one name on it: Ana,** with her two missed tasks. So the two wishes belong to one story, and nobody had planned that.
-- **The steps start about 740 px down the page,** behind the long title and the same text once more. In a window of 800 px they can't be seen without
-  scrolling. A shorter title in the school for the demo repairs that.
-
-**At the switch, nothing on the screen moves by itself.** By reading `router/request.rs` and `frame/inside.rs`: an open page stays as it is, and the
-next click in it answers "This page is out of date. Your app has changed since you opened it", for everybody. They then have to press "Open
-again" in our bar. That is safe, but it looks like an error in the moment that should be the best one. Point 6 of the list is about it.
-
-## 2. The story
+## The story
 
 ### The scene
 
@@ -97,7 +41,7 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 
 A plan. No second of it is recorded. Written on 24 December 2026 after runs 5, 7 and 8 of golden path 2 on virtax (#162) and the fourth wish
 (`evidence/fourth-wish`). **Run 8 is the source: the one run that passed,** 42 of 42 checks, with all four people of the film in it
-(`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`, #162, not in `next` yet). It is one run. A test program called "Begin" and the
+(`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`). It is one run. A test program called "Begin" and the
 owner's yes in it, and its times are of a busy computer and not for publishing. A take says on the screen what stood in for the owner.
 
 **The cast is the one of run 8, and not the one of "The scene" above,** so that nobody has to pretend: Mira Lumen (teacher, "who missed two
@@ -114,13 +58,13 @@ words a minute. The shots at 0:50, 2:24 and 2:38 are the fast ones, and lose a s
 | Second | Picture | Said | File it comes from | Else, at the freeze |
 |---|---|---|---|---|
 | 0:00 to 0:14 | **No title.** Left a browser: Cai's page for this week, he presses "Send" on a message. Right a terminal. Under both a strip that asks the database and virtax, never our program: release, saves open or held, "answered N, found once N" with the numbers of that run, machines. A clock with seconds. `kill -9` is typed and entered. The browser's own error page. Two to four seconds. The page is back, the message is there once | "This is our own server, in the middle of moving a live app to a new release. We kill it." *(silence until the page is back)* "Nobody lost anything they had saved. Here is why." | **Does not exist.** A stored run in which the real `control` is killed in its own switch, with a browser open. It needs the kill at each named step of the switch, stored with its output | The terminal of `apps/control/tests/copy-switch-live.sh switch`: three kills, "44 checks, 0 failed". Said instead: "We kill a test program made of our server's parts, in the middle of the switch. The real server repairs it." No browser in the picture |
-| 0:14 to 0:32 | Title "Wishtree" for one second. Then four windows at one address: Élia ("Tasks handed in: 3 of 6"), Mira ("Missed deadlines", with Ana Mără on it), Cai (his week), Toma (the normal app). Over each window the sentence that the person typed | "Wishtree. One school app, one address, four people. Three of them asked for a change in a sentence. An AI wrote it into their own copy of the running app: a fork of a virtax machine. Toma asked for nothing, and got nothing." | Run 8 has the four of them, and Iona as a fifth: `evidence/golden-2/results/golden-2-2026-12-24-150835.txt` (#162, not in `next` yet), "each sees the old release, four with their wish and one without". **Missing in it:** the pages themselves. A run keeps which kind of page each person got, and no picture, so the windows need a run that is recorded while it goes | All four in containers, and the bar of each window says "without virtax: containers stand in" for the whole shot |
+| 0:14 to 0:32 | Title "Wishtree" for one second. Then four windows at one address: Élia ("Tasks handed in: 3 of 6"), Mira ("Missed deadlines", with Ana Mără on it), Cai (his week), Toma (the normal app). Over each window the sentence that the person typed | "Wishtree. One school app, one address, four people. Three of them asked for a change in a sentence. An AI wrote it into their own copy of the running app: a fork of a virtax machine. Toma asked for nothing, and got nothing." | Run 8 has the four of them, and Iona as a fifth: `evidence/golden-2/results/golden-2-2026-12-24-150835.txt`, "each sees the old release, four with their wish and one without". **Missing in it:** the pages themselves. A run keeps which kind of page each person got, and no picture, so the windows need a run that is recorded while it goes | All four in containers, and the bar of each window says "without virtax: containers stand in" for the whole shot |
 | 0:32 to 0:50 | Mira types her sentence. The steps of the build, with the real time on a clock, and a visible cut. Her trial with its bar. "Yes, keep it" | "Mira types what she wants. The AI writes the change, and a check that fails without it. The check is locked: the AI can never edit it again. She tries it on her own data, and says yes." | **Does not exist.** Golden path 1 on virtax: a wish from the sentence to the yes, through our pages (#39) | The stored answer of first test 2 for this wish (`evidence/first-test-2/run/wish-01/build-1/`), and the word "recorded" on the screen during the build. If the pages are not there either: cut the shot, give its 18 seconds to the update, and say in the shot before: "The versions were put in beforehand." |
 | 0:50 to 1:00 | The tree: the app is the trunk, each wish a branch, a leaf for each fork, one asleep. Cai clicks, his leaf wakes | "Each branch is a version. Each person on it has a fork with its own kernel and its own network. It can sleep until they come back." | The owner's page of the same live run (`/map`) | `vx machine list` beside the four windows, one machine "hibernated" |
 | 1:00 to 1:44 | **The update.** The owner presses "Begin". Above, a new level grows on the tree and each branch gets its result. Below, the four windows. A clock shows the real time, with visible cuts. Then the owner's question: Mira's old and new page side by side, "Yes". **The switch: six seconds without a word.** After it three windows have "Upcoming work" in the menu, and Cai's has not. The bar of each says what happened | "Now the app itself gets a new release. This is where custom versions die. virtax takes a snapshot of the live database while people keep working. Their saves wait for a moment. On that copy every wish is merged or written again, and tested." *(the switch, silence)* "Élia's change still fitted. Mira's broke a page: her check caught it, the AI wrote it again, and the owner had to say yes. Cai's could not be rebuilt. He keeps his old version, which we tested with the new data first." | Run 8 passed, and its script finished alone: `golden-2-2026-12-24-150835.txt` ("42 checks, 0 failed"; Élia "git moved it, and nobody asked the AI"; Mira at the second try; Cai "old one safe" after three tries; "each of 33 answered saves is there once"; 15 saves during the switch, none given back; "nobody saw a broken page" in 500 looks). **Against it:** it is one run. The owner was asked about two versions, Mira's and Iona's, because the comparison passed neither by itself, and a test program gave the yes to both. One of its four wishes did not come along. **Missing in it:** "Begin" and "Yes" pressed on a page (run 9 is for that), and a recording | A new run of the same command, recorded, with the terminal beside the windows. The screen says "a test program pressed the owner's buttons". If no further run works at all: the same in containers, marked for the whole shot |
 | 1:44 to 2:02 | The ten steps of the switch as a row, "switch" marked. The kill of the beginning again, small, at its place in the row. Then the same with the kill after the mark | "The switch is ten steps, and one database transaction decides. We killed our program before it, so it went back to the snapshot. Killed after it, it goes forward. Each save that got an answer is there, once." | The same file as in the first shot, with a kill on each side of the transaction | The row of steps, and the two lines of `copy-switch-live.sh switch` ("the real control has gone back", "has gone forward"). That output is not stored in the repository yet. Without a stored run, the shot shows the offline test `crates/updates/tests/run/crash.rs` and says "on fakes" |
-| 2:02 to 2:24 | The page "Try to break it". A card: "Use a pass after its page has ended", "Stopped by the end of its page". The switch on the card is pressed: "Works without the end of its page". Then the red card: "Flood it from two hostile machines: STILL WORKS" | "We never count on anybody reading the AI's code, so every version is treated as hostile. Twenty-nine attack scenes. For twenty-five we switch the defence off, and the attack works. For three we can't show what stops them. One still works: two hostile versions can hold every database connection. It is on our page, in red." | `evidence/golden-3/results/golden-3-2026-12-24-054254.txt`, `evidence/attacks/results/live-2026-12-24-0625.json`, `offline-2026-12-24-1507.json`. All exist. The page is made from them by `evidence/break-it/page`, and it is online at https://wishtree.bogdantruta.com/break-it (with 28 scenes until it is made again from the newer file) | `evidence/attacks/show` on the same files in a terminal. It exists and says the same |
-| 2:24 to 2:38 | Pixelfed: the baker's profile with pickup times, before the update, during it, after it | "The school app is ours. Pixelfed is not: one thousand four hundred commits that we did not write. A baker's pickup times survived its real update, in a fork on virtax. Scripts did that one, not our product." | `experiments/pixelfed/wish/README.md` and its pictures, `experiments/pixelfed/vm/README.md` for the fork on virtax, `SPEC.md` for the 1,402 commits. Exist | Nothing is needed. If time is short, this is the first shot to go |
+| 2:02 to 2:24 | The page "Try to break it". A card: "Use a pass after its page has ended", "Stopped by the end of its page". The switch on the card is pressed: "Works without the end of its page". Then the red card: "Flood it from two hostile machines: STILL WORKS" | "We never count on anybody reading the AI's code, so every version is treated as hostile. Twenty-nine attack scenes. For twenty-five we switch the defence off, and the attack works. For three we can't show what stops them. One still works: two hostile versions can hold every database connection. It is on our page, in red." | `evidence/golden-3/results/golden-3-2026-12-24-054254.txt`, `evidence/attacks/results/live-2026-12-24-0625.json`, `offline-2026-12-24-1507.json`. All exist. The page is made from them by `evidence/break-it/page`, and it is online at https://wishtree.bogdantruta.com/break-it (with the 29 scenes) | `evidence/attacks/show` on the same files in a terminal. It exists and says the same |
+| 2:24 to 2:38 | Pixelfed: the baker's profile with pickup times, before the update, during it, after it | "The school app is ours. Pixelfed is not: one thousand four hundred commits that we did not write. A baker's pickup times survived its real update, in a fork on virtax. Scripts did that one, not our product." | `experiments/pixelfed/wish/README.md` and its pictures, `experiments/pixelfed/vm/README.md` for the fork on virtax, `gh api repos/pixelfed/pixelfed/compare/v0.15.2...v0.16.0-beta1 --jq .total_commits` for the 1,402 commits. Exist | Nothing is needed. If time is short, this is the first shot to go |
 | 2:38 to 2:54 | Three lines, one after the other, each with its file under it | "Our target: nine of ten wishes survive an update. Six did. A fork needs more memory than a container. And a passed check only shows what the check looks for: nine of ten passed, and at most three were right in every line." | `evidence/first-test-2/RESULT.md`, `evidence/ten-wishes/README.md` (9 of 10 came out; 3 of 10 are right in every line by the first judge, 2 by the second, #212), `spikes/live/README.md` (22 MiB a fork, 14 a container, stand-in app, nested VM). Exist | Nothing is needed |
 | 2:54 to 3:00 | "Wishtree", the address of the page and of the repository, one command, "Built on virtax 0.1.19", "Written by AI agents. What a person read is in the README" | "It is all in the repository. Also the runs that went against us." | The command `demo/start` (#186, not built) | `cargo test` and `evidence/attacks/run.sh`, which exist |
 
@@ -129,7 +73,8 @@ words a minute. The shots at 0:50, 2:24 and 2:38 are the fast ones, and lose a s
 - **The film opens with the kill and explains nothing first,** also if only the terminal version exists by the freeze.
 - **One take for the kill and one for the switch.** A clock with seconds is in both, from the first frame to the last. Every other cut is
   seen as a cut, with the time that passed on the screen: in run 8 the update took 275 s from "Begin" to its end, and the whole script 438 s (in run 7, beside a test run of ours, 24 minutes and 26). In first test 2 the calls for
-  one build of a wish took 7 to 27 minutes (`call.json`, the AI at its highest effort, a Windows PC).
+  one build of a wish took 7 to 27 minutes (`duration_ms` in the `call.json` files under each `evidence/first-test-2/run/wish-*/build-*`, added up; 20 builds, the AI at its highest
+  effort, a Windows PC).
 - **A picture and its number come from the same run.** A count like "114 of 114" is said only over the run that counted it, and "nobody saw a broken
   page" only if the recorded run counted the pages of people who clicked all the time. Run 7 saw two. Run 8 is the first stored run
   that shows it: none of 500 looks by five people was broken. The sentence is still not in the spoken text, and may be said only
@@ -141,8 +86,8 @@ words a minute. The shots at 0:50, 2:24 and 2:38 are the fast ones, and lose a s
   machine), "proven", "secure".
 - **The sentence about the attacks follows the counts that the page "Try to break it" shows** on the day of the recording. On 24 December, from
   `offline-2026-12-24-1507.json`: 29 scenes. 25 are stopped and work again without their defence. 3 are stopped without a run that
-  shows by what, and one of these was not tried, because virtax is a fake there. 1 still works. The page online showed 28 scenes
-  (24, 3 and 1) that evening, from the older file, until it is made again.
+  shows by what, and one of these was not tried, because virtax is a fake there. 1 still works. The page online shows
+  the same counts since that evening.
 - **A passed check** means that the wish does what its check looks for. The person decides after trying it. How many of the ten wishes
   are right in every line depends on the judge: 3 by the first, 2 by the second (#212). So the film says "at most three".
 - **Mira's list has a fault, and no take may show it as if it were right.** If two tasks have the same deadline and a pupil hands in the
@@ -257,40 +202,10 @@ Each step can be shown to somebody by itself.
 
 - **A public server.** The class app has no passwords, so whoever chooses an owner could start an update, and the AI would run on a personal
   sign-in. The owner would have to decide that.
-- **A finished program to download,** which would save the five minutes of building. It is the best next step after step 1 and needs the owner,
+- **A finished program to download,** which would save the building. It is the best next step after step 1 and needs the owner,
   because it is published in the repo's name. The doorman is already built as one static file, so the way is known.
 
-## 3. What is missing, by what a viewer notices for each hour of work
-
-Sizes as in [WORK_PACKAGES.md](WORK_PACKAGES.md): S is a quarter of a day, M half a day, L a day. "XS" is under an hour. All are guesses.
-
-| # | What a viewer notices | Where | Size | Who |
-|---|---|---|---|---|
-| 1 | **The repository opens on a page without README or code** | `main` | XS, but it is a merge | The owner decides, the integrator does it |
-| 2 | **The project has no name.** "Apps that become yours" is a working title. The sign-in page is called "Sign in", the tab "Your app" | README, `apps/control/src/frame/` | XS | The owner chooses, then anybody |
-| 3 | **Nothing on the screen says "this is your version".** The bar needs the words of the wish: "Your version: *Show me who has missed two deadlines in a row*" | `apps/control/src/frame/around.rs` | S | The owner of the frame. The trial bar already has the words |
-| 4 | **"The offline app"** is what five minutes of building lead to | Step 1 of the command, `apps/demo` | M | Whoever takes this plan |
-| 5 | **"My wishes" is a dead end,** in both profiles | `apps/control/src/wiring.rs`, `manage/wishes/` | On its way (#39) | Tudor's agents |
-| 6 | **The best moment looks like an error.** After the switch, a click says "This page is out of date". It should say "The app was updated, and your version came along" or "... and you keep your old version for now, because ...", with "Open again" as a real button in our bar. The same sentence belongs into the bar on the first visit | `frame/inside.rs`, `frame/around.rs`, `crates/core/src/choice.rs` (`Notice` has only two cases) | S | The owner of core and the frame |
-| 7 | **The start says nothing useful:** which address to open, which port is taken, what to do on `localhost:8080` | `apps/control/src/main.rs`, `shell/serve.rs`, `router/site.rs` | S | Anybody |
-| 8 | **GAP boxes** in the README | Done on 24 December: a table of what works, with a file for each row, stands there instead | | |
-| 9 | **Test data in the picture:** the `<script>` message and the title of 40 words | A second school for the demo, in the same format as `contracts/seed.json`. The first one stays: tests need it | S | Whoever has the contracts |
-| 10 | **Ten equal buttons** at the sign-in. Three groups by role, and a word on what is special about a person | `apps/control/src/frame/who.rs` | S | The owner of the frame |
-| 11 | **Waiting for a wish takes minutes.** It needs a page that shows each step with its time, and says that one may close it | `manage/wishes/`, with the look of #145 | In #39, please check | Tudor's agents |
-| 12 | **The map** | `manage/map/` | On its way (#44) | Bogdan's agents |
-| 13 | **Two headers, two lines of bar on a phone, a dark bar over a light app** | `apps/control/src/frame/html.rs` | S | With #145, so that the two don't meet |
-| 14 | **The owner can't see the two pages side by side** | `manage/updates/` | M | Bogdan's agents, the text comes first (#117) |
-| 15 | **"The app is starting ... a few minutes"** is one sentence on an empty page. It could name the step it is at | `frame/starting.rs` | S | Anybody |
-| 16 | **The update is hard to see,** because the releases look alike. We don't touch release 2: it is signed and first test 2 was made with it. Point 6 and the map do this job | | | |
-| 17 | **The attacks end in raw JSON.** One line for each attack, "stopped" beside "works without *the pass's time*", is our best proof and can be filmed | `evidence/attacks/run.sh`; the JSON file stays | S | Bogdan's agents |
-| 18 | `--serve` prints seven hashes and calls itself a "Development router" | `guests/class-app/test` | XS | Anybody |
-
-**If there is time for only one day:** 1, 2, 3, 6, 8, 17 and step 1 of the command. With them, a stranger sees the idea in the first minute, and the
-scene of the video can be understood without a narrator.
-
-**Not worth it now:** a nicer class app (it is good enough, and first test 2 was made with it), animations, a landing page, dark mode in the class app.
-
-## 4. For judges: two minutes in the repository
+## Two minutes in the repository
 
 **What is unusual here,** and where it is:
 
@@ -302,26 +217,3 @@ scene of the video can be understood without a narrator.
 | 4 | [whois.rs](../apps/doorman/src/whois.rs), [golden path 3](../evidence/golden-3/README.md) | A machine is never asked who it is. A host service asks virtax for each connection |
 | 5 | [testkit/src/suite](../crates/testkit/src/suite) | One set of tests runs against the fakes and against the real SQLite, Postgres and virtax, so that a fake can't drift away unnoticed |
 | 6 | [crates/layers](../crates/layers/src/lib.rs), [Cargo.toml](../Cargo.toml) | Rules that the build enforces: who may depend on whom, no `unsafe`, no `unwrap` outside of tests |
-
-This table belongs near the top of the README, under the picture. Today a judge finds none of it without reading 1,800 lines in `docs/`.
-
-**What would make a judge doubt us,** and what helps:
-
-| Doubt | What is true | What to do |
-|---|---|---|
-| "565 Rust files and 120,000 lines since yesterday evening. Has anybody read this?" | Agents wrote it. More than half are tests. An agent that is not the author reads each part. We know of no person who has read all of it | Say it in the README, in these words, before they count. Name what a person did read |
-| "Does it work, or do its tests work?" | The whole update and the wishes have run only on fakes. On virtax: golden path 3, the start, copy and switch, the attacks | The table "What works today", with a file for each row. No row without one |
-| "Where is virtax?" | Points, forks, `WhoIs` and egress are used for things that need them. Nobody sees it in the pages | The map, and the table "What virtax does here", which is good |
-| "Containers would do" | A container needed 14 MiB for one more person and a fork 22, with a stand-in app in a nested VM | We say it first, in the video too. The answer is a kernel and a network for each person, and a copy of a running system |
-| "A passed check proves little" | True. In first test 2, two judges found something wrong in 6 of 9 wishes that had passed | Say it next to the word "check" |
-| "The build is red" | GitHub starts no jobs, because of a payment | The owner settles it before the repo is public. A red mark on every commit costs more trust than anything else in this list |
-| "Is the attack real?" | Of six attacks in golden path 3, one never works, also without defences. One attack on the database works (X11c) | Both stand in the table. The video says "five of the six" and mentions X11c |
-| "May I use this?" | There is no licence yet | The owner and Tudor decide |
-
-## Decisions for the owner
-
-1. **The name,** and when `main` gets the code.
-2. **Which class of claim the video makes** if golden path 2 doesn't run on virtax by the freeze: recorded without virtax and marked (proposed),
-   or left out.
-3. **GitHub's CI:** pay, or move the jobs, before the repo is public.
-4. **A program to download,** see above.

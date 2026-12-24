@@ -4,6 +4,8 @@ virtax has no uninstall, so we never install it on a computer we use. These scri
 
 **It works.** Forks, sleep and wake were tried on 23 December 2026 with virtax 0.1.19, guest kernel 7.0.0-48, on an AMD desktop with QEMU 10.0.
 
+**virtax has more than one licence** ([its text](https://github.com/boxd-sh/virtax/blob/main/LICENSE), read on 24 December 2026). The crates and the `vx` command that we use are Apache-2.0. The core of the server that these scripts install is not open source: it is under PolyForm Noncommercial 1.0.0, with an exception for small companies. Its kernel code is GPL-2.0-only. Read it before you use this at work.
+
 ## Start
 
 You need Linux on x86-64 with KVM and nested virtualization, about 11 GiB of free memory, and `qemu-system-x86_64`, `qemu-img`, `xorriso`, `curl` and `jq`. No root.
