@@ -245,3 +245,28 @@ async fn whoever_waits_for_a_stop_is_told_when_the_program_is_cut_off() {
     let answer = timeout(Duration::from_secs(1), stops).await;
     assert_eq!(answer.unwrap().unwrap(), Err(NotStopped::ProgramEnds));
 }
+
+#[tokio::test(start_paused = true)]
+async fn while_a_piece_runs_nobody_reads_that_it_is_tried_again_later() {
+    let stage = Stage::new([not_now("no room"), Piece::Runs(Now::GoOn)]).await;
+    stage.passes(5).await;
+    assert_eq!(stage.said(), ["go on"; 2]);
+    assert_eq!(stage.standing(), Standing::Works);
+}
+
+/// `Background` starts work again after a panic. The owner must be able to stop the update after it, too.
+#[tokio::test(start_paused = true)]
+async fn when_the_work_starts_again_it_takes_stops_again() {
+    let mut stage = Stage::new([not_now("no room")]).await;
+    let background = stage.background.take().unwrap();
+    background.stop(Duration::ZERO).await;
+    assert_eq!(stage.work.stop(WHY).await, Err(NotStopped::ProgramEnds));
+    let restarts = Restarts {
+        most: 0,
+        within: Duration::from_secs(60),
+    };
+    stage.background = Some(Background::start(vec![stage.work.clone()], restarts));
+    stage.a_moment().await;
+    let answer = timeout(Duration::from_secs(1), stage.work.stop(WHY)).await;
+    assert_eq!(answer.unwrap(), Ok(()));
+}
