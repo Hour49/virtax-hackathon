@@ -1,6 +1,7 @@
 //! Does an old version still work with the new data, beside the new app (spec 05, "Is the old version
 //! still safe?")?
 
+mod side_by_side;
 mod texts;
 
 use crate::copy::{Copier, WorldFailed};
@@ -9,14 +10,13 @@ use crate::run::asking::{Question, Says, says};
 use crate::run::new_app::owner_checks;
 use crate::run::worlds::people_of;
 use futures_util::{StreamExt, TryStreamExt, stream};
+use side_by_side::{Before, Left};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use texts::{Shown, typed};
 use yours_core::Answer;
 use yours_core::ids::{MachineId, OperationId, PersonId, PointId, UpdateId, VersionId};
-use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, Retire, SecondApp, SecondMachine, TestWorld,
-};
+use yours_core::ports::fleet::{Fleet, FleetError, SecondApp, SecondMachine, TestWorld};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{
     AccessChange, ChangeError, LiveStore, ReleaseState, StoreError, Switch,
@@ -114,11 +114,17 @@ struct Plan<'a> {
 }
 
 impl Plan<'_> {
-    /// The checks of the old version that may share a world. Each wish was written and tested alone, so it
-    /// may hide what the next check looks for. Those of the owner are written to go together.
-    fn turns(&self) -> impl Iterator<Item = &[Question]> {
-        let wishes = self.of_wishes.chunks(1);
-        wishes.chain([self.of_old_owner.as_slice()])
+    /// All worlds of both halves. The checks of the old version in one turn may share a world. Each wish was
+    /// written and tested alone, so it may hide what the next check looks for. Those of the owner are written to
+    /// go together.
+    fn turns(&self) -> Vec<Turn<'_>> {
+        let halves = [App::Old, App::New].into_iter();
+        let turns = halves.flat_map(|first| {
+            let wishes = self.of_wishes.chunks(1);
+            let checks = wishes.chain([self.of_old_owner.as_slice()]);
+            checks.map(move |of_old| Turn { first, of_old })
+        });
+        turns.collect()
     }
 }
 
@@ -155,20 +161,7 @@ impl Mixed {
         release: &NewRelease,
     ) -> Result<(), Stop> {
         let plan = self.plan(update, old, release).await?;
-        // What an app showed before anything was typed. It proves nothing in either half.
-        let mut before = None;
-        for first in [App::Old, App::New] {
-            for of_old in plan.turns() {
-                let turn = Turn { first, of_old };
-                let world = self.world(&plan).await?;
-                let ended = self.turn(&plan, &world, turn, &mut before).await;
-                // Without this there is no answer. The end of the update finds the world.
-                let dropped = self.parts.copier.drop_world(&world.new.id).await;
-                dropped.map_err(ours)?;
-                ended?;
-            }
-        }
-        Ok(())
+        self.all_worlds(&plan).await
     }
 
     /// `Unsafe` before any machine starts, if it can't work or nobody can say what it has to do.
@@ -230,9 +223,8 @@ impl Mixed {
         row.ok_or_else(|| ours("a version that the old one is built on is not in the ledger"))
     }
 
-    /// With the new data and the new release, and the gate is open. After an error nothing of it is left,
-    /// or the end of the update finds it.
-    async fn world(&self, plan: &Plan<'_>) -> Result<Both, Stop> {
+    /// With the new data and the new release, and the gate is open.
+    async fn world(&self, plan: &Plan<'_>) -> Result<Both, (Stop, Left)> {
         let serves = Serves::Everyone {
             release: plan.release.id.clone(),
         };
@@ -241,7 +233,7 @@ impl Mixed {
         let made = copier.world_beside(plan.update, app, &serves, beside);
         let world = match made.await {
             Ok(world) => world,
-            Err(error) => return Err(self.not_made(plan.update, error).await),
+            Err(error) => return Err(not_made(&error)),
         };
         let ready = match &world.beside {
             Some(SecondMachine { app, .. }) => self.make_ready(plan, &world).await.map(|()| app),
@@ -257,39 +249,9 @@ impl Mixed {
                 new: world,
             }),
             Err(stop) => {
-                let dropped = self.parts.copier.drop_world(&world.id).await;
-                Err(dropped.err().map_or(stop, ours))
+                let (ended, left) = self.removed(&world.id, Err(stop)).await;
+                Err((ended.err().unwrap_or(Stop::Unknown), left))
             }
-        }
-    }
-
-    /// Nobody can name what the fleet may have made, so all worlds of this update go. This is the only one.
-    async fn not_made(&self, update: &UpdateId, error: WorldFailed) -> Stop {
-        if error == WorldFailed::NotACopy {
-            // It has the live database.
-            return ours(error);
-        }
-        let worlds = Retire::Worlds(MadeFor::Update(update.clone()));
-        if let Err(error) = self.parts.fleet.retire(&worlds).await {
-            return ours(error);
-        }
-        match error {
-            WorldFailed::Fleet(FleetError::CannotStart { .. } | FleetError::StillStarting) => {
-                Stop::Unknown
-            }
-            WorldFailed::Fleet(
-                FleetError::Full
-                | FleetError::NotBuilt
-                | FleetError::OtherBase
-                | FleetError::Platform(_)
-                | FleetError::Ledger(_),
-            )
-            | WorldFailed::NoPoint
-            | WorldFailed::NotACopy
-            | WorldFailed::NotPaused
-            | WorldFailed::Points(_)
-            | WorldFailed::Store(_)
-            | WorldFailed::Ledger(_) => ours(error),
         }
     }
 
@@ -327,27 +289,29 @@ impl Mixed {
         Ok(())
     }
 
-    /// `before` is filled in the first world. The others are copies of the same data.
+    /// The others are copies of the same data as the first world, so they need no look of their own at what stood
+    /// there before. If the first world comes to no answer, theirs does not count, and nobody waits for ever.
     async fn turn(
         &self,
         plan: &Plan<'_>,
         world: &Both,
         Turn { first, of_old }: Turn<'_>,
-        before: &mut Option<BTreeSet<String>>,
+        before: &Before,
+        is_first: bool,
     ) -> Result<(), Stop> {
         let (second, of_first, of_second) = match first {
             App::Old => (App::New, of_old, plan.of_new.as_slice()),
             App::New => (App::Old, plan.of_new.as_slice(), of_old),
         };
-        let before = match before {
-            Some(before) => before,
-            None => before.insert(self.shown_before(plan, world).await?),
-        };
+        if is_first {
+            before.tell(self.shown_before(plan, world).await?);
+        }
         // It passed these before, and nobody has done anything here yet.
         let blames_nobody = first == App::New;
         self.ask(world, first, of_first, blames_nobody).await?;
 
         let mut texts = typed(of_first, &plan.of_wishes);
+        let before = before.known().await;
         texts.retain(|text| !before.contains(text));
         let [by_first, by_second] = self
             .look_in_both(plan, world, [first, second], &texts)
@@ -459,5 +423,27 @@ fn question(row: &VersionRecord, build: &Build) -> Question {
     Question {
         check: build.check.clone(),
         wish: Some(row.family.clone()),
+    }
+}
+
+/// After this, nobody can name what the fleet may have made.
+fn not_made(error: &WorldFailed) -> (Stop, Left) {
+    match error {
+        WorldFailed::NotACopy => (ours(error), Left::LiveDatabase),
+        WorldFailed::Fleet(FleetError::CannotStart { .. } | FleetError::StillStarting) => {
+            (Stop::Unknown, Left::Something)
+        }
+        WorldFailed::Fleet(
+            FleetError::Full
+            | FleetError::NotBuilt
+            | FleetError::OtherBase
+            | FleetError::Platform(_)
+            | FleetError::Ledger(_),
+        )
+        | WorldFailed::NoPoint
+        | WorldFailed::NotPaused
+        | WorldFailed::Points(_)
+        | WorldFailed::Store(_)
+        | WorldFailed::Ledger(_) => (ours(error), Left::Something),
     }
 }

@@ -29,7 +29,7 @@ use yours_core::ports::live::{
     SwitchError,
 };
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::updates::NewRelease;
+use yours_core::ports::updates::{BuildAgain, NewRelease};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::text::Few;
@@ -38,6 +38,7 @@ use yours_testkit::build::{built, extra, file, person, release, school_time, ver
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -50,6 +51,7 @@ use yours_testkit::updates::{
 };
 use yours_updates::copy::{self, Copier};
 use yours_updates::pause::OnePause;
+use yours_updates::rebuild::{self, Rebuilder};
 use yours_updates::run::{Parts, Updates};
 use yours_updates::switch::{self, Switcher};
 
@@ -139,6 +141,15 @@ const LIMITS: Limits = Limits {
     },
 };
 
+/// Who builds the wishes again.
+#[derive(PartialEq, Eq)]
+enum Help {
+    /// A fake, with a plan for each try.
+    Planned,
+    /// The real one, in a program without an AI.
+    NoAi,
+}
+
 /// Everything outside of the program.
 struct Outside {
     platform: Arc<FakePlatform>,
@@ -173,7 +184,12 @@ impl Outside {
     }
 
     /// The old release is live, and the new one can be fetched.
-    async fn add_releases(&self, data: &Street, new_app: &'static str) -> FakeReleases {
+    async fn add_releases(
+        &self,
+        data: &Street,
+        new_app: &'static str,
+        help: &Help,
+    ) -> FakeReleases {
         let releases = FakeReleases::default();
         for (id, letter, says) in [("release-1", "a", "old app"), ("release-2", "b", new_app)] {
             let app = App {
@@ -184,7 +200,15 @@ impl Outside {
                 ledger: self.ledger.clone(),
                 live: self.live.clone(),
             };
-            let inside = Inside::default();
+            let mut inside = Inside::default();
+            if (id, help) == ("release-2", &Help::NoAi) {
+                // Zoe's wish made a file with this name.
+                let taken = file(
+                    "pages/dark.php",
+                    "<?php // The dark ages, for history class\n",
+                );
+                inside.files.insert(taken.path, taken.content);
+            }
             self.fleet
                 .add_app(&image(letter), Arc::new(app), inside)
                 .unwrap();
@@ -209,7 +233,7 @@ impl Outside {
     async fn add_wish(&self, id: &str, who: &str) {
         let base = self.ledger.base(&release("release-1")).await.unwrap();
         let text = wish_file(id, &format!("the wish {id} works"));
-        let page = file("pages/wish.php", &text);
+        let page = file(&format!("pages/{id}.php"), &text);
         let new = NewBuild {
             version: version(id),
             parent: base.unwrap().point,
@@ -244,7 +268,7 @@ impl Outside {
         }
     }
 
-    fn updates(&self, mounted: &Mounted, releases: FakeReleases) -> Updates {
+    fn updates(&self, mounted: &Mounted, releases: FakeReleases, help: &Help) -> Updates {
         let log: Arc<dyn OperationLog> = self.ledger.clone();
         let runner = Arc::new(Runner::new(log, Arc::new(NoHook)));
         let slowly = Arc::new(Slowly(self.live.clone()));
@@ -288,17 +312,29 @@ impl Outside {
             release: slowly,
             fleet: self.fleet.clone(),
             releases: Arc::new(releases),
-            build: Arc::new(self.builds()),
+            build: self.builds_again(mounted, help),
             checks: Arc::new(checks),
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(old_versions()),
+            kept: Arc::new(FakeKeptPages::default()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             known_pages: BTreeSet::new(),
         })
+    }
+
+    fn builds_again(&self, mounted: &Mounted, help: &Help) -> Arc<dyn BuildAgain> {
+        match help {
+            Help::Planned => Arc::new(self.builds()),
+            Help::NoAi => Arc::new(Rebuilder::new(rebuild::Ports {
+                fleet: self.fleet.clone(),
+                workspace: self.platform.clone(),
+                rebuild: mounted.rebuild.clone(),
+            })),
+        }
     }
 
     /// Ana's wish still fits. Ben's has to be written again, and Zoe's is wrong each time.
@@ -337,14 +373,22 @@ pub struct Frame {
 
 impl Town {
     pub async fn new() -> Self {
-        Self::with_a_new_app_that("new app").await
+        Self::with("new app", Help::Planned).await
     }
 
     pub async fn with_a_new_app_that(says: &'static str) -> Self {
+        Self::with(says, Help::Planned).await
+    }
+
+    pub async fn without_an_ai() -> Self {
+        Self::with("new app", Help::NoAi).await
+    }
+
+    async fn with(says: &'static str, help: Help) -> Self {
         let (public, public_door) = door();
         let (data, data_door) = door();
         let outside = Outside::new().await;
-        let releases = outside.add_releases(&data, says).await;
+        let releases = outside.add_releases(&data, says, &help).await;
         for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
             outside.add_wish(id, who).await;
         }
@@ -356,6 +400,7 @@ impl Town {
             fleet: outside.fleet.clone(),
             workspace: outside.platform.clone(),
             dialer: outside.platform.clone(),
+            kept: Arc::new(FakeKeptPages::default()),
             clock: outside.clock.clone(),
             ids: outside.ids.clone(),
             runner: Arc::new(Runner::new(outside.ledger.clone(), Arc::new(NoHook))),
@@ -363,7 +408,7 @@ impl Town {
         };
         let settings = router::Settings::new("http", HOST);
         let mounted = mount(ports, settings, [3; 32]).await.unwrap();
-        let updates = outside.updates(&mounted, releases);
+        let updates = outside.updates(&mounted, releases, &help);
         updates.recover().await.unwrap();
         let Mounted {
             access,

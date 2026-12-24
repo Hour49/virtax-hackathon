@@ -291,6 +291,9 @@ fn is_there(no: &No) -> bool {
 fn not_built(words: &WishWords, no: &No, page: &Page, around: &Around<'_>) -> String {
     let (open, label) = if is_there(no) {
         (act(&[open_my_app(around)]), "Did you mean something else?")
+    } else if matches!(no, No::NoAnswer | No::Updated) {
+        // Their words were not the reason, and the same ones may work now.
+        (String::new(), "Your wish")
     } else {
         (String::new(), "Say it another way")
     };

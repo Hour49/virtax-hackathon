@@ -1063,9 +1063,14 @@ fn every_no_has_its_sentence() {
     let send = full("{send}");
     for (no, sentence) in sentences() {
         let page = shown_no(no.clone());
-        let expected = format!(
-            "# We didn't build this wish\n{sentence}\nSay it another way\n[Tick off steps.]\n{send}"
-        );
+        // After "Please ask again." nobody has to look for other words.
+        let label = if sentence.ends_with("Please ask again.") {
+            "Your wish"
+        } else {
+            "Say it another way"
+        };
+        let expected =
+            format!("# We didn't build this wish\n{sentence}\n{label}\n[Tick off steps.]\n{send}");
         assert_eq!(read(&page.body), expected, "{no:?}");
     }
 }

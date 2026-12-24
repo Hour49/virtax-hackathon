@@ -1,11 +1,12 @@
 //! What the run hears about a comparison. The place goes to the AI and into the log.
 
 use super::FIRST;
-use crate::compare::{CompareInput, Comparison, Fault, Gap, Look, Reason, Verdict};
+use super::kept::differs;
+use crate::compare::{CompareInput, Comparison, Fault, Gap, Look, Reason, StepKey, Verdict};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{Compared, Itself};
 use yours_core::ports::versions::{CheckError, LastFailure, VisitError};
-use yours_core::version::Verdict as Said;
+use yours_core::version::{NotSeen, Verdict as Said};
 
 const VERSION: &str = "the whole version";
 const NEW_APP: &str = "the whole app";
@@ -44,7 +45,18 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
         },
     };
     let failure = why.map(|why| LastFailure::OtherTest { why });
-    Ok(Compared { verdict, failure })
+    let is_known = matches!(verdict, Said::Passed | Said::LooksDifferent);
+    let unreached = is_known.then(|| comparison.unreached.clone());
+    Ok(Compared {
+        verdict,
+        failure,
+        differs: (verdict == Said::LooksDifferent).then(|| differs(input, comparison)),
+        not_seen: NotSeen {
+            pages: unreached.unwrap_or_default(),
+            // Whoever planned the journeys knows which ones were left out.
+            ..NotSeen::default()
+        },
+    })
 }
 
 /// What the run hears about the plain new app next to itself. Only what a second time can settle is unknown.
@@ -108,12 +120,15 @@ fn words(fault: Fault) -> &'static str {
     }
 }
 
-/// Such as "journey check, step 2, on /messages: other content". It names a page only if it is on our own
-/// list, because every other address is a text of a version. Without a step it is about the `whole`.
+/// Such as "journey check, step 2, on /messages: other content". Without a step it is about the `whole`.
 fn place<Kind>(input: &CompareInput, reason: &Reason<Kind>, whole: &str, what: &str) -> String {
-    let Some(key) = &reason.step else {
-        return format!("{whole}: {what}");
-    };
+    let step = reason.step.as_ref().map(|key| place_of(input, key));
+    format!("{}: {what}", step.as_deref().unwrap_or(whole))
+}
+
+/// Such as "journey check, step 2, on /messages". It names a page only if it is on our own list, because every
+/// other address is a text of a version.
+pub(super) fn place_of(input: &CompareInput, key: &StepKey) -> String {
     let runs = [&input.a, &input.a2, &input.a_plus, &input.b, &input.b_plus];
     let mut steps = FIRST
         .iter()
@@ -122,5 +137,5 @@ fn place<Kind>(input: &CompareInput, reason: &Reason<Kind>, whole: &str, what: &
     let page = page.and_then(|step| step.address.split('?').next());
     let page = page.filter(|page| input.known_pages.contains(*page));
     let page = page.map_or(String::new(), |page| format!(", on {page}"));
-    format!("journey {}, step {}{page}: {what}", key.journey, key.step)
+    format!("journey {}, step {}{page}", key.journey, key.step)
 }
