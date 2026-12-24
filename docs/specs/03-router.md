@@ -30,7 +30,44 @@ A pure function decides from the person's current version:
 | Uses a personal version, or a version not approved for sharing | Their private fork |
 | Is trying a new version | A trial fork, on `try.<host>`, until they answer yes or no |
 | Has a version that cannot start | Main app, with a small notice from us |
-| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why (`choice::after_the_update`; the updates are in the ledger) |
+| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why, see below |
+
+### What a person hears after an update
+
+An update changes the app of everybody at one moment. Each person hears in one plain sentence what it did with **their** app.
+
+| What happened | The sentence | Known from |
+|---|---|---|
+| `VersionCameAlong` | "The app was updated, and your version came along." | Their row has the new build that this update made of their version |
+| `OldVersionStays(why)` | "The app was updated. You keep your old version for now, because ..." | Their row still has the version from before |
+| `VersionLeftBehind(why)` | "The app was updated, and your version could not come along, because ... This is the normal app. Your wish and everything you saved are kept." | They used a version, and their row says main app |
+| `AppUpdated` | "The app was updated." | They used no version, or we know no more than that |
+
+| Why | They keep the old one, because | It could not come along, because | In the ledger |
+|---|---|---|---|
+| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, or the test of this person's records |
+| `LooksDifferent` | a page of the new one looks different. | a page of it looks different now. | No test failed, the comparison says "looks different", and the owner has not said yes |
+| `BuiltOnAnother` | it is built on another version that could not come along. | the same | No try has begun |
+| `NotSure` | we could not test the new one completely. | we could not test it completely. | Everything else, also a version that was in no test |
+
+- **Where the facts come from.** `choice::after_the_update` gets the person's row in the live database, the live release, and the updates of the ledger, and nothing else. An app can't make us say any of these sentences: we never read its pages for them.
+- **It has to be the work of the switch.** The update is `done`, its release is live, and the person's epoch is the one right after `used_before.last_epoch`. As soon as they choose something themselves, that is over. If their row has a version that is neither the old one nor its new build, we say nothing about it.
+- **The reason only explains.** Where the person is now says the live database.
+- **If nobody can know more, we say less.** The release changed, and the ledger can't be read: the open page says only "The app was updated."
+
+**In the page that is still open.** The next click in it can't be answered any more: its address belongs to the old release. If the live release is another one than that of the view, the answer is `OurPage::AfterUpdate` with the sentence (status 409). Its heading says the same in short: "Your version came along", "You keep your old version for now", "Your version could not come along", "The app is newer now". Next to the version, the normal app of somebody (`/normal`) says only "The app was updated." In all other cases it stays `OurPage::Moved`, "This page is out of date": they moved by themselves, opened too many pages, or tried a version and the trial is over.
+
+**In our bar.** The next time our page is opened, the sentence stands under the bar, as a `role="status"`.
+
+- **What is good, or changes nothing for the person, is said once** (`VersionCameAlong`, `OldVersionStays`, `AppUpdated`). It counts as said when our page came with it and with the app. An error page, `/normal` and `try` don't count.
+- **`VersionLeftBehind` stays until the person chooses a version,** so that nobody has to wonder where theirs is.
+- **What was said is remembered in the browser,** in a cookie of ours on `app` (`__Host-told`) that lasts for a year. It says which person saw which release here last, as two hashes. So it needs no table, and after another person signs in at the same computer, they hear their own news. Whoever deletes it hears the sentence about their version once more.
+- **"The app was updated." is said only in a browser in which this person has seen another release.** Somebody new has nothing to compare it with.
+- There is no button to close it. It would have to load the page again, and what somebody has typed in the app would be gone.
+
+**"Open again" is a button in our bar.** Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the button.
+
+**Typed text.** A save that comes after the switch gets the text back, as in "The gate". "Open again" opens a new page and takes that text away, so the page says first: "Copy it before you press "Open again"." What somebody is still typing stays in their page until they send it.
 
 ## A request
 

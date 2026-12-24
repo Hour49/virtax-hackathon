@@ -49,6 +49,14 @@ pub fn people() -> Vec<TestPerson> {
     .into()
 }
 
+/// One more pupil who can sign in.
+pub fn pupil(id: &str, name: &str) -> TestPerson {
+    TestPerson {
+        id: person(id),
+        name: name.to_owned(),
+    }
+}
+
 pub struct Ours {
     pub stage: Stage,
     pub frame: Arc<Frame>,

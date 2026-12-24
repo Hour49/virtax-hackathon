@@ -59,6 +59,8 @@ fn words(page: &OurPage) -> Words<'_> {
             "Your app has changed since you opened it.",
             None,
         ),
+        // Not built yet.
+        OurPage::AfterUpdate { .. } => ("", "", None),
         OurPage::Starting { typed } => (
             "The app is starting",
             "Please try again in a moment.",
@@ -103,7 +105,10 @@ impl OurPages for Pages {
             let _ = write!(body, "<p>{NOTHING_SAVED}</p>");
         }
         let _ = match page {
-            OurPage::Moved | OurPage::GivenBack { .. } | OurPage::Refused => {
+            OurPage::Moved
+            | OurPage::AfterUpdate { .. }
+            | OurPage::GivenBack { .. }
+            | OurPage::Refused => {
                 write!(body, "<p>{}</p>", escape(LINK_ABOVE))
             }
             OurPage::TooLarge | OurPage::TooSlow => Ok(()),

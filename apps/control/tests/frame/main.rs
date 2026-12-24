@@ -8,6 +8,7 @@
     clippy::indexing_slicing
 )]
 
+mod after_update;
 mod around;
 mod browser;
 mod forms;

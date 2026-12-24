@@ -2,7 +2,7 @@
 
 use crate::stage::{ANA, BEN, HOST, Stage, all, enter, play, text};
 use control::router::{OurPage, Show, ViewError};
-use yours_core::choice::Notice;
+use yours_core::choice::{Notice, WhyNot};
 use yours_core::ids::UpdateId;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
@@ -300,7 +300,10 @@ fn whoever_was_left_behind_is_told_on_the_main_app_and_not_in_a_trial() {
         update.used_before = [(person(ANA), before)].into();
         stage.ledger.save_update(&update).await.unwrap();
         let tab = stage.opens(ANA, Show::Current).await;
-        assert_eq!(tab.view.notice, Some(Notice::VersionLeftBehind));
+        assert_eq!(
+            tab.view.notice,
+            Some(Notice::VersionLeftBehind(WhyNot::NotSure))
+        );
         stage.tries(ANA, "steps").await;
         let tab = stage.opens(ANA, Show::Trial).await;
         assert_eq!(tab.view.notice, None);
