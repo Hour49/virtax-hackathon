@@ -29,9 +29,9 @@ const PAGE: PageLimits = PageLimits {
 /// versions". (guess)
 pub const MOST_NEW: usize = 8;
 
-/// So long somebody waits for a container, with its removal and its start. A page has less, so whoever is next has a
-/// place by then. (a starting value)
-pub const LONGEST_WAIT: Duration = Duration::from_secs(60);
+/// So long a page waits for its container, with the removal of another one and with the start. It has to be less than the
+/// 30 s that `control` gives a page. (a starting value)
+pub const LONGEST_WAIT: Duration = Duration::from_secs(20);
 
 /// Files of the app, by path.
 pub type Files = BTreeMap<FilePath, Vec<u8>>;
@@ -203,5 +203,18 @@ impl Site for Doorman {
 
     fn in_place_of_an_answer(&self, head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
         self.endpoint.in_place_of_an_answer(head, why)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// After that time, a check hears that the app gave no answer, and that counts against the change. Trouble of our own
+    /// must come before.
+    #[test]
+    fn a_page_of_a_check_waits_longer_than_a_container_may_take() {
+        let page = control::router::Settings::new("http", "localhost").answer_time;
+        assert!(LONGEST_WAIT < page, "{LONGEST_WAIT:?} and {page:?}");
     }
 }
