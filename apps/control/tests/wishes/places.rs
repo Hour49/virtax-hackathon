@@ -76,7 +76,7 @@ fn each_file_has_its_words() {
         let (Block::New { file, .. } | Block::Edit { file, .. }) = &part;
         let trying = passed_without(&[(1, file.as_str(), &[])], &[]);
         assert_eq!(
-            unsure(&change(&[part.clone()]), &trying).places,
+            unsure(&change(std::slice::from_ref(&part)), &trying).places,
             [words],
             "{part:?}"
         );

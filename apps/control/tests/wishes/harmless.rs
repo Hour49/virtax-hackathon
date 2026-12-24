@@ -17,107 +17,117 @@ const NASTY: &str =
     "\"'></textarea></title>--><script>steal()</script>&amp;<img src=x onerror=steal()>";
 const SECRET: &str = "the disk of machine-7 is full";
 
-/// Every page with a text from outside, and that text.
-fn pages() -> Vec<(&'static str, ManagePage<'static>)> {
-    let words = &text(NASTY);
-    let (id, typed) = (&version("steps"), NASTY);
-    let trying = &Trying {
+fn trying() -> Trying {
+    Trying {
         wish: version("steps"),
         until: school_time().plus(86_400),
         says: NASTY.to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
-    };
-    // The name of a file can have no such letters. This is one more lock.
-    let unsure = &Unsure {
+    }
+}
+
+/// The name of a file can have no such letters. This is one more lock.
+fn unsure() -> Unsure {
+    Unsure {
         places: vec![NASTY.to_owned()],
         parts: vec![NASTY.to_owned()],
+    }
+}
+
+/// Every state in which the first page has a text from outside.
+fn states() -> Vec<(&'static str, Now)> {
+    let words = || text(NASTY);
+    let in_line = Now::InLine {
+        words: words(),
+        before: 0,
     };
-    let of = |now| made(&first(&alone(now)));
-    let words = || words.clone();
-    let below = Page {
+    let ready = Now::Ready {
+        words: words(),
+        trying: trying(),
+        unsure: unsure(),
+    };
+    let own = Now::Own {
+        words: Some(words()),
+    };
+    let look_at = Label::new(NASTY).unwrap();
+    let already = Now::NotBuilt {
+        words: words(),
+        no: No::Already { look_at },
+    };
+    vec![
+        ("in line", in_line),
+        ("it waits", Now::Waits { words: words() }),
+        ("ready", ready),
+        ("their app", own),
+        ("again", Now::Again { words: words() }),
+        ("over", Now::Over { words: words() }),
+        ("out of date", Now::OutOfDate { words: words() }),
+        ("already", already),
+    ]
+}
+
+/// The apps and the earlier wishes below it.
+fn lists() -> Page {
+    Page {
         now: Now::Normal,
         apps: vec![App {
             version: wish("steps"),
-            words: Some(words()),
+            words: Some(text(NASTY)),
             is: Choice::Possible,
         }],
         earlier: vec![Earlier {
             wish: version("notes"),
-            words: words(),
+            words: text(NASTY),
             became: Became::NotKept,
         }],
+    }
+}
+
+/// The questions, and what a form that did not work gets.
+fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
+    let (id, words, typed) = (&version("steps"), &text(NASTY), NASTY);
+    let yes = Shows::Yes {
+        words,
+        trying: &trying(),
+        unsure: &unsure(),
+        problem: None,
     };
-    let ready = Now::Ready {
-        words: words(),
-        trying: trying.clone(),
-        unsure: unsure.clone(),
+    let no = Shows::No {
+        wish: id,
+        words,
+        problem: None,
     };
-    let look_at = Label::new(NASTY).unwrap();
+    let not_sent = Shows::NotSent {
+        typed,
+        why: NotSent::NoAnswer,
+    };
+    let ends = Shows::EndsTheWish {
+        wish: id,
+        words,
+        to: &AppVersion::Main,
+    };
     vec![
-        (
-            "in line",
-            of(Now::InLine {
-                words: words(),
-                before: 0,
-            }),
-        ),
-        ("it waits", of(Now::Waits { words: words() })),
-        ("ready", of(ready)),
-        (
-            "their app",
-            of(Now::Own {
-                words: Some(words()),
-            }),
-        ),
-        ("again", of(Now::Again { words: words() })),
-        ("over", of(Now::Over { words: words() })),
-        ("out of date", of(Now::OutOfDate { words: words() })),
-        (
-            "already",
-            of(Now::NotBuilt {
-                words: words(),
-                no: No::Already { look_at },
-            }),
-        ),
-        ("the lists", made(&first(&below))),
-        (
-            "yes?",
-            made(&Shows::Yes {
-                words: &words(),
-                trying,
-                unsure,
-                problem: None,
-            }),
-        ),
-        (
-            "no?",
-            made(&Shows::No {
-                wish: id,
-                words: &words(),
-                problem: None,
-            }),
-        ),
+        ("yes?", made(&yes)),
+        ("no?", made(&no)),
         ("one at a time", made(&Shows::OneAtATime { typed })),
-        (
-            "not sent",
-            made(&Shows::NotSent {
-                typed,
-                why: NotSent::NoAnswer,
-            }),
-        ),
+        ("not sent", made(&not_sent)),
         ("signed out", made(&Shows::SignedOut { typed })),
         ("no session", made(&Shows::NoAnswer { typed })),
         ("no AI", made(&Shows::NoAi { typed })),
-        (
-            "it ends",
-            made(&Shows::EndsTheWish {
-                wish: id,
-                words: &words(),
-                to: &AppVersion::Main,
-            }),
-        ),
+        ("it ends", made(&ends)),
     ]
+}
+
+/// Every page with a text from outside.
+fn pages() -> Vec<(&'static str, ManagePage<'static>)> {
+    let states = states().into_iter();
+    let mut pages: Vec<_> = states
+        .map(|(name, now)| (name, made(&first(&alone(now)))))
+        .collect();
+    pages.push(("the lists", made(&first(&lists()))));
+    pages.extend(answers());
+    pages
 }
 
 #[test]

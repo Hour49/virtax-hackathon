@@ -1,6 +1,6 @@
 //! Everything that these pages say, once. `reader.rs` says how links, buttons and fields are written.
 //!
-//! **No other test repeats a sentence of ours.** One that has to know a page asks for its `heading`, by the
+//! **No other test repeats a sentence of ours.** One that has to know a page asks `known_by`, with the
 //! name that the page has here.
 
 use crate::reader::{names, read};
@@ -747,28 +747,15 @@ fn state(name: &str) -> Option<Now> {
     })
 }
 
-/// The questions, and what a form that did not work gets.
+fn later() -> Problem {
+    Problem::Later {
+        why: "secret: the wish of ana".to_owned(),
+    }
+}
+
+/// What a form that did not work gets, and the question before a wish ends.
 fn answer(name: &str) -> ManagePage<'static> {
     let (words, typed, id) = (&steps(), "And a clock.", &version("steps"));
-    let (trying, unsure, parts) = (&trying(7), &Unsure::default(), &some_parts());
-    let later = Problem::Later {
-        why: "secret: the wish of ana".to_owned(),
-    };
-    let yes = |unsure, problem| {
-        made(&Shows::Yes {
-            words,
-            trying,
-            unsure,
-            problem,
-        })
-    };
-    let no = |problem| {
-        made(&Shows::No {
-            wish: id,
-            words,
-            problem,
-        })
-    };
     let not_sent = |typed, why| made(&Shows::NotSent { typed, why });
     let ends = |to| {
         made(&Shows::EndsTheWish {
@@ -790,16 +777,8 @@ fn answer(name: &str) -> ManagePage<'static> {
         })
     };
     match name {
-        "yes?" => yes(parts, None),
-        "yes, all noticed?" => yes(unsure, None),
-        "yes, but too many records" => yes(unsure, Some(&Problem::TooManyRecords)),
-        "yes, but an update" => yes(unsure, Some(&Problem::Updating)),
-        "yes, but trouble" => yes(unsure, Some(&later)),
-        "no?" => no(None),
-        "no, but an update" => no(Some(&Problem::Updating)),
-        "no, but trouble" => no(Some(&later)),
         "another app, but an update" => not_there(&Problem::Updating),
-        "another app, but trouble" => not_there(&later),
+        "another app, but trouble" => not_there(&later()),
         "one at a time" => made(&Shows::OneAtATime { typed }),
         "nothing typed" => not_sent("", NotSent::Empty),
         "too long" => not_sent(typed, NotSent::TooLong),
@@ -811,6 +790,38 @@ fn answer(name: &str) -> ManagePage<'static> {
         "another app ends the wish" => ends(&AppVersion::Main),
         "another app of theirs ends the wish" => ends(&wish("colours")),
         "no answer from the stores" => made(&Shows::CantShow),
+        name => question(name),
+    }
+}
+
+/// "Keep this version?" and "Remove this version?"
+fn question(name: &str) -> ManagePage<'static> {
+    let (words, wish, trying) = (&steps(), &version("steps"), &trying(7));
+    let (unsure, parts) = (&Unsure::default(), &some_parts());
+    let yes = |unsure, problem| {
+        made(&Shows::Yes {
+            words,
+            trying,
+            unsure,
+            problem,
+        })
+    };
+    let no = |problem| {
+        made(&Shows::No {
+            wish,
+            words,
+            problem,
+        })
+    };
+    match name {
+        "yes?" => yes(parts, None),
+        "yes, all noticed?" => yes(unsure, None),
+        "yes, but too many records" => yes(unsure, Some(&Problem::TooManyRecords)),
+        "yes, but an update" => yes(unsure, Some(&Problem::Updating)),
+        "yes, but trouble" => yes(unsure, Some(&later())),
+        "no?" => no(None),
+        "no, but an update" => no(Some(&Problem::Updating)),
+        "no, but trouble" => no(Some(&later())),
         _ => panic!("no page has the name {name:?}"),
     }
 }
@@ -823,12 +834,43 @@ fn full(text: &str) -> String {
 }
 
 /// By this the other tests know a page.
-#[expect(dead_code)] // Until the pages are there.
-pub fn heading(name: &str) -> String {
+#[derive(Debug, PartialEq)]
+pub struct Known {
+    status: u16,
+    heading: String,
+    /// What went wrong, above the rest.
+    problem: Option<String>,
+    /// How far a wish has come. The heading is the same at each step.
+    steps: Vec<String>,
+}
+
+impl Known {
+    /// `text` is a page as `reader.rs` gives it.
+    pub fn read(status: u16, text: &str) -> Self {
+        let line = |mark: &str| text.lines().find_map(|line| line.strip_prefix(mark));
+        let marks = ["- ✓ ", "- ● ", "- ○ "];
+        let is_step = |line: &&str| marks.iter().any(|mark| line.starts_with(mark));
+        Self {
+            status,
+            heading: line("# ").unwrap_or_default().to_owned(),
+            problem: line("! ").map(str::to_owned),
+            steps: text.lines().filter(is_step).map(str::to_owned).collect(),
+        }
+    }
+}
+
+pub fn known_by(name: &str) -> Known {
     let found = PAGES.iter().find(|(known, _, _)| *known == name);
-    let (_, _, text) = found.unwrap_or_else(|| panic!("no page has the name {name:?}"));
-    let line = text.trim().lines().next().unwrap();
-    line.strip_prefix("# ").unwrap().to_owned()
+    let (_, says, text) = found.unwrap_or_else(|| panic!("no page has the name {name:?}"));
+    let status = match says {
+        Says::Fine => 200,
+        Says::NotUnderstood => 400,
+        Says::NotThere => 404,
+        Says::NotPossible => 409,
+        Says::Failed => 502,
+        Says::NotNow => 503,
+    };
+    Known::read(status, text)
 }
 
 #[test]

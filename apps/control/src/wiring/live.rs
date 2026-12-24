@@ -6,7 +6,7 @@ use super::missing::NotBuilt;
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Mounted, Parts, Ports, WiringError, installation, mount, random};
+use super::{Mounted, Parts, Ports, WiringError, installation, mount, not_connected, random};
 use crate::router;
 use crate::shell::settings::{self, Real};
 use std::fmt::Display;
@@ -59,14 +59,10 @@ pub struct Live {
     pub store: Arc<Postgres>,
     pub ledger: Arc<SqliteLedger>,
     pub fleet: Arc<MachineFleet>,
+    pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
-}
-
-fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
-    move |why| WiringError::NotConnected {
-        part,
-        why: why.to_string(),
-    }
+    /// The one of the whole program: for wishes, trials and updates.
+    pub runner: Arc<Runner>,
 }
 
 pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
@@ -93,7 +89,7 @@ pub async fn start<P: Platform>(
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
     let connected = connect_live(&database, &live.store).await;
-    let mut mounted = mount(live.ports(), router, random()?).await;
+    let mut mounted = mount(live.ports(), router, random()?).await?;
     let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
     let updates = parts.connect(&live, platform, &mounted)?;
     let recovering = Recovering(updates.clone());
@@ -146,7 +142,7 @@ impl UpdateParts {
         database: Arc<LiveMachine>,
         mounted: &Mounted,
     ) -> Self {
-        let runner = Arc::new(Runner::new(live.ledger.clone(), Arc::new(NoHook)));
+        let runner = live.runner.clone();
         let one_pause = OnePause::default();
         let size = live.fleet.settings().database;
         let copier = Arc::new(Copier::new(copy::Parts {
@@ -321,8 +317,10 @@ impl Live {
         };
         Ok(Self {
             store,
+            runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ledger,
             fleet: Arc::new(MachineFleet::new(outside, settings)),
+            workspace: platform.clone(),
             dialer: platform,
         })
     }
@@ -333,9 +331,13 @@ impl Live {
             release: self.store.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
+            runner: self.runner.clone(),
+            // The settings of a profile have no AI yet.
+            ai: None,
         }
     }
 }

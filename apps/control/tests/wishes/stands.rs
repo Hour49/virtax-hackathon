@@ -187,30 +187,48 @@ fn an_open_wish_shows_what_is_done_with_it() {
             },
         ),
     ] {
-        let mut answers = builder_says(doing.clone());
-        assert_eq!(
-            now("main", at("steps", state), &answers),
-            Ok(shows),
-            "{doing:?}"
-        );
-        // Our own trouble comes first: "We are building it" would not be true.
-        answers.waits = true;
-        let waits = Now::Waits { words: words() };
-        assert_eq!(
-            now("main", at("steps", state), &answers),
-            Ok(waits),
-            "{doing:?}"
-        );
+        let answers = builder_says(doing.clone());
+        let shown = now("main", at("steps", state), &answers);
+        assert_eq!(shown, Ok(shows), "{doing:?}");
     }
-    let in_line = Answers {
+}
+
+#[test]
+fn a_wish_in_line_says_how_many_come_first() {
+    let answers = Answers {
         before: 3,
         ..builder_says(working(Doing::Nothing, 1))
     };
     let shows = Now::InLine {
-        words: words(),
+        words: words("steps"),
         before: 3,
     };
-    assert_eq!(now("main", at("steps", Asked), &in_line), Ok(shows));
+    let shown = now("main", at("steps", WishState::Asked), &answers);
+    assert_eq!(shown, Ok(shows));
+}
+
+/// "We are building it" would not be true then.
+#[test]
+fn trouble_of_our_own_comes_first() {
+    use WishState::{Asked, Building, Checking, Sorted};
+    for (state, built) in [
+        (Asked, working(Doing::Nothing, 1)),
+        (Asked, working(Doing::WritesTest, 1)),
+        (Sorted, working(Doing::WritesTest, 3)),
+        (Building, working(Doing::WritesCode, 2)),
+        (Checking, working(Doing::RunsTest, 2)),
+        (Checking, Built::Checked),
+    ] {
+        let answers = Answers {
+            waits: true,
+            ..builder_says(built.clone())
+        };
+        let waits = Now::Waits {
+            words: words("steps"),
+        };
+        let shown = now("main", at("steps", state), &answers);
+        assert_eq!(shown, Ok(waits), "{built:?}");
+    }
 }
 
 /// The row in the live database counts. The ledger follows it a moment later.
