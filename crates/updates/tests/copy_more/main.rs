@@ -17,8 +17,9 @@ mod school_machine;
 mod stage;
 
 use outside::{Going, Strange};
-use stage::{Program, Stage, serves, the_update};
+use stage::{Program, Stage, app, serves, the_update};
 use yours_core::ids::PointId;
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::Gate;
 use yours_testkit::build::{operation, release};
@@ -139,4 +140,23 @@ fn no_school_begins_before_the_one_that_was_cut_off_is_ended() {
     assert_eq!(run(program.copier.recover()), Ok(Recovered::Ended));
     let point = school(&program, "school-3").unwrap();
     assert_eq!(stage.left(), [point.to_string()].into());
+}
+
+/// An update that is called off before its release has a base leaves no school behind.
+#[test]
+fn a_school_goes_without_a_base_and_stays_with_one() {
+    for has_base in [false, true] {
+        let stage = Stage::new();
+        let program = stage.start(Places::default());
+        let point = school(&program, "school-1").unwrap();
+        let id = release("release-2");
+        if has_base {
+            run(stage.fleet.build_base(&id, &app("b"), &point)).unwrap();
+        }
+        for _ in 0..2 {
+            assert_eq!(run(program.copier.drop_school(&id)), Ok(()));
+            let is_there = stage.left().iter().any(|one| one.contains(point.as_str()));
+            assert_eq!(is_there, has_base);
+        }
+    }
 }

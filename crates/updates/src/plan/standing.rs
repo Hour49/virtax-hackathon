@@ -1,7 +1,7 @@
 //! How a version stands: what follows from the record, and is never stored.
 
 use super::comparison::whole;
-use super::{Decision, GoesTo, InUse, MOST_TRIES, Versions, decide};
+use super::{Decision, GoesTo, InUse, MOST_ROUNDS, MOST_TRIES, Versions, decide};
 use std::collections::BTreeSet;
 use yours_core::ids::{BuildHash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
@@ -28,6 +28,13 @@ pub(super) enum Parent {
 
 pub(super) fn tries<'a>(record: &'a UpdateRecord, id: &VersionId) -> Option<&'a Tries> {
     record.versions.get(id)?.tries.as_ref()
+}
+
+/// How many rounds of tests of this build have begun.
+pub fn rounds(record: &UpdateRecord, id: &VersionId, build: &BuildHash) -> u8 {
+    let row = record.versions.get(id);
+    let begun = row.and_then(|row| row.rounds.get(build));
+    begun.copied().unwrap_or(0)
 }
 
 pub(super) fn candidate(tries: &Tries) -> Option<&Candidate> {
@@ -138,6 +145,12 @@ pub fn result(record: &UpdateRecord, versions: &Versions, id: &VersionId) -> Opt
         Parent::NotKnownYet => return None,
     };
     let tries = tries_on(record, id, &parent)?;
+    if let (Some(new), None) = (candidate(tries), last_try(tries, info))
+        && rounds(record, id, &new.build) >= MOST_ROUNDS
+    {
+        // Nobody asks again, so what is missing stays unknown.
+        return Some(VersionResult::Unsure);
+    }
     // A next try begins only after the last one failed.
     let before = (tries.number > 1).then_some(VersionResult::Failed);
     last_try(tries, info).or(before)
@@ -204,6 +217,18 @@ pub fn people(
         (person.clone(), to)
     });
     rows.collect()
+}
+
+/// The old versions that nobody may use with the new release: they have no new one that passed, and no
+/// test shows that they are safe. When the update is over, no try is left for any of them.
+pub fn left_behind(record: &UpdateRecord, versions: &Versions) -> BTreeSet<VersionId> {
+    if record.state != UpdateState::Done {
+        return BTreeSet::new();
+    }
+    let all = versions.parents_first().into_iter();
+    all.filter(|id| decision(record, versions, id).goes_to == GoesTo::MainApp)
+        .cloned()
+        .collect()
 }
 
 /// The versions that stay impossible, so the ledger's `cannot_start` is set for them: the old build

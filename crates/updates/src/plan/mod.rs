@@ -18,16 +18,21 @@ mod work;
 pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
-pub use standing::{cannot_start, decision, people, result};
+pub use standing::{cannot_start, decision, left_behind, people, result, rounds};
 pub use versions::{InUse, TreeError, Versions};
 pub use work::work;
 
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
+use yours_core::ports::versions::LastFailure;
 use yours_core::version::{OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict};
 
 /// How often one version is built again on one build of its parent (starting value).
 pub const MOST_TRIES: u8 = 3;
+
+/// How many rounds of tests one build gets when they say nothing (starting value). A hostile version can
+/// cause that on purpose, for example when it hangs up during a save.
+pub const MOST_ROUNDS: u8 = 3;
 
 pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord {
     UpdateRecord {
@@ -37,6 +42,9 @@ pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord 
         state: UpdateState::Planned,
         switch: None,
         versions: BTreeMap::new(),
+        used_before: BTreeMap::new(),
+        why_stopped: None,
+        cleared_up: false,
     }
 }
 
@@ -68,6 +76,8 @@ pub enum Event {
     SwitchNeverHappened(OperationId),
     /// The owner calls it off, or something failed before the switch.
     Stopped,
+    /// It is over, and nothing of its tests is left.
+    ClearedUp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +87,14 @@ pub enum VersionEvent {
         /// The new build of the parent. `None`: the main app of the new release.
         parent: Option<BuildHash>,
         number: u8,
+    },
+    /// Why this try did not pass. Stored together with the event that says so.
+    TryFails { number: u8, why: LastFailure },
+    /// Stored before the tests of this build begin: a new one, or the old one that people use now.
+    TestsBegin {
+        build: BuildHash,
+        /// From 1 to `MOST_ROUNDS`.
+        round: u8,
     },
     /// The try made no version. When the platform or the AI could not be reached, nothing is sent:
     /// the same try goes on later.
@@ -128,6 +146,10 @@ pub enum Refused {
     NotTheNextTry,
     #[error("there are only {MOST_TRIES} tries")]
     NoTryLeft,
+    #[error("this is not the next round of tests")]
+    NotTheNextRound,
+    #[error("there are only {MOST_ROUNDS} rounds of tests")]
+    NoRoundLeft,
     /// Only the comparison can say `LooksDifferent`, and an update never goes on with a new app
     /// that nobody is sure about.
     #[error("this test can't have this verdict")]
@@ -151,14 +173,14 @@ pub enum Work {
         parent: Option<BuildHash>,
         number: u8,
     },
-    /// Everything that has no answer yet, or an unsure one.
+    /// Everything that has no answer yet, or an unsure one. Send `TestsBegin` first.
     Test {
         version: VersionId,
         build: BuildHash,
         parts: BTreeSet<Part>,
         records_of: BTreeSet<PersonId>,
     },
-    /// Only when its people can't go to a new version now.
+    /// Only when its people can't go to a new version now. Send `TestsBegin` first.
     TestOldVersion {
         version: VersionId,
         build: BuildHash,

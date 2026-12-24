@@ -4,6 +4,7 @@ use crate::access::PersonAccess;
 use crate::ids::{Epoch, PersonId, ReleaseId, VersionId};
 use crate::serves::{AppVersion, Serves};
 use crate::time::Time;
+use crate::version::{UpdateRecord, UpdateState};
 
 /// Which of our addresses the person came through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,11 +56,33 @@ pub struct Destination {
 pub enum Notice {
     /// "Your version could not start, so this is the normal app."
     VersionCannotStart,
+    /// "The app was updated, and your version could not come along. ..."
+    VersionLeftBehind,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the person is not trying a version, or the time is up")]
 pub struct NoTrial;
+
+/// What a person has to know on the main app after the update that made this release live: their version
+/// was not carried over, so the update brought them here. As soon as they choose something themselves,
+/// they get a new epoch, and the notice is over.
+pub fn after_the_update(
+    person: &PersonId,
+    access: &PersonAccess,
+    live: &ReleaseId,
+    updates: &[UpdateRecord],
+) -> Option<Notice> {
+    let brought_here = |update: &UpdateRecord| {
+        let before = update.used_before.get(person);
+        update.state == UpdateState::Done
+            && update.to == *live
+            && before.and_then(|before| before.last_epoch.next().ok()) == Some(access.epoch())
+    };
+    let is_on_main = *access.version() == AppVersion::Main;
+    let is_left = is_on_main && updates.iter().any(brought_here);
+    is_left.then_some(Notice::VersionLeftBehind)
+}
 
 pub fn wanted(address: Address, access: &PersonAccess, now: Time) -> Result<Wanted, NoTrial> {
     let main_epoch = access.epoch();

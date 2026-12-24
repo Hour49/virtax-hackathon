@@ -4,8 +4,10 @@ use crate::formats::change::{Change, FilePath};
 use crate::formats::check::Check;
 use crate::formats::release::AppSource;
 use crate::ids::{
-    BuildHash, FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId, VersionId,
+    BuildHash, Epoch, FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId,
+    VersionId,
 };
+use crate::ports::versions::LastFailure;
 use crate::serves::AppVersion;
 use crate::text::Text;
 use crate::time::Time;
@@ -175,6 +177,13 @@ pub struct TestedVersion {
     pub tries: Option<Tries>,
     /// `None`: not tested, so it counts as unsafe.
     pub old_version: Option<OldVersionTest>,
+    /// How many rounds of tests have begun, for each new build and for the old one. A round is stored
+    /// before it begins, so a restart gives none away.
+    #[serde(default)]
+    pub rounds: BTreeMap<BuildHash, u8>,
+    /// Why the last try did not pass, for the next one and for the owner.
+    #[serde(default)]
+    pub last_failure: Option<LastFailure>,
 }
 
 /// The tries to build a version again on one build of its parent. When the parent is built again,
@@ -260,4 +269,21 @@ pub struct UpdateRecord {
     /// The operation that carries out the switch. The live database keeps the same ID.
     pub switch: Option<OperationId>,
     pub versions: BTreeMap<VersionId, TestedVersion>,
+    /// Who used a version when the switch was about to begin.
+    #[serde(default)]
+    pub used_before: BTreeMap<PersonId, UsedBefore>,
+    /// Why it stopped, for the owner.
+    #[serde(default)]
+    pub why_stopped: Option<String>,
+    /// Nothing of its tests is left, and the next update may begin.
+    #[serde(default)]
+    pub cleared_up: bool,
+}
+
+/// So that a person whose version could not come along is told so (`choice::after_the_update`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsedBefore {
+    pub version: VersionId,
+    /// The highest one that the person had. The switch gives the next one.
+    pub last_epoch: Epoch,
 }

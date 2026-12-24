@@ -5,10 +5,14 @@
 #[path = "../plan/stage.rs"]
 mod stage;
 
-use stage::{Row, Stage, old_work, test_work};
+use stage::{Row, Stage, V, new, old, old_work, test_work};
+use yours_core::ports::versions::LastFailure;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{Part, Verdict, VersionResult};
-use yours_updates::plan::{Event, GoesTo, PageFinding, Then, verdict_of};
+use yours_testkit::build::version;
+use yours_updates::plan::{
+    Event, GoesTo, MOST_ROUNDS, PageFinding, Refused, Then, left_behind, verdict_of,
+};
 
 const FAMILY: [Row<'_>; 2] = [("child", "top", &["ana"]), ("top", "main", &["ben"])];
 
@@ -59,4 +63,147 @@ fn a_redesigned_page_does_not_hide_one_that_was_not_compared() {
     stage.finds("steps", Part::Comparison, verdict_of(pages));
     assert_eq!(stage.result("steps"), Some(VersionResult::Unsure));
     assert_eq!(stage.decision("steps").then, Then::TestAgain);
+}
+
+const ALONE: [Row<'_>; 1] = [("steps", "main", &["ana"])];
+
+fn begins(build: &yours_core::ids::BuildHash, round: u8) -> V {
+    let build = build.clone();
+    V::TestsBegin { build, round }
+}
+
+/// The rounds of the new build end first, then those of the old one. After that nothing is left to do,
+/// and nobody goes to either of them.
+#[test]
+fn tests_that_say_nothing_end_after_the_last_round() {
+    for says_unsure in [true, false] {
+        let mut stage = Stage::new(&ALONE);
+        stage.is_built("steps", 1);
+        stage.all_pass_but("steps", Some(Part::OwnCheck));
+        let again = test_work("steps", 1, &[Part::OwnCheck], &[]);
+        for round in 1..=MOST_ROUNDS {
+            assert_eq!(stage.work()[0], again, "before round {round}");
+            stage.of("steps", begins(&new("steps", 1), round));
+            if says_unsure {
+                stage.finds("steps", Part::OwnCheck, Verdict::Unsure);
+            }
+        }
+        assert_eq!(stage.result("steps"), Some(VersionResult::Unsure));
+        let tested = Event::Tested {
+            without_the_owner: false,
+        };
+        for round in 1..=MOST_ROUNDS {
+            assert_eq!(stage.work(), [old_work("steps")], "before round {round}");
+            let testing = Refused::StillTesting(vec![version("steps")]);
+            stage.refuses(&tested, &testing);
+            stage.of("steps", begins(&old("steps"), round));
+        }
+        assert_eq!(stage.work(), []);
+        stage.happens(tested);
+        assert_eq!(stage.goes_to("steps"), GoesTo::MainApp);
+    }
+}
+
+/// What the last round found still counts, also when another part of it said nothing before.
+#[test]
+fn an_answer_in_the_last_round_counts() {
+    let mut stage = Stage::new(&ALONE);
+    stage.is_built("steps", 1);
+    for round in 1..=MOST_ROUNDS {
+        stage.of("steps", begins(&new("steps", 1), round));
+    }
+    stage.all_pass_but("steps", None);
+    assert_eq!(stage.result("steps"), Some(VersionResult::Passed));
+    assert_eq!(stage.goes_to("steps"), GoesTo::NewVersion);
+}
+
+#[test]
+fn rounds_are_counted_one_by_one_and_for_each_build() {
+    let mut stage = Stage::new(&ALONE);
+    let refuses = |stage: &Stage, build, round, why| {
+        stage.refuses_of("steps", begins(build, round), &why);
+    };
+    let (first, second) = (new("steps", 1), new("steps", 2));
+    refuses(&stage, &first, 1, Refused::OtherBuild);
+    stage.is_built("steps", 1);
+    refuses(&stage, &first, 0, Refused::NotTheNextRound);
+    refuses(&stage, &first, 2, Refused::NotTheNextRound);
+    for round in 1..=MOST_ROUNDS {
+        stage.of("steps", begins(&first, round));
+    }
+    refuses(&stage, &first, 1, Refused::NotTheNextRound);
+    refuses(&stage, &first, MOST_ROUNDS + 1, Refused::NoRoundLeft);
+    stage.finds("steps", Part::OwnCheck, Verdict::Failed);
+    stage.is_built("steps", 2);
+    // Code that is new gets its own rounds, and the old one is not tested any more.
+    refuses(&stage, &first, 1, Refused::OtherBuild);
+    stage.of("steps", begins(&second, 1));
+}
+
+/// The next try gets it. Tries on another build of the parent begin without one.
+#[test]
+fn the_last_failure_stays_until_the_tries_begin_again() {
+    let mut stage = Stage::new(&FAMILY);
+    stage.looks_different("top", 1);
+    stage.owner_says("top", true);
+    stage.begins("child", 1);
+    let why = LastFailure::NotUsable { why: "no".into() };
+    let fails = |number| V::TryFails {
+        number,
+        why: why.clone(),
+    };
+    stage.refuses_of("child", fails(2), &Refused::NotTheNextTry);
+    stage.of("child", fails(1));
+    stage.of("child", V::NotUsable { number: 1 });
+    stage.begins("child", 2);
+    let kept = |stage: &Stage| {
+        stage.record.versions[&version("child")]
+            .last_failure
+            .clone()
+    };
+    assert_eq!(kept(&stage), Some(why.clone()));
+    stage.owner_says("top", false);
+    stage.passes("top", 2);
+    stage.begins("child", 1);
+    assert_eq!(kept(&stage), None);
+}
+
+/// Whoever could not go anywhere is on the main app, whether tries were left or not. Their old version
+/// must not run on the new data.
+#[test]
+fn only_a_safe_old_version_is_not_left_behind() {
+    let rows: [Row<'_>; 4] = [
+        ("passes", "main", &["ana"]),
+        ("safe", "main", &["ben"]),
+        ("unsafe", "main", &["eva"]),
+        ("unsure", "main", &["dan"]),
+    ];
+    let mut stage = Stage::new(&rows);
+    stage.passes("passes", 1);
+    for (id, safety) in [("safe", Safe), ("unsafe", Unsafe)] {
+        stage.fails(id, 1);
+        stage.old_is(id, safety);
+    }
+    stage.is_built("unsure", 1);
+    for round in 1..=MOST_ROUNDS {
+        stage.of("unsure", begins(&new("unsure", 1), round));
+        stage.of("unsure", begins(&old("unsure"), round));
+    }
+    assert_eq!(left_behind(&stage.record, &stage.versions), [].into());
+    stage.happens(Event::Tested {
+        without_the_owner: false,
+    });
+    stage.happens(Event::Prepared);
+    let switch = yours_testkit::build::operation("the-switch");
+    stage.refuses(
+        &Event::ClearedUp,
+        &Refused::WrongState(yours_core::version::UpdateState::Ready),
+    );
+    stage.happens(Event::SwitchBegins(switch.clone()));
+    stage.happens(Event::Switched(switch));
+    let left = left_behind(&stage.record, &stage.versions);
+    assert_eq!(left, [version("unsafe"), version("unsure")].into());
+    assert!(!stage.record.cleared_up);
+    stage.happens(Event::ClearedUp);
+    assert!(stage.record.cleared_up);
 }

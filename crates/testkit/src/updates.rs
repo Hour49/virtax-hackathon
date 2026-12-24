@@ -11,8 +11,8 @@ use yours_core::ids::{BuildHash, Hash, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, FourWay, How, NewRelease, NoBuild, OldWithNew, ReleaseError,
-    Releases, TryOrder, Worlds,
+    BuildAgain, BuiltAgain, Compared, FourWay, How, NewRelease, NoBuild, OldWithNew, OnePerson,
+    RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds,
 };
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::text::Few;
@@ -186,12 +186,38 @@ impl FourWay for FakeFourWay {
     }
 }
 
+type Finds = Box<dyn Fn(&OnePerson<'_>) -> Result<Verdict, CheckError> + Send + Sync>;
+
+/// The test decides about each person.
+pub struct FakeRecords(Finds);
+
+impl FakeRecords {
+    pub fn new(
+        finds: impl Fn(&OnePerson<'_>) -> Result<Verdict, CheckError> + Send + Sync + 'static,
+    ) -> Self {
+        Self(Box::new(finds))
+    }
+}
+
+impl RecordsOfPeople for FakeRecords {
+    fn are_found<'a>(&'a self, one: &'a OnePerson<'a>) -> Answer<'a, Verdict, CheckError> {
+        Box::pin(async move { (self.0)(one) })
+    }
+}
+
+/// How the test of an old version ends each time. `Err`: our own failure.
+type OldAnswer = Result<Option<OldVersionSafety>, CheckError>;
+
 #[derive(Default)]
-pub struct FakeOldWithNew(Mutex<BTreeMap<VersionId, Option<OldVersionSafety>>>);
+pub struct FakeOldWithNew(Mutex<BTreeMap<VersionId, OldAnswer>>);
 
 impl FakeOldWithNew {
     pub fn says(&self, version: &VersionId, safety: Option<OldVersionSafety>) {
-        lock(&self.0).insert(version.clone(), safety);
+        self.answers(version, Ok(safety));
+    }
+
+    pub fn answers(&self, version: &VersionId, answer: OldAnswer) {
+        lock(&self.0).insert(version.clone(), answer);
     }
 }
 
@@ -203,8 +229,8 @@ impl OldWithNew for FakeOldWithNew {
         _: &'a NewRelease,
     ) -> Answer<'a, Option<OldVersionSafety>, CheckError> {
         Box::pin(async move {
-            let said = lock(&self.0).get(&old.id).copied();
-            said.ok_or_else(|| unknown("nobody planned this test"))
+            let said = lock(&self.0).get(&old.id).cloned();
+            said.unwrap_or_else(|| Err(unknown("nobody planned this test")))
         })
     }
 }

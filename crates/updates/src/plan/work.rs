@@ -1,7 +1,9 @@
 //! What can be done next.
 
-use super::standing::{Parent, candidate, last_try, old_version, open, parent, result, tries_on};
-use super::{InUse, MOST_TRIES, Versions, Work};
+use super::standing::{
+    Parent, candidate, last_try, old_version, open, parent, result, rounds, tries_on,
+};
+use super::{InUse, MOST_ROUNDS, MOST_TRIES, Versions, Work};
 use yours_core::ids::{BuildHash, VersionId};
 use yours_core::version::{Tries, Try, UpdateRecord, UpdateState, VersionResult};
 
@@ -33,7 +35,7 @@ pub fn work(record: &UpdateRecord, versions: &Versions) -> Vec<Work> {
         };
         if let Parent::Ready(parent) = parent(record, versions, info) {
             let tries = tries_on(record, id, &parent);
-            all.extend(on_new_version(id, info, parent, tries));
+            all.extend(on_new_version(record, id, info, parent, tries));
         }
         if needs_old_version(record, versions, id) {
             all.push(Work::TestOldVersion {
@@ -45,7 +47,8 @@ pub fn work(record: &UpdateRecord, versions: &Versions) -> Vec<Work> {
     all
 }
 
-/// We know that its people can't go to a new version now, and not if they can stay.
+/// We know that its people can't go to a new version now, and not if they can stay. After the last round
+/// it stays unknown, and counts as unsafe.
 pub(super) fn needs_old_version(
     record: &UpdateRecord,
     versions: &Versions,
@@ -54,9 +57,13 @@ pub(super) fn needs_old_version(
     let result = result(record, versions, id);
     result.is_some_and(|result| result != VersionResult::Passed)
         && old_version(record, versions, id).is_none()
+        && versions
+            .get(id)
+            .is_some_and(|info| rounds(record, id, &info.build) < MOST_ROUNDS)
 }
 
 fn on_new_version(
+    record: &UpdateRecord,
     id: &VersionId,
     info: &InUse,
     parent: Option<BuildHash>,
@@ -80,7 +87,8 @@ fn on_new_version(
     let new = candidate(tries)?;
     let open = open(new, info);
     if !open.parts.is_empty() || !open.records_of.is_empty() {
-        return Some(Work::Test {
+        let has_round = rounds(record, id, &new.build) < MOST_ROUNDS;
+        return has_round.then(|| Work::Test {
             version: id.clone(),
             build: new.build.clone(),
             parts: open.parts,

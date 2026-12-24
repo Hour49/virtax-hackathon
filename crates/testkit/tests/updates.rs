@@ -42,7 +42,7 @@ async fn setup() -> Setup {
     old.build.as_mut().unwrap().clean_point = point;
     let order = |number: u8| TryOrder {
         old: old.clone(),
-        old_parent: points[0].clone(),
+        old_parent: Some(points[0].clone()),
         version: version(&format!("steps-try-{number}")),
         release: release("release-2"),
         parent: NewParent {

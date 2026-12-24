@@ -3,7 +3,7 @@
 use crate::Answer;
 use crate::formats::check::Check;
 use crate::formats::release::{AppSource, Migration};
-use crate::ids::{PointId, ReleaseId, UpdateId, VersionId};
+use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::versions::{CheckError, LastFailure};
 use crate::serves::AppVersion;
@@ -60,8 +60,9 @@ pub struct TryOrder {
     /// The version as it runs now. Its build has the change, the locked check and the clean point of the
     /// app **with** the wish.
     pub old: VersionRecord,
-    /// The clean point that `old` was built on: the app **without** the wish, for the merge.
-    pub old_parent: PointId,
+    /// The clean point that `old` was built on: the app **without** the wish, for the merge. `None`: it is
+    /// gone, because an earlier update left this version on its old release. Then try 1 asks the AI too.
+    pub old_parent: Option<PointId>,
     /// The ID that the new one gets.
     pub version: VersionId,
     pub release: ReleaseId,
@@ -131,6 +132,25 @@ pub struct Compared {
     pub verdict: Verdict,
     /// For the next try. Only when it failed.
     pub failure: Option<LastFailure>,
+}
+
+/// Opens a version as one of its real users, in a copy of the live database of their own (spec 05,
+/// "Extras of real people"). The check has test people with new records only, so it would not see that a
+/// rebuilt wish no longer finds the old ones.
+pub trait RecordsOfPeople: Send + Sync {
+    /// Does the new version still find every small record that the old one finds? Somebody without any
+    /// has nothing to lose, so that is `Passed`. It never says `LooksDifferent`.
+    fn are_found<'a>(&'a self, one: &'a OnePerson<'a>) -> Answer<'a, Verdict, CheckError>;
+}
+
+/// The gate of both worlds is open, and the person uses the version there. Both are thrown away after it.
+#[derive(Debug, Clone)]
+pub struct OnePerson<'a> {
+    pub person: &'a PersonId,
+    /// Whose small records these are.
+    pub family: &'a FamilyId,
+    pub old_with_wish: &'a TestWorld,
+    pub new_with_wish: &'a TestWorld,
 }
 
 /// The old version, mixed with the new app on one database with the new data (spec 05, "Is the old

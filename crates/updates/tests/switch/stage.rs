@@ -152,6 +152,7 @@ fn tested(id: &str, own_check: Verdict, old: Option<OldVersionSafety>) -> Tested
             build: build(id),
             safety,
         }),
+        ..TestedVersion::default()
     }
 }
 
