@@ -91,6 +91,20 @@ impl Owner {
             .await
     }
 
+    /// Presses an answer, and gives how often. While a piece of work runs, our page asks them to try again in a moment.
+    async fn presses(&mut self, button: &str, form: &str) -> Result<usize, String> {
+        let manage = self.at("manage");
+        let mut presses = 1;
+        let mut answer = self.sends(&manage, button, form).await?;
+        while answer.status == "409" && presses < MOST_PRESSES {
+            sleep(Duration::from_secs(1)).await;
+            presses += 1;
+            answer = self.sends(&manage, button, form).await?;
+        }
+        answer.or_why()?;
+        Ok(presses)
+    }
+
     /// Goes where it is sent, until there is a page.
     async fn goes(&mut self, line: String, host: String, form: String) -> Result<Page, String> {
         let (mut line, mut host, mut form) = (line, host, form);
@@ -234,15 +248,7 @@ pub async fn answers(
             (FINE, "yes")
         };
         let form = format!("{}&{VERSION}={version}", look.field(button)?);
-        // While a piece of work runs, our page asks them to try again in a moment.
-        let mut presses = 1;
-        let mut answer = owner.sends(&manage, button, &form).await?;
-        while answer.status == "409" && presses < MOST_PRESSES {
-            sleep(Duration::from_secs(1)).await;
-            presses += 1;
-            answer = owner.sends(&manage, button, &form).await?;
-        }
-        answer.or_why()?;
+        let presses = owner.presses(button, &form).await?;
         let pairs = shown.len() / 2;
         lines.push(format!(
             "{version}: asked \"{question}\", {pairs} pairs of pages with content, said {said}, pressed {presses} times, and it counts without being shown for {unseen}"
