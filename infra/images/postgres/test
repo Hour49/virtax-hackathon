@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 NAME=vx-postgres-$$-$RANDOM
 trap 'docker rm -fv "$NAME" >/dev/null 2>&1 || true; docker image rm "$NAME" >/dev/null 2>&1 || true' EXIT
 docker build -q -t "$NAME" . >/dev/null
-docker run -d --name "$NAME" --memory 512m --network none "$NAME" >/dev/null
+# As in a virtax machine, /run and /tmp are in memory: what the image has there is gone.
+docker run -d --name "$NAME" --memory 512m --network none --tmpfs /run --tmpfs /tmp "$NAME" >/dev/null
 
 failed=0 checks=0
 expect() { # TEXT WANTED GOT

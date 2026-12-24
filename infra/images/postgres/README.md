@@ -4,7 +4,7 @@ Postgres 17 with an empty database, for the live database, its copies and the te
 
 - **The password in the image is `starting-password`. It is no secret and protects nothing.** Whoever fills the database for the first time sets the real one in the same step. A machine can't be given a password from outside, so the first sign-in needs one that everybody knows.
 - **It asks for the password from everywhere, also from `127.0.0.1`.** virtax's tunnel arrives from there. The official image lets everybody in from that address.
-- Inside the machine, only the user `postgres` gets in without one, through the socket.
+- Inside the machine, only the user `postgres` gets in without one, through the socket. It is in `/var/lib/postgresql`, because `/run` is empty when a virtax machine starts.
 - The data is on the machine's own disk, in `/var/lib/postgresql/ours`. The official place is a volume, and what is written there while an image is built gets lost.
 - An answered commit is on the disk (`fsync`, `synchronous_commit` and `full_page_writes` are on).
 - **The log has no statements and no data in it,** also when a statement fails. It says what went wrong, without the values.

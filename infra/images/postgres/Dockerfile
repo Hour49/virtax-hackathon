@@ -2,7 +2,8 @@
 FROM postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
 
 # The base image has a volume at its usual place, and what a build writes there gets lost.
-ENV PGDATA=/var/lib/postgresql/ours
+# `psql` finds the socket there.
+ENV PGDATA=/var/lib/postgresql/ours PGHOST=/var/lib/postgresql
 
 COPY postgresql.conf pg_hba.conf /etc/postgresql/
 
