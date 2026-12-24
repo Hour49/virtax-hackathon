@@ -89,8 +89,9 @@ pub struct Settings {
     pub app: Size,
     /// The declared size of a copied database. Its source point must match this size.
     pub database: Size,
-    /// The time limit of one question to the health page. The first packets of a new fork can get
-    /// lost, so it is short, and the fleet asks again.
+    /// The time limit of the first questions to the health page. The first packets of a new fork can
+    /// get lost, so it is short, and the fleet asks again. After a few without an answer, each later one
+    /// gets twice the time of the one before.
     pub health_try: Duration,
     /// How long `lease` waits before it says `StillStarting`. The start goes on.
     pub answer_within: Duration,

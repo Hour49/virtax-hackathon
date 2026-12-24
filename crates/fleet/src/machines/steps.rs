@@ -186,6 +186,11 @@ impl Work {
     }
 }
 
+/// So many tries without an answer stay short: the first call to a new fork can hang, and then only a new one helps.
+const SHORT_TRIES: u32 = 5;
+/// The test of a wish waits as long for the same page (`crates/wishes/src/build/run.rs`).
+const LONGEST_TRY: Duration = Duration::from_secs(10);
+
 pub(super) async fn health(
     outside: &Outside,
     settings: Settings,
@@ -197,15 +202,19 @@ pub(super) async fn health(
         headers: vec![],
         body: vec![],
     };
-    let limits = Limits {
-        time: settings
-            .health_try
-            .clamp(Duration::from_millis(1), Duration::from_millis(999)),
+    let short = settings
+        .health_try
+        .clamp(Duration::from_millis(1), Duration::from_millis(999));
+    let mut limits = Limits {
+        time: short,
         bytes: 64 << 10,
     };
+    let mut unanswered = 0;
     let poll = async {
         loop {
-            let retry = tokio::time::Instant::now() + limits.time;
+            // Bound probes even when a transport rejects immediately. This is the
+            // health retry interval, not a way to order concurrent lifecycle calls.
+            let retry = tokio::time::Instant::now() + short;
             match tokio::time::timeout(limits.time, outside.dialer.send(machine, &request, limits))
                 .await
             {
@@ -220,12 +229,17 @@ pub(super) async fn health(
                         why: "health response too large".to_owned(),
                     });
                 }
-                Ok(Err(DialError::NotReached { .. } | DialError::NoAnswer { .. })) | Err(_) => {
-                    // Bound probes even when a transport rejects immediately. This is the
-                    // health retry interval, not a way to order concurrent lifecycle calls.
-                    tokio::time::sleep_until(retry).await;
+                // Nobody listens yet.
+                Ok(Err(DialError::NotReached { .. })) => {}
+                // The app can also be slow, and would never get enough time.
+                Ok(Err(DialError::NoAnswer { .. })) | Err(_) => {
+                    unanswered += 1;
+                    if unanswered >= SHORT_TRIES {
+                        limits.time = (limits.time * 2).min(LONGEST_TRY);
+                    }
                 }
             }
+            tokio::time::sleep_until(retry).await;
         }
     };
     tokio::time::timeout(settings.start_within, poll)

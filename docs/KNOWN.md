@@ -170,6 +170,11 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
+- **A wish can wait without an end because of the spend cap.** Before each question to the AI, we set aside the most that
+  it can cost. Through `claude -p` that is almost 2 dollars, while the 19 questions of our run of ten wishes cost 0.11 to
+  0.22 each. If the answer gets lost, all of it stays counted, because we can't know what was paid. When the next question
+  doesn't fit under the cap any more, the wish waits and tries again, and that never ends by itself. The page says only
+  that the wish has to wait. Only a higher cap helps, and that is for the owner to decide.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
