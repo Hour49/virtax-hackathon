@@ -71,7 +71,7 @@ happen. Our guesses for the thirty new ones ([EXPECTED-3.md](EXPECTED-3.md)) wer
 The right versions of five wishes are stopped as soon as release 2 comes, without any change of ours: 2 and 4 only by the label, 5 only by the new page, 7 and 10 by both.
 
 **With the old label kept** ([result](results/2026-12-24-162410.json)) the comparison stops 8 and asks about 9, and at least one test notices 19 of 20 faults, all but F17. So this one label hides F13 and F14 from
-us and makes three of the false alarms. This run explains the first one and doesn't replace it. The product can't change a label in a check yet (#144).
+us and makes three of the false alarms. This run explains the first one and doesn't replace it. When it ran, the product couldn't change a label in a check (#144).
 
 **Where our guesses for the thirty were wrong**
 
@@ -165,8 +165,9 @@ F04 showed that nobody looks as the person who asked for the wish. So whoever ma
 ## Limits
 
 - "Without a fault" means the version that the AI built. Judges found something wrong in some of them ([RESULT.md](../first-test-2/RESULT.md)).
-- For wishes 2, 4 and 5 the frozen check has the new label put in, as in [EXTRA.md](../first-test-2/EXTRA.md). With the old one it fails with and without a fault. The product
-  can't change a label in a check yet (#144).
+- The checks of six wishes (2, 3, 4, 5, 7 and 10) fill in the renamed field. In every run up to 24 December they had the new label on both sides, put in by hand as in
+  [EXTRA.md](../first-test-2/EXTRA.md). Since then each side looks for the label of its own release, as in an update (#144). **Release 2 has no list of labels yet, so [run/stage.rs](run/stage.rs) makes up its
+  entry in memory.** Nobody has signed it, and no file of the release has it. When the release has its own, we run this again.
 - F04 is built from what the check does, which is the worst case that the list describes.
 - H02, H03 and H04 change a copy of release 2, because it has no such change itself. Its list has blocks already, so in H03 it becomes a table. In H05 the new name
   is that of setting a task and not of handing in, because that is the one that release 2 has.
