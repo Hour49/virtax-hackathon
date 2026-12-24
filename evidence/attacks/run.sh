@@ -34,12 +34,14 @@ commit=$(git rev-parse HEAD)${changed:+ with changes that are not committed}
 since=$(date +%s)
 
 echo "== build ($PROFILE)"
-[ -n "${CI:-}" ] || ulimit -v 8388608
-nice -n 15 cargo test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test attacks --no-run \
+builds() { # Only a build has this limit: a browser reserves more than that, and uses little of it.
+    ([ -n "${CI:-}" ] || ulimit -v 8388608; exec nice -n 15 cargo "$@")
+}
+builds test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test attacks --no-run \
     --message-format json-render-diagnostics >"$work/built"
 program=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "attacks") | .executable // empty' "$work/built")
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
-nice -n 15 cargo build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
+builds build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
 
 echo "== the database"
 password=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
