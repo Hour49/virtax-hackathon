@@ -36,6 +36,8 @@ use tokio::sync::mpsc;
 use yours_core::Answer;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
+use yours_core::text::Text;
+use yours_core::version::VersionRecord;
 use yours_testkit::system::FakeIds;
 
 /// Says only which page it is.
@@ -153,6 +155,17 @@ async fn obey(stage: &Stage, router: &Router, frame: &Frame, command: &Value) ->
         }
         "try" => {
             stage.tries(word("person"), word("version")).await;
+            json!({})
+        }
+        "words" => {
+            let words = Text::new(word("words")).unwrap();
+            let change = |record: &mut VersionRecord| record.words = words;
+            stage.change_version(word("version"), change).await;
+            json!({})
+        }
+        // To `release-2`. See `Stage::updates` for who gets what.
+        "update" => {
+            stage.updates().await;
             json!({})
         }
         "ask" => ask(frame, command).await,

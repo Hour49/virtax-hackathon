@@ -7,6 +7,7 @@ use yours_core::ids::UpdateId;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::secret::Secret;
+use yours_core::text::Text;
 use yours_core::version::{UpdateState, UsedBefore};
 use yours_testkit::build::{main_app, person, release, version};
 use yours_testkit::fleet::private;
@@ -259,6 +260,38 @@ fn the_normal_app_is_there_for_everyone_with_a_version() {
         assert_eq!(stage.watch.leases(), [main_app("release-1")]);
         assert_eq!(stage.last_sent().page.pass.epoch, epoch);
         stage.watch.assert_clean();
+    });
+}
+
+/// Our bar says whose version it is. The words come with the look at the version that chooses the machine, so
+/// they are always about what the frame shows.
+#[test]
+fn a_view_of_a_version_has_the_words_of_its_wish_and_any_other_has_none() {
+    play(async {
+        let stage = Stage::new().await;
+        for (id, words) in [("steps", "Show the steps."), ("colours", "More colours.")] {
+            let words = Text::new(words).unwrap();
+            stage
+                .change_version(id, |record| record.words = words)
+                .await;
+        }
+        stage.moves_to(ANA, "steps").await;
+        stage.tries(ANA, "colours").await;
+        let words = async |name: &str, show| {
+            let words = stage.view(name, show).await.unwrap().words;
+            words.map(|words| words.as_str().to_owned())
+        };
+        assert_eq!(words(BEN, Show::Current).await, None);
+        assert_eq!(words(ANA, Show::NormalApp).await, None);
+        let steps = words(ANA, Show::Current).await;
+        assert_eq!(steps.as_deref(), Some("Show the steps."));
+        let colours = words(ANA, Show::Trial).await;
+        assert_eq!(colours.as_deref(), Some("More colours."));
+        stage
+            .change_version("steps", |record| record.cannot_start = true)
+            .await;
+        assert_eq!(words(ANA, Show::Current).await, None);
+        assert!(stage.watch.leases().is_empty(), "no app was asked");
     });
 }
 

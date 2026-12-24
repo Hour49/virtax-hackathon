@@ -154,6 +154,8 @@ impl Router {
             address,
             enter,
             notice,
+            // Not built yet.
+            words: None,
             release,
         })
     }

@@ -32,6 +32,18 @@ A pure function decides from the person's current version:
 | Has a version that cannot start | Main app, with a small notice from us |
 | Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why, see below |
 
+### Our bar
+
+Our page around the app has one bar. It says whose version stands below it, and it is the only place where that can be believed.
+
+- **First comes the label:** "Your version: " and the words of the wish, or "The normal app". What it says belongs to what the frame shows, so `/normal`, and the main app in place of a version that cannot start, are "The normal app".
+- **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
+- **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
+- Then come "Open again" as a button, and the links "Normal app", "Try your new version" and "My wishes", the name of the person, and "Sign out".
+- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Open again" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
+
+`npm run bar` in `evidence/browser` measures it in Chromium and Firefox.
+
 ### What a person hears after an update
 
 An update changes the app of everybody at one moment. Each person hears in one plain sentence what it did with **their** app.
@@ -145,7 +157,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 - A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
 - If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
 
-**The way there:** our page around the app has a link "My wishes" for everybody who is signed in, also around the normal app. It stands in our own bar and never in the closed frame.
+**The way there:** our bar has a link "My wishes" for everybody who is signed in, also around the normal app ("Our bar" above). It never stands in the closed frame.
 
 ### The owner's page about updates
 

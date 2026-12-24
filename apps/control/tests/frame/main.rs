@@ -19,6 +19,7 @@ mod stage;
 mod trial;
 #[path = "../router/watch.rs"]
 mod watch;
+mod whose;
 mod words;
 
 /// The stage looks here in the router's own tests.
