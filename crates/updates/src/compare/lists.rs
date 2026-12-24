@@ -41,7 +41,7 @@ pub(super) trait Item: Eq + Hash {
         Self: Sized;
 
     /// Could what stands beside this item belong to it, like a line below the name of a task? Not if it says nothing, as a
-    /// space or an empty line, and not if all items say by themselves whom they are about.
+    /// space or an empty line.
     fn says_something(&self) -> bool;
 
     /// How many nodes, lines or saves it is.
@@ -144,7 +144,8 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
         version.has(b)?;
         return Err(version.right);
     };
-    let is_sorted = wish.is_sorted || release.is_sorted;
+    // Of a list that was cut off, only what can't be right is a fault. So nobody asks there if a place is known.
+    let is_sorted = !is_cut_off && (wish.is_sorted || release.is_sorted);
     let mut by_wish = wish.places.iter().peekable();
     let mut by_release = release.places.iter().peekable();
     let mut done = 0;
@@ -155,7 +156,8 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
         let begin = places.clone().map(|place| place.start).min();
         version.has(part(a, done..begin.unwrap_or(done)))?;
         done = places.map(|place| place.end).max().unwrap_or(done);
-        let is_known = w.is_none_or(|w| release.knows(w)) && r.is_none_or(|r| wish.knows(r));
+        let is_known =
+            is_cut_off || w.is_none_or(|w| release.knows(w)) && r.is_none_or(|r| wish.knows(r));
         match (w, r) {
             _ if !is_known => version.stops()?,
             (Some(w), Some(r)) if w.old.is_empty() && r.old.is_empty() && !is_sorted => {

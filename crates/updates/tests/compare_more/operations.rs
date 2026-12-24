@@ -176,22 +176,23 @@ fn a_save_that_is_another_operation_now_is_not_lost() {
     }
 }
 
-/// The wish saves a tick after two tasks. The release saves these in another way and in another order. A tick says itself
-/// what it is about, so here only the order counts.
+/// One side saves something more after a task, and on the other side that task is gone or comes later. Nobody knows then if
+/// the new save belonged to it, as a message about this task. If the task only changes, that is no question.
 #[test]
-fn a_save_does_not_belong_to_the_one_before_it() {
-    let ticked = |mut saves: Vec<DataOperation>| {
-        saves.push(tick("1"));
-        saves
-    };
-    let old = || vec![task("Map"), task("Poem")];
-    let new = || {
-        ["Poem", "Map"]
-            .map(|title| with(task(title), &format!("class=7a title={title} urgent=false")))
-            .to_vec()
-    };
-    let found = said(&operations([old(), ticked(old()), new(), ticked(new())]));
-    assert_eq!(found, Same);
+fn a_save_does_not_stay_without_the_one_beside_it() {
+    let of = |titles: &str| titles.split_whitespace().map(task).collect::<Vec<_>>();
+    for (old, wish, release, now, verdict) in [
+        ("A B", "A new B", "B", "new B", SAVES),
+        ("A B", "A new B", "B A", "new B A", SAVES),
+        ("A B", "A new B", "B A", "B A new", SAVES),
+        ("A B", "A B new", "B A", "B A new", SAVES),
+        // The wish holds the task back, and the release writes down each one.
+        ("A B", "B", "A log B", "log B", SAVES),
+        ("A", "A new", "C", "C new", Same),
+    ] {
+        let found = said(&operations([old, wish, release, now].map(of)));
+        assert_eq!(found, verdict, "{old}, {wish}, {release}, {now}");
+    }
 }
 
 /// The wish gives the task another title, and the release makes it urgent. Everything else has to stay.
@@ -292,6 +293,12 @@ fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
     let same = [tasks(&["A"]), tasks(&["B", "A"]), tasks(&["B", "A"])];
     // Both save the same one, and the release another one before it. Until now it came once.
     let more = [vec![], tasks(&["B"]), tasks(&["A", "B"])];
+    // The release turns them around, and the wish saves one more at the end. Nobody knows which one it belongs to.
+    let sorted = [
+        tasks(&["A", "B"]),
+        tasks(&["A", "B", "C"]),
+        tasks(&["B", "A"]),
+    ];
     for ([a, a_plus, b], now, verdict) in [
         (&equal, tasks(&["A", "B"]), SILENT),
         (&equal, tasks(&["B", "A"]), SILENT),
@@ -305,6 +312,8 @@ fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
         (&same, tasks(&["A"]), SAVES),
         (&more, tasks(&["A", "B"]), SILENT),
         (&more, tasks(&["A", "B", "B"]), SAVES),
+        (&sorted, tasks(&["B", "C"]), SILENT),
+        (&sorted, tasks(&["C"]), SAVES),
     ] {
         let four = [a.clone(), a_plus.clone(), b.clone(), now.clone()];
         let mut input = operations(four);

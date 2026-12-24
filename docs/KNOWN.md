@@ -51,6 +51,8 @@ State them plainly. The README and the video script are written from this file.
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
+- If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
+  together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
   row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: there is
   only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;

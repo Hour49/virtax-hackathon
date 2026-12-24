@@ -285,6 +285,31 @@ fn changes_that_only_touch_are_no_question() {
     check(SIDE_BY_SIDE, Same);
 }
 
+/// One side adds something, and what stood beside it is gone on the other side or stands somewhere else. Nobody knows then
+/// if the new thing belonged to it. It doesn't help that every task has an ID.
+const ITS_NEIGHBOR_IS_GONE: &str = "
+the release moves the task, and the step stays behind, now above another task \
+    | <li id=a>Map</li><li id=b>Poem</li><li id=c>Trip</li> \
+    | <li id=a>Map</li><li>Step 1</li><li id=b>Poem</li><li id=c>Trip</li> \
+    | <li id=b>Poem</li><li id=c>Trip</li><li id=a>Map</li> \
+    | <li>Step 1</li><li id=b>Poem</li><li id=c>Trip</li><li id=a>Map</li>
+the release takes the task away, and its step stays \
+    | <li id=a>Map</li><li id=b>Poem</li> | <li id=a>Map</li><li>Step 1</li><li id=b>Poem</li> \
+    | <li id=b>Poem</li> | <li>Step 1</li><li id=b>Poem</li>
+a word beside a task that became another one \
+    | <b id=a>Map</b><b id=b>Poem</b> | <b id=a>Map</b> urgent <b id=b>Poem</b> \
+    | <b id=c>Trip</b><b id=b>Poem</b> | <b id=c>Trip</b> urgent <b id=b>Poem</b>
+the wish hides a task, and the release adds a line below each \
+    | <li id=a>Map</li><li id=b>Poem</li> | <li id=b>Poem</li> \
+    | <li id=a>Map</li><li>Room 3</li><li id=b>Poem</li><li>Room 5</li> \
+    | <li>Room 3</li><li id=b>Poem</li><li>Room 5</li>
+";
+
+#[test]
+fn something_new_does_not_stay_without_what_stood_beside_it() {
+    check(ITS_NEIGHBOR_IS_GONE, DIFFERENT);
+}
+
 /// The wish changes what stands before a text, and the release what stands after it. The text stays.
 #[test]
 fn a_text_between_two_changes_counts() {

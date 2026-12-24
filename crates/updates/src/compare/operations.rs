@@ -151,9 +151,9 @@ impl<'a> Item for Operation<'a> {
         false
     }
 
-    /// A save says by itself whom it is about. So what stands beside it is another matter.
+    /// The one beside it can be about the same thing, as a message about a new task.
     fn says_something(&self) -> bool {
-        false
+        true
     }
 }
 
