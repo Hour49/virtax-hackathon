@@ -8,17 +8,16 @@
 //! **When:** `control`'s regular work calls `pass` where it calls `tidy` now: at start, and then every
 //! few minutes. Requests need not wait for the first pass.
 
-use crate::machines::MachineFleet;
+use crate::machines::{MachineFleet, Unreadable};
 use std::sync::Arc;
 use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
 use yours_core::ports::live_database::LiveDatabase;
 
 /// Use one for the whole program: it remembers what it could not decide yet.
 pub struct Recovery {
-    #[expect(dead_code, reason = "not built yet")]
     fleet: MachineFleet,
-    #[expect(dead_code, reason = "not built yet")]
     live: Arc<dyn LiveDatabase>,
+    unreadable: Unreadable,
 }
 
 /// Something on virtax with our mark.
@@ -73,12 +72,25 @@ pub enum Part {
 
 impl Recovery {
     pub fn new(fleet: MachineFleet, live: Arc<dyn LiveDatabase>) -> Self {
-        Self { fleet, live }
+        Self {
+            fleet,
+            live,
+            unreadable: Unreadable::default(),
+        }
     }
 
     /// First `tidy`, then the comparison. It has no error: what fails is in `not_done`, and the rest
     /// goes on. It holds up no request. Dropping the future is the same as a crash.
     pub async fn pass(&self) -> Pass {
-        Pass::default()
+        let mut pass = Pass::default();
+        if let Err(error) = self.fleet.tidy().await {
+            pass.not_done.push(NotDone {
+                what: Part::Operations,
+                why: error.to_string(),
+            });
+        }
+        let live = self.live.as_ref();
+        self.fleet.compare(live, &self.unreadable, &mut pass).await;
+        pass
     }
 }

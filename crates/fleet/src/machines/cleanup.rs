@@ -2,7 +2,7 @@ use super::{
     coordinator::{Coordinator, lock},
     decisions,
     locks::{Held, Name, Names},
-    operations::{Action, COPY_WORLD, REMOVAL, Retirement, Work, ledger, step_error, taken_back},
+    operations::{Action, COPY_WORLD, PUBLISH, REMOVAL, Retirement, Work, ledger, step_error, taken_back},
     unfinished::input,
 };
 use std::collections::BTreeSet;
@@ -238,6 +238,26 @@ impl Coordinator {
         Ok(made)
     }
 
+    /// Also of a `publish` whose answer nobody got: the label of a point leads to its operation, and that
+    /// names the version.
+    async fn points_published_for(
+        &self,
+        version: &VersionId,
+    ) -> Result<BTreeSet<PointId>, FleetError> {
+        let name = Name::Version(version.clone());
+        let mut points = BTreeSet::new();
+        for point in self.outside.points.list(&Which::AllOurs).await? {
+            let Some(tag) = point.tag else { continue };
+            let operation = self.outside.ledger.operation(&tag.operation).await?;
+            if let Some(operation) = operation.filter(|one| one.kind == PUBLISH)
+                && input(&operation)?.names.has(&name)
+            {
+                points.insert(point.id);
+            }
+        }
+        Ok(points)
+    }
+
     async fn build_of(&self, what: &Retire) -> Result<Build, FleetError> {
         let ledger = &self.outside.ledger;
         Ok(match what {
@@ -245,8 +265,10 @@ impl Coordinator {
                 let cached = lock(&self.published).get(version).cloned();
                 let row = ledger.version(version).await?;
                 let recorded = row.and_then(|row| row.build.map(|build| build.clean_point));
+                let mut points = self.points_published_for(version).await?;
+                points.extend(recorded.into_iter().chain(cached));
                 Build {
-                    points: recorded.or(cached).into_iter().collect(),
+                    points: points.into_iter().collect(),
                     version: Some(version.clone()),
                     ..Build::default()
                 }
