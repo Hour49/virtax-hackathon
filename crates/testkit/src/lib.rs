@@ -9,6 +9,7 @@ pub mod gate;
 pub mod guest;
 pub mod ledger;
 pub mod live;
+pub mod live_database;
 pub mod model;
 pub mod orders;
 pub mod platform;

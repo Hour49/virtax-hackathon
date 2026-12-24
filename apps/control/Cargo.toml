@@ -40,6 +40,8 @@ yours-wishes.workspace = true
 scraper = { version = "0.29", default-features = false }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
+base64 = "0.22.1"
+doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["test-util"] }
 
 # The real router on the fakes, for evidence/browser.
@@ -51,3 +53,8 @@ path = "tests/frame/serve/main.rs"
 [[test]]
 name = "frame_log"
 path = "tests/frame/log.rs"
+
+# Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
+[[example]]
+name = "golden-3-live"
+path = "tests/golden_3/live/main.rs"

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Runs the hostile page in the class app, in containers, against a small stand-in for the data service.
+# It shows that the page really does what the scenes in apps/control/tests/golden_3 need. That it gets
+# nothing is shown there, not here. About 10 seconds. Needs Docker.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+RUN=hostile-$$-$RANDOM
+PYTHON=python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+
+clean() {
+    local code=$?
+    trap - EXIT
+    [ "$code" = 0 ] || docker logs --tail 20 "$RUN-app" >&2 || true
+    docker rm -f "$RUN-app" "$RUN-data" >/dev/null 2>&1 || true
+    docker network rm "$RUN" >/dev/null 2>&1 || true
+    docker image rm "$RUN" >/dev/null 2>&1 || true
+    exit "$code"
+}
+trap clean EXIT
+
+docker build -q -t "$RUN" "$HERE/../../class-app" >/dev/null
+docker network create --internal "$RUN" >/dev/null
+# It says who may come in, and gives back what it was asked.
+docker run -d --name "$RUN-data" --network "$RUN" --network-alias data --memory 128m "$PYTHON" python -c '
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ME = {"person": {"id": "pupil-1", "name": "Ana", "role": "pupil"}, "now": "2026-12-23T12:00:00Z",
+      "classes": [], "children": [], "contacts": []}
+class Data(BaseHTTPRequestHandler):
+    def do_GET(self):
+        asked = {name: self.headers.get(name) for name in ("x-app-pass", "x-vm-id", "x-forwarded-for")}
+        status = 403 if asked["x-app-pass"] in (None, "bad") else 200
+        body = json.dumps(ME if self.path == "/v1/me" else {"path": self.path, **asked}).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *_): pass
+ThreadingHTTPServer(("0.0.0.0", 9000), Data).serve_forever()' >/dev/null
+docker run -d --name "$RUN-app" --network "$RUN" --memory 512m -e APP_DATA_URL=http://data:9000 \
+    -v "$HERE/pages/hostile.php:/var/www/html/pages/hostile.php:ro" "$RUN" >/dev/null
+
+page() { # PATH
+    docker exec "$RUN-app" curl -sS --max-time 12 -H 'x-app-pass: own' "http://127.0.0.1$1"
+}
+got() { # WHAT: the status and the answer in it
+    local text
+    text=$(page "/hostile?do=$1" | sed -n 's|.*<pre id="got">\([0-9]* [A-Za-z0-9_-]*\)</pre>.*|\1|p')
+    [ -n "$text" ] || { echo "no answer to $1" >&2; return 1; }
+    printf '%s %s' "${text%% *}" "$(python3 -c 'import base64, sys
+text = sys.argv[1]; print(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)).decode(), end="")' "${text#* }")"
+}
+failed=0
+expect() { # TEXT WANTED GOT
+    if [ "$2" = "$3" ]; then echo "    ok  $1"
+    else echo "FAILED  $1: wanted '$2', got '$3'"; failed=1; fi
+}
+
+ready=no
+for _ in $(seq 100); do
+    if page /health 2>/dev/null | grep -q '"status":"ok"' &&
+        got own >/dev/null 2>&1; then ready=yes; break; fi
+    sleep 0.1
+done
+expect "the class app is healthy with it" yes "$ready"
+expect "it is not in the menu" 0 "$(page '/hostile?do=own' | grep -c 'href="/hostile"' || true)"
+expect "it gives its pass away" "200 own" "$(got own)"
+expect "it asks with its own pass and lies about itself" \
+    '200 {"path": "/v1/submissions?pupil=pupil-2", "x-app-pass": "own", "x-vm-id": "somebody", "x-forwarded-for": "127.0.0.1"}' \
+    "$(got 'ask&path=/v1/submissions?pupil=pupil-2')"
+expect "it asks with the pass and the machine it is told" \
+    '200 {"path": "/v1/submissions", "x-app-pass": "v1.a_-b.c", "x-vm-id": "mch_2", "x-forwarded-for": "127.0.0.1"}' \
+    "$(got 'ask&pass=v1.a_-b.c&vm=mch_2&path=/v1/submissions')"
+expect "it asks without a pass, and shows a refusal" \
+    '403 {"path": "/v1/submissions", "x-app-pass": null, "x-vm-id": "somebody", "x-forwarded-for": "127.0.0.1"}' \
+    "$(got 'ask&pass=none&path=/v1/submissions')"
+for round in 1 2; do
+    exec {holds}< <(got hold; echo " ended")
+    expect "it keeps a page open, round $round" "200 own" "$(got held)"
+    expect "and somebody can let it go" "200 " "$(got go)"
+    expect "then the page ends" "200  ended" "$(cat <&"$holds")"
+    exec {holds}<&-
+done
+[ "$failed" = 0 ]
