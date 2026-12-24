@@ -70,8 +70,8 @@ State them plainly. The README and the video script are written from this file.
   which row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If these are the saves
   of one step, the version is not carried over, although it may be right.
 - If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
-  the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. Only a style or
-  a script is no question there: the wish's has to come last.
+  the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. If one of the two
+  adds only a style or a script, that is no question: the wish's has to come last.
 - If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
   doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
   asked: we see that the page loads it, and not whether the version has put something else behind that address.

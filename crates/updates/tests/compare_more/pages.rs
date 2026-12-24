@@ -359,6 +359,13 @@ the new task has such a line too | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <l
 or it has one above it | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <p>Open</p><li>Essay</li>
 each has a field with the same name | <li>Map</li>+<li>Poem</li> | <p>Late <input name=a></p> | <li>Essay <input name=a></li>
 a part like those that all pages share | <p>Map</p>+<p>Poem</p> | <nav>Late</nav> | <p>Essay</p>
+with a style | <li>Map</li>+<li>Poem</li> | <p>Late</p><style>p { color: red }</style> | <li>Essay</li>
+with a style in it | <li>Map</li>+<li>Poem</li> | <div><style>p { color: red }</style><p>Late</p></div> | <li>Essay</li>
+the new task has a style | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <li>Essay</li><style>li { color: red }</style>
+a red line | <li>Map</li>+<li>Poem</li> | <hr class=late> | <li>Essay</li>
+a star | <li>Map</li>+<li>Poem</li> | <b>★</b> | <li>Essay</li>
+a sign beside a task | <b>Map</b>+<b>Poem</b> | ! | <b>Essay</b>
+a star of the release beside such a part | <p>Map</p>+<p>Poem</p> | <nav>Late</nav> | ★
 ";
 
 /// Here it means nothing which one comes first.
@@ -366,6 +373,8 @@ const TWO_OF_A_KIND: &str = "
 two links | <a href='/'>Home</a>+ | <a href='/week'>Week</a> | <a href='/marks'>Marks</a>
 two tasks with an ID | <li id=a>Map</li>+<li id=b>Poem</li> | <li id=c>Trip</li> | <li id=d>Essay</li>
 an empty line says nothing | <li>Map</li>+<li>Poem</li> | <hr> | <li>Essay</li>
+also not if the new task has a line below it | <li>Map</li>+<li>Poem</li> | <hr> | <li>Essay</li><p>Open</p>
+a dot between two links | <a href='/'>Home</a>+ | · <a href='/week'>Week</a> | · <a href='/marks'>Marks</a>
 ";
 
 #[test]
@@ -430,9 +439,16 @@ fn one_style_is_enough_for_the_wish_to_come_last() {
         "<div><style>b {}</style></div>",
     ];
     let both_ways = styles.map(|style| [(style, text), (text, style)]);
-    // With a script of the wish, a page is never the same.
-    let script = (text, "<script>1</script>");
-    for (wish, release) in both_ways.into_iter().flatten().chain([script]) {
+    let one_kind = "<b>Late</b><style>b {}</style>";
+    let more = [
+        // With a script of the wish, a page is never the same.
+        (text, "<script>1</script>"),
+        (one_kind, text),
+        (text, one_kind),
+        // A style alone is no mark, whatever the release adds.
+        ("<style>b {}</style>", "<b>Steps</b><p>7a</p>"),
+    ];
+    for (wish, release) in both_ways.into_iter().flatten().chain(more) {
         let of = |new: &[&str]| format!("<p>A</p>{}", new.concat());
         let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
         for (end, verdict) in [([release, wish], Same), ([wish, release], DIFFERENT)] {

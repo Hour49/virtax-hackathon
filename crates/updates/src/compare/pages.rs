@@ -95,6 +95,9 @@ const EXACT: [&str; 11] = [
 /// Several of these are one. One that can't be broken is a letter like all others.
 const SPACES: [char; 4] = [' ', '\t', '\n', '\r'];
 
+/// These only stand between two links or words. Any other sign can be a mark, such as a star.
+const BETWEEN: [char; 10] = ['|', '/', '-', '–', '—', '·', ',', '.', ':', ';'];
+
 /// A namespace and a name in it. An `a` in a drawing is not the `a` of a page.
 pub(super) type Name<'a> = [&'a str; 2];
 
@@ -118,6 +121,14 @@ pub(super) struct Element<'a> {
     /// `None`: it is the form ID, which is another one each time.
     pub attributes: BTreeMap<Name<'a>, Option<&'a str>>,
     pub inside: Vec<Node<'a>>,
+}
+
+impl Element<'_> {
+    /// Or a script, which can change all that stands before it too.
+    fn is_style(&self) -> bool {
+        let [_, name] = self.name;
+        ["link", "script", "style"].contains(&name)
+    }
 }
 
 impl Hash for Element<'_> {
@@ -173,22 +184,34 @@ impl<'a> Item for Node<'a> {
         lists::fits(inside, reading).map_err(|inside| 1 + inside)
     }
 
-    /// The last style wins, a script can change all that stands before it, and of two fields with one name PHP takes
-    /// the last one. All others may only change places if they are of one kind: a line below the name of a task belongs
-    /// to that task.
+    /// If one of the two is a mark and the other one a record, nobody knows: a line below the name of a task belongs to
+    /// that task. So both have to be of one kind, unless one side has added neither.
+    ///
+    /// The last style wins, a script can change all that stands before it, and of two fields with one name PHP takes the
+    /// last one.
     fn order(wish: &[Self], release: &[Self]) -> Order {
-        let new = || wish.iter().chain(release);
-        if new().any(Self::has_style) {
-            return Order::WishLast;
-        }
-        let kinds = new().filter(|node| node.says_something()).map(Self::kind);
-        let names: BTreeSet<_> = kinds.map(|kind| kind.map(|(name, _)| name)).collect();
-        if names.len() > 1 {
+        let kinds = |new: &[Self]| {
+            let marks = new.iter().filter(|node| node.can_be_a_mark());
+            let names = marks.map(|node| match node {
+                Self::Element(element) => Some(element.name),
+                Self::Shared(_) => None,
+                // All texts are of one kind.
+                Self::Text(_) | Self::Comment(_) | Self::Doctype(_) | Self::Instruction(_) => {
+                    Some(["", ""])
+                }
+            });
+            names.collect::<BTreeSet<_>>()
+        };
+        let [of_wish, of_release] = [wish, release].map(kinds);
+        let is_alone = of_wish.is_empty() || of_release.is_empty();
+        if !is_alone && of_wish.union(&of_release).count() > 1 {
             Order::Unknown
-        } else if Self::fields(wish).is_disjoint(&Self::fields(release)) {
-            Order::Any
-        } else {
+        } else if wish.iter().chain(release).any(Self::has_style)
+            || !Self::fields(wish).is_disjoint(&Self::fields(release))
+        {
             Order::WishLast
+        } else {
+            Order::Any
         }
     }
 
@@ -228,13 +251,28 @@ impl<'a> Item for Node<'a> {
 }
 
 impl<'a> Node<'a> {
+    /// Could this be a mark or a record? Not a style or a script, an empty line, or what only stands between two others.
+    /// But a star can, although it says nothing.
+    fn can_be_a_mark(&self) -> bool {
+        match self {
+            Self::Element(element) => {
+                let mut inside = element.inside.iter();
+                !element.is_style()
+                    && (!element.attributes.is_empty() || inside.any(Self::can_be_a_mark))
+            }
+            Self::Text(text) => {
+                text.contains(|sign: char| !sign.is_whitespace() && !BETWEEN.contains(&sign))
+            }
+            Self::Shared(_) => true,
+            Self::Comment(_) | Self::Doctype(_) | Self::Instruction(_) => false,
+        }
+    }
+
     /// A style or a script, or something with one inside.
     fn has_style(&self) -> bool {
         match self {
             Self::Element(element) => {
-                let [_, name] = element.name;
-                ["link", "script", "style"].contains(&name)
-                    || element.inside.iter().any(Self::has_style)
+                element.is_style() || element.inside.iter().any(Self::has_style)
             }
             Self::Text(_)
             | Self::Comment(_)
