@@ -218,4 +218,14 @@ impl PageGate for Seam<Pages> {
         });
         self.inner.gate.open();
     }
+    fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(
+            self.places
+                .around("hold saves", self.inner.gate.hold_saves()),
+        )
+    }
+    fn let_saves_go(&self) {
+        self.places.note("let saves go");
+        self.inner.gate.let_saves_go();
+    }
 }

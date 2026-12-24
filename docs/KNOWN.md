@@ -41,8 +41,15 @@ State them plainly. The README and the video script are written from this file.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
   report, such as a database that does not answer, costs the version nothing: the update waits.
-- While the live system is copied for an update, saves are refused for a moment (at most 5 seconds). Nothing of them is stored.
-  Making them wait instead is being built (#40).
+- Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
+  asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
+  passes without having compared anything. The log counts these cases.
+- The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
+  counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
+  the same assignment as the same pupil: that works only once.
+- While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
+  10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
+  slower than 1 second is refused; nothing of it is stored, and it can be sent again.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
@@ -62,11 +69,16 @@ State them plainly. The README and the video script are written from this file.
   in, while `control` was stopped.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- **Open hole (#111, 24 December):** a hostile version of one pupil can send so many messages that the teacher can't open
-  their message list any more, in the main app too: a list over 1,000 items or 5 MB is refused, and nobody can delete a
-  message. No data leaks. Shown on real Postgres too. The fix is being built.
+- A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
+  say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
+  longest messages one person needs six days, and six users of one shared hostile version need one.
+- A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
+  main app either, and the page doesn't say why yet.
+- A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
+  missing hand-in would look like "not handed in". A pupil hands in once for each task, so with the worst text one pupil
+  needs more than 50 tasks for that, and several pupils together need fewer.
 - Two hostile versions together, each inside its limits, can hold all 16 connections to the database. Everybody else then waits
-  in line. With five of them, reading the longest lists there can be, an honest request took up to 0.35 seconds and none failed
+  in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
   (two runs, busy desktop, not for publishing). We did not try more.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review.

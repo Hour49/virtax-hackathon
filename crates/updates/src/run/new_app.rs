@@ -13,7 +13,7 @@ use yours_core::ports::updates::{NewRelease, ReleaseError};
 use yours_core::serves::Serves;
 use yours_core::version::Verdict;
 
-pub(super) fn owner_checks(release: &NewRelease) -> Vec<Question> {
+pub(crate) fn owner_checks(release: &NewRelease) -> Vec<Question> {
     let checks = release.owner_checks.iter().cloned();
     checks.map(|check| Question { check, wish: None }).collect()
 }

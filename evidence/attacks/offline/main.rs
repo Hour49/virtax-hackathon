@@ -30,6 +30,10 @@ pub enum Defence {
     LimitForEachPage,
     /// Eight connections at once for each machine.
     LimitForEachMachine,
+    /// A list that is too long has the newest items. Before, it was refused.
+    NewestOfALongList,
+    /// 50 messages and 72 KiB in 24 hours for each sender.
+    LimitForEachSender,
     /// Our buttons work only from our own page.
     Origin,
     /// And only with the ID in that page's form.

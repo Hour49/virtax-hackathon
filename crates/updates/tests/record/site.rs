@@ -287,6 +287,8 @@ pub fn new_release() -> NewRelease {
         app: AppSource::Image { reference },
         migrations: vec![],
         owner_checks: vec![],
+        contract: example.data_contract.version,
+        keeps: example.data_contract.keeps.as_slice().to_vec(),
         renames: example.operation_renames.as_slice().to_vec(),
     }
 }
@@ -319,6 +321,7 @@ impl Stage {
             id: TestWorldId::new(format!("world-{app}")).unwrap(),
             app: app_of(app),
             database: machine(&format!("database-{app}")),
+            beside: None,
         });
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds;
         act(&Worlds {

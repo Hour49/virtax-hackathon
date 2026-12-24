@@ -12,11 +12,15 @@ workspace = true
 [dependencies]
 serde_json.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 yours-core.workspace = true
+yours-pages.workspace = true
+yours-steps.workspace = true
 
 [dev-dependencies]
 yours-pages.workspace = true
 yours-testkit.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 
 [[test]]
 name = "compare"

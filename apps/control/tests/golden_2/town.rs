@@ -191,6 +191,8 @@ impl Outside {
                 app: image(letter),
                 migrations: migrations(),
                 owner_checks: vec![check_for("new app")],
+                contract: 1.try_into().unwrap(),
+                keeps: vec![],
                 renames: vec![],
             });
         }
@@ -251,6 +253,7 @@ impl Outside {
             runner: runner.clone(),
             ledger: self.ledger.clone(),
             release: slowly.clone(),
+            pages: mounted.gate.clone(),
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),

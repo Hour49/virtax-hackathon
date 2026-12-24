@@ -3126,8 +3126,11 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "thiserror",
+ "tracing",
+ "tracing-subscriber",
  "yours-core",
  "yours-pages",
+ "yours-steps",
  "yours-testkit",
 ]
 

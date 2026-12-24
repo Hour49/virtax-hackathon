@@ -221,6 +221,8 @@ pub struct Settings {
     pub gate_time: Duration,
     /// How long running saves may go on when the gate closes. Then their pass ends.
     pub save_time: Duration,
+    /// How long a copy waits for running saves. Then they go on, and the database refuses them.
+    pub hold_time: Duration,
     /// How many requests may wait at the gate.
     pub gate_places: usize,
     /// Running and waiting requests together, across all views of one session.
@@ -242,6 +244,7 @@ impl Settings {
             machine_time: Duration::from_secs(10),
             gate_time: Duration::from_secs(10),
             save_time: Duration::from_secs(5),
+            hold_time: Duration::from_secs(1),
             gate_places: 200,
             session_requests: 16,
             code_life: Duration::from_secs(60),
@@ -283,7 +286,7 @@ impl Router {
     }
 }
 
-/// The switch closes the database's gate only after this one.
+/// The switch and the copy close the database's gate only after this one.
 impl PageGate for Router {
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(self.gate.close(self.settings.save_time))
@@ -291,5 +294,13 @@ impl PageGate for Router {
 
     fn open(&self) {
         self.gate.open();
+    }
+
+    fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(self.gate.hold_saves(self.settings.hold_time))
+    }
+
+    fn let_saves_go(&self) {
+        self.gate.let_saves_go();
     }
 }

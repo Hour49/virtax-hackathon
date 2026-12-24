@@ -6,6 +6,7 @@ pub mod live;
 pub mod missing;
 mod passes;
 pub mod recovering;
+pub mod releases;
 pub mod system;
 pub mod tidying;
 

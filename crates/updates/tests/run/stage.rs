@@ -167,6 +167,8 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             app,
             migrations: migrations(),
             owner_checks: vec![check_of(TEACHER)],
+            contract: 1.try_into().unwrap(),
+            keeps: vec![],
             renames: vec![],
         });
     }
@@ -650,6 +652,7 @@ impl Stage {
             runner: runner.clone(),
             ledger: ledger.clone(),
             release: live.clone(),
+            pages: seam(places, pages.clone()),
             points: database.clone(),
             database: database.clone(),
             fleet: fleet.clone(),

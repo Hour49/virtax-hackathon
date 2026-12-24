@@ -50,7 +50,7 @@ async fn changed() -> (Case, Arc<Postgres>) {
 }
 
 /// Values that a change could spoil: odd texts, small records, a running trial, an old answer, a session,
-/// a job, and a few thousand rows. They are in a class of nobody, because a list has at most 1,000.
+/// a job, and a few thousand rows. The messages are older than 24 hours, because their sender saves one more.
 async fn fill(case: &Case, store: &Postgres) {
     let sql = case.raw("fill").await;
     sql.batch_execute(
@@ -58,7 +58,7 @@ async fn fill(case: &Case, store: &Postgres) {
            SELECT 'class-of-nobody', E' deadline "\\ é \n' || n, '', '9999-12-31T23:59:59Z', 'teacher-2',
                   '0001-01-01T00:00:00Z' FROM generate_series(1, 2000) n;
            INSERT INTO messages ("from", "to", about_pupil, text, sent_at)
-           SELECT 'teacher-1', 'pupil-1', 'pupil-1', E'teacher_only\t' || n, '2026-12-23T12:00:00Z'
+           SELECT 'teacher-1', 'pupil-1', 'pupil-1', E'teacher_only\t' || n, '2026-12-20T12:00:00Z'
            FROM generate_series(1, 2000) n;
            INSERT INTO messages ("from", "to", about_pupil, text, sent_at)
            VALUES ('nobody-now', 'gone', 'gone too', '', '2026-12-23T12:00:00Z');

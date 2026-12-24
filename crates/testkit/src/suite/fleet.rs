@@ -13,7 +13,9 @@ use yours_core::formats::release::AppSource;
 use yours_core::ids::{MachineId, PointId, ReleaseId, TestWorldId};
 use yours_core::lease::Lease;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondApp, WorldCopy,
+};
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, Workspace};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::platform::PlatformError;
@@ -94,6 +96,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_workspace_touches_no_version
         a_version_that_cannot_start_is_not_published
         a_test_world_has_machines_of_its_own
+        a_test_world_can_have_two_apps
         all_worlds_for_one_thing_go_together
         a_half_made_world_goes_too
         a_half_made_world_goes_when_it_is_the_only_one
@@ -161,6 +164,7 @@ impl Setup {
 
     fn copy_for(&self, made_for: MadeFor, app: &PointId) -> WorldCopy {
         WorldCopy {
+            beside: None,
             made_for,
             app: app.clone(),
             serves: shared("steps"),
@@ -335,6 +339,7 @@ async fn a_release_has_one_test_school(setup: Setup) {
     built.unwrap();
 
     let world = |app: &PointId, database: &PointId, id: &str| WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app: app.clone(),
         serves: main_app(id),
@@ -382,6 +387,7 @@ async fn a_test_school_has_one_release(setup: Setup) {
     let base = setup.ledger.base(&two).await.unwrap().unwrap();
     assert_eq!(base.point, app);
     let copy = WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app,
         serves: main_app("release-2"),
@@ -479,6 +485,7 @@ async fn a_version_that_cannot_start_is_not_published(setup: Setup) {
 async fn a_test_world_has_machines_of_its_own(setup: Setup) {
     let (_, steps) = setup.with_steps("the steps").await;
     let copy = WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app: steps,
         serves: shared("steps"),
@@ -527,6 +534,56 @@ async fn a_test_world_has_machines_of_its_own(setup: Setup) {
     assert!(shows(&setup.page(&two.app).await, "the steps"));
     let unknown = Retire::World(TestWorldId::new("no-such-world").unwrap());
     setup.fleet.retire(&unknown).await.unwrap();
+}
+
+/// Both have the world's database, and `lease` tells them apart.
+async fn a_test_world_can_have_two_apps(setup: Setup) {
+    let (base, steps) = setup.with_steps("the steps").await;
+    let before = (setup.everything)().await.unwrap();
+    let wish = MadeFor::Check(version("steps"));
+    let main = main_app("release-1");
+    let copy = |app: PointId| WorldCopy {
+        beside: Some(SecondApp {
+            app,
+            serves: main.clone(),
+        }),
+        ..setup.copy_for(wish.clone(), &steps)
+    };
+    let missing = setup.fleet.copy_world(&copy(point("no-such-point"))).await;
+    assert_eq!(missing.err(), Some(FleetError::NotBuilt));
+    assert_eq!((setup.everything)().await.unwrap(), before);
+
+    // Removed by its name, by what it was made for, and half made.
+    for number in 0..3 {
+        let mut machines = Vec::new();
+        let mut what = Retire::Worlds(wish.clone());
+        if number == 2 {
+            (setup.crash_in_copy)(&copy(base.clone())).await.unwrap();
+        } else {
+            let made = setup.fleet.copy_world(&copy(base.clone())).await.unwrap();
+            let second = made.beside.unwrap();
+            assert_eq!(second.serves, main);
+            assert!(shows(&setup.page(&made.app).await, "the steps"));
+            setup.assert_front(&second.app, false).await;
+            let world = World::Test(made.id.clone());
+            for (machine, serves) in [(&made.app, &shared("steps")), (&second.app, &main)] {
+                let record = setup.in_ledger(machine).await;
+                assert_eq!(record.world, world);
+                assert_eq!(record.purpose, Purpose::App(serves.clone()));
+                let lease = setup.fleet.lease(&world, serves).await;
+                assert_eq!(lease.unwrap().machine(), machine);
+            }
+            if number == 0 {
+                what = Retire::World(made.id);
+            }
+            machines = vec![made.app, made.database, second.app];
+        }
+        setup.fleet.retire(&what).await.unwrap();
+        for machine in &machines {
+            setup.assert_gone(machine).await;
+        }
+        assert_eq!((setup.everything)().await.unwrap(), before, "{number}");
+    }
 }
 
 /// Two for one wish, and one each for another wish and an update.
@@ -710,6 +767,7 @@ async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
     ] {
         setup.base().await;
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(version("steps")),
             app: steps.clone(),
             serves: shared("steps"),
@@ -754,6 +812,7 @@ async fn a_machine_that_failed_is_replaced(setup: Setup) {
 
     // A test world is not repaired: what happened in it so far would be lost.
     let copy = WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app: steps,
         serves: serves.clone(),

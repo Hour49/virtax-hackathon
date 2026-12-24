@@ -334,7 +334,8 @@ async fn opening_the_gate_waits_for_a_switch_that_is_still_being_saved() {
 async fn more_saves_than_connections_all_count() {
     let (settings, sql) = school().await;
     let store = adapter(&settings, "many").await;
-    let saves: Vec<_> = (0..60)
+    // As many as one sender may send in 24 hours.
+    let saves: Vec<_> = (0..50)
         .map(|number| {
             let store = store.clone();
             let form = format!("form {number}");
@@ -344,7 +345,7 @@ async fn more_saves_than_connections_all_count() {
     for save in saves {
         assert!(matches!(save.await.unwrap(), Ok(Saved::Now(_))));
     }
-    assert_eq!(count(&sql, MESSAGES).await, 60);
+    assert_eq!(count(&sql, MESSAGES).await, 50);
     let open = "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'many'";
     assert!(count(&sql, open).await <= 16);
 }
@@ -581,7 +582,14 @@ async fn a_pause_that_gave_up_keeps_no_save_out() {
         matches!(closed, Err(StoreError::Failed { .. })),
         "{closed:?}"
     );
-    let other = send(&store, "other", &message("Other")).await;
+    // Of another person: two saves of one sender wait for each other.
+    let from = Visitor::new("teacher-1").sends("other").arrive();
+    let write = Write::CreateMessage(NewMessage {
+        to: person("pupil-1"),
+        about_pupil: person("pupil-1"),
+        text: Text::new("Other").unwrap(),
+    });
+    let other = store.save(&from, step(1), &write, school_time()).await;
     assert!(matches!(other, Ok(Saved::Now(_))), "{other:?}");
     assert_eq!(store.gate(&World::Live).await, Ok(Gate::Open));
     locks::release(&sql, LOCK).await;

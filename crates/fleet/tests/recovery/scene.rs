@@ -7,12 +7,13 @@ use yours_core::Answer;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{MachineId, OperationId, PointId};
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepError, StepState};
-use yours_core::ports::fleet::{Fleet, MadeFor, Retire, WorldCopy};
+use yours_core::ports::fleet::{Fleet, MadeFor, Retire, SecondApp, WorldCopy};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{
     Disks, Machines, Networks, PlatformError, Points, Seen, Tag, Which,
 };
+use yours_core::serves::Serves;
 use yours_fleet::machines::Settings;
 use yours_fleet::recover::{Pass, Recovery, Thing};
 use yours_testkit::build::{main_app, operation, release, version};
@@ -240,13 +241,15 @@ pub enum Work {
     Publish,
     BuildBase,
     CopyWorld,
+    /// With two app machines.
+    CopyWorldForTwo,
     RetireMachines,
     RetireVersion,
     RetireRelease,
     RetireWorlds,
 }
 
-pub const ALL: [Work; 12] = [
+pub const ALL: [Work; 13] = [
     Work::Start,
     Work::Wake,
     Work::PutToSleep,
@@ -255,6 +258,7 @@ pub const ALL: [Work; 12] = [
     Work::Publish,
     Work::BuildBase,
     Work::CopyWorld,
+    Work::CopyWorldForTwo,
     Work::RetireMachines,
     Work::RetireVersion,
     Work::RetireRelease,
@@ -269,10 +273,27 @@ async fn first_base(stage: &Stage) -> PointId {
 
 async fn copy(stage: &Stage) -> WorldCopy {
     WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app: first_base(stage).await,
         serves: main_app("release-1"),
         database: stage.school("release-1").await,
+    }
+}
+
+/// The version `steps` beside the main app.
+async fn copy_for_two(stage: &Stage) -> WorldCopy {
+    let row = stage.ledger.version(&version("steps")).await;
+    let build = row.unwrap().unwrap().build.unwrap();
+    let steps = Serves::Shared {
+        version: version("steps"),
+    };
+    WorldCopy {
+        beside: Some(SecondApp {
+            app: build.clean_point,
+            serves: steps,
+        }),
+        ..copy(stage).await
     }
 }
 
@@ -314,7 +335,11 @@ impl Work {
             Self::BuildBase => {
                 stage.school("release-2").await;
             }
-            Self::Start | Self::Workspace | Self::Publish | Self::CopyWorld => {}
+            Self::Start
+            | Self::Workspace
+            | Self::Publish
+            | Self::CopyWorld
+            | Self::CopyWorldForTwo => {}
         }
     }
 
@@ -330,6 +355,9 @@ impl Work {
             }
             Self::BuildBase => second_base(stage).await,
             Self::CopyWorld => drop(fleet.copy_world(&copy(stage).await).await),
+            Self::CopyWorldForTwo => {
+                drop(fleet.copy_world(&copy_for_two(stage).await).await);
+            }
             Self::RetireMachines => retire(Retire::Machines(version("steps"))).await,
             Self::RetireVersion => retire(Retire::Version(version("other"))).await,
             Self::RetireRelease => retire(Retire::Release(release("release-2"))).await,

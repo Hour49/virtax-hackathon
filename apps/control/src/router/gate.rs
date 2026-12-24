@@ -1,4 +1,7 @@
 //! Admission and draining share one short critical section, so closing cannot miss a new page.
+//!
+//! A switch closes the gate for everybody, and a copy holds only the saves. Each has a flag of its own, so
+//! neither can end what the other one began.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -8,8 +11,35 @@ struct State {
     closed: bool,
     /// The time of the running saves is over. Only while it is closed.
     saves_are_over: bool,
-    running: usize,
+    holds_saves: bool,
+    running_views: usize,
+    running_saves: usize,
     waiting: usize,
+}
+
+/// What a request can do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    View,
+    Save,
+}
+
+impl State {
+    fn running(&mut self, kind: Kind) -> &mut usize {
+        match kind {
+            Kind::View => &mut self.running_views,
+            Kind::Save => &mut self.running_saves,
+        }
+    }
+
+    /// Counts it as running, if it may go on now.
+    fn lets_in(&mut self, kind: Kind) -> bool {
+        let may_go_on = !self.closed && !(self.holds_saves && kind == Kind::Save);
+        if may_go_on {
+            *self.running(kind) += 1;
+        }
+        may_go_on
+    }
 }
 
 pub(super) struct Gate {
@@ -21,7 +51,10 @@ pub(super) struct Gate {
 #[error("the page gate is full or did not open in time")]
 pub(super) struct Updating;
 
-pub(super) struct Running<'a>(&'a Gate);
+pub(super) struct Running<'a> {
+    gate: &'a Gate,
+    kind: Kind,
+}
 struct Waiting<'a>(&'a Gate);
 
 impl Gate {
@@ -30,7 +63,9 @@ impl Gate {
             state: Mutex::new(State {
                 closed,
                 saves_are_over: false,
-                running: 0,
+                holds_saves: false,
+                running_views: 0,
+                running_saves: 0,
                 waiting: 0,
             }),
             changed: watch::channel(()).0,
@@ -41,13 +76,18 @@ impl Gate {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub async fn enter(&self, places: usize, time: Duration) -> Result<Running<'_>, Updating> {
+    pub async fn enter(
+        &self,
+        kind: Kind,
+        places: usize,
+        time: Duration,
+    ) -> Result<Running<'_>, Updating> {
+        let running = || Running { gate: self, kind };
         let mut changes = self.changed.subscribe();
         let _waiting = {
             let mut state = self.state();
-            if !state.closed {
-                state.running += 1;
-                return Ok(Running(self));
+            if state.lets_in(kind) {
+                return Ok(running());
             }
             if state.waiting >= places {
                 return Err(Updating);
@@ -57,12 +97,8 @@ impl Gate {
         };
         let wait = async {
             loop {
-                {
-                    let mut state = self.state();
-                    if !state.closed {
-                        state.running += 1;
-                        return Ok(Running(self));
-                    }
+                if self.state().lets_in(kind) {
+                    return Ok(running());
                 }
                 changes.changed().await.map_err(|_| Updating)?;
             }
@@ -88,13 +124,26 @@ impl Gate {
     }
 
     async fn is_empty(&self) {
-        self.when(|state| state.running == 0).await;
+        self.when(|state| state.running_views == 0 && state.running_saves == 0)
+            .await;
     }
 
     async fn when(&self, fits: impl Fn(&State) -> bool) {
         let mut changes = self.changed.subscribe();
         // The sender lives as long as this gate, so there is always a next change.
         while !fits(&self.state()) && changes.changed().await.is_ok() {}
+    }
+
+    /// Whoever still saves after `time` goes on. The database refuses it then.
+    pub async fn hold_saves(&self, time: Duration) {
+        self.state().holds_saves = true;
+        let are_done = self.when(|state| state.running_saves == 0);
+        let _ = tokio::time::timeout(time, are_done).await;
+    }
+
+    pub fn let_saves_go(&self) {
+        self.state().holds_saves = false;
+        self.changed.send_replace(());
     }
 
     pub fn is_closed(&self) -> bool {
@@ -114,19 +163,19 @@ impl Gate {
 impl Running<'_> {
     /// A page view has to end then. It cannot save, so nothing is lost.
     pub async fn view_is_over(&self) {
-        self.0.when(|state| state.closed).await;
+        self.gate.when(|state| state.closed).await;
     }
 
     /// A save has to end then, and close its pass first.
     pub async fn save_is_over(&self) {
-        self.0.when(|state| state.saves_are_over).await;
+        self.gate.when(|state| state.saves_are_over).await;
     }
 }
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
-        self.0.state().running -= 1;
-        self.0.changed.send_replace(());
+        *self.gate.state().running(self.kind) -= 1;
+        self.gate.changed.send_replace(());
     }
 }
 

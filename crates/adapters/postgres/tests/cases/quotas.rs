@@ -5,11 +5,14 @@ use tokio::task::JoinHandle;
 use tokio_postgres::Client;
 use yours_adapter_postgres::v1::Postgres;
 use yours_core::access::Refusal;
-use yours_core::formats::class_app_v1::Write;
+use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, Write};
+use yours_core::ids::ClassId;
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, LiveStore, Saved,
 };
 use yours_core::serves::World;
+use yours_core::text::Text;
+use yours_core::time::TextTime;
 use yours_testkit::build::{
     Visitor, epoch, extra, family, person, put, school_time, step, version, wish,
 };
@@ -362,4 +365,96 @@ async fn yes_before_current_save_fences_the_old_epoch_at_the_quota() {
     let after = snapshot(&sql).await;
     assert_eq!(after["trial"], Value::Null);
     assert_eq!(after["repeats"].as_array().unwrap().len(), 1);
+}
+
+fn hello() -> Write {
+    Write::CreateMessage(NewMessage {
+        to: person("pupil-5"),
+        about_pupil: person("pupil-5"),
+        text: Text::new("Hello").unwrap(),
+    })
+}
+
+fn task() -> Write {
+    Write::CreateAssignment(NewAssignment {
+        class: ClassId::new("class-7b").unwrap(),
+        title: Text::new("A task").unwrap(),
+        instructions: Text::new("Write.").unwrap(),
+        deadline: TextTime(school_time().plus(60)),
+    })
+}
+
+/// `filled` brings teacher-1 to just below one of the limits. Then two saves come at the same moment, and
+/// only one of them fits.
+async fn one_of_two(table: &str, author: &str, filled: &str, write: fn() -> Write) {
+    let case = Case::new().await;
+    let sql = case.raw("observer").await;
+    sql.batch_execute(filled).await.unwrap();
+    let count = async || -> i64 {
+        let rows = format!("SELECT count(*) FROM {table}");
+        sql.query_one(&rows, &[]).await.unwrap().get(0)
+    };
+    let before = count().await;
+    pause_in(&sql, table, STOP, false).await;
+    sql.batch_execute(&format!(
+        "DROP TRIGGER vx_pause ON {table};
+        CREATE TRIGGER vx_pause BEFORE INSERT ON {table}
+        FOR EACH ROW WHEN (NEW.{author} = 'teacher-1') EXECUTE FUNCTION vx_pause()"
+    ))
+    .await
+    .unwrap();
+    let holder = hold(&sql, STOP).await;
+    let start = async |name: &'static str| {
+        let (store, who) = (case.adapter(name).await, Visitor::new("teacher-1"));
+        tokio::spawn(async move { save(&store, &who.sends(name), 1, write()).await })
+    };
+    let mut first = start("first").await;
+    let (writer, blockers) = waiting(&sql, "first", &mut first).await;
+    assert!(blockers.contains(&holder));
+    let mut second = start("second").await;
+    let (_, blockers) = waiting(&sql, "second", &mut second).await;
+    assert!(
+        blockers.contains(&writer),
+        "the second save must wait for the first one of the same sender"
+    );
+    // Another sender does not wait for them.
+    let other = Visitor::new("teacher-2");
+    let saved = save(&*case.adapter("other").await, &other, 1, write()).await;
+    assert!(matches!(saved, Ok(Saved::Now(_))), "{saved:?}");
+
+    release(&sql, STOP).await;
+    assert!(matches!(first.await.unwrap(), Ok(Saved::Now(_))));
+    assert_eq!(
+        second.await.unwrap(),
+        Err(DataError::Refused(Refusal::AppRule))
+    );
+    assert_eq!(count().await, before + 2);
+}
+
+fn messages(count: u32, characters: u32) -> String {
+    format!(
+        "INSERT INTO messages (\"from\",\"to\",about_pupil,text,sent_at)
+         SELECT 'teacher-1','pupil-5','pupil-5',repeat('a',{characters}),'2026-12-23T11:00:00Z'
+         FROM generate_series(1,{count})"
+    )
+}
+
+#[tokio::test]
+async fn two_messages_at_once_cannot_both_be_number_50() {
+    one_of_two("messages", "\"from\"", &messages(49, 1), hello).await;
+}
+
+/// 72 KiB less the five bytes of one more.
+#[tokio::test]
+async fn two_messages_at_once_cannot_both_be_the_last_of_72_kib() {
+    let filled = messages(8, 8192) + ";" + &messages(1, 8187);
+    one_of_two("messages", "\"from\"", &filled, hello).await;
+}
+
+#[tokio::test]
+async fn two_assignments_at_once_cannot_both_be_number_50() {
+    let filled = "INSERT INTO assignments (class,title,instructions,deadline,created_by,created_at)
+         SELECT 'class-7b','Task','Work','2026-12-24T12:00:00Z','teacher-1','2026-12-23T11:00:00Z'
+         FROM generate_series(1,49)";
+    one_of_two("assignments", "created_by", filled, task).await;
 }
