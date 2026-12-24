@@ -532,3 +532,29 @@ fn a_change_whose_machine_was_never_there_waits() {
     let end = run(setup.builder.go_on(&wish().version));
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
 }
+
+/// All that has a result passed. The step without one failed before the wish, so nobody knows if it works now.
+#[test]
+fn a_run_with_the_wish_needs_a_result_for_every_step() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    // With the change, the check runs twice.
+    for (wrong, results) in [(3, 2), (3, 4), (4, 2), (4, 4)] {
+        let setup = with_runs(&answers, move |number, check| {
+            if number < 3 {
+                return without_the_wish(check);
+            }
+            let mut run = passes(check)?;
+            if number == wrong {
+                run.steps.resize(results, StepRun::Passed);
+            }
+            Ok(run)
+        });
+        let why = format!("code-1: a run has {results} results for 3 steps");
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(end, Err(NotYet::Later { why }), "run {wrong}");
+        assert_eq!(setup.platform.everything(), setup.before);
+        // No try is used up: the same change is good for the next runs.
+        let end = run(setup.builder.go_on(&wish().version));
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+    }
+}
