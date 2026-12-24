@@ -1,13 +1,18 @@
 //! What the tests of the pages leave open: two tabs that are about different wishes, answers that get lost, and
 //! trouble with one wish.
 
+use crate::browser::Numbers;
 use crate::buttons::kept;
 use crate::elsewhere::FROM_ELSEWHERE;
 use crate::outside::Trouble;
 use crate::stage::{ANA, BEN, play, settle};
-use crate::town::{CLOCK, SCRIPTS, STEPS, Town, fields, is, reads};
+use crate::town::{CLOCK, SCRIPTS, STEPS, Town, fields, is, reads, shown, typed};
 use control::manage::wishes::words::VERSION;
+use control::manage::wishes::work::{self, Wishing};
+use control::manage::wishes::{Parts, Wishes};
+use http::{Response, StatusCode};
 use std::pin::pin;
+use std::sync::Arc;
 use yours_core::operation::OperationState;
 use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::ReleaseState;
@@ -173,6 +178,60 @@ fn a_form_about_nothing_changes_nothing() {
         }
         assert_eq!(town.rows().await, before);
         assert_ne!(*town.row(BEN).await.version(), AppVersion::Main);
+    });
+}
+
+/// The pages without the program around them, so that a test can say what the frame said about the session.
+fn pages_alone(town: &Town) -> Wishes {
+    let stage = town.stage();
+    let (builder, trials) =
+        town.program(|program| (program.builder.clone(), program.trials.clone()));
+    let wishing = work::Parts {
+        builder: builder.clone(),
+        trials: trials.clone(),
+        ledger: stage.ledger.clone(),
+        at_once: 1,
+    };
+    Wishes::new(Parts {
+        frame: town.ours.frame.clone(),
+        live: stage.live.clone(),
+        ledger: stage.ledger.clone(),
+        clock: stage.clock.clone(),
+        ids: Arc::new(Numbers::default()),
+        builder,
+        trials,
+        wishing: Arc::new(Wishing::new(wishing)),
+        has_ai: true,
+    })
+}
+
+/// Without a session, the frame sends a form on its way to `app`, or says that it did not work. Whoever sent a wish gets
+/// its words back in both cases. Every other button gets what the frame says, and so does a foreign page.
+#[test]
+fn a_wish_comes_back_whatever_the_frame_says_about_the_session() {
+    play(async {
+        let town = Town::new().await;
+        let (mut ben, pages) = (town.signs_in(BEN).await, pages_alone(&town));
+        let form = ben.opens("/").await;
+        for status in [StatusCode::SEE_OTHER, StatusCode::FORBIDDEN] {
+            let says = || {
+                let mut answer = Response::new(b"what the frame says".to_vec());
+                *answer.status_mut() = status;
+                Err(Box::new(answer))
+            };
+            let page = shown(pages.answer(&ben.wish(&form, STEPS), says()).await);
+            is(&page, "signed out");
+            assert_eq!(typed(&page), STEPS);
+
+            let mut foreign = ben.wish(&form, STEPS);
+            foreign.headers_mut().remove("origin");
+            for other in [ben.form("/use", &[]), foreign] {
+                let answer = pages.answer(&other, says()).await;
+                assert_eq!(answer.status(), status);
+                assert_eq!(answer.body(), b"what the frame says");
+            }
+        }
+        assert_eq!(town.made().await, []);
     });
 }
 

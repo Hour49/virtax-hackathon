@@ -86,8 +86,8 @@ impl Wishes {
         }
         let typed = &field(request.body(), WORDS).unwrap_or_default();
         let shows = match answer.status() {
-            // On the way to `app`, where they can sign in.
-            StatusCode::SEE_OTHER => Shows::SignedOut { typed },
+            // They are not signed in. The frame sends them on their way to `app`, or says that the form did not work.
+            StatusCode::SEE_OTHER | StatusCode::FORBIDDEN => Shows::SignedOut { typed },
             StatusCode::BAD_GATEWAY => Shows::NoAnswer { typed },
             _ => return answer,
         };
