@@ -51,7 +51,10 @@ pub(super) fn judge(key: &StepKey, five: [&RecordedStep; 5], lists: &OwnLists) -
 
 /// Something that is right or wrong as a whole. What the wish doesn't change is as in the new app, and what it
 /// changes is as in the old version.
-fn as_before<T: PartialEq>([a, a2, a_plus, b, b_plus]: [T; 5], fault: Fault) -> Option<Found> {
+pub(super) fn as_before<T: PartialEq>(
+    [a, a2, a_plus, b, b_plus]: [T; 5],
+    fault: Fault,
+) -> Option<Found> {
     if a != a2 {
         return Some(Found::Gap(Gap::ControlsDiffer));
     }

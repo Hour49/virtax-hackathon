@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::time::sleep;
 use yours_core::ports::ledger::Ledger;
-use yours_core::version::{TestedVersion, Try};
+use yours_core::version::{TestedVersion, Try, Verdict};
 use yours_testkit::build::{release, version};
 use yours_updates::run::Now;
 
@@ -82,5 +82,23 @@ async fn a_slow_moment_costs_a_wish_a_round_and_no_try() {
     let (now, ()) = tokio::join!(town.updates.go_on(), moment);
     assert!(matches!(now, Now::NotNow { .. }), "{now:?}");
     assert_eq!(used(&town).await, (1, 1));
+    comes_along_at_the_first_try(&town).await;
+}
+
+/// The doorman gives up before `control` has the request, so `control` knows nothing of it. The page of the version
+/// is an error all the same.
+#[tokio::test(start_paused = true)]
+async fn a_request_that_never_reached_us_costs_a_wish_no_try() {
+    let town = before_the_tests().await;
+    town.gives_up.store(1, Ordering::SeqCst);
+    assert_eq!(town.updates.go_on().await, Now::GoOn);
+    assert_eq!(town.gives_up.load(Ordering::SeqCst), 0, "nobody asked");
+    let tries = steps(&town).await.unwrap().tries.unwrap();
+    let Try::Built(new) = &tries.last else {
+        panic!("{:?}", tries.last);
+    };
+    let found: Vec<_> = new.found.values().collect();
+    assert!(found.contains(&&Verdict::Unsure), "{found:?}");
+    assert!(!found.contains(&&Verdict::Failed), "{found:?}");
     comes_along_at_the_first_try(&town).await;
 }
