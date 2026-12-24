@@ -39,14 +39,17 @@ enum Does {
     Blocks,
 }
 
+/// The check and the code have as many tries each.
+pub(super) const LAST_TRY: u8 = 3;
+
 const PLAN: [(&str, Does); 8] = [
     ("app", Does::App),
     ("check-1", Does::Check(1)),
     ("check-2", Does::Check(2)),
-    ("check-3", Does::Check(3)),
+    ("check-3", Does::Check(LAST_TRY)),
     ("code-1", Does::Code(1)),
     ("code-2", Does::Code(2)),
-    ("code-3", Does::Code(3)),
+    ("code-3", Does::Code(LAST_TRY)),
     ("blocks", Does::Blocks),
 ];
 
@@ -78,6 +81,8 @@ pub(super) enum Stop {
     Unusable(NotUsable),
     /// The wish has ended.
     No(No),
+    /// The change built a field so that the check cannot be used. Another change can repair that.
+    NotTyped { why: String },
     /// Our own side is in trouble. No try is used.
     Later { why: String },
     /// The same, but the same run may go well the next time.
@@ -97,6 +102,7 @@ impl Stop {
     fn why(self) -> String {
         match self {
             Self::Unusable(NotUsable(why))
+            | Self::NotTyped { why }
             | Self::Later { why }
             | Self::Visit { why }
             | Self::NoAnswer { why }

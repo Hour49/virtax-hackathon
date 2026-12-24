@@ -49,7 +49,8 @@ impl Job {
                     });
                 }
                 // Whatever goes wrong without the block shows that the check needs it.
-                Ok(_) | Err(Stop::Unusable(_) | Stop::No(No::Owner { .. })) => {}
+                Ok(_)
+                | Err(Stop::Unusable(_) | Stop::NotTyped { .. } | Stop::No(No::Owner { .. })) => {}
                 Err(stop @ Stop::Left { .. }) => return Err(stop),
                 // The list is only information, so our own trouble does not stop the wish.
                 Err(

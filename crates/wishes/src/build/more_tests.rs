@@ -336,18 +336,79 @@ fn a_block_that_the_check_cannot_run_without_was_looked_at() {
     let two =
         "CHANGE 1\nNEW pages/a.php\nCONTENT\na\nEND\nNEW pages/b.php\nCONTENT\nb\nEND\nDONE\n";
     let answers = [("wish-check", 1, CHECK), ("wish-code", 1, two)];
+    let why = "One label is set twice.".to_owned();
+    for refused in [CheckError::BadCheck { why }, not_typed()] {
+        let setup = with_runs(&answers, move |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            3 | 4 => passes(check),
+            _ => Err(refused.clone()),
+        });
+        let end = run(setup.builder.start(wish()));
+        let Ok(End::Checked(made)) = end else {
+            panic!("{end:?}")
+        };
+        assert_eq!((made.not_noticed, made.not_looked_at), (vec![], vec![]));
+    }
+}
+
+const NOT_TYPED: &str =
+    "Scene 2, step 2: the link is neither in names nor typed by an earlier step.";
+
+fn not_typed() -> CheckError {
+    let why = NOT_TYPED.to_owned();
+    CheckError::NotTyped { why }
+}
+
+/// The change built a field as a list, and the check has to type into it. Other code can repair that, so it costs a try
+/// and not the wish. Every other refusal ends the wish: `a_frozen_check_stays_the_same`.
+#[test]
+fn a_field_that_takes_no_text_uses_up_the_try() {
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, CHANGE),
+        ("wish-code", 2, CHANGE),
+        ("wish-code", 3, CHANGE),
+    ];
+    // One run for each try, from run 3 on.
+    let refused_until = |last: u8| {
+        let setup = with_runs(&answers, move |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            number if number <= last => Err(not_typed()),
+            _ => passes(check),
+        });
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(setup.platform.everything(), setup.before);
+        assert_eq!(setup.model.asked().len(), 4);
+        (end, setup)
+    };
+    let (end, setup) = refused_until(4);
+    assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+    // The runner's words would tell the writer of the code what the check does.
+    let what = "WHAT HAPPENED ===\nA field in which people type has to be a text field, and not a list, a box or a \
+                group of radio buttons.\n";
+    assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
+
+    // No other try comes, so the owner has to see that the check was refused.
+    let (end, setup) = refused_until(5);
+    let why = NOT_TYPED.to_owned();
+    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(setup.state(), WishState::NotBuilt);
+}
+
+/// Then the field is one of the app, and the check is wrong. Its writer may read the runner's words.
+#[test]
+fn a_check_that_types_into_a_list_of_the_app_is_written_again() {
+    let answers = [("wish-check", 1, CHECK), ("wish-check", 2, CHECK)];
     let setup = with_runs(&answers, |number, check| match number {
-        1 | 2 => without_the_wish(check),
-        3 | 4 => passes(check),
-        _ => Err(CheckError::BadCheck {
-            why: "One label is set twice.".to_owned(),
-        }),
+        1 => Err(not_typed()),
+        _ => without_the_wish(check),
     });
     let end = run(setup.builder.start(wish()));
-    let Ok(End::Checked(made)) = end else {
-        panic!("{end:?}")
-    };
-    assert_eq!((made.not_noticed, made.not_looked_at), (vec![], vec![]));
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    assert_eq!(setup.state(), WishState::Building);
+    let input = &setup.model.asked()[1].input;
+    let what = format!("WHY IT CANNOT BE USED ===\n{NOT_TYPED}\n");
+    assert!(input.ends_with(&what), "{input}");
 }
 
 /// A version can hang up on purpose, or end its own web server, again and again. As our own trouble, that would keep
