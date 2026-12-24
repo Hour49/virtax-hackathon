@@ -228,6 +228,10 @@ State them plainly. The README and the video script are written from this file.
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
   happened, the update still stops the first time.
+- **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
+  ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
+  changed, the live database goes on from such a snapshot. That shows only after a restart, when it has nothing but its disk. Saves are held
+  while the snapshot is taken, so we expect no lost save, but we have not tested it with a restart afterwards.
 - A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
   looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
