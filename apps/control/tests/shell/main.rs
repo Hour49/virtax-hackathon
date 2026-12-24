@@ -4,6 +4,7 @@
 //! everything waits.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
+mod contracts;
 mod data;
 mod hosts;
 mod jobs;

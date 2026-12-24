@@ -1,9 +1,10 @@
 //! One save, one transaction. The order of the steps is in spec 02.
 
-use super::pool::{Tx, get, number};
+use super::pool::{Param, Tx, get, number};
 use super::release::{hold_gate, live_release};
 use super::repeats::{Claimed, Name};
 use super::{access, extras, rights};
+use crate::v2::{Asked, Contract, Data};
 use serde_json::{Value, json};
 use yours_core::access::{Arrived, Refusal};
 use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, NewSubmission, Write};
@@ -17,7 +18,7 @@ pub async fn save(
     tx: &Tx,
     from: &Arrived,
     step: SaveStep,
-    write: &Write,
+    asked: Asked<'_>,
     now: Time,
 ) -> Result<Saved, DataError> {
     if hold_gate(tx).await? == Gate::Closed {
@@ -30,11 +31,15 @@ pub async fn save(
     let admitted = from
         .admit(&access, &live, now)
         .map_err(DataError::Refused)?;
+    // The open gate keeps the change away until this save has ended.
+    let data = Data::of(tx).await?;
+    asked.contract().is_served_from(data)?;
+    let write = &asked.in_v1();
     admitted.may_write(write).map_err(DataError::Refused)?;
-    rights::check(tx, person, write).await?;
+    rights::check(tx, person, write, asked.is_teacher_only()).await?;
 
     let save = from.save(step, write.clone());
-    let name = Name::of(&save)?;
+    let name = Name::of(&save, asked)?;
     if let Claimed::Before(answer) = name.claim(tx).await? {
         return Ok(Saved::Before(answer));
     }
@@ -42,7 +47,7 @@ pub async fn save(
     // From here on, the rules that this save itself can change.
     let trial = access.stored_trial().filter(|_| admitted.is_trial());
     let trial = trial.map(|trial| trial.epoch);
-    let (status, answer) = change(tx, person, write, trial, now).await?;
+    let (status, answer) = change(tx, person, (asked, data), write, trial, now).await?;
     name.store(tx, status, &answer, now).await?;
     Ok(Saved::Now(answer))
 }
@@ -51,6 +56,7 @@ pub async fn save(
 async fn change(
     tx: &Tx,
     person: &PersonId,
+    (asked, data): (Asked<'_>, Data),
     write: &Write,
     trial: Option<Epoch>,
     now: Time,
@@ -59,9 +65,15 @@ async fn change(
         return Err(AGAINST_THE_RULES);
     }
     match write {
-        Write::CreateAssignment(new) => Ok((201, create_assignment(tx, person, new, now).await?)),
+        Write::CreateAssignment(new) => {
+            let answer = create_assignment(tx, person, new, (asked.contract(), data), now);
+            Ok((201, answer.await?))
+        }
         Write::CreateSubmission(new) => Ok((201, create_submission(tx, person, new, now).await?)),
-        Write::CreateMessage(new) => Ok((201, create_message(tx, person, new, now).await?)),
+        Write::CreateMessage(new) => {
+            let answer = create_message(tx, person, new, (asked, data), now);
+            Ok((201, answer.await?))
+        }
         Write::PutExtra(extra, value) => {
             let value = value.as_json();
             if !extras::put(tx, person, extra, value, trial).await? {
@@ -108,20 +120,35 @@ pub fn row_id(row: &tokio_postgres::Row, column: &str) -> Result<RowId, StoreErr
         .ok_or_else(|| super::pool::damaged("a row number is out of range"))
 }
 
+/// `$due` is the column of the time by which it is due.
+macro_rules! insert_assignment {
+    ($due:literal) => {
+        concat!(
+            "INSERT INTO assignments (class, title, instructions, ",
+            $due,
+            ", created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id"
+        )
+    };
+}
+
 async fn create_assignment(
     tx: &Tx,
     person: &PersonId,
     new: &NewAssignment,
+    (contract, data): (Contract, Data),
     now: Time,
 ) -> Result<Value, DataError> {
     if new.deadline.0 <= now {
         return Err(AGAINST_THE_RULES);
     }
+    let sql = match data {
+        Data::Release1 => insert_assignment!("deadline"),
+        Data::Release2 => insert_assignment!("due_at"),
+    };
     let row = tx
         .row(
             "create assignment",
-            "INSERT INTO assignments (class, title, instructions, deadline, created_by, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+            sql,
             &[
                 &new.class.as_str(),
                 &new.title.as_str(),
@@ -137,7 +164,7 @@ async fn create_assignment(
         "class": new.class,
         "title": new.title,
         "instructions": new.instructions,
-        "deadline": new.deadline,
+        (contract.due()): new.deadline,
         "created_by": person,
         "created_at": TextTime(now),
     }))
@@ -179,30 +206,38 @@ async fn create_message(
     tx: &Tx,
     person: &PersonId,
     new: &NewMessage,
+    (asked, data): (Asked<'_>, Data),
     now: Time,
 ) -> Result<Value, DataError> {
-    let row = tx
-        .row(
-            "create message",
+    let teacher_only = asked.is_teacher_only();
+    let sent_at = String::from(TextTime(now));
+    let (from, to, about) = (person.as_str(), new.to.as_str(), new.about_pupil.as_str());
+    let text = new.text.as_str();
+    let old: [Param<'_>; 5] = [&from, &to, &about, &text, &sent_at];
+    let changed: [Param<'_>; 6] = [&from, &to, &about, &text, &sent_at, &teacher_only];
+    let (sql, params) = match data {
+        Data::Release1 => (
             r#"INSERT INTO messages ("from", "to", about_pupil, text, sent_at)
              VALUES ($1, $2, $3, $4, $5) RETURNING id"#,
-            &[
-                &person.as_str(),
-                &new.to.as_str(),
-                &new.about_pupil.as_str(),
-                &new.text.as_str(),
-                &String::from(TextTime(now)),
-            ],
-        )
-        .await?;
-    Ok(json!({
+            &old[..],
+        ),
+        // A save in contract 1 can't ask for it, and says so to the database.
+        Data::Release2 => (
+            r#"INSERT INTO messages ("from", "to", about_pupil, text, sent_at, teacher_only)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id"#,
+            &changed[..],
+        ),
+    };
+    let row = tx.row("create message", sql, params).await?;
+    let saved = json!({
         "id": new_id(row)?,
         "from": person,
         "to": new.to,
         "about_pupil": new.about_pupil,
         "text": new.text,
         "sent_at": TextTime(now),
-    }))
+    });
+    Ok(asked.contract().message(saved, teacher_only))
 }
 
 fn new_id(row: Option<tokio_postgres::Row>) -> Result<RowId, StoreError> {

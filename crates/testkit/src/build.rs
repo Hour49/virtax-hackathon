@@ -6,6 +6,7 @@ use yours_core::access::{Arrival, Arrived, Wishes, check_arrival};
 use yours_core::formats::change::{Block, FilePath, SourceFile};
 use yours_core::formats::class_app_v1::{ExtraRef, ExtraValue, Write};
 use yours_core::formats::pass::{Pass, PassFor};
+use yours_core::formats::release::Migration;
 use yours_core::ids::{
     ActionId, BuildHash, DiskId, Epoch, ExtraKey, FamilyId, Hash, MachineId, NetworkId,
     OperationId, PersonId, PointId, ReleaseId, RequestId, RowId, SaveStep, UpdateId, VersionId,
@@ -15,6 +16,8 @@ use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::{Few, Text};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Build, MadeBy, Sharing, VersionRecord, WishState};
+
+const CHANGE: &str = include_str!("../../adapters/postgres/src/v2/change.sql");
 
 macro_rules! ids {
     ($($name:ident $kind:ident;)*) => {$(
@@ -81,6 +84,13 @@ pub fn extra(family_id: &str, key: &str) -> ExtraRef {
 pub fn put(family_id: &str, key: &str, value: serde_json::Value) -> Write {
     let value = ExtraValue::try_from(value).unwrap();
     Write::PutExtra(extra(family_id, key), value)
+}
+
+/// The database changes from `release-1` to `release-2`, as a release names them.
+pub fn contract_2() -> Migration {
+    let hash = Hash::of(CHANGE.as_bytes());
+    let fields = json!({ "id": "contract-2", "path": "migrations/002.sql", "sha256": hash });
+    serde_json::from_value(fields).unwrap()
 }
 
 /// A file of the app.

@@ -105,6 +105,25 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 **Contracts have versions.** When an update changes the data format, the contract gets a `v2`, and `v1` is kept for old versions if it can still be answered correctly. Rules belong to the data, not to the contract's version. A new privacy rule therefore also protects against old code.
 
+## An older contract on newer data
+
+After an update some people still use a version that was made for `v1`, while the data is already in the new format. There is one database and one set of rules. A contract only says how a row is written down.
+
+1. **The store looks at the data, not at the release.** In the same transaction it finds out which format the data has. This also works in the time between the change and the switch.
+   - `v1` works on the old and on the new data.
+   - `v2` on data that has not been changed is refused like an address that we don't have.
+2. **Rights and privacy first, then the shape.** The store first leaves out the rows that this person may not see. Only then does it filter, count, check the limit of 1,000 and give the fields the names of the contract. Something hidden leaves no empty place, no number and no error of its own.
+3. **An answer in `v1` is complete and right, or refused.** What `v1` has no field for is left out if the answer is still true without it. If not, the operation is refused in `v1`. A save in `v1` never gets a guessed value: either there is one that is right for every `v1` save, and the contract says which, or it is refused.
+4. **A contract takes only its own fields.** A field of the other contract is refused, also when we could translate it.
+5. **Repeated saves are known across contracts.** Person, action and step name one save, whichever contract it comes through. The contract is part of the content. So the same save sent again through the other contract is refused and changes nothing: its old answer would have the wrong fields.
+6. **Small records are the same in both,** with one limit.
+
+**The change itself** is SQL that is part of our program, and a release names it by its hash. It runs with the gate closed, in one transaction together with its line in `migrations`. A crash at any place leaves the old data whole, and the change can be made again. A second run after a successful one is an error and changes nothing. A read that meets the change in this moment gets the right answer or a typed failure. If the answer to the change is lost, nobody repeats it: the update goes back to its point ([05](05-app-update.md)).
+
+**A new name for an operation** is written down with the reason why it is the same operation. The list is a proposal until the owner has read it.
+
+For the class app, `guests/class-app-v2/CONTRACT.md` says what differs.
+
 ## Extras: small new data for wishes
 
 "Let me tick off steps" needs to save ticks, and the app has no place for them. A wish may therefore keep small records of its own:
@@ -132,3 +151,5 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.
+- [ ] After a change of the data, every operation of the older contract gives a right answer or is refused, and what is private stays private through each contract. Same tests on the fake and on real Postgres.
+- [ ] The change runs on a filled database, crashes at each step, and loses nothing.

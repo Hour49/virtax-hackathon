@@ -10,7 +10,7 @@ use yours_core::ports::live::StoreError;
 
 /// The first release makes the tables.
 pub const SCHEMA: &str = include_str!("schema.sql");
-const KNOWN: [&str; 1] = [SCHEMA];
+const KNOWN: [&str; 2] = [SCHEMA, crate::v2::CHANGE];
 
 fn sql_of(migration: &Migration) -> Result<&'static str, StoreError> {
     let known = KNOWN.into_iter();
