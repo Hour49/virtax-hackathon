@@ -8,7 +8,7 @@ use super::views::{Authenticated, COOKIE, Grant};
 use super::{GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
 use http::{HeaderValue, Request, Response};
 use yours_core::formats::pass::{Pass, PassFor};
-use yours_core::ids::{ActionId, FormId, Hash, RequestId};
+use yours_core::ids::{FormId, RequestId};
 use yours_core::lease::Lease;
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::guest::{DialError, Limits, Method, Page, PageRequest};
@@ -270,14 +270,7 @@ impl Router {
         let origin = format!("{}://{address}", self.settings.scheme);
         let same_origin =
             headers::single(request.headers(), "origin").ok() == Some(origin.as_str());
-        let kind = headers::single(request.headers(), "content-type").ok();
-        let form = kind.is_some_and(|kind| {
-            kind.split(';').next().is_some_and(|mime| {
-                mime.trim()
-                    .eq_ignore_ascii_case("application/x-www-form-urlencoded")
-            })
-        });
-        same_origin && form
+        same_origin && headers::has_a_form(request.headers())
     }
 
     async fn enter_view(&self, visit: &Visit, code: &Secret<String>) -> Response<Vec<u8>> {
@@ -395,11 +388,7 @@ impl Router {
         let action = if visit.form.is_some() {
             forms::action(form, &visit.request.uri().to_string(), visit.request.body())?
         } else {
-            ActionId(Hash::of(
-                RequestId::random(self.outside.ids.as_ref())
-                    .as_str()
-                    .as_bytes(),
-            ))
+            forms::no_action(self.outside.ids.as_ref())
         };
         let about = PassFor {
             person: route.session.person.clone(),

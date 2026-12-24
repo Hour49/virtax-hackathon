@@ -162,6 +162,7 @@ async fn together() -> Together {
         sites,
         gate,
         work,
+        ..
     } = mount(ports, settings, [3; 32]).await;
     let shell = Shell::start(
         Entrance {

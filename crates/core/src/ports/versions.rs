@@ -158,6 +158,10 @@ pub enum RebuildError {
 /// **Before a visit,** whoever made the world lets this person use the machine's version there
 /// (`LiveStore::change_access`) and opens the gate. A copy still has the versions that people really use,
 /// and a test school has everybody on the main app.
+///
+/// **One after another:** the caller runs the visits of one machine one at a time. The pass and the
+/// machine say which visit an operation belongs to, so a hostile version that has two pages open at once
+/// can use the pass of the other one.
 pub trait Observations: Send + Sync {
     /// Sends one request to the app of a test world as this person, with a pass that works for this
     /// machine and only until the answer is here.
