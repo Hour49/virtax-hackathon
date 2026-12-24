@@ -188,7 +188,7 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
+- Not built yet: sharing a version, and the tool for the final measurements.
 - A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
@@ -203,8 +203,9 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
-- The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
-  It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
+  In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
+  The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and

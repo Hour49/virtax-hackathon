@@ -28,10 +28,20 @@ fn read(profile: &str, owners: Value) -> Result<Vec<PersonId>, SettingsError> {
 #[test]
 fn if_it_is_missing_nobody_is_the_owner() {
     for profile in PROFILES {
-        let settings = Settings::read(profile, &secrets).unwrap();
+        let mut fields: Map<String, Value> = serde_json::from_str(profile).unwrap();
+        fields.remove("owners");
+        let settings = Settings::read(&Value::Object(fields).to_string(), &secrets).unwrap();
         assert!(settings.owners.is_empty());
         assert_eq!(read(profile, json!([])), Ok(vec![]));
     }
+}
+
+/// Everybody in the offline profile is invented, so one of them can show the owner's pages. In `live` it is a
+/// decision of whoever runs it.
+#[test]
+fn only_the_offline_profile_comes_with_an_owner() {
+    let owners = PROFILES.map(|profile| Settings::read(profile, &secrets).unwrap().owners);
+    assert_eq!(owners, [vec![PersonId::new("teacher-1").unwrap()], vec![]]);
 }
 
 #[test]
