@@ -11,11 +11,14 @@ ms() { date +%s%3N; }
 took() { printf '%7d ms  %s\n' $(($(ms) - $1)) "$2"; } # SINCE TEXT
 part() { echo "== $1 (after $SECONDS s)"; }
 # A mark ends with the name of the ledger, which is random: yours=MARK.NAME
-ours() { # KIND MARK: like `list`, for every ledger with this mark
+ours() { # KIND MARK: like `list`, for every ledger with this mark. It fails as `list` does: if vx fails, or if
+    # its answer is not one complete list (nothing at all, or an error that ends with 0)
     local answer
     answer=$(vx "$1" list --json) || return 1
-    jq -r --arg mark "$2." '.[] | arrays | .[] | select((.labels.yours // "") | startswith($mark))
-        | [.id, .phase // empty, .wanted // empty, .labels.yours] | join(" ")' <<<"$answer"
+    jq -rs --arg mark "$2." 'if length == 1 and ([.[0][]? | arrays] | length) == 1
+        then .[0][] | arrays | .[] | select((.labels.yours // "") | startswith($mark))
+            | [.id, .phase // empty, .wanted // empty, .labels.yours] | join(" ")
+        else error("not a list") end' <<<"$answer"
 }
 remove_ours() { # MARK
     local kind lines all='' label failed=0

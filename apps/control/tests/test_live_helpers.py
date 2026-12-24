@@ -18,13 +18,15 @@ VX = """#!/usr/bin/env bash
 # vx KIND list --json: the list of the test, or no answer.
 [ "$2 $3" = "list --json" ] || { echo "the fake vx knows only: KIND list --json" >&2; exit 2; }
 case " $FAILS " in *" $1 "*) echo "no connection" >&2; exit 1 ;; esac
+case " ${SAYS:-} " in *" $1 "*) printf '%s' "$SAYS_WHAT"; exit 0 ;; esac
 cat "$FOLDER/$1.json"
 """
 
 
-def run(commands, fails="", **lists):
+def run(commands, fails="", says=("", ""), **lists):
     """What a script says that sources the helpers and runs COMMANDS: (exit code, its output). Each kind has the ids
-    of `lists` under the mark `run`, and one thing of somebody else."""
+    of `lists` under the mark `run`, and one thing of somebody else. For the kinds in `fails`, vx fails. For the
+    kinds in `says[0]` it ends with 0 and says `says[1]`."""
     with tempfile.TemporaryDirectory(prefix="helpers-") as name:
         folder = pathlib.Path(name)
         (folder / "bin").mkdir()
@@ -36,7 +38,8 @@ def run(commands, fails="", **lists):
             (folder / f"{kind}.json").write_text(json.dumps({"things": things}))
         script = f'set -euo pipefail\n. "{ROOT}/infra/lib.sh"\n. "{HERE}/live-helpers.sh"\n{commands}\n'
         done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
-                              env=os.environ | {"PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "FOLDER": str(folder), "FAILS": fails})
+                              env=os.environ | {"PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "FOLDER": str(folder), "FAILS": fails,
+                                                 "SAYS": says[0], "SAYS_WHAT": says[1]})
         return done.returncode, done.stdout
 
 
@@ -53,6 +56,13 @@ class Counting(unittest.TestCase):
     def test_a_list_that_virtax_does_not_give_is_not_a_zero(self):
         code, said = run('count point run || echo "count failed"; things run || echo "things failed"', fails="point", **ONE)
         self.assertEqual((code, said), (0, "no-answer\ncount failed\n1 1 1 no-answer\nthings failed\n"))
+
+    def test_an_answer_that_is_not_one_list_is_not_a_zero_either(self):
+        # vx ends with 0 there. Nobody has seen the real one do that, and the list of infra/lib.sh refuses it too.
+        for what in ("", '{"error":"busy"}', '{"things":[],"more":[]}', '{"things":[]}{"things":[]}', "busy"):
+            with self.subTest(what):
+                code, said = run('count point run || echo "count failed"; things run || echo "things failed"', says=("point", what), **ONE)
+                self.assertEqual((code, said), (0, "no-answer\ncount failed\n1 1 1 no-answer\nthings failed\n"))
 
     def test_the_check_that_no_point_is_left_is_red_when_virtax_does_not_answer(self):
         # live-start.sh:103 and :145, and copy_switch/switch.sh:17 when no point is wanted.
