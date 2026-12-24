@@ -91,6 +91,8 @@ wish() { # CASE TEST
     mkdir -m 700 "$its/ai" "$its/ai/scratch" "$its/ai/config"
     echo '{"spent_before_micro_dollars":0}' >"$its/ai/spent.jsonl"
     case $1 in wrong) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
+    # The cap: `update` has no stored answer about the cards, and both of its wishes ask for one. A question that gets no answer counts with all
+    # that was reserved for it, about 2 dollars. With a cap of 5, the update could not ask for the code any more, and would wait for ever.
     jq --arg its "$its" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
         --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" \
@@ -98,7 +100,7 @@ wish() { # CASE TEST
         | .app_image = $app | .database_image = $database
         | if $owner == "" then . else .owners = [$owner] end
         | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1,
-            ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 5000000, ai_folder: ($its + "/ai"),
+            ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 10000000, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
     if [ "$first" = comes ]; then

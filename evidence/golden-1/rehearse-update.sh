@@ -58,8 +58,8 @@ TEACHER=teacher-1 HANDED_IN=never UPDATE=$UPDATE start_people 2000 "$address" "$
 hear_the_people
 part "$case: at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
-# Not the same as a card that failed: nobody had an answer to give.
-expect "the wish has no cards, because its stored run was before them" 1 \
+# Not the same as a card that failed: nobody had an answer to give. Each of the two wishes asks once.
+expect "neither of the two wishes has cards, because their stored run was before them" 2 \
     "$(grep -c '^REFUSED wish-cards-1: the stored run of this sentence was before the cards' "$its/ai/config/asked")"
 case $case in comes) wanted='rebuilt by the AI' ;; *) wanted='the old version is kept' ;; esac
 expect "the wish ended as it has to with these answers" "$wanted" "$became"
