@@ -349,18 +349,31 @@ fn a_page_outside_the_frame_is_sent_back_into_it() {
         let places = [
             (Show::Current, "https://app.yours.test/"),
             (Show::NormalApp, "https://app.yours.test/"),
-            (Show::Trial, "https://try.yours.test/"),
+            (Show::Trial, "https://app.yours.test/"),
         ];
         for (show, place) in places {
             let tab = stage.opens(ANA, show).await;
-            let mut request = tab.page("/steps?day=1");
-            let outside = "document".parse().unwrap();
-            request.headers_mut().insert("sec-fetch-dest", outside);
-            let answer = stage.ask(request).await;
-            assert_eq!(answer.status(), 303, "{}", text(&answer));
-            assert_eq!(all(&answer, "location"), [place]);
+            // Chromium leaves our cookie out here. Nobody may see from the answer if it was right, or if
+            // there is such a view at all.
+            for (cookie, address) in [
+                (Some(tab.cookie.as_str()), tab.view.address.as_str()),
+                (None, &tab.view.address),
+                (None, "0123.yours.test"),
+            ] {
+                let mut request = tab.page("/steps?day=1");
+                let headers = request.headers_mut();
+                headers.insert("sec-fetch-dest", "document".parse().unwrap());
+                headers.insert("host", address.parse().unwrap());
+                if cookie.is_none() {
+                    headers.remove("cookie");
+                }
+                let answer = stage.ask(request).await;
+                assert_eq!(answer.status(), 303, "{}", text(&answer));
+                assert_eq!(all(&answer, "location"), [place]);
+            }
+            tab.shows("/").await;
         }
-        assert!(stage.watch.leases().is_empty());
+        stage.watch.assert_clean();
     });
 }
 

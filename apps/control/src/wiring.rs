@@ -19,6 +19,7 @@ use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
+use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
@@ -45,6 +46,8 @@ pub struct Ports {
 pub struct Mounted {
     pub access: Arc<Access>,
     pub sites: Sites,
+    /// The router's gate, for the switch of an update.
+    pub gate: Arc<dyn PageGate>,
     pub work: Vec<Arc<dyn Work>>,
 }
 
@@ -82,6 +85,7 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
             manage: Arc::new(ManagePage),
             views: router.clone(),
         },
+        gate: router,
         work: vec![Arc::new(jobs)],
     }
 }

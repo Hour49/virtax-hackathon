@@ -104,7 +104,16 @@ impl OurPages for SimplePages {
     fn html(&self, page: &OurPage) -> Vec<u8> {
         let (text, typed) = match page {
             OurPage::Refused => ("This page can't be shown here.", None),
-            OurPage::TooLarge => ("That was too large to send.", None),
+            OurPage::TooLarge => (
+                "That was too large, and nothing was saved. If you go back, your browser usually still \
+                 has what you typed.",
+                None,
+            ),
+            OurPage::TooSlow => (
+                "That took too long to arrive, and nothing was saved. If you go back, your browser \
+                 usually still has what you typed.",
+                None,
+            ),
             OurPage::Moved => ("The app has changed. Please load the page again.", None),
             OurPage::Starting { typed } => (
                 "The app is starting. Please try again in a moment.",

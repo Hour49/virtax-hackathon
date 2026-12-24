@@ -309,7 +309,12 @@ fn a_request_of_another_site_costs_nothing() {
             let mut request = from_elsewhere(tab.page("/"), part);
             request.headers_mut().remove("cookie");
             let answer = stage.ask(request).await;
-            assert_eq!(stage.ours(&answer), OurPage::Refused, "{part}");
+            if part == "document" {
+                // It learns nothing from that: a made-up address gets the same.
+                assert_eq!(all(&answer, "location"), ["https://app.yours.test/"]);
+            } else {
+                assert_eq!(stage.ours(&answer), OurPage::Refused, "{part}");
+            }
         }
         assert_eq!(stage.watch.leases().len(), leases);
         let answer = tab

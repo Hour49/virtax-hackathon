@@ -34,7 +34,7 @@ A pure function decides from the person's current version:
 ## A request
 
 1. Find the session, person, version and epoch from the address and its cookie. A page that was opened outside our frame is sent back into it.
-2. Read the request, 1 MB at most. If the gate is closed, wait (see "The gate").
+2. Read the request: 1 MB, 1,000 form fields and 10 seconds at most. Over that, nothing is saved, and the page says so. We don't have the text then, but "back" in the browser usually does. If the gate is closed, wait (see "The gate").
 3. **Now** look up the version again, get a lease on a machine, and sign the pass. Wait at most 10 seconds for the machine, then show our "starting" page. Many requests for one sleeping fork wake it once.
 4. Open a new connection to the VM and send the request. Connections are never reused, because virtax gives addresses out again.
 5. Request and answer headers come from a **list of allowed ones**. Everything else is dropped.
@@ -51,18 +51,20 @@ We write this ourselves on `axum` and `hyper`. A proxy framework brings much tha
 During the switch of an update ([05](05-update-tester.md)), the router holds whole requests:
 
 - New ones wait, at most 10 seconds and at most 200 of them (starting values). After that, people see "one moment, we are updating". If it was a save, that page gives back what they typed. The same goes for the "starting" page.
-- Running ones finish, **and so do their saves**. Only then does the switch begin. The other order would lock up: the router would wait for a page, and the page for its save.
+- Running **page views** end at once and wait like new ones, because a page view can't save. One page that hangs must not make everybody miss the switch.
+- Running **saves** get 5 seconds to finish (starting value). After that, the page's pass is closed first, so that nothing can be saved any more, and the person sees "we don't know whether this was saved". Only then does the switch begin. The other order would lock up: the router would wait for a page, and the page for its save.
 - When the gate opens, pages go to the person's new version. A held **save** goes through only if the person's version and the release are still the same. Otherwise they get their text back with "the app was updated, please check and send again". Old forms sent to new code could save the wrong thing.
 - After a crash during a switch, the gate starts closed.
 
 ## Browser protection
 
-A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all three layers below, none of the 12 ways we tried got out. Two of them, preconnect and WebRTC in Firefox, also failed without protection, so for those we know nothing.
+A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all layers below, nothing got out. On 24 December we tried again with our real router and a stand-in for our outer page (Chromium 159 and Firefox 159, more ways, four runs on one computer): again nothing got out. Preconnect and DNS prefetch in both browsers, and WebRTC in Firefox, also failed without protection, so for those we know nothing.
 
 | Layer | What it does |
 |---|---|
 | **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers |
 | **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address |
+| **`frame-src` on our own page** | The frame can only show the random address it was made for. Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
 | **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
 
 Also:

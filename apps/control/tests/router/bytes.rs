@@ -2,7 +2,7 @@
 //! library would refuse to.
 
 use crate::stage::{ANA, HOST, Plan, Stage, Tab, html, play};
-use control::router::{Settings, Show};
+use control::router::{OurPage, Settings, Show};
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Limits, Restarts};
 use control::shell::site::{Answered, Public, Site, Sites};
@@ -250,7 +250,12 @@ fn a_request_that_never_ends_is_given_up() {
         let body = format!("{}content-length: 100\r\n\r\n_form_id=", save_head(&tab));
         for request in [head(&tab, "GET /"), body, String::new()] {
             let begin = Instant::now();
-            talk(address, request.as_bytes()).await;
+            let answer = talk(address, request.as_bytes()).await;
+            if request.contains("_form_id") {
+                // The text is lost here, and the page says so.
+                assert_eq!(status(&answer), "408");
+                assert_eq!(tab.stage.watch.last_said(), OurPage::TooSlow);
+            }
             let took = begin.elapsed();
             assert!(took <= time + Duration::from_secs(1), "{took:?}");
         }

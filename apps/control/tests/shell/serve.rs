@@ -219,6 +219,11 @@ impl Held {
     pub fn count(&self) -> usize {
         self.count.load(Ordering::SeqCst)
     }
+
+    /// One waiting request gets its answer.
+    pub fn let_go(&self) {
+        self.go.notify_one();
+    }
 }
 
 struct Tell(Arc<AtomicBool>);
