@@ -3,9 +3,9 @@
 use crate::outside::Trouble;
 use crate::porter::Bad;
 use crate::restart::sent;
-use crate::stage::{BEN, play, settle};
-use crate::town::{CLOCK, STEPS, Town, is};
-use crate::work::pass;
+use crate::stage::{ANA, BEN, play, settle};
+use crate::town::{CLOCK, SCRIPTS, STEPS, Town, is, reads};
+use crate::work::{pass, sends};
 use control::manage::wishes::work::{Settling, Wishing};
 use control::shell::settings::Restarts;
 use control::shell::work::{Background, WorkState};
@@ -95,6 +95,50 @@ fn a_wish_at_work_does_not_wait() {
         for who in [&mut ben, &mut teacher] {
             is(&who.opens("/").await, "the test is written");
         }
+    });
+}
+
+/// Each try of the five older ones takes five minutes until it fails, as a call to virtax may. By then the pause of
+/// two others is always over.
+#[test]
+fn slow_trouble_holds_up_nobody() {
+    play(async {
+        let town = Town::new().await;
+        let slow = ["pupil-1", "pupil-2", "pupil-3", "pupil-4", "teacher-1"]
+            .map(|name| (name, format!("{STEPS} {name}")));
+        for (name, words) in &slow {
+            town.porter.sends_away(words, Bad::Slow(300));
+            sends(&town, name, words).await;
+        }
+        let mut parent = sends(&town, "parent-1", CLOCK).await;
+        let _works = town.works();
+        settle().await;
+        is(&parent.opens("/").await, "in line, more before it");
+        // Everybody had a first try, and nobody has a second one yet.
+        pass(610).await;
+        is(&parent.opens("/").await, "ready");
+        // Those with trouble take turns, or the youngest of them would have to wait until the others are done.
+        pass(3_600).await;
+        let tries = slow.map(|(_, words)| town.porter.times(&words).len());
+        assert!(tries.iter().all(|tries| *tries >= 4), "{tries:?}");
+    });
+}
+
+/// Ana's wish had trouble, so it comes after Ben's.
+#[test]
+fn whoever_has_to_wait_does_not_count_in_line() {
+    play(async {
+        let town = Town::with(|ports| ports.ai.as_mut().unwrap().at_once = 1).await;
+        town.porter.sends_away(SCRIPTS, Bad::Says(ModelError::Busy));
+        let _works = town.works();
+        let mut ana = sends(&town, ANA, SCRIPTS).await;
+        settle().await;
+        is(&ana.opens("/").await, "it waits");
+        town.porter.turns.hold(true);
+        sends(&town, "teacher-1", CLOCK).await;
+        settle().await;
+        let mut ben = sends(&town, BEN, STEPS).await;
+        reads(&ben.opens("/").await, "in line, one before it");
     });
 }
 

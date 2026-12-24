@@ -233,7 +233,9 @@ impl Wishes {
         let nobody_has_begun = Doing::Nothing;
         let is_in_line = matches!(built, Built::Working { doing, .. } if doing == nobody_has_begun);
         let before = if is_in_line {
-            let open = parts.builder.waiting().await.map_err(no_ledger)?;
+            let mut open = parts.builder.waiting().await.map_err(no_ledger)?;
+            // Whoever had trouble comes after this one.
+            open.retain(|other| !parts.wishing.waits(other));
             facts.before(wish, &open)
         } else {
             0

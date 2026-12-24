@@ -34,7 +34,7 @@ pub struct Answers {
     pub tried: Result<Option<Stands>, Problem>,
     /// Our own side was in trouble with it, and we wait before the next try.
     pub waits: bool,
-    /// How many open wishes of other people are older.
+    /// How many wishes of other people come first.
     pub before: usize,
 }
 
@@ -256,8 +256,8 @@ impl Facts {
         }
     }
 
-    /// How many wishes of other people come before this one in line. `open`: all that are not done, the oldest
-    /// first.
+    /// How many wishes of other people come before this one in line. `open`: all that are not done and don't have to
+    /// wait, the oldest first.
     pub fn before(&self, wish: &VersionRecord, open: &[VersionId]) -> usize {
         let is_theirs = |id: &VersionId| self.mine().any(|version| version.id == *id);
         let older = open.iter().take_while(|id| **id != wish.id);

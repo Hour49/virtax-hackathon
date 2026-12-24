@@ -35,7 +35,7 @@ pub async fn pass(seconds: u64) {
 }
 
 /// They send a wish from the form on their first page.
-async fn sends(town: &Town, name: &str, words: &str) -> Person {
+pub async fn sends(town: &Town, name: &str, words: &str) -> Person {
     let mut who = town.signs_in(name).await;
     let form = who.opens("/").await;
     who.sends(&form, words).await;

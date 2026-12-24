@@ -19,8 +19,9 @@ use yours_wishes::build::{Builder, End, No, NotYet};
 /// test gets its trial at once, also when the program ended in between.
 ///
 /// When our own side is in trouble with a wish, or something panics, that wish waits: `PAUSE`, then twice as
-/// long each time, and `LONGEST` at most. It holds up nobody. The pauses are only in memory: after a restart,
-/// everything is tried at once. At a stop it drops what runs, and that is as safe as a crash.
+/// long each time, and `LONGEST` at most. Then it comes after all that had no trouble, so it holds up nobody.
+/// The pauses are only in memory: after a restart, everything is tried at once. At a stop it drops what runs,
+/// and that is as safe as a crash.
 ///
 /// **What it may log about trouble:** a warning with the ID of the wish and the kind of the trouble, so that
 /// whoever runs this can see which wish waits. Never `why` or the text of an error, and never the `Debug` of a
@@ -105,7 +106,7 @@ impl Wishing {
         if begun.tasks.len() >= self.parts.at_once {
             return latest(Self::LONGEST);
         }
-        let Ok(open) = self.parts.open().await else {
+        let Ok(mut open) = self.parts.open().await else {
             let (work, kind) = (self.name(), "no list of the open wishes");
             tracing::warn!(work, kind, "tries again in some seconds");
             return latest(Self::PAUSE);
@@ -113,6 +114,8 @@ impl Wishing {
         let (now, mut look_again) = (Instant::now(), latest(Self::LONGEST));
         let mut pauses = self.pauses();
         pauses.retain(|wish, _| open.iter().any(|row| row.id == *wish));
+        // A try can take minutes until it fails. In the order of their age, the same few would come again and again.
+        open.sort_by_key(|row| pauses.get(&row.id).and_then(|pause| pause.until));
         for row in open {
             if begun.wishes.values().any(|wish| *wish == row.id) {
                 continue;
