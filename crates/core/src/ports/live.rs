@@ -2,6 +2,7 @@
 //! the release that is live.
 
 use crate::Answer;
+pub use crate::access::CopyRecords;
 use crate::access::{AccessError, Arrived, PersonAccess, Refusal, Role};
 use crate::formats::class_app_v1::{ExtraRef, Read, Write};
 use crate::formats::class_app_v2;
@@ -19,8 +20,10 @@ use serde_json::Value;
 /// in the same transaction, also between the change and the switch.
 pub trait LiveStore: Send + Sync {
     /// Checks lines 5 to 7 of the decision, then reads. A trial sees its own small records first,
-    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what
-    /// the app is told the time is: in a test world, the fixed one.
+    /// then the accepted ones. If the trial has `copies`, the accepted records of the old wish come
+    /// between the two, as they are now. So the trial shows what a yes would leave. The current version
+    /// sees only the accepted ones. `now` is also what the app is told the time is: in a test world, the
+    /// fixed one.
     fn read<'a>(
         &'a self,
         from: &'a Arrived,
@@ -165,26 +168,18 @@ pub enum AccessChange {
     StartTrial {
         version: VersionId,
         until: Time,
+        /// For joining a shared version (`Trial::copies`). Nothing is copied before the yes, because the
+        /// person goes on using their old version, and a copy would get old.
+        copies: Option<CopyRecords>,
     },
-    /// The person said yes to the trial with this epoch. What it saved and deleted now counts.
-    Accept {
-        epoch: Epoch,
-        /// For joining a shared version: copies the person's small records into its family.
-        copy_records: Option<CopyRecords>,
-    },
+    /// The person said yes to the trial with this epoch. In one transaction, its `copies` are made, and
+    /// then what it saved and deleted counts. The records of the old wish stay as they are.
+    Accept { epoch: Epoch },
     /// The person said no, or the time is up. What the trial saved and deleted is forgotten, as it
     /// is whenever a trial ends without a yes.
-    EndTrial {
-        epoch: Epoch,
-    },
+    EndTrial { epoch: Epoch },
     /// Back to the main app, or to another version that the person already accepted.
     MoveTo(AppVersion),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CopyRecords {
-    pub from: FamilyId,
-    pub to: FamilyId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

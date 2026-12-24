@@ -27,6 +27,7 @@ fn says_yes_late() -> (Stage, Program) {
     let trial = AccessChange::StartTrial {
         version: version("late"),
         until: school_time().plus(3600),
+        copies: None,
     };
     stage.change("pupil-5", trial);
     let says_yes = |live: &yours_testkit::live::FakeLive| {
@@ -34,7 +35,6 @@ fn says_yes_late() -> (Stage, Program) {
         let access = run(live.access(&world, &who)).unwrap().unwrap();
         let yes = AccessChange::Accept {
             epoch: access.stored_trial().unwrap().epoch,
-            copy_records: None,
         };
         run(live.change_access(&world, &who, &yes, school_time())).unwrap();
     };

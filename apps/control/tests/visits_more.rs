@@ -97,6 +97,7 @@ fn a_trial_is_visited_with_its_epoch_until_it_ends_in_the_time_of_the_school() {
             let trial = AccessChange::StartTrial {
                 version: version.clone(),
                 until,
+                copies: None,
             };
             let changed = stage.live.change_access(&world, &ana, &trial, now());
             let row = changed.await.unwrap();

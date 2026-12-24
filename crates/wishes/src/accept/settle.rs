@@ -109,7 +109,7 @@ impl Ports {
         let record = self.record(id).await?;
         let live = self.release.live(&World::Live).await.map_err(later)?;
         let build = record.build.as_ref();
-        match may_return(person, &record, &updates) {
+        match may_return(person, &record, None, &updates) {
             Ok(()) if build.is_some_and(|build| works_with(id, build, &live.release, &updates)) => {
                 Ok(())
             }

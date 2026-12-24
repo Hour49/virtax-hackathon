@@ -261,8 +261,15 @@ impl Stage {
         }
         let until = school_time().plus(3600);
         let version = version("draft");
-        self.change("pupil-5", AccessChange::StartTrial { version, until })
-            .unwrap();
+        self.change(
+            "pupil-5",
+            AccessChange::StartTrial {
+                version,
+                until,
+                copies: None,
+            },
+        )
+        .unwrap();
         self.lease(&main_app("release-1")).await;
         for (id, access) in self.access() {
             if let AppVersion::Wish(version) = access.version() {

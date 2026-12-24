@@ -3,6 +3,7 @@
 use crate::access::PersonAccess;
 use crate::ids::{Epoch, PersonId, ReleaseId, VersionId};
 use crate::serves::{AppVersion, Serves};
+use crate::sharing::SharedWish;
 use crate::time::Time;
 use crate::version::{
     Build, OldVersionSafety, UpdateRecord, UpdateState, VersionRecord, WishState,
@@ -89,6 +90,7 @@ pub fn after_the_update(
 /// Why a person can't go back to a version now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum NoReturn {
+    /// It is somebody else's, and they never said yes to it.
     #[error("this version is somebody else's")]
     NotTheirs,
     /// They never said yes to it, or it is gone, or it does not work with the live release.
@@ -100,18 +102,30 @@ pub enum NoReturn {
 }
 
 /// May this person go back to this accepted version? Ask it for every ID that a person sends, right before
-/// `AccessChange::MoveTo`, and `works_with` too. `updates` are all updates of the ledger.
+/// `AccessChange::MoveTo`, and `works_with` too. `updates` are all updates of the ledger, and `shared` is
+/// what it has about the family of the version.
 ///
-/// The state alone does not say it: an update builds a version again with the state of the old one, before
-/// any test, and what failed stays in the ledger until the update is cleared up.
+/// It is theirs if they wished for it, or if they once joined it. Whoever's wish was only named as alike has
+/// to try the shared version first. It needs no approval: without one, they get a fork of their own.
 pub fn may_return(
     person: &PersonId,
     version: &VersionRecord,
+    shared: Option<&SharedWish>,
     updates: &[UpdateRecord],
 ) -> Result<(), NoReturn> {
-    if version.author != *person {
+    let joined = shared
+        .is_some_and(|shared| shared.family == version.family && shared.joined.contains(person));
+    if version.author != *person && !joined {
         return Err(NoReturn::NotTheirs);
     }
+    can_be_used(version, updates)
+}
+
+/// Could anybody start to use this accepted version now? Ask `works_with` too.
+///
+/// The state alone does not say it: an update builds a version again with the state of the old one, before
+/// any test, and what failed stays in the ledger until the update is cleared up.
+pub fn can_be_used(version: &VersionRecord, updates: &[UpdateRecord]) -> Result<(), NoReturn> {
     let is_accepted = matches!(version.state, WishState::Accepted | WishState::Live);
     let build = version.build.as_ref().filter(|_| is_accepted);
     let build = build.ok_or(NoReturn::NotUsable)?;
@@ -139,7 +153,7 @@ pub fn may_return(
 /// Does this build work with the live release? It is made for it, or the finished update to it has tested
 /// exactly this build as an old version, and it was safe. `updates` are all updates of the ledger.
 ///
-/// `may_return` says nothing about this. A version that an update has replaced keeps its build as long as
+/// `can_be_used` says nothing about this. A version that an update has replaced keeps its build as long as
 /// another one is built on it. Nobody has tested that build with the new data, and only this refuses it.
 pub fn works_with(
     version: &VersionId,

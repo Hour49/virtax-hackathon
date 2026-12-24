@@ -42,6 +42,11 @@ async fn setup(
     )
     .await
     .unwrap();
+    let copies = CopyRecords {
+        from: family("family-steps"),
+        to: family(trial_family),
+    };
+    let copies = (copies.from != copies.to).then_some(copies);
     store
         .change_access(
             &World::Live,
@@ -49,6 +54,7 @@ async fn setup(
             &AccessChange::StartTrial {
                 version: version("rebuilt"),
                 until: school_time().plus(3600),
+                copies,
             },
             school_time(),
         )
@@ -63,11 +69,8 @@ async fn setup(
     (case, store, sql, current, trial)
 }
 
-fn accept(copy_records: Option<CopyRecords>) -> AccessChange {
-    AccessChange::Accept {
-        epoch: epoch(3),
-        copy_records,
-    }
+fn accept() -> AccessChange {
+    AccessChange::Accept { epoch: epoch(3) }
 }
 
 async fn save(
@@ -141,7 +144,7 @@ async fn refused_yes_rolls_back_deletions_overwrites_and_inserts() {
     let before = snapshot(&sql).await;
     assert_eq!(
         store
-            .change_access(&World::Live, &trial.person, &accept(None), trial.now)
+            .change_access(&World::Live, &trial.person, &accept(), trial.now)
             .await,
         Err(ChangeError::TooManyRecords)
     );
@@ -179,7 +182,7 @@ async fn refused_yes_rolls_back_deletions_overwrites_and_inserts() {
     .await
     .unwrap();
     store
-        .change_access(&World::Live, &trial.person, &accept(None), trial.now)
+        .change_access(&World::Live, &trial.person, &accept(), trial.now)
         .await
         .unwrap();
     assert_eq!(count(&sql, "family-steps").await, 1000);
@@ -212,10 +215,7 @@ async fn refused_join_rolls_back_copies_and_trial_rows() {
     )
     .await
     .unwrap();
-    let yes = accept(Some(CopyRecords {
-        from: family("family-steps"),
-        to: family("family-shared"),
-    }));
+    let yes = accept();
     let before = snapshot(&sql).await;
     assert_eq!(
         store
@@ -297,7 +297,7 @@ async fn current_save_before_yes_rechecks_the_quota_and_preserves_the_trial() {
     let yes_store = case.adapter("yes-second").await;
     let mut yes = tokio::spawn(async move {
         yes_store
-            .change_access(&World::Live, &trial.person, &accept(None), trial.now)
+            .change_access(&World::Live, &trial.person, &accept(), trial.now)
             .await
     });
     assert!(
@@ -336,7 +336,7 @@ async fn yes_before_current_save_fences_the_old_epoch_at_the_quota() {
     let yes_store = case.adapter("yes-first").await;
     let mut yes = tokio::spawn(async move {
         yes_store
-            .change_access(&World::Live, &trial.person, &accept(None), trial.now)
+            .change_access(&World::Live, &trial.person, &accept(), trial.now)
             .await
     });
     let (accepting, blockers) = waiting(&sql, "yes-first", &mut yes).await;

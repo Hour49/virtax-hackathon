@@ -294,6 +294,7 @@ async fn start_tick_trial() -> (Case, Arc<Postgres>, Visitor, Visitor) {
     let change = AccessChange::StartTrial {
         version: version("steps-rebuilt"),
         until: school_time().plus(3600),
+        copies: None,
     };
     store
         .change_access(&World::Live, &ana, &change, school_time())
@@ -352,10 +353,7 @@ async fn trial_ticks(accept: bool) {
         "the trial has both a tombstone and a new record before it ends"
     );
     let change = if accept {
-        AccessChange::Accept {
-            epoch: epoch(3),
-            copy_records: None,
-        }
+        AccessChange::Accept { epoch: epoch(3) }
     } else {
         AccessChange::EndTrial { epoch: epoch(3) }
     };

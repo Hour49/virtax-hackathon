@@ -5,7 +5,7 @@ use crate::fault::Faults;
 use crate::lock;
 use crate::school::School;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal, Role};
@@ -311,15 +311,36 @@ impl Database {
         let Read::Extra(extra) = read else {
             return self.school.read(from.person(), read, now);
         };
-        let id = extra_id(from.person(), extra);
-        let value = match self.trials.get(&id).filter(|_| admitted.is_trial()) {
-            Some(tried) => tried.as_ref(),
-            None => self.extras.get(&id),
-        };
+        let value = self.extra(from.person(), extra, admitted.is_trial());
         Ok(match value {
             Some(value) => json!({ "found": true, "value": value }),
             None => json!({ "found": false }),
         })
+    }
+
+    /// A trial sees what it saved, then the records of the old wish that a yes would copy, then the
+    /// accepted ones.
+    fn extra(&self, person: &PersonId, extra: &ExtraRef, is_trial: bool) -> Option<&Value> {
+        let id = extra_id(person, extra);
+        if is_trial {
+            if let Some(tried) = self.trials.get(&id) {
+                return tried.as_ref();
+            }
+            let copies = self.copies(person);
+            let old = copies.filter(|copies| copies.to == extra.family);
+            let old = old.and_then(|copies| {
+                let old = (person.clone(), copies.from.clone(), extra.key.clone());
+                self.extras.get(&old)
+            });
+            if old.is_some() {
+                return old;
+            }
+        }
+        self.extras.get(&id)
+    }
+
+    fn copies(&self, person: &PersonId) -> Option<&CopyRecords> {
+        self.people.get(person)?.stored_trial()?.copies.as_ref()
     }
 
     fn save(
@@ -442,14 +463,23 @@ impl Database {
 
     /// In a trial, counted as if the person said yes now.
     fn count_extras(&self, person: &PersonId, family: &FamilyId, is_trial: bool) -> usize {
-        let same = |id: &ExtraId| id.0 == *person && id.1 == *family;
-        let accepted = self.extras.keys().filter(|id| same(id));
-        let kept = accepted.filter(|id| !is_trial || !self.trials.contains_key(id));
-        let tried = self
-            .trials
-            .iter()
-            .filter(|(id, value)| is_trial && same(id) && value.is_some());
-        kept.count() + tried.count()
+        let of = |id: &ExtraId, family: &FamilyId| id.0 == *person && id.1 == *family;
+        let keys = |family: &FamilyId| {
+            let its = self.extras.keys().filter(|id| of(id, family));
+            its.map(|id| id.2.clone()).collect::<BTreeSet<_>>()
+        };
+        let mut left = keys(family);
+        if is_trial {
+            let copies = self.copies(person).filter(|copies| copies.to == *family);
+            left.extend(copies.map(|copies| keys(&copies.from)).unwrap_or_default());
+            for (id, value) in self.trials.iter().filter(|(id, _)| of(id, family)) {
+                match value {
+                    Some(_) => left.insert(id.2.clone()),
+                    None => left.remove(&id.2),
+                };
+            }
+        }
+        left.len()
     }
 
     fn has_too_many_records(&self, person: &PersonId) -> bool {
@@ -471,15 +501,15 @@ impl Database {
         }
         let access = self.people.get(person).ok_or(ChangeError::NoSuchPerson)?;
         let access = match change {
-            AccessChange::StartTrial { version, until } => {
-                access.start_trial(version.clone(), *until)?
-            }
-            AccessChange::Accept {
-                epoch,
-                copy_records,
-            } => {
+            AccessChange::StartTrial {
+                version,
+                until,
+                copies,
+            } => access.start_trial(version.clone(), copies.clone(), *until, now)?,
+            AccessChange::Accept { epoch } => {
                 let accepted = access.accept_trial(*epoch, now)?;
-                self.copy_records(person, copy_records.as_ref());
+                let copies = access.stored_trial().and_then(|trial| trial.copies.clone());
+                self.copy_records(person, copies.as_ref());
                 self.promote_trial(person);
                 if self.has_too_many_records(person) {
                     return Err(ChangeError::TooManyRecords);

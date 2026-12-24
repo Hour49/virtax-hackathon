@@ -41,7 +41,9 @@ fn only_whom_this_update_brought_to_the_main_app_is_told() {
     let yes = Some(Notice::VersionLeftBehind);
     assert_eq!(told("ana", &main, "release-2", &ours), yes);
     // A trial later on does not change where they are.
-    let tries = main.start_trial(version("next"), school_time()).unwrap();
+    let tries = main
+        .start_trial(version("next"), None, school_time().plus(60), school_time())
+        .unwrap();
     assert_eq!(told("ana", &tries, "release-2", &ours), yes);
 
     assert_eq!(told("ben", &main, "release-2", &ours), None);

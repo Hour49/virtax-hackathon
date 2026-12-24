@@ -178,6 +178,7 @@ fn clearing_up_later_leaves_what_people_use_by_then() {
     let try_it = AccessChange::StartTrial {
         version: version("draft"),
         until: school_time().plus(3600),
+        copies: None,
     };
     stage.change("pupil-5", try_it).unwrap();
     let access = stage.access();

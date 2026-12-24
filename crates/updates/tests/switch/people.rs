@@ -57,10 +57,7 @@ fn whoever_said_yes_to_an_untested_version_meanwhile_gets_the_main_app() {
             .stored_trial()
             .unwrap()
             .epoch;
-        let yes = AccessChange::Accept {
-            epoch: trial,
-            copy_records: None,
-        };
+        let yes = AccessChange::Accept { epoch: trial };
         stage.change("pupil-5", yes).unwrap();
         assert_eq!(*stage.access()[&person("pupil-5")].version(), wish("draft"));
     });

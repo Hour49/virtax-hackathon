@@ -206,6 +206,7 @@ impl Stage {
         let change = AccessChange::StartTrial {
             version: version(id),
             until: self.clock.now().plus(3600),
+            copies: None,
         };
         self.change(name, change).await
     }

@@ -38,6 +38,7 @@ fn trial(row: &Row) -> Result<Option<Trial>, StoreError> {
             until: u64::try_from(until)
                 .map_err(damaged)
                 .and_then(|until| Time::from_seconds(until).map_err(damaged))?,
+            copies: None,
         })),
         _ => Err(damaged("a trial with a part missing")),
     }
@@ -107,15 +108,24 @@ pub async fn change(
         .await?
         .ok_or(ChangeError::NoSuchPerson)?;
     let access = match change {
-        AccessChange::StartTrial { version, until } => {
-            access.start_trial(version.clone(), *until)?
-        }
-        AccessChange::Accept {
-            epoch,
-            copy_records,
+        // The row has no place for it yet, so nobody can join a shared version.
+        AccessChange::StartTrial {
+            copies: Some(_), ..
         } => {
+            let why = "a trial with records of an old wish is not built yet".to_owned();
+            return Err(StoreError::Failed { why }.into());
+        }
+        AccessChange::StartTrial {
+            version,
+            until,
+            copies: None,
+        } => access.start_trial(version.clone(), None, *until, now)?,
+        AccessChange::Accept { epoch } => {
             let accepted = access.accept_trial(*epoch, now)?;
-            if let Some(copy) = copy_records {
+            if let Some(copy) = access
+                .stored_trial()
+                .and_then(|trial| trial.copies.as_ref())
+            {
                 extras::copy(tx, person, copy).await?;
             }
             extras::accept_trial(tx, person, *epoch).await?;

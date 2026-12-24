@@ -179,10 +179,7 @@ impl Trials {
     /// The first answer counts, and a yes after the time counts as none.
     pub async fn yes(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
         let (asked, epoch) = self.trial(person, wish).await?;
-        let accept = AccessChange::Accept {
-            epoch,
-            copy_records: None,
-        };
+        let accept = AccessChange::Accept { epoch };
         match self.ports.change(person, &accept).await {
             // If the trial is over, the row says how it ended.
             Ok(_)

@@ -59,9 +59,12 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         no_forgets_the_records_of_the_trial
         a_trial_ends_when_its_time_is_up
         joining_copies_the_records
+        what_changes_in_the_old_version_during_the_trial_comes_along
+        a_no_to_joining_copies_nothing
         a_copied_record_wins_over_an_old_one_and_not_over_the_trial
         a_yes_with_too_many_records_changes_nothing
         joining_with_too_many_records_changes_nothing
+        a_running_trial_of_another_version_stays
         access_changes_only_as_it_may
         a_switch_moves_everyone_at_once
         a_switch_that_does_not_fit_changes_nothing
@@ -106,7 +109,24 @@ impl Setup {
     async fn start_trial(&self, name: &str, id: &str) -> PersonAccess {
         let until = school_time().plus(3600);
         let version = version(id);
-        let start = AccessChange::StartTrial { version, until };
+        let start = AccessChange::StartTrial {
+            version,
+            until,
+            copies: None,
+        };
+        self.change(name, start).await.unwrap()
+    }
+
+    /// `shared` on trial, for somebody who uses `steps`. Their records come along.
+    async fn join(&self, name: &str) -> PersonAccess {
+        let start = AccessChange::StartTrial {
+            version: version("shared"),
+            until: school_time().plus(3600),
+            copies: Some(CopyRecords {
+                from: family("family-steps"),
+                to: family("family-shared"),
+            }),
+        };
         self.change(name, start).await.unwrap()
     }
 
@@ -414,7 +434,14 @@ async fn a_closed_gate_stops_saves_and_not_reads(setup: Setup) {
     let until = school_time().plus(60);
     let version = version("steps");
     let trial = setup
-        .change("pupil-1", AccessChange::StartTrial { version, until })
+        .change(
+            "pupil-1",
+            AccessChange::StartTrial {
+                version,
+                until,
+                copies: None,
+            },
+        )
         .await;
     assert_eq!(trial, Err(ChangeError::GateClosed));
     assert_eq!(
@@ -640,7 +667,6 @@ async fn yes_makes_the_records_of_the_trial_count(setup: Setup) {
     let (current, trial) = trial_with_records(&setup).await;
     let accept = |number| AccessChange::Accept {
         epoch: epoch(number),
-        copy_records: None,
     };
     let wrong = setup.change("pupil-1", accept(2)).await;
     assert_eq!(
@@ -698,49 +724,103 @@ async fn a_trial_ends_when_its_time_is_up(setup: Setup) {
         setup.save_as(&trial, 9, &write).await,
         refused(Refusal::NotCurrent)
     );
-    let accept = AccessChange::Accept {
-        epoch: epoch(3),
-        copy_records: None,
-    };
+    let accept = AccessChange::Accept { epoch: epoch(3) };
     let (world, ana) = (World::Live, person("pupil-1"));
     let yes = setup.store.change_access(&world, &ana, &accept, late).await;
     assert_eq!(yes, Err(ChangeError::NotAllowed(AccessError::TrialOver)));
     assert_eq!(records(&setup, &current.at(late)).await, both("old"));
 }
 
+/// "pupil-1" uses `steps` and tries `shared`, and their ticks come along.
+async fn ana_joins(setup: &Setup) -> (Visitor, Visitor) {
+    let steps = AccessChange::MoveTo(wish("steps"));
+    setup.change("pupil-1", steps).await.unwrap();
+    setup.join("pupil-1").await;
+    let current = Visitor::new("pupil-1").on("steps", "family-steps", epoch(2));
+    let trial = Visitor::new("pupil-1")
+        .on("shared", "family-shared", epoch(3))
+        .sends("in the trial");
+    (current, trial)
+}
+
 async fn joining_copies_the_records(setup: Setup) {
-    setup
-        .change("pupil-1", AccessChange::MoveTo(wish("steps")))
-        .await
-        .unwrap();
-    setup.start_trial("pupil-1", "shared").await;
-    let trial = Visitor::new("pupil-1").on("shared", "family-shared", epoch(3));
+    let (_, trial) = ana_joins(&setup).await;
     let tried = put("family-shared", "tried", json!(1));
     setup.save(&trial, &tried).await.unwrap();
-    let copy = CopyRecords {
-        from: family("family-steps"),
-        to: family("family-shared"),
-    };
-    let accept = AccessChange::Accept {
-        epoch: epoch(3),
-        copy_records: Some(copy),
-    };
+    const TICK: &str = "assignment-5.step-1";
+    let before = setup.sees(&trial, "family-shared", TICK).await;
+    assert!(before.is_some(), "the trial shows what the yes will leave");
+    let below = trial.clone().built_on("family-below");
+    let elsewhere = setup.sees(&below, "family-below", TICK).await;
+    assert_eq!(elsewhere, None, "they count for one wish only");
+    // But nothing is copied yet.
+    assert_eq!(setup.accepted("pupil-1", "family-shared", TICK).await, None);
+    let accept = AccessChange::Accept { epoch: epoch(3) };
     setup.change("pupil-1", accept).await.unwrap();
 
-    let (store, world) = (&setup.store, World::Live);
     for (name, family, key, there) in [
-        ("pupil-1", "family-shared", "assignment-5.step-1", true),
+        ("pupil-1", "family-shared", TICK, true),
         ("pupil-1", "family-shared", "tried", true),
         // The old one stays, so that going back loses nothing.
-        ("pupil-1", "family-steps", "assignment-5.step-1", true),
+        ("pupil-1", "family-steps", TICK, true),
         ("pupil-1", "family-steps", "tried", false),
-        ("pupil-2", "family-shared", "assignment-5.step-1", false),
+        ("pupil-2", "family-shared", TICK, false),
     ] {
-        let record = store
-            .record(&world, &person(name), &extra(family, key))
-            .await;
-        assert_eq!(record.unwrap().is_some(), there, "{name} {family} {key}");
+        let record = setup.accepted(name, family, key).await;
+        assert_eq!(record.is_some(), there, "{name} {family} {key}");
     }
+}
+
+/// The trial lasts for days, and the person goes on using their old version.
+async fn what_changes_in_the_old_version_during_the_trial_comes_along(setup: Setup) {
+    let (current, trial) = ana_joins(&setup).await;
+    const TICK: &str = "assignment-5.step-1";
+    let is_seen = async |key: &str| setup.sees(&trial, "family-shared", key).await.is_some();
+    assert!(is_seen(TICK).await);
+    let untick = Write::DeleteExtra(extra("family-steps", TICK));
+    setup.save_as(&current, 1, &untick).await.unwrap();
+    let tick = put("family-steps", "later", json!(true));
+    setup.save_as(&current, 2, &tick).await.unwrap();
+    // In the trial they untick what they ticked at home. That counts for the shared version only.
+    let both = put("family-steps", "both", json!(true));
+    setup.save_as(&current, 3, &both).await.unwrap();
+    let untick = Write::DeleteExtra(extra("family-shared", "both"));
+    setup.save_as(&trial, 1, &untick).await.unwrap();
+
+    let expected = [(TICK, false), ("later", true), ("both", false)];
+    for (key, there) in expected {
+        assert_eq!(is_seen(key).await, there, "{key} in the trial");
+    }
+    let accept = AccessChange::Accept { epoch: epoch(3) };
+    setup.change("pupil-1", accept).await.unwrap();
+    for (key, there) in expected {
+        let record = setup.accepted("pupil-1", "family-shared", key).await;
+        assert_eq!(record.is_some(), there, "{key} after the yes");
+    }
+    let old = setup.accepted("pupil-1", "family-steps", "both").await;
+    assert_eq!(old, Some(json!(true)));
+}
+
+async fn a_no_to_joining_copies_nothing(setup: Setup) {
+    let (current, trial) = ana_joins(&setup).await;
+    let tried = put("family-shared", "tried", json!(1));
+    setup.save(&trial, &tried).await.unwrap();
+    let no = AccessChange::EndTrial { epoch: epoch(3) };
+    setup.change("pupil-1", no).await.unwrap();
+    const TICK: &str = "assignment-5.step-1";
+    for key in [TICK, "tried"] {
+        let left = setup.accepted("pupil-1", "family-shared", key).await;
+        assert_eq!(left, None, "{key}");
+    }
+    assert!(setup.sees(&current, "family-steps", TICK).await.is_some());
+    // The next trial brings nothing along unless it says so.
+    setup.start_trial("pupil-1", "shared").await;
+    let again = trial.on("shared", "family-shared", epoch(4));
+    assert_eq!(setup.sees(&again, "family-shared", TICK).await, None);
+    let accept = AccessChange::Accept { epoch: epoch(4) };
+    setup.change("pupil-1", accept).await.unwrap();
+    let copied = setup.accepted("pupil-1", "family-shared", TICK).await;
+    assert_eq!(copied, None);
 }
 
 /// What the person used last counts: first the trial, then the private version, then a record from
@@ -763,22 +843,20 @@ async fn a_copied_record_wins_over_an_old_one_and_not_over_the_trial(setup: Setu
     to("steps").await;
     let mine = [("a", "my a"), ("b", "my b")];
     keep("steps", "family-steps", 3, &mine).await;
-    setup.start_trial("pupil-3", "shared").await;
+    setup.join("pupil-3").await;
     keep("shared", "family-shared", 4, &[("a", "tried a")]).await;
-    let copy = CopyRecords {
-        from: family("family-steps"),
-        to: family("family-shared"),
-    };
-    let accept = AccessChange::Accept {
-        epoch: epoch(4),
-        copy_records: Some(copy),
-    };
-    setup.change("pupil-3", accept).await.unwrap();
 
-    for (key, value) in [("a", "tried a"), ("b", "my b"), ("c", "old c")] {
-        let (person, record) = (person("pupil-3"), extra("family-shared", key));
-        let found = setup.store.record(&World::Live, &person, &record).await;
-        assert_eq!(found, Ok(Some(json!(value))), "{key}");
+    let expected = [("a", "tried a"), ("b", "my b"), ("c", "old c")];
+    let trial = Visitor::new("pupil-3").on("shared", "family-shared", epoch(4));
+    for (key, value) in expected {
+        let seen = setup.sees(&trial, "family-shared", key).await;
+        assert_eq!(seen, Some(json!(value)), "{key} in the trial");
+    }
+    let accept = AccessChange::Accept { epoch: epoch(4) };
+    setup.change("pupil-3", accept).await.unwrap();
+    for (key, value) in expected {
+        let found = setup.accepted("pupil-3", "family-shared", key).await;
+        assert_eq!(found, Some(json!(value)), "{key} after the yes");
     }
 }
 
@@ -818,10 +896,7 @@ async fn a_yes_with_too_many_records_changes_nothing(setup: Setup) {
         setup.save_as(&current, number, &write).await.unwrap();
     }
 
-    let accept = AccessChange::Accept {
-        epoch: epoch(3),
-        copy_records: None,
-    };
+    let accept = AccessChange::Accept { epoch: epoch(3) };
     // 1002, and 1001 after the first deletion. A deletion is never too much, also when what is left
     // is still over the limit.
     for (number, key) in [(3, "key-1"), (4, "key-2")] {
@@ -868,15 +943,9 @@ async fn joining_with_too_many_records_changes_nothing(setup: Setup) {
     let steps = steps.sends("many");
     setup.fill(&steps, "family-steps", 1000).await;
 
-    let before = setup.start_trial("pupil-3", "shared").await;
+    let before = setup.join("pupil-3").await;
     let trial = Visitor::new("pupil-3").on("shared", "family-shared", epoch(4));
-    let accept = AccessChange::Accept {
-        epoch: epoch(4),
-        copy_records: Some(CopyRecords {
-            from: family("family-steps"),
-            to: family("family-shared"),
-        }),
-    };
+    let accept = AccessChange::Accept { epoch: epoch(4) };
     let yes = setup.change("pupil-3", accept.clone()).await;
     assert_eq!(yes, Err(ChangeError::TooManyRecords));
     let access = setup.store.access(&World::Live, &person("pupil-3")).await;
@@ -884,6 +953,10 @@ async fn joining_with_too_many_records_changes_nothing(setup: Setup) {
     let copied = setup.accepted("pupil-3", "family-shared", "key-1").await;
     assert_eq!(copied, None);
 
+    // With the ones that would come along, one more is too many already now.
+    let trial = trial.sends("one more");
+    let more = put("family-shared", "more", json!(1));
+    assert_eq!(setup.save(&trial, &more).await, refused(Refusal::AppRule));
     let delete = Write::DeleteExtra(extra("family-shared", "old"));
     let trial = trial.sends("delete");
     setup.save(&trial, &delete).await.unwrap();
@@ -892,6 +965,28 @@ async fn joining_with_too_many_records_changes_nothing(setup: Setup) {
         let record = setup.accepted("pupil-3", "family-shared", key).await;
         assert_eq!(record.is_some(), there, "{key}");
     }
+}
+
+/// Two parts of the program start trials, and neither may end one of the other.
+async fn a_running_trial_of_another_version_stays(setup: Setup) {
+    let first = setup.start_trial("pupil-1", "steps").await;
+    let other = |until| AccessChange::StartTrial {
+        version: version("shared"),
+        until,
+        copies: None,
+    };
+    let refused = setup.change("pupil-1", other(school_time().plus(60))).await;
+    let why = ChangeError::NotAllowed(AccessError::OtherTrial);
+    assert_eq!(refused, Err(why));
+    let (world, ana) = (World::Live, person("pupil-1"));
+    let row = setup.store.access(&world, &ana).await;
+    assert_eq!(row, Ok(Some(first)));
+    // When its time is up, it is in nobody's way.
+    let late = school_time().plus(3600);
+    let start = other(late.plus(60));
+    let row = setup.store.change_access(&world, &ana, &start, late);
+    let row = row.await.unwrap();
+    assert_eq!(row.stored_trial().unwrap().version, version("shared"));
 }
 
 async fn access_changes_only_as_it_may(setup: Setup) {
