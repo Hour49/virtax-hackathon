@@ -1,8 +1,8 @@
 # Pixelfed, before and after a real update
 
 Two unmodified releases of [Pixelfed](https://github.com/pixelfed/pixelfed) (AGPL-3.0) with the same invented people, and
-the plain update from one to the other. This is the ground for first test 3 in SPEC.md. It runs in plain containers, not
-on virtax yet.
+the plain update from one to the other. This is the ground for first test 3 in SPEC.md. Everything on this
+page ran in plain containers, not on virtax.
 
 | Server | Release | Address |
 |---|---|---|
@@ -71,8 +71,8 @@ without an error (seen once).
 
 **Cold start to the first page**, with the data in place: 5.3 to 6.6 s for v0.15.2, 4.6 to 5.5 s for v0.16.0-beta1.
 
-**The plain update** (`./lab.sh update old`). It worked, and all 4 people, 3 follows, 14 posts and 34 picture files were
-the same afterwards.
+**The plain update** (`./lab.sh update old`). It worked, and all 4 people, 3 follows, 14 posts and 32 picture files were
+the same afterwards. (The raw output says 34 files, because it also counted two `.gitignore` files.)
 
 | Step | Time |
 |---|---|
