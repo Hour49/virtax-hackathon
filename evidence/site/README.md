@@ -95,6 +95,7 @@ begins the update and once after the part "what people see":
     evidence/site/fill.py --run evidence/golden-2/results/golden-2-<time>.txt --break-it break-it.html \
         --template evidence/site/index.template.html --out OUT/index.html --shown evidence/golden-2/results/golden-2-<time>-shown
     evidence/site/preview.sh OUT
+    evidence/check-readme --page OUT/index.html     # each number once more, against the stored runs
 
 Then look at `OUT/index.html` in two browsers, at 1280 and at 390, before and after "After the update", and at
 `OUT/preview.png`. Made so from run 10 on 24 December 2026 and looked at in Chromium (1280, 900, 390) and Firefox

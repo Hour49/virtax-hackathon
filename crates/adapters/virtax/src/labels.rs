@@ -1,9 +1,9 @@
 //! The labels on everything we make: always all three, because a copy otherwise keeps those of its
-//! source.
+//! source. And its name, for people: we find our things by their labels only.
 
 use crate::error::unknown;
 use std::collections::BTreeMap;
-use yours_core::ids::OperationId;
+use yours_core::ids::{Hash, OperationId};
 use yours_core::ports::platform::{PlatformError, Seen, Tag, Which};
 use yours_core::text::Invalid;
 
@@ -21,6 +21,15 @@ pub(crate) fn of(mark: &str, tag: &Tag) -> Labels {
     ]
     .map(|(key, value)| (key.to_owned(), value))
     .into()
+}
+
+/// What virtax's own lists show, like `yours-fork-1f2e3d4c-5`: the kind of thing, eight letters that all
+/// things of one operation share, and the step. The letters come from a hash, because an operation can
+/// have the ID of a wish, and a guest reads the name of its machine: virtax makes it the host name.
+/// For that it needs these letters and at most 63 of them.
+pub(crate) fn name(kind: &str, tag: &Tag) -> String {
+    let hash = Hash::of(tag.operation.as_str().as_bytes());
+    format!("yours-{kind}-{:.8}-{}", hash.as_str(), tag.step)
 }
 
 pub(crate) fn is_ours(mark: &str, labels: &Labels) -> bool {

@@ -462,6 +462,7 @@ impl Stage {
         }
         let outside = record::Outside {
             observations: self.observations.clone(),
+            names: self.live.clone(),
             clock: self.clock.clone(),
             compare: compare::compare,
         };

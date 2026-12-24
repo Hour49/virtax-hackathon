@@ -118,7 +118,9 @@ nobody_uses_the_vm
 load "at the start"
 
 part "build, the images, the doorman, and the first start of control"
-build -p control --bins --example golden-1-live ${UPDATE:+--example golden-2-live}
+# On its own and before the programs, for the reason that stands at build_control.
+[ -z "$UPDATE" ] || build -p control --example golden-2-live
+build_control golden-1-live
 bin=$(target_folder)/debug
 program=$bin/examples/golden-1-live
 updater=$bin/examples/golden-2-live

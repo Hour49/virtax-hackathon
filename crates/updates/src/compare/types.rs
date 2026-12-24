@@ -42,7 +42,7 @@ pub struct CompareInput {
     pub locked_check: LockedCheck,
     /// The addresses of all pages, without a query.
     pub known_pages: BTreeSet<String>,
-    /// Whose name is whose, from our own list and never from a page. It knows nobody of another school.
+    /// Whose name is whose, from the data that the worlds are copies of, and never from a page.
     pub people: BTreeMap<PersonId, String>,
     /// What each journey types or chooses in a form. The pages of the check have what the check typed.
     pub typed: BTreeMap<JourneyId, Vec<String>>,
