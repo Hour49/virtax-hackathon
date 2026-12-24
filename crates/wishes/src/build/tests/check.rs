@@ -117,7 +117,10 @@ fn an_answer_that_cannot_be_read_is_asked_for_again() {
         (r#"{"says":"It looks."}"#.to_owned(), SHAPE),
         (r#"{"no":"maybe"}"#.to_owned(), SHAPE),
         (r#"{"no":"already"}"#.to_owned(), SHAPE),
-        (r#"{"no":"already","look_at":"Settings"}"#.to_owned(), SHAPE),
+        (
+            r#"{"no":"already","look_at":"Settings"}"#.to_owned(),
+            r#""look_at" has to be a text from KNOWN NAMES, letter for letter."#,
+        ),
         (r#"{"no":"scripts","look_at":"Messages"}"#.to_owned(), SHAPE),
         (
             changed(|it| it["check"]["scenes"][0]["steps"][2] = long_step),
