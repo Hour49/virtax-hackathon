@@ -2,10 +2,11 @@
 //!
 //! `stands` turns what the stores say into what a page shows, `words` turns that into markup, and `places`
 //! says what the test of a wish can't tell. The three ask nobody and wait for nothing. `Wishes` answers the
-//! addresses: here is all that only shows something, and `forms` has the buttons that change something. `work`
-//! goes on with the wishes: no page request ever does.
+//! addresses: here is all that only shows something, and `forms` has the buttons that change something, one at a
+//! time for each person (`locks`). `work` goes on with the wishes: no page request ever does.
 
 mod forms;
+mod locks;
 pub mod no_ai;
 pub mod places;
 pub mod stands;
@@ -16,9 +17,9 @@ use crate::frame::{Frame, TRIAL_NO, TRIAL_YES};
 use crate::router::field;
 use forms::Decision;
 use http::{Method, Request, Response};
+use locks::Locks;
 use stands::{Answers, Built, Facts, Now, Page, Unclear};
 use std::sync::Arc;
-use tokio::sync::Mutex;
 use words::{Around, Shows};
 use work::Wishing;
 use yours_core::access::Role;
@@ -56,8 +57,9 @@ pub struct Parts {
 /// `/`, `/wish`, `/trial/yes`, `/trial/no` and `/use` on `manage.<host>`. Any other address there is a 404.
 pub struct Wishes {
     parts: Parts,
-    /// Whoever takes a wish holds it from the look at their open wish until the new one is written down.
-    taking: Mutex<()>,
+    /// Whoever sends a wish holds theirs from the look at their open one until the new one is written down, and
+    /// whoever goes to another app from the look at what ends until they are there.
+    locks: Locks,
 }
 
 type Answer = Response<Vec<u8>>;
@@ -86,8 +88,8 @@ impl Asks<'_> {
 
 impl Wishes {
     pub fn new(parts: Parts) -> Self {
-        let taking = Mutex::default();
-        Self { parts, taking }
+        let locks = Locks::default();
+        Self { parts, locks }
     }
 
     /// `session` is what `Frame::session` said. Its `Err` is the answer to give, except to somebody who sent a

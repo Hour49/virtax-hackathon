@@ -2,10 +2,12 @@
 //! trouble with one wish.
 
 use crate::buttons::kept;
+use crate::elsewhere::FROM_ELSEWHERE;
 use crate::outside::Trouble;
-use crate::stage::{ANA, BEN, play};
-use crate::town::{CLOCK, SCRIPTS, STEPS, Town, is, reads};
+use crate::stage::{ANA, BEN, play, settle};
+use crate::town::{CLOCK, SCRIPTS, STEPS, Town, fields, is, reads};
 use control::manage::wishes::words::VERSION;
+use std::pin::pin;
 use yours_core::operation::OperationState;
 use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::ReleaseState;
@@ -13,6 +15,7 @@ use yours_core::serves::{AppVersion, World};
 use yours_core::version::WishState;
 use yours_testkit::build::operation;
 use yours_testkit::live::{LiveCall, LiveFault};
+use yours_testkit::orders::in_every_order;
 
 /// The page about the app has a form for another wish, and nobody can send one now.
 #[test]
@@ -227,5 +230,69 @@ fn a_wish_that_has_ended_does_not_end_again() {
         taken_back.unwrap();
         is(&ben.opens("/").await, "no answer from the stores");
         is(&ben.chooses(&old, "main").await, "the normal app");
+    });
+}
+
+/// A wish is made for the app that they use. At the same moment, they leave that app in another tab.
+#[test]
+fn no_wish_is_made_for_an_app_that_they_leave() {
+    in_every_order(|order| {
+        play(async {
+            let town = Town::new().await;
+            town.stage().moves_to(ANA, "steps").await;
+            let mut ana = town.signs_in(ANA).await;
+            let page = ana.opens("/").await;
+            let leaves = ana.form("/use", &fields(&page, "/use", Some("main")));
+            town.both(order, [ana.wish(&page, CLOCK), leaves]).await;
+            let made = town.made().await;
+            assert_eq!(made.len(), 1, "{made:?}");
+            assert_eq!(made[0].parent, *town.row(ANA).await.version());
+            is(&ana.opens("/").await, "in line, it is next");
+        });
+    });
+}
+
+/// The stores don't answer when Ana presses. That is no reason for Ben to wait.
+#[test]
+fn trouble_of_one_person_holds_up_nobody_else() {
+    play(async {
+        for action in ["/wish", "/use"] {
+            let town = Town::new().await;
+            let (mut ana, mut ben) = (town.signs_in(ANA).await, town.signs_in(BEN).await);
+            let (hers, his) = (ana.opens("/").await, ben.opens("/").await);
+            let presses = match action {
+                "/wish" => ana.wish(&hers, CLOCK),
+                _ => ana.form(action, &fields(&hers, action, Some("steps"))),
+            };
+            town.outside.forget();
+            // The first call is the one about her session.
+            town.outside.trouble(1, Trouble::CrashBefore);
+            let mut hangs = pin!(town.answers(presses));
+            tokio::select! {
+                page = &mut hangs => panic!("{action} was answered: {}", page.html),
+                () = settle() => assert_eq!(town.outside.calls().len(), 2, "{action}"),
+            }
+            tokio::select! {
+                page = town.answers(ben.wish(&his, STEPS)) => assert_eq!(page.status, 303),
+                () = settle() => panic!("he waits for her {action}"),
+            }
+        }
+    });
+}
+
+/// It could press all day, and their own buttons would have to wait for it each time.
+#[test]
+fn a_foreign_page_holds_up_nobody() {
+    play(async {
+        let town = Town::new().await;
+        let mut ana = town.signs_in(ANA).await;
+        let page = ana.opens("/").await;
+        for (way, change) in FROM_ELSEWHERE {
+            let mut request = ana.form("/use", &fields(&page, "/use", Some("steps")));
+            change(&mut request);
+            town.outside.forget();
+            assert_eq!(town.answers(request).await.status, 403, "{way}");
+            assert_eq!(town.outside.calls(), ["session"], "{way}");
+        }
     });
 }

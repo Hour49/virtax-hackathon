@@ -139,7 +139,7 @@ impl Wishes {
         }
     }
 
-    /// Behind one lock, or two tabs could both find that no wish is open. It works on nothing: `Wishing` does.
+    /// Behind a lock, or two tabs could both find that no wish is open. It works on nothing: `Wishing` does.
     async fn take(
         &self,
         person: &PersonId,
@@ -147,7 +147,7 @@ impl Wishes {
         words: WishWords,
     ) -> Result<Taken, Unclear> {
         let version = version(person, number, &words)?;
-        let _one_at_a_time = self.taking.lock().await;
+        let _one_at_a_time = self.locks.of(person).await;
         let facts = self.facts(person).await?;
         if facts.mine().any(|wish| wish.id == version) {
             return Ok(Taken::Yes);
@@ -217,11 +217,17 @@ impl Wishes {
         let Ok(to) = AppVersion::try_from(asks.sent(VERSION)) else {
             return frame.manage_has_no_such_page();
         };
+        let knows = |ends: Option<Ends<'_>>| self.is_deed(asks, &Deed::Use { to: &to, ends });
+        // This comes before the lock. A foreign page could press all day, and their own buttons would have to wait.
+        if let (false, Err(refused)) = (frame.is_from_manage(asks.request), knows(None)) {
+            return *refused;
+        }
+        // Or a wish from another tab could be made for the app that they are leaving.
+        let _one_at_a_time = self.locks.of(asks.person()).await;
         let facts = match self.facts(asks.person()).await {
             Ok(facts) => facts,
             Err(unclear) => return frame.manage_failed(&unclear),
         };
-        let knows = |ends| self.is_deed(asks, &Deed::Use { to: &to, ends });
         // They can have read about a wish that has ended since, and now another one is open.
         let has_read = facts.mine().any(|wish| {
             let wish = &wish.id;

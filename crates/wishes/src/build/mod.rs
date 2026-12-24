@@ -240,7 +240,7 @@ impl Builder {
     /// Writes a wish down and does nothing else: first its row, then the operation. The same ID again changes
     /// nothing. After a crash in between there is a row without an operation: that is no wish.
     ///
-    /// Whoever calls it lets one in at a time.
+    /// Whoever calls it lets the same wish in only one at a time.
     pub async fn take(&self, wish: NewWish) -> Result<(), NotYet> {
         let ledger = &self.tools.ports.ledger;
         let row = wish.row(WishState::Asked);
