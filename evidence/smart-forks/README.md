@@ -10,8 +10,13 @@ fixed choices, with the guesses that we had before, and with the best that someb
 cargo run -p bench --bin e5 -- apps/bench/src/policy/clicks/{lonely-user,school-day,rush}.jsonl
 ```
 
-It has no clock and doesn't use virtax, so it prints the same text each time: [the whole output](results/e5-2026-12-24.md), from commit
-eb833a0. The rule in it is the function that the server uses, and not a copy.
+It has no clock and doesn't use virtax, so it prints the same text each time: [the whole output](results/e5-2026-12-24-sleeps.md), from commit
+31a28aa6. The rule in it is the function that the server uses, and not a copy.
+
+**The rule changed on 24 December 2026.** Until then it took a sleeping fork for 256 MiB, however often it had slept. Then we measured, once and
+on a busy computer, that each sleep takes 192 MiB more and that only removing the fork gives them back
+([raw values](../machines/tries/sleep-small-2026-12-24-73f893a5.json)). Now it counts the sleeps, and so does the bill of every choice here. The
+[output from before](results/e5-2026-12-24.md) is still there, and its numbers can't be compared with these.
 
 ## What came out
 
@@ -19,28 +24,32 @@ In GiB x seconds: memory, disk and waiting in one number. Lower is better.
 
 | Clicks | Always keep | Always delete | Guesses from before | **The rule** | Best possible |
 |---|---|---|---|---|---|
-| One person, three visits in a day | 1,268.0 | 242.2 | 374.5 | **135.3** | 80.7 |
-| 24 pupils on a school day | 29,637.4 | 26,119.1 | 12,763.5 | **8,347.8** | 6,577.4 |
-| 40 people in three minutes, room for 25 | 5,073.8 | 2,116.8 | 2,432.0 | **1,380.6** | 740.0, out of reach |
+| One person, three visits in a day | 1,340.8 | 243.0 | 585.5 | **138.6** | 82.4 |
+| 24 pupils on a school day | 31,337.1 | 26,123.9 | 25,013.3 | **9,308.0** | 7,100.1 |
+| 40 people in three minutes, room for 25 | 5,297.2 | 2,116.8 | 2,455.0 | **1,383.8** | 742.0, out of reach |
 
-The rule costs less than both fixed choices in all three files, also if a waited second is worth a quarter or four times as much.
+With our price for waiting, the rule costs less than both fixed choices in all three files. With a quarter and four times of it, it does so in
+five of six cases.
 
 ## Where the rule loses
 
-- **Against our old guesses, in the rush, if waiting is worth four times as much:** 4,974.1 for the rule and 4,548.8 for the guesses (sleep after
+- **Against always deleting, on the school day, if waiting is worth a quarter:** 8,191.2 for the rule and 6,596.5 for deleting. The rule then
+  puts forks to sleep after 95 seconds, hundreds of times in this file, and each sleep makes the fork dearer.
+- **Against our old guesses, in the rush, if waiting is worth four times as much:** 4,977.3 for the rule and 4,571.8 for the guesses (sleep after
   10 minutes, gone after 24 hours). It keeps forks awake for longer then, and nobody comes back.
-- **People wait longer than with the guesses:** 28.1 seconds in place of 16.7 on the school day, for all 24 pupils together. The rule saves
-  memory for that.
+- **People wait longer than with the guesses:** 29.8 seconds in place of 16.7 on the school day, for all 24 pupils together. The rule saves
+  memory and disk for that.
 - **Somebody who comes back every 8 minutes** is served better by always keeping, and **somebody who never comes back** by always deleting.
   Both are worked out by hand in [the tests](../../apps/bench/src/policy/tests/by_hand.rs).
-- **It costs up to 1.9 times the best possible** in these files. The rule promises at most twice, plus up to a minute for each pause, because the
-  server looks only once a minute.
+- **It costs up to 1.9 times the best possible** in these files. The rule promises at most twice for one pause, plus up to a minute because the
+  server looks only once a minute. For many pauses together it promises nothing: somebody who comes back eight times, each time just after the
+  fork fell asleep, costs 2.05 times the best possible. That is in the same tests.
 
 ## What the numbers rest on
 
 - **What a second of waiting is worth is our choice:** as much as 1 GiB of memory for one minute. No measurement can give that.
-- **The size of a sleeping fork was never measured.** We take 256 MiB, the most that it can be. If it were 22 MiB, a fork would be
-  removed after 7 hours and not after 36 minutes, and this table would be another one.
+- **The room of a sleep was measured once,** on a busy computer, with three forks that slept four times each: 64 MiB for the disk of a fork and
+  192 more for each sleep. If virtax clears old sleeps up by itself after a longer time, the rule removes forks too soon. We have not looked at that.
 - 22 MiB for an awake fork, 112 ms for a wake and 294 ms for a new fork come from a virtax in a VM, with a stand-in for the app or a tiny
   program. That a byte on disk costs a fiftieth of one in memory is a guess.
 - [`make.py`](../../apps/bench/src/policy/clicks/make.py) wrote the clicks before the rule was built, and they have not changed since. We have no recorded ones.
