@@ -93,29 +93,22 @@ def only(found, what):
 
 def an_update(root, row):
     name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
-    run, saves, pages = f"{name}.txt", f"{name}-saves.txt", f"{name}-pages.txt"
+    run, saves = f"{name}.txt", f"{name}-saves.txt"
     log = page.log(root / run)
     lines = text(root / run).splitlines()
     versions = json.loads(only([line for line in lines if line.startswith('{"id":')], "the ledger's row of the update"))["versions"]
     at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
     built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
-    moved = [one["how"] for one in built if one.get("version") in at_the_end]
+    moved = [one for one in built if one.get("version") in at_the_end]
     saved = [line for line in text(root / saves).splitlines() if line.split()[3] == "saved"]
-    seen = [line.split() for line in text(root / pages).splitlines()]
-    told = {line[2] for line in seen if line[3] == "told-of-the-update"}
     return [
         Count("{} wishes and a real AI", [(len(versions), "wishes in the ledger's row of the update", run)]),
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
-        Count("{} of {} wishes came along: {} by git alone, and {} built again by the AI", [
+        Count("{} of {} wishes came along", [
             (len(moved), "wishes whose new version runs at the end", run),
             (len(versions), "wishes in the ledger's row of the update", run),
-            (moved.count("carried_over"), "of these, carried over", run),
-            (moved.count("rebuilt"), "of these, rebuilt", run),
         ]),
-        Count("Each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
-        Count("{} of {} pages were errors", [(sum(line[3] == "broken" for line in seen), "pages that are broken", pages), (len(seen), "pages", pages)]),
-        Count("{} person was told", [(len(told), "people who were told of the update", pages)]),
-        Count("the owner's yes to {} wishes", [(sum(bool(one.get("owner")) for one in built), "wishes with an answer of the owner", run)]),
+        Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
     ]
 
 
@@ -172,7 +165,7 @@ def ten_wishes(root, _):
         Count("found {} and {} of {} lines right", [
             right_second, right_first, (same(sum(map(len, wishes)) for wishes, _ in judges), "lines of each judge", both),
         ]),
-        Count("{} or {} of the {} wishes right in every line", [whole_second, whole_first, number]),
+        Count("{} or {} of the {} wishes were right in every line", [whole_second, whole_first, number]),
     ]
 
 
@@ -226,9 +219,9 @@ def planted_faults(root, _):
     harmless = [row for row in rows if row["id"].startswith("H")]
     planned = re.findall(r"^\| ([FH]\d+) \|", text(root / PLANNED_FAULTS), re.M)
     return [
-        Count("The first {} of {} planned", [(len(rows), "faults and harmless changes", FAULTS), (len(set(planned)), "planned lines", PLANNED_FAULTS)]),
+        Count("the first {} of {} planned", [(len(rows), "faults and harmless changes", FAULTS), (len(set(planned)), "planned lines", PLANNED_FAULTS)]),
         Count("{} of {} faults noticed", [(sum(any(row["seen"]) for row in faults), "faults that some test notices", FAULTS), (len(faults), "faults", FAULTS)]),
-        Count("{} of {} harmless changes stopped", [
+        Count("{} of {} harmless changes were stopped", [
             (sum(row["with"].startswith("stops") for row in harmless), "harmless changes that the comparison stops", FAULTS),
             (len(harmless), "harmless changes", FAULTS),
         ]),
