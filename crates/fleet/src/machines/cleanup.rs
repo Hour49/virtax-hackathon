@@ -1,14 +1,18 @@
 use super::{
-    coordinator::Coordinator,
+    coordinator::{Coordinator, lock},
     decisions,
-    operations::{Action, Retirement, Work, ledger},
+    locks::{Held, Name, Names},
+    operations::{Action, COPY_WORLD, REMOVAL, Retirement, Work, ledger},
+    unfinished::input,
 };
 use std::collections::BTreeSet;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId, VersionId};
-use yours_core::machine::{MachineRecord, MachineState};
+use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
 use yours_core::ports::fleet::{FleetError, Retire};
+use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::platform::Which;
+use yours_core::serves::World;
 
 impl Work {
     pub async fn clean(&self, operation: &OperationId) -> Result<(), StepError> {
@@ -59,12 +63,9 @@ impl Work {
         Ok(())
     }
 
-    pub async fn delete(
+    pub async fn delete_machines(
         &self,
         machines: &[MachineId],
-        point: &Option<PointId>,
-        release: &Option<ReleaseId>,
-        version: &Option<VersionId>,
         retirement: Retirement,
     ) -> Result<(), StepError> {
         let mut rows = Vec::new();
@@ -79,117 +80,178 @@ impl Work {
         }
         for row in &mut rows {
             if !matches!(row.state, MachineState::Retiring | MachineState::Gone) {
-                row.state = MachineState::Retiring;
-                self.outside
-                    .ledger
-                    .save_machine(row)
-                    .await
-                    .map_err(ledger)?;
+                self.mark(row, MachineState::Retiring).await?;
             }
         }
         self.delete_resources(&rows).await?;
-        for mut row in rows {
+        for row in &mut rows {
             if row.state != MachineState::Gone {
-                row.state = MachineState::Gone;
-                self.outside
-                    .ledger
-                    .save_machine(&row)
-                    .await
-                    .map_err(ledger)?;
+                self.mark(row, MachineState::Gone).await?;
             }
             self.leases.forget(&row.id);
         }
-        if let Some(point) = point {
+        Ok(())
+    }
+
+    async fn mark(&self, row: &mut MachineRecord, state: MachineState) -> Result<(), StepError> {
+        row.state = state;
+        let saved = self.outside.ledger.save_machine(row).await;
+        saved.map_err(ledger)
+    }
+
+    /// The rows go last, because only they know the points.
+    pub async fn delete_build(
+        &self,
+        points: &[PointId],
+        release: &Option<ReleaseId>,
+        version: &Option<VersionId>,
+    ) -> Result<(), StepError> {
+        let store = &self.outside.ledger;
+        for point in points {
             self.outside.points.remove(point).await?;
         }
         if let Some(release) = release {
-            self.outside
-                .ledger
-                .remove_base(release)
-                .await
-                .map_err(ledger)?;
+            store.remove_base(release).await.map_err(ledger)?;
         }
         if let Some(version) = version
-            && let Some(mut row) = self.outside.ledger.version(version).await.map_err(ledger)?
+            && let Some(mut row) = store.version(version).await.map_err(ledger)?
         {
             row.build = None;
-            self.outside
-                .ledger
-                .save_version(&row)
-                .await
-                .map_err(ledger)?;
+            store.save_version(&row).await.map_err(ledger)?;
         }
         Ok(())
     }
 }
 
+/// What goes away besides machines.
+#[derive(Default)]
+struct Build {
+    points: Vec<PointId>,
+    release: Option<ReleaseId>,
+    version: Option<VersionId>,
+}
+
 impl Coordinator {
-    pub async fn remove_rows(&self, rows: Vec<MachineRecord>) -> Result<(), FleetError> {
-        self.remove_rows_with(rows, Retirement::Wait).await
+    pub async fn remove(&self, held: &Held, row: &MachineRecord) -> Result<(), FleetError> {
+        self.remove_with(held, row, Retirement::Wait).await
     }
 
-    pub async fn remove_rows_with(
+    pub async fn remove_with(
         &self,
-        rows: Vec<MachineRecord>,
+        held: &Held,
+        row: &MachineRecord,
+        retirement: Retirement,
+    ) -> Result<(), FleetError> {
+        let machines = vec![row.id.clone()];
+        self.delete(held, machines, Build::default(), retirement)
+            .await
+    }
+
+    async fn delete(
+        &self,
+        held: &Held,
+        machines: Vec<MachineId>,
+        build: Build,
         retirement: Retirement,
     ) -> Result<(), FleetError> {
         let action = Action::Delete {
-            machines: rows.into_iter().map(|row| row.id).collect(),
-            point: None,
-            release: None,
-            version: None,
+            machines,
+            points: build.points,
+            release: build.release,
+            version: build.version,
             retirement,
         };
-        self.perform("fleet/remove", vec![("delete".to_owned(), action)])
-            .await?;
+        let plan = vec![("delete".to_owned(), action)];
+        self.perform(held, REMOVAL, plan, None).await?;
         Ok(())
     }
 
+    /// First nobody new can come in, then everybody who works on one of the machines ends, and then
+    /// we wait for the leases.
     pub async fn retire(&self, what: Retire) -> Result<(), FleetError> {
-        let mut catalog = self.gate.lock().await;
-        let _pending_cleanup = self.recover().await?;
-        let rows: Vec<_> = self
-            .outside
-            .ledger
-            .machines()
-            .await?
-            .into_iter()
-            .filter(|row| decisions::matches(row, &what) && row.state != MachineState::Gone)
-            .collect();
-        let (point, release, version) = match what {
+        let name = match &what {
+            Retire::World(id) => Name::World(id.clone()),
+            Retire::Worlds(made_for) => made_for.into(),
+            Retire::Version(version) | Retire::Machines(version) => Name::Version(version.clone()),
+            Retire::Release(release) => Name::Release(release.clone()),
+        };
+        let (mut held, late) = self.enter(Names::alone([name.clone()])).await?;
+        let mut rows = self.outside.ledger.machines().await?;
+        rows.retain(|row| row.state != MachineState::Gone);
+        if let Retire::Worlds(_) = &what {
+            let made = self.made_under(&name, &rows).await?;
+            rows.retain(|row| made.contains(&row.operation));
+        } else {
+            rows.retain(|row| decisions::matches(row, &what));
+        }
+        let machines = rows.iter().map(|row| row.id.clone()).collect();
+        let more = rows.iter().flat_map(|row| {
+            let world = match &row.world {
+                World::Test(id) => Some(Name::World(id.clone())),
+                World::Live => None,
+            };
+            let app = match &row.purpose {
+                Purpose::App(serves) => Some(Name::App(row.world.clone(), serves.clone())),
+                Purpose::Database | Purpose::Workspace { .. } => None,
+            };
+            // Only the retirement of whole worlds needs them alone.
+            let world = world.filter(|_| matches!(&what, Retire::Worlds(_)));
+            [world, app].into_iter().flatten()
+        });
+        self.locks.add(&mut held, Names::alone(more)).await;
+        let build = self.build_of(&what).await?;
+        self.delete(&held, machines, build, Retirement::Wait)
+            .await?;
+        if let Retire::Version(version) = &what {
+            lock(&self.published).remove(version);
+        }
+        // Something of it is still being undone, so not everything is gone.
+        late.map_or(Ok(()), Err)
+    }
+
+    /// The operations that made these test machines and had this name.
+    async fn made_under(
+        &self,
+        name: &Name,
+        rows: &[MachineRecord],
+    ) -> Result<BTreeSet<OperationId>, FleetError> {
+        let mut made = BTreeSet::new();
+        let test = rows.iter().filter(|row| row.world != World::Live);
+        let all: BTreeSet<_> = test.map(|row| &row.operation).collect();
+        for id in all {
+            let operation = self.outside.ledger.operation(id).await?;
+            let operation = operation.ok_or_else(|| LedgerError::Damaged {
+                why: format!("a machine names the operation {id}, which is not there"),
+            })?;
+            if operation.kind == COPY_WORLD && input(&operation)?.names.has(name) {
+                made.insert(operation.id);
+            }
+        }
+        Ok(made)
+    }
+
+    async fn build_of(&self, what: &Retire) -> Result<Build, FleetError> {
+        let ledger = &self.outside.ledger;
+        Ok(match what {
             Retire::Version(version) => {
-                let cached = catalog.published.get(&version).cloned();
-                let recorded = self
-                    .outside
-                    .ledger
-                    .version(&version)
-                    .await?
-                    .and_then(|row| row.build.map(|build| build.clean_point));
-                (recorded.or(cached), None, Some(version))
+                let cached = lock(&self.published).get(version).cloned();
+                let row = ledger.version(version).await?;
+                let recorded = row.and_then(|row| row.build.map(|build| build.clean_point));
+                Build {
+                    points: recorded.or(cached).into_iter().collect(),
+                    version: Some(version.clone()),
+                    ..Build::default()
+                }
             }
             Retire::Release(release) => {
-                let point = self
-                    .outside
-                    .ledger
-                    .base(&release)
-                    .await?
-                    .map(|base| base.point);
-                (point, Some(release), None)
+                let base = ledger.base(release).await?;
+                Build {
+                    points: base.map_or(vec![], |base| vec![base.point, base.school]),
+                    release: Some(release.clone()),
+                    ..Build::default()
+                }
             }
-            Retire::World(_) | Retire::Machines(_) => (None, None, None),
-        };
-        let action = Action::Delete {
-            machines: rows.into_iter().map(|row| row.id).collect(),
-            point,
-            release,
-            version: version.clone(),
-            retirement: Retirement::Wait,
-        };
-        self.perform("fleet/retire", vec![("delete".to_owned(), action)])
-            .await?;
-        if let Some(version) = version {
-            catalog.published.remove(&version);
-        }
-        Ok(())
+            Retire::World(_) | Retire::Worlds(_) | Retire::Machines(_) => Build::default(),
+        })
     }
 }

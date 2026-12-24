@@ -1,11 +1,27 @@
 //! Making, leasing, sleeping, waking and removing forks, and the room they need.
 //!
-//! One coordinator serializes admission, lease acquisition, sleep and retirement. Holding its
-//! lock reserves room until a start or wake has completed; observed capacity includes other owners.
-//! Lease returns update counts synchronously, including abandoned leases, and wake retirement.
-//! An explicit platform failure is journalled and retires immediately despite outstanding leases.
-//! The ledger and labelled runner steps survive a restart. Transitional rows are looked up before
-//! reuse; W2-10 chooses recovery and removes late or duplicate resources before admitting traffic.
+//! **A slow machine holds up only itself.** Guests are hostile, so whatever waits for a guest or for a
+//! lease holds only the names (`locks.rs`) of the machines that it is about. In the order in which
+//! they are taken:
+//!
+//! | Name | Alone | Shared |
+//! |---|---|---|
+//! | `WorldsOfUpdate`, `WorldsOfCheck` | retiring all worlds for it | copying one |
+//! | `School` | building the base that gets it | |
+//! | `Release`, `Version` | building or retiring it | every work on a machine that runs it |
+//! | `World` | making or retiring it, work on its database or workspace | |
+//! | `App`, a world and whom it serves | every work on that machine | |
+//!
+//! Nobody waits for a name while holding a later one, so there is no deadlock. Making room and the
+//! regular work only try, and pass over a machine that somebody works on. The other locks in here are
+//! plain mutexes for a few lines without an `await`.
+//!
+//! - **Leases:** a request holds its machine's names until its lease is counted, and sleep and removal
+//!   need the same names. Giving a lease back needs none. Requests for one machine wait together for
+//!   one start.
+//! - **Room** (`room.rs`) is reserved before a machine starts or wakes, and no lock is held for it.
+//! - **After a crash or a lost answer** (`unfinished.rs`), an operation keeps its names on paper. Who
+//!   needs one of them ends the operation first. The recovery (W2-10) does it for all of them.
 
 mod activity;
 mod build;
@@ -13,14 +29,18 @@ mod cleanup;
 mod coordinator;
 mod decisions;
 mod lifecycle;
+mod locks;
 mod operations;
 mod records;
 mod resources;
+mod room;
 mod steps;
+mod unfinished;
 
 #[cfg(test)]
 mod tests;
 
+use build::NewBase;
 use std::sync::Arc;
 use std::time::Duration;
 use yours_core::Answer;
@@ -97,7 +117,7 @@ impl Default for Settings {
     }
 }
 
-/// The fleet owns one lifecycle coordinator; use one instance per control process.
+/// Use one for the whole program: two would not see each other's leases.
 #[derive(Clone)]
 pub struct MachineFleet {
     inner: Arc<coordinator::Coordinator>,
@@ -123,7 +143,6 @@ impl MachineFleet {
 
     /// W2-10 chooses whether an interrupted operation should finish or be undone.
     pub async fn resume(&self, operation: &OperationId, how: Resume) -> Result<Outcome, RunError> {
-        let _guard = self.inner.gate.lock().await;
         self.inner.resume(operation, how).await
     }
 }
@@ -133,13 +152,16 @@ impl Fleet for MachineFleet {
         &'a self,
         release: &'a ReleaseId,
         app: &'a AppSource,
+        school: &'a PointId,
     ) -> Answer<'a, PointId, FleetError> {
-        let (inner, release, app) = (self.inner.clone(), release.clone(), app.clone());
+        let inner = self.inner.clone();
+        let base = NewBase {
+            release: release.clone(),
+            app: app.clone(),
+            school: school.clone(),
+        };
         Box::pin(async move {
-            coordinator::wait(tokio::spawn(
-                async move { inner.build_base(release, app).await },
-            ))
-            .await
+            coordinator::wait(tokio::spawn(async move { inner.build_base(base).await })).await
         })
     }
 
@@ -158,7 +180,7 @@ impl Fleet for MachineFleet {
     }
 
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
-        Box::pin(self.inner.lease(world.clone(), serves.clone()))
+        Box::pin(self.inner.lease((world.clone(), serves.clone())))
     }
 
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {

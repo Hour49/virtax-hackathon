@@ -1,33 +1,40 @@
-use super::{Outside, Settings, activity::Leases};
+use super::{
+    Outside, Settings,
+    activity::Leases,
+    locks::{Held, Locks, Names},
+    room::Book,
+    unfinished::Unfinished,
+};
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex as SyncMutex, MutexGuard, PoisonError};
-use tokio::sync::{Mutex, oneshot};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use tokio::sync::oneshot;
 use yours_core::ids::{PointId, VersionId};
 use yours_core::lease::Lease;
+use yours_core::machine::MachineRecord;
 use yours_core::operation::Runner;
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::LedgerError;
 use yours_core::serves::{Serves, World};
 
-type Key = (World, Serves);
+pub(super) type Key = (World, Serves);
 type Waiting = Vec<oneshot::Sender<Result<Lease, FleetError>>>;
-
-#[derive(Default)]
-pub(super) struct Catalog {
-    // publish has no durable version row until the wish builder stores one.
-    pub published: BTreeMap<VersionId, PointId>,
-}
 
 pub(super) struct Coordinator {
     pub outside: Outside,
     pub settings: Settings,
     pub runner: Runner,
-    pub gate: Mutex<Catalog>,
+    pub locks: Locks,
+    pub unfinished: Unfinished,
+    pub room: Arc<Book>,
     pub leases: Arc<Leases>,
-    flights: SyncMutex<BTreeMap<Key, Waiting>>,
+    /// `publish` has no row of its own until the wish builder stores the version.
+    pub published: Mutex<BTreeMap<VersionId, PointId>>,
+    /// Requests that wait for the same machine. One task works for all of them.
+    flights: Mutex<BTreeMap<Key, Waiting>>,
 }
 
-pub(super) fn lock<T>(mutex: &SyncMutex<T>) -> MutexGuard<'_, T> {
+/// Only for a few lines without an `await`.
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -45,19 +52,17 @@ impl Coordinator {
             runner: Runner::new(outside.ledger.clone(), outside.hook.clone()),
             outside,
             settings,
-            gate: Mutex::default(),
+            locks: Locks::default(),
+            unfinished: Unfinished::default(),
+            room: Arc::default(),
             leases: Arc::default(),
-            flights: SyncMutex::default(),
+            published: Mutex::default(),
+            flights: Mutex::default(),
         }
     }
 
-    pub async fn lease(
-        self: &Arc<Self>,
-        world: World,
-        serves: Serves,
-    ) -> Result<Lease, FleetError> {
+    pub async fn lease(self: &Arc<Self>, key: Key) -> Result<Lease, FleetError> {
         let (send, receive) = oneshot::channel();
-        let key = (world, serves);
         let begins = {
             let mut flights = lock(&self.flights);
             let waiting = flights.entry(key.clone()).or_default();
@@ -78,16 +83,34 @@ impl Coordinator {
     }
 
     async fn answer(self: Arc<Self>, key: Key) {
-        let mut catalog = self.gate.lock().await;
-        let ready = self.find_or_start(&mut catalog, &key.0, &key.1).await;
+        let ready = self.ready(&key).await;
         let waiting = lock(&self.flights).remove(&key).unwrap_or_default();
-        // Acquisition and admission/sleep share this lock. A lease is counted before it can
-        // reach a caller; a cancelled receiver immediately gives it back.
+        // The names are still held, so nobody puts the machine to sleep before the leases count.
         for send in waiting {
             if !send.is_closed() {
-                let answer = ready.clone().map(|row| self.hold(&row));
+                let answer = match &ready {
+                    Ok((_held, row)) => Ok(self.hold(row)),
+                    Err(error) => Err(error.clone()),
+                };
+                // Whoever left in the meantime gives the lease back at once.
                 let _ = send.send(answer);
             }
         }
+    }
+
+    async fn ready(&self, key: &Key) -> Result<(Held, MachineRecord), FleetError> {
+        self.load().await?;
+        let names = Names::of_app(&key.0, &key.1);
+        let held = self.locks.take(names.clone()).await;
+        if !self.unfinished.removes(&names)
+            && let Some(row) = self.known_to_run(key).await?
+        {
+            return Ok((held, row));
+        }
+        drop(held);
+        let (held, _late) = self.enter(names).await?;
+        let row = self.find_or_start(&held, key).await?;
+        self.leases.remember(key, &row.id);
+        Ok((held, row))
     }
 }

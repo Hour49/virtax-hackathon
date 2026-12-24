@@ -3,7 +3,7 @@ use yours_core::formats::release::ImageRef;
 use yours_core::machine::MachineState;
 use yours_core::operation::NoHook;
 use yours_core::ports::fleet::MadeFor;
-use yours_core::ports::platform::{Phase, PlatformError, Size, Which};
+use yours_core::ports::platform::{Phase, PlatformError, Size, Tag, Which};
 use yours_testkit::{
     build, guest,
     ledger::FakeLedger,
@@ -17,6 +17,26 @@ struct Fixture {
     ledger: Arc<FakeLedger>,
     base: PointId,
     serves: Serves,
+}
+
+/// A point of a database. The machine that it was taken from is gone.
+async fn school(platform: &FakePlatform, image: &ImageRef, id: &str) -> PointId {
+    let tag = |step| Tag {
+        operation: build::operation(id),
+        step,
+    };
+    let network = Networks::create(platform, &tag(0)).await.unwrap();
+    let size = Settings::default().app;
+    let machine = Machines::create(platform, image, size, &network, &tag(1)).await;
+    let machine = machine.unwrap();
+    platform.arrived(&machine).await.unwrap();
+    let point = platform.capture(&machine, &tag(2)).await.unwrap();
+    platform.ready(&point).await.unwrap();
+    let disk = platform.disk(&machine).unwrap();
+    Machines::remove(platform, &machine).await.unwrap();
+    Disks::remove(platform, &disk).await.unwrap();
+    Networks::remove(platform, &network).await.unwrap();
+    point
 }
 
 impl Fixture {
@@ -39,9 +59,10 @@ impl Fixture {
             hook: Arc::new(NoHook),
         };
         let fleet = MachineFleet::new(outside, Settings::default());
+        let school = school(&platform, &image, "school-1").await;
         let release = build::release("fixture");
         let base = fleet
-            .build_base(&release, &AppSource::Image { reference: image })
+            .build_base(&release, &AppSource::Image { reference: image }, &school)
             .await
             .unwrap();
         Self {
@@ -174,8 +195,12 @@ fn a_world_reserves_database_memory_before_starting_any_machine() {
             .unwrap()
             .unwrap()
             .app;
+        let AppSource::Image { reference } = &source else {
+            unreachable!("it is an image")
+        };
+        let school = school(&f.platform, reference, "school-2").await;
         let database = database_builder
-            .build_base(&build::release("database"), &source)
+            .build_base(&build::release("database"), &source, &school)
             .await
             .unwrap();
         let copy = WorldCopy {

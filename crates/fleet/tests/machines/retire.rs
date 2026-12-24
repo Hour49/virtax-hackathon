@@ -126,7 +126,8 @@ fn retiring_a_version_and_its_visitors_in_every_order() {
         assert!(fits, "{got:?}");
         assert_eq!(stage.phase(&old).await, Err(PlatformError::Gone));
         assert_eq!(stage.rows().await, []);
-        assert_eq!(stage.platform.everything().len(), 1, "the main app's point");
+        let left = stage.platform.everything().len();
+        assert_eq!(left, 2, "the points of the main app and its school");
         let late = stage.lease(&fork_of("ana")).await;
         assert_eq!(late.err(), Some(FleetError::NotBuilt));
     });

@@ -1,19 +1,20 @@
 //! The fakes, a fleet on top of them, and short ways to use it.
 
 use crate::watch::Watch;
+use std::collections::BTreeMap;
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::{Epoch, MachineId, PointId};
+use yours_core::ids::{Epoch, MachineId, OperationId, PointId};
 use yours_core::lease::Lease;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
-use yours_core::operation::NoHook;
+use yours_core::operation::{NoHook, Operation, OperationState};
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild};
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest};
-use yours_core::ports::ledger::Ledger;
-use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Points, Tag};
+use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::platform::{Disks, Machines, Networks, Phase, PlatformError, Points, Tag};
 use yours_core::serves::{Serves, World};
 use yours_core::version::VersionRecord;
 use yours_fleet::machines::{MachineFleet, Outside, Settings};
@@ -71,6 +72,8 @@ pub struct Stage {
     pub watch: Arc<Watch>,
     pub fleet: Arc<MachineFleet>,
     ids: Arc<FakeIds>,
+    /// The test school of each release that asked for one.
+    schools: Arc<Mutex<BTreeMap<String, PointId>>>,
     /// Something was made whose answer never came, and it appears later.
     pub has_late_things: bool,
 }
@@ -132,6 +135,7 @@ impl Stage {
             watch,
             fleet,
             ids,
+            schools: Arc::default(),
             has_late_things: false,
         }
     }
@@ -148,7 +152,42 @@ impl Stage {
     /// The clean point of `release-1`. It is built only once.
     pub async fn base(&self) -> PointId {
         let first = release("release-1");
-        self.fleet.build_base(&first, &app("a")).await.unwrap()
+        let school = self.school("release-1").await;
+        let base = self.fleet.build_base(&first, &app("a"), &school).await;
+        base.unwrap()
+    }
+
+    /// The test school of this release. It is made only once.
+    pub async fn school(&self, release: &str) -> PointId {
+        let known = self.schools.lock().unwrap().get(release).cloned();
+        if let Some(school) = known {
+            return school;
+        }
+        let school = self.new_school().await;
+        let mut schools = self.schools.lock().unwrap();
+        schools.insert(release.to_owned(), school.clone());
+        school
+    }
+
+    /// A clean point of a database, made by an operation that is done. Nothing else of it is left.
+    pub async fn new_school(&self) -> PointId {
+        let id = OperationId::random(&*self.ids);
+        let done = Operation {
+            id: id.clone(),
+            kind: "school".to_owned(),
+            input: serde_json::Value::Null,
+            steps: vec![],
+            state: OperationState::Done,
+        };
+        self.ledger.add_operation(&done).await.unwrap();
+        let (point, machine) = self.capture_database(&id).await;
+        let platform = &*self.platform;
+        let network = platform.network(&machine).unwrap();
+        let disk = platform.disk(&machine).unwrap();
+        Machines::remove(platform, &machine).await.unwrap();
+        Disks::remove(platform, &disk).await.unwrap();
+        Networks::remove(platform, &network).await.unwrap();
+        point
     }
 
     pub async fn with_room_for(machines: u64) -> Self {
@@ -263,6 +302,11 @@ impl Stage {
 
     /// A clean point of a database machine, which the fleet did not make.
     pub async fn database(&self) -> PointId {
+        let made_by = operation("the-live-database");
+        self.capture_database(&made_by).await.0
+    }
+
+    async fn capture_database(&self, made_by: &OperationId) -> (PointId, MachineId) {
         let source = AppSource::Image {
             reference: ImageRef::new(format!("database@sha256:{}", "d".repeat(64))).unwrap(),
         };
@@ -271,7 +315,7 @@ impl Stage {
             unreachable!("it is an image")
         };
         let tag = |step| Tag {
-            operation: operation("the-live-database"),
+            operation: made_by.clone(),
             step,
         };
         let platform = &*self.platform;
@@ -282,7 +326,7 @@ impl Stage {
         platform.arrived(&machine).await.unwrap();
         let point = platform.capture(&machine, &tag(2)).await.unwrap();
         platform.ready(&point).await.unwrap();
-        point
+        (point, machine)
     }
 
     /// Nothing happened that is never right.

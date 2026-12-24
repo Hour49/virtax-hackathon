@@ -1,20 +1,28 @@
-use super::{Outside, Settings, coordinator::Coordinator};
+use super::{
+    Outside, Settings,
+    activity::Leases,
+    build::NewBase,
+    coordinator::Coordinator,
+    locks::{Held, Names},
+    room::Reservation,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use yours_core::formats::{
-    change::FilePath,
-    release::{AppSource, ImageRef},
-};
+use std::sync::Arc;
+use yours_core::formats::{change::FilePath, release::ImageRef};
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId, VersionId};
 use yours_core::machine::Purpose;
-use yours_core::operation::{
-    Made, NewOperation, OperationState, Outcome, Resume, RunError, SoFar, Step, StepError,
-};
+use yours_core::operation::{Made, NewOperation, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::platform::PlatformError;
 use yours_core::serves::World;
+
+/// All operations of the fleet begin with this.
+pub(super) const KIND: &str = "fleet/";
+pub(super) const REMOVAL: &str = "fleet/remove";
+pub(super) const COPY_WORLD: &str = "fleet/world";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) enum Source {
@@ -38,6 +46,7 @@ pub(super) enum Action {
         source: Source,
         network: String,
         disk: Option<String>,
+        memory_bytes: u64,
     },
     Arrive(String),
     Write {
@@ -53,29 +62,36 @@ pub(super) enum Action {
         purpose: Purpose,
     },
     Base {
-        release: ReleaseId,
-        app: AppSource,
+        new: NewBase,
         point: String,
     },
     Clean,
     Delete {
         machines: Vec<MachineId>,
-        point: Option<PointId>,
+        points: Vec<PointId>,
         release: Option<ReleaseId>,
         version: Option<VersionId>,
-        #[serde(default)]
         retirement: Retirement,
     },
 }
 
 pub(super) type Plan = Vec<(String, Action)>;
 
+/// What the ledger keeps of an operation.
+#[derive(Serialize, Deserialize)]
+pub(super) struct Input {
+    /// Under which it runs. They also say what a test world was made for.
+    pub names: Names,
+    pub plan: Plan,
+}
+
 pub(super) struct Work {
     pub name: String,
     pub action: Action,
     pub outside: Outside,
     pub settings: Settings,
-    pub leases: std::sync::Arc<super::activity::Leases>,
+    pub leases: Arc<Leases>,
+    pub room: Option<Arc<Reservation>>,
 }
 
 pub(super) fn encode(value: &impl Serialize) -> Result<Value, StepError> {
@@ -128,7 +144,8 @@ pub(super) fn run_error(error: RunError) -> FleetError {
 }
 
 impl Coordinator {
-    fn steps(&self, plan: Plan) -> Vec<Box<dyn Step>> {
+    pub fn steps(&self, plan: Plan, room: Option<Reservation>) -> Vec<Box<dyn Step>> {
+        let room = room.map(Arc::new);
         plan.into_iter()
             .map(|(name, action)| {
                 Box::new(Work {
@@ -137,24 +154,33 @@ impl Coordinator {
                     outside: self.outside.clone(),
                     settings: self.settings,
                     leases: self.leases.clone(),
+                    room: room.clone(),
                 }) as Box<dyn Step>
             })
             .collect()
     }
 
+    /// Runs a new operation under these names.
     pub async fn perform(
         &self,
+        held: &Held,
         kind: &str,
         plan: Plan,
+        room: Option<Reservation>,
     ) -> Result<BTreeMap<String, Made>, FleetError> {
-        let input = encode(&plan).map_err(step_error)?;
-        let steps = self.steps(plan);
+        let names = held.names().clone();
+        let input = Input { names, plan };
         let new = NewOperation {
             id: OperationId::random(&*self.outside.ids),
             kind: kind.to_owned(),
-            input,
+            input: encode(&input).map_err(step_error)?,
         };
-        match self.runner.start(new, &steps).await.map_err(run_error)? {
+        let id = new.id.clone();
+        self.unfinished.add(&id, kind, &input.names);
+        let steps = self.steps(input.plan, room);
+        let outcome = self.runner.start(new, &steps).await.map_err(run_error)?;
+        self.unfinished.note(&id, &outcome);
+        match outcome {
             Outcome::Done(made) => Ok(made),
             Outcome::Undone { why: Some(why) } | Outcome::StillOpen { why, .. } => {
                 Err(step_error(why))
@@ -164,55 +190,6 @@ impl Coordinator {
             }
             .into()),
         }
-    }
-
-    pub async fn resume(&self, id: &OperationId, how: Resume) -> Result<Outcome, RunError> {
-        let operation = self
-            .outside
-            .ledger
-            .operation(id)
-            .await?
-            .ok_or(RunError::NotFound)?;
-        if !operation.kind.starts_with("fleet/") {
-            return Err(RunError::OtherPlan);
-        }
-        let plan =
-            serde_json::from_value(operation.input).map_err(|error| LedgerError::Damaged {
-                why: format!("fleet operation {id}: {error}"),
-            })?;
-        self.runner.resume(id, &self.steps(plan), how).await
-    }
-
-    /// Only undoing creations may remain unresolved while fresh work proceeds. An unfinished
-    /// retirement or commit still fences new leases. The caller reports deferred cleanup errors.
-    pub async fn recover(&self) -> Result<Option<FleetError>, FleetError> {
-        let mut pending = None;
-        for operation in self.outside.ledger.open_operations().await? {
-            if !operation.kind.starts_with("fleet/") {
-                continue;
-            }
-            let outcome = self
-                .resume(&operation.id, Resume::Undo)
-                .await
-                .map_err(run_error)?;
-            if let Outcome::StillOpen { why, .. } = outcome {
-                let current = self
-                    .outside
-                    .ledger
-                    .operation(&operation.id)
-                    .await?
-                    .ok_or(LedgerError::Missing)?;
-                let error = step_error(why);
-                if current.state != OperationState::Undoing
-                    || matches!(current.kind.as_str(), "fleet/remove" | "fleet/retire")
-                {
-                    return Err(error);
-                }
-                // A late create still owns its journal; retrying admission uses a fresh ID.
-                pending.get_or_insert(error);
-            }
-        }
-        Ok(pending)
     }
 }
 

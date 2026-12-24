@@ -244,7 +244,7 @@ fn retiring() {
             assert_eq!(stage.rows().await, []);
             assert_nothing_is_left(stage).await;
             let points = Points::list(&*stage.platform, &Which::AllOurs).await;
-            assert_eq!(points.unwrap().len(), 1, "the main app's");
+            assert_eq!(points.unwrap().len(), 2, "the main app's and its school");
             stage.lease(&shared()).await.err().unwrap();
             stage.assert_clean();
         },
@@ -257,11 +257,16 @@ fn building_a_base() {
     let next = || release("release-2");
     with_every_call_lost(
         async |_| {},
-        async |stage| drop(stage.fleet.build_base(&next(), &app("b")).await),
+        async |stage| {
+            let school = stage.school("release-2").await;
+            drop(stage.fleet.build_base(&next(), &app("b"), &school).await);
+        },
         async |stage| {
             clean_up(stage).await;
-            let point = stage.fleet.build_base(&next(), &app("b")).await.unwrap();
-            let again = stage.fleet.build_base(&next(), &app("b")).await;
+            let school = stage.school("release-2").await;
+            let point = stage.fleet.build_base(&next(), &app("b"), &school).await;
+            let point = point.unwrap();
+            let again = stage.fleet.build_base(&next(), &app("b"), &school).await;
             assert_eq!(again, Ok(point));
             stage.visit(&main_app("release-2")).await.unwrap();
             stage.fleet.retire(&Retire::Release(next())).await.unwrap();
@@ -296,7 +301,7 @@ fn publishing_a_version() {
     );
 }
 
-/// The points of the main app and of `steps`, and `more`.
+/// The points of the main app, its school and `steps`, and `more`.
 async fn assert_points(stage: &Stage, more: usize) {
     assert_nothing_is_left(stage).await;
     let points = Points::list(&*stage.platform, &Which::AllOurs).await;
@@ -307,7 +312,7 @@ async fn assert_points(stage: &Stage, more: usize) {
         let is_late = stage.has_late_things && operation.state == OperationState::Undone;
         known += usize::from(!is_late);
     }
-    assert!((2..=2 + more).contains(&known), "{known} points");
+    assert!((3..=3 + more).contains(&known), "{known} points");
     stage.assert_clean();
 }
 

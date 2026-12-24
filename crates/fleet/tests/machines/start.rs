@@ -149,7 +149,7 @@ fn building_leaves_only_the_points() {
     play(async {
         let stage = Stage::new().await;
         settle().await;
-        assert_eq!(stage.platform.everything().len(), 2);
+        assert_eq!(stage.platform.everything().len(), 3);
         assert_eq!(stage.rows().await, []);
         stage.assert_clean();
     });
@@ -210,7 +210,7 @@ fn a_test_world_has_one_network_of_its_own() {
     play(async {
         let stage = Stage::new().await;
         let points = Points::list(&*stage.platform, &Which::AllOurs).await;
-        assert_eq!(points.unwrap().len(), 2);
+        assert_eq!(points.unwrap().len(), 3);
         let copy = WorldCopy {
             made_for: MadeFor::Check(version("steps")),
             app: stage.base().await,

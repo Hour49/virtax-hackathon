@@ -43,7 +43,7 @@ impl Step for Work {
                 Action::Machine { disk, .. } => self.find_machine(so_far, disk).await,
                 Action::Capture(_) => self.find_point(so_far).await,
                 // These effects are idempotent. Completing an interrupted commit is also safe:
-                // all prerequisites have durable results, and it runs under the lifecycle lock.
+                // all prerequisites have durable results, and it runs under its names again.
                 Action::Arrive(_)
                 | Action::Write { .. }
                 | Action::Health(_)
@@ -140,7 +140,11 @@ impl Work {
                 source,
                 network,
                 disk,
-            } => self.machine(so_far, source, network, disk).await,
+                memory_bytes,
+            } => {
+                let place = (network.as_str(), disk.as_deref());
+                self.machine(so_far, source, place, *memory_bytes).await
+            }
             Action::Capture(machine) => self.capture(so_far, machine).await,
             Action::Arrive(machine) => {
                 let made: Created = earlier(so_far, machine)?;
@@ -162,24 +166,20 @@ impl Work {
                 self.register(so_far, machine, network, world, purpose)
                     .await
             }
-            Action::Base {
-                release,
-                app,
-                point,
-            } => self.save_base(so_far, release, app, point).await,
+            Action::Base { new, point } => self.save_base(so_far, new, point).await,
             Action::Clean => {
                 self.clean(&so_far.tag.operation).await?;
                 Ok(Value::Null)
             }
             Action::Delete {
                 machines,
-                point,
+                points,
                 release,
                 version,
                 retirement,
             } => {
-                self.delete(machines, point, release, version, *retirement)
-                    .await?;
+                self.delete_machines(machines, *retirement).await?;
+                self.delete_build(points, release, version).await?;
                 Ok(Value::Null)
             }
         }

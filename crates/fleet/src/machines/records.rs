@@ -1,9 +1,8 @@
 use super::{
+    build::NewBase,
     operations::{Work, earlier, encode, ledger},
     resources::Created,
 };
-use yours_core::formats::release::AppSource;
-use yours_core::ids::ReleaseId;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Made, SoFar, StepError};
 use yours_core::serves::World;
@@ -50,14 +49,14 @@ impl Work {
     pub async fn save_base(
         &self,
         so_far: &SoFar,
-        release: &ReleaseId,
-        app: &AppSource,
+        new: &NewBase,
         point: &str,
     ) -> Result<Made, StepError> {
         let base = Base {
-            release: release.clone(),
-            app: app.clone(),
+            release: new.release.clone(),
+            app: new.app.clone(),
             point: earlier(so_far, point)?,
+            school: new.school.clone(),
         };
         self.outside.ledger.save_base(&base).await.map_err(ledger)?;
         encode(&base.point)

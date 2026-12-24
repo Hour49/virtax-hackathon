@@ -1,4 +1,5 @@
 use super::operations::{Source, Work, decode, earlier, encode, ledger};
+use super::room::Sent;
 use serde::{Deserialize, Serialize};
 use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
 use yours_core::machine::MachineState;
@@ -11,37 +12,43 @@ pub(super) struct Created {
     pub disk: DiskId,
 }
 
+fn settle<T>(sent: Option<Sent>, answer: &Result<T, PlatformError>) {
+    if let Some(sent) = sent {
+        sent.settle(answer);
+    }
+}
+
 impl Work {
     pub async fn machine(
         &self,
         so_far: &SoFar,
         source: &Source,
-        network: &str,
-        disk: &Option<String>,
+        (network, disk): (&str, Option<&str>),
+        memory_bytes: u64,
     ) -> Result<Made, StepError> {
         let network: NetworkId = earlier(so_far, network)?;
         let tag = &so_far.tag;
+        let sent = || self.room.as_ref().map(|room| room.send(memory_bytes));
         let (machine, disk) = match source {
             Source::Image(image) => {
-                let machine = self
-                    .outside
-                    .machines
-                    .create(image, self.settings.app, &network, tag)
-                    .await?;
+                let (machines, size) = (&self.outside.machines, self.settings.app);
+                let sent = sent();
+                let machine = machines.create(image, size, &network, tag).await;
+                settle(sent, &machine);
+                let machine = machine?;
                 let disk = self.image_disk(tag).await?;
                 (machine, disk)
             }
             Source::Point(point) => {
-                let disk = disk.as_ref().ok_or_else(|| StepError::Failed {
+                let disk = disk.ok_or_else(|| StepError::Failed {
                     why: "fork has no disk step".to_owned(),
                 })?;
                 let disk: DiskId = earlier(so_far, disk)?;
-                let machine = self
-                    .outside
-                    .machines
-                    .start_from(point, &disk, &network, tag)
-                    .await?;
-                (machine, disk)
+                let machines = &self.outside.machines;
+                let sent = sent();
+                let machine = machines.start_from(point, &disk, &network, tag).await;
+                settle(sent, &machine);
+                (machine?, disk)
             }
         };
         encode(&Created { machine, disk })

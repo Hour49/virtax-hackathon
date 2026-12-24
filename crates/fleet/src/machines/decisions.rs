@@ -1,5 +1,5 @@
 use super::Settings;
-use yours_core::machine::{MachineRecord, MachineState, Purpose};
+use yours_core::machine::{MachineRecord, Purpose};
 use yours_core::ports::fleet::Retire;
 use yours_core::serves::{Serves, World};
 use yours_core::time::Time;
@@ -15,14 +15,15 @@ pub(super) fn private(row: &MachineRecord) -> bool {
     matches!(row.purpose, Purpose::App(Serves::Private { .. })) && row.world == World::Live
 }
 
-pub(super) fn idle(row: &MachineRecord, open: usize, now: Time, settings: Settings) -> Idle {
-    if open != 0 || !private(row) {
+/// For a machine without a lease.
+pub(super) fn idle(row: &MachineRecord, is_awake: bool, now: Time, settings: Settings) -> Idle {
+    if !private(row) {
         return Idle::Keep;
     }
     let elapsed = now.since(row.last_used);
     if elapsed >= settings.remove_after.as_secs() {
         Idle::Remove
-    } else if row.state == MachineState::Running && elapsed >= settings.sleep_after.as_secs() {
+    } else if is_awake && elapsed >= settings.sleep_after.as_secs() {
         Idle::Sleep
     } else {
         Idle::Keep
@@ -40,6 +41,8 @@ pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
             | Purpose::Database
             | Purpose::Workspace { .. } => false,
         },
+        // Only the operation that made the machine says what its world is for.
+        Retire::Worlds(_) => false,
         Retire::Release(release) => matches!(&row.purpose,
             Purpose::App(Serves::Everyone { release: own }) if own == release),
     }
@@ -49,6 +52,7 @@ pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
 mod tests {
     use super::*;
     use yours_core::ids::{DiskId, MachineId, NetworkId};
+    use yours_core::machine::MachineState;
     use yours_testkit::build::{epoch, operation, person, school_time, version};
 
     fn row() -> MachineRecord {
@@ -69,22 +73,24 @@ mod tests {
     }
 
     #[test]
-    fn idle_boundaries_and_active_requests() {
+    fn idle_boundaries() {
         let row = row();
         let settings = Settings::default();
-        for (elapsed, open, answer) in [
-            (599, 0, Idle::Keep),
-            (600, 0, Idle::Sleep),
-            (86400, 0, Idle::Remove),
-            (86400, 1, Idle::Keep),
+        for (elapsed, is_awake, answer) in [
+            (599, true, Idle::Keep),
+            (600, true, Idle::Sleep),
+            (600, false, Idle::Keep),
+            (86399, false, Idle::Keep),
+            (86400, false, Idle::Remove),
+            (86400, true, Idle::Remove),
         ] {
             assert_eq!(
-                idle(&row, open, row.last_used.plus(elapsed), settings),
+                idle(&row, is_awake, row.last_used.plus(elapsed), settings),
                 answer
             );
         }
         assert_eq!(
-            idle(&row, 0, Time::from_seconds(0).unwrap(), settings),
+            idle(&row, true, Time::from_seconds(0).unwrap(), settings),
             Idle::Keep
         );
     }
