@@ -86,6 +86,8 @@ pub struct Settings {
     /// Text that stands on top of each page of ours, for example what kind of demo this is. `None`: nothing does.
     /// The app in the frame never has it.
     pub sentence: Option<String>,
+    /// An AI is set up, so somebody can make a wish. Without one, our bar doesn't ask for it.
+    pub has_ai: bool,
     /// How long a session lasts. (guess)
     pub session_life: Duration,
     /// How long a code works that carries a session from `app` to `try` or `manage`. (guess)
@@ -103,6 +105,7 @@ impl Settings {
             host: host.to_owned(),
             people,
             sentence: None,
+            has_ai: false,
             session_life: Duration::from_secs(7 * 24 * 60 * 60),
             code_life: Duration::from_secs(60),
             person_codes: 8,

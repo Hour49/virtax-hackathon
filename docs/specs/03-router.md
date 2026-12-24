@@ -21,7 +21,7 @@
 
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
-**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours: the name, "The app is one step further", and one link, "Open Wishtree", to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
+**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours: the name with "Apps that become yours", one sentence ("A school app that everybody can change for themselves: write a wish, try what comes out, and keep it if you like it."), and one link, "Open Wishtree", to `app`. Its title is "Welcome · Wishtree". The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
 
 **The start says what to open.** `control` prints `ready public=... data=...` for scripts, and then a line for people: `Open http://app.localhost:8080/ in a browser.` If one of its two addresses can't be used, it ends with code 1 before anything is made. It names the address and the setting, and for a port that is taken it says what to do: "127.0.0.1:8080 is taken. Stop the program that uses it, or change public_address in <the profile>."
 
@@ -129,6 +129,7 @@ It stands in the same line under the bar, when our page on `app` is opened. A pa
 |---|---|---|
 | Their row in the live database has a trial that still runs | "Your wish is ready." and the link "Try it", to `try` | They say yes or no, or the time is up |
 | Their latest wish is `NotBuilt` in the ledger | "We didn't build your wish." and the link "See why", to `/` on `manage` | It was said once in this browser, remembered like the news of an update |
+| The same, and the wish ended because the app can do it (`No::Already`) | "Your wish: the app can do this already." and the link "See where", to the same page | The same |
 
 **One line at a time.** The first that fits is said:
 
@@ -136,9 +137,11 @@ It stands in the same line under the bar, when our page on `app` is opened. A pa
 2. News of an update that this browser has not said yet.
 3. "Your wish is ready."
 4. `VersionLeftBehind`, again.
-5. "We didn't build your wish."
+5. "We didn't build your wish.", or "the app can do this already".
 
-What was not said waits for the next time. The line has no words of the wish and no reason: whoever looks over a shoulder reads neither. If the ledger can't be read, there is no line about a wish that was not built.
+What was not said waits for the next time. The line has no words of the wish and no reason: whoever looks over a shoulder reads neither. If the ledger can't be read, there is no line about a wish that was not built, and it is said the next time. **Why a wish was not built stands in its operation,** which has the ID of the version. If that can't be read, or there is none, the line is "We didn't build your wish.", which is true for both.
+
+"Their latest wish" is the family that they made last, as on the first page of `manage`: a new version that an update made of an older wish is no new wish.
 
 ### The bar of a trial
 

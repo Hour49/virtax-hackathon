@@ -83,7 +83,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 Three pages say less, or something else, than one would expect. The words of all of them are in `apps/control/tests/wishes/words.rs`.
 
-- **While they wait:** "You can close this page. You find your wish under "My wishes"." and "Stop reloading". No duration, until we have measured ones.
+- **While they wait:** "You can close this page. You find your wish under "My wishes"." and "This page reloads every 10 seconds. Stop reloading". No duration, until we have measured ones.
 - **After the yes,** on the page about an app of their own: "Nobody else's app has changed." Not "everybody else has the normal app": others can have a version too.
 - **The second question** ("Keep this version?") has the wish, "It becomes your app. You can go back at any time.", and its two buttons. **What the test can't tell stays there if there is something:** "Try it" in the app leads past the page that says it first. What the AI says about its test stands only on that page.
 

@@ -466,6 +466,8 @@ pub(super) fn ended<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<End, 
         } => End::Checked(Box::new(Checked {
             check: check.check().clone(),
             says: check.says().to_owned(),
+            // Not built yet.
+            look_at: None,
             change: built.change,
             files: built.files,
             made_by: built.made_by,

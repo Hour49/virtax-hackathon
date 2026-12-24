@@ -118,6 +118,9 @@ pub struct Checked {
     pub check: Check,
     /// What the check tries, in the AI's words for the person.
     pub says: String,
+    /// The new link on the first page, if the check has proved it for somebody with the role of the author (spec 04,
+    /// "Where the new thing is"). It is the AI's text. `None`: we are not certain, so nobody is told where to look.
+    pub look_at: Option<Label>,
     pub change: Change,
     /// Every changed file, as it is after the change.
     pub files: BTreeMap<FilePath, Hash>,
