@@ -233,11 +233,11 @@ It shows the words of the wish, and for each pair its place, the page as people 
 - **If the pages are too large, missing, damaged or can't be read, the page says so, and the owner can still answer.** What was left out is named. The update must not wait for something that nobody has any more.
 - It never loads itself again: that would throw away the place that somebody has scrolled to.
 
-**The question can be another one:** the check of the wish passes in the new app without the wish too ([05](05-update-tester.md), "Does the check still prove something?"). In the update's row, `OwnCheck` of the last build is `LooksDifferent` then. Everywhere, "a page looks different" would be wrong for it, unless the comparison says so as well. Then both sentences are there.
+**The question can be another one:** without the wish, its check passes in the new app too, or fails only in a way that proves nothing ([05](05-update-tester.md), "Does the check still prove something?"). In the update's row, `OwnCheck` of the last build is `LooksDifferent` then. The row does not say which of the two it was, so the sentence has to be true for both. Everywhere, "a page looks different" would be wrong for it, unless the comparison says so as well. Then both sentences are there.
 
 | Where | What it says |
 |---|---|
-| In the list of what waits for the owner, for each wish, and on the page of the question | "The check of this wish passes without it too. So the new app may do this by itself now, or the check does not see the difference." |
+| In the list of what waits for the owner, for each wish, and on the page of the question | "Without this wish, its check does not fail in the way that it should. Perhaps the new app does this by itself now, or the check does not see the difference." |
 | How the version stands | "Its check does not show whether it works with the new release." After a yes: "It comes along, because the owner said yes." After a no: "It stays behind, because the owner said no." |
 | In place of the two pages, if the comparison says that none looks different | "The comparison found no page that looks different." |
 | The two answers | "Take it along", and "Leave it behind" |
@@ -313,7 +313,7 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 | Not tested yet | Dotted circle |
 | Being built and tested | Half-filled disc |
 | Works, or the owner said yes | Full disc |
-| A person decides: a page looks different, or its check passes without the wish too | Diamond |
+| A person decides: a page looks different, or its check proves nothing | Diamond |
 | Does not work, or the owner said no and its check proves nothing | Cross |
 | What it is built on does not work | Bar |
 | The tests did not say | Triangle |

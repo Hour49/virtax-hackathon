@@ -1,4 +1,4 @@
-//! The question about a wish whose check passes without the wish too (spec 03, "Two pages side by side").
+//! The question about a wish whose check does not fail without the wish as it should (spec 03, "Two pages side by side").
 
 use crate::browser::{MANAGE, Shown};
 use crate::office::{OWNER, Office, buttons, record};
@@ -13,8 +13,8 @@ use yours_core::version::{
 use yours_testkit::build::{built, update, version};
 use yours_updates::run::{Asks, Now, OldVersionCan, Question, Stands};
 
-const PROVES_NOTHING: &str = "The check of this wish passes without it too. So the new app may do this by itself \
-                              now, or the check does not see the difference.";
+const PROVES_NOTHING: &str = "Without this wish, its check does not fail in the way that it should. Perhaps the new \
+                              app does this by itself now, or the check does not see the difference.";
 const NO_PAGE: &str = "The comparison found no page that looks different.";
 const NOT_AGAIN: &str =
     "If you leave it behind, we don't build it again: its check would say the same.";

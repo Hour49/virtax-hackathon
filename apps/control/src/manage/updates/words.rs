@@ -313,8 +313,8 @@ fn in_seconds(seconds: u64) -> String {
 }
 
 /// Spec 03: the owner reads it wherever a wish waits because its check proves nothing.
-pub(super) const PROVES_NOTHING: &str = "The check of this wish passes without it too. So the new app may do this \
-     by itself now, or the check does not see the difference.";
+pub(super) const PROVES_NOTHING: &str = "Without this wish, its check does not fail in the way that it should. \
+     Perhaps the new app does this by itself now, or the check does not see the difference.";
 const PAGE_DIFFERS: &str = "It works with the new release, but a page looks different.";
 
 /// What the owner has to decide about this version. A question without a reason is about a page.

@@ -298,7 +298,7 @@ pub enum Verdict {
     Unsure,
     Passed,
     /// A person decides, and all else fits. The comparison says it: a page of the wish looks different. Or its own
-    /// check: it passes without the wish too, so it proves nothing.
+    /// check: without the wish it does not fail as it should, so it proves nothing.
     LooksDifferent,
     Failed,
 }

@@ -142,7 +142,7 @@ pub(super) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Doubt {
     Page,
-    /// Its check passes without the wish too, so it proves nothing.
+    /// Without the wish, its check does not fail as it should, so it proves nothing.
     Check,
     CheckAndPage,
 }

@@ -493,7 +493,7 @@ A pure function, for each version:
 | Failed | no | yes | Main app, try again |
 | Failed | yes | no | Stay on the old one, tell the owner |
 | Failed | no | no | Main app, keep the wish, tell the owner and the user |
-| Needs a person: a page looks different, or its check passes without the wish | any | any | The owner decides before the switch, and is asked before the old version is tested. No answer: old version if safe, otherwise main app, until someone decides |
+| Needs a person: a page looks different, or its check proves nothing | any | any | The owner decides before the switch, and is asked before the old version is tested. No answer: old version if safe, otherwise main app, until someone decides |
 | Unsure, for example a test was cut off | yes / no | any | Old version or main app, test again. Costs no try, and never counts as passed. The run limits how often, and then the version stays unsure |
 | Parent failed | yes / no | any | Old version or main app, wait for the parent |
 
