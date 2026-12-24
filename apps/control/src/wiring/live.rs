@@ -182,7 +182,7 @@ impl UpdateParts {
             points,
             database: self.database.clone(),
             fleet: live.fleet.clone(),
-            yeses: Arc::new(NotBuilt),
+            yeses: mounted.trials.clone(),
             one_pause: self.one_pause.clone(),
         });
         let checks = CheckRunner::new(mounted.observations.clone());
