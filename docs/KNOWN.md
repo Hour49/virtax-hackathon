@@ -95,12 +95,13 @@ State them plainly. The README and the video script are written from this file.
   saved.
 - **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
   wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
-- **Somebody else's data can take a wish away for a while.** The check of a wish is written on our invented school, but an update runs it in a copy
-  of the live data. If it counts or orders a whole page or list, one new task or message from somebody else can make it fail although the version is
-  right. The test of the old version runs the same check, so it fails too, and its person gets the main app until the wish can be built again.
+- **Somebody else's data can take a wish away.** The check of a wish is written on our invented school, but an update runs it in a copy of the live
+  data. If it counts or orders a whole page or list, one new task or message from somebody else can make it fail although the version is right. The
+  test of the old version runs the same check, so it fails too, and its person gets the main app. A later release asks the same check again, so it
+  can fail there for the same reason. Making the wish again gives it a new check, and that one can break in the same way at a later update.
   Three of the ten wishes have such a check (4, 7 and 9, `evidence/ten-wishes/run/`). In a school without our invented people no such check can
-  run, and it ends the same way. This is read in the code (`crates/updates/src/run/worlds.rs`, `crates/updates/src/old_version/mod.rs`) and not
-  tried. Our updates on virtax didn't show it: the checks of their wishes count and order nothing.
+  run, and it ends the same way. This is read in the code (`run/worlds.rs`, `old_version/mod.rs` and `rebuild/mod.rs` in `crates/updates/src`)
+  and not tried. Our updates on virtax didn't show it: the checks of their wishes count and order nothing.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
