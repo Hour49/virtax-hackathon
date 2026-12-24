@@ -26,12 +26,16 @@ and nobody helped by hand.
 
 - **Pages:** 500 looks by five people, and none was broken. The slowest took 1.6 s. One person was told once that the app is newer now, 0.7 s after the switch.
 - **Saves:** 33 were answered with "saved", and each is in the database once. The longest wait during the switch was 0.3 s. None had to be given back in this run.
+- **Two first tries failed with a 502** (wishes 1 and 3). That was the merged code of the wishes: release 2 calls the field `deadline` now `due_at`, and their pages still ask for
+  `deadline`. The same step fails in the same way without virtax (`evidence/first-test-2/run/wish-01/move/result.json` and `wish-03`), and in each live run. The text of the page is empty
+  in our log because we don't keep it (`crates/updates/src/run/rounds.rs`, `without_page_text`).
 - **The AI:** four questions, 0.72 dollars at list prices.
 - **Commits into the ledger:** 2,570, middle 9 ms, 99% under 30 ms, longest 553 ms. Our looks in the same queue: middle 0.4 ms, longest 619 ms.
 
 **What it doesn't show:**
-- It is one run. No other build or test of ours ran beside it (load 12 to 17), and in run 7 and the planted run they did. So it says nothing about why run 7 had a 502, or whether that can
+- It is one run, on a busy desktop. No other build or test of ours ran beside it (load 12 to 17), and in run 7 and the planted run they did. So it says nothing about why run 7 had a 502, or whether that can
   come again on a busy computer, and its times can't be compared with theirs.
+- One of the four wishes did not come along. That is what should happen with it, but nobody has seen all four come along.
 - "Begin" and the owner's yes were called by the test program and not through the owner's pages.
 - The wishes were written before (first test 2 and `evidence/fourth-wish`), and not made in this run.
 - The comparison said "looks different" for both wishes that the AI had built again, so a person had to decide.
