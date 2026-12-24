@@ -368,7 +368,7 @@ fn not_seen(what: &NotSeen) -> String {
         let journeys: Vec<_> = what.journeys.iter().map(JourneyId::as_str).collect();
         let journeys = escape(&journeys.join(", "));
         text += &format!(
-            "<br>These journeys were not played, because somebody in them is not in the check of the wish: \
+            "<br>These journeys were not played, because somebody in them neither made the wish nor is in its check: \
              {journeys}"
         );
     }

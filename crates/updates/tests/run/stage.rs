@@ -68,7 +68,7 @@ use yours_updates::switch::{self, Switcher};
 pub const OLD: &str = "release-1";
 pub const NEW: &str = "release-2";
 /// The checks of the wishes are about this person, who uses none of them.
-const TESTER: &str = "pupil-6";
+pub const TESTER: &str = "pupil-6";
 /// The owner's check is about this one.
 pub const TEACHER: &str = "teacher-1";
 pub const OWNER: &str = "teacher-2";
@@ -421,6 +421,11 @@ impl Eyes {
         let names: BTreeSet<_> = all.iter().map(|world| world.id.as_str()).collect();
         assert_eq!(names.len(), 5, "each has its own copy");
         assert_eq!(count_worlds(&self.ledger), 5, "others take up room");
+        for one in worlds.people {
+            for world in all {
+                self.look(world, one);
+            }
+        }
         let [old, again, old_wish, new, new_wish] = all.map(|world| self.look(world, who));
         let is_new = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.is_new);
         assert_eq!(is_new, [false, false, false, true, true]);
