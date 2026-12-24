@@ -2,7 +2,7 @@
 
 Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 23:20 EET; the switch with kills: 2026-12-25, 01:12)
+## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32)
 
 - **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
 - **Golden path 2, an update, has passed on virtax four times (runs 8, 10, 13 and 14)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
@@ -75,7 +75,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 ### Next on virtax, one user at a time (vx-access)
 
 1. The doorman once more, at 28955c4a with the old script. 2. The two short checks of #317. 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328, by 29 December), once its second rehearsal has passed.
-6. The power cuts, 26 December. 7. **One more normal update run with batch 15 in it,** before or after the power cuts. 8. **The filmed update, Sunday, 27 December,** if the rehearsal of the take (#339) is green by 26 December, 20:00. It is made at the state of step 7 if that run passed.
+6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. **The filmed update, Sunday, 27 December,** if the rehearsal of the take (#339) is green by 26 December, 20:00. It is made at the state of step 7 if that run passed.
    If it failed, or #290 is not in by then: with the product code of the last state that passed a normal run. Without a filmed run, the film uses the stored pages of run 10.
 9. What the memory in the database's point buys (#327). 10. Golden path 3 and the live attacks again, 30 December. No day yet: #209, and two forks. #334 needs one more normal update run.
 - **After each update run somebody runs `evidence/history/check.py` by hand** and stores its output. The script does it itself only after the film (#344).
