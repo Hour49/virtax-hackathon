@@ -134,11 +134,13 @@ State them plainly. The README and the video script are written from this file.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
-- The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
-  How much time it saves on virtax, where all worlds share the processors, is not measured.
+- The test of an old version has its worlds side by side since 24 December, as many as there is room for. On virtax it ran in
+  runs 8, 10 and 11 (`evidence/golden-2/`). How many worlds were there at once, we have not looked up, and how much time it saves there, where all
+  worlds share the processors, is not measured.
 - The versions of one update are tested one after the other. Side by side would save minutes but cost memory, so it is not built. The text
   is in spec 05 ("What runs side by side"), and tests for it are on the branch `w2-15-versions-side-by-side`.
-- The owner is asked about a page before the old version is tested, and a yes ends that test. This ran on fakes only too. If the owner
+- The owner is asked about a page before the old version is tested, and a yes ends that test. On virtax the questions came first in runs
+  10 and 11, but both times the yes came when the tests were over. So a yes that ends a test ran on fakes only. If the owner
   changes a no into a yes after the next try has begun, the yes comes too late: that build is removed already, and the page says so.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
@@ -156,7 +158,7 @@ State them plainly. The README and the video script are written from this file.
   doorman says 403, and that still counts against the version the first time.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
-  new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+  new app runs before anybody waits) has run on virtax four times, in runs 7, 8, 10 and 11 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
 - If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
@@ -245,7 +247,7 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update has been used on virtax only by a test program that sends requests to it (runs 9 and 10), and never by a person in a browser.
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9, 10 and 11), and never by a person in a browser.
 - The building again of wishes by the AI has run on virtax five times to the end (runs 5, 7, 8, 10 and 11), with the same three wishes. Two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
   the owner's yes. It passed a fourth wish by itself, in runs 8, 10 and 11 too. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
@@ -278,7 +280,7 @@ State them plainly. The README and the video script are written from this file.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
-  nobody has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
+  no person has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
   after it. Both were seen in Chromium and Firefox with invented wishes. The tree was also drawn from the stored ledgers of an update in
   containers and of run 8 on virtax. Neither was tried in Safari or with a screen reader.
 - If somebody begins to use a version in the moment before the switch, after the update has read who uses what, they stay on the old one and
@@ -330,6 +332,7 @@ State them plainly. The README and the video script are written from this file.
   - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7),
     `-150835*` (run 8), `-163738*` (run 10) and `-173307*` (run 11, with two planted answers before the real ones), 24 December, four questions each. Two of three rebuilt wishes came along each time.
     Only runs 8 and 10 count as passed, and run 11 apart from them, as the one with planted mistakes.
+    In `-135925*`, the first run with the same two planted answers, the real AI repaired both too, but that run did not get to the switch.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, 24 December, one run with one
