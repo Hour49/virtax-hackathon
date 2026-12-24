@@ -51,14 +51,16 @@ The people find out what to look for from the names of the wish's own test (new 
 what the AI will call them. They look for these exact words and don't judge if the wish is well done.
 
 If a machine needs longer than a page waits (10 seconds), "The app is starting" stands in the frame. The people load exactly this page again, for
-2 minutes at most, and the output says each time and how often in all. Any other page of ours in the place of the app is a failure.
+2 minutes at most, and the output says each time and how often in all. Any other page of ours in the place of the app is written
+down with its time, its address and a picture. The people go on, so that we learn the rest too, but the run has failed then. A wish that "has
+to wait" for the fifth time, or for 3 minutes, ends the run.
 
 **The AI** is `claude-opus-5-6` through `claude -p`. Its ledger stops at 5 dollars at list prices. Two wishes with up to three tries for
 each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
-code. The people and the school are invented. `KEEP` gets the pictures, the logs, the last look into the ledger, and the answers of the AI with
-their costs. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
+what happened in the cluster), the last look into the ledger with its open operations, and the answers of the AI with their costs. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
 `claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 

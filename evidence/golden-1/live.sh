@@ -21,7 +21,6 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 WORDS=${WORDS:-Show me one page with everything for this week.} # wish 3 of evidence/ten-wishes, which was built before
 CAP=5000000 # micro-dollars
-FOLDER=/var/www/html # of the app in its machine, as in apps/control/src/wiring/live.rs
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
@@ -34,12 +33,13 @@ RESULTS=evidence/golden-1/results
 keep_output golden-1
 . "$ROOT/apps/control/tests/live-helpers.sh"
 . "$HERE/helpers.sh"
+. "$HERE/behind.sh"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 stamp=$(date -u +%F-%H%M%S)
 
 work=$(mktemp -d)
-account='' kept=''
+account='' kept='' events=''
 load() { echo "            load of this computer, $1: $(cut -d ' ' -f 1-3 /proc/loadavg) (1, 5 and 15 minutes), $(nproc) processors"; } # TEXT
 # The files with the name of the account, the part before the @, in them or in their paths. The home folder doesn't count,
 # because it often has the same name. A search that fails has found nothing out.
@@ -54,10 +54,10 @@ of_the_account() { # PATH...
 }
 keep() { # CODE
     local one
-    [ -e "$work/first.said" ] || return 0
+    [ -n "$installs" ] || return 0
     [ "$1" != 0 ] || [ -n "${KEEP:-}" ] || return 0
     kept=${KEEP:-$(mktemp -d)}
-    for one in "$work"/*.said "$work/ledger.json" "$work/ai/spent.jsonl" "$work/ai/answers" "$work/shots"; do
+    for one in "$work"/*.said "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work/shots"; do
         [ ! -e "$one" ] || cp -R "$one" "$kept"/ || return 1
     done
     say "what everybody said and saw is in $kept"
@@ -67,14 +67,18 @@ clean() {
     trap - EXIT
     nothing_stops_the_cleanup
     trap '' PIPE
+    # The open operations say where a wish got stuck. In a shell of its own, because there may be no answer.
+    [ -z "$control" ] || (look) || true
     stop_both
+    [ -z "$installs" ] || in_vm "sudo cat $FILES/log" >"$work/doorman.log" || true
+    [ -z "$events" ] || kill "$events" 2>/dev/null || true
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
     keep "$code" || { say "not everything could be kept"; code=1; }
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
     load "in the end"
-    rm -r "${work:?}"
+    rm -r "${work:?}" || code=1
     # Last, after everything that a run can say.
     if [ -n "$account" ]; then
         found=$(of_the_account "$ROOT/$RESULTS" ${kept:+"$kept"}) || { say "the search for the account did not work"; code=1; }
@@ -86,77 +90,6 @@ clean() {
 trap clean EXIT
 # Without this, bash ends without the cleanup if somebody is gone while we talk to them.
 trap 'exit 141' PIPE
-
-# --- behind the pages
-rows() { sql "$database" "SELECT concat_ws(' ', person, version, coalesce(trial_version, '-')) FROM access ORDER BY person"; }
-others() { rows | grep -v "^$1 "; }                                                   # PERSON
-row() { sql "$database" "SELECT concat_ws(' ', version, epoch, coalesce(trial_version, '-'), coalesce(trial_epoch, 0)) FROM access WHERE person = '$1'"; } # PERSON
-machine_of() { # PERSON VERSION EPOCH
-    local found
-    found=$(jq -r --arg who "$1" --arg version "$2" --argjson epoch "$3" '[.machines[] | select(.world == "live")
-        | select(.purpose | objects | .app | objects | .kind == "private" and .person == $who and .version == $version and .epoch == $epoch)
-        | .id] | join(" ")' "$work/ledger.json")
-    [ "$(wc -w <<<"$found")" = 1 ] || die "wanted one machine of $1 with version $2 and epoch $3, got '$found'. The ledger has:
-$(jq -c '.machines[] | [.id, .state, .world, .purpose]' "$work/ledger.json")"
-    echo "$found"
-}
-# Every file of the app in this machine, with its hash. One that sleeps wakes up for it.
-files_in() { vx machine exec "$1" --no-terminal --timeout 30s -- sh -c "cd $FOLDER && find . -type f | LC_ALL=C sort | xargs sha256sum"; } # MACHINE
-# The changed files in this list have the hashes that the ledger has for the build.
-are_the_tested_ones() { # PERSON LIST
-    local wanted path hash
-    wanted=$(of_wish "$1" '.build.files | to_entries[] | "\(.value)  ./\(.key)"')
-    [ -n "$wanted" ] || { echo "no files in the ledger"; return; }
-    while read -r hash path; do
-        grep -qxF "$hash  $path" "$2" || { echo "$path is another file"; return; }
-    done <<<"$wanted"
-    echo yes
-}
-before_the_wishes() {
-    before=$(rows)
-    expect "everybody is on the main app, and nobody tries anything" 0 "$(grep -vc ' main -$' <<<"$before" || true)"
-    echo "            machines, disks, networks, points: $(things "$RUN")"
-}
-can_try() { # PERSON: a line for the people
-    local version epoch trial trial_epoch
-    look
-    read -r version epoch trial trial_epoch <<<"$(row "$1")"
-    expect "$1 still uses the main app, and tries exactly their wish" "main $(of_wish "$1" .id)" "$version $trial" >&2
-    expect "nobody else's row has changed" "$(others_then "$1")" "$(others "$1")" >&2
-    marks_of "$1"
-}
-# What the others' rows said before this wish.
-others_then() { grep -v "^$1 " <<<"$before"; } # PERSON
-is_tried() { # PERSON
-    local version epoch trial trial_epoch machine
-    look
-    read -r version epoch trial trial_epoch <<<"$(row "$1")"
-    machine=$(machine_of "$1" "$trial" "$trial_epoch")
-    files_in "$machine" >"$work/tried-$1"
-    expect "$1 tries the files that passed the test ($(of_wish "$1" '.build.files | keys | join(", ")'))" yes "$(are_the_tested_ones "$1" "$work/tried-$1")"
-    of_wish "$1" '[.id, .build.hash, .build.clean_point] | join(" ")' >"$work/build-$1"
-    expect "the AI wrote it" claude-opus-5-6 "$(of_wish "$1" .build.made_by.model)"
-    expect "during the trial nobody uses another app than before" "$(cut -d ' ' -f 1,2 <<<"$before")" "$(rows | cut -d ' ' -f 1,2)"
-}
-said_yes() { # PERSON
-    local version epoch trial trial_epoch machine
-    look
-    read -r version epoch trial trial_epoch <<<"$(row "$1")"
-    expect "$1 uses the version that they tried, and tries nothing" "$(cut -d ' ' -f 1 "$work/build-$1") -" "$version $trial"
-    expect "nothing was built again: the same build and the same clean point" "$(<"$work/build-$1")" "$(of_wish "$1" '[.id, .build.hash, .build.clean_point] | join(" ")')"
-    expect "the ledger says accepted" accepted "$(of_wish "$1" .state)"
-    machine=$(machine_of "$1" "$version" "$epoch")
-    files_in "$machine" >"$work/used-$1"
-    expect "all $(wc -l <"$work/used-$1") files in the machine of their app are those of the trial, to the byte" yes "$(cmp -s "$work/tried-$1" "$work/used-$1" && echo yes)"
-    expect "nobody else's row has changed" "$(others_then "$1")" "$(others "$1")"
-    before=$(rows)
-}
-said_no() { # PERSON
-    look
-    expect "all rows are as before the wish" "$before" "$(rows)"
-    expect "the ledger says refused, and the wish has no build" "refused null" "$(of_wish "$1" '"\(.state) \(.build)"')"
-    expect "no machine of the wish is left" 0 "$(jq --arg wish "$(of_wish "$1" .id)" '[.machines[] | select(.purpose | tojson | contains($wish))] | length' "$work/ledger.json")"
-}
 
 use_our_vm
 nobody_uses_the_vm
@@ -174,6 +107,9 @@ CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
 export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=$VIRTAX_API_KEY
 doorman "$CONTROL_DOORMAN_KEY" "$DATA"
+# From here on, because the doorman changes the settings of the cluster.
+vx cluster events --json >"$work/events.json" 2>&1 &
+events=$!
 profile live "$RUN"
 signed_in=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then of_account=$CLAUDE_CONFIG_DIR/.claude.json; else of_account=$HOME/.claude.json; fi
@@ -197,24 +133,7 @@ database=$(live_database)
 
 part "three people, and the wish \"$WORDS\""
 start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
-while IFS= read -r line <&"$from"; do
-    case $line in
-    "@ before") before_the_wishes; echo >&"$to" ;;
-    "@ ready "*) can_try "${line##* }" >"$work/marks" 2>"$work/checks.said"
-        cat "$work/checks.said"
-        # They ran in this shell, so they are counted.
-        echo "            only the wish has: $(<"$work/marks")"
-        cat "$work/marks" >&"$to" ;;
-    "@ tried "*) is_tried "${line##* }"; echo >&"$to" ;;
-    "@ yes "*) said_yes "${line##* }"; echo >&"$to" ;;
-    "@ no "*) said_no "${line##* }"; echo >&"$to" ;;
-    *) echo "$line" ;;
-    esac
-done
-code=0
-wait "$people" || code=$?
-people=''
-expect "the people in Chromium saw what they had to" 0 "$code"
+hear_the_people
 
 part "the AI, and what is kept"
 echo "            the questions, in micro-dollars at list prices (nobody paid them):"

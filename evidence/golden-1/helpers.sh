@@ -38,8 +38,9 @@ start_people() { # SECONDS ARGUMENT...: of people.js
     people=$!
     exec {to}>"$work/to" {from}<"$work/from"
 }
-# At a TERM Playwright closes its browser, and control its connections. Chromium has a group of its own, so nobody
-# else could end it.
+# At a TERM Playwright closes its browser, and control its connections. Chromium has a group of its own, so if it is still
+# there, its command line has to say that it is ours. `killed` tells whether that was needed.
+killed=''
 stop_both() {
     local pid
     for pid in $people $control; do
@@ -47,4 +48,9 @@ stop_both() {
         wait "$pid" 2>/dev/null || true
     done
     people='' control=''
+    if pkill -KILL -f -- "${work:?}"; then
+        killed=yes
+        say "something of this run was still there after the stop, and was killed"
+        sleep 1
+    fi
 }

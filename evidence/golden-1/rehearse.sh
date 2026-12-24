@@ -54,7 +54,7 @@ cut_off() (
     echo "cut off: at '$line', with $(browsers) programs of the browser"
     [ "$(browsers)" -gt 0 ] || die "there is no browser to look for"
     stop_both
-    [ "$(browsers)" = 0 ] || die "$(browsers) of them are still there after the stop"
+    [ -z "$killed" ] || die "a browser was still there after the stop"
     echo "cut off: none is left"
 )
 in_one_browser chromium 2>&1 &

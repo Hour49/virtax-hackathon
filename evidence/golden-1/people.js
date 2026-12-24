@@ -27,9 +27,19 @@ const NOT_YET = [
   "Your wish has to wait",
   "We can't show this page right now",
 ];
+/** Then we go on by ourselves, but one that waits so often or so long doesn't come. */
+const [WAITS, MOST_WAITS, LONGEST_WAIT] = ["Your wish has to wait", 5, 3 * 60_000];
 /** Ours, in the frame of the app, when its machine needs longer than a page waits. It doesn't load itself again there. */
 const STARTING = "The app is starting";
 const LONGEST_START = 2 * 60_000;
+/** The other pages of ours that can stand there. */
+const OURS = [
+  STARTING,
+  "This page could not be shown",
+  "This page is out of date",
+  "One moment, we are updating",
+  "This is taking longer than usual",
+];
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const answers = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
@@ -41,6 +51,7 @@ async function moment(name) {
 }
 let checks = 0;
 let starting = 0;
+let wrong = 0;
 const ok = (text) => (checks++, console.log(`    ok  ${text}`));
 
 const browser = await BROWSERS[kind]();
@@ -48,15 +59,17 @@ const labelled = (label, path = "/") => new URL(path, app.replace("//app.", `//$
 let pictures = 0;
 
 /** Chromium gives up a page when any network of this computer changes, and Docker changes them often. */
-async function goes(tab, address) {
+async function loads(begin, again = begin) {
   for (let left = 5; ; left--) {
     try {
-      return await tab.goto(address);
+      return await (left === 5 ? begin() : again());
     } catch (error) {
       if (!left || !error.message.includes("ERR_NETWORK_CHANGED")) throw error;
+      console.log("            a network of this computer changed, so the page is loaded again");
     }
   }
 }
+const goes = (tab, address) => loads(() => tab.goto(address));
 
 class Person {
   constructor(name) {
@@ -81,27 +94,39 @@ class Person {
   /** The app in the frame of our page, once its first page is there. Our own pages stand in the same frame. */
   async inside(tab) {
     const frame = await (await tab.locator("iframe").elementHandle()).contentFrame();
-    const heading = await this.heading(frame);
-    assert.ok(heading.startsWith(GREETING), `${this.name} has "${heading}" in the frame, and not the app`);
+    await this.hasTheApp(frame, (heading) => heading.startsWith(GREETING));
     return frame;
   }
 
-  /** Of the page in the frame, which is loaded again as long as the app only starts. */
-  async heading(frame) {
+  /**
+   * Loads the page in the frame again until it is one of the app. That it only starts is counted. Any other page is written
+   * down with a picture, and the people go on, but they fail in the end.
+   */
+  async hasTheApp(frame, isTheApp) {
     for (const begun = Date.now(); ; ) {
       const first = frame.getByRole("heading").first();
       await first.waitFor();
       const heading = await first.innerText();
-      if (heading !== STARTING) return heading;
-      assert.ok(Date.now() - begun < LONGEST_START, `${this.name}: the app starts for too long`);
-      console.log(`            ${this.name}: "${STARTING}" in the frame, loaded again (${++starting} so far)`);
+      if (isTheApp(heading)) return;
+      if (heading === STARTING) {
+        console.log(`            ${this.name}: "${STARTING}" in the frame, loaded again (${++starting} so far)`);
+      } else {
+        wrong++;
+        console.log(`FAILED  ${this.name} has "${heading}" in the frame, and not the app: ${new Date().toISOString()}, ${frame.url()}`);
+        await this.picture(frame.page(), "not-the-app");
+      }
+      assert.ok(Date.now() - begun < LONGEST_START, `${this.name} waits too long for the app: "${heading}"`);
       await pause(2_000);
       await this.again(frame);
     }
   }
 
   async again(frame) {
-    await Promise.all([frame.waitForNavigation(), frame.evaluate(() => location.reload())]);
+    const address = frame.url();
+    await loads(
+      () => Promise.all([frame.waitForNavigation(), frame.evaluate(() => location.reload())]),
+      () => frame.goto(address),
+    );
   }
 
   async picture(tab, what) {
@@ -119,9 +144,12 @@ class Person {
     for (const mark of marks) {
       const link = frame.getByRole("link", { name: mark, exact: true }).first();
       if (!(await link.count())) continue;
-      await Promise.all([frame.waitForNavigation(), link.click()]);
-      const heading = await this.heading(frame);
-      assert.notEqual(heading, "This page could not be shown", `${this.name}, behind "${mark}"`);
+      const address = new URL(await link.getAttribute("href"), frame.url()).href;
+      await loads(
+        () => Promise.all([frame.waitForNavigation(), link.click()]),
+        () => frame.goto(address),
+      );
+      await this.hasTheApp(frame, (heading) => !OURS.includes(heading));
       await look(frame);
     }
     return [...seen].sort();
@@ -169,15 +197,18 @@ class Person {
   async waitsForTheWish() {
     const tab = this.wishing;
     const [begun, headings] = [Date.now(), []];
-    let heading;
+    let [heading, waits, since] = ["", 0, 0];
     do {
       assert.ok(Date.now() - begun < LONGEST_WISH, `it takes too long: ${headings}`);
       // In the middle of a reload there is none.
       heading = await tab.locator("h1").innerText({ timeout: 5_000 }).catch(() => heading);
       if (heading !== headings.at(-1)) {
         headings.push(heading);
+        if (heading === WAITS) [waits, since] = [waits + 1, Date.now()];
         console.log(`${String(Date.now() - begun).padStart(7)} ms  ${this.name}: ${heading}`);
       }
+      const isStuck = heading === WAITS && (waits >= MOST_WAITS || Date.now() - since > LONGEST_WAIT);
+      assert.ok(!isStuck, `the wish waits for the ${waits}. time and doesn't go on: ${headings}`);
       await pause(500);
     } while (NOT_YET.includes(heading));
     assert.equal(heading, "Your wish is ready to try", await tab.locator("main").innerText());
@@ -301,5 +332,5 @@ await moment(`no ${no.name}`);
 
 await browser.close();
 console.log(`            "${STARTING}" was in a frame ${starting} times`);
-console.log(`${checks} checks in ${kind}, 0 failed`);
-process.exit(0);
+console.log(`${checks} checks in ${kind}, ${wrong} failed`);
+process.exit(wrong ? 1 : 0);

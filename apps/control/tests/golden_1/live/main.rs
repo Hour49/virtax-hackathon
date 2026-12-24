@@ -4,9 +4,9 @@
 //! - `rehearse ADDRESS`: the whole program with the fakes and the small app of the offline test, for real browsers.
 //!   So the people of the live run can be tried without virtax and without an AI.
 //!
-//! Both say one line when they are ready. Then each line `ledger` on the input gets one line of JSON: every wish and
-//! every machine that is written down. It comes through the connection of the program itself, because whoever opens the
-//! file a second time holds up its commits. A TERM or the end of the input stops them.
+//! Both say one line when they are ready. Then each line `ledger` on the input gets one line of JSON: every wish, every
+//! machine and every open operation that is written down. It comes through the connection of the program itself, because
+//! whoever opens the file a second time holds up its commits. A TERM or the end of the input stops them.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[path = "../app.rs"]
@@ -119,7 +119,11 @@ async fn answers(ledger: &dyn Ledger) {
             Some("ledger") => {
                 let versions = or_end(ledger.versions().await);
                 let machines = or_end(ledger.machines_there().await);
-                println!("{}", json!({ "versions": versions, "machines": machines }));
+                let operations = or_end(ledger.open_operations().await);
+                println!(
+                    "{}",
+                    json!({ "versions": versions, "machines": machines, "operations": operations })
+                );
             }
             Some(_) => panic!("only `ledger`"),
             None => return,
