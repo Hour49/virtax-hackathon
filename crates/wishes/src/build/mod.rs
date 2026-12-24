@@ -1,20 +1,38 @@
 //! First half of a wish: sort it, ask the AI, test the check, apply, repair.
 
+mod answer;
 mod app;
+mod frozen;
+#[cfg(test)]
+mod more_tests;
 mod question;
 mod rebuild;
+mod run;
+mod steps;
 #[cfg(test)]
 mod tests;
 
+pub use frozen::FrozenCheck;
+
+use answer::Known;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
-use yours_core::operation::Runner;
+use steps::Asked;
+use yours_core::formats::Label;
+use yours_core::formats::change::{Change, FilePath};
+use yours_core::formats::check::Check;
+use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId};
+use yours_core::operation::{NewOperation, Resume, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
 use yours_core::ports::system::Clock;
 use yours_core::ports::versions::Checks;
+use yours_core::serves::AppVersion;
+use yours_core::version::{MadeBy, WishWords};
 
 /// All that the builder works with.
 pub struct Ports {
@@ -32,32 +50,188 @@ pub struct Ports {
 }
 
 /// A wish keeps the ones that it began with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub model: String,
     pub max_answer_tokens: u32,
 }
 
+/// Who asks. "Everything for this week" is another page for a pupil than for a parent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    Teacher,
+    Pupil,
+    Parent,
+}
+
+/// The caller makes both IDs, and takes the role from our own database.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NewWish {
+    pub version: VersionId,
+    pub family: FamilyId,
+    pub author: PersonId,
+    pub role: Role,
+    pub words: WishWords,
+    pub parent: AppVersion,
+}
+
+/// How a wish ended.
+#[derive(Debug, Clone, PartialEq)]
+pub enum End {
+    Checked(Box<Checked>),
+    No(No),
+}
+
+/// A version that passed every check, twice. Nobody has approved it yet. Only this module can make one.
+#[derive(Debug, Clone, PartialEq)]
+// `#[non_exhaustive]` would let the rest of this crate make one.
+#[expect(clippy::manual_non_exhaustive)]
+pub struct Checked {
+    pub check: Check,
+    /// What the check tries, in the AI's words for the person.
+    pub says: String,
+    pub change: Change,
+    /// Every changed file, as it is after the change.
+    pub files: BTreeMap<FilePath, Hash>,
+    pub made_by: MadeBy,
+    /// The clean point that the change was made for.
+    pub parent: PointId,
+    pub release: ReleaseId,
+    /// Blocks without which the check passes too.
+    pub not_noticed: Vec<NotNoticed>,
+    pub not_looked_at: Vec<u8>,
+    _made_here: (),
+}
+
+/// A block, counted from 1, and the later ones that do not fit without it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotNoticed {
+    pub block: u8,
+    pub file: FilePath,
+    pub with: Vec<u8>,
+}
+
+/// Why a wish is not built. The text is what the person reads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "snake_case")]
+pub enum No {
+    #[error("The app can do this now. Look at \"{look_at}\".")]
+    Already { look_at: Label },
+    #[error("A wish can only use what you may see in the app.")]
+    OtherPeople,
+    #[error(
+        "A wish can keep notes and ticks that only you see. It can't change what others see, or what \
+         is already saved."
+    )]
+    SharedData,
+    #[error(
+        "A wish can't do something by itself while the app is closed. It can show it when you open a \
+         page."
+    )]
+    AtATime,
+    #[error("Pages change only after a click.")]
+    Scripts,
+    #[error(
+        "A wish can't reach anything outside the app, such as payments, e-mail or other websites."
+    )]
+    Outside,
+    #[error("We only build what we can test, and we can't test how something looks yet.")]
+    OnlyLooks,
+    #[error("We found no change in your words. Write what you want to see or do.")]
+    NoChange,
+    #[error(
+        "We found no way to test this wish, so we didn't build it. Write what you want to see, and on \
+         which page."
+    )]
+    NoCheck,
+    #[error("We tried three times and it didn't work. Your app is as it was.")]
+    NoCode,
+    #[error("The app was updated while we worked on your wish. Please ask again.")]
+    Updated,
+    /// `why` is for the owner.
+    #[error("We can't finish this wish. The owner of the app has to look at it.")]
+    Owner { why: String },
+}
+
+/// The wish has not ended.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NotYet {
+    /// Our own side is in trouble. No try is used, and `Builder::go_on` continues. `why` is for the owner.
+    #[error("We can't go on with your wish right now. It is kept.")]
+    Later { why: String },
+    #[error("We are working on your wish.")]
+    Running,
+    #[error("there is no such wish")]
+    NoSuchWish,
+    #[error(transparent)]
+    Ledger(#[from] LedgerError),
+}
+
 /// Makes a checked version from a sentence.
 pub struct Builder {
-    ports: Ports,
+    tools: Arc<Tools>,
     settings: Settings,
+}
+
+/// What every wish works with.
+struct Tools {
+    ports: Ports,
     /// The test school as the AI gets it.
     school: String,
+    known: Known,
 }
 
 /// Why an answer cannot be used, for the AI's next try. Or why an app cannot, for the owner.
 #[derive(Debug, PartialEq)]
 struct NotUsable(String);
 
+/// The kind of the operation that a wish is. Its ID is the text of the version ID.
+const KIND: &str = "build-wish";
+
 impl Builder {
     /// Reads the test school and the names that the app keeps. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
-        let school = question::school()?;
-        Ok(Self {
+        let tools = Tools {
             ports,
+            school: question::school()?,
+            known: Known::read()?,
+        };
+        Ok(Self {
+            tools: Arc::new(tools),
             settings,
-            school,
         })
     }
+
+    /// Takes a wish and works on it until it ends, or until our own side is in trouble. That takes
+    /// minutes, so it needs a task of its own: dropping it with a page request is like a crash.
+    pub async fn start(&self, wish: NewWish) -> Result<End, NotYet> {
+        let id = OperationId::new(wish.version.as_str()).map_err(later)?;
+        let settings = self.settings.clone();
+        let asked = Asked { wish, settings };
+        let new = NewOperation {
+            id,
+            kind: KIND.to_owned(),
+            input: serde_json::to_value(&asked).map_err(later)?,
+        };
+        let steps = steps::plan(&self.tools, asked);
+        steps::end(self.tools.ports.runner.start(new, &steps).await)
+    }
+
+    /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
+    pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
+        let id = OperationId::new(wish.as_str()).map_err(later)?;
+        let found = self.tools.ports.ledger.operation(&id).await?;
+        let found = found.filter(|found| found.kind == KIND);
+        let input = found.ok_or(NotYet::NoSuchWish)?.input;
+        let asked = serde_json::from_value(input).map_err(later)?;
+        let steps = steps::plan(&self.tools, asked);
+        let runner = &self.tools.ports.runner;
+        steps::end(runner.resume(&id, &steps, Resume::Finish).await)
+    }
+}
+
+fn later(why: impl ToString) -> NotYet {
+    let why = why.to_string();
+    NotYet::Later { why }
 }

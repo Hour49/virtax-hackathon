@@ -2,6 +2,7 @@
 
 use super::{NotUsable, Ports};
 use crate::change::{apply, parse};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::ids::{PointId, ReleaseId};
@@ -11,6 +12,17 @@ use yours_core::serves::AppVersion;
 
 /// Every file of an app with its text, in the order of the paths.
 pub(super) type Files = BTreeMap<FilePath, String>;
+
+/// What a wish is built on. It is looked up once, so that every try starts from the same app.
+#[derive(Serialize, Deserialize)]
+pub(super) struct App {
+    pub release: ReleaseId,
+    /// The clean point of the version without the wish.
+    pub parent: PointId,
+    /// The database with the test school.
+    pub school: PointId,
+    pub files: Files,
+}
 
 /// In bytes, all files together. The AI gets all of them: to choose some, we would need a rule for what
 /// matters, and a silent choice makes wrong code.

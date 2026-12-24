@@ -1,8 +1,9 @@
 //! The questions to the AI. The one about the code has a place for the names of a check, and none for the
 //! check.
 
-use super::Settings;
 use super::app::Files;
+use super::steps::Unusable;
+use super::{Role, Settings};
 use serde_json::{Map, Value, json};
 use yours_core::formats::check::Names;
 use yours_core::ids::{FamilyId, Hash};
@@ -16,11 +17,20 @@ struct Prompt {
     text: &'static str,
 }
 
+const CHECK: Prompt = Prompt {
+    name: "wish-check",
+    version: 1,
+    text: include_str!("prompts/wish-check-1.md"),
+};
+
 const CODE: Prompt = Prompt {
     name: "wish-code",
     version: 2,
     text: include_str!("prompts/wish-code-2.md"),
 };
+
+/// The names that the app keeps in every release.
+pub(super) const KNOWN_NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
 
 /// The name of a part and its text. Whatever is not ours goes into one, and never into the instructions.
 type Part = (String, String);
@@ -73,6 +83,40 @@ fn app_and_school(files: &Files, school: &str) -> Vec<Part> {
     let files = files.iter();
     let files = files.map(|(path, text)| part(&format!("THE APP: {path}"), text));
     files.chain([part("THE TEST SCHOOL", school)]).collect()
+}
+
+fn who(role: Role) -> Part {
+    let role = match role {
+        Role::Teacher => "teacher",
+        Role::Pupil => "pupil",
+        Role::Parent => "parent",
+    };
+    part("WHO ASKS", role)
+}
+
+/// All that the writer of the check learns.
+pub(super) struct AboutCheck<'a> {
+    pub files: &'a Files,
+    pub school: &'a str,
+    pub role: Role,
+    pub words: &'a WishWords,
+    pub last: Option<Unusable>,
+}
+
+impl AboutCheck<'_> {
+    pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
+        let mut parts = app_and_school(self.files, self.school);
+        parts.extend([
+            part("KNOWN NAMES", KNOWN_NAMES),
+            who(self.role),
+            part("THE WISH", self.words.as_str()),
+        ]);
+        if let Some(Unusable { answer, why }) = self.last {
+            parts.extend(answer.map(|answer| part("YOUR LAST ANSWER", answer)));
+            parts.push(part("WHY IT CANNOT BE USED", why));
+        }
+        CHECK.question(settings, &parts, try_number)
+    }
 }
 
 /// All that the writer of the code learns.
