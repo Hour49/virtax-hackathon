@@ -40,6 +40,9 @@ pub fn apply(
         if let Event::SwitchBegins(operation) = event {
             next.switch = Some(operation.clone());
         }
+        if let Event::SwitchPutOff(_) = event {
+            next.switch = None;
+        }
         if *event == Event::ClearedUp {
             next.cleared_up = true;
         }
@@ -80,6 +83,9 @@ fn next_state(
         (Event::SwitchNeverHappened(operation), Switching) => {
             same_switch(record, operation, Stopped)
         }
+        (Event::SwitchPutOff(operation), Switching) => same_switch(record, operation, Ready),
+        // The record has forgotten that switch.
+        (Event::SwitchPutOff(_), Ready) => Ok(Ready),
         // Only a switch that had begun can have ended like this.
         (Event::SwitchNeverHappened(operation), Stopped) if record.switch.is_some() => {
             same_switch(record, operation, Stopped)
@@ -97,6 +103,7 @@ fn next_state(
             | Event::SwitchBegins(_)
             | Event::Switched(_)
             | Event::SwitchNeverHappened(_)
+            | Event::SwitchPutOff(_)
             | Event::Stopped
             | Event::ClearedUp,
             _,

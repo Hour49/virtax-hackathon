@@ -1,6 +1,7 @@
 //! The steps of the switch. The ledger has their names, so a changed list can't end a switch that
 //! an older program began.
 
+use super::patience::Patience;
 use super::{Order, Parts};
 use crate::plan::{Event, Versions, apply, people};
 use serde_json::Value;
@@ -15,17 +16,15 @@ use yours_core::ports::fleet::{FleetError, Retire};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{StoreError, Switch};
 use yours_core::ports::platform::Which;
-use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState};
-
-/// One `lease` waits about 5 seconds for a machine that starts, and a start may take 30.
-const ASKS_FOR_THE_APP: u8 = 7;
 
 const TAKE_THE_POINT: &str = "take the point";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Does {
-    /// The ledger says that this switch has begun.
+    /// The ledger says that this switch has begun. On the way back it comes last and removes the point too,
+    /// so nobody waits for that.
     Begin,
     HoldPages,
     PauseSaves,
@@ -37,14 +36,13 @@ enum Does {
     Migrate,
     /// The one moment that decides.
     Switch,
-    StartTheApp,
     LetSavesIn,
     /// Lets the pages in first. That is not a step of its own, because every restart closes them
     /// again.
     ClearUp,
 }
 
-const ALL: [(Does, &str); 11] = [
+const ALL: [(Does, &str); 10] = [
     (Does::Begin, "begin"),
     (Does::HoldPages, "hold pages"),
     (Does::PauseSaves, "pause saves"),
@@ -53,7 +51,6 @@ const ALL: [(Does, &str); 11] = [
     (Does::PointIsReady, "wait for the point"),
     (Does::Migrate, "change the database"),
     (Does::Switch, "switch"),
-    (Does::StartTheApp, "start the new main app"),
     (Does::LetSavesIn, "let saves in"),
     (Does::ClearUp, "let pages in and clear up"),
 ];
@@ -65,6 +62,7 @@ struct Work {
     /// As it was when the switch or its repair began. Its releases never change.
     update: UpdateRecord,
     order: Option<Arc<Order>>,
+    patience: Arc<Patience>,
 }
 
 /// `order` is only there while the switch runs for the first time. After a crash nobody needs it: a
@@ -73,6 +71,7 @@ pub(super) fn steps(
     parts: &Parts,
     update: &UpdateRecord,
     order: Option<Order>,
+    patience: &Arc<Patience>,
 ) -> Vec<Box<dyn Step>> {
     let order = order.map(Arc::new);
     let steps = ALL.into_iter().map(|(does, name)| {
@@ -82,6 +81,7 @@ pub(super) fn steps(
             parts: parts.clone(),
             update: update.clone(),
             order: order.clone(),
+            patience: patience.clone(),
         }) as Box<dyn Step>
     });
     steps.collect()
@@ -108,31 +108,37 @@ impl Step for Work {
                 | Does::TakeThePoint
                 | Does::PointIsReady
                 | Does::Migrate => Ok(Found::Unsure),
-                Does::StartTheApp | Does::LetSavesIn | Does::ClearUp => Ok(Found::RunAgain),
+                Does::LetSavesIn | Does::ClearUp => Ok(Found::RunAgain),
             }
         })
     }
 
-    fn undo<'a>(&'a self, so_far: &'a SoFar, made: Option<&'a Made>) -> Answer<'a, (), StepError> {
+    fn undo<'a>(&'a self, so_far: &'a SoFar, _: Option<&'a Made>) -> Answer<'a, (), StepError> {
         Box::pin(async move {
             match self.does {
-                Does::Begin => self.never_happened(&so_far.tag.operation).await,
+                Does::Begin => {
+                    self.remove_points(&so_far.tag.operation).await?;
+                    self.never_happened(&so_far.tag.operation).await
+                }
+                // The old release is live as it was, and takes saves again.
+                Does::HoldPages => {
+                    self.parts.pages.open();
+                    Ok(())
+                }
                 Does::PauseSaves => {
                     let opened = self.parts.release.open_gate(&World::Live).await;
                     opened.map_err(store)
                 }
-                Does::TakeThePoint => self.remove_points(so_far, made).await,
                 Does::Migrate => {
                     let point = point(so_far)?;
                     self.parts.database.go_back(&point, &so_far.tag).await
                 }
-                // The pages are let in when all of this is over. A yes stays a yes. The others change nothing, or come
-                // only after the switch.
-                Does::HoldPages
-                | Does::WriteDownYeses
+                // A yes stays a yes, and `Begin` removes the point. The others change nothing, or come only after the
+                // switch.
+                Does::WriteDownYeses
+                | Does::TakeThePoint
                 | Does::PointIsReady
                 | Does::Switch
-                | Does::StartTheApp
                 | Does::LetSavesIn
                 | Does::ClearUp => Ok(()),
             }
@@ -161,17 +167,21 @@ impl Work {
             Does::WriteDownYeses => parts.yeses.write_down().await.map_err(failed)?,
             Does::TakeThePoint => {
                 let machine = parts.database.machine().await?;
-                let point = parts.points.capture(&machine, &so_far.tag).await?;
+                self.patience.begin().await;
+                let point = parts.points.capture(&machine, &so_far.tag);
+                let point = self.patience.within(point).await?;
                 return Ok(Value::String(point.as_str().to_owned()));
             }
-            Does::PointIsReady => parts.points.ready(&point(so_far)?).await?,
+            Does::PointIsReady => {
+                let point = point(so_far)?;
+                self.patience.within(parts.points.ready(&point)).await?;
+            }
             Does::Migrate => {
                 let migrations = &self.order()?.migrations;
                 let migrated = parts.release.migrate(&World::Live, migrations).await;
                 migrated.map_err(store)?;
             }
             Does::Switch => self.switch(operation).await?,
-            Does::StartTheApp => self.start_the_app().await?,
             Does::LetSavesIn => {
                 let opened = parts.release.open_gate(&World::Live).await;
                 opened.map_err(store)?;
@@ -211,10 +221,15 @@ impl Work {
     async fn never_happened(&self, operation: &OperationId) -> Result<(), StepError> {
         let record = self.record().await?;
         if record.state == UpdateState::Ready && record.switch.is_none() {
-            // The program ended before the update knew of it.
+            // The program ended before the update knew of it, or it knows already that this was put off.
             return Ok(());
         }
-        let event = Event::SwitchNeverHappened(operation.clone());
+        let operation = operation.clone();
+        let event = if self.patience.is_over() {
+            Event::SwitchPutOff(operation)
+        } else {
+            Event::SwitchNeverHappened(operation)
+        };
         self.tell_the_update(&event).await
     }
 
@@ -263,22 +278,6 @@ impl Work {
         })
     }
 
-    async fn start_the_app(&self) -> Result<(), StepError> {
-        let release = self.update.to.clone();
-        let app = Serves::Everyone { release };
-        let mut asked = 1;
-        loop {
-            match self.parts.fleet.lease(&World::Live, &app).await {
-                Ok(lease) => {
-                    lease.finish();
-                    return Ok(());
-                }
-                Err(FleetError::StillStarting) if asked < ASKS_FOR_THE_APP => asked += 1,
-                Err(error) => return Err(fleet(error)),
-            }
-        }
-    }
-
     /// The old main app, the machines of every version that nobody uses or tries now, and every private one
     /// from before the switch: it gave everybody a new epoch. People are back in already, so somebody may
     /// have chosen an old version again. Their new fork has their epoch of now, or a higher one.
@@ -314,13 +313,14 @@ impl Work {
         Ok(())
     }
 
-    async fn remove_points(&self, so_far: &SoFar, made: Option<&Made>) -> Result<(), StepError> {
+    /// Also one whose answer got lost. One that shows up later has the tag of an operation that was undone,
+    /// and the regular cleanup removes it.
+    async fn remove_points(&self, operation: &OperationId) -> Result<(), StepError> {
         let points = &self.parts.points;
-        if let Some(made) = made {
-            points.remove(&read_point(made)?).await?;
-        }
-        for one in points.list(&Which::MadeBy(so_far.tag.clone())).await? {
-            points.remove(&one.id).await?;
+        for one in points.list(&Which::AllOurs).await? {
+            if one.tag.is_some_and(|tag| tag.operation == *operation) {
+                points.remove(&one.id).await?;
+            }
         }
         Ok(())
     }
@@ -335,7 +335,7 @@ fn read_point(made: &Made) -> Result<PointId, StepError> {
     serde_json::from_value(made.clone()).map_err(failed)
 }
 
-fn failed(why: impl ToString) -> StepError {
+pub(super) fn failed(why: impl ToString) -> StepError {
     let why = why.to_string();
     StepError::Failed { why }
 }

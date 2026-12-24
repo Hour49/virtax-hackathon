@@ -54,6 +54,7 @@ impl Updates {
                 }
                 None => Ok(()),
             },
+            Ended::PutOff { why } => Err(not_now(why)),
             Ended::NotOver { why, .. } => Err(not_now(why)),
         }
     }

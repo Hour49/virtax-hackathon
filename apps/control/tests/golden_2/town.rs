@@ -278,6 +278,7 @@ impl Outside {
             database: self.database.clone(),
             fleet: self.fleet.clone(),
             yeses: Arc::new(FakeOpenYeses::new(self.live.clone(), self.ledger.clone())),
+            limit: Arc::new(NoLimit),
             one_pause,
         });
         let checks = CheckRunner::new(mounted.observations.clone()).unwrap();
