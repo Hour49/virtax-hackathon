@@ -324,9 +324,13 @@ impl UpdateParts {
     }
 }
 
+/// The last program may have ended while the machine stood still for the point of a switch. Then nobody else
+/// lets it go on, and it would not answer.
 async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<(), WiringError> {
     let failed = not_connected("the live database (`first-database` makes it)");
     let machine = database.machine().await.map_err(|error| failed(&error))?;
+    let goes_on = database.go_on().await;
+    goes_on.map_err(|error| failed(&error))?;
     let connected = Connections::connect(connections, &World::Live, &machine).await;
     connected.map_err(|error| failed(&error))
 }

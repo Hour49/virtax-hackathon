@@ -4,7 +4,7 @@
 //! answer. When virtax gives no clear one, ours is `Unknown`: it may have happened, so whoever asked has to look before
 //! trying again. Only what surely did nothing is called refused (`error.rs`).
 
-use crate::error::{after_a_change, platform, refused, unknown};
+use crate::error::{after_a_change, platform, unknown};
 use crate::stand::Stand;
 use crate::{Virtax, labels, or_gone, within};
 use std::time::Duration;
@@ -195,6 +195,27 @@ impl Virtax {
         self.follow(machine, goal, self.long).await
     }
 
+    /// Lets a machine that stands still go on, and starts one that is stopped. virtax refuses both while
+    /// the machine is on its way somewhere else, such as into a pause whose answer got lost.
+    async fn go_on(&self, machine: &MachineId) -> Result<(), PlatformError> {
+        let running = virtax::Phase::Running;
+        let mut stand = self.stand(machine).await?;
+        if stand.phase != stand.wanted && stand.wanted != running {
+            let rests = self.follow(machine, stand.wanted, self.long).await;
+            stand = self.stand(machine).await?;
+            if stand.phase != stand.wanted {
+                rests?;
+            }
+        }
+        let handle = self.client.machine(machine.as_str());
+        let ask = if stand.phase == virtax::Phase::Stopped {
+            handle.start()
+        } else {
+            handle.resume()
+        };
+        self.bring_to(machine, running, ask).await
+    }
+
     /// Stops the machine if it holds memory, and says whether it had to.
     async fn stop(&self, machine: &MachineId) -> Result<bool, PlatformError> {
         let mut stand = self.stand(machine).await?;
@@ -290,12 +311,13 @@ impl Machines for Virtax {
         Box::pin(self.bring_to(machine, virtax::Phase::Running, ask))
     }
 
-    fn pause<'a>(&'a self, _: &'a MachineId) -> Answer<'a, (), PlatformError> {
-        Box::pin(async { Err(refused("a pause is not built yet")) })
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        let ask = self.client.machine(machine.as_str()).pause();
+        Box::pin(self.bring_to(machine, virtax::Phase::Paused, ask))
     }
 
-    fn resume<'a>(&'a self, _: &'a MachineId) -> Answer<'a, (), PlatformError> {
-        Box::pin(async { Err(refused("a pause is not built yet")) })
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(self.go_on(machine))
     }
 
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
