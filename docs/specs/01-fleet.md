@@ -102,11 +102,11 @@ Limits come before the rule (see "Room"). The fork without a lease that was idle
 
 ### What the numbers give
 
-All from a nested VM with a stand-in for the app or a tiny program, **not for publishing**:
+All from virtax 0.1.19 in a nested VM on a desktop, with a stand-in for the app or a tiny program. **The times are not for publishing.** The memory is, with these words and the run count ([the rule](../../spikes/live/README.md)):
 
 | Number | Now | From | Still to be measured |
 |---|---|---|---|
-| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
+| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 in three runs, after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
 | Size of a sleeping fork | 256 MiB | **Never measured.** It is the declared size, so the most that it can be | **No tool of ours measures it yet.** The crate has two numbers for the whole server that should show it, before and after ten forks fall asleep: `used` of the pool (`Client::pool`), and `memory_put_away` of the worker. Not tried |
 | Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one |
 | New fork | 294 ms | 244 / 294 / 599 in 40 runs, from copying the disk to the first answer: `spikes/live/results/again/first-out-200ms-run1.json` | E2: first page of a new fork, less that of a running one |
@@ -141,7 +141,7 @@ So forks that share memory use less, but each one still counts in full for the s
 | Database machine | 512 MiB | Worked with a small Postgres 17 in the first live test. A large database was not tried |
 | Overcommit ratio | 1.0 | Hostile code can fill all the memory it was given. A run with 2.0 is a separate, booked experiment |
 
-**First live test** (virtax 0.1.19 in a nested VM with 8 GiB, ratio 1.0, not for publishing): 30 forks of 256 MiB or 15 of 512 MiB ran at once. The declared size was the limit: the 30 forks really used about 770 MiB together. The database and the test worlds also need their share of this room. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
+**First live test** (virtax 0.1.19 in a nested VM with 8 GiB on a desktop, stand-in app, ratio 1.0, one run for each size): 30 forks of 256 MiB or 15 of 512 MiB ran at once. The declared size was the limit: the 30 forks really used about 770 MiB together. The database and the test worlds also need their share of this room. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
 
 The fleet keeps its own count and reserves room **before** it starts or wakes a machine, so many requests at once cannot go over the limit.
 

@@ -56,9 +56,9 @@ State them plainly. The README and the video script are written from this file.
   which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
   about as much as a whole machine, because its point has to be in memory. What a fork gives for that is its own
   kernel and its own network. We never claim that forks save memory against containers.
-- A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
-  earlier can hang, because the fork still has the address of the machine it was copied from. We ask again instead
-  of waiting.
+- A new fork answers about 150 ms after virtax calls it running (middle of 40, seen in a nested VM, no measure of
+  virtax's speed). A call that starts earlier can hang, because the fork still has the address of the
+  machine it was copied from. We ask again instead of waiting.
 - virtax's worker mostly says within a millisecond which machine is calling. While it makes and removes forks, a single
   answer took up to 0.58 s (nested VM, three runs, `apps/doorman/results/`). The doorman waits 1.5 s for its two
   questions together and then says 504. So on a very busy server an honest page can fail. Nothing is saved then, but a
