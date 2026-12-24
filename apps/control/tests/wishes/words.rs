@@ -747,28 +747,15 @@ fn state(name: &str) -> Option<Now> {
     })
 }
 
-/// The questions, and what a form that did not work gets.
+fn later() -> Problem {
+    Problem::Later {
+        why: "secret: the wish of ana".to_owned(),
+    }
+}
+
+/// What a form that did not work gets, and the question before a wish ends.
 fn answer(name: &str) -> ManagePage<'static> {
     let (words, typed, id) = (&steps(), "And a clock.", &version("steps"));
-    let (trying, unsure, parts) = (&trying(7), &Unsure::default(), &some_parts());
-    let later = Problem::Later {
-        why: "secret: the wish of ana".to_owned(),
-    };
-    let yes = |unsure, problem| {
-        made(&Shows::Yes {
-            words,
-            trying,
-            unsure,
-            problem,
-        })
-    };
-    let no = |problem| {
-        made(&Shows::No {
-            wish: id,
-            words,
-            problem,
-        })
-    };
     let not_sent = |typed, why| made(&Shows::NotSent { typed, why });
     let ends = |to| {
         made(&Shows::EndsTheWish {
@@ -790,16 +777,8 @@ fn answer(name: &str) -> ManagePage<'static> {
         })
     };
     match name {
-        "yes?" => yes(parts, None),
-        "yes, all noticed?" => yes(unsure, None),
-        "yes, but too many records" => yes(unsure, Some(&Problem::TooManyRecords)),
-        "yes, but an update" => yes(unsure, Some(&Problem::Updating)),
-        "yes, but trouble" => yes(unsure, Some(&later)),
-        "no?" => no(None),
-        "no, but an update" => no(Some(&Problem::Updating)),
-        "no, but trouble" => no(Some(&later)),
         "another app, but an update" => not_there(&Problem::Updating),
-        "another app, but trouble" => not_there(&later),
+        "another app, but trouble" => not_there(&later()),
         "one at a time" => made(&Shows::OneAtATime { typed }),
         "nothing typed" => not_sent("", NotSent::Empty),
         "too long" => not_sent(typed, NotSent::TooLong),
@@ -811,6 +790,38 @@ fn answer(name: &str) -> ManagePage<'static> {
         "another app ends the wish" => ends(&AppVersion::Main),
         "another app of theirs ends the wish" => ends(&wish("colours")),
         "no answer from the stores" => made(&Shows::CantShow),
+        name => question(name),
+    }
+}
+
+/// "Keep this version?" and "Remove this version?"
+fn question(name: &str) -> ManagePage<'static> {
+    let (words, wish, trying) = (&steps(), &version("steps"), &trying(7));
+    let (unsure, parts) = (&Unsure::default(), &some_parts());
+    let yes = |unsure, problem| {
+        made(&Shows::Yes {
+            words,
+            trying,
+            unsure,
+            problem,
+        })
+    };
+    let no = |problem| {
+        made(&Shows::No {
+            wish,
+            words,
+            problem,
+        })
+    };
+    match name {
+        "yes?" => yes(parts, None),
+        "yes, all noticed?" => yes(unsure, None),
+        "yes, but too many records" => yes(unsure, Some(&Problem::TooManyRecords)),
+        "yes, but an update" => yes(unsure, Some(&Problem::Updating)),
+        "yes, but trouble" => yes(unsure, Some(&later())),
+        "no?" => no(None),
+        "no, but an update" => no(Some(&Problem::Updating)),
+        "no, but trouble" => no(Some(&later())),
         _ => panic!("no page has the name {name:?}"),
     }
 }

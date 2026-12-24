@@ -86,7 +86,11 @@ fn inline(of: ElementRef<'_>) -> String {
                     let child = ElementRef::wrap(child).unwrap();
                     (child.value().name() != "input").then(|| inline(child))
                 }
-                _ => None,
+                Node::Document
+                | Node::Fragment
+                | Node::Doctype(_)
+                | Node::Comment(_)
+                | Node::ProcessingInstruction(_) => None,
             });
             let between = if name == "li" { " | " } else { " " };
             parts.collect::<Vec<_>>().join(between)
