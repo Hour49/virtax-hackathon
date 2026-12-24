@@ -88,6 +88,7 @@ pub const HIDES: &str = "hides what other checks look for";
 /// The same, the other way round: after an owner's check, the ones of the wishes fail.
 pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
+pub const TOO_LARGE: &str = "shows a page that our tests can't read";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 /// Another build: the same page twice would be the same build.
@@ -464,6 +465,9 @@ impl Eyes {
                     failure.observed.status = None;
                 }
                 return Ok(run);
+            }
+            TOO_LARGE if is_own || own == "main" => {
+                return Ok(check_run(check, &[(1, 1, FailureReason::PageTooLarge)]).unwrap());
             }
             BROKEN => is_own,
             BREAKS_PARENT => wish.is_some() && !is_own,
