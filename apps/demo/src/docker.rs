@@ -14,6 +14,9 @@ pub enum DockerError {
     /// It answers, but from Docker Desktop: its networks are not on this computer.
     #[error("Docker Desktop")]
     Desktop,
+    /// It gives this computer an address in a network that has to be isolated, so a version could reach us.
+    #[error("no isolated networks")]
+    NoWall,
     #[error("{why}")]
     Failed { why: String },
 }
@@ -36,17 +39,17 @@ pub struct Thing {
     pub run: Run,
 }
 
-/// One set of files in a container of its own.
+/// One set of files in a container of its own, shut in with a relay of ours.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewContainer {
     pub run: Run,
     pub name: String,
-    /// The name of its only network.
+    /// The name of the line. Only the relay is in it. `start` makes the network of the app itself.
     pub network: String,
     pub image: Image,
     /// They replace those of the image.
     pub files: Vec<SourceFile>,
-    /// Where its app asks for data.
+    /// Where the relay takes the questions of the app.
     pub data: SocketAddr,
 }
 
@@ -58,10 +61,11 @@ pub trait Docker: Send + Sync {
     /// Builds the image of the app in this folder. The caller may break it off.
     fn build<'a>(&'a self, folder: &'a Path) -> Answer<'a, Image, DockerError>;
 
-    /// A network without a way out. The answer is its address on this computer.
+    /// The line: a network without a way out. The answer is its address on this computer.
     fn add_network<'a>(&'a self, run: &'a Run, name: &'a str) -> Answer<'a, IpAddr, DockerError>;
 
-    /// The answer is where its pages are. The app may still be starting.
+    /// The answer is where its pages are: at its relay, whose address is also the sender of its questions.
+    /// The app may still be starting.
     fn start<'a>(&'a self, new: &'a NewContainer) -> Answer<'a, SocketAddr, DockerError>;
 
     /// All containers and networks with our label, of every run. What has the label with a value that

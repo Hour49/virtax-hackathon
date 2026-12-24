@@ -72,6 +72,8 @@ pub struct StandIn {
     pub trick: Option<Trick>,
     /// `Some`: this is what `version` answers.
     pub no_version: Option<DockerError>,
+    /// This computer has an address in its isolated networks.
+    pub no_wall: bool,
     /// `remove` says yes and removes nothing.
     pub keeps_everything: bool,
 }
@@ -95,6 +97,7 @@ impl StandIn {
             at: None,
             trick: None,
             no_version: None,
+            no_wall: false,
             keeps_everything: false,
         }
     }
@@ -255,7 +258,13 @@ impl Docker for StandIn {
 
     fn start<'a>(&'a self, new: &'a NewContainer) -> Answer<'a, SocketAddr, DockerError> {
         let (shared, new, trick) = (self.shared.clone(), new.clone(), self.trick);
-        Box::pin(self.does(async move { shared.container(&new, trick).await }))
+        let no_wall = self.no_wall;
+        Box::pin(self.does(async move {
+            if no_wall {
+                return Err(DockerError::NoWall);
+            }
+            shared.container(&new, trick).await
+        }))
     }
 
     fn labelled(&self) -> Answer<'_, Vec<Thing>, DockerError> {

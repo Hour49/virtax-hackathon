@@ -11,11 +11,13 @@
 mod browser;
 
 use browser::{Browser, between};
-use demo::cast::{ANA, DORIAN, MIRA, TOMA};
+use demo::cast::{ANA, DORIAN, IONA, MIRA, TOMA};
+use demo::recorded::recorded;
 use demo::start::READY;
 use std::io::{BufRead, BufReader, Read};
-use std::net::SocketAddr;
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::process::{Child, ChildStdout, Command, Stdio};
+use yours_core::access::Role;
 
 const LABEL: &str = "yours-demo";
 /// The image that every start leaves here.
@@ -42,7 +44,7 @@ fn labelled(label: &str) -> Vec<String> {
 
 /// A port that was free a moment ago.
 fn free_port() -> u16 {
-    let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
     door.local_addr().unwrap().port()
 }
 
@@ -143,10 +145,23 @@ async fn three_people_use_the_real_app() {
     assert_eq!(labelled(LABEL), Vec::<String>::new());
 }
 
-/// What Docker says about the four containers and their networks.
+/// The names of the networks that this container is in.
+fn networks(container: &str) -> Vec<String> {
+    let names = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
+    let names = docker(&["inspect", "-f", names, container]);
+    names.split_whitespace().map(str::to_owned).collect()
+}
+
+/// Its addresses in them.
+fn addresses(container: &str) -> Vec<String> {
+    let all = "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}";
+    let all = docker(&["inspect", "-f", all, container]);
+    all.split_whitespace().map(str::to_owned).collect()
+}
+
+/// What Docker says about the containers of a run, versions and relays.
 fn is_closed_from_outside(ids: &[&str]) {
     let look = |id: &str, what: &str| docker(&["inspect", "-f", what, id]);
-    let mut networks: Vec<_> = Vec::new();
     for id in ids {
         assert_eq!(look(id, "{{json .HostConfig.PortBindings}}"), "{}");
         assert_eq!(look(id, "{{json .Mounts}}"), "[]");
@@ -157,22 +172,49 @@ fn is_closed_from_outside(ids: &[&str]) {
             let limit = look(id, &format!("{{{{.HostConfig.{limit}}}}}"));
             assert!(limit.parse::<u64>().unwrap() > 0);
         }
-        let names = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
-        networks.push(look(id, names));
-    }
-    networks.sort();
-    networks.dedup();
-    assert_eq!(networks.len(), 4, "{networks:?}");
-    for network in &networks {
-        let network = network.trim();
-        assert_eq!(
-            docker(&["network", "inspect", "-f", "{{.Internal}}", network]),
-            "true"
-        );
+        for network in networks(id) {
+            let is_internal = docker(&["network", "inspect", "-f", "{{.Internal}}", &network]);
+            assert_eq!(is_internal, "true", "{network}");
+        }
     }
 }
 
-/// Rules 2 and 3 of the spec, looked at from outside and from inside.
+/// Every address at which a container could look for this computer.
+fn addresses_of_this_computer(ids: &[&str]) -> Vec<String> {
+    let own = Command::new("hostname").arg("-I").output().unwrap();
+    let own = String::from_utf8(own.stdout).unwrap();
+    let mut all: Vec<_> = own.split_whitespace().map(str::to_owned).collect();
+    // A container without IPv6 has no way to one.
+    all.retain(|address| address.contains('.'));
+    for id in ids {
+        for address in addresses(id) {
+            // Docker gives this one to the computer, if to anybody.
+            let (network, _) = address.rsplit_once('.').unwrap();
+            all.push(format!("{network}.1"));
+        }
+    }
+    all.sort();
+    all.dedup();
+    all.push("host.docker.internal".to_owned());
+    all
+}
+
+/// A service that listens on every address, as SSH does on many computers. A relay reaches it.
+fn reaches_no_service_of_this_computer(version: &str, relay: &str, here: &[String]) {
+    let service = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+    let port = service.local_addr().unwrap().port().to_string();
+    let from_a_relay = here.iter().any(|address| reaches(relay, address, &port));
+    assert!(
+        from_a_relay,
+        "nobody reaches the service, so this proves nothing"
+    );
+    for address in here {
+        let reached = reaches(version, address, &port);
+        assert!(!reached, "it reaches this computer at {address}");
+    }
+}
+
+/// Rules 2 and 3 of the spec and the wall, looked at from outside and from inside.
 #[tokio::test]
 #[ignore = "needs Docker: demo/test"]
 async fn a_version_is_shut_in() {
@@ -180,49 +222,108 @@ async fn a_version_is_shut_in() {
     let filter = format!("label={}", program.label());
     let ids = docker(&["ps", "-q", "--filter", &filter]);
     let ids: Vec<_> = ids.lines().collect();
-    assert_eq!(
-        ids.len(),
-        4,
-        "the normal app, Ana's, Mira's and the hostile one"
-    );
     is_closed_from_outside(&ids);
+    let (versions, relays): (Vec<&str>, Vec<&str>) =
+        ids.iter().partition(|id| networks(id).len() == 1);
+    let normal_app_ana_mira_and_hostile = 4;
+    assert_eq!(versions.len(), normal_app_ana_mira_and_hostile);
+    assert_eq!(relays.len(), 4, "one for each");
+    let mut inner: Vec<_> = versions.iter().flat_map(|id| networks(id)).collect();
+    inner.sort();
+    inner.dedup();
+    assert_eq!(inner.len(), 4, "{inner:?}");
 
     // The way in is there, so "no" below is a wall and not a broken test.
-    let hostile = ids.iter().find(|id| {
+    let hostile = versions.iter().find(|id| {
         let there = "echo file_exists('/var/www/html/pages/hostile.php') ? 'yes' : 'no';";
         php(id, there) == "yes"
     });
     let hostile = hostile.expect("the hostile version has a container");
     assert!(reaches(hostile, "127.0.0.1", "80"));
-    assert!(
-        !reaches(hostile, "1.1.1.1", "80"),
-        "it reaches the internet"
-    );
-    for other in ids.iter().filter(|id| *id != hostile) {
-        let address = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}";
-        let other = docker(&["inspect", "-f", address, other]);
-        assert!(
-            !reaches(hostile, &other, "80"),
-            "it reaches another version"
-        );
+    let internet = reaches(hostile, "1.1.1.1", "80");
+    assert!(!internet, "it reaches the internet");
+
+    let here = addresses_of_this_computer(&ids);
+    reaches_no_service_of_this_computer(hostile, relays[0], &here);
+
+    let own = networks(hostile);
+    for other in ids.iter().filter(|id| **id != *hostile) {
+        if networks(other).contains(&own[0]) {
+            continue;
+        }
+        for address in addresses(other) {
+            for port in ["80", "8080", "9000"] {
+                let reached = reaches(hostile, &address, port);
+                assert!(!reached, "it reaches another version at {address}:{port}");
+            }
+        }
     }
     let data = php(hostile, "echo getenv('APP_DATA_URL');");
-    let (host, port) = data
-        .strip_prefix("http://")
-        .unwrap()
-        .split_once(':')
-        .unwrap();
+    let data = data.strip_prefix("http://").unwrap();
+    let (host, port) = data.split_once(':').unwrap();
     assert!(reaches(hostile, host, port), "it can't ask for data");
     let public = program.public.port().to_string();
-    assert!(
-        !reaches(hostile, host, &public),
-        "it reaches the visitors' address"
-    );
+    for address in here.iter().map(String::as_str).chain([host]) {
+        let reached = reaches(hostile, address, &public);
+        assert!(!reached, "it reaches the visitors' port at {address}");
+    }
 
     let page = Browser::sign_in(program.public, DORIAN).await;
     let page = page.app_page("/hostile?do=ask&path=/v1/me").await;
     assert!(page.contains("<pre id=\"got\">200 "), "{page}");
     assert_eq!(program.ends_with("-TERM"), Some(0));
+    assert_eq!(labelled(LABEL), Vec::<String>::new());
+}
+
+/// Sends the recorded wish of this role, waits until it can be tried, and keeps it.
+async fn makes_and_keeps(browser: &Browser, role: Role, path: &str, sees: &str) {
+    let wishes = recorded();
+    let wish = wishes.iter().find(|wish| wish.role == role).unwrap();
+    let answer = browser.wishes(&wish.words).await;
+    assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
+    browser.waits_for("/trial/yes").await;
+    let (now, tried) = (browser.app_page(path).await, browser.tried_page(path).await);
+    assert!(!now.contains(sees), "before the yes: {now}");
+    assert!(tried.contains(sees), "{tried}");
+    let answer = browser.decides("/trial/yes").await;
+    assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
+}
+
+/// The recorded answers in the real app: tested, tried and kept.
+#[tokio::test]
+#[ignore = "needs Docker: demo/test"]
+async fn two_wishes_are_made_in_the_real_app() {
+    let program = Program::start();
+    let public = program.public;
+    let iona = Browser::sign_in(public, IONA).await;
+    let page = iona.app_page("/this-week").await;
+    assert!(page.starts_with("HTTP/1.1 404"), "{page}");
+    makes_and_keeps(&iona, Role::Parent, "/this-week", "Due this week").await;
+    let page = iona.app_page("/this-week").await;
+    let due = between(&page, "Due this week", "</section>");
+    assert!(due.contains("Keep a field notebook"), "{due}");
+    assert!(page.contains("Messages this week"), "{page}");
+    let toma = Browser::sign_in(public, TOMA).await;
+    let page = toma.app_page("/this-week").await;
+    assert!(page.starts_with("HTTP/1.1 404"), "{page}");
+
+    // This one saves something, so it needs its own family.
+    let (elia, long) = ("pupil-3", "/assignment?id=5");
+    let browser = Browser::sign_in(public, elia).await;
+    makes_and_keeps(&browser, Role::Pupil, long, "Save ticks").await;
+    let page = browser.app_page(long).await;
+    assert_eq!(page.matches("name=\"step-").count(), 6, "{page}");
+    assert!(!page.contains(" checked"), "{page}");
+    browser
+        .saves(long, "Save ticks", "save=ticks&step-2=1")
+        .await;
+    browser.signs_out().await;
+    let page = Browser::sign_in(public, elia).await.app_page(long).await;
+    assert_eq!(page.matches(" checked").count(), 1, "{page}");
+    let second = between(&page, "name=\"step-2\"", ">");
+    assert!(second.contains(" checked"), "{page}");
+
+    assert_eq!(program.ends_with("-INT"), Some(0));
     assert_eq!(labelled(LABEL), Vec::<String>::new());
 }
 
@@ -234,8 +335,8 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
     assert_eq!(killed.ends_with("-KILL"), None);
     assert_eq!(
         labelled(&label).len(),
-        8,
-        "four containers and four networks"
+        16,
+        "four versions, each with a relay and two networks"
     );
 
     // Beside it: one without our label, and one of a demo that still runs. PID 1 always does.

@@ -175,7 +175,22 @@ impl App {
         {
             page += "<h2>Steps</h2><button>Save steps</button>";
         }
-        (200, page)
+        if path == "/" {
+            page += &self.of_wishes();
+        }
+        (
+            200,
+            format!("<!doctype html><title>App</title><main>{page}</main>"),
+        )
+    }
+
+    /// What the recorded wishes of the tests add to the first page: a new file each.
+    fn of_wishes(&self) -> String {
+        let files = self.new.files.iter();
+        let files = files.filter(|file| file.path.as_str().starts_with("pages/wish"));
+        files
+            .map(|file| String::from_utf8_lossy(&file.content))
+            .collect()
     }
 
     async fn hostile(&self, path: &str, pass: &str) -> (u16, String) {

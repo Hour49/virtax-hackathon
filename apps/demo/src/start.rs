@@ -1,6 +1,7 @@
 //! From nothing to three open windows, and back to nothing.
 
 use crate::docker::{Docker, DockerError, Thing};
+use crate::recorded::Recorded;
 use crate::run::Run;
 use crate::versions::VersionsError;
 use std::io::Write;
@@ -22,6 +23,8 @@ pub struct Settings {
     pub system: &'static str,
     /// In bytes. `None`: the computer doesn't say.
     pub free_memory: Option<u64>,
+    /// The wishes that can be made, in the order in which the form names them.
+    pub recorded: Vec<Recorded>,
 }
 
 /// The lines of the start, in order. Each is printed after its check has passed.
@@ -52,6 +55,10 @@ pub enum Failed {
         "Docker's networks are not on this computer, so the demo can't see who asks for data.\nUse Docker Engine on this computer, not Docker Desktop and not a remote one."
     )]
     DockerElsewhere,
+    #[error(
+        "This Docker can't shut a version in: this computer has an address in its isolated networks.\nInstall a newer Docker Engine. The demo was tried with 29.10.2."
+    )]
+    NoWall,
     #[error(
         "Port {0} of 127.0.0.1 is taken.\nEnd the program that uses it, or choose another port: demo/start --port 8090"
     )]

@@ -141,7 +141,7 @@ profiles: the demo without virtax is a program of its own (`apps/demo`) that use
 | Database | In memory, gone at the end | Postgres in a machine |
 | The AI | Three recorded answers of 24 December, played word for word and marked "recorded". Any other wish is given back | The same. `--ai` asks `claude -p`, and says before what it can cost |
 
-On every page of the demo without virtax, stands **"Demo without virtax: containers stand in for its machines, and recorded answers for the AI"**.
+Every page of ours in the demo without virtax says **"Demo without virtax: containers stand in for its machines, and recorded answers for the AI"**.
 
 ### What it prints
 
