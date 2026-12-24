@@ -127,8 +127,9 @@ State them plainly. The README and the video script are written from this file.
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
 - **A rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place,** and that can be wrong:
   if the old version wrote the same name in another way (only the first name, or a tag or `&nbsp;` in the middle), a right version is stopped, too.
-- **That rule knows only the ten people of our own test school,** who are also those of the demo. The tests of an update run in a copy of the live
-  data, so in any other school it finds nobody and doesn't say so. It looks for mistakes: whoever wants to hide a name can.
+- **That rule takes the names from the copy of the live data that the test runs in,** so it knows whoever is in the school. If somebody
+  there has an ordinary word as a name, a version that writes this word is stopped although it is right. If the names can't be read, the
+  update says "not now". Nobody notices if a page names somebody whose name is a part of the reader's own (Maria Pop, if Ana Maria Pop reads). It looks for mistakes: whoever wants to hide a name can. This ran on fakes only: our own test school and the one of the demo have the same ten people.
 - **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
