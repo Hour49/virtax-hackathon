@@ -162,7 +162,7 @@ evidence/check-readme [--root DIR]      # DIR/README.md against the files below 
 |---|---|---|
 | An update | The file that the row links to, and its `-pages.txt` and `-saves.txt` | Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose rebuilt version runs at the end. Saves that were `saved`. Pages, and the `broken` ones with their status |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
-| 28 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
 | The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
 | Faults that we planted | The one file in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | Faults, those that some test notices, harmless changes, those that the comparison stops. Planned lines |
