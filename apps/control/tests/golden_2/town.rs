@@ -385,7 +385,7 @@ impl Outside {
             fleet: self.fleet.clone(),
             connections: Arc::new(self.connections()),
             schools: Arc::new(Seam {
-                inner: Arc::new(FakeSchools(self.platform.clone())),
+                inner: Arc::new(FakeSchools(self.platform.clone(), self.database.clone())),
                 places: Arc::new(Places::default()),
             }),
             limit: Arc::new(NoLimit),

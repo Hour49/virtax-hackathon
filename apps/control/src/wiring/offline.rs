@@ -26,7 +26,7 @@ use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
-use yours_testkit::live::FakeLive;
+use yours_testkit::live::{DatabasePoint, FakeLive};
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
@@ -246,19 +246,30 @@ impl Fakes {
             machines: self.platform.clone(),
             networks: self.platform.clone(),
             disks: self.platform.clone(),
-            filler: Arc::new(Filled),
+            filler: Arc::new(Filled(self.database.clone())),
             image,
             size: SIZE,
         }))
     }
 }
 
-/// `FakeLive` brings the invented school with it.
-struct Filled;
+/// Tells the fake database what is in the machine.
+struct Filled(Arc<FakeDatabase>);
 
 impl SchoolFiller for Filled {
-    fn fill<'a>(&'a self, _: &'a MachineId, _: &'a ReleaseId) -> Answer<'a, (), StepError> {
-        Box::pin(async { Ok(()) })
+    fn fill<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        release: &'a ReleaseId,
+    ) -> Answer<'a, (), StepError> {
+        Box::pin(async move {
+            let rows = DatabasePoint::of_the_school(release);
+            let rows = rows.map_err(|error| StepError::Failed {
+                why: error.to_string(),
+            })?;
+            self.0.add_school(machine.clone(), rows);
+            Ok(())
+        })
     }
 }
 

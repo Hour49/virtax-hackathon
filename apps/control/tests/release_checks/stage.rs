@@ -300,7 +300,7 @@ async fn copier(
         database: database.clone(),
         fleet: fleet.clone(),
         connections: Arc::new(connections),
-        schools: seam(Arc::new(FakeSchools(platform.clone()))),
+        schools: seam(Arc::new(FakeSchools(platform.clone(), database.clone()))),
         limit: Arc::new(NoLimit),
         one_pause: OnePause::default(),
     })

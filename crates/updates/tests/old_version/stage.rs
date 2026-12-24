@@ -618,6 +618,7 @@ impl Stage {
         let ledger = seam(places, self.ledger.clone());
         let log: Arc<dyn OperationLog> = ledger.clone();
         let database = seam(places, self.database.clone());
+        let schools = FakeSchools(self.platform.clone(), self.database.clone());
         Copier::new(copy::Parts {
             runner: Arc::new(Runner::new(log, places.clone())),
             ledger,
@@ -627,7 +628,7 @@ impl Stage {
             database,
             fleet: self.fleet_of_worlds(places),
             connections: seam(places, Arc::new(connections)),
-            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            schools: seam(places, Arc::new(schools)),
             limit: Arc::new(NoLimit),
             one_pause: OnePause::default(),
         })

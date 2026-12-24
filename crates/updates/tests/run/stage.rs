@@ -43,7 +43,8 @@ use yours_core::version::{
 };
 use yours_testkit::answers::{Asked as Asking, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    Visitor, built, extra, file, main_app, person, put, release, school_time, step, version, wish,
+    Visitor, built, contract_2, extra, file, main_app, person, put, release, school_time, step,
+    version, wish,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
@@ -133,6 +134,14 @@ pub const fn a_wish(
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
 
+/// Whose data a test world has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Data {
+    LiveCopy,
+    /// The invented school of the release that runs there.
+    School,
+}
+
 /// How the check of a wish ends in the new app that the wish is not in.
 pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
 
@@ -180,6 +189,10 @@ pub struct Stage {
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
     pub asked: Asked,
+    /// The same, with the data that was there.
+    pub asked_on: Arc<Mutex<Vec<(String, Data)>>>,
+    /// The checks of these wishes count the tasks of the school, and were frozen on the invented one.
+    pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
     /// Who began to use a version after the copy was taken, so their records are not in it.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
@@ -306,6 +319,8 @@ struct Eyes {
     live: Arc<FakeLive>,
     new_app: Arc<Mutex<&'static str>>,
     asked: Asked,
+    asked_on: Arc<Mutex<Vec<(String, Data)>>>,
+    counts: Arc<Mutex<BTreeSet<FamilyId>>>,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
@@ -320,6 +335,7 @@ struct Runs {
     version: Option<VersionRecord>,
     text: String,
     is_new: bool,
+    data: Data,
 }
 
 impl Runs {
@@ -344,6 +360,8 @@ impl Eyes {
             live: live.clone(),
             new_app: Arc::new(Mutex::new(GOOD)),
             asked: Asked::default(),
+            asked_on: Arc::default(),
+            counts: Arc::default(),
             joined_later: Arc::default(),
             trouble: Arc::default(),
             ran: Arc::default(),
@@ -358,11 +376,19 @@ impl Eyes {
         let Purpose::App(serves) = row.purpose else {
             panic!("it runs no app");
         };
+        let id = World::Test(world.id.clone());
+        let rows = self.live.point(&id).unwrap();
+        let data = if rows.school().assignments == School::invented().assignments {
+            Data::School
+        } else {
+            Data::LiveCopy
+        };
         let runs = match &serves {
             Serves::Everyone { release: of } => Runs {
                 version: None,
                 text: (*self.new_app.lock().unwrap()).to_owned(),
                 is_new: *of == release(NEW),
+                data,
             },
             Serves::Shared { version } => {
                 let record = run(self.ledger.version(version)).unwrap().unwrap();
@@ -370,18 +396,26 @@ impl Eyes {
                     text: text_of(&record),
                     is_new: record.build.as_ref().unwrap().release == release(NEW),
                     version: Some(record),
+                    data,
                 }
             }
             Serves::Private { .. } => panic!("all test people use the same machine"),
         };
-        let id = World::Test(world.id.clone());
-        let rows = self.live.point(&id).unwrap();
         let expected = release(if runs.is_new { NEW } else { OLD });
         assert_eq!(*rows.release(), expected, "another release is live in it");
         assert_eq!(rows.gate(), Gate::Open);
-        let all: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
         let changes = self.live.migrations(&id).unwrap();
-        assert_eq!(changes, if runs.is_new { all } else { vec![] });
+        match data {
+            Data::LiveCopy => {
+                let all: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
+                assert_eq!(changes, if runs.is_new { all } else { vec![] });
+            }
+            // It was made for its release. Nobody changes it a second time.
+            Data::School => {
+                assert_eq!(changes, [contract_2().id]);
+                assert_eq!(rows.last_switch(), None);
+            }
+        }
         let access = run(self.live.access(&id, who)).unwrap().unwrap();
         assert_eq!(*access.version(), serves.app_version(), "{who} uses it");
         runs
@@ -402,7 +436,8 @@ impl Eyes {
         false
     }
 
-    fn note(&self, what: String) {
+    fn note(&self, what: String, data: Data) {
+        self.asked_on.lock().unwrap().push((what.clone(), data));
         self.asked.lock().unwrap().push(what);
     }
 
@@ -427,7 +462,8 @@ impl Eyes {
         assert!(!is_compared, "the comparison has left something there");
         if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
             assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
-            self.note(format!("check of {wish} without it, in {own}"));
+            let what = format!("check of {wish} without it, in {own}");
+            self.note(what, runs.data);
             self.ran
                 .lock()
                 .unwrap()
@@ -445,7 +481,7 @@ impl Eyes {
             None => ("the owner's check".to_owned(), false),
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
         };
-        self.note(format!("{what} on {own}"));
+        self.note(format!("{what} on {own}"), runs.data);
         let mut ran = self.ran.lock().unwrap();
         let before = ran.iter().filter(|(id, _)| *id == world.id);
         let mut others = before.map(|(_, of)| of.as_ref()).filter(|of| *of != wish);
@@ -453,6 +489,8 @@ impl Eyes {
         let after_the_owner = others.any(|of| of.is_none());
         ran.push((world.id.clone(), wish.cloned()));
         drop(ran);
+        let counts = wish.is_some_and(|wish| self.counts.lock().unwrap().contains(wish));
+        let is_miscounted = counts && runs.data == Data::LiveCopy;
         let fails = match runs.text.as_str() {
             // As the check runner says it.
             HANGS_UP if is_own || own == "main" => {
@@ -470,7 +508,7 @@ impl Eyes {
             _ => false,
         };
         let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
-        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+        Ok(check_run(check, if fails || is_miscounted { planned } else { &[] }).unwrap())
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
@@ -502,11 +540,10 @@ impl Eyes {
         assert_eq!(old_wish.name(), new_wish.name());
         assert_eq!([old.name(), again.name()], [new.name(); 2]);
         assert_ne!(new.name(), new_wish.name());
-        self.note(format!(
-            "comparison of {} with {}",
-            new_wish.name(),
-            new.name()
-        ));
+        let what = format!("comparison of {} with {}", new_wish.name(), new.name());
+        let all_data = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.data);
+        assert_eq!(all_data, [new_wish.data; 5]);
+        self.note(what, new_wish.data);
         let verdict = match new_wish.text.as_str() {
             DIFFERS => Verdict::Failed,
             LOOKS_NEW | LOOKS_NEW_TOO => Verdict::LooksDifferent,
@@ -540,9 +577,10 @@ impl Eyes {
             for who in [TEACHER, PLAYER] {
                 let runs = self.look(world, &person(who));
                 assert_eq!((runs.name(), runs.is_new), ("main", true));
+                assert_eq!(runs.data, Data::LiveCopy);
             }
         }
-        self.note("the new app with itself".to_owned());
+        self.note("the new app with itself".to_owned(), Data::LiveCopy);
         Itself::Same
     }
 
@@ -597,7 +635,8 @@ impl Eyes {
         if takes_one(&self.trouble.records_unsure) {
             return Ok(Verdict::Unsure);
         }
-        self.note(format!("records of {} in {}", one.person, new.name()));
+        let what = format!("records of {} in {}", one.person, new.name());
+        self.note(what, new.data);
         let loses = match new.text.as_str() {
             LOSES => true,
             LOSES_ONE => *one.person == person("pupil-1"),
@@ -667,17 +706,25 @@ fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
 
 impl Stage {
     pub fn new(wishes: &[Wish]) -> Self {
-        let stage = run(Self::build());
+        Self::in_school(School::invented(), wishes)
+    }
+
+    /// The live school is this one, with a task that somebody has set since. No invented school has that.
+    pub fn in_school(mut school: School, wishes: &[Wish]) -> Self {
+        let mut task = school.assignments[0].clone();
+        task.id = 99.try_into().unwrap();
+        school.assignments.push(task);
+        let stage = run(Self::build(school));
         for wish in wishes {
             stage.add(wish);
         }
         stage
     }
 
-    async fn build() -> Self {
+    async fn build(school: School) -> Self {
         let platform = Arc::new(FakePlatform::default());
         let ledger = Arc::new(FakeLedger::default());
-        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let live = Arc::new(FakeLive::new(school, release(OLD)));
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.unwrap());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -708,6 +755,8 @@ impl Stage {
             kept: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
+            asked_on: eyes.asked_on,
+            counts: eyes.counts,
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
             without: eyes.without,
@@ -994,7 +1043,7 @@ impl Stage {
             database: database.clone(),
             fleet: fleet.clone(),
             connections: seam(places, Arc::new(connections)),
-            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            schools: seam(places, Arc::new(self.schools())),
             limit: Arc::new(NoLimit),
             one_pause: one_pause.clone(),
         });
@@ -1012,6 +1061,10 @@ impl Stage {
             one_pause,
         });
         (copier, switcher)
+    }
+
+    fn schools(&self) -> FakeSchools {
+        FakeSchools(self.platform.clone(), self.database.clone())
     }
 
     fn written_first(&self) -> Arc<WrittenFirst> {

@@ -13,6 +13,7 @@ mod end;
 mod gone;
 mod held;
 mod held_fleet;
+mod invented_school;
 mod later;
 mod not_now;
 mod order;
