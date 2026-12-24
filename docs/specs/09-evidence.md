@@ -85,7 +85,7 @@ demo/start --port 8090  # when 8080 is taken
 
 - **The two wishes** are the frozen first builds, `run/wish-01/build-1` and `run/wish-02/build-1`. The program reads them there and applies them with `yours_wishes::change`. Nobody copies or repairs them. What the judges found wrong in them is still in there.
 - **They are rows in the ledger, written through the ports** (`Fleet::publish`, `Ledger::save_version`, `LiveStore::change_access`), as if they had been accepted. The words are those of `evidence/plans/wishes.md`, the hash is `BuildHash::of`, and `made_by` says "first test 2". Ana's family is `family-steps`, because her files save under that name.
-- **Our pages say so.** On `app`, `try` and `manage`, signed in or not, stands: "Demo without virtax: containers stand in for its machines. The finished wishes were made in first test 2." The pages of the app itself stay as they are.
+- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also before somebody has signed in, stands: "Demo without virtax: containers stand in for its machines. The finished wishes were made in first test 2." The pages of the app itself stay as they are.
 - **The school** is the invented one with other texts in three places: the title of task 5 is short, message 1 has no code in it, and Ana sees at least one task of three sentences or more that is still open. People, deadlines and hand-ins stay, so Ana is still the only one on Mira's list. `contracts/seed.json` doesn't change, because tests need it.
 - **The time stands still** at the school's "now", as in the offline profile. IDs are random.
 

@@ -110,7 +110,7 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         | "yours-adapter-postgres"
         | "yours-adapter-sqlite"
         | "yours-adapter-virtax" => (Ours::Core, Outside::One),
-        "control" | "bench" => (Ours::Everything, Outside::Any),
+        "control" | "bench" | "demo" => (Ours::Everything, Outside::Any),
         "doorman" => (Ours::Core, Outside::Only(&DOORMAN)),
         // This crate is a test, not a layer.
         "yours-layers" => (Ours::Nothing, Outside::Only(&[])),
