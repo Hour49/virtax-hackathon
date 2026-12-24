@@ -85,14 +85,12 @@ async fn look(
     let mut ahead = Ahead::default();
     ahead.add(Route::new("/").ok());
     let mut errors = BTreeSet::new();
+    let mut came_to_its_end = true;
     while let Some(address) = ahead.next.pop_front() {
         let is_over = clock.now().since(begin) > MOST_SECONDS;
         if is_over || pages.len() == MOST_ADDRESSES {
-            return Ok(Look {
-                pages,
-                saw_all: false,
-                errors,
-            });
+            came_to_its_end = false;
+            break;
         }
         let request = PageRequest {
             method: Method::Get,
@@ -124,11 +122,8 @@ async fn look(
                 Shows::NotShown
             }
             Err(VisitError::Dial(DialError::NoAnswer { .. })) => {
-                return Ok(Look {
-                    pages,
-                    saw_all: false,
-                    errors,
-                });
+                came_to_its_end = false;
+                break;
             }
             Err(
                 error @ (VisitError::NotATest
@@ -140,7 +135,7 @@ async fn look(
     }
     Ok(Look {
         pages,
-        saw_all: errors.is_subset(of_the_app),
+        saw_all: came_to_its_end && errors.is_subset(of_the_app),
         errors,
     })
 }
