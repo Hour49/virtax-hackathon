@@ -241,9 +241,6 @@ A test can't see everything.
 # Keep this version?
 > Tick off steps.
 {decided}
-## Look around yourself
-A test can't see everything.
-{tried}
 It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes?", Says::Fine, "
