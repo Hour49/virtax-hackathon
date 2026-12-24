@@ -246,11 +246,12 @@ It reads the files again each time. A release is used only if everything fits:
 
 1. Exactly one folder has the ID that was asked for. Two with the same ID are refused, because an ID is never given to other content.
 2. The manifest follows the format, also the rules that look at more than one field (`contracts/release/README.md`), and the folder's name is its hash.
-3. Every file that it names is there, is an ordinary file inside the folder and no link, and has the hash that the manifest says. We read 1 MB of each at most; the source of the app itself is only hashed.
-4. The data contract is one that we have, with exactly our schema.
-5. Every owner's check can be read as a check.
-6. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
-7. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
+3. Every file that it names is there, is an ordinary file inside the folder and no link, and has the hash that the manifest says. We read 1 MB of each at most; the source of the app itself is read piece by piece.
+4. **Every text file in the source of the app has LF line ends only, and one at its end.** A change of a wish can only be put into such a file. With one CR in a new release, every wish that touches the file would fail. The error names the file. A file with a zero byte is no text. The source has to be a whole tar, or nobody has looked. For a release that names an image, we can't look inside here.
+5. The data contract is one that we have, with exactly our schema.
+6. Every owner's check can be read as a check.
+7. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
+8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
 
 | What it finds | Answer | Then the update |
 |---|---|---|

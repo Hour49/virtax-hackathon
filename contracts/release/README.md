@@ -20,7 +20,9 @@ bundle. Example hashes and image references are placeholders, not real artifacts
 
 A SHA-256 digest is 64 lowercase hex characters. An image reference ends in
 `@sha256:<digest>`; a floating tag alone is invalid. The source archive may only
-unpack under its app workspace, never to absolute paths or through links.
+unpack under its app workspace, never to absolute paths or through links. It is a
+tar. Every text file in it has LF line ends only and one at its end, because the
+change of a wish is applied to these files; a file with a zero byte is no text.
 `previous` cannot equal `id`. Release IDs cannot be reassigned to changed content.
 
 The list holds only the migrations that lead from `previous` to this release, and
