@@ -21,6 +21,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{PlatformError, Points, Seen, Tag, Which};
+use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines;
 use yours_updates::copy::{self, Copier, LiveMachine, MachineParts, PauseLimit};
@@ -260,6 +261,15 @@ impl ReleaseState for Changes {
 
     fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
         self.store.switch(world, switch)
+    }
+}
+
+/// Nobody here has a version, so no yes can be waiting.
+pub struct NobodySaidYes;
+
+impl OpenYeses for NobodySaidYes {
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
+        Box::pin(async { Ok(()) })
     }
 }
 
