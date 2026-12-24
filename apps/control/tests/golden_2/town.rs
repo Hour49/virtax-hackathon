@@ -213,6 +213,7 @@ impl Outside {
                 .unwrap();
             releases.add(NewRelease {
                 id: release(id),
+                previous: (id == "release-2").then(|| release("release-1")),
                 app: image(letter),
                 migrations: migrations(),
                 owner_checks: vec![check_for("new app")],
@@ -300,6 +301,7 @@ impl Outside {
             database: self.database.clone(),
             fleet: self.fleet.clone(),
             yeses: Arc::new(FakeOpenYeses::new(self.live.clone(), self.ledger.clone())),
+            limit: Arc::new(NoLimit),
             one_pause,
         });
         let checks = CheckRunner::new(mounted.observations.clone()).unwrap();

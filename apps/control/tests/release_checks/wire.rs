@@ -12,8 +12,11 @@ use yours_core::ports::guest::{CommandResult, DialError, Method, Page};
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 
 pub const DOORMAN: &str = "synthetic-doorman-key-for-tests-0001";
-/// Where the apps ask for data, in the network of `releases/test`.
-const DATA: &str = "0.0.0.0:9000";
+/// Where the apps ask for data, in the network of `releases/test`. A test program outside of that network names an
+/// address of its own, so that it opens no port to anybody else.
+fn data_address() -> String {
+    std::env::var("CLASS_APP_DATA").unwrap_or_else(|_| "0.0.0.0:9000".to_owned())
+}
 
 /// The line on which the apps ask for data. There is one for the whole program, because they know only one
 /// address. One page at a time, so we know whose app asks. In the product the doorman finds that out.
@@ -71,7 +74,8 @@ static LINE: LazyLock<Arc<Line>> = LazyLock::new(|| {
         let runtime = tokio::runtime::Builder::new_current_thread();
         let runtime = { runtime }.enable_all().build().unwrap();
         runtime.block_on(async {
-            its.serve(TcpListener::bind(DATA).await.unwrap()).await;
+            its.serve(TcpListener::bind(data_address()).await.unwrap())
+                .await;
         });
     });
     line

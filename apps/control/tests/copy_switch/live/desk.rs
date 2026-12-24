@@ -1,7 +1,7 @@
 //! People use the app while an update works on the live system. The script says what comes next, one
 //! line at a time, and gets one line as the answer.
 
-use crate::stage::{Changes, INVENTED, NobodySaidYes, Slow, Stage, base};
+use crate::stage::{Changes, INVENTED, Limit, NobodySaidYes, Slow, Stage, base};
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Real, Settings};
@@ -270,6 +270,7 @@ impl Desk {
             database: stage.database.clone(),
             fleet: stage.live.fleet.clone(),
             yeses: Arc::new(NobodySaidYes),
+            limit: Arc::new(Limit(8)),
             one_pause: stage.one_pause.clone(),
         });
         let order = Order {
