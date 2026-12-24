@@ -159,8 +159,9 @@ impl Frame {
         answer.unwrap_or_else(|answer| *answer)
     }
 
-    /// Who asks for a page on `manage.<host>`. `Err` is the answer to give: on the way to a session,
-    /// or because the store failed.
+    /// Who asks for a page on `manage.<host>`. `Err` is the answer to give: on the way to a session (303),
+    /// because the store failed (502), or, for a form from `manage` itself, because the session has ended
+    /// (403).
     pub async fn session(&self, request: &Request<Vec<u8>>) -> Or<Session> {
         if !address(request).is_ok_and(|host| self.is_at(host, "manage")) {
             return Err(self.nothing_here());

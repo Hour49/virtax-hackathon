@@ -177,6 +177,7 @@ impl Observations for Meddler {
                     return Ok(Observation {
                         page: sent_to(to),
                         operations: vec![],
+                        form_id: None,
                     });
                 }
                 if breaks == Breaks::ForgetsTheChoice {
@@ -193,6 +194,7 @@ impl Observations for Meddler {
                     return Ok(Observation {
                         page: sent_to(request.path),
                         operations: vec![],
+                        form_id: None,
                     });
                 };
                 request.body = body;
