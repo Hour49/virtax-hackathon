@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use yours_core::formats::journey::JourneyId;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::Compared;
-use yours_core::ports::versions::{CheckError, VisitError};
+use yours_core::ports::versions::CheckError;
 use yours_core::version::Verdict as Said;
 use yours_testkit::build::person;
 use yours_updates::compare::compare;
@@ -67,16 +67,11 @@ fn a_school_that_cannot_be_read_is_our_failure() {
     ] {
         stage.school_of(A, Err(error.clone()));
         let ended = stage.compares();
-        assert_eq!(ended, Err(VisitError::Store(error).into()));
+        assert_eq!(ended, Err(CheckError::NotBegun(error)));
     }
     stage.school_of(A, Ok(BTreeMap::new()));
     let ended = stage.compares();
-    let is_damage = matches!(
-        ended,
-        Err(CheckError::Visit(VisitError::Store(
-            StoreError::Damaged { .. }
-        )))
-    );
+    let is_damage = matches!(ended, Err(CheckError::NotBegun(StoreError::Damaged { .. })));
     assert!(is_damage, "a school with nobody in it: {ended:?}");
     assert_eq!(stage.seen(), []);
 }

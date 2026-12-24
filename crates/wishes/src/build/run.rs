@@ -167,6 +167,10 @@ impl Job {
             Some(Err(CheckError::Visit(error @ VisitError::NotShown { .. }))) if is_with_it => {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
+            Some(Err(CheckError::NotBegun(error))) => Err(Stop::Visit {
+                kind: error.kind(),
+                why: error.to_string(),
+            }),
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
                 kind: error.kind(),
                 why: error.to_string(),
