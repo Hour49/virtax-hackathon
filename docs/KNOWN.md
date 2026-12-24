@@ -151,6 +151,7 @@ State them plainly. The README and the video script are written from this file.
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
   yet. A whole update has passed only on fakes.
 - The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
+  In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
   The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
   the ledger and 28 ms for the page, with 50,000 rows 372 and 80 ms (middle of 20, not an optimised build, busy desktop, not for publishing).
