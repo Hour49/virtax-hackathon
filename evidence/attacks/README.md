@@ -50,6 +50,13 @@ All 17 network checks (X5 to X7b) came out as expected in each run. X11b did onl
 | 3 ([file](results/live-2026-12-24-0422.json)) | The memory attack without its defence took 694 MiB, and 870 was wanted | We are not sure. Perhaps the machine before it was still giving its memory back. Since then the script waits until the free memory stands still |
 | 4 ([file](results/live-2026-12-24-0429.json)) | Nothing: 21 of 21 | The memory attack without its defence took 877 MiB, only just more than the 870 that count as "works" |
 
+**What was wrong with the page times until later that day.** The script took a page that was down for a fast one: curl gives a time
+also when it fails, about 0.1 ms at a closed port. So the processor attack could have counted as stopped although Ben's page was gone.
+The recorded times don't look like that: the lowest one is 1.7 ms before an attack and 2.5 ms during one. Now a request without
+an answer counts as 10 seconds, and there is no result if the page was already that slow before, or if the attack ended before the last
+request. The old files can't show that last point, because they hold only the best of the three rounds. **The repaired script has
+only run as a rehearsal, not on virtax yet.**
+
 ## Rules
 
 - Nothing goes to a computer that isn't ours. "The outside" is a listener on this computer.

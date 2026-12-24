@@ -215,4 +215,4 @@ jobs:
           grep -E '^ +ok  ' "$RUNNER_TEMP/suite.log"
           grep -E '^row ' "$RUNNER_TEMP/attacks.log"
           test "$(grep -c '^{"attack":' "$RUNNER_TEMP/rehearsal.log")" = 14
-          test "$(grep -c '^ok      ' "$RUNNER_TEMP/rehearsal.log")" = 4
+          test "$(grep -c '^ok      ' "$RUNNER_TEMP/rehearsal.log")" = 7

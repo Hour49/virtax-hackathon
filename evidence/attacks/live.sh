@@ -282,24 +282,31 @@ measured() { # NUMBER...
 
 say "== X11b: the processor"
 # The page as the server sees it, in microseconds: the middle of 15 times, and the best of three such rounds,
-# because a busy computer can only add time. In the rehearsal, one page without an answer means no number.
+# because a busy computer can only add time. A page without an answer counts as 10 seconds, however soon it
+# failed: curl gives a time then too, and a closed port is faster than any page. In the rehearsal, one page
+# without an answer means no number.
 page_time() {
     local times
-    times=$(on_server "http://$(address "$1")/health" <<<'for _ in $(seq 45); do curl -sf -m 10 -o /dev/null -w "%{time_total}\n" "$1" || echo 10; done')
+    times=$(on_server "http://$(address "$1")/health" <<<'for _ in $(seq 45); do took=$(curl -sf -m 10 -o /dev/null -w "%{time_total}" "$1") || took=10; echo "$took"; done')
     if [ -z "$live" ] && grep -qx 10 <<<"$times"; then return; fi
     awk '{print int((NR - 1) / 15), int($1 * 1000000)}' <<<"$times" | sort -k1,1n -k2,2n |
         awk '{if (NR % 15 == 8) print $2}' | sort -n | head -1
 }
 quiet=$(page_time "$ben")
+still_burning() { kill -0 "$1" 2>/dev/null; }
 while_burning() { # MACHINE: what Ben sees meanwhile. "Works" is five times as long as before.
     hostile "$1" burn 32 12 >/dev/null 2>&1 &
     local burning=$! now
     sleep 1.5
     now=$(page_time "$ben")
-    wait "$burning" || true
     if [ -z "$live" ]; then seen=$(measured "$quiet" "$now")
+    # Without a good time from before, not even a page that is down could count as five times slower.
+    elif [ $((quiet * 5)) -gt 10000000 ]; then seen='no number'
     elif [ "$now" -ge $((quiet * 5)) ]; then seen=works
+    # The last times may be from a page that nobody attacked any more, and the best round counts.
+    elif ! still_burning "$burning"; then seen='over too soon'
     else seen=stopped; fi
+    wait "$burning" || true
     note="Ben's page: ${quiet:-?} us before, ${now:-?} us during"
 }
 what="all of the processor, so that the other person's page is five times slower"
@@ -358,6 +365,15 @@ if [ -z "$live" ]; then
     judged() { "$@"; row X11b "$what" '' measured "$seen" "$note" || true; }
     without_attack() { hostile() { :; }; taken() { echo 400; }; judged "$@"; }
     fails 'with all numbers and a page that answers, it passes' measured 0 without_attack while_filling "$ana"
+    # The same judgement as on virtax, at a port where nobody listens. A time as of a good page came before.
+    as_on_virtax() { live=yes quiet=1400; hostile() { :; }; "$@"; while_burning "$ana"; }
+    lasts() { still_burning() { :; }; }
+    nobody() { lasts; address() { echo 127.0.0.1:1; }; }
+    nobody_before() { nobody; quiet=$(page_time "$ben"); }
+    ended() { quiet=2000000; } # so that this computer may be busy: only 10 seconds would count as "works"
+    fails 'on virtax, a page that is down during the attack is not a fast one' works 0 as_on_virtax nobody
+    fails 'on virtax, a page that was down before the attack says nothing' 'no number' 0 as_on_virtax nobody_before
+    fails 'on virtax, times from after the attack say nothing' 'over too soon' 0 as_on_virtax ended
     docker stop -t 0 "$large" >/dev/null
     fails 'no number for the memory' 'no number' 1 judged while_filling "$large"
     docker stop -t 0 "$ben" >/dev/null
