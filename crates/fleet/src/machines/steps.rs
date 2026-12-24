@@ -186,10 +186,11 @@ impl Work {
     }
 }
 
-/// So many tries without an answer stay short: the first call to a new fork can hang, and then only a new one helps.
-const SHORT_TRIES: u32 = 5;
-/// The test of a wish waits as long for the same page (`crates/wishes/src/build/run.rs`).
-const LONGEST_TRY: Duration = Duration::from_secs(10);
+/// So many tries without an answer stay short: the first call to a new fork can hang, and then only a new one helps. More
+/// of them would do harm: the app goes on with a question that we gave up, and a slow one never gets to the end.
+const SHORT_TRIES: u32 = 2;
+/// Every later one. The test of a wish waits as long for the same page (`crates/wishes/src/build/run.rs`).
+const LONG_TRY: Duration = Duration::from_secs(10);
 
 pub(super) async fn health(
     outside: &Outside,
@@ -235,7 +236,7 @@ pub(super) async fn health(
                 Ok(Err(DialError::NoAnswer { .. })) | Err(_) => {
                     unanswered += 1;
                     if unanswered >= SHORT_TRIES {
-                        limits.time = (limits.time * 2).min(LONGEST_TRY);
+                        limits.time = LONG_TRY;
                     }
                 }
             }
