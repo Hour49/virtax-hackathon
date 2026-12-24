@@ -152,10 +152,25 @@ the number is in a comment | <li><!-- task 6 -->6 May</li><li><!-- task 7 -->6 M
     | <li><!-- task 6 -->7 MayW</li><li><!-- task 7 -->7 May</li>
 it is in an attribute of the element with the day | <li><b title='Unit 6'>6 May</b></li><li><b title='Unit 7'>6 May</b>W</li> \
     | <li><b title='Unit 6'>7 May</b>W</li><li><b title='Unit 7'>7 May</b></li>
+one stands in a link in the heading, the other one in a link in the line below it \
+    | <li><h2><a>Unit 6</a></h2><p><a>6 May</a></p></li><li><h2><a>Unit 7</a></h2><p><a>6 May</a></p>W</li> \
+    | <li><h2><a>Unit 6</a></h2><p><a>7 May</a></p>W</li><li><h2><a>Unit 7</a></h2><p><a>7 May</a></p></li>
+they are in attributes of two elements \
+    | <li><b title='Unit 6'>Open</b><i title='6 May'>Day</i></li><li><b title='Unit 7'>Open</b><i title='6 May'>Day</i>W</li> \
+    | <li><b title='Unit 6'>Open</b><i title='7 May'>Day</i>W</li><li><b title='Unit 7'>Open</b><i title='7 May'>Day</i></li>
 the titles are in another element now | <li><b>Unit 6</b><i>6 May</i></li><li><b>Unit 7</b><i>6 May</i>W</li> \
     | <li><h3>Unit 6</h3><i>7 May</i>W</li><li><h3>Unit 7</h3><i>7 May</i></li>
+titles and days are in other elements now, and nobody knows which is which \
+    | <li><b>Unit 6</b><i>6 May</i><s>Open</s></li><li><b>Unit 7</b><i>6 May</i><s>Open</s>W</li> \
+    | <li><em>7 May</em><u>Unit 6</u><s>Open</s>W</li><li><em>7 May</em><u>Unit 7</u><s>Open</s></li>
+one element is gone and two are new, so nobody knows which one has the titles \
+    | <li><b>Unit 6</b><i>6 May</i></li><li><b>Unit 7</b><i>6 May</i>W</li> \
+    | <li><em>Next: Unit 7</em><h3>Unit 6</h3><i>7 May</i>W</li><li><em>Next: Unit 8</em><h3>Unit 7</h3><i>7 May</i></li>
 the same, and only the day is as in another row | <li><b>Map</b><i>5 May</i></li><li><b>Poem</b><i>6 May</i>W</li> \
-    | <li><h3>Map</h3><i>6 May</i>W</li><li><h3>Poem</h3><i>7 May</i></li>
+    | <li><em>7a</em><h3>Map</h3><i>6 May</i>W</li><li><em>7a</em><h3>Poem</h3><i>7 May</i></li>
+the number of its title is gone, and there are as many as before, because it was a day too \
+    | <li><b>Unit 4</b><i>Monday 5 May</i>W</li><li><b>Unit 6</b><i>Sunday 4 May</i></li> \
+    | <li><b>Unit 4</b><i>Tuesday 6 May</i></li><li><b>Unit 6</b><i>Monday 5 May</i>W</li>
 ";
 
 /// What stays in its place can change, and it is still known.
@@ -178,6 +193,16 @@ the same with the third row, and one more element around both \
     | <li><p><b>Unit 6</b><i>7 May</i></p></li><li><p><b>Essay</b><i>7 May</i></p></li><li><p><b>Unit 7</b><i>7 May</i></p>W</li>
 the number is in a comment | <li><!-- task 6 -->6 May</li><li><!-- task 7 -->6 MayW</li> \
     | <li><!-- task 6 -->7 May</li><li><!-- task 7 -->7 MayW</li>
+one stands in a link in the heading, the other one in a link in the line below it \
+    | <li><h2><a>Unit 6</a></h2><p><a>6 May</a></p></li><li><h2><a>Unit 7</a></h2><p><a>6 May</a></p>W</li> \
+    | <li><h2><a>Unit 6</a></h2><p><a>7 May</a></p></li><li><h2><a>Unit 7</a></h2><p><a>7 May</a></p>W</li>
+they are in attributes of two elements \
+    | <li><b title='Unit 6'>Open</b><i title='6 May'>Day</i></li><li><b title='Unit 7'>Open</b><i title='6 May'>Day</i>W</li> \
+    | <li><b title='Unit 6'>Open</b><i title='7 May'>Day</i></li><li><b title='Unit 7'>Open</b><i title='7 May'>Day</i>W</li>
+the titles are in another element now | <li><b>Unit 6</b><i>6 May</i></li><li><b>Unit 7</b><i>6 May</i>W</li> \
+    | <li><h3>Unit 6</h3><i>7 May</i></li><li><h3>Unit 7</h3><i>7 May</i>W</li>
+only the text of the link is in another one | <li><a href=/map>Map</a><i>6 May</i></li><li><a href=/map>Poem</a><i>6 May</i>W</li> \
+    | <li><a href=/map><u>Map</u></a><i>7 May</i></li><li><a href=/map><u>Poem</u></a><i>7 May</i>W</li>
 ";
 
 #[test]
