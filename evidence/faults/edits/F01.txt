@@ -1,0 +1,11 @@
+CHANGE 1
+FILE pages/missed-deadlines.php
+SEARCH
+        . '<p class="lead">See who is missing deadlines, and for which assignments. Work handed in late counts as missed.</p>'
+        . '<section class="section">'
+REPLACE
+        . '<p class="lead">See who is missing deadlines, and for which assignments. Work handed in late counts as missed.</p>';
+    return 'Missed deadlines';
+    echo '<section class="section">'
+END
+DONE

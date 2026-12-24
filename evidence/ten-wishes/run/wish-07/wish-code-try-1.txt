@@ -1,0 +1,110 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = ''): void
+{
+REPLACE
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = '', string $start = ''): void
+{
+    // What was sent wins over the text the field starts with.
+    $text = isset($_POST[$key]) ? posted($key) : $start;
+END
+FILE lib/html.php
+SEARCH
+        echo '<textarea' . $attributes . ' rows="7">' . h(posted($key)) . '</textarea>';
+REPLACE
+        echo '<textarea' . $attributes . ' rows="7">' . h($text) . '</textarea>';
+END
+FILE lib/html.php
+SEARCH
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h(posted($key)) . '">';
+REPLACE
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h($text) . '">';
+END
+FILE lib/html.php
+SEARCH
+function choices(string $key, string $label, array $options, array $errors): void
+{
+REPLACE
+function choices(string $key, string $label, array $options, array $errors, string $start = ''): void
+{
+    $chosen = isset($_POST[$key]) ? posted($key) : $start;
+END
+FILE lib/html.php
+SEARCH
+        echo '<option value="' . h($value) . '"' . (posted($key) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+REPLACE
+        echo '<option value="' . h($value) . '"' . ($chosen === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+END
+FILE pages/new-assignment.php
+SEARCH
+    $errors = [];
+REPLACE
+    $errors = [];
+    $old = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['from'])) {
+        $from = query_id('from');
+        $old = current(array_filter($api->assignments(), fn(array $a): bool => $a['id'] === $from)) ?: null;
+        if ($old === null) {
+            throw new PageError('This task is not available. Choose another old task from the menu.', 404);
+        }
+    }
+END
+FILE pages/new-assignment.php
+SEARCH
+        . '<p class="lead">Give your pupils a clear place to start.</p>'
+        . '<div class="panel form-panel">';
+REPLACE
+        . '<p class="lead">Give your pupils a clear place to start.</p>';
+    if ($old !== null) {
+        echo '<p class="notice">The class, title and instructions are filled in for you. Change what you like and enter a new deadline.</p>';
+    }
+    echo '<div class="panel form-panel">';
+END
+FILE pages/new-assignment.php
+SEARCH
+    choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors);
+    field('title', 'Title', $errors);
+    field('instructions', 'Instructions', $errors, 'textarea', 16384);
+REPLACE
+    choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors, $old['class'] ?? '');
+    field('title', 'Title', $errors, 'text', 512, '', $old['title'] ?? '');
+    field('instructions', 'Instructions', $errors, 'textarea', 16384, '', $old['instructions'] ?? '');
+END
+NEW pages/old-tasks.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    $tasks = array_filter($api->assignments(), fn(array $a): bool => $a['deadline'] < $me['now']);
+    echo '<p class="eyebrow">FOR YOUR CLASS</p>'
+        . '<h1>Start from an old task</h1>'
+        . '<p class="lead">Choose a task whose deadline has passed. Its text is filled in for you, and you only enter a new deadline.</p>';
+    if (!$tasks) {
+        echo '<p class="empty">No old tasks yet. A task appears here once its deadline has passed.</p>';
+        return 'Start from an old task';
+    }
+    echo '<ul class="cards assignment-list">';
+    foreach ($tasks as $task) {
+        echo '<li class="panel" id="assignment-' . h($task['id']) . '">'
+            . '<div class="record-meta">'
+            . '<span>Class ' . h(class_name($me, $task['class'])) . '</span>' . "\n"
+            . '<span>Deadline: ' . h(when($task['deadline'])) . '</span>'
+            . '</div>'
+            . '<h2>'
+            . '<a href="/assignment?id=' . h($task['id']) . '">' . h($task['title']) . '</a>'
+            . '</h2>'
+            . '<a class="button" href="/new-assignment?from=' . h($task['id']) . '">Use this task</a>'
+            . '</li>';
+    }
+    echo '</ul>';
+    return 'Start from an old task';
+};
+return ['menu' => 'Start from an old task', 'roles' => ['teacher'], 'order' => 31, 'handler' => $handler];
+END
+DONE

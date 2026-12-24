@@ -2,11 +2,13 @@
 # A whole wish on the real class app, without virtax: tests/first_wish/main.rs says what is real and what is not.
 #
 #     first-wish.sh stage           without the AI: does a right change pass, and a wrong one not? Under a minute
-#     first-wish.sh ai FOLDER       one attempt with the real AI, through `claude -p`. Up to half an hour
+#     first-wish.sh ai FOLDER [N]   one attempt with the real AI, through `claude -p`. Up to half an hour. N is the number
+#                                   of a wish in evidence/plans/wishes.md: only its role and its words are read
 #
 # `ai` needs CLAUDE_PROGRAM, CLAUDE_CONFIG_DIR and CLAUDE_ADDRESS (docs/specs/04-wish-builder.md), and costs a part of
-# the plan of that account. All attempts with one FOLDER share its ledger, client/spent.jsonl, with a cap of 5
-# dollars of list price. A person writes its first line. FIRST_WISH_PROGRAM is the built test program, if there is one.
+# the plan of that account. All attempts with one FOLDER share its ledger, client/spent.jsonl, with a cap of
+# FIRST_WISH_CAP micro-dollars of list price, or 5 dollars. A person writes its first line.
+# FIRST_WISH_PROGRAM is the built test program, if there is one.
 #
 # The app runs in a container without a way out. It opens no port on this computer to anybody else, and it is removed
 # however this ends.
@@ -21,9 +23,11 @@ case $what in
         test=a_wish_through_claude_p limit=4200
         FIRST_WISH_FOLDER=$(realpath "${2:?a folder}")
         export FIRST_WISH_FOLDER
+        [ -z "${3:-}" ] || export FIRST_WISH_NUMBER=$3
+        export FIRST_WISH_CAP=${FIRST_WISH_CAP:-5000000}
         : "${CLAUDE_PROGRAM:?}" "${CLAUDE_CONFIG_DIR:?}" "${CLAUDE_ADDRESS:?}"
         ;;
-    *) echo "usage: $0 stage | ai FOLDER" >&2; exit 2 ;;
+    *) echo "usage: $0 stage | ai FOLDER [N]" >&2; exit 2 ;;
 esac
 cd "$ROOT"
 

@@ -1,0 +1,26 @@
+{
+  "end": {
+    "no": "only_looks",
+    "text": "We only build what we can test, and we can't test how something looks yet."
+  },
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28629,
+      "list_price_micro_dollars": 114776,
+      "output_tokens": 13,
+      "prompt": "wish-check-2",
+      "seconds": 1,
+      "try": 1
+    }
+  ],
+  "role": "pupil",
+  "seconds": 1,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "I'm dyslexic. Can the letters be bigger, with more space between the lines, and shorter lines?"
+}
