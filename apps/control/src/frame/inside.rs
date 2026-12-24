@@ -42,13 +42,13 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
         ),
         OurPage::TooLarge => (
             "That was too large",
-            "It is too much for one page, so nothing was saved. If you go back, your browser usually still has what you typed. Make it \
-             shorter and send it again.",
+            "It is too much for one page, so nothing was saved. If you go back, some browsers still have what you typed, and \
+             others don't. Make it shorter, and copy it before you send it again.",
         ),
         OurPage::TooSlow => (
             "That took too long to arrive",
-            "We did not get all of it, so nothing was saved. If you go back, your browser usually still has what you typed. Then send \
-             it again.",
+            "We did not get all of it, so nothing was saved. If you go back, some browsers still have what you typed, and \
+             others don't. Copy it before you send it again.",
         ),
         OurPage::Moved => (
             "This page is out of date",

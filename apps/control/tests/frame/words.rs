@@ -155,7 +155,8 @@ fn a_save_that_was_not_read_says_so_and_promises_nothing_about_the_text() {
         let html = html(&page);
         let text = text(&html).to_lowercase();
         assert!(text.contains("nothing was saved"), "{page:?}: {html}");
-        let who_has_it = "if you go back, some browsers still have what you typed, and others don't.";
+        let who_has_it =
+            "if you go back, some browsers still have what you typed, and others don't.";
         assert!(text.contains(who_has_it), "{page:?}: {html}");
         assert!(!text.contains("usually"), "{page:?}: {html}");
         let next_time = "copy it before you send it again.";
