@@ -52,6 +52,8 @@ pub struct Parts {
     pub wishing: Arc<Wishing>,
     /// Without an AI nobody can make a wish. All the rest works.
     pub has_ai: bool,
+    /// `Ai::note`, where the program is put together.
+    pub note: Option<String>,
 }
 
 /// `/`, `/wish`, `/trial/yes`, `/trial/no` and `/use` on `manage.<host>`. Any other address there is a 404. The
@@ -296,6 +298,7 @@ impl Wishes {
             frame,
             clock,
             has_ai,
+            note,
             ..
         } = &self.parts;
         let bar = asks.map(|asks| frame.manage_bar(asks.session, asks.request.uri().path()));
@@ -310,6 +313,7 @@ impl Wishes {
             role,
             now: clock.now(),
             has_ai: *has_ai,
+            note: note.as_deref(),
             number,
             field: &field,
         };

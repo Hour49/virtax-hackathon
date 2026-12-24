@@ -92,6 +92,11 @@ path = "tests/recovery/live/main.rs"
 name = "copy-switch-live"
 path = "tests/copy_switch/live/main.rs"
 
+# Golden path 2 on virtax. `tests/golden-2-live.sh` starts it.
+[[example]]
+name = "golden-2-live"
+path = "tests/golden_2/live/main.rs"
+
 # The live map with an invented update, for people and for the film.
 [[example]]
 name = "map-show"

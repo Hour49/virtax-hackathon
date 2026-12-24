@@ -1,17 +1,19 @@
 """Tests of `run` in small repositories that are made up: python3 scripts-test/test_run.py"""
 import os
+import signal
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 RUN = Path(__file__).with_name("run").read_text(encoding="utf-8")
-PASSES = """import os, subprocess, time, unittest
+PASSES = """import os, signal, subprocess, time, unittest
 class One(unittest.TestCase):
     def test_it(self):
         {}
 unittest.main()
 """
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 def python(body="pass"):
@@ -19,7 +21,7 @@ def python(body="pass"):
 
 
 class Command(unittest.TestCase):
-    def runs(self, files, *arguments, known="", limit=300, **env):
+    def runs(self, files, *arguments, known="", limit=300, ignored=(), **env):
         """(its exit code, what it said)"""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -28,7 +30,8 @@ class Command(unittest.TestCase):
             for name, text in (every | files).items():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(text, encoding="utf-8")
-            done = subprocess.run(["python3", root / "scripts-test/run", *arguments], capture_output=True, text=True, env=os.environ | env)
+            done = subprocess.run(["python3", root / "scripts-test/run", *arguments], capture_output=True, text=True, env=os.environ | env,
+                                  preexec_fn=lambda: [signal.signal(one, signal.SIG_IGN) for one in ignored])
             return done.returncode, done.stdout + done.stderr
 
     def test_a_python_test_is_found_by_its_name_and_run(self):
@@ -100,6 +103,15 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("test_one.py: was not done after 2 s", said)
         self.assertIn("2 files, 1 tests, 1 failed", said)
+
+    def test_a_test_can_be_cut_off_also_if_run_can_not(self):
+        """Under nohup and as `run &` in a script, signals are ignored, and whoever we start inherits that. A bash that
+        begins so can't trap them. `run` itself still ignores them, or nohup would be for nothing."""
+        body = "[self.assertNotEqual(signal.getsignal(one), signal.SIG_IGN) for one in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)]"
+        body += "\n        [os.kill(os.getppid(), one) for one in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)]"
+        code, said = self.runs({"test_one.py": python(body)}, ignored=SIGNALS)
+        self.assertEqual(code, 0, said)
+        self.assertIn("1 files, 1 tests, 0 failed", said)
 
     def test_a_test_that_nobody_runs_is_an_error(self):
         for name in ("infra/test.sh", "guests/app/test", "app/tests/live.sh", "wish/week.spec.mjs", "tests/browser.py"):
