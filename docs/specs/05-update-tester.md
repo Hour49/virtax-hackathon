@@ -88,8 +88,9 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure, **if our server was quick enough** (below). The round goes on with the next part, and it is used up |
 | **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
 | **Only the tested version showed a page with the status 502, 503 or 504**, and the check did not ask for that status | The same as no answer in time (below) |
-| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
+| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says `page_too_large` or `request_failed`. It counts there like no answer, so it takes the second round |
 | The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
+| The plain new app shows a page in the owner's check that is too large for our tests (`page_too_large`) | The update stops, and the owner reads which page. Asking again would not change it |
 | The plain new app differs from itself | The update stops, and the owner hears where |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one hears that such a field has to be a text field, in the words that the first build has for it (`TEXT_FIELD`). What the check runner says tells what the check does, so it goes only into the log. In the plain new app it stops the update, and the owner reads it |
 | Postgres refuses a database change of the release (`StoreError::Refused`: severity ERROR, and a code that is about the change), or the release names a change that this program does not have | For the plain new app the update stops, and the owner reads the code. In a later world it is "not now", because it has worked before |
@@ -410,7 +411,8 @@ Every world has the same fixed time. `Observations` takes care of that.
 |---|---|
 | The same | The versions are built |
 | Anything that doing it again would not change: a page, a save, a read or a step differs, or a page is too large, unreadable or shown to nobody | The update stops. The owner hears the journey, the step, and the page if it is on our own list. Nobody is moved |
-| No answer in time, or a run was cut off | "Not now" |
+| All pages of one world together are over the limit of 32 MiB | The update stops, and the owner reads so. Asking again would not change it |
+| No answer in time, or a run was cut off for another reason | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.

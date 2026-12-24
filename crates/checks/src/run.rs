@@ -208,7 +208,7 @@ impl<'a> Play<'a> {
                 return Ok(Screen {
                     path,
                     status: Some(status),
-                    page: page.map_err(|TooMuch| FailureReason::RequestFailed)?,
+                    page: page.map_err(|TooMuch| FailureReason::PageTooLarge)?,
                 });
             };
             // These two ask to send the form again.
@@ -248,10 +248,10 @@ impl<'a> Play<'a> {
             .await
         {
             Ok(observation) => Ok((path, observation.page)),
-            Err(
-                VisitError::NotShown { .. }
-                | VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
-            ) => Err(FailureReason::RequestFailed.into()),
+            Err(VisitError::Dial(DialError::TooLarge)) => Err(FailureReason::PageTooLarge.into()),
+            Err(VisitError::NotShown { .. } | VisitError::Dial(DialError::NoAnswer { .. })) => {
+                Err(FailureReason::RequestFailed.into())
+            }
             Err(
                 error @ (VisitError::NotATest
                 | VisitError::Dial(DialError::NotReached { .. })

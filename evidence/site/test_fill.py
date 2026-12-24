@@ -96,7 +96,7 @@ def break_it():
     with tempfile.TemporaryDirectory(prefix="fill-") as name:
         out = pathlib.Path(name) / "break-it.html"
         made = subprocess.run([EVIDENCE / "break-it/page", "--out", out, "--golden", EVIDENCE / "golden-3/results/golden-3-2026-12-24-054254.txt",
-                               "--attacks", EVIDENCE / "attacks/results/live-2026-12-24-0625.json", "--attacks", EVIDENCE / "attacks/results/offline-2026-12-24-1507.json"],
+                               "--attacks", EVIDENCE / "attacks/results/live-2026-12-24-0625.json", "--attacks", EVIDENCE / "attacks/results/offline-2026-12-24-2246.json"],
                               capture_output=True, text=True, env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"})
         assert made.returncode == 0, made.stderr
         return out.read_text(encoding="utf-8")
@@ -644,14 +644,14 @@ class Writes(unittest.TestCase):
 
     def test_the_counts_of_the_attacks_are_those_of_the_cards_of_the_page(self):
         self.assertIn('data-attack="X9"', BREAK_IT.split("Recorded without virtax")[1])
-        for page, counts in ((ONE_LESS, ("28", "24", "3", "1", "15 on virtax and 13")), (BREAK_IT, ("29", "25", "3", "1", "15 on virtax and 14")),
-                             (BREAK_IT.replace("Recorded without virtax", "Recorded on virtax"), ("29", "25", "3", "1", "29 on virtax and 0"))):
+        for page, counts in ((ONE_LESS, ("30", "25", "3", "2", "15 on virtax and 15")), (BREAK_IT, ("31", "26", "3", "2", "15 on virtax and 16")),
+                             (BREAK_IT.replace("Recorded without virtax", "Recorded on virtax"), ("31", "26", "3", "2", "31 on virtax and 0"))):
             with self.subTest(scenes=counts[0], where=counts[-1]):
                 filled = Filled(RUN_8, "--draft", page=page)
                 self.assertEqual(filled.code, 0, filled.said)
                 scenes, shown, not_shown, still, where = counts
                 for words in (f"We attacked as one in {scenes} attack scenes, {where} without it.", f"For {shown} of them we", f"<b>{shown}</b> stopped, and each works again",
-                              f"<b>{not_shown}</b> where no run shows what stops them", f'<li class="against"><b>{still}</b> still works</li>',
+                              f"<b>{not_shown}</b> where no run shows what stops them", f'<li class="against"><b>{still}</b> still work</li>',
                               f"All {scenes} scenes, with their switches"):
                     self.assertIn(words, filled.page)
 

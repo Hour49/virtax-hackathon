@@ -459,7 +459,7 @@ def attacks(page, template):
         if (attack, state) not in there:
             raise Missing(f'the template shows the card {attack} as "{state}", and the page "Try to break it" has no such card')
     return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still),
-            "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
+            "still_work_words": "still works" if still == 1 else "still work", "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
 
 
 def refusals(run, shown, beside):

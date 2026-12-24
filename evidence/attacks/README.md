@@ -1,9 +1,9 @@
 # Attacks of a hostile version
 
-X1 to X11 of [spec 09](../../docs/specs/09-evidence.md). Each attack runs twice: with its defence, and without it. **Without the defence it has to work,** or the first run says nothing. A defence can only be switched off in a test program. The real `control` has no such setting. Whether an attack worked is decided outside of the hostile machine: in the database, in what reached our server, or in another machine.
+X1 to X12 of [spec 09](../../docs/specs/09-evidence.md). Each attack runs twice: with its defence, and without it. **Without the defence it has to work,** or the first run says nothing. A defence can only be switched off in a test program. The real `control` has no such setting. Whether an attack worked is decided outside of the hostile machine: in the database, in what reached our server, or in another machine.
 
 ```bash
-evidence/attacks/run.sh             # everything that needs no virtax: about a minute after the build, needs Docker
+evidence/attacks/run.sh             # everything that needs no virtax: about two minutes after the build, needs Docker and the browsers of evidence/browser
 evidence/attacks/live.sh            # X5, X6, X7a, X7b and X11b on virtax. Nobody else may use the VM
 evidence/attacks/live.sh rehearse   # the same in containers. It says nothing about virtax
 evidence/attacks/show FILE          # a result file of the first two as a table, one line for each attack
@@ -11,14 +11,19 @@ evidence/attacks/show FILE          # a result file of the first two as a table,
 
 `show` takes everything from the file, so it needs no Docker and no virtax. It ends with 1 if the run was not as expected, and with 2, without a
 table, if a row is missing or has a name that it doesn't know. So it refuses the older offline files
-(`0407`, `0430` and `0539`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
+(`0407`, `0430`, `0539` and `1507`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
 
 ```bash
-evidence/attacks/show evidence/attacks/results/offline-2026-12-24-1507.json   # without virtax
+evidence/attacks/show evidence/attacks/results/offline-2026-12-24-2246.json   # without virtax
 evidence/attacks/show evidence/attacks/results/live-2026-12-24-0625.json      # on virtax
 ```
 
 In the rehearsal, the page times and the memory of X11b are measured and printed, but they decide nothing: they depend on how busy the computer is. It fails when one of these numbers is missing or a page doesn't answer. On virtax the limits decide.
+
+**One run of 25 December was red** ([file](results/offline-2026-12-24-2243.json), 00:43 here; the files have the time in UTC). During the flood from five
+hostile machines, one of 33 requests of an honest person failed after 1.6 seconds. The doorman gives the question of who is asking 1.5 seconds, and the
+computer was busy with other builds (load 84). KNOWN.md has this limit: on a very busy server an honest page can fail. The run three minutes later, with the same
+commit, was green (load 62), and so was every scene of the run before, whose file could not be written because of a mistake of ours in the script.
 
 The results are in [`results/`](results), with the command, versions, commit and date. The scenes of the first command are in [`offline/`](offline), and also run with `cargo test`. The attacker is [`guests/hostile/full`](../../guests/hostile/full/README.md).
 
@@ -44,6 +49,8 @@ The results are in [`results/`](results), with the command, versions, commit and
 | X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in runs 8 to 10 on 24 December, with a new measure: `live.sh`. With the old one, only one run of seven had shown it: the defence held whenever it was measured, but without it the attack often did not count as working. See below |
 | X11c | Flood the database from **two** hostile machines, each within its limits | **None** | | Offline and real Postgres | **The attack works:** `a_flood_from_two_machines` in [`offline/flood.rs`](offline/flood.rs). Together they hold all 16 connections, and everybody else stands in line. What that costs is measured in [`offline/postgres.rs`](offline/postgres.rs) |
 | X11d | Fill the **teacher's** list with messages, until it is refused or the older ones are gone from it | A long list has the newest items, and each sender has a limit for 24 hours | The old rule is applied to what was saved. The store is told a later time for each save, so no sender ever reaches the limit | Offline and real Postgres | **Shown:** `a_list_of_somebody_else_that_gets_too_long` and `a_list_of_somebody_else_without_its_old_messages` in [`offline/flood.rs`](offline/flood.rs), and the end of [`offline/postgres.rs`](offline/postgres.rs). Either defence keeps the list readable. Only the limit keeps the older messages in it, and only for some days |
+| X12 | Hand in a text that runs as a script when a teacher reads it. Their version forgot to escape it. The script reads another pupil's work and sends it to the pupil in the teacher's name | No scripts in the app's pages: the page policy, and the closed frame | Each alone, then both | Offline, with real browsers: Chromium and Firefox. The version is a stand-in without PHP | **Shown:** `a_pupils_text_in_the_teachers_page` in [`offline/pupil_text.rs`](offline/pupil_text.rs), for a `<script>`, an `onerror` and a `javascript:` link. Either defence is enough. Without both, all three work in both browsers |
+| X12 | Leave a form open in such a text, so that the teacher's next click sends the pupil's form | **None** | | The same | **The attack works:** `a_pupils_form_in_the_teachers_page`, same place. The teacher presses "Send message" and sets an assignment in the pupil's words |
 
 ## What we can't switch off
 
