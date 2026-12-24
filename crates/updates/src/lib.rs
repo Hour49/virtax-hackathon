@@ -7,6 +7,7 @@ pub mod old_version;
 pub mod pause;
 pub mod plan;
 pub mod rebuild;
+pub mod record;
 pub mod records;
 pub mod run;
 pub mod switch;
