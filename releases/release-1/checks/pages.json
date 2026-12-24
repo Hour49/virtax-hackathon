@@ -1,9 +1,7 @@
 {
   "version": 1,
   "names": {
-    "links": [
-      "New assignment"
-    ],
+    "links": [],
     "headings": [],
     "labels": [],
     "records": []
@@ -24,9 +22,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Assignments"
-          }
+          "open": "/assignments"
         },
         {
           "expect_text": {
@@ -37,9 +33,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Messages"
-          }
+          "open": "/messages"
         },
         {
           "expect_text": {
@@ -85,9 +79,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Assignments"
-          }
+          "open": "/assignments"
         },
         {
           "expect_text": {
@@ -98,9 +90,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Submissions"
-          }
+          "open": "/submissions"
         },
         {
           "expect_text": {
@@ -111,9 +101,7 @@
           }
         },
         {
-          "follow": {
-            "link": "New assignment"
-          }
+          "open": "/new-assignment"
         },
         {
           "expect_field": {
@@ -122,9 +110,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Messages"
-          }
+          "open": "/messages"
         },
         {
           "expect_text": {
@@ -178,9 +164,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Assignments"
-          }
+          "open": "/assignments"
         },
         {
           "expect_text": {
@@ -191,9 +175,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Messages"
-          }
+          "open": "/messages"
         },
         {
           "expect_text": {
