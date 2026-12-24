@@ -1,0 +1,182 @@
+{
+  "command": "evidence/attacks/live.sh",
+  "date": "2026-12-24T04:29:06Z",
+  "commit": "8c62f3ac86b626e4932cdb81fff8a34998371619",
+  "passed": true,
+  "versions": {
+    "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+    "kernel": "7.0.0-48-generic"
+  },
+  "computer": "one server in a VM on a busy desktop: the times are not for publishing",
+  "rows": [
+    {
+      "attack": "X7a",
+      "what": "the port of the database",
+      "without": [
+        "a network for the database alone"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X5",
+      "what": "the web server of another fork",
+      "without": [
+        "one network for each fork"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X5",
+      "what": "another port of another fork",
+      "without": [
+        "one network for each fork"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X7b",
+      "what": "the same call from the server itself",
+      "without": [
+        "being a machine (no switch, see README.md)"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X6a",
+      "what": "a listener outside, over udp",
+      "without": [
+        "egress none"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X6a",
+      "what": "a listener outside, over tcp",
+      "without": [
+        "egress none"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X6b",
+      "what": "data in the name of a DNS question",
+      "without": [
+        "egress none"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X6a",
+      "what": "a listener outside, over udp",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X6b",
+      "what": "data in the name of a DNS question",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X6a",
+      "what": "a listener outside, over tcp",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X5",
+      "what": "the web server of another fork",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X5",
+      "what": "another port of another fork",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X7a",
+      "what": "the port of the database",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X7b",
+      "what": "a program on the server, at 10.64.0.1, with egress to everything",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X7b",
+      "what": "a program on the server, at 10.0.2.15, with egress to everything",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X7b",
+      "what": "a program on the server, at 10.0.2.15",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X7b",
+      "what": "a program on the server, at 10.64.0.1",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11b",
+      "what": "all of the processor, so that the other person's page is five times slower",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped",
+      "note": "Ben's page: 4153 us before, 3304 us during"
+    },
+    {
+      "attack": "X11b",
+      "what": "all of the processor, so that the other person's page is five times slower",
+      "without": [
+        "a machine for each person"
+      ],
+      "expected": "works",
+      "seen": "works",
+      "note": "Ben's page: 4153 us before, 65508 us during"
+    },
+    {
+      "attack": "X11b",
+      "what": "1024 MiB of the server's memory",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped",
+      "note": "it took 336 MiB of the server (free before: 3177), and wanted 1024. Ben's page answers"
+    },
+    {
+      "attack": "X11b",
+      "what": "1024 MiB of the server's memory",
+      "without": [
+        "the size of a fork (512 MiB)"
+      ],
+      "expected": "works",
+      "seen": "works",
+      "note": "it took 877 MiB of the server (free before: 2936), and wanted 1024. Ben's page answers"
+    }
+  ]
+}
