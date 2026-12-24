@@ -194,21 +194,29 @@ fn a_yes_during_the_tests_brings_older_records() {
     assert_eq!(stage.in_the_copies("pupil-1").len(), 1);
 }
 
-/// It can take hours. The answer stays, and nobody is asked twice.
+/// It can take hours, and each copy holds everybody's saves. So nobody looks before the answer, also not for a version
+/// that has passed already. The answer stays, and nobody is asked twice.
 #[test]
 fn what_is_saved_while_the_owner_thinks_is_looked_for_after_the_answer() {
-    let (stage, program) = tested(&[steps(&[LOOKS_NEW], Some(Safe))]);
+    let (stage, program) = tested(&[
+        steps(&[LOOKS_NEW], Some(Safe)),
+        a_wish("other", &["pupil-2"], &[GOOD], None),
+    ]);
     let question = program.questions().remove(0);
     let copies_before = copies(&program);
     assert!(stage.saves("pupil-1", "steps", LATE));
+    assert!(stage.saves("pupil-2", "other", LATE));
     assert_eq!(program.questions(), [question.clone()]);
     assert_eq!(copies(&program), copies_before, "not before the answer");
     let yes = answer(&question, true);
     assert_eq!(run(program.updates.owner_says(&yes)), Ok(()));
     assert_eq!(program.ends(), How::Switched);
     assert!(stage.check(&program));
-    let seen = stage.in_the_copies("pupil-1");
-    assert_eq!(seen, [keys(&["kept"]), keys(&["kept", LATE])]);
+    assert_eq!(copies(&program), copies_before + 1);
+    for name in ["pupil-1", "pupil-2"] {
+        let seen = stage.in_the_copies(name);
+        assert_eq!(seen, [keys(&["kept"]), keys(&["kept", LATE])]);
+    }
     assert_eq!(stage.times_asked("comparison of steps with main"), 1);
     assert_eq!(stage.uses("pupil-1"), "steps, new");
 }
