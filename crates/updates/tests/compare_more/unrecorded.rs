@@ -27,7 +27,7 @@ a page in an attribute | <iframe srcdoc='&lt;script src=/more.php>&lt;/script>'>
 const LOADS: &str = "
 a picture | <img src='/more.php' alt=''>
 a picture with a whole address, because that can be our own | <img src='https://app.example/more.php' alt=''>
-a picture for other screens | <img srcset='data:, 1x, /more.php 2x' alt=''>
+a picture for each kind of screen | <img srcset='data:,a 9x, /more.php 1x' alt=''>
 one of several pictures | <picture><source srcset='/more.php'><img alt=''></picture>
 a button | <input type=image src='/more.php' alt=More>
 a film | <video src='/more.php'></video>
@@ -54,13 +54,13 @@ the same with the code of a letter | <b style='background: \\75 rl(/more.php)'>M
 the same without url | <b style='background: image-set(\"/more.php\" 1x)'>More</b>
 the same behind a text that looks like a picture in the page \
     | <b style='--a: \"url(data:\"; background: url(/more.php)'>More</b>
-a style | <style>b { background: url(/more.php) }</style>
-letters | <style>@font-face { font-family: a; src: url(/more.php) }</style>
-a style in a drawing | <svg><style>b { fill: u<!-- -->rl(/more.php#a) }</style></svg>
+a style | <style>p { background: url(/more.php) }</style><p>More</p>
+letters | <style>@font-face { font-family: a; src: url(/more.php) } p { font-family: a }</style><p>More</p>
+a style in a drawing | <svg><style>rect { fill: u<!-- -->rl(/more.php#a) }</style><rect></rect></svg>
 another page after some time | <meta http-equiv=refresh content='5;url=/more.php'>
 the same with capitals, blanks and quotes | <meta http-equiv=REFRESH content=' 0 , Url = \"/more.php\" '>
 the same without url | <meta http-equiv=refresh content='0 /more.php'>
-the same page once more | <meta http-equiv=refresh content=30>
+the same page once more | <meta http-equiv=refresh content=1>
 ";
 
 /// These only look like it.
