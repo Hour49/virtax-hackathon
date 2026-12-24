@@ -104,6 +104,15 @@ fn a_silent_step_proves_only_what_was_recorded() {
             vec![operation(Read, "submissions.list", &["pupil-2"])],
             Failed(Fault::Reads),
         ),
+        // The whole of it could still have come.
+        (
+            "a part of the work",
+            vec![in_class(
+                operation(Read, "submissions.list", &["pupil-1"]),
+                "class-7a",
+            )],
+            SILENT,
+        ),
     ] {
         let mut input = saves();
         let step = first(&mut input.b_plus);

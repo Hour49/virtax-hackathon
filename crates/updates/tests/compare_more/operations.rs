@@ -1,6 +1,6 @@
 //! Saves and reads: what the README leaves open, lists of names that can't be used, and silent steps.
 
-use crate::support::Said::{Failed, Same, Unsure};
+use crate::support::Said::{Failed, Person, Same, Unsure};
 use crate::support::*;
 
 const SAVES: Said = Failed(Fault::Saves);
@@ -11,7 +11,8 @@ fn read(name: &str, about: &[&str]) -> DataOperation {
     operation(Read, name, about)
 }
 
-/// A read of all that a pupil has, and one of all that is in a class, show more than one of a pupil in a class.
+/// A read of all that a pupil has, and one of all that is in a class, show more than one of a pupil in a class. That one is
+/// a part of both, so if it is in their place, a person decides.
 #[test]
 fn a_person_in_a_class_is_less_than_the_person_and_the_class() {
     let of = |about: &[&str]| read("submissions.list", about);
@@ -20,7 +21,7 @@ fn a_person_in_a_class_is_less_than_the_person_and_the_class() {
     for (old, now, verdict) in [
         (narrow(), narrow(), Same),
         (narrow(), wide(), READS),
-        (wide(), narrow(), READS),
+        (wide(), narrow(), Person(Look::LooksDifferent)),
     ] {
         assert_eq!(said(&operations([vec![], old, vec![], now])), verdict);
     }

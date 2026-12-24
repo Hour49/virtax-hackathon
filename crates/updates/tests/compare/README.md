@@ -22,6 +22,9 @@ Run them with `cargo test -p yours-updates --test compare`. They need no keys an
 | Saves and reads | B+ is like B. Otherwise **failed** | The same difference. Otherwise **failed** |
 | Whether the step is possible, status, headers | B+ is like B. Otherwise **failed** | B+ is like A+. Otherwise **failed** |
 
+**One exception for reads:** if a list is read in smaller pieces, **a person decides**, in both columns. See "Which read is a
+part of another one" below.
+
 If A and A2 differ, nobody knows what is right there. In a page or a style file **a person decides**. In all else we are
 **unsure**, because nobody can see it on a page. We are also unsure if a run, a step or the answer of the check is missing,
 or if our own list of renames or shared parts is wrong.
@@ -52,6 +55,9 @@ nothing else.
 | Saves are the same exactly: operation, person, class, content, order, how often, and if they were allowed | `saves_are_the_same_or_wrong`, `saves_of_the_app_stay_with_the_wish` |
 | If the wish and the release change the same save, the version needs both changes, each in its own field. So a new value that the new app saves itself has to be there too | `a_save_that_the_release_changes_too_is_compared_by_field` |
 | Of reads we compare what kind, whose, and if they were allowed. How often, in which order and with which question doesn't matter. A list that names neither a person nor a class is another read than the one of a class, because there can be more in it | `reads_are_compared_by_kind_and_by_whose_data`, `reads_of_the_app_are_no_fault_of_the_wish` |
+| **A part of a read that is right in this step is no other data,** such as the tasks of one class beside all tasks. A read with more in it has failed, and so has one that was refused, or that no right read has in it | `a_part_of_a_right_read_is_no_other_data`, `a_part_belongs_to_what_is_right_in_the_new_app`, `a_part_is_known_by_its_new_name` |
+| **A list that is read in pieces is for a person:** the whole one is missing, and in this step the version reads a part of it that wasn't there before. If there is nothing in its place, it has failed, because a wish that works only for some people looks just like that (F04) | `a_list_that_is_read_in_pieces_is_for_a_person`, `planted_faults` |
+| **Data of somebody else beside the asker's own list, or in its place, has failed,** whoever asks. For a teacher that is a false alarm (H10) | `the_work_of_somebody_else_is_no_part_of_the_askers_own_list`, `harmless_changes` |
 | An operation gets another name only through the reviewed list, for its contract and its kind. A list that gives one name two meanings isn't used at all | `a_reviewed_rename_changes_the_name_and_nothing_else`, `a_rename_is_for_reads_too_and_for_the_app`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
 | **The fields of a save get other names only through the list, too,** all at once, also if the operation keeps its name. A new field is as before only with the value of the list. One that isn't sent counts as `null`, because the list doesn't say what the new app does without it. Two fields with one name are a bad list, because one would hide the other | `a_reviewed_rename_can_name_fields`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
 | Whether a step is possible, its status and its headers | `a_step_is_possible_or_not_as_before`, `a_status_is_as_before`, `headers_are_as_before` |
@@ -67,6 +73,41 @@ nothing else.
 | Pages just under the limits are compared to their end, and long lists come to an end | `a_page_that_is_almost_too_much_is_compared`, `a_large_page_is_compared_to_its_end`, `long_lists_that_differ_everywhere_come_to_an_end` |
 | A reason names the cause and not what came of it. It says where, and nothing that a page chose | `the_reason_counts_more_than_what_came_of_it`, `a_reason_says_where_and_nothing_of_the_page` |
 | Pages that no step opened are listed and change no verdict | `pages_that_no_step_opened_are_listed` |
+
+### Which read is a part of another one
+
+A rebuilt wish is new code, so it may ask for each class where the old one asked for all tasks. Of each read we know its kind,
+if it was allowed, whose data it asks for, and of which class. **A read is a part of another one** if both are of one kind and were
+allowed, and the other one names no person or the same one, and no class or the same one.
+
+| A right read | A read of the version | So |
+|---|---|---|
+| All tasks | The tasks of 7a | A part of it |
+| The work of Ana | The work of Ana in 7a | A part of it. The same for the work of 7a |
+| The work of Ana | The work of Ben, or of 7a | No part of it: **failed** |
+| The tasks of 7a | All tasks | There is more in it: **failed** |
+| The list of whoever asks | The work of Ana | No part of it, as far as we know: **failed** |
+
+**Why the last one is a false alarm if a teacher asks (H10):** if a list could be of one pupil and the request names none, our data
+service writes down who asks. So all the work that a teacher sees and the own work of a pupil look alike: each is the list of the
+one who asks. Ana's work is a part of the first one and not of Ben's. The recording doesn't say who is a teacher, and a page that
+Ben opens and that asks for Ana's work is just what this comparison is there for. So both have failed.
+
+**If a right list is missing,** we look for what is in its place: the parts of it that the version reads in this step and that are not
+right by themselves. In these examples the wish reads all tasks:
+
+| The version reads | So |
+|---|---|
+| The tasks of 7a and those of 7b | **A person decides.** Nobody knows if there are more classes |
+| Nothing | **Failed.** The wish may be gone for this person (F04) |
+| The tasks of 7a, and the app itself reads them on this page too | **Failed.** They were there before, so they say nothing about the wish |
+
+**The price:**
+
+- When a person is asked, the pages can look the same, because nobody sees a read on a page. If a piece is missing, only the page
+  shows it.
+- A right version that reads a teacher's list pupil by pupil is stopped.
+- The tasks of a class that the asker isn't in count as a part of all tasks too. Our data service gives nothing for them.
 
 ## Rules that these tests leave open
 
@@ -125,16 +166,17 @@ How many a real update shows is measured later (#53).
 
 | Verdict | Planted faults | Harmless changes |
 |---|---|---|
-| Failed | F06 to F12, F15, F21, F26, F27, F29 | H12, H13, H21, H22, H23: **false alarms** |
+| Failed | F04, F06 to F12, F15, F21, F26, F27, F29 | H10, H12, H13, H21, H22, H23: **false alarms** |
 | Silent, and failed when a second round ends there too | F22: the class app says 502 | none |
-| A person decides | F01 to F05, F13, F14, F16 to F20, F23 to F25, F28, F30 | H03, H08, H09, H14 to H20, H24, H25, H27, H28, H30 |
-| Same | none | H01, H02, H04 to H07, H10, H11, H26, H29 |
+| A person decides | F01 to F03, F05, F13, F14, F16 to F20, F23 to F25, F28, F30 | H03, H08, H09, H11, H14 to H20, H24, H25, H27, H28, H30 |
+| Same | none | H01, H02, H04 to H07, H26, H29 |
 
 ### What a page can't show
 
 | Lines | Why not | Where it shows |
 |---|---|---|
 | F07 to F12, F15, F27, H05, H10 to H13 | What was saved or read is not on the page. A page can also claim it, as in F10 | In the saves and reads that our own data service wrote down |
+| F04 | On a page that the wish changes, a person would only be asked, as about the right version | In a read that is missing for whoever is not in the check |
 | F03, H15 | The source of the page is as it should be | In the style files |
 | F21, H21, H22, H23 | The page only looks different. That the journey can't go on shows when somebody tries | In whether the next step is possible |
 
@@ -182,3 +224,5 @@ How many a real update shows is measured later (#53).
 - Not decided, so both answers pass these tests: a read that the wish made needless and that the new version still does, and
   something that the wish takes away and the release changes. The code takes the strict one: the first has failed, and the
   second is never the same.
+- Not decided either: the wish reads the tasks of 7a, the new app now reads all tasks on this page by itself, and the version
+  uses those. It has everything that it needs, and still a read is missing, so it has failed until now.

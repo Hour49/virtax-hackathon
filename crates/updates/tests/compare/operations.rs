@@ -1,11 +1,12 @@
 //! Saves and reads, as our own data service recorded them.
 
-use crate::support::Said::{Failed, Same, Unsure};
+use crate::support::Said::{Failed, Person, Same, Unsure};
 use crate::support::*;
 use std::iter::repeat_n;
 
 const SAVES: Said = Failed(Fault::Saves);
 const READS: Said = Failed(Fault::Reads);
+const ASKED: Said = Person(Look::LooksDifferent);
 
 type Operations = Vec<DataOperation>;
 
@@ -138,9 +139,9 @@ fn reads_are_compared_by_kind_and_by_whose_data() {
             READS,
         ),
         (
-            "another class",
+            "of one class too",
             vec![both(), in_class(both(), "class-7b")],
-            READS,
+            Same,
         ),
         ("one that is refused", vec![both(), refused(both())], READS),
     ] {
@@ -157,6 +158,184 @@ fn reads_are_compared_by_kind_and_by_whose_data() {
     ] {
         let found = said(&operations([vec![], vec![of_class()], vec![], now]));
         assert_eq!(found, verdict);
+    }
+}
+
+/// The same step, opened by a teacher.
+fn by_teacher(of: [Operations; 4]) -> CompareInput {
+    journey(vec![("teacher-1", operations(of))])
+}
+
+/// Each word is a read. `all` names nobody and no class, as the list of all tasks does. `7a` names a class, `Ana` a pupil,
+/// and `Ana+7a` both. `messages:` is another kind of data, and `!` was refused.
+fn reads(words: &str) -> Operations {
+    words.split_whitespace().map(one_read).collect()
+}
+
+fn one_read(word: &str) -> DataOperation {
+    let allowed = word.trim_end_matches('!');
+    let (name, whose) = allowed.split_once(':').unwrap_or(("work", allowed));
+    let (mut about, mut class, mut filters) = (vec![], None, vec![]);
+    for part in whose.split('+') {
+        match part {
+            "all" => {}
+            "Ana" | "Ben" => {
+                let pupil = if part == "Ana" { "pupil-1" } else { "pupil-2" };
+                about.push(pupil);
+                filters.push(format!(r#"pupil="{pupil}""#));
+            }
+            "7a" | "7b" => {
+                filters.push(format!(r#"class="class-{part}""#));
+                class = Some(format!("class-{part}"));
+            }
+            _ => panic!("nobody knows what {part} is"),
+        }
+    }
+    let mut found = with(read(&format!("{name}.list"), &about), &filters.join(" "));
+    if let Some(class) = class {
+        found = in_class(found, &class);
+    }
+    if word == allowed {
+        found
+    } else {
+        refused(found)
+    }
+}
+
+fn verdict_of(word: &str) -> Said {
+    match word {
+        "same" => Same,
+        "asked" => ASKED,
+        "wrong" => READS,
+        _ => panic!("{word} is no verdict"),
+    }
+}
+
+/// What a page reads with the wish, and what it reads in the version. The right read is still there, so only the second one
+/// counts.
+const ONE_MORE: &str = "
+same  | all        | all 7a       | one class of all
+same  | all        | all Ana      | one person of all
+same  | all        | all Ana+7a   | one person in one class
+same  | Ana        | Ana Ana+7a   | of the same person, only one class
+same  | 7a         | 7a Ana+7a    | of the same class, only one person
+wrong | 7a         | 7a all       | all of them
+wrong | Ana        | Ana all      | all of them, and not only Ana's
+wrong | Ana+7a     | Ana+7a Ana   | in every class
+wrong | Ana+7a     | Ana+7a 7a    | everybody in this class
+wrong | 7a         | 7a 7b        | another class
+wrong | Ana        | Ana Ben      | another person
+wrong | Ana        | Ana Ben+7a   | another person, in one class
+wrong | 7a         | 7a Ana+7b    | one person, but in another class
+wrong | Ana        | Ana 7a       | a class is no part of a person
+wrong | 7a         | 7a Ana       | a person is no part of a class
+wrong | all        | all messages:7a | another kind of data
+wrong | all        | all 7a!      | a part that was refused
+wrong | all!       | all! 7a      | nobody may read a part of what was refused
+wrong | all!       | all! 7a!     | refused too, but it wasn't asked for before
+wrong | all        | all 7a messages:Ana | a part doesn't hide what is new
+";
+
+/// A narrower read isn't other data (H11). A wider one still is, and so is all that no right read has in it.
+#[test]
+fn a_part_of_a_right_read_is_no_other_data() {
+    for [verdict, old, now, name] in rows(ONE_MORE) {
+        let found = said(&by_teacher([vec![], reads(old), vec![], reads(now)]));
+        assert_eq!(found, verdict_of(verdict), "{name}: {old}, now {now}");
+    }
+}
+
+/// Now the right read is gone. Something can be in its place.
+const IN_ITS_PLACE: &str = "
+asked | all        | 7a 7b        | class by class, as in H11
+asked | all        | 7a           | nobody knows if there are more classes
+asked | all        | Ana Ben      | person by person
+asked | Ana        | Ana+7a       | the person has more classes, or not
+asked | 7a         | Ana+7a Ben+7a | the class has more people, or not
+asked | all 7b     | 7a 7b        | one of the two was read anyway
+asked | Ana 7a     | Ana+7a       | it is a part of both
+wrong | all        |              | nothing, as in F04
+wrong | all 7a     | 7a           | only what was read anyway
+wrong | all Ana    | Ana          | the same for a person
+wrong | all messages:all | messages:all messages:7a | only a part of something else
+wrong | all messages:all | 7a 7b   | the other one has nothing in its place
+wrong | all        | 7a 7b!       | one part was refused
+wrong | all        | 7a messages:7a | and something new
+wrong | 7a         | all          | more than before is not in its place
+";
+
+/// Nobody knows if the pieces are all of it, so a person decides. If nothing is in its place, the wish may work only for
+/// some people (F04), and that has failed.
+#[test]
+fn a_list_that_is_read_in_pieces_is_for_a_person() {
+    for [verdict, old, now, name] in rows(IN_ITS_PLACE) {
+        let found = said(&by_teacher([vec![], reads(old), vec![], reads(now)]));
+        assert_eq!(found, verdict_of(verdict), "{name}: {old}, now {now}");
+    }
+    // What another step reads is not in its place.
+    let step = |now| {
+        let of = [vec![], reads("all"), vec![], reads(now)];
+        ("teacher-1", operations(of))
+    };
+    let found = compare(&journey(vec![step("7a 7b"), step(""), step("all")]));
+    let steps: Vec<_> = found.steps.values().map(Said::from).collect();
+    assert_eq!(steps, [ASKED, READS, Same]);
+}
+
+/// The old app, with the wish, the new app, and the version. What is right comes from the first three, as for all reads.
+const OF_THE_APP: &str = "
+asked | all  | all | all | 7a 7b  | the list of the app itself, in pieces
+same  | all  | all | all | all 7a | and one part more
+same  | all  | all | 7a  | 7a     | the release reads less now
+wrong | all  | all | 7a  | all    | the version still reads all of it
+wrong | all  | all |     | 7a     | the release doesn't read it any more
+wrong |      | all | 7a  | 7a     | only what the new app reads anyway
+asked |      | all | 7a  | 7a 7b  | and one more
+same  |      | all | 7a  | all 7a | both of them
+";
+
+#[test]
+fn a_part_belongs_to_what_is_right_in_the_new_app() {
+    for [verdict, a, a_plus, b, b_plus, name] in rows(OF_THE_APP) {
+        let found = said(&by_teacher([a, a_plus, b, b_plus].map(reads)));
+        assert_eq!(found, verdict_of(verdict), "{name}");
+    }
+}
+
+/// The version reads through the new contract. There the list can have another name.
+#[test]
+fn a_part_is_known_by_its_new_name() {
+    let line = || rename(Read, (1, "work.list"), (2, "hand_ins.list"));
+    for (name, list, verdict) in [
+        ("work.list", vec![], ASKED),
+        ("hand_ins.list", vec![line()], ASKED),
+        ("hand_ins.list", vec![], READS),
+    ] {
+        let now = reads("7a 7b").into_iter();
+        let now = now.map(|one| through(2, name, one)).collect();
+        let mut input = by_teacher([vec![], reads("all"), vec![], now]);
+        input.renames = list;
+        assert_eq!(said(&input), verdict, "{name}");
+    }
+}
+
+/// If a list could be of one pupil and the request names none, our data service writes down who asks. For a teacher, Ana's
+/// work is a part of that list. For Ben it is somebody else's, and a page that Ben opens and that asks for it is just what
+/// this comparison is there for. Nobody knows here whether the one who asks is a teacher, so both have failed. **For the
+/// teacher that is a false alarm, and we know it** (H10).
+#[test]
+fn the_work_of_somebody_else_is_no_part_of_the_askers_own_list() {
+    for person in ["teacher-1", "pupil-2"] {
+        let own = || read("work.list", &[person]);
+        for (name, now) in [
+            ("beside it", vec![own(), one_read("Ana")]),
+            ("in its place", reads("Ana")),
+            ("in one class", reads("Ana+7a")),
+        ] {
+            let step = operations([vec![], vec![own()], vec![], now]);
+            let found = said(&journey(vec![(person, step)]));
+            assert_eq!(found, READS, "{name}, {person}");
+        }
     }
 }
 

@@ -109,7 +109,9 @@ State them plainly. The README and the video script are written from this file.
   containers, no virtax). It asks a person about 8 more, so only one goes through by itself. Nobody notices the names of other pupils on a page that the wish changes anyway, the same names out of sight in its source, and a
   wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
-- **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
+- **A rebuilt wish that reads a teacher's whole list pupil by pupil is stopped by mistake.** Our data service writes such a list down as the one of whoever
+  asks, and the comparison doesn't know who is a teacher. A pupil's page that asks for another pupil's work would look the same, and that has to be stopped.
+- If a rebuilt wish reads all tasks class by class, a person is asked. Then we say that a page of the new version looks different, and often no page does.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - **A rebuilt wish that is right is stopped if a page that is new in the release looks different with it,** because the old app has no such page to compare with.
