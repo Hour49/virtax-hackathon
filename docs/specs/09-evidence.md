@@ -105,7 +105,7 @@ This shows that a crash of `control` does no harm. It says nothing about a power
 
 At the end of a live update we count that each answered save is in the database once. That shows that nothing was lost. **It doesn't show that nobody saw it lost:** a page in between could have
 come without a save that was answered long before, or from the old release after one of the new. `evidence/history/check.py SAVES LOOKS` reads what the people of a run did and saw, and looks for that.
-It is only a reader of two files, so it costs a run nothing.
+It is only a reader of two files, so it costs a run nothing. `golden-2-live.sh` asks it once nobody writes any more, and anything but 0 is a failed check of the run.
 
 **What the run writes down.** No page is opened for it.
 

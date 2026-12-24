@@ -74,7 +74,7 @@ taken at the first press. Every address that the owner asked, with its answer, i
 - **Pages:** 579 pages of the app for the five people who look, and none was broken. The slowest took 2.6 s. One of them and the four who save were each told once that the app is newer now.
 - **Saves:** 36 were answered with "saved", and each is in the database once. None was refused or given back. The longest wait was 0.3 s during the switch and 0.6 s during the copy.
 - **The history of saves and pages** breaks no rule (`-history.txt`): 161 pages with messages, and 1,616 times a finished save had to be on one, 335 of them across the switch. This was
-  checked by hand after the run, with `evidence/history/check.py` of commit 7d7a715. The script doesn't do it yet, so it is not one of the 46 checks.
+  checked by hand after the run, with `evidence/history/check.py` of commit 7d7a715. The script of that run didn't do it, so it is not one of the 46 checks.
 - **What people saw** is in `-shown/`: the page and the style sheet of each of the five, before and after.
 - **The AI:** four questions, 0.73 dollars at list prices.
 - **Commits into the ledger:** 2,586, middle 13 ms, 99% under 94 ms, longest 675 ms. No other build or test of ours ran beside it (load 20 to 35 of other programs, 16 processors).

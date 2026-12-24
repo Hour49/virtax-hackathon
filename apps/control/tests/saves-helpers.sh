@@ -34,6 +34,14 @@ nothing_lost() { # MACHINE TEXT
     expect "$2: none that was given back or refused is there, and none is there twice" "0 0" \
         "$(<"$work/wrong") $(awk -F '|' '$2 > 1' "$work/there" | wc -l)"
 }
+# Nothing lost at the end doesn't mean that nobody saw it lost before (spec 09, "One history, one checker"). Ask only
+# when nobody writes into `saves` and `looks` any more.
+nobody_saw_it_lost() {
+    local code=0
+    python3 "$ROOT/evidence/history/check.py" "$work/saves" "$work/looks" >"$work/history" 2>&1 || code=$?
+    sed 's/^/            /' "$work/history"
+    expect "nobody saw an answered save missing, or the old release after the new one (1: somebody did, 2: it proves nothing)" 0 "$code"
+}
 # The data service refuses a person who sends too much in a day (spec 02, "Long lists"). That would look like a
 # save that an update refused, so nobody may get there. It counts whatever they ever sent.
 nobody_sent_too_much() { # MACHINE
