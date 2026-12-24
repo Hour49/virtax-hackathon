@@ -145,6 +145,13 @@ impl Updates {
                 let ends = about(VersionEvent::NotUsable { number });
                 vec![ends, about(VersionEvent::TryFails { number, why })]
             }
+            // The tests are there first (2b of #41). So far the next question hears this one.
+            Err(NoBuild::NoAnswer) => {
+                let why = "There was no answer.".to_owned();
+                let why = LastFailure::NotUsable { why };
+                let ends = about(VersionEvent::NotUsable { number });
+                vec![ends, about(VersionEvent::TryFails { number, why })]
+            }
             Err(NoBuild::NotNow { why }) => return Err(Halt::Unclear(why)),
             Err(NoBuild::Ours { why }) => return Err(Halt::NotNow(why)),
         };
