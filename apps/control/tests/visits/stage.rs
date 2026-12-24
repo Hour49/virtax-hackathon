@@ -14,7 +14,7 @@ use tokio::runtime::Builder;
 use tokio::sync::Notify;
 use yours_access::Access;
 use yours_core::Answer;
-use yours_core::access::{Arrived, PersonAccess};
+use yours_core::access::{Arrived, PersonAccess, Role};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::ImageRef;
@@ -111,6 +111,7 @@ impl LiveStore for Slow {
             -> Saved, DataError;
         record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<Value>, StoreError;
         records(world: &'a World, person: &'a PersonId, family: &'a FamilyId) -> Vec<ExtraKey>, StoreError;
+        role(world: &'a World, person: &'a PersonId) -> Option<Role>, StoreError;
         access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
         everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
         change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time)

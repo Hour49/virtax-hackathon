@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::Semaphore;
 use yours_core::Answer;
-use yours_core::access::{Arrived, PersonAccess};
+use yours_core::access::{Arrived, PersonAccess, Role};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{AppSource, Migration};
 use yours_core::ids::{JobId, MachineId, PersonId, PointId, ReleaseId, RequestId, SaveStep};
@@ -503,6 +503,7 @@ passes_on! { LiveStore to live {
         -> Vec<yours_core::ids::ExtraKey>, StoreError;
     record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef)
         -> Option<serde_json::Value>, StoreError;
+    role(world: &'a World, person: &'a PersonId) -> Option<Role>, StoreError;
     everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
     change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time)
         -> PersonAccess, ChangeError;

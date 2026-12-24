@@ -2,13 +2,13 @@
 
 use super::pool::{Param, Tx, get, number};
 use super::release::live_release;
-use super::rights::{Role, role};
+use super::rights;
 use super::saves::row_id;
 use super::{access, extras, me};
 use crate::v2::{Contract, Data};
 use serde_json::{Value, json};
 use tokio_postgres::Row;
-use yours_core::access::{Arrived, Refusal};
+use yours_core::access::{Arrived, Refusal, Role};
 use yours_core::formats::class_app_v1::{MOST_ITEMS, MOST_LIST_TEXT, Read};
 use yours_core::ids::PersonId;
 use yours_core::ports::live::{DataError, StoreError};
@@ -111,10 +111,8 @@ async fn app_data(
     now: Time,
 ) -> Result<Value, DataError> {
     let who = person.as_str();
-    let sql = "SELECT role FROM people WHERE id = $1";
-    let row = tx.row("role", sql, &[&who]).await?;
-    let row = row.ok_or(DataError::Refused(Refusal::AppRule))?;
-    let role = role(get(&row, "role")?)?;
+    let role = rights::look(tx, person).await?;
+    let role = role.ok_or(DataError::Refused(Refusal::AppRule))?;
     let children = children(tx, who).await?;
     let mut family = children.clone();
     family.push(who.to_owned());
