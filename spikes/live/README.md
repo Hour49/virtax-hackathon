@@ -4,7 +4,7 @@ Throwaway code and its results, 24 December 2026. Everything ran on virtax 0.1.1
 
 **What may be published from this file** (rule of 24 December 2026):
 
-- **Times: no.** Other programs ran on the desktop too, and most runs did not record how busy it was. Two stay, because they say why our code waits: about 150 ms until a new fork answers (`docs/KNOWN.md`) and 0.2 to 1.5 s until a point is ready (spec 05). Each stands with "seen in a nested VM, no measure of virtax's speed".
+- **Times: no.** Other programs ran on the desktop too, and most runs did not record how busy it was. Two stay, because they say why our code waits: about 150 ms until a new fork answers (`docs/KNOWN.md`, spec 01) and 0.2 to 1.5 s until a point is ready (spec 05). Each stands with "seen in a nested VM, no measure of virtax's speed".
 - **Counts and memory: yes,** if the text says "virtax 0.1.19, nested VM on a desktop, stand-in app" and how many runs there were.
 - **"Up to 127 ms, in one test":** only as proof that the call for a point returns before the memory is taken. Never as a speed.
 
