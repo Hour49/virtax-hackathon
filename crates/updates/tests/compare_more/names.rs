@@ -119,8 +119,11 @@ fn whoever_looks_may_be_named() {
 #[test]
 fn whoever_looks_may_have_the_name_of_somebody_else() {
     let twins = |who: &str| {
-        let mut input = about_nico("", "", "<p>Hello, Ana Mără</p>");
-        input = journey_of(who, input);
+        // Without the header, because that one has the name of Ana on every page.
+        let page = |text: &str| format!("<html><body><p>{text}</p></body></html>");
+        let (old, wish) = (page("Page unavailable"), page("Deadline"));
+        let input = worlds(&old, &wish, &old, &page("Due date, Ana Mără"));
+        let mut input = journey_of(who, input);
         let other = PersonId::new("pupil-7").unwrap();
         input.people.insert(other, "Ana Mără".to_owned());
         said(&input)
