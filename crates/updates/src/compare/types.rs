@@ -62,7 +62,7 @@ pub enum RunState {
 pub struct RecordedStep {
     /// The page before had the link, form or field that this step needs. If not, this is the page at the
     /// address where the step ended with the wish, or without it if the wish took it away. So there is
-    /// always a page to compare with.
+    /// always a page to compare with. `contracts/journey` says what happens if nobody knows that address.
     pub possible: bool,
     /// Where the step ended, with the query.
     pub address: String,

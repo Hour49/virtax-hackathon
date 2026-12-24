@@ -23,7 +23,17 @@ Start each run with a fresh test database and fresh app forks, the same clock,
 and the same seed or authorized person's checkpoint. Scenes run in order with
 shared database state within that run. Each scene gets its own authenticated
 router session for `as`; a scene may not change person halfway through. Failures
-are recorded, not silently skipped. An action failure stops that scene.
+are recorded, not silently skipped. An action failure stops that scene, unless it
+is a step that can't be done.
+
+A step can't be done if the page has no link, form, field or button that fits, or
+several. The scene goes on then, because otherwise the pages of a wish would have
+nothing to be compared with. The world records the step as not possible and opens,
+with a GET, the address where the step ended with the wish, in A+. If the wish
+took the step away, A+ can't do it either, and it is the address where the step
+ended in A. After A come A2, B and B+, in this order. If no world can do the step,
+nobody knows an address: each world records the page that it is on once more, as
+not possible, and goes on from there.
 
 For A, A2, A+, B and B+, each world has its own database. Use the same input
 journey in each. Start A/A2/A+ from old data; migrate B/B+ independently before

@@ -90,7 +90,8 @@ How many a real update shows is measured later (#53).
 
 - **A page for every planned step in every world.** If a step can't be done in a world, it opens the address where the step
   ended with the wish, or without it if the wish took it away, and sets `possible` to false. Otherwise a wish with a page
-  of its own would never have anything to compare with.
+  of its own would never have anything to compare with. The [journey contract](../../../../contracts/journey/README.md) has
+  the whole rule.
 - The style files of each page whole, also those that another one imports.
 - A page over the router's limit as one that is too much here too. `visit` gives none then (`TooLarge`), and a missing step
   would be unsure each time.
@@ -99,6 +100,8 @@ How many a real update shows is measured later (#53).
 
 ## Limits
 
+- **F29 is published as missed.** No normal journey shows a failure that looks like nothing. The comparison would notice it,
+  as `evidence.rs` shows, if a read failed on purpose.
 - **Spaces that only a style makes visible don't count.** In the class app that is `.prose`, with the line breaks in a
   message or a piece of work.
 - Of what the parser drops we compare only how often. Two pages that drop other things equally often are the same, and what
