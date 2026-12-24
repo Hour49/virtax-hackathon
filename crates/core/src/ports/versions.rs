@@ -247,7 +247,8 @@ pub enum VisitError {
     #[error("the machine is not the app of a test world")]
     NotATest,
     /// `NotReached`: nothing was sent. `NoAnswer`: something was, and may have saved. It is also the
-    /// answer when the time was over, and when we don't know whether a save was done. `TooLarge`: the page, or more than a thousand operations.
+    /// answer when the time was over, and when we don't know whether a save was done. `TooLarge`: the
+    /// page, or more than a thousand operations.
     #[error(transparent)]
     Dial(#[from] DialError),
     /// The app answered, and the router would show it to nobody: a redirect to another site, say, or
