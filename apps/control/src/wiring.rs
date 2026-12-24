@@ -1,10 +1,10 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
 pub mod databases;
+pub mod facts;
 mod installation;
 pub mod kept_pages;
 pub mod live;
-pub mod missing;
 mod passes;
 pub mod recovering;
 pub mod releases;
@@ -20,6 +20,7 @@ use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, NoAnswer, Site, Sites};
 use crate::shell::work::{Jobs, Work};
+use crate::updates::OwnersUpdate;
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Request, Response};
@@ -40,7 +41,7 @@ use yours_core::ports::model::Model;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::OpenYeses;
-use yours_core::ports::versions::Observations;
+use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
 use yours_testkit::fleet::FakeFleet;
@@ -64,7 +65,7 @@ pub struct Ports {
     pub fleet: Arc<dyn Fleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
-    /// The same as the run of an update has.
+    /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
     pub kept: Arc<dyn KeptPages>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
@@ -98,8 +99,10 @@ pub struct Mounted {
     pub observations: Arc<dyn Observations>,
     /// The kept pages in their closed frames. It gives the owner's page their addresses.
     pub shown: Arc<ShownPages>,
-    /// Makes wishes, and builds them again for an update.
+    /// Makes wishes.
     pub builder: Arc<Builder>,
+    /// Builds them again for an update. Without an AI it is one that builds nothing.
+    pub rebuild: Arc<dyn Rebuild>,
     /// It also writes down each open yes, which an update asks for (`OpenYeses`).
     pub trials: Arc<Trials>,
 }
@@ -120,13 +123,7 @@ pub async fn mount_with(
     pass_key: [u8; 32],
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
-    let access = Arc::new(Access::new(
-        Secret::new(pass_key),
-        ports.clock.clone(),
-        ports.ledger.clone(),
-        ports.live.clone(),
-        vec![],
-    ));
+    let access = access(&ports, pass_key);
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.sentence = sentence;
     let observations = visits_to_test_worlds(&ports, access.clone());
@@ -146,7 +143,7 @@ pub async fn mount_with(
     };
     let shown_at = shown::Settings::new(&router.scheme, &router.host);
     let router = Arc::new(Router::start(outside.clone(), router).await);
-    let shown = shown_pages(ports.kept, &outside, router.clone(), shown_at);
+    let shown = shown_pages(ports.kept.clone(), &outside, router.clone(), shown_at);
     let outside = frame::Outside {
         live: outside.live,
         ledger: outside.ledger,
@@ -175,9 +172,20 @@ pub async fn mount_with(
         ],
         observations,
         shown,
+        rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
     })
+}
+
+fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
+    Arc::new(Access::new(
+        Secret::new(pass_key),
+        ports.clock.clone(),
+        ports.ledger.clone(),
+        ports.live.clone(),
+        vec![],
+    ))
 }
 
 /// `access` is the one of the data endpoint, or every page would be refused.
@@ -199,6 +207,7 @@ fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
 /// What makes a wish and lets people try it.
 struct Made {
     builder: Arc<Builder>,
+    rebuild: Arc<dyn Rebuild>,
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
     has_ai: bool,
@@ -249,8 +258,13 @@ impl Made {
             ledger: ports.ledger.clone(),
             at_once,
         });
+        let rebuild: Arc<dyn Rebuild> = match &ports.ai {
+            Some(_) => builder.clone(),
+            None => Arc::new(NoAi),
+        };
         Ok(Self {
             builder,
+            rebuild,
             trials,
             wishing: Arc::new(wishing),
             has_ai: ports.ai.is_some(),
@@ -322,6 +336,10 @@ pub struct Parts {
     pub work: Vec<Arc<dyn Work>>,
     /// `None`: this profile has no updates.
     pub updates: Option<Arc<Updates>>,
+    /// The same updates, for the owner: it is in `work` too, so whatever begins here goes on by itself.
+    pub owners_update: Option<Arc<OwnersUpdate>>,
+    /// The program's own connection, only to read through it, so that nobody opens the file a second time.
+    pub ledger: Arc<dyn Ledger>,
     pub doorman_key: Secret<String>,
 }
 
@@ -377,7 +395,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         live: live.clone(),
         release: live,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
-        ledger,
+        ledger: ledger.clone(),
         fleet,
         workspace: platform.clone(),
         dialer: platform,
@@ -392,6 +410,8 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         sites: mounted.sites,
         work: mounted.work,
         updates: None,
+        owners_update: None,
+        ledger,
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
 }

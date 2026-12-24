@@ -27,6 +27,7 @@ use yours_core::serves::World;
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
 use yours_testkit::platform::FakePlatform;
@@ -199,10 +200,10 @@ fn ports(
         fleet: Arc::new(fleet),
         workspace: platform.clone(),
         dialer: platform,
-        kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,
+        kept: Arc::new(FakeKeptPages::default()),
     }
 }
 

@@ -133,14 +133,18 @@ State them plainly. The README and the video script are written from this file.
   again and again, until the owner stops it: we can't tell a slow change from a slow server.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
-  on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
+  on the owner's list of pages. `control` reads that list when it starts, so it says nothing about a page of a release that came later: then
+  the AI hears only which step failed, and not on which page.
+- Without an AI, a wish comes along to a new release only if git can carry it over. Otherwise its person stays on the old version while that one is
+  safe, or gets the normal app. In our `live` profile the AI is off.
+- With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. The `live` profile has no AI
-  yet, so there they say that nobody can make a wish.
+- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is
+  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a wish with a real AI yet.
 - Whoever chooses the same invented person sees that person's wishes, with their words.
 - A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
@@ -190,11 +194,16 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the pages for the owner, the comparison of pages in an update,
-  building a wish again after an update, and the tool for the final measurements.
+- Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
+- A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
+  Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
+  carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
+  memory, room or times), the doorman, and how the wishes came to be (the test writes them, and no AI builds one again).
+- The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
+  search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update has passed only on fakes.
+  yet.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -238,6 +247,7 @@ State them plainly. The README and the video script are written from this file.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+  So `control` refuses it unless it listens only on this computer. It can't see a tunnel or a proxy on the same computer that lets others in.
 - That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
 - **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
   that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address
