@@ -2,10 +2,10 @@
 //! passed the owner's checks and was compared with itself.
 
 use super::Updates;
-use super::asking::{Failed, Question, Says, TOO_SLOW};
+use super::asking::{Failed, Numbered, Question, Says, TOO_SLOW, numbered};
 use super::look::plain_new_app;
 use super::record::{Going, Halt, not_now};
-use super::worlds::NoWorld;
+use super::worlds::{Data, NoWorld, Wanted, people_of};
 use crate::copy::Taken;
 use crate::plan::Event;
 use yours_core::ids::{OperationId, PointId, ReleaseId};
@@ -16,6 +16,25 @@ use yours_core::version::Verdict;
 pub(crate) fn owner_checks(release: &NewRelease) -> Vec<Question> {
     let checks = release.owner_checks.iter().cloned();
     checks.map(|check| Question { check, wish: None }).collect()
+}
+
+/// Of these checks of the owner, those that run on the live data too (spec 05, "Which data a test has").
+pub(super) fn that_only_read(owners: &[Question]) -> Numbered<'_> {
+    let mut all = numbered(owners);
+    all.retain(|(_, one)| !one.check.is_only_for_the_school());
+    all
+}
+
+/// The worlds of the owner's checks, one after the other: all of them on the invented school, and those that only read on
+/// the live data as well. In each of the two they run together.
+pub(super) fn worlds_of_the_owner<'a>(
+    school: &'a Data<'a>,
+    live: &'a Data<'a>,
+    owners: &'a [Question],
+) -> Vec<(&'a Data<'a>, Numbered<'a>)> {
+    let mut worlds = vec![(school, numbered(owners)), (live, that_only_read(owners))];
+    worlds.retain(|(_, asked)| !asked.is_empty());
+    worlds
 }
 
 impl Updates {
@@ -41,8 +60,30 @@ impl Updates {
         let release = self.release(&going.record.to).await?;
         let point = self.make_base(&release).await?;
         let questions = owner_checks(&release);
-        let wanted = plain_new_app(&release, point, &questions);
-        let world = self.world(&going.record, &wanted).await;
+        let on_live = plain_new_app(&release, point, &questions);
+        let school = Data::School(self.school(&release.id).await?);
+        for (data, asked) in worlds_of_the_owner(&school, &on_live.data, &questions) {
+            let wanted = Wanted {
+                app: on_live.app.clone(),
+                people: people_of(asked.iter().map(|(_, one)| &one.check)),
+                data: data.clone(),
+            };
+            self.passes_the_owner(going, &wanted, &asked).await?;
+        }
+        self.next_to_itself(going, &release, on_live).await?;
+        let new_app = Verdict::Passed;
+        let told = self.tell(going, &[Event::Migrated { new_app }]).await;
+        told.map_err(not_now)
+    }
+
+    /// The plain new app, in one world.
+    async fn passes_the_owner(
+        &self,
+        going: &Going,
+        wanted: &Wanted<'_>,
+        asked: &[(usize, &Question)],
+    ) -> Result<(), Halt> {
+        let world = self.world(&going.record, wanted).await;
         let world = world.map_err(|error| match error {
             NoWorld::CannotStart { .. } | NoWorld::DatabaseChange { .. } => {
                 Halt::Stop(error.to_string())
@@ -52,10 +93,10 @@ impl Updates {
             | NoWorld::NobodyThere
             | NoWorld::Ours { .. } => not_now(error),
         })?;
-        let says = self.ask(&world, 1, &questions).await;
+        let says = self.ask(&world, asked).await;
         let dropped = self.drop_worlds(&[world]).await;
         match says.map_err(Halt::NotNow)? {
-            Says::Passed => dropped.map_err(not_now)?,
+            Says::Passed => dropped.map_err(not_now),
             Says::Failed(failed) => {
                 // What the page showed stays in the test: this text is for the owner and the ledger.
                 let why = match failed {
@@ -63,22 +104,18 @@ impl Updates {
                     Failed::NotTyped { why } => why,
                 };
                 let why = format!("the new app does not pass the owner's check: {why}");
-                return Err(Halt::Stop(why));
+                Err(Halt::Stop(why))
             }
             Says::Silent(silent) => {
                 let why = format!("the new app gave no answer: {}", silent.place());
-                return Err(Halt::NotNow(why));
+                Err(Halt::NotNow(why))
             }
             Says::TooSlow => {
                 let why = format!("the owner's check on the new app {TOO_SLOW}");
-                return Err(Halt::NotNow(why));
+                Err(Halt::NotNow(why))
             }
-            Says::Unsure { why } => return Err(Halt::NotNow(why)),
+            Says::Unsure { why } => Err(Halt::NotNow(why)),
         }
-        self.next_to_itself(going, &release, wanted).await?;
-        let new_app = Verdict::Passed;
-        let told = self.tell(going, &[Event::Migrated { new_app }]).await;
-        told.map_err(not_now)
     }
 
     /// The clean point of the new main app. If it is there already, that is the answer.

@@ -25,6 +25,13 @@ pub(crate) struct Question {
     pub wish: Option<FamilyId>,
 }
 
+/// Questions that share a world, each with its number in its own list. The first is 1.
+pub(super) type Numbered<'a> = Vec<(usize, &'a Question)>;
+
+pub(super) fn numbered(questions: &[Question]) -> Numbered<'_> {
+    (1..).zip(questions).collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Says {
     Passed,
@@ -175,20 +182,18 @@ pub(crate) async fn in_time(
 
 impl Updates {
     /// All of them, one after the other, until one fails. If one is cut off, the next one doesn't begin: they share the
-    /// world, and nobody knows what the first one still does there. The first one has this number. `Err`: our own
-    /// failure.
+    /// world, and nobody knows what the first one still does there. `Err`: our own failure.
     pub(super) async fn ask(
         &self,
         world: &TestWorld,
-        first: usize,
-        questions: &[Question],
+        questions: &[(usize, &Question)],
     ) -> Result<Says, String> {
         let mut all = Says::Passed;
-        for (number, Question { check, wish }) in (first..).zip(questions) {
+        for (number, Question { check, wish }) in questions {
             let run = self.parts.checks.run(check, wish.as_ref(), world);
             let one = match in_time(&*self.parts.clock, run).await {
                 None => Says::TooSlow,
-                Some(Ok(run)) => says(run, check, number),
+                Some(Ok(run)) => says(run, check, *number),
                 Some(Err(error)) => match blame(error) {
                     Blame::TheCode { why } => Says::Failed(Failed::NotTyped { why }),
                     Blame::Nobody { why } => Says::Unsure { why },

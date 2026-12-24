@@ -2,10 +2,11 @@
 
 use super::Updates;
 use super::asking::{
-    Blame, Failed, NoAnswer, Question, Says, TOO_SLOW, blame, in_time, without_the_wish,
+    Blame, Failed, NoAnswer, Numbered, Question, Says, TOO_SLOW, blame, in_time, numbered,
+    without_the_wish,
 };
 use super::look::Begun;
-use super::new_app::owner_checks;
+use super::new_app::{owner_checks, worlds_of_the_owner};
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
 use super::worlds::{App, Data, NoWorld, Wanted, people_of};
@@ -47,6 +48,13 @@ pub(super) const MOST_WORLDS: usize = 5;
 
 /// It stands in the place of an address that the owner did not write down.
 const NOT_IN_THE_LIST: &str = "/a-page-that-is-not-in-the-owners-list";
+
+/// Each wish was written and tested alone, so it may hide what the next check looks for. The owner's checks are written to
+/// go together, and the plain new app has passed them so.
+fn each_alone<'a>(data: &'a Data<'a>, checks: &'a [Question]) -> Vec<(&'a Data<'a>, Numbered<'a>)> {
+    let checks = numbered(checks).into_iter();
+    checks.map(|one| (data, vec![one])).collect()
+}
 
 /// Most tests run in a copy of the live data, so a page there is about real people: what it showed, and what
 /// its address asked for, is not stored and never gets to the AI. The step and the reason stay, and the page
@@ -280,21 +288,20 @@ impl Updates {
         // The checks of wishes were frozen on the invented school. On live data, somebody else's task can fail them.
         let school = Data::School(self.school(&going.record.to).await?);
         let live = Data::Changed(&sides.release);
-        // Each wish was written and tested alone, so it may hide what the next check looks for. Those of the
-        // owner are written to go together, and the plain new app has passed them so.
-        let together = owners.len().max(1);
-        for (part, data, questions, in_a_world) in [
-            (Part::OwnCheck, &school, &own, 1),
-            (Part::ParentChecks, &school, &sides.inherited, 1),
-            (Part::OwnerChecks, &live, &owners, together),
+        for (part, worlds) in [
+            (Part::OwnCheck, each_alone(&school, &own)),
+            (Part::ParentChecks, each_alone(&school, &sides.inherited)),
+            (
+                Part::OwnerChecks,
+                worlds_of_the_owner(&school, &live, &owners),
+            ),
         ] {
             if !round.parts.contains(&part) {
                 continue;
             }
             let mut says = Says::Passed;
-            let numbers = (1..).step_by(in_a_world);
-            for (first, some) in numbers.zip(questions.chunks(in_a_world)) {
-                let next = self.in_a_fresh_world(going, sides, data, (first, some));
+            for (data, asked) in &worlds {
+                let next = self.in_a_fresh_world(going, sides, data, asked);
                 says = says.and(next.await?);
                 if matches!(says, Says::Failed(_)) {
                     break;
@@ -325,11 +332,11 @@ impl Updates {
         going: &Going,
         sides: &Sides,
         data: &Data<'_>,
-        (first, questions): (usize, &[Question]),
+        asked: &[(usize, &Question)],
     ) -> Result<Says, Halt> {
         let wanted = Wanted {
             app: app_of(&sides.new)?,
-            people: people_of(questions.iter().map(|one| &one.check)),
+            people: people_of(asked.iter().map(|(_, one)| &one.check)),
             data: data.clone(),
         };
         let world = match self.world(&going.record, &wanted).await {
@@ -340,7 +347,7 @@ impl Updates {
                 return Ok(Says::Unsure { why });
             }
         };
-        let says = self.ask(&world, first, questions).await;
+        let says = self.ask(&world, asked).await;
         self.drop_worlds(&[world]).await.map_err(not_now)?;
         says.map_err(Halt::Unclear)
     }

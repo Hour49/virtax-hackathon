@@ -53,10 +53,9 @@ impl Check {
     /// Other people's data can make such a check of the owner fail, although the app is right: it types, counts,
     /// says an order, or expects that something is not there. So an update runs it on the invented school only
     /// (spec 05, "Which data a test has").
-    ///
-    /// Not built yet: this is the answer of today, and `tests/check_data.rs` is red.
     pub fn is_only_for_the_school(&self) -> bool {
-        false
+        let mut scenes = self.scenes.as_slice().iter();
+        scenes.any(|scene| scene.steps.as_slice().iter().any(Step::can_be_disturbed))
     }
 
     /// Every place where a step looks for a label. A release can give one another text, and this is the only
@@ -89,6 +88,26 @@ pub enum Step {
 }
 
 impl Step {
+    /// By what others have saved since. What was there before stays: nobody can change or delete it in the app. Every kind
+    /// of step is named here, so a new one doesn't compile until somebody has decided about it.
+    fn can_be_disturbed(&self) -> bool {
+        match self {
+            Self::Do(Action::Submit(_))
+            | Self::Expect(
+                Expectation::ExpectCount(_)
+                | Expectation::ExpectOrder { .. }
+                | Expectation::ExpectAbsent { .. },
+            ) => true,
+            Self::Do(Action::Open(_) | Action::Follow(_))
+            | Self::Expect(
+                Expectation::ExpectStatus(_)
+                | Expectation::ExpectText { .. }
+                | Expectation::ExpectField(_)
+                | Expectation::ExpectRecord { .. },
+            ) => false,
+        }
+    }
+
     /// What it types or expects, a `within`, a link and a heading are no labels, also with the same text. Every kind
     /// of step and of target is named here, so a new one doesn't compile until somebody has decided about it.
     fn labels_looked_for(&mut self) -> Vec<&mut Label> {

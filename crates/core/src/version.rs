@@ -268,8 +268,6 @@ pub struct NotSeen {
     /// The live school does not have what it needs, so nobody has seen with live data what comes after it. The version
     /// goes live only after the owner has read this (spec 05, "Which data a test has"). Left out when there is none, as
     /// `how` is in `Candidate`.
-    ///
-    /// Not built yet: nobody fills it in, and nobody reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check_step: Option<String>,
 }
@@ -312,7 +310,8 @@ pub enum Verdict {
     Failed,
 }
 
-/// What the owner said about a build that `LooksDifferent`. It is not an approval for sharing.
+/// What the owner said about a build that `LooksDifferent`, or that they have read about its `check_step`. It is not an
+/// approval for sharing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnerAnswer {
     pub by: PersonId,
