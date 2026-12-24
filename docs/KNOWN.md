@@ -37,7 +37,8 @@ State them plainly. The README and the video script are written from this file.
   of waiting.
 - virtax's worker mostly says within a millisecond which machine is calling. While it makes and removes forks, a single
   answer took up to 0.58 s (nested VM, three runs, `apps/doorman/results/`). The doorman waits 1.5 s for its two
-  questions together and then refuses. So on a very busy server an honest page can be refused. Nothing is saved then.
+  questions together and then says 504. So on a very busy server an honest page can fail. Nothing is saved then, but a
+  person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - Old answers to repeated saves and expired sessions are not deleted yet.
@@ -122,6 +123,8 @@ State them plainly. The README and the video script are written from this file.
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
   How much time it saves on virtax, where all worlds share the processors, is not measured.
+- The versions of one update are tested one after the other. Side by side would save minutes but cost memory, so it is not built. The text
+  is in spec 05 ("What runs side by side"), and tests for it are on the branch `w2-15-versions-side-by-side`.
 - The owner is asked about a page before the old version is tested, and a yes ends that test. This ran on fakes only too. If the owner
   changes a no into a yes after the next try has begun, the yes comes too late: that build is removed already, and the page says so.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
@@ -136,8 +139,8 @@ State them plainly. The README and the video script are written from this file.
   although nothing may be wrong with it. The 30 seconds are a starting value, tested on fakes only.
 - An error page with the status 502, 503 or 504 can be our own silence, or broken code, and nobody can tell which. So the first one proves
   nothing, and a second round that ends at the same place counts against the version. If our doorman gives up twice in the same place, a good
-  version loses a try. If the doorman doesn't hear in time which machine is calling, it says 403, and the app shows that at once as an error
-  of its own: that still counts against the version the first time.
+  version loses a try. That includes a doorman that doesn't hear in time which machine is calling. If virtax's worker fails outright, the
+  doorman says 403, and that still counts against the version the first time.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
