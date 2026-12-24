@@ -9,6 +9,10 @@
   },
   {
     "format": "check",
+    "file": "check/examples/valid-two-groups.json"
+  },
+  {
+    "format": "check",
     "file": "check/examples/invalid-unknown-name.json",
     "error": "check.name_unknown",
     "reason": "Falling behind"

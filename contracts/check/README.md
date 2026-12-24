@@ -121,6 +121,7 @@ Three rules for whoever writes a check:
   be a name that the code writer was never told.
 - Don't set one control twice in a `submit`. "Done" and "Done" within an item can
   be the same box. The schema can't see that, so the runner refuses such a check.
+  Two different labels for one control are the page's doing: see `submit` below.
 
 Exactly one match is required, except when an expectation explicitly counts
 items. Zero matches produces `not_found`. Several matching forms, links, headings,
@@ -179,6 +180,11 @@ router's `_form_id`; a check cannot replace them. Use the actual action and fiel
 names from the page. Only same-origin POST forms with the supported encoding may
 run. The runner sends the matching origin and keeps its router session outside the
 VM.
+
+Two entries of `fields` with different labels can end at the same control or radio
+group. Then the page gave one thing two names, and the step fails with
+`ambiguous_target`. Radio groups with the same HTML `name` in one form are one group,
+whatever their legends say. The same label twice at one control is a bad check.
 
 Paths and link/form/redirect destinations stay on the same origin. For targets
 found on a page (link destinations, form actions and redirect locations), cut off
@@ -259,11 +265,11 @@ the base has neither. No other reason for not reaching a step counts. Do not
 `open` a route that the wish adds: the code writer isn't told that route.
 
 `ambiguous_target` on the base is a bad check, and it is revised before freezing. If
-only the candidate has it, the change put something on the page twice. Then it goes
-back to the code writer like any other failure, and after the last try a person
-looks at it. Never rewrite a frozen check to make a patch pass. Remove one change
-block at a time to report untested blocks; that report does not automatically reject
-a visual-only change.
+only the candidate has it, the change put something on the page twice or gave one
+control two names. Then it goes back to the code writer like any other failure, and
+after the last try a person looks at it. Never rewrite a frozen check to make a patch
+pass. Remove one change block at a time to report untested blocks; that report does
+not automatically reject a visual-only change.
 
 An accepted check is evidence with limited reach. It does not establish that the
 implementation computes its answer correctly in every case.

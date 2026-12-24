@@ -1,6 +1,6 @@
 //! Which documents the runner takes, and which it refuses before it asks for a page.
 
-use crate::forms::NEW_MESSAGE;
+use crate::forms::{HOW_IT_WENT, NEW_MESSAGE};
 use crate::site::{Site, document, outcomes, read, redirect, run, run_for};
 use serde_json::{Value, json};
 use std::fs;
@@ -11,7 +11,7 @@ use yours_core::ids::FamilyId;
 use yours_core::ports::versions::CheckError;
 use yours_testkit::build::family;
 
-/// The pages that the two valid examples visit, with their wishes in them.
+/// The pages that the valid examples visit, with their wishes in them.
 fn school() -> Site {
     let step = |number: u8, words: &str, ticked: &str| {
         format!(
@@ -39,12 +39,18 @@ fn school() -> Site {
 <tbody><tr id="person-pupil-1"><th scope="row">Ana Mără</th> <td>2</td></tr></tbody>
 </table>
 </section>"#;
+    let answered = HOW_IT_WENT
+        .replace("\"right\"", "\"right\" checked")
+        .replace("\"short\"", "\"short\" checked");
     Site::new()
         .page("/", home)
         .page("/falling-behind", at_risk)
         .page("/assignments?id=5", &assignment(""))
         .page("/assignments?id=5", &assignment(" checked"))
         .on("POST /steps", redirect(303, "/assignments?id=5"))
+        .page("/assignments?id=4", HOW_IT_WENT)
+        .page("/assignments?id=4", &answered)
+        .on("POST /how-it-went", redirect(303, "/assignments?id=4"))
         .record(Ok(Some(json!({"done": true}))))
 }
 
