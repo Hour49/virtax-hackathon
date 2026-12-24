@@ -321,7 +321,7 @@ After the three windows:
 
 ```text
 Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
-  4  sign Toma out       choose Iona Mără    "My wishes", and type: Show me one page with everything for this week.
+  4  sign Toma out       choose Iona Mără    "Make a wish", and type: Show me one page with everything for this week.
 ```
 
 The three places are taken by then, and a fourth one has no sign-in of its own. So Iona takes the place of Toma, who uses the normal app like her.
