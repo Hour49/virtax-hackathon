@@ -147,9 +147,9 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, the pages for the owner, the comparison of pages in an update,
   building a wish again after an update, and the tool for the final measurements.
-- The way from a sentence to an accepted version works only offline, in the tests of our pages
-  (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update has passed only on fakes.
+- Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
+  (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
+  AI are fakes there. Nobody has gone that way on virtax or with a real AI yet. A whole update has passed only on fakes.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
