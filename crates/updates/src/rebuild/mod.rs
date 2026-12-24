@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::slice;
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::files::{apply, changed_by, files_of};
+use yours_core::files::{apply, changed_by, files_of, on_the_main_app};
 use yours_core::formats::Route;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::ids::{BuildHash, Hash, PointId};
@@ -159,7 +159,7 @@ impl Ports {
                 (self.rebuilt(order, old, &new).await?, How::Rebuilt)
             }
         };
-        let build = self.publish(order, old, made).await?;
+        let build = self.publish(order, old, &new, made).await?;
         Ok(BuiltAgain { build, how })
     }
 
@@ -244,14 +244,22 @@ impl Ports {
         })
     }
 
-    async fn publish(&self, order: &TryOrder, old: &Build, made: Made) -> Result<Build, NoBuild> {
+    /// `app` is every file of what the version is built on now.
+    async fn publish(
+        &self,
+        order: &TryOrder,
+        old: &Build,
+        app: &[SourceFile],
+        made: Made,
+    ) -> Result<Build, NoBuild> {
         let files = hashes(made.files.iter().map(|file| (&file.path, &file.content)));
         // Before the clean point, so that nothing can fail after it.
         let hash = BuildHash::of(&order.parent.on, &files, &old.check).map_err(not_now)?;
+        let parent = &order.parent.made_of;
         let new = NewBuild {
             version: order.version.clone(),
-            parent: order.parent.made_of.point().clone(),
-            files: made.files,
+            parent: parent.main.clone(),
+            files: on_the_main_app(app, &parent.named(), &made.files),
         };
         let clean_point = match self.fleet.publish(&new).await {
             Ok(point) => point,
