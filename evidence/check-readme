@@ -603,7 +603,8 @@ def our_memory(root):
     fork = one_more_fork(root)
     return [
         Count("one more person added {} MiB against {}", [one_more_container(root), fork]),
-        Count("one more whole machine ({} MiB against {})", [fork, one_more_machine(root)]),
+        Count("for {} MiB more memory and not {}, measured with a stand-in app", [fork, one_more_machine(root)]),
+        Count("A container needs less ({} MiB)", [one_more_container(root)]),
     ]
 
 
