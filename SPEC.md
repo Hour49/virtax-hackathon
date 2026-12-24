@@ -200,7 +200,7 @@ It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We
 
 **Automatic rebuild.** Nobody has to ask for it:
 
-1. We start a new fork from the updated parent's clean point. We do not repair the failed one.
+1. We start a new fork from the clean point of the updated main app, with the files of the versions that this one is built on. We do not repair the failed one.
 2. The AI builds the wish again from the user's words. It also gets the reason the last try failed.
 3. The new version goes through the same checks. The AI cannot change them.
 4. If everything passes, the user is switched to it and told. If not, we try again from a new fork, at most three times (a starting value), so that a wish that cannot work does not cost money forever.
