@@ -71,14 +71,17 @@ run_part() (
     fi
     local selection=(--test live_database)
     local filters=()
+    local threads=1
     case "$part" in
-        data|quotas|lists|concurrency|connections|contracts) filters=("$part::") ;;
+        data|quotas|concurrency|connections|contracts) filters=("$part::") ;;
+        # Each of its tests has databases of its own, and none stops the server.
+        lists) filters=("$part::"); threads=2 ;;
         port) filters=(live_store_and_release_state_port_suite --exact) ;;
         author) selection=(--lib); filters=(--ignored) ;;
         *) echo "ERROR: unknown test part: $part" >&2; exit 2 ;;
     esac
     timeout --foreground 600 nice -n 15 cargo test --locked -j 2 -p yours-adapter-postgres \
-        "${selection[@]}" -- "${filters[@]}" --test-threads=1 --nocapture 2>&1 | tee "$logs/$part-tests.log"
+        "${selection[@]}" -- "${filters[@]}" --test-threads="$threads" --nocapture 2>&1 | tee "$logs/$part-tests.log"
     # Cargo exits successfully even when a filter matches nothing. That is a failed part.
     grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed;' "$logs/$part-tests.log" || {
         echo "ERROR: $part ran zero tests or has no successful test summary." >&2; exit 1;

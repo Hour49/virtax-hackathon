@@ -38,10 +38,15 @@ fn the_fake_passes_the_suite() {
     run(suite::contracts::run(async || setup()));
 }
 
-/// By itself, so that it runs beside the others: it makes thousands of saves.
+// Tests of their own, so that they run side by side: they make thousands of saves.
 #[test]
 fn the_fake_keeps_the_limits_on_lists_and_senders() {
-    run(suite::lists::run(async || setup()));
+    run(suite::lists::run_before_the_change(async || setup()));
+}
+
+#[test]
+fn the_fake_keeps_the_same_limits_after_the_change() {
+    run(suite::lists::run_after_the_change(async || setup()));
 }
 
 async fn plan(fake: &FakeLive) -> Switch {

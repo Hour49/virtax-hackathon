@@ -21,9 +21,13 @@ use yours_core::time::{TextTime, Time};
 pub const NOT_PROVEN: [&str; 1] =
     ["two saves at the same moment can't both be the last one that is allowed"];
 
-/// Runs every case twice: on the data of release 1, and on the changed data with both contracts.
-pub async fn run(make: impl AsyncFn() -> Setup) {
+/// Runs every case on the data of release 1. This and the next one can run side by side.
+pub async fn run_before_the_change(make: impl AsyncFn() -> Setup) {
     every_case(async || School::new(make().await, false)).await;
+}
+
+/// Runs every case on the changed data, with both contracts.
+pub async fn run_after_the_change(make: impl AsyncFn() -> Setup) {
     every_case(async || {
         let setup = make().await;
         setup.moves().await;
