@@ -803,17 +803,6 @@ fn with_apps(name: &str) -> ManagePage<'static> {
                 earlier(&[("one", Became::NotKept)]),
             ),
         }),
-        "the app of somebody else" => made(&first(&on_another(Now::Own { words: None }, &[]))),
-        "the app of somebody else, no AI" => {
-            made_without_ai(&first(&on_another(Now::Own { words: None }, &[])))
-        }
-        "the trial is over, on the app of somebody else" => made(&first(&on_another(
-            Now::Over { words: steps() },
-            &[("one", Became::NotKept)],
-        ))),
-        "an earlier wish again, on the app of somebody else" => {
-            made(&first(&on_another(Now::Again { words: steps() }, &[])))
-        }
         "the normal app" => made(&first(&page(Now::Normal, apps(InUse, Possible), vec![]))),
         "the normal app, theirs is left behind" => {
             made(&first(&page(Now::Normal, apps(InUse, LeftBehind), vec![])))
@@ -843,8 +832,25 @@ fn with_apps(name: &str) -> ManagePage<'static> {
                 ("three", Became::OutOfDate),
             ]),
         ))),
-        name => answer(name),
+        name => for_another(name).unwrap_or_else(|| answer(name)),
     }
+}
+
+/// A page `/` for somebody who uses the app of somebody else.
+fn for_another(name: &str) -> Option<ManagePage<'static>> {
+    let own = || on_another(Now::Own { words: None }, &[]);
+    Some(match name {
+        "the app of somebody else" => made(&first(&own())),
+        "the app of somebody else, no AI" => made_without_ai(&first(&own())),
+        "the trial is over, on the app of somebody else" => made(&first(&on_another(
+            Now::Over { words: steps() },
+            &[("one", Became::NotKept)],
+        ))),
+        "an earlier wish again, on the app of somebody else" => {
+            made(&first(&on_another(Now::Again { words: steps() }, &[])))
+        }
+        _ => return None,
+    })
 }
 
 /// A page `/` with nothing below it.
