@@ -262,7 +262,7 @@ while :; do
         switching=$(ms)
         "$program" owner-says-yes "$PUBLIC" "$OWNER" >"$work/yes" 2>>"$work/owner.said" || die "the owner could not say yes"
         sed 's/^/            /' "$work/yes"
-        expect "the owner looks at the pages of each question and says yes there" \
+        expect "the owner opens each question, with its pairs of pages if it has any, and says yes there" \
             "$(tr ' ' '\n' <<<"${asked##* asks-the-owner }" | sort | paste -sd ' ')" "$(cut -d : -f 1 "$work/yes" | sort | paste -sd ' ')"
         ;;
     *" over "*) break ;;
@@ -400,8 +400,9 @@ old_machines() {
 no_old_machine() { [ "$(old_machines)" = 0 ]; }
 (soon 40 no_old_machine) || true
 expect "no machine is left that nobody can use any more" 0 "$(old_machines)"
-# Without a list from virtax it says "no-answer". The check below is red then, and the rest of the run is still kept.
+# Without a list from virtax it says "no-answer". The next check is red then, and the rest of the run is still kept.
 after=$(things "$RUN") || true
+expect "virtax gave every list" yes "$([[ $after == *no-answer* ]] || echo yes)"
 echo "            machines, disks, networks, points: $after, before the update $before"
 desk machines
 echo "$heard" >"$work/machines"
