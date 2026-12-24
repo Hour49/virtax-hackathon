@@ -76,7 +76,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 **Why.** Words never say everything, and a check covers only what its writer thought of. When the builder made nine of the ten frozen wishes, 7 of 40 lines of what we had asked for were wrong, and no check noticed one of them ([ten wishes](../../evidence/ten-wishes/README.md)). Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
 
-In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene), and it has not been asked yet. [The plan](../../evidence/ten-wishes/cards/PLAN.md) says what we will count.
+In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 5 named a wrong line, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene), and it has not been asked yet. [The plan](../../evidence/ten-wishes/cards/PLAN.md) says what we will count.
 
 ### The question
 
