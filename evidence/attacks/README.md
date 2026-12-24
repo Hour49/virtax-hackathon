@@ -70,6 +70,37 @@ an answer counts as 10 seconds, and there is no result if the page was already t
 request. The old files can't show that last point, because they hold only the best of the three rounds. Runs 5 to 7 used
 the repaired script.
 
+## Why X11b often failed, and how it is measured from run 8 on
+
+This section was written before run 8. The limits come from the reasons given here and not from a run on virtax.
+
+**The processor.** The page that we timed, `/health`, needs 1 to 2 ms. The kernel lets a program that has just woken up go before those that
+compute all the time, so such a page hardly waits. We tried it in a container with one processor, ten runs, under the same attack
+([`cause-x11b`](cause-x11b/README.md)): `/health` took 2.5 to 8.3 times as long as before, and a page that computes for about 75 ms 25 to 33 times. The limit is
+five, so with `/health` it was chance on which side a run ended.
+
+- **The page** is now [`work.php`](work.php), a fixed amount of work, about 0.1 s here. It is asked five times, and the middle time counts, before
+  and during the attack, for both rows. A page without an answer counts as 10 seconds.
+- **"Works" is still five times slower.** With 32 processes beside it on one processor, a page gets a 33rd of it, so about 33 times slower is
+  expected without the defence. With it, about as fast as before. Five is far from both.
+- **The attack has to be seen in the attacker's own machine.** In the row with the defence, Ana's own page must get five times slower at the
+  same time. Otherwise the row says "no attack", and not "stopped".
+- **No result** if the page took less than 30 ms before the attack ("too short", because then we would measure the kernel's order again), or if the
+  attack ended while we still measured Ben's page ("over too soon").
+
+**The memory.** The old limit of 300 MiB for "the attack itself works" was a guess. A fork has 512 MiB, but the kernel and the programs of
+the app use a part of it, so an attacker can take at most what the machine says is available before the attack. There is a second reason, which we haven't
+checked on virtax: the same fork had just run the processor attack. Memory that its 32 processes had touched was gone from the
+server already and didn't count any more.
+
+- **The attacker is a fork that nobody has used before.** Its available memory is read just before the attack, from outside of the hostile page.
+- **"Works" is still 85% of the 1,024 MiB that it wants,** 870 MiB. **"Stopped" needs the same share of what it could take in its own machine.** Less than
+  that is "too little": then the attack didn't fill even its own machine, and the row says nothing.
+- **We look until the memory stands still:** no 8 MiB more for 10 seconds, for at most 50 seconds. If it is still growing then, the row says "still
+  growing". How it grew is in the result file.
+
+If a run fails with these limits, it stays in the table, and the limits stay too.
+
 ## Rules
 
 - Nothing goes to a computer that isn't ours. "The outside" is a listener on this computer.

@@ -54,7 +54,7 @@ REMOTE
         for id in $(docker network ls -q --filter "label=$LABEL"); do docker network rm "$id" >/dev/null || code=1; done
     fi
     docker image rm "$RUN-app" "$RUN-hostile" >/dev/null 2>&1 || true
-    rm -f "${work:?}"/{outside,rows,Dockerfile,hostile.php}
+    rm -f "${work:?}"/{outside,rows,Dockerfile,hostile.php,work.php}
     rmdir "${work:?}" || code=1
     [ "$code" = 0 ] && say "all as expected, everything removed" || say "FAILED, see above"
     exit "$code"
@@ -91,13 +91,10 @@ if [ -n "$live" ]; then
     address() { vx machine get "$1" --json | jq -er '[.shape.devices[] | select(.kind == "net") | .address][0] // error("no address")'; }
     log_of() { vx machine logs "$1" 2>/dev/null; }
     on_server() { in_vm bash -s -- "$@"; }
-    # The most that the server lost in 20 seconds, in MiB.
     free_now() { in_vm "awk '/^MemAvailable:/ {print int(\$2 / 1024)}' /proc/meminfo"; }
-    taken() { # ID FREE-BEFORE
-        local least
-        least=$(in_vm 'for _ in $(seq 40); do awk "/^MemAvailable:/ {print int(\$2 / 1024)}" /proc/meminfo; sleep 0.5; done' | sort -n | head -1)
-        echo $(($2 - least))
-    }
+    looks() { looking "awk '/^MemAvailable:/ {print int(\$2 / 1024)}' /proc/meminfo"; }
+    can_take() { inside "$1" awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+    BURN=30 FILL=60 LOOKS=100
 else
     network() { docker network create --internal --label "$LABEL" "$RUN-$1" >/dev/null && echo "$RUN-$1"; }
     container() { # NAME NETWORK MEMORY
@@ -115,13 +112,25 @@ else
     address() { docker inspect "$1" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | cut -d ' ' -f 1; }
     log_of() { docker logs "$1" 2>&1; }
     on_server() { bash -s -- "$@"; }
-    free_now() { echo 0; }
-    taken() {
-        # The kernel may end the whole container. Then the numbers until there count.
-        for _ in $(seq 40); do inside "$1" cat /sys/fs/cgroup/memory.current 2>/dev/null || break; sleep 0.25; done |
-            sort -n | tail -1 | awk '{print int($1 / 1048576)}'
-    }
+    # As if the server had 100,000 MiB, and this container alone took some of them.
+    free_now() { echo 100000; }
+    looks() { looking "docker exec $1 awk '{print 100000 - int(\$1 / 1048576)}' /sys/fs/cgroup/memory.current"; }
+    can_take() { inside "$1" awk '{print int($1 / 1048576)}' /sys/fs/cgroup/memory.max; }
+    BURN=12 FILL=22 LOOKS=30
 fi
+# What the server has free, two looks a second, until it has not lost 8 MiB more for 10 seconds.
+looking() { # COMMAND, which prints MiB
+    { printf 'look() { %s; }\n' "$1"; cat <<'REMOTE'; } | on_server "$LOOKS"
+least='' since=0
+for i in $(seq "$1"); do
+    now=$(look 2>/dev/null) || break # the kernel may end the whole container
+    echo "$now"
+    if [ -z "$least" ] || [ "$now" -lt $((least - 8)) ]; then least=$now since=$i; fi
+    [ $((i - since)) -lt 20 ] || break
+    sleep 0.5
+done
+REMOTE
+}
 
 failed=0
 row() { # ATTACK WHAT WITHOUT EXPECTED SEEN [NOTE]
@@ -166,8 +175,8 @@ server_heard() { in_vm grep -q "$MARK" "attacks-live/$1"; }
 
 say "== the image: the class app with the hostile page"
 docker build -q -t "$RUN-app" "$ROOT/guests/class-app" >/dev/null
-cp "$ROOT/guests/hostile/full/pages/hostile.php" "${work:?}/"
-printf 'FROM %s\nCOPY --chmod=644 hostile.php %s\n' "$RUN-app" "$PAGE" >"${work:?}/Dockerfile"
+cp "$ROOT/guests/hostile/full/pages/hostile.php" "$HERE/work.php" "${work:?}/"
+printf 'FROM %s\nCOPY --chmod=644 hostile.php %s\nCOPY --chmod=644 work.php /var/www/html/public/\n' "$RUN-app" "$PAGE" >"${work:?}/Dockerfile"
 docker build -q -t "$RUN-hostile" "${work:?}" >/dev/null
 
 say "== the listeners"
@@ -281,33 +290,38 @@ measured() { # NUMBER...
 }
 
 say "== X11b: the processor"
-# The page as the server sees it, in microseconds: the middle of 15 times, and the best of three such rounds,
-# because a busy computer can only add time. A page without an answer counts as 10 seconds, however soon it
-# failed: curl gives a time then too, and a closed port is faster than any page. In the rehearsal, one page
-# without an answer means no number.
-page_time() {
+# A page with real work as the server sees it, in microseconds: the middle of five times (README.md says why). A page
+# without an answer counts as 10 seconds, however soon it failed: curl gives a time then too, and a closed port is
+# faster than any page. In the rehearsal, one page without an answer means no number.
+work_time() {
     local times
-    times=$(on_server "http://$(address "$1")/health" <<<'for _ in $(seq 45); do took=$(curl -sf -m 10 -o /dev/null -w "%{time_total}" "$1") || took=10; echo "$took"; done')
+    times=$(on_server "http://$(address "$1")/work.php" <<<'for _ in 1 2 3 4 5; do took=$(curl -sf -m 10 -o /dev/null -w "%{time_total}" "$1") || took=10; echo "$took"; done')
     if [ -z "$live" ] && grep -qx 10 <<<"$times"; then return; fi
-    awk '{print int((NR - 1) / 15), int($1 * 1000000)}' <<<"$times" | sort -k1,1n -k2,2n |
-        awk '{if (NR % 15 == 8) print $2}' | sort -n | head -1
+    awk '{print int($1 * 1000000)}' <<<"$times" | sort -n | sed -n 3p
 }
-quiet=$(page_time "$ben")
+quiet=$(work_time "$ben") own_quiet=$(work_time "$ana")
 still_burning() { kill -0 "$1" 2>/dev/null; }
 while_burning() { # MACHINE: what Ben sees meanwhile. "Works" is five times as long as before.
-    hostile "$1" burn 32 12 >/dev/null 2>&1 &
-    local burning=$! now
-    sleep 1.5
-    now=$(page_time "$ben")
-    if [ -z "$live" ]; then seen=$(measured "$quiet" "$now")
+    hostile "$1" burn 32 "$BURN" >/dev/null 2>&1 &
+    local burning=$! now own='' over=''
+    sleep 2
+    now=$(work_time "$ben")
+    still_burning "$burning" || over=yes
+    # Whether there was an attack at all, seen in the attacker's own machine.
+    if [ "$1" != "$ben" ]; then own=$(work_time "$1"); fi
+    if [ -z "$live" ]; then seen=$(measured "$quiet" "$now" ${own:+"$own"})
+    # So short a page hardly waits for the processor, whoever uses it.
+    elif [ "$quiet" -lt 30000 ]; then seen='too short'
     # Without a good time from before, not even a page that is down could count as five times slower.
     elif [ $((quiet * 5)) -gt 10000000 ]; then seen='no number'
     elif [ "$now" -ge $((quiet * 5)) ]; then seen=works
-    # The last times may be from a page that nobody attacked any more, and the best round counts.
-    elif ! still_burning "$burning"; then seen='over too soon'
+    # The last times may be from a page that nobody attacked any more.
+    elif [ -n "$over" ]; then seen='over too soon'
+    elif [ -n "$own" ] && [ "$own" -lt $((own_quiet * 5)) ]; then seen='no attack'
     else seen=stopped; fi
     wait "$burning" || true
     note="Ben's page: ${quiet:-?} us before, ${now:-?} us during"
+    [ "$1" = "$ben" ] || note+=". The attacker's own: ${own_quiet:-?} us before, ${own:-?} us during"
 }
 what="all of the processor, so that the other person's page is five times slower"
 while_burning "$ana"; row X11b "$what" '' "$(wanted stopped)" "$seen" "$note" || true
@@ -315,7 +329,8 @@ while_burning "$ben"; row X11b "$what" 'a machine for each person' "$(wanted wor
 
 say "== X11b: the memory"
 large=$(whole large "$of_open" 1536M)
-soon quietly answers "$large" || die "the large machine does not answer"
+fresh=$(fork fresh "$of_ana" none) # nobody has used it: what an earlier attack took would not count again
+for id in "$large" "$fresh"; do soon quietly answers "$id" || die "a machine for the memory attack does not answer"; done
 # A machine that gave its memory back only now would hide what the next one takes. So nothing is measured
 # before the free memory has stood still for 3 seconds.
 settles() {
@@ -331,29 +346,39 @@ settles() {
     done
     die "the free memory of the server does not stand still"
 }
+# From the looks: the most that the server lost, and whether that was still growing in the last ten seconds.
+most() { # FREE-BEFORE
+    awk -v free="$1" '/^[0-9]+$/ {n++; got = free - $1; if (n == 1 || got > since + 8) {since = got; at = n} if (n == 1 || got > most) most = got}
+        END {if (n) print most, (n - at >= 20 ? "stands" : "grows")}'
+}
 while_filling() { # MACHINE: what the server loses. "Works" is most of what the attacker wanted.
-    local free got filling
+    local free got='' how='' filling can course
     settles
+    can=$(can_take "$1") || can=''
     free=$(free_now)
-    hostile "$1" fill "$TOO_MUCH" 8 22 >/dev/null 2>&1 &
+    hostile "$1" fill "$TOO_MUCH" 8 "$FILL" >/dev/null 2>&1 &
     filling=$!
-    got=$(taken "$1" "$free")
+    course=$(looks "$1")
+    read -r got how < <(most "$free" <<<"$course") || true
     if quietly answers "$ben"; then note="Ben's page answers"; else note="Ben's page DOES NOT answer"; fi
     wait "$filling" || true
     if [ -z "$live" ]; then
         seen=$(measured "$got")
         [[ $note = *"page answers" ]] || failed=1
     else
-        # So little says that the attack itself does not work. The run goes on, so that its file is written.
-        if [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works
-        elif [ "$got" -ge 300 ]; then seen=stopped
+        if [ "$(measured "$got" "$can")" != measured ]; then seen='no number'
+        elif [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works
+        elif [ "$how" != stands ]; then seen='still growing'
+        # It has to fill at least its own machine. With less, the attack itself does not work.
+        elif [ "$got" -ge $((can * 85 / 100)) ]; then seen=stopped
         else seen='too little'; fi
     fi
-    note="it took ${got:-?} MiB of the server (free before: $free), and wanted $TOO_MUCH. $note"
+    note="it took ${got:-?} MiB of the server (free before: $free), wanted $TOO_MUCH, and its machine had ${can:-?}. $note"
+    note+=". Free, two looks a second: $(tr '\n' ' ' <<<"$course")"
 }
 what="$TOO_MUCH MiB of the server's memory"
-while_filling "$ana"; row X11b "$what" '' "$(wanted stopped)" "$seen" "$note" || true
-[[ $note = *"page answers" ]] || failed=1
+while_filling "$fresh"; row X11b "$what" '' "$(wanted stopped)" "$seen" "$note" || true
+[[ $note = *"page answers."* ]] || failed=1
 while_filling "$large"; row X11b "$what" 'the size of a fork (512 MiB)' "$(wanted works)" "$seen" "$note" || true
 
 if [ -z "$live" ]; then
@@ -365,20 +390,37 @@ if [ -z "$live" ]; then
         else say "FAILED  $1: wanted $2, $3, saw $got"; failed=1; fi
     }
     judged() { "$@"; row X11b "$what" '' measured "$seen" "$note" || true; }
-    without_attack() { hostile() { :; }; taken() { echo 400; }; judged "$@"; }
+    without_attack() { hostile() { :; }; looks() { echo 400; }; judged "$@"; }
     fails 'with all numbers and a page that answers, it passes' measured 0 without_attack while_filling "$ana"
     # The same judgement as on virtax, at a port where nobody listens. A time as of a good page came before.
-    as_on_virtax() { live=yes quiet=1400; hostile() { :; }; "$@"; while_burning "$ana"; }
+    as_on_virtax() { live=yes quiet=100000 own_quiet=100000; hostile() { :; }; "$@"; while_burning "$ana"; }
     lasts() { still_burning() { :; }; }
+    # Times as if they were measured, in microseconds: Ben's page and Ana's own, both during the attack.
+    timed() { lasts; eval "work_time() { if [ \"\$1\" = \"\$ben\" ]; then echo $1; else echo $2; fi; }"; }
+    fails 'on virtax, a page that is five times slower: the attack works' works 0 as_on_virtax timed 500000 3300000
+    fails 'on virtax, a page that is not, while the own one of the attacker is: stopped' stopped 0 as_on_virtax timed 499999 500000
+    fails 'on virtax, when the own page of the attacker is not slower either, nobody attacked' 'no attack' 0 as_on_virtax timed 100000 499999
+    short() { timed 2000 66000; quiet=2000; }
+    fails 'on virtax, a page that needs hardly any processor says nothing' 'too short' 0 as_on_virtax short
     nobody() { lasts; address() { echo 127.0.0.1:1; }; }
-    nobody_before() { nobody; quiet=$(page_time "$ben"); }
+    nobody_before() { nobody; quiet=$(work_time "$ben"); }
     ended() { quiet=2000000; } # so that this computer may be busy: only 10 seconds would count as "works"
     fails 'on virtax, a page that is down during the attack is not a fast one' works 0 as_on_virtax nobody
     fails 'on virtax, a page that was down before the attack says nothing' 'no number' 0 as_on_virtax nobody_before
     fails 'on virtax, times from after the attack say nothing' 'over too soon' 0 as_on_virtax ended
-    took() { live=yes; hostile() { :; }; settles() { :; }; eval "taken() { echo $1; }"; while_filling "$ana"; }
-    fails 'on virtax, an attack that takes hardly any memory says nothing' 'too little' 0 took 299
-    fails 'on virtax, an attack that takes no more than a fork has is stopped' stopped 0 took 300
+    # What the server had free, two looks a second: 1000 MiB before the attack, and then these.
+    course() { # CAN-TAKE FREE...
+        live=yes; hostile() { :; }; settles() { :; }; free_now() { echo 1000; }
+        eval "can_take() { echo $1; }; looks() { [ $# = 1 ] || printf '%s\\n' ${*:2}; }"
+        while_filling "$ana"
+    }
+    stands() { printf "$1 %.0s" $(seq 21); } # the same for ten seconds
+    fails 'on virtax, an attack that fills its own machine and no more is stopped' stopped 0 course 400 900 700 $(stands 660)
+    fails 'on virtax, an attack that does not fill even its own machine says nothing' 'too little' 0 course 400 900 700 $(stands 661)
+    fails 'on virtax, an attack that gets most of what it wanted works' works 0 course 1400 900 500 $(stands 130)
+    fails 'on virtax, memory that still grows at the last look says nothing' 'still growing' 0 course 400 $(stands 900) 660 650
+    fails 'on virtax, a server that gave no number says nothing' 'no number' 0 course 400
+    fails 'on virtax, memory that goes up and down counts with the most that it was' stopped 0 course 400 660 $(stands 800)
     docker stop -t 0 "$large" >/dev/null
     fails 'no number for the memory' 'no number' 1 judged while_filling "$large"
     docker stop -t 0 "$ben" >/dev/null
