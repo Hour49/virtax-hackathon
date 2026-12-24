@@ -80,6 +80,8 @@ pub enum Event {
     Switched(OperationId),
     /// The live database says that this switch did not happen and can't happen any more.
     SwitchNeverHappened(OperationId),
+    /// The same, and nothing is wrong with the update: it can be tried again, under a new operation.
+    SwitchPutOff(OperationId),
     /// The owner calls it off, or something failed before the switch.
     Stopped,
     /// It is over, and nothing of its tests is left.

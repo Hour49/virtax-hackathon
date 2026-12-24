@@ -21,6 +21,9 @@ pub trait Releases: Send + Sync {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewRelease {
     pub id: ReleaseId,
+    /// The one that it was made to replace: its database changes lead from there. None if it is only for a
+    /// first installation.
+    pub previous: Option<ReleaseId>,
     pub app: AppSource,
     /// The database changes, in order.
     pub migrations: Vec<Migration>,

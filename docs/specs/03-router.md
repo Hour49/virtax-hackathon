@@ -184,7 +184,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
-- **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
+- **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 
