@@ -13,7 +13,8 @@ The first one needs the VM of [infra](../../infra/README.md) with room for five 
 in `results/`, also when it fails: command, commit, date, version, computer, every cut, and how it ended. The raw numbers stay in the folder
 that its first lines name.
 
-**It has not run on virtax yet.** So there is no result, only the script and its test.
+**24 December 2026, 16:40, on virtax: 8 cuts, 0 failed** (`results/`, commit 8a8a5a7, one run). Every save that was answered before a cut is there after it, with none missing in
+between, and each database repaired itself. The live database never started again, and all four clients went on saving.
 
 | A cut fails if | Shown on fakes |
 |---|---|
