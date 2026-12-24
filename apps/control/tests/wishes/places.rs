@@ -93,15 +93,16 @@ fn nothing_that_the_test_missed_is_left_out() {
         edit("pages/week.php"),
         new("lib/dates.php"),
         edit("lib/dates.php"),
+        edit("pages/messages.php"),
     ]);
-    // Without part 5, part 6 doesn't fit. Nobody tried it without part 2.
+    // Without part 5, the last two don't fit. Nobody tried it without part 2.
     let found = unsure(
         &parts,
         &passed_without(
             &[
                 (3, "public/app.css", &[]),
                 (4, "pages/week.php", &[]),
-                (5, "lib/dates.php", &[6]),
+                (5, "lib/dates.php", &[6, 7]),
             ],
             &[2],
         ),
@@ -112,12 +113,13 @@ fn nothing_that_the_test_missed_is_left_out() {
         "how it looks: colours, sizes and spaces",
         "the new page",
         "something that every page shares",
+        "the page \"Messages\"",
     ];
     assert_eq!(found.places, places);
     let sentences = [
         "It still passed without part 3 (public/app.css).",
         "It still passed without part 4 (pages/week.php).",
-        "It still passed without parts 5 and 6 (lib/dates.php).",
+        "It still passed without parts 5, 6 and 7 (lib/dates.php, pages/messages.php).",
         "We didn't try it without part 2 (pages/home.php).",
     ];
     assert_eq!(found.parts, sentences);

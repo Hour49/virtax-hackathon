@@ -608,4 +608,7 @@ fn nobody_sees_anything_of_somebody_else() {
     let shared = facts("three", &both);
     assert_eq!(shared.page_of_the_app().now, Now::Own { words: None });
     assert_eq!(shared.page_of_the_app().apps[0], normal(Choice::Possible));
+    // "You can go back at any time", also for somebody who has no app of their own.
+    let back = facts("three", &bens).page_of_the_app().apps;
+    assert_eq!(back, [normal(Choice::Possible)]);
 }

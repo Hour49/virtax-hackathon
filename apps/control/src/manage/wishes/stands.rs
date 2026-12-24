@@ -64,7 +64,7 @@ impl From<Result<Look, NotYet>> for Built {
 pub struct Page {
     pub now: Now,
     /// "Which app do you use?": the normal app, then a line for each wish that they said yes to, the oldest
-    /// first. Empty if they never said yes, because then there is nothing to choose.
+    /// first. Empty if they never said yes and use the normal app, because then there is nothing to choose.
     pub apps: Vec<App>,
     /// Their other wishes that came to nothing, the newest first.
     pub earlier: Vec<Earlier>,

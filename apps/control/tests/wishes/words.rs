@@ -3,11 +3,12 @@
 //! **No other test repeats a sentence of ours.** One that has to know a page asks for its `heading`, by the
 //! name that the page has here.
 
-use crate::reader::read;
+use crate::reader::{names, read};
 use control::frame::{ManagePage, Says};
 use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{App, At, Became, Choice, Earlier, Now, Page};
 use control::manage::wishes::words::{self, Around, NotSent, Shows};
+use std::collections::BTreeSet;
 use std::num::NonZeroU8;
 use yours_core::access::Role;
 use yours_core::formats::Label;
@@ -285,6 +286,8 @@ You can go back at any time.
 # This is your app now
 You can go back at any time.
 [*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
 {another}"),
     ("their own app, no AI", Says::Fine, "
 # This is your app now
@@ -659,6 +662,14 @@ pub fn shown(name: &str) -> ManagePage<'static> {
             problem: None,
         }),
         "their own app" => made(&first(&page(own, apps(Possible, InUse), vec![]))),
+        "the app of somebody else" => {
+            let normal = apps(Possible, InUse).remove(0);
+            made(&first(&page(
+                Now::Own { words: None },
+                vec![normal],
+                vec![],
+            )))
+        }
         "the normal app" => made(&first(&page(Now::Normal, apps(InUse, Possible), vec![]))),
         "the normal app, theirs is left behind" => {
             made(&first(&page(Now::Normal, apps(InUse, LeftBehind), vec![])))
@@ -711,7 +722,6 @@ fn state(name: &str) -> Option<Now> {
         "ready, all noticed" => ready(trying(7), Unsure::default()),
         "ready, one more day" => ready(left(2 * 86_400 - 1), Unsure::default()),
         "ready, less than an hour" => ready(left(3_599), Unsure::default()),
-        "the app of somebody else" => Now::Own { words: None },
         "the trial is over" => Now::Over { words },
         "not built" => Now::NotBuilt {
             words,
@@ -919,4 +929,33 @@ fn only_a_page_that_changes_by_itself_loads_again() {
             );
         }
     }
+}
+
+/// Whoever can't see the page hears a list of buttons, links and fields. "Use this" twice helps nobody.
+#[test]
+fn every_button_and_every_field_has_a_name_of_its_own() {
+    for (name, _, _) in PAGES {
+        let names = names(&shown(name).body);
+        assert!(names.iter().all(|one| !one.is_empty()), "{name}: {names:?}");
+    }
+    let ideas = [("steps", "Tick off steps."), ("clock", "Show a clock.")];
+    let apps = ideas.map(|(id, words)| App {
+        version: wish(id),
+        words: Some(text(words)),
+        is: Choice::Possible,
+    });
+    let earlier = ideas.map(|(id, words)| Earlier {
+        wish: version(id),
+        words: text(words),
+        became: Became::NotKept,
+    });
+    let page = Page {
+        now: Now::Normal,
+        apps: apps.into(),
+        earlier: earlier.into(),
+    };
+    let names = names(&made(&first(&page)).body);
+    let different: BTreeSet<_> = names.iter().collect();
+    // Two buttons, two links, the field for a wish and its button.
+    assert_eq!((names.len(), different.len()), (6, 6), "{names:?}");
 }

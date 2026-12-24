@@ -112,6 +112,30 @@ fn sends(button: ElementRef<'_>) -> String {
     parts.join("; ")
 }
 
+/// What somebody hears who can't see the page: the name of each link, button and field.
+pub fn names(body: &str) -> Vec<String> {
+    let page = Html::parse_document(body);
+    let text = |of: ElementRef<'_>| {
+        let words: Vec<_> = of.text().flat_map(str::split_whitespace).collect();
+        words.join(" ")
+    };
+    let all = select("main a, main button, main textarea");
+    let names = page.select(&all).map(|one| {
+        if let Some(name) = one.attr("aria-label") {
+            return name.to_owned();
+        }
+        if one.value().name() != "textarea" {
+            return text(one);
+        }
+        let label = format!("label[for=\"{}\"]", one.attr("id").unwrap_or_default());
+        page.select(&select(&label))
+            .next()
+            .map(text)
+            .unwrap_or_default()
+    });
+    names.collect()
+}
+
 /// No text from outside became markup, wherever it stands.
 pub fn assert_harmless(body: &str) {
     let page = Html::parse_document(body);
