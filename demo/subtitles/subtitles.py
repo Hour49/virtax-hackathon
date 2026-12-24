@@ -68,7 +68,7 @@ LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we
 KILL, WINDOWS, MISTAKE = "0:00", "0:17", "1:43"
 NAME, NAME_SECONDS = "Wishtree.", 1
 OPENING = "We planted a mistake in a change that an AI wrote: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. The old app twice: what differs there is noise. In one, a message was saved twice. That stopped it."
-OTHER_KILL = "We kill a test program made of our server's parts, in the middle of the switch. The real server repairs it."
+OTHER_KILL = "A test program made of our server's parts updates a running app. We kill it. The real server repairs. We kill that too. Its second try works. At the end, each answered save was there once."
 # The name of each pause, and the plan's note where it is.
 PAUSES = {"page-back": "silence until the page is back", "switch": "the switch"}
 

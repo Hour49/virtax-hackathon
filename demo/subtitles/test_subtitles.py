@@ -151,7 +151,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(said().count("Wishtree"), 1)
         self.assertNotIn("We broke this line", said())
         self.assertIn(subtitles.OTHER_KILL, said())
-        self.assertNotIn("We kill it", said())
+        self.assertNotIn("This is our own server", said())
 
     def test_with_the_kill_the_plan_keeps_its_order(self):
         kill = Forms(on=("kill",))
@@ -405,8 +405,8 @@ class Program(unittest.TestCase):
         self.assertRegex(given, r",low,,0,0,0,,We planted a mistake")
         self.assertRegex(given, r",above,,0,0,0,,One school app")
         self.assertRegex(given, r",above,,0,0,0,,Now the app itself")
-        # The terminal is a take too: the line about its failed checks stands in its strip.
-        self.assertRegex(given, r",above,,0,0,0,,We kill a test program")
+        # The terminal is a take too: the line about who was killed stands in its strip.
+        self.assertRegex(given, r",above,,0,0,0,,A test program made of")
         self.assertIn("ass=all.ass", (self.folder / "ffmpeg.said").read_text())
         self.assertFalse(list(self.folder.glob("*.part.mp4")))
 
