@@ -1,10 +1,9 @@
 //! A change on files in memory.
 
-use super::parse::quote;
+use crate::formats::change::{Block, FilePath, MAX_CHANGE, SourceFile};
+use crate::text::Text;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
-use yours_core::formats::change::{Block, FilePath, MAX_CHANGE, SourceFile};
-use yours_core::text::Text;
 
 /// The first block that does not fit. The text goes to the AI with its next try.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -105,4 +104,9 @@ fn edit(content: &[u8], find: &Text<MAX_CHANGE>, replace: &str) -> Result<String
         }
     }
     Err(Misfit::NoMatch { start })
+}
+
+/// What an error repeats of a text. A long line would flood the prompt.
+pub fn quote(text: &str) -> String {
+    text.chars().take(80).collect()
 }
