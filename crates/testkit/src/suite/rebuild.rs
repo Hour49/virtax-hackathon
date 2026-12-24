@@ -2,12 +2,13 @@
 
 use super::cases;
 use std::sync::Arc;
+use yours_core::formats::change::Block;
 use yours_core::ports::versions::{Rebuild, RebuildError, RebuildOrder};
 
 /// What `crates/wishes` tests by itself.
 pub const NOT_PROVEN: [&str; 2] = [
     "the question holds the names of the check, and nothing that it expects",
-    "the change fits the files of the new parent",
+    "the change fits the files of the new parent, and gives exactly `files`",
 ];
 
 pub struct Setup {
@@ -31,6 +32,14 @@ async fn a_broken_answer_is_an_error_and_the_next_try_is_new(setup: Setup) {
         ..setup.order
     };
     let rebuilt = setup.rebuild.rebuild(&second).await.unwrap();
-    assert!(!rebuilt.change.as_slice().is_empty());
+    let blocks = rebuilt.change.as_slice().iter();
+    let named: Vec<_> = blocks
+        .map(|block| match block {
+            Block::Edit { file, .. } | Block::New { file, .. } => file,
+        })
+        .collect();
+    // The caller publishes them as they are, so none of them may be missing or come from somewhere else.
+    assert!(!rebuilt.files.is_empty());
+    assert!(rebuilt.files.iter().all(|file| named.contains(&&file.path)));
     assert!(!rebuilt.made_by.model.is_empty() && !rebuilt.made_by.prompt_version.is_empty());
 }
