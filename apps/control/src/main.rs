@@ -1,10 +1,12 @@
 //! `control <profile.json>` starts both listeners, prints their bound addresses, and drains on a signal.
 
+use control::frame::Starting;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
-use control::shell::serve::{Entrance, Shell};
+use control::shell::serve::{Entrance, Shell, Waiting};
 use control::shell::settings::{Settings, SettingsError};
-use control::shell::site::Public;
+use control::shell::site::{Public, Sites};
+use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
 use std::io::{Read, Write};
 use std::net::SocketAddr;
@@ -66,7 +68,29 @@ async fn run() -> Result<(), StartError> {
     let data_address = data
         .local_addr()
         .map_err(|_| StartError::Listen { part: "data" })?;
-    let parts = wiring::connect(&settings, public_address.port()).await?;
+    // Both take from the same queue, so nobody is turned away when the second one takes over.
+    let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
+    let starting = Arc::new(Starting {
+        ids: Arc::new(SystemIds),
+    });
+    let sites = Sites {
+        app: starting.clone(),
+        trial: starting.clone(),
+        manage: starting.clone(),
+        views: starting,
+    };
+    let meanwhile = Entrance {
+        door: Box::new(meanwhile),
+        site: Arc::new(Public::new(&settings.host, sites)),
+    };
+    let waiting = Waiting::start(meanwhile, settings.limits);
+    let parts = tokio::select! {
+        parts = wiring::connect(&settings, public_address.port()) => parts?,
+        // What is half made then, the next start takes away, as after a crash.
+        _ = terminate.recv() => return Ok(()),
+        _ = interrupt.recv() => return Ok(()),
+    };
+    waiting.stop().await;
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
@@ -108,6 +132,12 @@ async fn bind(address: SocketAddr, part: &'static str) -> Result<TcpListener, St
     TcpListener::bind(address)
         .await
         .map_err(|_| StartError::Listen { part })
+}
+
+fn twice(listener: TcpListener) -> std::io::Result<(TcpListener, TcpListener)> {
+    let one = listener.into_std()?;
+    let other = TcpListener::from_std(one.try_clone()?)?;
+    Ok((TcpListener::from_std(one)?, other))
 }
 
 fn stop_signal(kind: SignalKind) -> Result<Signal, StartError> {
