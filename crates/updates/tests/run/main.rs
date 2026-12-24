@@ -16,6 +16,7 @@ mod outside;
 mod owner;
 mod results;
 mod room;
+mod side_by_side;
 mod slow;
 mod stage;
 mod stops;

@@ -2,6 +2,7 @@
 //! ends the start with its name.
 
 use super::databases::{self, Databases, Streams};
+use super::kept_pages::KeptPagesFolder;
 use super::missing::NotBuilt;
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
@@ -61,6 +62,7 @@ pub struct Live {
     pub ledger: Arc<SqliteLedger>,
     pub fleet: Arc<MachineFleet>,
     pub dialer: Arc<dyn Dialer>,
+    pub kept: Arc<KeptPagesFolder>,
 }
 
 fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
@@ -136,6 +138,7 @@ struct UpdateParts {
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
+    kept: Arc<KeptPagesFolder>,
 }
 
 impl UpdateParts {
@@ -168,6 +171,7 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
+            kept: live.kept.clone(),
         }
     }
 
@@ -206,6 +210,7 @@ impl UpdateParts {
             records: missing.clone(),
             old_with_new: missing,
             observations: mounted.observations.clone(),
+            kept: self.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock: Arc::new(SystemClock),
@@ -332,6 +337,7 @@ impl Live {
             ledger,
             fleet: Arc::new(MachineFleet::new(outside, settings)),
             dialer: platform,
+            kept: Arc::new(KeptPagesFolder::beside(ledger_file)),
         })
     }
 
@@ -342,6 +348,7 @@ impl Live {
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
             dialer: self.dialer.clone(),
+            kept: self.kept.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
         }

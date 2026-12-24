@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    How, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
+    How, NotSeen, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
 };
 
 /// How often one version is built again on one build of its parent (starting value).
@@ -130,6 +130,8 @@ pub enum VersionEvent {
         part: Part,
         verdict: Verdict,
     },
+    /// What the comparison of this new build says nothing about. Stored together with its verdict.
+    NotSeen { build: BuildHash, not_seen: NotSeen },
     /// Only this new build gave no answer in this part. The first time we don't know why. When a later
     /// round ends in the same place, the part has failed, and the next try hears `why`. Send it after
     /// `TestsBegin`.
