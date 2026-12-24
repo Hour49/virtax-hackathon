@@ -2,55 +2,69 @@
 
 Ask for a change in plain words, get your own version of the app, and keep it when the app is updated.
 
-A pupil asks: "Split long tasks into short steps and let me tick them off." An AI writes that change, a check shows that it
-works, and the pupil tries it before saying yes. From then on this pupil gets their own version at the same address. Everybody else
-still sees the normal app. When the app gets a new release, every version is tested on a copy of the live system, and people are
-moved only if their version passes.
+<!-- MISSING: the tree of the first complete live update, evidence/golden-2/tree/tree.svg, drawn from its ledger. -->
+*Missing: a picture of a real update. The app is the trunk, each wish is a branch, and each half circle is a release.*
 
-That is the goal. Not all of it works yet: [What works today](#what-works-today) says which parts do.
+A pupil asks: "Split long tasks into short steps and let me tick them off." An AI writes the change, a check shows whether it works, and
+the pupil tries it in a virtual machine of their own before saying yes. When the app gets a new release, every version is built and tested
+again on a copy of the live system, and nobody is moved to a version that failed.
 
-Built on [virtax](https://github.com/boxd-sh/virtax) for its holiday hackathon, in Rust, with a small school app in PHP as the app that
-changes.
+<!-- MISSING: the video, at most 3 minutes. -->
+*Missing: the video.*
 
-## What works today
+An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP as the app that changes.
 
-| | Where it ran | Look here |
+## What ran, and what didn't pass
+
+| | Where it ran | Result |
 |---|---|---|
-| A hostile version asks for another person's data in six ways and gets nothing | On virtax, 51 of 51 checks in each of two runs. One of the six never works, also without our defences | [evidence/golden-3](evidence/golden-3/README.md) |
-| Attacks run with their defence on, and again with it off where that is possible, to show what stops them | On this computer and on virtax. Two attacks still work | [evidence/attacks](evidence/attacks/README.md) |
-| Ten wishes built, then moved to a new release | In containers, by scripts. **6 of 10 moved, our target was 9** | [evidence/first-test-2](evidence/first-test-2/RESULT.md) |
-| A wish in Pixelfed survives a real update | In a fork on virtax, twice, by scripts. Nobody was moved | [experiments/pixelfed](experiments/pixelfed/vm/README.md) |
-| A whole update: copy, test, switch, and one version that fails | Only on fakes so far. The switch alone also ran on virtax | [golden path 2](apps/control/tests/golden_2) |
+| **An update from beginning to end,** with people saving, three wishes and a real AI | virtax | **Not passed: [34 of 35 checks](evidence/golden-2/results/golden-2-2026-12-24-131008.txt).** Two of three wishes were built again and moved, the third person kept the old version. Each of 114 confirmed saves was there once. But two pages were errors, a 502 and a 409, and we allow none |
+| **A hostile version** asks for another person's data in six ways | virtax | Gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs. One of the six never worked, not even without our defences, so we can't say what stops it |
+| **28 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | [24 stopped, and we show by what](evidence/attacks/README.md). For 3 we can't show that. **One still works:** two hostile versions together can hold every database connection |
+| **Ten wishes** through our own builder | Containers | 9 of 10 came out. Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, and only 2 or 3 of the ten wishes right in every line |
+| **The same ten wishes** moved to a new release, by scripts | Containers | [6 of 10](evidence/first-test-2/RESULT.md). Our target was 9. One renamed label stopped the other four |
+| **Faults that we planted,** beside changes that do no harm | Containers | [4 of 5 faults noticed. 2 of 5 harmless changes stopped by mistake](evidence/faults/README.md) |
+| **A real app, Pixelfed:** one wish and one real update | A fork on virtax | [The wish survived, twice](experiments/pixelfed/vm/README.md). Scripts and coding agents did it, not our product |
 
-**Not finished:** the pages for making a wish, the connection to a real AI in our server, sharing a version, and a whole update on virtax.
-[docs/KNOWN.md](docs/KNOWN.md) has every limit that we know.
+**Not on virtax yet:** the whole way from a sentence to an accepted wish. The recordings of the attacks are also on one page:
+[Try to break it](https://wishtree.bogdantruta.com/break-it).
 
-## What makes this hard
+## What was hard
 
-**Nobody has reviewed the code.** An AI wrote it, so we treat every version as hostile. It gets a machine of its own, no way to the
-internet, and no key to anything. What it says about itself is only a claim.
+**Finding out whose fault a changed page is.** After an update every page may look different, and that is no fault. So the same clicks run
+in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
+two is noise. What the release changed for everybody is not blamed on the wish. The rest is judged
+[step by step](crates/updates/src/compare/step.rs), for pages and for saves.
 
-**Every person may want something else.** Starting the whole app for each of them takes too long and needs too much memory. A fork of
-a running machine starts warm and shares the memory that it doesn't change.
+**Moving everybody at one moment, or nobody.** Our server can die in the middle. Then its own notes prove nothing, so
+[only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
+everything can be taken back. After it nothing goes back, because people have saved since.
 
-**The app goes on changing.** A new release can break a version, or quietly drop what somebody added. So we want to know before
-anybody is moved. A copy of the live system gets the new release, each wish is brought along or built again, and its check runs there. If
-it fails, that person keeps the old version where that is safe, and otherwise gets the normal app.
+**Letting somebody stay behind.** If a wish can't be built again, the old version may still work beside the new release, or it may damage
+the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
+the old version isn't safe, the person gets the normal app.
+
+**Code that nobody has reviewed.** An AI wrote it, so every version counts as hostile. It has no key, no way to the internet and no
+connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
+page. [Every data request is checked](crates/access/src/service.rs) against the pass and against what virtax says about the caller.
+
+**Calls without an answer.** If virtax doesn't answer in time, the machine may exist or not. That is a
+[result of its own](crates/core/src/ports/platform.rs), `Unknown`. We look for the machine by its label and don't create a second one.
 
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from that moment.
 
-| We need | We use | Where |
+| We need | We use | Code |
 |---|---|---|
-| A version that starts warm, one for each person | Points and forks | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
-| Idle people who cost little | Hibernate and wake. An idle fork sleeps after ten minutes | [`decisions.rs`](crates/fleet/src/machines/decisions.rs) |
+| To test an update on real data while people work | A point of the running database machine. Saves wait for a moment, and each test world is a fork of it | [`copy`](crates/updates/src/copy/mod.rs) |
+| To know who is asking, whatever the caller claims | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
+| A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network for each fork, and `Egress::Nothing` | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
-| To know which machine is asking for data | A host service that asks virtax `WhoIs` for every connection | [`apps/doorman`](apps/doorman/src/whois.rs) |
-| To try an update on real data | A point of the database's machine, taken while people work | [`copy`](crates/updates/src/copy/mod.rs) |
+| Idle people who cost little | Hibernate and wake | [`decisions.rs`](crates/fleet/src/machines/decisions.rs) |
 
-A container needs less memory than a fork. We use forks because each one has a kernel and a network of its own, and because a running
-system can be copied together with its memory.
+**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). We use forks because each one has a kernel
+and a network of its own, and because a running database can be copied together with its memory.
 
 ## How it is built
 
@@ -68,107 +82,60 @@ system can be copied together with its memory.
         [ ] = a virtual machine of its own
 ```
 
-When Ana opens a page:
+- Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait.
+  [A test](crates/layers/src/lib.rs) fails if a crate depends on something that the [architecture](docs/ARCHITECTURE.md) doesn't allow.
+- Each trait has a real side and a fake one, and [the same tests](crates/testkit/src/suite) run against both. A fake can't prove that forks are kept
+  apart, so everything about isolation also runs on virtax.
+- An attack has to work once its defence is switched off, or the test that stops it proves nothing. Only test programs have such switches.
+- The AI proposes and the code decides. The check for a wish is written before the change, and it is data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
-1. The router finds out who is asking and which version they use. It starts or wakes Ana's fork if it has to.
-2. It signs a pass for this one page. The pass names the person, the version and the machine, and runs out after 60 seconds at the latest.
-3. It sends the request to the fork, together with the pass.
-4. The app in the fork needs data. It can reach only the doorman, a small program of ours on the server.
-5. The doorman doesn't believe what the caller says about itself. It asks virtax which machine is calling, and tells `control`.
-6. `control` answers only if the machine, the person and the pass belong together, and only with data that Ana may see. The page goes
-   back to the browser, into a closed frame with an address of its own.
-
-So a hostile version has Ana's page and Ana's rights while Ana uses it, and nothing of Ben's.
-
-virtax, the database, the AI and the clock each sit behind an interface with a real side and a fake one. That way the decisions and the
-whole paths can be tested on any computer without keys. A fake can't show that forks are kept apart, so everything about isolation
-has to run on virtax too.
-
-More: [architecture](docs/ARCHITECTURE.md), [what we set out to build](SPEC.md), [one text for each part](docs/specs).
-
-## Attacks
-
-[evidence/attacks](evidence/attacks/README.md) lists every attack with its defence on and off, and the ones that still work.
-
-## A real app: Pixelfed
-
-The school app is ours, so it could be made to fit. [Pixelfed](https://github.com/pixelfed/pixelfed) is a photo app that others wrote.
-We took one wish, "Turn my profile into a shop window for my bakery, with pickup times", and one real update, from v0.15.2 to
-v0.16.0-beta1.
-
-| The wish on the old release | After the plain update | After the update with the wish |
-|---|---|---|
-| ![The bakery's profile, with a panel "Pickup" and three days](experiments/pixelfed/wish/pictures/old-version.jpg) | ![The same profile in the new design, without pickup times](experiments/pixelfed/wish/pictures/plain-new-release.jpg) | ![The new design, with a panel "Pickup" and the same three days](experiments/pixelfed/wish/pictures/updated.jpg) |
-
-The plain update drops the pickup times from the page. A plain `git merge` doesn't save them either: it stops at six conflicts, and then
-loses the panel, the form and the saving [without any conflict](experiments/pixelfed/wish/merge/README.md). With the wish built again for the new release, the
-times that the baker had saved before are still there. The pictures are from [containers](experiments/pixelfed/wish/README.md). On
-virtax, the running Pixelfed was forked, updated in the fork and checked from outside, twice, with
-[the same result](experiments/pixelfed/vm/README.md).
-
-This is one wish and one update. Scripts and coding agents did it, not our product: nobody was moved to the new version, and the wish had been
-built again before the fork was made. Pixelfed's data doesn't go through our data rules either, so the attacks above say nothing about it.
+There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
 ## Try it
 
-Everything here runs on Linux. We used it on our own computer and have not tried it on a fresh one yet.
-
-**The school app alone.** Needs Docker and Python 3. The first build downloads images.
+On Linux. We have not tried it on a fresh computer yet.
 
 ```bash
+# the school app alone. Needs Docker and Python 3
 guests/class-app/test --serve
-```
-
-Open the address that it prints and choose one of ten invented people. This is the app without any versions: a small stand-in answers in
-place of our router and data rules. Enter ends it and removes its containers.
-
-**Our server without virtax.** Needs Rust; `rust-toolchain.toml` names the version.
-
-```bash
+# our server on fakes. Needs Rust. Then open http://app.localhost:8080
 cargo run -p control -- apps/control/profiles/offline.json
-```
-
-Open `http://app.localhost:8080`. Plain `localhost:8080` answers 404, because each kind of page has an address of its own. You can sign in as one of
-the invented people and see our page with the closed frame. Everything behind it is a fake, so the frame says only "The offline app".
-
-**The tests.** The first command needs nothing else, the second one needs Docker.
-
-```bash
+# the tests that need nothing else
 cargo test
+# the attacks that need no virtax. Needs Docker
 evidence/attacks/run.sh
 ```
 
-**On real virtax.** [infra](infra/README.md) puts virtax into a VM on a Linux computer with KVM and about 11 GiB of free memory. With that VM
-running:
+The first command prints an address, where you choose one of ten invented people. In the second you see our page with the closed frame, but
+the app in it is a fake that says only "The offline app".
+
+**On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then:
 
 ```bash
-apps/control/tests/golden_3/live.sh         # a hostile version asks for somebody else's data
-apps/control/tests/live-start.sh control    # the server itself, with a person in a real browser
+apps/control/tests/golden_3/live.sh      # a hostile version asks for somebody else's data
+apps/control/tests/golden-2-live.sh      # the whole update. AI=claude lets the AI build wishes again, on your own plan
 ```
 
-Each took one to two minutes here. They write everything they say into [evidence/golden-3](evidence/golden-3/README.md), which also says what
-the second one needs.
+## What doesn't work
 
-## Known limits
+- The update has not passed on virtax, and nobody has made a wish there from the first sentence to the yes.
+- A passed check shows that the app does what the AI understood, and not what the person meant.
+- A wish that changes only the looks is refused, because no check could tell whether it works.
+- In a machine that several people share, a hostile version can show one person's page to the next. So a version may only be shared after a review.
+- virtax runs in a VM on a busy desktop PC, so we publish no speed.
+- The way to the AI through `claude -p` is for the owner's own wishes. A public demo needs a key.
 
-- A passed check shows that the app does what the AI understood, not what the person meant. In our test, two judges found something
-  wrong in 6 of 9 wishes that had passed.
-- A container needs less memory than a fork.
-- Our virtax server runs in a VM on a desktop PC, so we publish no speed from it yet.
+All limits that we know are in [docs/KNOWN.md](docs/KNOWN.md).
 
-All of them are in [docs/KNOWN.md](docs/KNOWN.md).
+## Written by AI agents
 
-## How we worked
-
-Coding agents wrote most of this, led by people who set the goals and took the open decisions. An agent that is not the author reads each
-part before it goes in. We know of no person who has read all of it. The rules
-that the agents follow are in [CLAUDE.md](CLAUDE.md). That file and the ones in `docs/` were adapted from working rules that existed before the
-event. No code was brought in.
+Coding agents wrote most of the code, the tests and the texts. People set the goals and took the open decisions. An agent that is not the
+author reads each part before it goes in, and the judges above are agents too.
+<!-- MISSING: what a person has read. Ask the owner, don't guess. -->
+We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the ones in `docs/`
+were adapted from working rules that existed before the event. No code was brought in.
 
 ## Licences
 
-The licence of our own code is not decided yet.
-
-Our changes to Pixelfed, in [`experiments/pixelfed/wish`](experiments/pixelfed/wish), are under its licence, the
-[AGPL-3.0](experiments/pixelfed/wish/AGPL-3.0.txt). We have no connection to the Pixelfed project, and they have not looked at or approved
-any of this. All people, messages and photos in the examples are invented.
+The licence of our own code is not decided yet. Our changes to [Pixelfed](https://github.com/pixelfed/pixelfed) are under its licence, the
+[AGPL-3.0](experiments/pixelfed/wish/AGPL-3.0.txt). We have no connection to that project. All people and messages in the examples are invented.
