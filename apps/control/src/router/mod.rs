@@ -50,6 +50,9 @@ pub const TO_THE_APP: [&str; 3] = ["accept", "accept-language", "content-type"];
 /// browser protection.
 pub const TO_THE_BROWSER: [&str; 2] = ["content-type", "location"];
 
+/// After so many seconds, the browser asks again for a page that waits for something of ours to start.
+pub(crate) const AGAIN: &str = "5";
+
 /// Everything that the router reaches outside of itself.
 #[derive(Clone)]
 pub struct Outside {

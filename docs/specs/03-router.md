@@ -151,7 +151,7 @@ What was not said waits for the next time. The line has no words of the wish and
 
 1. Find the session, person, version and epoch from the address and its cookie. A page that was opened outside our frame is sent back into it.
 2. Read the request: 1 MB, 1,000 form fields and 10 seconds at most. Over that, nothing is saved, and the page says so. We don't have the text then, but "back" in the browser usually does. If the gate is closed, wait (see "The gate").
-3. **Now** look up the version again, get a lease on a machine, and sign the pass. Wait at most 10 seconds for the machine, then show our "starting" page. Many requests for one sleeping fork wake it once.
+3. **Now** look up the version again, get a lease on a machine, and sign the pass. Wait at most 10 seconds for the machine, then show our "starting" page. In place of a page view, it loads itself again every 5 seconds and says so. In place of a form that was sent, it never does: it holds what they typed, and a save must not be sent twice. Many requests for one sleeping fork wake it once.
 4. Open a new connection to the VM and send the request. Connections are never reused, because virtax gives addresses out again.
 5. Request and answer headers come from a **list of allowed ones**. Everything else is dropped.
 6. Read the whole answer, 5 MB at most, before sending it on. Then give the lease back.

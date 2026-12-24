@@ -5,7 +5,7 @@ use super::gate::{Kind, Running};
 use super::headers;
 use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
-use super::{GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
+use super::{AGAIN, GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
 use http::{HeaderValue, Request, Response};
 use yours_core::choice::Notice;
 use yours_core::formats::pass::{Pass, PassFor};
@@ -256,7 +256,17 @@ impl Router {
         };
         match ready {
             Ok(ready) => self.in_machine(visit, ready, running).await,
-            Err(page) => self.our_page(page),
+            Err(page) => {
+                // The answer to a form stays: it has what they typed, and would send it again.
+                let again = matches!(page, OurPage::Starting { typed: None })
+                    && !headers::is_part_of_a_page(visit.request.headers());
+                let mut answer = self.our_page(page);
+                if again {
+                    let seconds = HeaderValue::from_static(AGAIN);
+                    answer.headers_mut().insert("refresh", seconds);
+                }
+                answer
+            }
         }
     }
 
