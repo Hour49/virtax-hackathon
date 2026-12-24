@@ -33,15 +33,20 @@ class Pool {
   constructor(module, size) {
     this.waiting = [];
     this.free = Array.from({ length: size }, () => new Worker("worker.js", { type: "module" }));
+    /** Fails when a worker does. It listens from the beginning: one that can't be loaded says so only once. */
+    this.broken = new Promise((_, fail) => {
+      for (const worker of this.free) worker.onerror = (error) => fail(new Error(error.message || "a worker did not start"));
+    });
     for (const worker of this.free) worker.postMessage({ module });
   }
 
   /** Gives `{ code, said }` when the program has ended. A click goes before what waits already. */
   ask(words, onLine, { isClick = false } = {}) {
-    return new Promise((done, fail) => {
-      this.waiting[isClick ? "unshift" : "push"]({ words, onLine, done, fail });
+    const answer = new Promise((done) => {
+      this.waiting[isClick ? "unshift" : "push"]({ words, onLine, done });
       this.next();
     });
+    return Promise.race([answer, this.broken]);
   }
 
   /** What waits is not asked any more. */
@@ -51,8 +56,7 @@ class Pool {
 
   next() {
     if (!this.free.length || !this.waiting.length) return;
-    const worker = this.free.pop(), { words, onLine, done, fail } = this.waiting.shift();
-    worker.onerror = (error) => fail(new Error(error.message || "a worker did not start"));
+    const worker = this.free.pop(), { words, onLine, done } = this.waiting.shift();
     worker.onmessage = ({ data }) => {
       if (data.line !== undefined) return onLine(data.line);
       this.free.push(worker);
@@ -125,10 +129,12 @@ function whatItDid(repair) {
 }
 
 function whatTheyHave([person, version, release], live) {
-  const has = version === "main" ? "the normal app"
-    : release !== live ? "their old version, tested with the new data"
-    : release === "release-2" ? "their version, on release 2" : "their version, as before";
-  return element("span", b(NAMES[person] ?? person), ` has ${has}`);
+  const on = releaseOf(release);
+  const has = version === "main" ? `the normal app, on ${on}`
+    : release === live ? `their version, on ${on}`
+    : live === "release-2" ? `their old version, on ${on}, tested with the new data`
+    : bad(`a version for ${on}, although ${releaseOf(live)} is live`);
+  return element("span", b(NAMES[person] ?? person), " has ", has);
 }
 
 // The strip
@@ -296,9 +302,10 @@ async function tryAll() {
 
 function sentenceOfAll(count, answered, lost, failed) {
   const all = `Our server died ${many(places.length, "time")}, once at each place. `;
-  if (failed.length) return [all, bad(`At ${many(failed.length, "place")} a check of our crash tests failed,`), ` first at place ${failed[0][0]}: ${failed[0][1]}`];
-  const total = answered.toLocaleString("en");
-  if (lost) return [all, bad(`${many(lost, "save")} of ${total} that got an answer are gone, after an end at ${count.lost} of the places.`), " Press a red bar."];
+  const total = answered.toLocaleString("en"), wrong = [];
+  if (failed.length) wrong.push(bad(`At ${many(failed.length, "place")} a check of our crash tests failed,`), ` first at place ${failed[0][0]}: ${failed[0][1]}. `);
+  if (lost) wrong.push(bad(`${many(lost, "save")} of ${total} that got an answer ${lost === 1 ? "is" : "are"} gone, after an end at ${count.lost - failed.length} of the places.`), " Press a red bar.");
+  if (wrong.length) return [all, ...wrong];
   return [all, `It went back to the old release ${many(count.old, "time")}, went on to the new one ${many(count.new, "time")}, and ${many(count.none, "time")} no update had begun. `, b(`All ${total} saves that got an answer are there.`)];
 }
 
@@ -320,6 +327,10 @@ function begin() {
 }
 
 function fails(error) {
+  // What the other workers still say is not shown.
+  round += 1;
+  lastEnd += 1;
+  pool?.forget();
   main.dataset.engine = "failed";
   mark.hidden = true;
   all.disabled = off.disabled = true;
