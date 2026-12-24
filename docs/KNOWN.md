@@ -51,6 +51,33 @@ State them plainly. The README and the video script are written from this file.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
+  not read the data, no normal journey shows it.
+- **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
+  ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
+  put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
+  the same, the version is not carried over, because it could send a message twice.
+- If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
+  together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
+- Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
+  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
+  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
+  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
+  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
+  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
+- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
+  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+- The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
+  up passes, and then nothing can be saved on that page.
+- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
+  first one. We don't check which one that is.
+- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
+  journey opens that one too.
+- The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
+- The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
+  line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
+  or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
