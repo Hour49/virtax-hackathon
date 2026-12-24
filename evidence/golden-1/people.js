@@ -195,7 +195,8 @@ class Person {
     this.wishing = await this.tab();
     const tab = this.wishing;
     await goes(tab, app);
-    await tab.getByRole("link", { name: "My wishes" }).click();
+    // Our bar calls it that for whoever has no wish yet.
+    await tab.getByRole("link", { name: "Make a wish", exact: true }).click();
     await tab.locator('form[action="/wish"] textarea').fill(WORDS);
     await tab.getByRole("button", { name: "Send my wish" }).click();
     await tab.locator("h1", { hasNotText: "Make a wish" }).waitFor();

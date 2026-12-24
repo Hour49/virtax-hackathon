@@ -28,8 +28,9 @@ use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
-use control::shell::settings::Settings;
+use control::shell::settings::{Outside, Settings};
 use control::shell::site::Public;
+use control::wiring::alone::Alone;
 use control::wiring::connect;
 use serde_json::json;
 use std::fmt::Display;
@@ -74,6 +75,10 @@ async fn serve(profile: &str) {
     }));
     let text = or_end(std::fs::read_to_string(profile));
     let settings = or_end(Settings::read(&text, &|name| std::env::var_os(name)));
+    if let Outside::Real(real) = &settings.outside {
+        // Until the program ends: nobody else may have this ledger.
+        std::mem::forget(or_end(Alone::with(&real.ledger_file)));
+    }
     let public = or_end(TcpListener::bind(settings.public_address).await);
     let data = or_end(TcpListener::bind(settings.data_address).await);
     let port = settings.public_address.port();

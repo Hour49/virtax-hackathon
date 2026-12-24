@@ -44,7 +44,7 @@ async fn has_only_the_normal_app(who: &mut Person) {
     assert!(ours.text().contains("The normal app"), "{}", ours.text());
     let open = format!("http://{}/", who.inside.host);
     is_the_normal_app(&who.browser.opens(&open).await);
-    let wishes = who.browser.follows(&ours, "My wishes").await;
+    let wishes = who.browser.follows(&ours, "Make a wish").await;
     assert_eq!(wishes.heading(), "Make a wish");
     assert!(!wishes.html.contains(WISH), "{}", wishes.text());
 }
@@ -52,7 +52,7 @@ async fn has_only_the_normal_app(who: &mut Person) {
 /// Types the wish and waits until it is ready to try.
 async fn wishes(who: &mut Person) -> Page {
     let (ours, _) = who.opens_the_app().await;
-    let page = who.browser.follows(&ours, "My wishes").await;
+    let page = who.browser.follows(&ours, "Make a wish").await;
     assert_eq!(page.heading(), "Make a wish");
     let typed = [("words", WISH)];
     let page = who.browser.presses(&page, "Send my wish", &typed).await;
