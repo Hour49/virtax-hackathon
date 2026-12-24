@@ -255,9 +255,15 @@ impl Updates {
         };
         let made_of = made_of(&*self.parts.ledger, &version, &record.to).await;
         let made_of = made_of.map_err(not_now)?;
-        let itself = made_of.builds.last().map(|build| &build.clean_point);
+        let itself = made_of.builds.last();
+        // The tries say which build has passed. With another one in the row, the new version would say that it is built
+        // on the one, and stand on the other.
+        if itself.map(|itself| &itself.hash) != build {
+            return Err(not_now("what the version is built on has another build"));
+        }
+        let point = itself.map_or(&made_of.main, |itself| &itself.clean_point);
         Ok(NewParent {
-            point: itself.unwrap_or(&made_of.main).clone(),
+            point: point.clone(),
             version,
             on,
             made_of,

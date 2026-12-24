@@ -8,6 +8,7 @@ use crate::stage::{
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::files::MadeOf;
+use yours_core::ids::{BuildHash, Hash};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::updates::TryOrder;
 use yours_core::ports::versions::LastFailure;
@@ -113,6 +114,33 @@ fn both_sides_are_the_main_app_and_each_build_on_the_way() {
             assert_eq!(order.parent.made_of, new, "{people:?}: {}", IDS[place]);
         }
     }
+}
+
+/// The tries know which build of the parent has passed. If its row has another one, the child would say that it is built on
+/// the one and stand on the other. So it waits, and that costs no go.
+#[test]
+fn nothing_is_built_on_another_build_than_the_one_that_passed() {
+    let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.times_asked("records of pupil-2 in top") == 0 {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    let new = stage.candidate("top").unwrap();
+    let has = |hash: BuildHash| {
+        let id = new.version.as_str();
+        stage.change_version(id, |row| row.build.as_mut().unwrap().hash = hash);
+    };
+    has(BuildHash(Hash::of(b"another build")));
+    for _ in 0..3 {
+        assert!(!program.why_not_now().is_empty());
+        assert_eq!(orders(&stage), [("top".to_owned(), 1)]);
+        assert_eq!(stage.goes("child"), 0, "it is given back");
+    }
+    has(new.build.clone());
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "child, new");
 }
 
 /// The first worlds of a version come after the last ones of the version before are gone.
