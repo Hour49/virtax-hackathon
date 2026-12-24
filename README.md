@@ -23,7 +23,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired, and 7 earlier runs did not pass. Not counted in any of these: two runs with mistakes that we planted |
+| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt): 3 of 4 wishes came along, and each of 36 confirmed saves was there once. But one run between them and one run after them [failed](evidence/golden-2/README.md):** the first by a mistake of ours, now repaired, the newest by a single error page. 7 earlier runs did not pass. A test program sent the owner's clicks. Not counted in any of these: two runs with mistakes that we planted |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in one run, [52 of 52 checks](evidence/golden-1/results/golden-1-2026-12-24-174950.txt), with one sentence.** Two people asked for the same page: one kept it, one said no and stayed on the main app. That says little about other wishes |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
@@ -148,7 +148,7 @@ computer with Tailscale that can stop name lookups for a moment.
 
 ## What doesn't work
 
-- The update has passed on virtax twice, and failed once in between. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
+- The update has passed on virtax twice, and failed once in between and once after. In [the newest run](evidence/golden-2/README.md), 1 of 685 pages that the test people opened was an error page, because the disk was busy and our ledger had to wait for it. That is not repaired. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
 - The way from a sentence to a yes has passed there once, with one sentence. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
