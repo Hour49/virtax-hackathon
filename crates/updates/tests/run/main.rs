@@ -14,6 +14,7 @@ mod not_now;
 mod order;
 mod outside;
 mod owner;
+mod proves;
 mod results;
 mod side_by_side;
 mod stage;
