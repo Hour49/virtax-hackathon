@@ -13,12 +13,12 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
-- Approved shared code that hides well could still show one person's data to another.
 - Our crash tests cover a crash of our controller, not a power cut.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
-  person added 22 MiB as a fork, 14 as a container and 175 as a whole machine. The first fork costs
+  person added 22 MiB as a fork, 14 as a container and 175 as a whole machine (middle of three runs). One more run,
+  which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
   about as much as a whole machine, because its point has to be in memory. What a fork gives for that is its own
   kernel and its own network. We never claim that forks save memory against containers.
 - A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
@@ -47,6 +47,8 @@ State them plainly. The README and the video script are written from this file.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
+- No update of the class app can start before the owner has read the renames in the second release (spec 05, "The releases of
+  the class app"). Until then that release is refused.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
@@ -58,17 +60,25 @@ State them plainly. The README and the video script are written from this file.
   with a real browser). It doesn't show the whole product: scripts did it and not `control`, nobody was switched to the new
   version, and the wish was built again for the new release before, so the fork only got the finished files.
   It is one wish and one update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`).
-- During its update, a Pixelfed fork shows no page for 9 to 22 seconds. The original keeps answering.
-- Making a disk from the Pixelfed image took 58 to 146 seconds. It has to be done once for each release, before anybody waits.
+- During its update, a Pixelfed fork shows no page for 9.2 to 23.2 seconds (six updates in four runs, busy desktop,
+  not for publishing). The original keeps answering.
+- Making a disk from the Pixelfed image took 58 to 146 seconds (three times, busy desktop, not for publishing). It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
 - Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December: 51 of 51 checks in each run of a
   test program made from the parts of `control`, and all six attacks also got nothing at the real `control` with its database
   in a machine. `control` ran outside the VM, and the attacks came through a plain client and not a browser. The runs with a
   defence off always use the test program, because `control` has no switches. A test program also put the hostile versions
-  in, while `control` was stopped.
+  in, while `control` was stopped. One of the six attacks never works, also with every switch off, so we can't show what stops it.
+  Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
+- Not built yet: sharing a version, the pages for wishes and for the owner, the live map, the comparison of pages in an update,
+  building a wish again after an update, and the tool for the final measurements.
+- Nobody has gone the whole way from a sentence to an accepted version yet, not even offline: that test isn't written. A whole
+  update has passed only on fakes.
+- An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
+  memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days, and six users of one shared hostile version need one.
@@ -81,10 +91,12 @@ State them plainly. The README and the video script are written from this file.
   in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
   (two runs, busy desktop, not for publishing). We did not try more.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
-  version is shared only after a review.
+  version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" only. There is no "approve" button yet.
-- The attack on memory was stopped in all four runs on virtax. Without the defence it counted as working only in the last run,
-  and narrowly (`evidence/attacks/README.md`).
+- One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
+  runs on virtax. But we can't show reliably that the size of a fork is why. Without that defence the processor attack counted as
+  working in three of six runs and the memory attack in three of five, and only one run of seven came out right in everything. We don't
+  know the reason (`evidence/attacks/README.md`).
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

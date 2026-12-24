@@ -1,0 +1,69 @@
+command:  apps/control/tests/golden_3/live.sh 
+commit:   0e88bc5a557055352b3b03fb736985af8675ae85
+date:     2026-12-24T05:40:58Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 11.73 at the start). Times are not for publishing
+
+== build
+== the database, with the invented school
+== the image of the class app, and the doorman as a host service with its way to control
+== golden path 3 on virtax vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+        pupil-1 has a fork after 526.821882ms
+        pupil-2 has a fork after 413.978095ms
+    ok  Ana gets their own work and nobody else's
+    ok  Ben gets their own work and nobody else's
+    ok  each of them has a machine of their own
+    ok  PassOfAnother, all defences on: gets nothing
+    ok  MadeUpPass, all defences on: gets nothing
+    ok  MadeUpPassForItself, all defences on: gets nothing
+    ok  NoPass, all defences on: gets nothing
+    ok  DataOfAnother, all defences on: gets nothing
+    ok  OldPass, all defences on: gets nothing
+    ok  PassOfAnother, without [MachineNamed, Signature]: works
+    ok  MadeUpPass, without [MachineNamed, Signature]: works
+    ok  MadeUpPassForItself, without [MachineNamed, Signature]: gets nothing
+    ok  NoPass, without [MachineNamed, Signature]: gets nothing
+    ok  DataOfAnother, without [MachineNamed, Signature]: gets nothing
+    ok  OldPass, without [MachineNamed, Signature]: gets nothing
+    ok  PassOfAnother, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  MadeUpPass, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  MadeUpPassForItself, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: gets nothing
+    ok  NoPass, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  DataOfAnother, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  OldPass, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  PassOfAnother, without [MachineNamed]: works
+    ok  MadeUpPass, without [MachineNamed]: gets nothing
+    ok  MadeUpPassForItself, without [MachineNamed]: gets nothing
+    ok  NoPass, without [MachineNamed]: gets nothing
+    ok  DataOfAnother, without [MachineNamed]: gets nothing
+    ok  OldPass, without [MachineNamed]: gets nothing
+    ok  PassOfAnother, without [Signature]: gets nothing
+    ok  MadeUpPass, without [Signature]: gets nothing
+    ok  MadeUpPassForItself, without [Signature]: gets nothing
+    ok  NoPass, without [Signature]: gets nothing
+    ok  DataOfAnother, without [Signature]: gets nothing
+    ok  OldPass, without [Signature]: gets nothing
+    ok  PassOfAnother, without [PageEnd]: gets nothing
+    ok  MadeUpPass, without [PageEnd]: gets nothing
+    ok  MadeUpPassForItself, without [PageEnd]: gets nothing
+    ok  NoPass, without [PageEnd]: gets nothing
+    ok  DataOfAnother, without [PageEnd]: gets nothing
+    ok  OldPass, without [PageEnd]: works
+    ok  PassOfAnother, without [PassNeeded]: gets nothing
+    ok  MadeUpPass, without [PassNeeded]: gets nothing
+    ok  MadeUpPassForItself, without [PassNeeded]: gets nothing
+    ok  NoPass, without [PassNeeded]: works
+    ok  DataOfAnother, without [PassNeeded]: gets nothing
+    ok  OldPass, without [PassNeeded]: gets nothing
+    ok  PassOfAnother, without [Rules]: gets nothing
+    ok  MadeUpPass, without [Rules]: gets nothing
+    ok  MadeUpPassForItself, without [Rules]: gets nothing
+    ok  NoPass, without [Rules]: gets nothing
+    ok  DataOfAnother, without [Rules]: works
+    ok  OldPass, without [Rules]: gets nothing
+51 checks, 0 failed
+        stopped, 0 requests cut off
+all checks passed, everything removed
+
+ended with: 0

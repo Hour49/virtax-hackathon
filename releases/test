@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# The owner's checks of both releases, on the real class app in containers. It needs Docker, and takes under a
+# minute after the build. It opens no port on this computer, and removes its containers however it ends.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+RUN=release-checks-$$-$RANDOM
+cd "$ROOT"
+
+program=''
+clean() {
+    local code=$?
+    trap - EXIT
+    docker rm -fv "$RUN-1" "$RUN-2" "$RUN-tests" >/dev/null 2>&1 || true
+    docker network rm "$RUN" >/dev/null 2>&1 || true
+    docker image rm "$RUN-1" "$RUN-2" >/dev/null 2>&1 || true
+    exit "$code"
+}
+trap clean EXIT
+
+echo "== build"
+program=$(cargo test --locked -p control --test release_checks --no-run --message-format json |
+    jq -r 'select(.reason == "compiler-artifact" and .target.name == "release_checks") | .executable // empty')
+[ -x "$program" ] || { echo "no test program" >&2; exit 1; }
+docker build -q -t "$RUN-1" guests/class-app >/dev/null &
+first=$!
+docker build -q -t "$RUN-2" guests/class-app-v2 >/dev/null
+wait "$first"
+
+echo "== the apps"
+docker network create --internal "$RUN" >/dev/null
+for number in 1 2; do
+    docker run -d --name "$RUN-$number" --network "$RUN" --network-alias "release-$number" --memory 512m \
+        -e APP_DATA_URL=http://data:9000 "$RUN-$number" >/dev/null
+done
+for number in 1 2; do
+    for _ in $(seq 100); do
+        if docker exec "$RUN-$number" php -r 'exit(@file_get_contents("http://127.0.0.1/health") ? 0 : 1);'; then
+            continue 2
+        fi
+        sleep 0.2
+    done
+    echo "the app of release $number does not start" >&2
+    exit 1
+done
+
+# The tests run beside the apps, where they are "data". The image is only a system that can start them.
+echo "== the checks"
+timeout 300 docker run --rm --name "$RUN-tests" --network "$RUN" --network-alias data --memory 1g \
+    --user "$(id -u):$(id -g)" -v "$ROOT:$ROOT:ro" -v "$program:$program:ro" -w "$ROOT/apps/control" \
+    --entrypoint "$program" "$RUN-1" --ignored --test-threads 1 "$@"
