@@ -12,7 +12,7 @@ fn the_status_next_to_a_page_that_is_too_much_says_nothing() {
     });
     let new_app = shown(first(&mut input.b));
     new_app.status = 200;
-    new_app.body = vec![b' '; 600 * 1024];
+    new_app.body = vec![b' '; 4 << 20];
     assert_eq!(said(&input), Unsure(Gap::TooMuch));
 }
 

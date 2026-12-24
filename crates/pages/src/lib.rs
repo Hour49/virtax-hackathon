@@ -16,9 +16,10 @@ use std::collections::{HashMap, HashSet};
 use std::iter::{from_fn, successors};
 use std::ops::Range;
 
-/// The largest page. A table of 1,900 rows with a form in each fits.
-const MAX_BYTES: usize = 512 * 1024;
-/// Elements and attributes together. Whatever costs the parser more than others counts more.
+/// The largest page. The longest list of messages has to fit (spec 02, "Long lists"): 400 KiB of text, in which each
+/// `"` needs six bytes (`&quot;`), 1 KiB of markup for each of the 1,000 messages, and 100 KiB for the rest of the page.
+const MAX_BYTES: usize = (6 * 400 + 1_000 + 100) * 1024;
+/// Elements, attributes and comments together. Whatever costs the parser more than others counts more.
 const MAX_PARTS: usize = 100_000;
 /// Elements inside each other.
 const MAX_DEPTH: usize = 256;
@@ -366,8 +367,6 @@ impl TreeSink for Counted {
 
     pass_on! {
         get_document() -> NodeId;
-        create_comment(text: StrTendril) -> NodeId;
-        create_pi(target: StrTendril, data: StrTendril) -> NodeId;
         append_doctype_to_document(name: StrTendril, public: StrTendril, system: StrTendril);
         get_template_contents(template: &NodeId) -> NodeId;
         same_node(one: &NodeId, other: &NodeId) -> bool;
@@ -378,6 +377,17 @@ impl TreeSink for Counted {
 
     fn finish(self) -> Self {
         self
+    }
+
+    /// Seven bytes are enough for one, and it takes as much memory as an element.
+    fn create_comment(&self, text: StrTendril) -> NodeId {
+        self.count(1);
+        self.tree.create_comment(text)
+    }
+
+    fn create_pi(&self, target: StrTendril, data: StrTendril) -> NodeId {
+        self.count(1);
+        self.tree.create_pi(target, data)
     }
 
     fn parse_error(&self, _: Cow<'static, str>) {
