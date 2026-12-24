@@ -79,8 +79,12 @@ if [ -n "$live" ]; then
 fi
 
 say "== build"
-build() { (cd "$ROOT" && CARGO_BUILD_JOBS=4 systemd-run --user --scope -q -p MemoryMax=6G nice -n 15 cargo build -q --locked "$@"); }
-build -p control --example golden-3-live
+build() {
+    local capped=(systemd-run --user --scope -q -p MemoryMax=6G nice -n 15)
+    [ -z "${CI:-}" ] || capped=() # a runner has no user session, and nobody else on it
+    (cd "$ROOT" && CARGO_BUILD_JOBS=4 "${capped[@]}" cargo build -q --locked "$@")
+}
+build -p control --bin load-school --example golden-3-live
 folder=$(cd "$ROOT" && cargo metadata --format-version 1 --no-deps | jq -er .target_directory)
 
 say "== the database, with the invented school"
@@ -93,22 +97,11 @@ for _ in $(seq 100); do
     sleep 0.2
 done
 [ "${ready:-}" = yes ] || die "Postgres did not start"
-db() { docker exec -i -e PGPASSWORD "$RUN-db" psql -h 127.0.0.1 -U postgres -qAt -v ON_ERROR_STOP=1 "$@" >/dev/null; }
-db <"$ROOT/crates/adapters/postgres/src/v1/schema.sql"
-{
-    printf 'BEGIN;\n'
-    for table in people classes parents assignments submissions messages extras; do
-        printf "INSERT INTO %s SELECT * FROM jsonb_populate_recordset(NULL::%s, :'seed'::jsonb -> '%s');\n" "$table" "$table" "$table"
-    done
-    for table in assignments submissions messages; do
-        printf "SELECT setval(pg_get_serial_sequence('%s', 'id'), (SELECT max(id) FROM %s));\n" "$table" "$table"
-    done
-    printf "INSERT INTO access (person, version, epoch, last_epoch) SELECT id, 'main', 1, 1 FROM people;\nCOMMIT;\n"
-} | db -v seed="$(cat "$ROOT/contracts/seed.json")"
 db_port=$(docker port "$RUN-db" 5432/tcp)
 
 key=$(random)$(random)
-export GOLDEN3_DATABASE_URL="host=127.0.0.1 port=${db_port##*:} user=postgres password=$password"
+export GOLDEN3_DATABASE_URL="postgres://postgres:$password@127.0.0.1:${db_port##*:}/postgres"
+CONTROL_DATABASE_URL=$GOLDEN3_DATABASE_URL "$folder/debug/load-school" >/dev/null
 export GOLDEN3_DOORMAN_KEY=$key GOLDEN3_LEDGER=$work/ledger GOLDEN3_DATA=$DATA GOLDEN3_MARK=$RUN
 program=$folder/debug/examples/golden-3-live
 
@@ -169,5 +162,5 @@ sudo journalctl -u virtax-worker -n 5 --no-pager >&2
 REMOTE
 )" = ready ] || die "the doorman did not start"
 
-say "== golden path 3 on virtax $(vx --version)"
+say "== golden path 3 on virtax $(vx version)"
 timeout 600 "$program"
