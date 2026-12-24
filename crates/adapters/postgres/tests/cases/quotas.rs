@@ -196,9 +196,9 @@ async fn refused_yes_rolls_back_deletions_overwrites_and_inserts() {
 #[tokio::test]
 async fn refused_join_rolls_back_copies_and_trial_rows() {
     let (_, store, sql, _, trial) = setup(1000, "family-shared").await;
-    sql.batch_execute("INSERT INTO extras VALUES
-        ('family-shared','pupil-3','seed-1','9'), ('family-shared','pupil-3','destination-only','8')")
-        .await.unwrap();
+    sql.batch_execute("INSERT INTO extras VALUES ('family-shared','pupil-3','seed-1','9')")
+        .await
+        .unwrap();
     save(
         &store,
         &trial,
@@ -215,6 +215,10 @@ async fn refused_join_rolls_back_copies_and_trial_rows() {
     )
     .await
     .unwrap();
+    // Accepted after the trial's last save, so only the yes finds one record too many.
+    sql.batch_execute("INSERT INTO extras VALUES ('family-shared','pupil-3','destination-only','8')")
+        .await
+        .unwrap();
     let yes = accept();
     let before = snapshot(&sql).await;
     assert_eq!(
