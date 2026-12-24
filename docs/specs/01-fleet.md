@@ -7,13 +7,14 @@
 
 | Operation | Result |
 |---|---|
-| `build_base(release)` | A clean point of this release's main app. The points of two releases exist side by side during an update |
+| `build_base(release, school)` | A clean point of this release's main app. The caller has made `school` first: the clean point of a database with this release's schema and the invented school, for test worlds. A release is never recorded without it. The points of two releases exist side by side during an update |
 | `workspace(from_point)` | A machine for building a change, with test data only |
 | `publish(version, from_point)` | A clean point for a new version, made from a fresh build that no person has used |
 | `lease(version, person)` | For the main app: `lease(release)`. A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
 | `retire(world, version or release)` | Everything of it is gone |
+| `retire(all worlds of a wish or an update)` | Also a half-made one that nobody could name after a crash. Every wish check and every update test begins with it |
 
 **The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.
 
@@ -23,7 +24,7 @@
 2. Create a private network.
 3. Copy the point's boot disk with our own label. We do not use the SDK's shortcut `boot_disk()`, because a crash can leave its copy without our label.
 4. Create the machine from the point, with `Egress::Nothing` and a **complete** set of labels. A fork otherwise inherits the labels of its point.
-5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** a new fork wakes up with the address of the machine it was copied from, and gets its own a moment later. In our live test the first answer came about 150 ms after "running". A call that starts earlier can keep the old address and then never gets an answer. Waiting longer doesn't help, a new try does. So the first tries have a very short time limit (20 ms as a starting value), and we ask again.
+5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** a new fork wakes up with the address of the machine it was copied from, and gets its own a moment later. In our live test the first answer came about 150 ms after "running". A call that starts earlier can keep the old address and then never gets an answer. Waiting longer doesn't help, a new try does. **Our own calls don't have this problem:** they go through virtax's tunnel, which names the machine by its ID and not by its address, so they can't reach another machine either. It stays true for calls that a guest makes. And "running" doesn't mean that the app listens yet: a clean point is taken only after the health page answered, or every fork of it starts with an app that isn't there. So the first tries have a very short time limit (20 ms as a starting value), and we ask again.
 6. Write the machine into the ledger with its world, version, person and epoch. **Only now can it receive a request or read data.**
 
 A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity. A random number generator that was already running in the point can give the same numbers in every fork, so IDs that must be unique come from `control`.
@@ -94,8 +95,11 @@ At start, before any request is served, and then every few minutes:
 | What happens | What we do |
 |---|---|
 | No answer to a create call | The operation stays open and the machine is `unknown`. We search by label. An empty list is not proof, because the machine can still appear. We try again under a **new** operation, and remove the old machine if it shows up later |
+| A wait for a disk or a point ends | That is no success yet: virtax also ends the wait when it **failed**. We read the state every time |
+| Two disks are made from a new image at the same moment | virtax can write the image twice and leave a broken copy, and then no machine starts from it (seen in 2 of 4 rounds with a 550 MB image). We make these disks one at a time. This covers one `control` process, so a second one must not start while the old one still ends |
 | A point fails before it is ready | Remove it and capture again, twice at most |
 | The platform reports a machine as failed | Retire it at once, also with open leases, and start a new one. In a test world: `CannotStart` |
+| We remove a machine that is just falling asleep | Let it fall asleep first (2.7 to 6.7 s in six runs). A stop in the middle took 30 s |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |
 | A woken fork has an old epoch | Retire it and start one of the current version |
 

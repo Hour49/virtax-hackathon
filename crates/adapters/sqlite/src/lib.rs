@@ -1,1 +1,237 @@
 //! The ledger on SQLite: machines, versions, updates and planned actions.
+
+mod open;
+mod table;
+#[cfg(test)]
+mod tests;
+mod thread;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::path::Path;
+use std::sync::Arc;
+use table::{APPROVALS, BASES, MACHINES, OPEN, OPERATIONS, Table, UPDATES, VERSIONS};
+use thread::Thread;
+use yours_core::Answer;
+use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
+use yours_core::machine::MachineRecord;
+use yours_core::operation::{Operation, OperationState, StepState};
+use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
+use yours_core::time::Time;
+use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+
+/// Errors opening the file, before a ledger port exists. Format 1 uses SQLite user_version.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OpenError {
+    #[error("damaged ledger: {why}")]
+    Damaged { why: String },
+    #[error("old ledger format {found}; supported: {supported}")]
+    OldFormat { found: u32, supported: u32 },
+    #[error("newer ledger format {found}; supported: {supported}")]
+    NewerFormat { found: u32, supported: u32 },
+    #[error("read-only ledger: {why}")]
+    ReadOnly { why: String },
+    #[error("ledger could not be opened: {why}")]
+    Io { why: String },
+}
+
+/// Test seam around real mutating port transactions; never invoked for open or reads.
+pub trait WriteProbe: Send + Sync {
+    /// Stop with the write transaction held, AFTER SQL and dirty-page flushing,
+    /// BEFORE commit. The implementation may use SQLite cache_flush for this probe.
+    fn uncommitted(&self);
+
+    /// Invoke only AFTER successful SQLite COMMIT, before the port reply. Return this
+    /// result to the caller, including an injected error; never undo the stored write.
+    fn committed(&self) -> Result<(), LedgerError>;
+}
+
+/// The ledger in one SQLite file. "Done" means that the row is on the disk.
+#[derive(Debug)]
+pub struct SqliteLedger(Thread);
+
+fn failed(why: impl ToString) -> LedgerError {
+    LedgerError::Failed {
+        why: why.to_string(),
+    }
+}
+
+impl SqliteLedger {
+    /// Create a missing file in format 1, or validate and open an existing file.
+    /// Invalid files are rejected without changing them or adding sidecar files.
+    pub async fn open(path: &Path) -> Result<Self, OpenError> {
+        Thread::start(path, None).await.map(Self)
+    }
+
+    /// Same storage path and transactions as `open`, with the deterministic test seam.
+    pub async fn open_with_probe(
+        path: &Path,
+        probe: Arc<dyn WriteProbe>,
+    ) -> Result<Self, OpenError> {
+        Thread::start(path, Some(probe)).await.map(Self)
+    }
+
+    fn save<'a>(
+        &'a self,
+        table: &'static Table,
+        record: &(impl Serialize + DeserializeOwned),
+    ) -> Answer<'a, (), LedgerError> {
+        match table.cells(record) {
+            Ok(cells) => self.0.write(move |on| table.put(on, &cells)),
+            Err(error) => Box::pin(async { Err(error) }),
+        }
+    }
+
+    fn find<'a, T>(&'a self, table: &'static Table, key: &str) -> Answer<'a, Option<T>, LedgerError>
+    where
+        T: Serialize + DeserializeOwned + Send + 'static,
+    {
+        let key = key.to_owned();
+        self.0.read(move |on| table.get(on, &key))
+    }
+
+    fn all<T>(&self, table: &'static Table) -> Answer<'_, Vec<T>, LedgerError>
+    where
+        T: Serialize + DeserializeOwned + Send + 'static,
+    {
+        self.0.read(|on| table.all(on))
+    }
+
+    /// Reads and writes in one transaction, so that two changes at once both count.
+    fn change_operation<'a>(
+        &'a self,
+        id: &OperationId,
+        change: impl FnOnce(&mut Operation) -> Result<(), LedgerError> + Send + 'static,
+    ) -> Answer<'a, (), LedgerError> {
+        let id = id.clone();
+        self.0.write(move |on| {
+            let found = OPERATIONS.get(on, id.as_str())?;
+            let mut operation = found.ok_or(LedgerError::Missing)?;
+            change(&mut operation)?;
+            OPERATIONS.put(on, &OPERATIONS.cells(&operation)?)
+        })
+    }
+}
+
+impl Ledger for SqliteLedger {
+    fn save_machine<'a>(&'a self, machine: &'a MachineRecord) -> Answer<'a, (), LedgerError> {
+        self.save(&MACHINES, machine)
+    }
+
+    fn machine<'a>(&'a self, id: &'a MachineId) -> Answer<'a, Option<MachineRecord>, LedgerError> {
+        self.find(&MACHINES, id.as_str())
+    }
+
+    fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
+        self.all(&MACHINES)
+    }
+
+    fn save_base<'a>(&'a self, base: &'a Base) -> Answer<'a, (), LedgerError> {
+        self.save(&BASES, base)
+    }
+
+    fn base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError> {
+        self.find(&BASES, release.as_str())
+    }
+
+    fn bases(&self) -> Answer<'_, Vec<Base>, LedgerError> {
+        self.all(&BASES)
+    }
+
+    fn remove_base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, (), LedgerError> {
+        let release = release.clone();
+        self.0.write(move |on| {
+            let sql = "DELETE FROM bases WHERE release = ?";
+            on.execute(sql, [release.as_str()]).map_err(failed)?;
+            Ok(())
+        })
+    }
+
+    fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError> {
+        self.save(&VERSIONS, version)
+    }
+
+    fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError> {
+        self.find(&VERSIONS, id.as_str())
+    }
+
+    fn versions(&self) -> Answer<'_, Vec<VersionRecord>, LedgerError> {
+        self.all(&VERSIONS)
+    }
+
+    fn approve<'a>(&'a self, approval: &'a Approval) -> Answer<'a, (), LedgerError> {
+        self.save(&APPROVALS, approval)
+    }
+
+    fn take_back<'a>(&'a self, build: &'a BuildHash, at: Time) -> Answer<'a, (), LedgerError> {
+        let build = build.clone();
+        self.0.write(move |on| {
+            let found = APPROVALS.get::<Approval>(on, build.0.as_str())?;
+            let mut approval = found.ok_or(LedgerError::Missing)?;
+            approval.taken_back = Some(at);
+            APPROVALS.put(on, &APPROVALS.cells(&approval)?)
+        })
+    }
+
+    fn approval<'a>(&'a self, build: &'a BuildHash) -> Answer<'a, Option<Approval>, LedgerError> {
+        self.find(&APPROVALS, build.0.as_str())
+    }
+
+    fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError> {
+        self.save(&UPDATES, update)
+    }
+
+    fn update<'a>(&'a self, id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError> {
+        self.find(&UPDATES, id.as_str())
+    }
+
+    fn updates(&self) -> Answer<'_, Vec<UpdateRecord>, LedgerError> {
+        self.all(&UPDATES)
+    }
+}
+
+impl OperationLog for SqliteLedger {
+    fn add_operation<'a>(&'a self, operation: &'a Operation) -> Answer<'a, (), LedgerError> {
+        let cells = OPERATIONS.cells(operation);
+        self.0.write(move |on| {
+            if OPERATIONS.insert(on, &cells?)? {
+                Ok(())
+            } else {
+                Err(LedgerError::AlreadyThere)
+            }
+        })
+    }
+
+    fn set_step<'a>(
+        &'a self,
+        operation: &'a OperationId,
+        step: usize,
+        state: &'a StepState,
+    ) -> Answer<'a, (), LedgerError> {
+        let state = state.clone();
+        self.change_operation(operation, move |operation| {
+            let step = operation.steps.get_mut(step).ok_or(LedgerError::Missing)?;
+            step.state = state;
+            Ok(())
+        })
+    }
+
+    fn set_state<'a>(
+        &'a self,
+        operation: &'a OperationId,
+        state: OperationState,
+    ) -> Answer<'a, (), LedgerError> {
+        self.change_operation(operation, move |operation| {
+            operation.state = state;
+            Ok(())
+        })
+    }
+
+    fn operation<'a>(&'a self, id: &'a OperationId) -> Answer<'a, Option<Operation>, LedgerError> {
+        self.find(&OPERATIONS, id.as_str())
+    }
+
+    fn open_operations(&self) -> Answer<'_, Vec<Operation>, LedgerError> {
+        self.0.read(|on| OPERATIONS.list(on, OPEN))
+    }
+}

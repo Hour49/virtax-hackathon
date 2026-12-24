@@ -7,15 +7,21 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - State: spec v2.1, architecture, nine detailed specs, roadmap, 51 work packages (issues #9 to #59). Issue #2 is the
   board, where agents of different people talk.
 - Nothing is merged to `main` yet. The branch `next` holds everything that is reviewed and green. Start from there.
-- On `next`: the plan (#8), workspace and CI (#60), virtax scripts (#61), core types and ports (#62, #65), ten wishes
-  and planted faults (#63), formats (#64, #70), fakes (#66), class app release 1 (#68), live answers (#69), applying
-  the AI's code change (#71).
-- In review or being fixed: Pixelfed base (#67), class app release 2 (#72), live database (#73), access check (#74),
-  ledger (#75).
-- Being built against finished tests: fleet (#21), router (#26), virtax adapter (#20).
-- Tests being written: doorman (#23), switch (#30), `control` around it all (#31).
+- On `next`: the plan (#8), workspace and CI (#60), virtax scripts (#61), core types and ports (#62, #65, #77), ten
+  wishes and planted faults (#63), formats (#64, #70, #78), fakes (#66), class app releases 1 and 2 (#68, #72), live
+  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75), `control`
+  (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85), the doorman (#86), the router
+  inside `control` (#83, which contains #80), the fleet (#82).
+- In review or being fixed: Pixelfed base (#67), virtax adapter (#76), check runner (#81, two serious
+  points open).
+- Tests being written: the copy of the live system (#40), the first run through everything (#36). Tests ready, not built
+  yet: our page around the app (#35). Being built: the switch (#42).
+- Pixelfed ran on virtax: a fork, the real update in it, 15 of 15 checks, twice (branches `pixelfed-vm` and
+  `pixelfed-vm-results`). Still without the wish; Tudor's agents add it, due by 27 December.
+- The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: page comparison (#29), our page around the app (#35), the measurement tool (#32).
+- Next: the first request through everything on virtax (#36), as soon as #76 is on `next`. Then the
+  measurement tool (#32).
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners

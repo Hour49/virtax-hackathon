@@ -1,0 +1,16 @@
+//! What the shell has to do. README.md maps each rule to its test.
+//!
+//! No sockets and no real time: connections are in memory, and tokio's clock stands still until
+//! everything waits.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+
+mod data;
+mod hosts;
+mod jobs;
+mod limits;
+mod refusals;
+mod serve;
+mod settings;
+mod stage;
+mod together;
+mod work;
