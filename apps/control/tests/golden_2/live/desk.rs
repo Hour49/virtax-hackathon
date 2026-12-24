@@ -2,7 +2,6 @@
 //! does, one line at a time, and gets one line as the answer. It goes when `control` has the owner's page
 //! about updates: then the script presses the buttons there.
 
-use crate::savers::now;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
@@ -12,27 +11,25 @@ use control::wiring::{Parts, connect};
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
-use yours_adapter_sqlite::SqliteLedger;
-use yours_core::Answer;
 use yours_core::ids::ReleaseId;
 use yours_core::machine::MachineState;
-use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::ledger::Ledger;
 use yours_testkit::build::person;
 use yours_updates::run::OwnerSays;
 
 struct Desk {
     update: Arc<OwnersUpdate>,
-    /// The file of `control`, opened once more, to read what it writes there.
-    ledger: SqliteLedger,
+    /// The connection of `control` itself. Whoever opens the file a second time holds up its commits.
+    ledger: Arc<dyn Ledger>,
 }
 
-pub async fn serve(settings: &Settings, ledger: &Path, steps: PathBuf) {
+pub async fn serve(settings: &Settings, steps: PathBuf) {
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let port = settings.public_address.port();
@@ -42,6 +39,7 @@ pub async fn serve(settings: &Settings, ledger: &Path, steps: PathBuf) {
         work,
         owners_update,
         doorman_key,
+        ledger,
         ..
     } = connect(settings, port).await.unwrap();
     let shell = Shell::start(
@@ -58,9 +56,9 @@ pub async fn serve(settings: &Settings, ledger: &Path, steps: PathBuf) {
     );
     let desk = Desk {
         update: owners_update.unwrap(),
-        ledger: SqliteLedger::open(ledger).await.unwrap(),
+        ledger: ledger.clone(),
     };
-    tokio::spawn(write_down(SqliteLedger::open(ledger).await.unwrap(), steps));
+    tokio::spawn(write_down(ledger, steps));
     println!("ready");
     let mut lines = BufReader::new(stdin()).lines();
     while let Some(line) = lines.next_line().await.unwrap() {
@@ -72,13 +70,12 @@ pub async fn serve(settings: &Settings, ledger: &Path, steps: PathBuf) {
 
 /// The ledger keeps only the last failure of a version. So this reads it again and again, and writes down each
 /// change of a version's row: when, which one, and the row.
-async fn write_down(ledger: SqliteLedger, steps: PathBuf) {
+async fn write_down(ledger: Arc<dyn Ledger>, steps: PathBuf) {
     let file = OpenOptions::new().create(true).append(true).open(steps);
     let (mut file, start) = (file.unwrap(), Instant::now());
     let mut rows = BTreeMap::new();
     loop {
-        // Now and then `control` holds the file for longer. The next look sees the same row.
-        let updates = ledger.updates().await.unwrap_or_default();
+        let updates = ledger.updates().await.unwrap();
         for (version, row) in updates.iter().flat_map(|one| &one.versions) {
             let row = serde_json::to_string(row).unwrap();
             if rows.get(version) != Some(&row) {
@@ -87,30 +84,8 @@ async fn write_down(ledger: SqliteLedger, steps: PathBuf) {
                 rows.insert(version.clone(), row);
             }
         }
-        sleep(Duration::from_millis(100)).await;
-    }
-}
-
-/// `control` writes into this file all the time, and SQLite lets nobody read during a write. `control` itself never
-/// has this trouble, because it opens the file once. So whoever looks on waits, and says how long.
-async fn patiently<'a, T>(read: impl Fn() -> Answer<'a, T, LedgerError>) -> T {
-    let start = Instant::now();
-    loop {
-        match read().await {
-            Ok(found) => {
-                if start.elapsed() > Duration::from_secs(1) {
-                    // With the time, to put it beside a page that somebody waited for.
-                    eprintln!(
-                        "{} a look into the ledger waited {:?}",
-                        now(),
-                        start.elapsed()
-                    );
-                }
-                return found;
-            }
-            Err(error) if start.elapsed() > Duration::from_secs(60) => panic!("{error:?}"),
-            Err(_) => sleep(Duration::from_millis(100)).await,
-        }
+        // Often enough for a row that is there for half a second.
+        sleep(Duration::from_millis(200)).await;
     }
 }
 
@@ -142,12 +117,12 @@ impl Desk {
             }
             // Everything that the ledger knows about the last update, as JSON.
             ["found"] => {
-                let updates = patiently(|| self.ledger.updates()).await;
+                let updates = self.ledger.updates().await.unwrap();
                 serde_json::to_string(&updates.last()).unwrap()
             }
             // Every machine that is not gone, as JSON.
             ["machines"] => {
-                let mut machines = patiently(|| self.ledger.machines()).await;
+                let mut machines = self.ledger.machines().await.unwrap();
                 machines.retain(|one| one.state != MachineState::Gone);
                 serde_json::to_string(&machines).unwrap()
             }
@@ -166,7 +141,7 @@ impl Desk {
             Standing::TriesAgain { why, .. } => format!("tries-again {why}"),
             Standing::Over { how, .. } => format!("over {how:?}"),
         };
-        let updates = patiently(|| self.ledger.updates()).await;
+        let updates = self.ledger.updates().await.unwrap();
         let state = updates.last().map(|one| format!("{:?}", one.state));
         let state = state.unwrap_or_default();
         // One line for the script.
