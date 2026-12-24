@@ -33,7 +33,7 @@ The results are in [`results/`](results), with the command, versions, commit and
 | X11a | Send a flood of data requests from one page | 4 at once for each page, 8 connections for each machine | Both limits taken away | Offline, with a store that has as many places as our database pool (16) | **Shown:** `a_flood_from_one_page` in [`offline/flood.rs`](offline/flood.rs). Each limit alone is enough |
 | X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in the fourth run on 24 December: `live.sh`. The defence held in all four. Without it, the attack did not count as working each time, see below |
 | X11c | Flood the database from **two** hostile machines, each within its limits | **None** | | Offline and real Postgres | **The attack works:** `a_flood_from_two_machines` in [`offline/flood.rs`](offline/flood.rs). Together they hold all 16 connections, and everybody else stands in line. What that costs is measured in [`offline/postgres.rs`](offline/postgres.rs) |
-| X11d | Fill the **teacher's** list with messages until it is refused | **None yet** (#111) | | Offline and real Postgres | **The attack works:** `a_list_of_somebody_else_that_gets_too_long`, same places. When #111 is built, this test has to change |
+| X11d | Fill the **teacher's** list with messages, until it is refused or the older ones are gone from it | A long list has the newest items, and each sender has a limit for 24 hours | The old rule is applied to what was saved. The store is told a later time for each save, so no sender ever reaches the limit | Offline and real Postgres | **Shown:** `a_list_of_somebody_else_that_gets_too_long` and `a_list_of_somebody_else_without_its_old_messages` in [`offline/flood.rs`](offline/flood.rs), and the end of [`offline/postgres.rs`](offline/postgres.rs). Either defence keeps the list readable. Only the limit keeps the older messages in it, and only for some days |
 
 ## What we can't switch off
 
@@ -49,6 +49,13 @@ All 17 network checks (X5 to X7b) came out as expected in each run. X11b did onl
 | 2 ([file](results/live-2026-12-24-0417.json)) | The processor attack without its defence made the page 4.7 times slower, and five was wanted | The computer was busy, so the page was slow before the attack too. Since then the best of three rounds counts, for each side |
 | 3 ([file](results/live-2026-12-24-0422.json)) | The memory attack without its defence took 694 MiB, and 870 was wanted | We are not sure. Perhaps the machine before it was still giving its memory back. Since then the script waits until the free memory stands still |
 | 4 ([file](results/live-2026-12-24-0429.json)) | Nothing: 21 of 21 | The memory attack without its defence took 877 MiB, only just more than the 870 that count as "works" |
+
+**What was wrong with the page times until later that day.** The script took a page that was down for a fast one: curl gives a time
+also when it fails, about 0.1 ms at a closed port. So the processor attack could have counted as stopped although Ben's page was gone.
+The recorded times don't look like that: the lowest one is 1.7 ms before an attack and 2.5 ms during one. Now a request without
+an answer counts as 10 seconds, and there is no result if the page was already that slow before, or if the attack ended before the last
+request. The old files can't show that last point, because they hold only the best of the three rounds. **The repaired script has
+only run as a rehearsal, not on virtax yet.**
 
 ## Rules
 

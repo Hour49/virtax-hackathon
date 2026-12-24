@@ -37,6 +37,14 @@ fn changes(stage: &Stage, change: &AccessChange) {
     run(stage.live.change_access(&World::Live, &ana(), change, now)).unwrap();
 }
 
+/// No start of ours begins this trial.
+fn tries_a_shared_version() -> AccessChange {
+    AccessChange::StartTrial {
+        version: version("shared"),
+        until: school_time().plus(WEEK),
+    }
+}
+
 fn says_yes(stage: &Stage) {
     let epoch = stage.row(&ana()).stored_trial().unwrap().epoch;
     let copy_records = None;
@@ -139,6 +147,13 @@ fn a_start_that_is_taken_back_by_hand_leaves_nothing() {
         let again = run(stage.program().start(&ana(), &steps()));
         assert_eq!(again, Err(Problem::NoSuchWish), "{why}");
     }
+
+    // Whatever else they try by then goes on.
+    let stage = cut_off_in_the_trial();
+    changes(&stage, &tries_a_shared_version());
+    let row = stage.row(&ana());
+    assert_eq!(is_taken_back(&stage), Outcome::Undone { why: None });
+    assert_eq!(stage.row(&ana()), row);
 }
 
 /// Nobody can say yes before the start is done. If the row says so anyway, that counts.
@@ -189,12 +204,16 @@ fn only_a_trial_that_can_be_answered_is_shown() {
     let stage = cut_off_in_the_trial();
     assert_eq!(run(stage.program().trying(&ana())), Ok(None));
 
+    // Somebody has begun to take it back by hand. A yes now, and that could never end.
     let stage = Stage::new();
-    let start = AccessChange::StartTrial {
-        version: version("shared"),
-        until: school_time().plus(WEEK),
-    };
-    changes(&stage, &start);
+    let trials = stage.program();
+    run(trials.start(&ana(), &steps())).unwrap();
+    let start = id(&steps()).unwrap();
+    run(stage.ledger.set_state(&start, OperationState::Undoing)).unwrap();
+    assert_eq!(run(trials.trying(&ana())), Ok(None));
+
+    let stage = Stage::new();
+    changes(&stage, &tries_a_shared_version());
     let trials = stage.program();
     assert_eq!(run(trials.trying(&ana())), Ok(None));
     let answer = run(trials.start(&ana(), &steps()));

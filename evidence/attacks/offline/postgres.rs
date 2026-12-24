@@ -3,23 +3,22 @@
 //!
 //! The times are of a busy desktop and not for publishing.
 
-use crate::Attack;
 use crate::room::{ANA, BEN, CEM, Room, WORK_OF_BEN, doorman_limits};
-use serde_json::json;
+use crate::{Attack, Defence};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use yours_adapter_postgres::v1::Postgres;
-use yours_core::access::Refusal;
-use yours_core::ports::live::DataError;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 
 const FLOOD: Duration = Duration::from_secs(6);
-/// The longest text of a message. A list has at most 1,000 of them.
+/// The longest text of a message in plain letters, and how many of them fit into a list: 400 KiB.
 const LONGEST: usize = 8192;
+const IN_A_LIST: usize = 50;
 
 /// As in `apps/doorman/src/settings.rs`.
 fn real_limits() -> doorman::Limits {
@@ -107,12 +106,13 @@ async fn floods(
 
 async fn fills_the_list(room: Arc<Room>, name: &'static str) {
     let text = "x".repeat(LONGEST);
-    let written = room.messages(name).await.unwrap().len();
     let pass = room.opens(name, &format!("{name}-writes"));
-    for step in 1..=(1000 - written) {
+    for step in 1..=IN_A_LIST {
         assert_eq!(room.sends_a_message(name, &pass, step, &text).await, 201);
     }
-    assert_eq!(room.messages(name).await.unwrap().len(), 1000);
+    let list = room.messages(name).await.unwrap();
+    assert!(list.iter().all(|row| row["text"] == text.as_str()));
+    assert_eq!(list.len(), IN_A_LIST);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -135,7 +135,16 @@ async fn an_honest_person_during_a_flood() {
     ben.says("short lists", TWO.len(), answered);
     failed += ben.failed;
 
-    // The longest list that a person can have: every question for it reads 8 MB.
+    let before = room.messages("teacher-1").await.unwrap();
+    let pass_of_ana = room.opens(ANA, "ana-attacks");
+    for step in 1..=60 {
+        let status = room.sends_a_message(ANA, &pass_of_ana, step, "x").await;
+        assert_eq!(status, if step <= 50 { 201 } else { 403 }, "message {step}");
+    }
+    pushes_messages_out(&room, &before, &[&[]]).await;
+
+    // The longest lists that people can have. Nobody could fill them in one day.
+    room.store.limits_senders.store(false, Ordering::Relaxed);
     let mut writing = JoinSet::new();
     for name in FIVE {
         writing.spawn(fills_the_list(room.clone(), name));
@@ -143,19 +152,29 @@ async fn an_honest_person_during_a_flood() {
     writing.join_all().await;
     for attackers in [TWO, FIVE] {
         let (ben, answered) = floods(&room, attackers, "/v1/messages", &pass).await;
-        ben.says("lists of 8 MB", attackers.len(), answered);
+        ben.says("lists of 400 KiB", attackers.len(), answered);
         failed += ben.failed;
     }
     assert_eq!(failed, 0, "honest requests that failed");
 
     // All these messages went to one teacher.
+    pushes_messages_out(&room, &before, &[&[Defence::LimitForEachSender]]).await;
+}
+
+/// The teacher's list can be read in any case. Are the messages from before the attack still there?
+async fn pushes_messages_out(
+    room: &Room,
+    before: &[Value],
+    without: &'static [&'static [Defence]],
+) {
     let attack = Attack {
         name: "X11d",
-        what: "on real Postgres: messages from pupils' machines, so that the teacher can't read any message",
-        without: &[&[]],
-        works: |_| true,
+        what: "on real Postgres: messages from pupils' machines, so that the teacher's older ones are gone from the list",
+        without,
+        works: |without| !without.is_empty(),
     };
-    let refused = Err(DataError::Refused(Refusal::AppRule));
-    let plays = async |_| room.messages("teacher-1").await == refused;
-    attack.runs(plays).await;
+    let after = room.messages("teacher-1").await.unwrap();
+    attack
+        .runs(async |_| before.iter().any(|row| !after.contains(row)))
+        .await;
 }

@@ -122,6 +122,7 @@ impl LiveStore for Held<FakeLive> {
     }
     pass_on! {
         fn record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Answer<'a, Option<Value>, StoreError>;
+        fn records(world: &'a World, person: &'a PersonId, family: &'a FamilyId) -> Answer<'a, Vec<ExtraKey>, StoreError>;
         fn access(world: &'a World, person: &'a PersonId) -> Answer<'a, Option<PersonAccess>, StoreError>;
         fn everyone(world: &'a World) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;
         fn change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time) -> Answer<'a, PersonAccess, ChangeError>;

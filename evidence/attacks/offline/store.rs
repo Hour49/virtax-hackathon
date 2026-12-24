@@ -1,14 +1,15 @@
-//! A database with two things that the attacks need: as many places as our connection pool has, and
-//! a switch for the epoch.
+//! A database with three things that the attacks need: as many places as our connection pool has, a
+//! switch for the epoch, and one for the limit of a sender.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::sync::{Semaphore, SemaphorePermit, watch};
 use yours_core::Answer;
 use yours_core::access::Arrived;
 use yours_core::access::PersonAccess;
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
-use yours_core::ids::{JobId, PersonId, SaveStep};
+use yours_core::ids::{ExtraKey, FamilyId, JobId, PersonId, SaveStep};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Job, LiveStore, Saved, Session, StoreError,
 };
@@ -36,6 +37,10 @@ pub struct Store {
     pub held: watch::Sender<Vec<PersonId>>,
     /// Switched off: every save is told to have the epoch that the person has now.
     pub checks_epoch: bool,
+    /// Switched off: every save is told a time three hours after the one before. So a sender never has
+    /// more than 8 in 24 hours, and 8 of the longest in plain letters are 64 KiB.
+    pub limits_senders: AtomicBool,
+    late_saves: AtomicU64,
 }
 
 fn leaves(from: &mut Vec<PersonId>, person: &PersonId) {
@@ -51,7 +56,18 @@ impl Store {
             seen: watch::Sender::default(),
             held: watch::Sender::default(),
             checks_epoch,
+            limits_senders: AtomicBool::new(true),
+            late_saves: AtomicU64::new(0),
         }
+    }
+
+    fn time_of_save(&self, now: Time) -> Time {
+        if self.limits_senders.load(Ordering::Relaxed) {
+            return now;
+        }
+        // A day later than what was saved before the switch.
+        let number = self.late_saves.fetch_add(1, Ordering::Relaxed);
+        now.plus(86_400 + number * 3 * 3600)
     }
 
     async fn comes_in(&self, person: &PersonId) -> SemaphorePermit<'_> {
@@ -119,6 +135,7 @@ impl LiveStore for Store {
     ) -> Answer<'a, Saved, DataError> {
         Box::pin(async move {
             let place = self.comes_in(from.person()).await;
+            let now = self.time_of_save(now);
             let answer = if self.checks_epoch {
                 self.inner.save(from, step, write, now).await
             } else {
@@ -158,6 +175,15 @@ impl LiveStore for Store {
         record: &'a ExtraRef,
     ) -> Answer<'a, Option<serde_json::Value>, StoreError> {
         self.inner.record(world, person, record)
+    }
+
+    fn records<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Vec<ExtraKey>, StoreError> {
+        self.inner.records(world, person, family)
     }
 
     fn access<'a>(

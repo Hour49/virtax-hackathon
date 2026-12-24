@@ -76,6 +76,7 @@ impl Job {
                 version: version.clone(),
             },
             database: app.school.clone(),
+            beside: None,
         };
         let run = match self.tools.ports.fleet.copy_world(&copy).await {
             Ok(world) => self.run_in(&world, files, family, check).await,

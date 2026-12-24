@@ -9,7 +9,7 @@ use yours_core::formats::release::AppSource;
 use yours_core::ids::{PointId, ReleaseId, TestWorldId};
 use yours_core::lease::Lease;
 use yours_core::machine::{MachineRecord, Purpose};
-use yours_core::ports::fleet::{FleetError, NewBuild, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{FleetError, NewBuild, SecondMachine, TestWorld, WorldCopy};
 use yours_core::ports::platform::{PlatformError, Which};
 use yours_core::serves::{Serves, World};
 
@@ -223,32 +223,58 @@ impl Coordinator {
     /// Its names say what it is for, also after a crash.
     pub async fn copy_world(&self, copy: WorldCopy) -> Result<TestWorld, FleetError> {
         let id = TestWorldId::random(&*self.outside.ids);
-        let names = Names::alone([Name::World(id.clone())])
+        let mut names = Names::alone([Name::World(id.clone())])
             .and_shared((&copy.made_for).into())
             .and_shared((&copy.serves).into());
+        if let Some(second) = &copy.beside {
+            names = names.and_shared((&second.serves).into());
+        }
         let (held, _late) = self.enter(names).await?;
         self.point_exists(&copy.app).await?;
         self.point_exists(&copy.database).await?;
+        if let Some(second) = &copy.beside {
+            self.point_exists(&second.app).await?;
+        }
         let (app, database) = (
             self.settings.app.memory_bytes,
             self.settings.database.memory_bytes,
         );
-        let both = app.checked_add(database).ok_or(FleetError::Full)?;
-        let room = self.make_room(both).await?;
+        let second = if copy.beside.is_some() { app } else { 0 };
+        let all = app.checked_add(database);
+        let all = all.and_then(|both| both.checked_add(second));
+        let room = self.make_room(all.ok_or(FleetError::Full)?).await?;
         let world = World::Test(id.clone());
         let mut plan = vec![("network".to_owned(), Action::Network)];
         fork(&mut plan, "database", copy.database, database);
         fork(&mut plan, "app", copy.app, app);
         plan.push(("health".to_owned(), Action::Health("app".to_owned())));
+        if let Some(second) = &copy.beside {
+            fork(&mut plan, "beside", second.app.clone(), app);
+            let health = Action::Health("beside".to_owned());
+            plan.push(("beside-health".to_owned(), health));
+        }
         register(&mut plan, "database", world.clone(), Purpose::Database);
-        register(&mut plan, "app", world, Purpose::App(copy.serves));
+        register(&mut plan, "app", world.clone(), Purpose::App(copy.serves));
+        if let Some(second) = &copy.beside {
+            let purpose = Purpose::App(second.serves.clone());
+            register(&mut plan, "beside", world, purpose);
+        }
         let made = self.perform(&held, COPY_WORLD, plan, Some(room)).await?;
         let app: MachineRecord = result(&made, "app-row")?;
         let database: MachineRecord = result(&made, "database-row")?;
+        let beside = match copy.beside {
+            None => None,
+            Some(second) => {
+                let row: MachineRecord = result(&made, "beside-row")?;
+                let (app, serves) = (row.id, second.serves);
+                Some(SecondMachine { app, serves })
+            }
+        };
         Ok(TestWorld {
             id,
             app: app.id,
             database: database.id,
+            beside,
         })
     }
 }

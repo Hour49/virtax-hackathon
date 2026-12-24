@@ -335,7 +335,12 @@ impl Fleet for Seam<OddFleet> {
                 let database = self.inner.database.machine().await?;
                 let id = TestWorldId::new("not-a-copy").unwrap();
                 let app = MachineId::new("some-app").unwrap();
-                return Ok(TestWorld { id, app, database });
+                return Ok(TestWorld {
+                    id,
+                    app,
+                    database,
+                    beside: None,
+                });
             }
             let world = self.inner.fleet.copy_world(copy).await?;
             if strange == Some(Strange::IsOpen) {

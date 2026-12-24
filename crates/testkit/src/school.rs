@@ -2,18 +2,18 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{
-    ExtraValue, NewAssignment, NewMessage, NewSubmission, Read, Write,
+    ExtraValue, MOST_ITEMS, MOST_LIST_TEXT, MOST_SENT, MOST_SENT_TEXT, NewAssignment, NewMessage,
+    NewSubmission, Read, SENDER_SECONDS, Write,
 };
 use yours_core::ids::{ClassId, ExtraKey, FamilyId, PersonId, RowId};
 use yours_core::text::Text;
 use yours_core::time::{TextTime, Time};
 
 const SEED: &str = include_str!("../../../contracts/seed.json");
-/// The most rows in one answer.
-const MOST_ITEMS: usize = 1000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,11 +114,58 @@ impl Default for School {
     }
 }
 
-fn items<T: Serialize>(rows: Vec<T>) -> Result<Value, Refusal> {
-    if rows.len() > MOST_ITEMS {
-        return Err(Refusal::AppRule);
+/// What a person typed into a new row, and when we saved it. Long lists and senders are measured by it.
+trait Typed {
+    fn at(&self) -> (TextTime, RowId);
+    fn size(&self) -> usize;
+}
+
+impl Typed for Assignment {
+    fn at(&self) -> (TextTime, RowId) {
+        (self.created_at, self.id)
     }
-    Ok(json!({ "items": rows }))
+
+    fn size(&self) -> usize {
+        self.title.as_str().len() + self.instructions.as_str().len()
+    }
+}
+
+impl Typed for Message {
+    fn at(&self) -> (TextTime, RowId) {
+        (self.sent_at, self.id)
+    }
+
+    fn size(&self) -> usize {
+        self.text.as_str().len()
+    }
+}
+
+/// The newest rows, up to the first one that doesn't fit into a list any more.
+fn newest<T: Typed>(mut rows: Vec<&T>) -> Vec<&T> {
+    rows.sort_by_key(|row| Reverse(row.at()));
+    rows.truncate(MOST_ITEMS);
+    let mut size = 0;
+    let fits = |row: &&T| {
+        size += row.size();
+        size <= MOST_LIST_TEXT
+    };
+    rows.into_iter().take_while(fits).collect()
+}
+
+/// May this person add `new` to the rows that they have saved?
+fn may_send<'a, T: Typed + 'a>(
+    saved: impl Iterator<Item = &'a T>,
+    new: &T,
+    now: Time,
+) -> Result<(), Refusal> {
+    let counts = |row: &&T| now.since(row.at().0.0) < SENDER_SECONDS;
+    let sizes: Vec<_> = saved.filter(counts).map(Typed::size).collect();
+    let size = sizes.iter().sum::<usize>() + new.size();
+    if sizes.len() < MOST_SENT && size <= MOST_SENT_TEXT {
+        Ok(())
+    } else {
+        Err(Refusal::AppRule)
+    }
 }
 
 fn next_id(ids: impl Iterator<Item = RowId>) -> Result<RowId, Refusal> {
@@ -187,16 +234,21 @@ impl School {
                 let mut rows: Vec<_> = self.assignments.iter().collect();
                 rows.retain(|row| seen.iter().any(|one| one.id == row.class));
                 rows.retain(|row| class.as_ref().is_none_or(|class| *class == row.class));
+                rows = newest(rows);
                 rows.sort_by_key(|row| (row.deadline, row.id));
-                items(rows)
+                Ok(json!({ "items": rows }))
             }
             Read::Submissions { assignment, pupil } => {
                 let mut rows: Vec<_> = self.submissions.iter().collect();
                 rows.retain(|row| self.sees_submission(who, role, row));
                 rows.retain(|row| assignment.is_none_or(|assignment| assignment == row.assignment));
                 rows.retain(|row| pupil.as_ref().is_none_or(|pupil| *pupil == row.pupil));
+                // Never cut: a missing one would say "not handed in".
+                if rows.len() > MOST_ITEMS {
+                    return Err(Refusal::AppRule);
+                }
                 rows.sort_by_key(|row| (row.assignment, &row.pupil, row.id));
-                items(rows)
+                Ok(json!({ "items": rows }))
             }
             Read::Messages { about_pupil } => {
                 let children = self.children(who);
@@ -207,8 +259,9 @@ impl School {
                     !self.teacher_only.contains(&row.id) || row.from == *who || row.to == *who
                 });
                 rows.retain(|row| about_pupil.as_ref().is_none_or(|id| *id == row.about_pupil));
+                rows = newest(rows);
                 rows.sort_by_key(|row| (row.sent_at, row.id));
-                items(rows)
+                Ok(json!({ "items": rows }))
             }
             Read::Extra(_) => Err(Refusal::OperationNotAllowed),
         }
@@ -360,6 +413,8 @@ impl School {
             created_by: who.clone(),
             created_at: TextTime(now),
         };
+        let saved = self.assignments.iter();
+        may_send(saved.filter(|old| old.created_by == *who), &row, now)?;
         let answer = json!(row);
         self.assignments.push(row);
         Ok(answer)
@@ -401,6 +456,8 @@ impl School {
             text: new.text.clone(),
             sent_at: TextTime(now),
         };
+        let saved = self.messages.iter();
+        may_send(saved.filter(|old| old.from == *who), &row, now)?;
         let answer = json!(row);
         self.messages.push(row);
         Ok(answer)

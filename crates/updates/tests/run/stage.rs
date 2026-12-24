@@ -167,6 +167,8 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             app,
             migrations: migrations(),
             owner_checks: vec![check_of(TEACHER)],
+            contract: 1.try_into().unwrap(),
+            keeps: vec![],
             renames: vec![],
         });
     }

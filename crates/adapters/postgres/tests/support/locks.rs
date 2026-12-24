@@ -50,7 +50,16 @@ pub async fn release(client: &Client, key: i64) {
 /// Stop inside the real SQL operation. A deferred trigger runs inside COMMIT, after the
 /// switch already owns the release row. These hooks never decide adapter behavior.
 pub async fn pause_in(client: &Client, table: &str, key: i64, deferred: bool) {
-    assert!(["release", "messages", "submissions", "extras"].contains(&table));
+    assert!(
+        [
+            "release",
+            "assignments",
+            "messages",
+            "submissions",
+            "extras"
+        ]
+        .contains(&table)
+    );
     client
         .batch_execute(&format!(
             "CREATE FUNCTION vx_pause() RETURNS trigger LANGUAGE plpgsql AS $$

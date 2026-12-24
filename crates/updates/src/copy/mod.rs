@@ -36,7 +36,9 @@ use yours_core::operation::{
     NewOperation, Operation, OperationState, Outcome, Resume, RunError, Runner, Step, StepError,
 };
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, MadeFor, Retire, SecondApp, TestWorld, WorldCopy,
+};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{Gate, ReleaseState, StoreError};
 use yours_core::ports::live_database::LiveDatabase;
@@ -330,8 +332,30 @@ impl Copier {
         app: &PointId,
         serves: &Serves,
     ) -> Result<TestWorld, WorldFailed> {
+        self.world_with(update, app, serves, None).await
+    }
+
+    /// As `world`, with this app in a second machine on the same database.
+    pub async fn world_beside(
+        &self,
+        update: &UpdateId,
+        app: &PointId,
+        serves: &Serves,
+        beside: SecondApp,
+    ) -> Result<TestWorld, WorldFailed> {
+        self.world_with(update, app, serves, Some(beside)).await
+    }
+
+    async fn world_with(
+        &self,
+        update: &UpdateId,
+        app: &PointId,
+        serves: &Serves,
+        beside: Option<SecondApp>,
+    ) -> Result<TestWorld, WorldFailed> {
         let point = self.complete_point(KIND, update.as_str()).await?;
         let copy = WorldCopy {
+            beside,
             made_for: MadeFor::Update(update.clone()),
             app: app.clone(),
             serves: serves.clone(),
