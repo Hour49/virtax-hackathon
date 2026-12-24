@@ -57,22 +57,20 @@ fn sent_twice() -> Stage {
     stage.app.known_pages = ["/messages".to_owned()].into();
     for world in [A, A2, A_PLUS, B, B_PLUS] {
         let sends = if world == B_PLUS { 2 } else { 1 };
-        let mut names = vec!["messages.list"];
-        names.extend(vec!["messages.create"; sends]);
-        let (mut one, mut other) = (html("Ana is ill").with(&names), html("Bob").with(&[]));
-        for reply in [&mut one, &mut other] {
-            for saved in reply.operations() {
-                if saved.operation.as_str() == "messages.create" {
-                    saved.kind = OperationKind::Write;
-                }
-                saved.about = vec![person("pupil-secret")];
-                saved.classes = vec![ClassId::new("class-secret").unwrap()];
-                let text = Hash::of(b"\"Ana is ill\"");
-                saved.content = [(FieldName::new("secret_field").unwrap(), text)].into();
+        let mut all = vec![operation("messages.list")];
+        all.extend(vec![operation("messages.create"); sends]);
+        for one in &mut all {
+            if one.operation.as_str() == "messages.create" {
+                one.kind = OperationKind::Write;
             }
+            one.about = vec![person("pupil-secret")];
+            one.classes = vec![ClassId::new("class-secret").unwrap()];
+            let text = Hash::of(b"\"Ana is ill\"");
+            one.content = [(FieldName::new("secret_field").unwrap(), text)].into();
         }
+        let one = html("Ana is ill").with_operations(all);
         stage.at(world, "GET /messages", one);
-        stage.at(world, "GET /kestrel?of=ana", other);
+        stage.at(world, "GET /kestrel?of=ana", html("Bob"));
     }
     stage.compare = compare;
     stage

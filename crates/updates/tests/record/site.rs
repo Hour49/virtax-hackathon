@@ -100,14 +100,13 @@ pub fn fails(error: impl Into<VisitError>) -> Reply {
 
 impl Reply {
     /// The data operations of this one request, such as `messages.list`.
-    pub fn with(mut self, operations: &[&str]) -> Self {
-        let all = operations.iter().map(|name| operation(name));
-        self.result.as_mut().unwrap().operations = all.collect();
-        self
+    pub fn with(self, operations: &[&str]) -> Self {
+        self.with_operations(operations.iter().map(|name| operation(name)).collect())
     }
 
-    pub fn operations(&mut self) -> &mut Vec<DataOperation> {
-        &mut self.result.as_mut().unwrap().operations
+    pub fn with_operations(mut self, operations: Vec<DataOperation>) -> Self {
+        self.result.as_mut().unwrap().operations = operations;
+        self
     }
 
     /// The app was given this form ID with the request.
