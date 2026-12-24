@@ -29,7 +29,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 | Switch, way back, kills with -9 | Two stored runs, both red, without a lost save: see below |
 | The doorman: who is calling? | **Its stored run on virtax is red** (28955c4a, 22:26): 61 ok, 2 failed, at a load of 86 to 121. In one, 4 of 20 answers are missing, and nobody knows what they were. The other rule, an address that changes its machine during a request, was **not tested** in this run. `evidence/doorman/README.md` |
 | Power cuts of a machine | 8 of 8 on virtax, one run: every answered save was there. **That is not the server's power:** see below. `evidence/power-cuts/` |
-| Attacks (#37) | 29 scenes, 15 of them on virtax: 25 are stopped and we show by what, 3 don't show what stops them, 1 still works. `evidence/attacks/README.md` |
+| Attacks (#37) | 31 scenes, 15 of them on virtax: 26 are stopped and we show by what, 3 don't show what stops them, 2 still work. `evidence/attacks/README.md` |
 | First tests 1 and 3 (G1, G2, G4) | Yes. In test 3 one wish survived the real Pixelfed update in a fork on virtax. Scripts did it, not our product. `spikes/live/README.md` |
 | First test 2 (G3) | **6 of 10 wishes survived** the move to release 2. The goal was 9. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
 | Ten wishes through our own builder | 9 of 10 came out. Two judges: 30 to 33 of 40 lines right, 2 or 3 of 10 wishes right in every line. Never say the first without the second |

@@ -75,7 +75,7 @@ OFFLINE = [
     scene("X12", "Run a pupil's text as a script",
           "a pupil's hand-in runs as a script in the teacher's version, and sends the pupil what the teacher sees",
           *each_and_both("PagePolicy", "ClosedFrame")),
-    Scene("X12", "Take the teacher's next click by a form",
+    Scene("X12", "Take a teacher's next click by a form",
           ("a form in a pupil's hand-in takes the teacher's next click, and sets an assignment in the pupil's words",),
           held="STILL WORKS: we have no defence", without="none to switch off", open=True),
 ]

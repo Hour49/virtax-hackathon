@@ -11,14 +11,19 @@ evidence/attacks/show FILE          # a result file of the first two as a table,
 
 `show` takes everything from the file, so it needs no Docker and no virtax. It ends with 1 if the run was not as expected, and with 2, without a
 table, if a row is missing or has a name that it doesn't know. So it refuses the older offline files
-(`0407`, `0430` and `0539`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
+(`0407`, `0430`, `0539` and `1507`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
 
 ```bash
-evidence/attacks/show evidence/attacks/results/offline-2026-12-24-1507.json   # without virtax
+evidence/attacks/show evidence/attacks/results/offline-2026-12-24-2246.json   # without virtax
 evidence/attacks/show evidence/attacks/results/live-2026-12-24-0625.json      # on virtax
 ```
 
 In the rehearsal, the page times and the memory of X11b are measured and printed, but they decide nothing: they depend on how busy the computer is. It fails when one of these numbers is missing or a page doesn't answer. On virtax the limits decide.
+
+**One run of 25 December was red** ([file](results/offline-2026-12-24-2243.json), 00:43 here; the files have the time in UTC). During the flood from five
+hostile machines, one of 33 requests of an honest person failed after 1.6 seconds. The doorman gives the question of who is asking 1.5 seconds, and the
+computer was busy with other builds (load 84). KNOWN.md has this limit: on a very busy server an honest page can fail. The run three minutes later, with the same
+commit, was green (load 62), and so was every scene of the run before, whose file could not be written because of a mistake of ours in the script.
 
 The results are in [`results/`](results), with the command, versions, commit and date. The scenes of the first command are in [`offline/`](offline), and also run with `cargo test`. The attacker is [`guests/hostile/full`](../../guests/hostile/full/README.md).
 

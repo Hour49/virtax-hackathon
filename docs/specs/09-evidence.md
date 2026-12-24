@@ -173,7 +173,7 @@ server of ours. **Code:** `evidence/break-it/page`. **Tests:** `python3 evidence
 evidence/break-it/page --out break-it.html \
     --golden  evidence/golden-3/results/golden-3-2026-12-24-054254.txt \
     --attacks evidence/attacks/results/live-2026-12-24-0625.json \
-    --attacks evidence/attacks/results/offline-2026-12-24-1507.json \
+    --attacks evidence/attacks/results/offline-2026-12-24-2246.json \
     [--kills FILE]... \
     [--faults evidence/faults/results/2026-12-24-125242.json [--before FILE]]
 ```
@@ -432,7 +432,7 @@ evidence/check-readme --page INDEX.html # a built front page too. With "-" from 
 | The same update with mistakes that we planted | The file that the row links to. For how often it passed, all `golden-2-*.txt` beside it that name a wish with a planted mistake | The wishes that it names. Those that were stopped by the comparison alone: the wish's own check and the owner's checks had passed, and the owner was never asked about that build. Lines `ok` and all checks. Runs that passed, and earlier ones that didn't |
 | From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
-| 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| 31 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
 | The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
 | Faults that we planted | The one file in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | Faults, those that some test notices, harmless changes, those that the comparison stops. Planned lines |
