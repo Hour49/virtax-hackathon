@@ -1,5 +1,6 @@
-"""What own_test in helpers.sh makes of the lines that the builder writes into the log."""
+"""What own_test and red_without in helpers.sh make of what the builder writes into the log and into the ledger."""
 import json
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -53,6 +54,50 @@ class OwnTest(unittest.TestCase):
     def test_nothing_of_this_wish(self):
         others = line("true", wish=OTHER), line("true", own="false"), line("true", steps=0)
         self.assertEqual(own_test(*others, *others), "")
+
+
+FROZEN = {"name": "check-1", "state": {"done": {"frozen": {"check": {}, "look_at": "Still to hand in", "says": "It looks."}}}}
+UNUSABLE = {"name": "check-1", "state": {"done": {"unusable": {"answer": None, "why": "the test proves nothing"}}}}
+SKIPPED = {"name": "check-2", "state": {"done": "skipped"}}
+BEGUN = {"name": "check-1", "state": "begun"}
+
+
+def red_without(*steps, person="parent-1", kind="build-wish"):
+    """What it says of the wish of parent-1, when the ledger has a wish of `person` with these steps."""
+    with tempfile.TemporaryDirectory() as work:
+        ledger = Path(work, "live.ledger")
+        with sqlite3.connect(ledger) as base:
+            base.execute("CREATE TABLE operations (place INTEGER PRIMARY KEY, id TEXT, kind TEXT, state TEXT, rest TEXT)")
+            for number, (who, its) in enumerate((("parent-2", [FROZEN]), (person, steps)) if person != "parent-2" else ((person, steps),)):
+                rest = {"input": {"wish": {"author": who, "version": OTHER if who == "parent-2" else WISH}}, "steps": list(its)}
+                base.execute("INSERT INTO operations (id, kind, state, rest) VALUES (?, ?, 'done', ?)",
+                             (str(number), "build-wish" if who == "parent-2" else kind, json.dumps(rest)))
+        base.close()
+        command = ["bash", "-euc", '. "$0"; work=$1; red_without "$2" "$3"', str(HERE / "helpers.sh"), work, str(ledger), WISH]
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class RedWithout(unittest.TestCase):
+    def test_the_ledger_keeps_the_test_as_one_that_failed(self):
+        said = 'red, and there was no link "Still to hand in"'
+        self.assertEqual(red_without({"name": "app", "state": {"done": {"app": {}}}}, FROZEN, SKIPPED), said)
+
+    def test_the_new_thing_is_no_link_on_the_first_page(self):
+        frozen = {"name": "check-2", "state": {"done": {"frozen": {"check": {}, "look_at": None, "says": "It looks."}}}}
+        self.assertEqual(red_without(UNUSABLE, frozen), "red")
+
+    def test_nobody_has_seen_it_fail(self):
+        for steps in ((), (UNUSABLE,), (BEGUN,), (SKIPPED,)):
+            with self.subTest(steps):
+                self.assertEqual(red_without(*steps), "nobody knows")
+
+    def test_it_is_the_test_of_somebody_else_or_of_another_kind_of_work(self):
+        self.assertEqual(red_without(FROZEN, person="parent-2"), "nobody knows")
+        self.assertEqual(red_without(FROZEN, kind="try-wish"), "nobody knows")
+
+    def test_there_is_no_ledger(self):
+        command = ["bash", "-euc", '. "$0"; red_without /nowhere/live.ledger a', str(HERE / "helpers.sh")]
+        self.assertEqual(subprocess.run(command, capture_output=True, text=True).stdout.strip(), "nobody knows")
 
 
 if __name__ == "__main__":

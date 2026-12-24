@@ -1,0 +1,37 @@
+Read afterwards from the kept ledger, 24 December 2026.
+
+Was the own test of each wish red without the change, and green twice with it? For the three runs of golden path 1 on virtax of that day.
+None of the three printed this itself: the check was written after them. It was read with red_then_green of evidence/golden-1/behind.sh at commit
+33faae57, from the ledger file that was kept of each run, and from the run's control.said, which is stored beside its output.
+
+Red: control keeps a test as "frozen" only after two runs on the app without the change in which it failed, both times in the same way
+(crates/wishes/src/build/frozen.rs). The link is one that was not on the first page then. What else those two runs said is stored nowhere.
+Green: a line of the log for each run with the change.
+The ledger files themselves are not in this repo. That they belong to these runs was compared: the IDs of the wishes, and control.said to the byte.
+
+Run 1 lacks the green half: its control did not write these lines into the log yet. That its two wishes passed with the change is therefore not shown
+here. Only the code says that no wish gets ready without it.
+
+== run 1: golden-1-2026-12-24-174950
+            the wish of parent-1: 235048b917d6cf22f1513f78dec1f5c0
+            the wish of parent-2: 2936d360026052724a990be87c50cacc
+            the own test of parent-1's wish, without the change: red, and there was no link "This week". With it: 
+FAILED  the own test of parent-1's wish was red without the change, and green twice with it: wanted 'red, true true', got 'red, '
+            the own test of parent-2's wish, without the change: red, and there was no link "This week". With it: 
+FAILED  the own test of parent-2's wish was red without the change, and green twice with it: wanted 'red, true true', got 'red, '
+
+== run 2: golden-1-2026-12-24-183109
+            the wish of parent-1: 7cdab15ffbda019650a78307e1ba6911
+            the wish of parent-2: fbca0f7105958302bf8d849d412016cc
+            the own test of parent-1's wish, without the change: red, and there was no link "Still to hand in". With it: true true
+    ok  the own test of parent-1's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the own test of parent-2's wish, without the change: red, and there was no link "Still to hand in". With it: true true
+    ok  the own test of parent-2's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+
+== run 3: golden-1-2026-12-24-185024
+            the wish of parent-1: a75abce3951360eb93772230ebe3f111
+            the wish of parent-2: 2e5628d5745cd6b5945dc3dd2e11fda7
+            the own test of parent-1's wish, without the change: red, and there was no link "This week". With it: true true
+    ok  the own test of parent-1's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the own test of parent-2's wish, without the change: red, and there was no link "This week". With it: true true
+    ok  the own test of parent-2's wish was red without the change, and green twice with it: wanted and got 'red, true true'

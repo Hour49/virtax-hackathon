@@ -251,6 +251,7 @@ name = "control"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "control",
  "doorman",
  "hmac",
  "http",
@@ -262,6 +263,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tar",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
