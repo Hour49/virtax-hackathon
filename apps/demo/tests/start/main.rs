@@ -10,6 +10,7 @@
 mod app;
 mod browser;
 mod docker;
+mod eight;
 mod ends;
 mod program;
 mod wish;

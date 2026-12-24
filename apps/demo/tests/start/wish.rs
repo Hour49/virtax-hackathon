@@ -19,8 +19,8 @@ use std::time::Duration;
 use tokio::time::{self, timeout};
 use yours_core::access::Role;
 
-const ELIA: &str = "pupil-3";
-const CAI: &str = "parent-2";
+pub const ELIA: &str = "pupil-3";
+pub const CAI: &str = "parent-2";
 
 /// The words that this role can send.
 pub fn words(role: Role) -> String {
@@ -30,19 +30,19 @@ pub fn words(role: Role) -> String {
 }
 
 /// A demo that is ready, and what its Docker has seen.
-async fn ready(docker: StandIn, settings: Settings) -> (Demo, SocketAddr, Arc<Shared>) {
+pub async fn ready(docker: StandIn, settings: Settings) -> (Demo, SocketAddr, Arc<Shared>) {
     let shared = docker.shared.clone();
     let mut demo = begin(docker, settings);
     let public = demo.is_ready().await;
     (demo, public, shared)
 }
 
-fn went_on(answer: &str) {
+pub fn went_on(answer: &str) {
     assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
 }
 
 /// Sends a wish that can be played, and waits until it can be tried.
-async fn makes(browser: &Browser, role: Role) {
+pub async fn makes(browser: &Browser, role: Role) {
     went_on(&browser.wishes(&words(role)).await);
     browser.waits_for("/trial/yes").await;
 }
