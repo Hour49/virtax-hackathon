@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 yours-core.workspace = true
 yours-pages.workspace = true
+yours-steps.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

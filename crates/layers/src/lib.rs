@@ -37,8 +37,8 @@ pub enum Kind {
 enum Ours {
     Nothing,
     Core,
-    /// Core, and one more that several features share.
-    CoreAnd(&'static str),
+    /// Core, and these that several features share.
+    CoreAnd(&'static [&'static str]),
     Everything,
 }
 
@@ -59,6 +59,7 @@ enum Outside {
 const CORE: &str = "yours-core";
 const TESTKIT: &str = "yours-testkit";
 const PAGES: &str = "yours-pages";
+const STEPS: &str = "yours-steps";
 
 /// Every crate may use these: they do no input or output of their own.
 const EVERYWHERE: [&str; 4] = ["serde", "serde_json", "thiserror", "tracing"];
@@ -97,8 +98,12 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         "yours-fleet" => (Ours::Core, Outside::Only(&["tokio"])),
         "yours-access" => (Ours::Core, Outside::Only(&["base64", "hmac", "sha2"])),
         "yours-wishes" => (Ours::Core, Outside::Only(&["similar"])),
-        "yours-checks" => (Ours::CoreAnd(PAGES), Outside::Only(&[])),
-        "yours-updates" => (Ours::CoreAnd(PAGES), Outside::Only(&["diffy", "scraper"])),
+        "yours-checks" => (Ours::CoreAnd(&[PAGES, STEPS]), Outside::Only(&[])),
+        "yours-updates" => (
+            Ours::CoreAnd(&[PAGES, STEPS]),
+            Outside::Only(&["diffy", "scraper"]),
+        ),
+        STEPS => (Ours::CoreAnd(&[PAGES]), Outside::Only(&[])),
         PAGES => (Ours::Nothing, Outside::Only(&["scraper", "html5ever"])),
         "yours-sharing" | TESTKIT => (Ours::Core, Outside::Only(&[])),
         "yours-adapter-llm"
@@ -157,7 +162,7 @@ fn allowed(dependency: &Dependency, ours: Ours, outside: Outside) -> bool {
             || match ours {
                 Ours::Everything => true,
                 Ours::Core => name == CORE,
-                Ours::CoreAnd(more) => name == CORE || name == more,
+                Ours::CoreAnd(more) => name == CORE || more.contains(&name),
                 Ours::Nothing => false,
             };
     }
@@ -302,6 +307,27 @@ mod tests {
                 (PAGES, "yours-checks", None),
             ],
         );
+    }
+
+    #[test]
+    fn two_features_share_the_steps_on_a_page() {
+        let both = [(CORE, None, true), (PAGES, None, true)];
+        assert_eq!(violations(&graph(STEPS, &both)), Vec::<String>::new());
+        for feature in ["yours-checks", "yours-updates"] {
+            let steps = graph(feature, &[(STEPS, None, true)]);
+            assert_eq!(violations(&steps), Vec::<String>::new());
+        }
+        assert_forbidden(
+            true,
+            &[
+                ("yours-wishes", STEPS, None),
+                (CORE, STEPS, None),
+                (PAGES, STEPS, None),
+                (STEPS, "yours-checks", None),
+                (STEPS, "yours-updates", None),
+            ],
+        );
+        assert_forbidden(false, &[(STEPS, "tokio", None), (STEPS, "scraper", None)]);
     }
 
     /// Also not the two that share a crate.
