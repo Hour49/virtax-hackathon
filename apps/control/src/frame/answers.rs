@@ -13,22 +13,26 @@ pub(super) struct Page<'a> {
     pub frames: Option<&'a str>,
 }
 
+/// `nonce` is a new random word for each page.
+pub(super) fn page(nonce: &str, page: &Page<'_>) -> Answer {
+    let html = outside(page.title, nonce, &page.body);
+    let mut answer = Response::new(html.into_bytes());
+    *answer.status_mut() = page.status;
+    let frames = page.frames.unwrap_or("'none'");
+    let policy = format!(
+        "default-src 'none'; style-src 'nonce-{nonce}'; frame-src {frames}; form-action 'self'; \
+         base-uri 'none'; frame-ancestors 'none'"
+    );
+    answer.headers_mut().insert(
+        "content-type",
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    protect(answer, &policy)
+}
+
 impl Frame {
-    pub(super) fn page(&self, page: &Page<'_>) -> Answer {
-        let nonce = self.random();
-        let html = outside(page.title, &nonce, &page.body);
-        let mut answer = Response::new(html.into_bytes());
-        *answer.status_mut() = page.status;
-        let frames = page.frames.unwrap_or("'none'");
-        let policy = format!(
-            "default-src 'none'; style-src 'nonce-{nonce}'; frame-src {frames}; form-action 'self'; \
-             base-uri 'none'; frame-ancestors 'none'"
-        );
-        answer.headers_mut().insert(
-            "content-type",
-            HeaderValue::from_static("text/html; charset=utf-8"),
-        );
-        protect(answer, &policy)
+    pub(super) fn page(&self, it: &Page<'_>) -> Answer {
+        page(&self.random(), it)
     }
 
     /// A short page without a frame, with the way back.

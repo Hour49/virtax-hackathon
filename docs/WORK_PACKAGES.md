@@ -86,6 +86,8 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W2-13** | Comparing real pages: A against A2, then all four **(live)** | `evidence/compare/` | W0-10, W1-8, W1-10, W2-1 | M |
 | **W2-14** | The whole update, offline: **golden path 2** | `crates/updates/src/run/`, `apps/control/tests/golden_2/` | W1-10, W1-11, W2-5, W2-6, W2-7, W2-8 | M |
 | **W2-11** | The whole update on virtax, one version failing on purpose: **golden path 2 (live)** | `evidence/golden-2/` | W2-1, W2-12, W2-13, W2-14 | M |
+| **W2-15** | Real sides for the tests of an update: old version mixed with the new app, records of real people, releases (#108) | `crates/updates/src/old_version/`, `crates/updates/src/records/`, `apps/control/src/wiring/releases.rs` | W2-12, W2-14 | M |
+| **W2-16** | One person's saves must not make somebody else's list unreadable (#111, found by W2-2) | `crates/adapters/postgres/src/v1/`, the same rules in `crates/testkit/` | W2-8 | S |
 
 ## Wave 3: sharing and proof
 
