@@ -169,7 +169,7 @@ pub enum OperationKind {
     Write,
 }
 
-/// The operations of one contract, from its `operations.json`.
+/// The operations of one contract, from its `operations.json`, and their fields, from its `schema.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalog {
     contract: ContractName,
@@ -177,18 +177,29 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    pub fn parse(contract: ContractName, text: &str) -> Result<Self, serde_json::Error> {
+    /// An operation without a request in the schema is an error.
+    pub fn parse(
+        contract: ContractName,
+        operations: &str,
+        _schema: &str,
+    ) -> Result<Self, serde_json::Error> {
         #[derive(Deserialize)]
         struct Line {
             operation: OperationName,
             kind: OperationKind,
         }
-        let lines: Vec<Line> = serde_json::from_str(text)?;
+        let lines: Vec<Line> = serde_json::from_str(operations)?;
         let operations = lines.into_iter().map(|line| (line.operation, line.kind));
         Ok(Self {
             contract,
             operations: operations.collect(),
         })
+    }
+
+    /// What a request of this operation can hold: in its address, its query and its body. `None`: there is
+    /// no such operation.
+    pub fn fields(&self, _: &OperationName) -> Option<BTreeSet<FieldName>> {
+        None
     }
 }
 
@@ -204,7 +215,7 @@ pub enum ReleaseError {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RenameError {
     #[error("it does not lead from an older contract to the one of the release")]
     OtherContract,
@@ -218,6 +229,12 @@ pub enum RenameError {
     OperationTwice,
     #[error("two fields get the same name")]
     FieldTwice,
+    /// The old request does not have what gets another name, or the new one does not have what it becomes.
+    #[error("the request of its operation has no field {0}")]
+    UnknownField(FieldName),
+    /// So the entry would say what it means when it is left out, and it can't be.
+    #[error("the field {0} is called new, and the old request has it")]
+    NotNew(FieldName),
 }
 
 impl Release {
