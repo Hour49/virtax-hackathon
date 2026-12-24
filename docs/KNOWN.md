@@ -29,6 +29,9 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
+- **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
+  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
+  may see and do. It will matter more when versions can be shared. Found by reading, not run.
 - **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
   believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
   one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
@@ -233,6 +236,15 @@ State them plainly. The README and the video script are written from this file.
   changed, the live database goes on from a snapshot, and that one could have the fault. It shows only after a restart, when the database has
   nothing but its disk. New saves are held while the snapshot is taken, which makes a loss less likely. But Postgres still writes older saves to
   their place then, so one of them could be missing after such a restart. We have not tested it.
+- **If somebody's app has over 200 addresses, an update can't finish the search for the records that their version saved.** It opens at most 200,
+  and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
+  the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
+  main app. Found by reading, not run.
+- **A version that is slow only while it is tested holds up the update for everybody.** One page may take 30 seconds. In an update, a wish's own
+  check has up to 200 steps and no limit for all of them together, so it can take over an hour. The owner can only stop the whole update. A limit is
+  planned. Found by reading, not run.
+- **A repaired security hole doesn't reach whoever stays on their old version.** The test of an old version asks only whether it works with the new
+  data, and a release can't say that it has to reach everybody. Found by reading, not run.
 - A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
   looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
@@ -394,6 +406,8 @@ State them plainly. The README and the video script are written from this file.
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
+- **One person can probably make the main app slow for the whole school.** It is one machine with four workers, one session may have 16 requests
+  open at once, and nothing keeps a worker free for the others. How slow it gets isn't measured. Found by reading, not run.
 - A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
   missing hand-in would look like "not handed in". A pupil hands in once for each task, so with the worst text one pupil
   needs more than 50 tasks for that, and several pupils together need fewer.
