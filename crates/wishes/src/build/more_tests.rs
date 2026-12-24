@@ -8,7 +8,8 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
-use yours_core::formats::check::{Check, FailureReason::NotFound};
+use yours_core::formats::check::Check;
+use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
@@ -630,4 +631,25 @@ fn a_change_that_keeps_php_from_answering_uses_its_try() {
     // Then our own request is wrong.
     let (end, _) = fails(PlatformFault::Refused, 1);
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+}
+
+/// The check can be at fault: without the wish, a missing link hid the step.
+#[test]
+fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, CHANGE),
+        ("wish-code", 2, CHANGE),
+        ("wish-code", 3, CHANGE),
+    ];
+    let setup = with_runs(&answers, |number, check| match number {
+        1 | 2 => without_the_wish(check),
+        _ => Ok(check_run(check, &[(1, 2, AmbiguousTarget)]).unwrap()),
+    });
+    let end = run(setup.builder.start(wish()));
+    let why = "Scene 1, step 2: more than one thing on the page fits.".to_owned();
+    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    // Until then, the writer of the code had its three tries.
+    assert_eq!(setup.model.asked().len(), 4);
+    assert_eq!(setup.state(), WishState::NotBuilt);
 }

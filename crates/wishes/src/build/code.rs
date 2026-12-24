@@ -1,7 +1,7 @@
 //! From a frozen check to a change that passes it.
 
 use super::app::{App, read_change};
-use super::frozen::FrozenCheck;
+use super::frozen::{FrozenCheck, place};
 use super::question::AboutCode;
 use super::rebuild::made_by;
 use super::steps::{Asked, Done, Job, LAST_TRY, Stop, Unusable, later, used_up};
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use yours_core::formats::change::{Change, FilePath};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::{Check, FailureReason};
 use yours_core::ids::{FamilyId, Hash};
 use yours_core::ports::model::Question;
 use yours_core::ports::versions::{CheckRun, StepRun};
@@ -101,7 +101,8 @@ impl Job {
         for (note, family, check) in checks.iter().chain(checks) {
             let run = self.run(app, &changed, family, check).await?;
             if !run.passed() {
-                return Err(what_failed(&run, note));
+                let is_last_try = question.try_number == LAST_TRY;
+                return Err(what_failed(&run, note, is_last_try));
             }
         }
         let files = changed.iter();
@@ -142,12 +143,18 @@ impl Job {
 }
 
 /// The first step that failed, with what the page showed. It does not say what was expected.
-fn what_failed(run: &CheckRun, note: &str) -> Stop {
+fn what_failed(run: &CheckRun, note: &str, is_last_try: bool) -> Stop {
     let failure = run.steps.iter().find_map(|step| match step {
         StepRun::Failed(failure) => Some(failure),
         StepRun::Passed | StepRun::NotReached => None,
     });
     match failure {
+        // The check can be at fault, too: without the wish, a missing link can hide it. A person has to look.
+        Some(failure) if is_last_try && failure.reason == FailureReason::AmbiguousTarget => {
+            let place = place(failure);
+            let why = format!("{note}{place}: more than one thing on the page fits.");
+            Stop::No(No::Owner { why })
+        }
         Some(failure) => NotUsable(format!("{note}{}", json!(failure))).into(),
         None => later("a run neither passed nor failed"),
     }
