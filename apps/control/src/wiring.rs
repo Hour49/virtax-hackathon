@@ -1,15 +1,16 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
+pub mod live;
 mod passes;
-pub mod simple_pages;
 pub mod system;
+pub mod tidying;
 
-use crate::router::{self, Router, Show};
+use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
 use http::{HeaderValue, Request, Response};
-use simple_pages::{OuterPage, SimplePages};
 use std::sync::Arc;
 use yours_access::Access;
 use yours_core::formats::change::FilePath;
@@ -28,7 +29,7 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
-use yours_testkit::school::School;
+use yours_testkit::school::{Role, School};
 use yours_testkit::system::{FakeClock, FakeIds};
 
 /// Everything outside of this program, real or fake.
@@ -60,6 +61,7 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         ports.live.clone(),
         vec![],
     ));
+    let pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let outside = router::Outside {
         live: ports.live,
@@ -68,26 +70,47 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         fleet: ports.fleet,
         dialer: ports.dialer,
         passes: access.clone(),
-        pages: Arc::new(SimplePages),
+        pages: Arc::new(Pages),
         clock: ports.clock,
         ids: ports.ids,
     };
-    let router = Arc::new(Router::start(outside, router).await);
-    let outer = |show| {
-        let router = router.clone();
-        Arc::new(OuterPage { router, show })
+    let router = Arc::new(Router::start(outside.clone(), router).await);
+    let outside = frame::Outside {
+        live: outside.live,
+        ledger: outside.ledger,
+        router: router.clone(),
+        clock: outside.clock,
+        ids: outside.ids,
     };
+    let frame = Arc::new(Frame::new(outside, pages));
     Mounted {
         access,
         sites: Sites {
-            app: outer(Show::Current),
-            trial: outer(Show::Trial),
+            app: frame.clone(),
+            trial: frame,
             manage: Arc::new(ManagePage),
             views: router.clone(),
         },
         gate: router,
         work: vec![Arc::new(jobs)],
     }
+}
+
+/// Everybody in the invented school. A visitor chooses one of them.
+fn invented_people() -> Vec<TestPerson> {
+    let people = School::invented().people.into_iter();
+    let people = people.map(|one| {
+        let role = match one.role {
+            Role::Pupil => "pupil",
+            Role::Teacher => "teacher",
+            Role::Parent => "parent",
+        };
+        TestPerson {
+            name: format!("{}, {role}", one.name),
+            id: one.id,
+        }
+    });
+    people.collect()
 }
 
 /// The addresses that a browser sees.
@@ -109,8 +132,13 @@ pub struct Parts {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WiringError {
-    #[error("no connection to {part}")]
-    NotConnected { part: &'static str },
+    #[error("no connection to {part}: {why}")]
+    NotConnected { part: &'static str, why: String },
+    /// Some of the program is not built yet. `live` never puts a fake there.
+    #[error("the live profile cannot start, still missing: {}", what.join("; "))]
+    Missing { what: Vec<String> },
+    #[error("the base of {release} was made from another image than the one in app_image")]
+    OtherApp { release: ReleaseId },
     #[error("system randomness unavailable")]
     Randomness,
     #[error("invalid offline seed")]
@@ -121,14 +149,10 @@ pub enum WiringError {
 pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
     match &settings.outside {
         Outside::Fakes => offline(visitors(settings, port)).await,
-        // The real adapters do not implement these ports yet. Do not connect any fake beside them.
-        Outside::Real(_) => Err(WiringError::NotConnected {
-            part: "postgres adapter",
-        }),
+        Outside::Real(real) => live::connect(real, visitors(settings, port)).await,
     }
 }
 
-/// Nobody can sign in yet (#35), so `app.` says that.
 async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
     let seed = |_| WiringError::OfflineSeed;
     let release = ReleaseId::new("offline-1").map_err(seed)?;

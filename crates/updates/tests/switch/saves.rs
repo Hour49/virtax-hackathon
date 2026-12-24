@@ -3,12 +3,12 @@
 //! What a held save becomes is the router's job (`apps/control/tests/router/gate.rs`). What it needs
 //! from the switch is here: whoever is let in finds one release, with saving open.
 
-use crate::outside::Places;
 use crate::stage::{Going, Stage};
 use yours_core::access::Refusal;
 use yours_core::ports::live::{DataError, Gate, ReleaseState, Saved};
 use yours_core::serves::World;
 use yours_testkit::live::{LiveCall, LiveFault};
+use yours_testkit::places::Places;
 use yours_testkit::run;
 use yours_updates::switch::Ended;
 
@@ -83,7 +83,7 @@ fn a_late_save_of_a_cut_page_never_counts() {
             assert_eq!(stage.save(&visitor, "late"), old);
             break;
         }
-        let calls = program.places.calls.lock().unwrap().clone();
+        let calls = program.places.calls();
         // From the point on, a save that counts would be lost on the way back.
         if calls.iter().any(|call| call == "take a point") {
             let late = stage.save(&visitor, "late");

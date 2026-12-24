@@ -38,6 +38,8 @@ use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 
+pub(crate) use forms::field;
+pub(crate) use headers::{address, single};
 pub(crate) use views::cookie;
 
 /// The only headers of the browser that the app gets. The router adds `x-app-pass` and

@@ -14,7 +14,8 @@ mod switches;
 #[path = "../town.rs"]
 mod town;
 
-use control::wiring::Ports;
+use control::shell::settings::Virtax;
+use control::wiring::live::{self, Live, Platform};
 use control::wiring::system::{SystemClock, SystemIds};
 use hostile::{Hostile, Loopback};
 use scenes::{ANA, BEN, session_key};
@@ -24,22 +25,17 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use town::Doors;
-use yours_adapter_postgres::v1::Postgres;
-use yours_adapter_sqlite::SqliteLedger;
-use yours_adapter_virtax::{App, Settings, Virtax};
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{OperationId, PointId};
-use yours_core::operation::NoHook;
 use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, Session};
-use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points, Tag};
+use yours_core::ports::platform::{Machines, Networks, Tag};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
-use yours_fleet::machines::{self, MachineFleet};
+use yours_fleet::machines;
 use yours_testkit::build::{built, person, release, version, wish};
 use yours_testkit::guest::Inside;
 use yours_testkit::platform::FakePlatform;
@@ -51,48 +47,27 @@ fn setting(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set: start this with live.sh"))
 }
 
-trait Platform: Machines + Points + Networks + Disks + Capacity + Dialer + Workspace + 'static {}
-impl Platform for Virtax {}
-impl Platform for FakePlatform {}
-
 struct Program<P> {
     platform: Arc<P>,
     image: ImageRef,
-    ledger: Arc<SqliteLedger>,
-    live: Arc<Postgres>,
-    fleet: Arc<MachineFleet>,
+    live: Live,
 }
 
 impl<P: Platform> Program<P> {
     async fn new(platform: Arc<P>) -> Self {
-        let ledger = SqliteLedger::open(&PathBuf::from(setting("GOLDEN3_LEDGER"))).await;
-        let ledger = Arc::new(ledger.unwrap());
-        let database = (World::Live, Secret::new(setting("GOLDEN3_DATABASE_URL")));
-        let live = Arc::new(Postgres::connect(vec![database]).await.unwrap());
-        let outside = machines::Outside {
-            machines: platform.clone(),
-            points: platform.clone(),
-            networks: platform.clone(),
-            disks: platform.clone(),
-            capacity: platform.clone(),
-            dialer: platform.clone(),
-            workspace: platform.clone(),
-            ledger: ledger.clone(),
-            clock: Arc::new(SystemClock),
-            ids: Arc::new(SystemIds),
-            hook: Arc::new(NoHook),
-        };
+        let url = Secret::new(setting("GOLDEN3_DATABASE_URL"));
+        let store = live::database(&url).await.unwrap();
         let settings = machines::Settings {
             // Both forks are started before anybody opens a page, so nobody waits for it.
             answer_within: Duration::from_secs(120),
             ..machines::Settings::default()
         };
+        let ledger = PathBuf::from(setting("GOLDEN3_LEDGER"));
+        let live = Live::new(store, &ledger, platform.clone(), settings).await;
         Self {
             platform,
             image: ImageRef::new(setting("GOLDEN3_IMAGE")).unwrap(),
-            ledger,
-            live,
-            fleet: Arc::new(MachineFleet::new(outside, settings)),
+            live: live.unwrap(),
         }
     }
 
@@ -105,7 +80,7 @@ impl<P: Platform> Program<P> {
             operation: operation.clone(),
             step,
         };
-        let size = self.fleet.settings().app;
+        let size = self.live.fleet.settings().app;
         let network = Networks::create(platform, &tag(0)).await.unwrap();
         let machine = Machines::create(platform, &self.image, size, &network, &tag(1)).await;
         let machine = machine.unwrap();
@@ -123,7 +98,7 @@ impl<P: Platform> Program<P> {
             reference: self.image.clone(),
         };
         let school = self.school().await;
-        let base = self.fleet.build_base(&release, &app, &school).await;
+        let base = self.live.fleet.build_base(&release, &app, &school).await;
         let base = base.unwrap();
         for (name, id) in [(ANA, "hostile"), (BEN, "steps")] {
             let build = NewBuild {
@@ -135,9 +110,9 @@ impl<P: Platform> Program<P> {
                 }],
             };
             let mut record = built(id);
-            let point = self.fleet.publish(&build).await.unwrap();
+            let point = self.live.fleet.publish(&build).await.unwrap();
             record.build.as_mut().unwrap().clean_point = point;
-            self.ledger.save_version(&record).await.unwrap();
+            self.live.ledger.save_version(&record).await.unwrap();
             self.starts(name, id).await;
         }
     }
@@ -147,6 +122,7 @@ impl<P: Platform> Program<P> {
         let change = AccessChange::MoveTo(wish(id));
         let row = self
             .live
+            .store
             .change_access(&World::Live, &person, &change, now)
             .await;
         let session = Session {
@@ -154,28 +130,16 @@ impl<P: Platform> Program<P> {
             person: person.clone(),
             until: now.plus(3600),
         };
-        self.live.add_session(&session).await.unwrap();
+        self.live.store.add_session(&session).await.unwrap();
         let serves = Serves::Private {
             version: version(id),
             person,
             epoch: row.unwrap().epoch(),
         };
         let since = Instant::now();
-        let lease = self.fleet.lease(&World::Live, &serves).await.unwrap();
+        let lease = self.live.fleet.lease(&World::Live, &serves).await.unwrap();
         drop(lease);
         println!("        {name} has a fork after {:?}", since.elapsed());
-    }
-
-    fn ports(&self) -> Ports {
-        Ports {
-            live: self.live.clone(),
-            release: self.live.clone(),
-            ledger: self.ledger.clone(),
-            fleet: self.fleet.clone(),
-            dialer: self.platform.clone(),
-            clock: Arc::new(SystemClock),
-            ids: Arc::new(SystemIds),
-        }
     }
 }
 
@@ -192,7 +156,7 @@ async fn play<P: Platform>(platform: Arc<P>, data: TcpListener) -> bool {
     pass_key[16..].copy_from_slice(&SystemIds.random());
     let key = Secret::new(setting("GOLDEN3_DOORMAN_KEY"));
     let release = release("release-1");
-    let (town, shell) = town::open(program.ports(), doors, key, pass_key, release).await;
+    let (town, shell) = town::open(program.live.ports(), doors, key, pass_key, release).await;
     let checks = town.plays_every_scene().await;
     for check in &checks {
         println!(
@@ -209,19 +173,14 @@ async fn play<P: Platform>(platform: Arc<P>, data: TcpListener) -> bool {
 }
 
 async fn on_virtax(data: TcpListener) -> bool {
-    let settings = Settings {
+    let settings = Virtax {
         api: setting("VIRTAX_API"),
         key: Secret::new(setting("VIRTAX_API_KEY")),
         mark: setting("GOLDEN3_MARK"),
-        short: Duration::from_secs(10),
-        // The first machine from a new image has waited 59 seconds for the image alone.
-        long: Duration::from_secs(180),
-        app: App {
-            folder: "/var/www/html".to_owned(),
-            port: 80,
-        },
+        // As in profiles/live.json: the first disk from a new image took up to 146 seconds.
+        long: Duration::from_secs(300),
     };
-    play(Arc::new(Virtax::connect(settings).await.unwrap()), data).await
+    play(Arc::new(live::virtax(&settings).await.unwrap()), data).await
 }
 
 async fn rehearse(data: TcpListener) -> bool {

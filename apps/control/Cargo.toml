@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+default-run = "control"
 
 [lints]
 workspace = true
@@ -20,6 +21,7 @@ serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-postgres = { version = "0.7.19", features = ["with-serde_json-1"] } # only for `load-school`
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 yours-access.workspace = true
@@ -36,9 +38,23 @@ yours-updates.workspace = true
 yours-wishes.workspace = true
 
 [dev-dependencies]
+# The page of a hostile name has to be read as a browser reads it. The same parser as in `yours-checks`.
+scraper = { version = "0.29", default-features = false }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 base64 = "0.22.1"
 doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["test-util"] }
+
+# The real router on the fakes, for evidence/browser.
+[[example]]
+name = "frame-stage"
+path = "tests/frame/serve/main.rs"
+
+# A log can only be looked at in a process of its own.
+[[test]]
+name = "frame_log"
+path = "tests/frame/log.rs"
 
 # Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
 [[example]]

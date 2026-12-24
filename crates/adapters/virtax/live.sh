@@ -58,7 +58,7 @@ machines_go() {
     for pid in "${pids[@]}"; do wait "$pid"; done
 }
 
-if [ $# = 0 ]; then set -- live_guest live_platform live_suite; fi
+if [ $# = 0 ]; then set -- live_guest live_stream live_platform live_suite; fi
 for file in live_image "$@"; do
     cargo test --locked -p yours-adapter-virtax --test "$file" -- --ignored --nocapture
     machines_go

@@ -1,6 +1,6 @@
 //! The one moment that decides, and answers that don't come.
 
-use crate::outside::{Places, Strange};
+use crate::outside::Strange;
 use crate::stage::{Going, Program, SWITCH, Stage};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::Fleet;
@@ -13,6 +13,7 @@ use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::live_database::{DatabaseCall, DatabaseFault};
+use yours_testkit::places::Places;
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_updates::copy;
@@ -41,7 +42,7 @@ fn nothing_is_decided(stage: &Stage, program: &Program) {
     assert_eq!(run(stage.live.gate(&World::Live)), Ok(Gate::Closed));
     assert_eq!(stage.ways_back(), 1, "the way back is gone");
     assert_eq!(stage.times_back(), 0, "it went back");
-    let calls = program.places.calls.lock().unwrap();
+    let calls = program.places.calls();
     assert!(!calls.contains(&"retire".to_owned()), "{calls:?}");
 }
 
@@ -286,7 +287,7 @@ fn an_update_that_is_not_ready_is_not_touched() {
         assert!(run(program.switcher.switch(&stage.order)).is_err());
         assert_eq!(stage.record().state, state);
     }
-    assert_eq!(*program.places.calls.lock().unwrap(), Vec::<String>::new());
+    assert_eq!(program.places.calls(), Vec::<String>::new());
     assert!(!program.pages.gate.is_closed());
     assert_eq!(run(stage.ledger.open_operations()).unwrap(), vec![]);
 }

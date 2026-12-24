@@ -9,7 +9,7 @@ pub(super) const HEADER_BYTES: usize = 32 * 1024;
 const MARKUP_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, thiserror::Error)]
-pub(super) enum Invalid {
+pub(crate) enum Invalid {
     #[error("a required header is missing, repeated or invalid")]
     Header,
     #[error("the request target is invalid")]
@@ -20,7 +20,7 @@ pub(super) enum Invalid {
     Redirect,
 }
 
-pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<&'a str, Invalid> {
+pub(crate) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<&'a str, Invalid> {
     let mut values = headers.get_all(name).iter();
     let value = values.next().ok_or(Invalid::Header)?;
     if values.next().is_some() {
@@ -29,7 +29,7 @@ pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<&'a str, 
     value.to_str().map_err(|_| Invalid::Header)
 }
 
-pub(super) fn address<B>(request: &Request<B>) -> Result<&str, Invalid> {
+pub(crate) fn address<B>(request: &Request<B>) -> Result<&str, Invalid> {
     let host = single(request.headers(), "host")?;
     // Only origin-form targets are accepted; proxies cannot introduce a second authority.
     let uri = request.uri();

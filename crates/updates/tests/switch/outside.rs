@@ -1,14 +1,13 @@
 //! What the switch talks to: the fakes, with a place around every call where the program can end.
 
-use std::future::{Future, pending};
+use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId};
 use yours_core::lease::Lease;
-use yours_core::operation::{Go, Hook, Moment, StepError};
+use yours_core::operation::StepError;
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
 use yours_core::ports::live::{
     AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, StoreError, Switch, SwitchError,
@@ -22,55 +21,8 @@ use yours_testkit::fleet::FakeFleet;
 use yours_testkit::gate::FakeGate;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
+use yours_testkit::places::Places;
 use yours_testkit::run;
-
-/// The places where the program can end, in the order in which it comes to them.
-#[derive(Default)]
-pub struct Places {
-    /// It ends at this one. The first is 1.
-    pub ends_at: Option<usize>,
-    passed: AtomicUsize,
-    /// The names of the calls, in order.
-    pub calls: Mutex<Vec<String>>,
-}
-
-impl Places {
-    pub fn ending_at(place: usize) -> Self {
-        Self {
-            ends_at: Some(place),
-            ..Self::default()
-        }
-    }
-
-    pub fn passed(&self) -> usize {
-        self.passed.load(Ordering::Relaxed)
-    }
-
-    fn is_the_end(&self) -> bool {
-        let place = self.passed.fetch_add(1, Ordering::Relaxed) + 1;
-        self.ends_at.is_some_and(|end| place >= end)
-    }
-
-    /// The program can end before the call, and after it without having heard the answer.
-    async fn around<T>(&self, name: &str, call: impl Future<Output = T>) -> T {
-        if self.is_the_end() {
-            pending::<()>().await;
-        }
-        self.calls.lock().unwrap().push(name.to_owned());
-        let answer = call.await;
-        if self.is_the_end() {
-            pending::<()>().await;
-        }
-        answer
-    }
-}
-
-/// Between the ledger and the steps.
-impl Hook for Places {
-    fn at(&self, _: &Moment<'_>) -> Go {
-        if self.is_the_end() { Go::Stop } else { Go::On }
-    }
-}
 
 /// One of the fakes, as the program sees it.
 pub struct Seam<T> {
@@ -248,11 +200,7 @@ impl PageGate for Seam<Pages> {
         Box::pin(self.places.around("hold pages", self.inner.gate.close()))
     }
     fn open(&self) {
-        self.places
-            .calls
-            .lock()
-            .unwrap()
-            .push("let pages in".into());
+        self.places.note("let pages in");
         let live = look(&self.inner.live);
         let saves = run(self.inner.live.gate(&World::Live)).unwrap();
         self.inner.let_in.lock().unwrap().push(LetIn {
