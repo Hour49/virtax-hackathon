@@ -9,6 +9,10 @@
 
 #[path = "start/browser.rs"]
 mod browser;
+#[path = "live/relay.rs"]
+mod relay;
+#[path = "live/writes.rs"]
+mod writes;
 
 use browser::{Browser, between};
 use demo::cast::{ANA, DORIAN, IONA, MIRA, TOMA};
@@ -94,6 +98,19 @@ fn networks() -> Vec<String> {
         docker(&["network", "ls", "-q", "--no-trunc", "--filter", &filter])
     });
     let ids = ours.iter().flat_map(|ids| ids.lines());
+    ids.map(str::to_owned).collect()
+}
+
+/// What the demo could leave that is no container: volumes and images. Its image of the app stays, and that has no label.
+fn volumes_and_images() -> Vec<String> {
+    let (label, name) = (format!("label={LABEL}"), format!("name={LABEL}"));
+    let kinds = [
+        ["volume", "ls", "-q", "--filter", &label],
+        ["volume", "ls", "-q", "--filter", &name],
+        ["image", "ls", "-q", "--filter", &label],
+    ];
+    let there = kinds.map(|words| docker(&words));
+    let ids = there.iter().flat_map(|ids| ids.lines());
     ids.map(str::to_owned).collect()
 }
 
@@ -242,6 +259,8 @@ fn is_closed_from_outside(id: &str) {
     let look = |what: &str| docker(&["inspect", "-f", what, id]);
     assert_eq!(look("{{json .HostConfig.PortBindings}}"), "{}");
     assert_eq!(look("{{json .Mounts}}"), "[]");
+    let is_closed = look("{{.HostConfig.ReadonlyRootfs}}");
+    assert_eq!(is_closed, "true", "{} has a disk", look("{{.Name}}"));
     assert_eq!(look("{{.HostConfig.Privileged}}"), "false");
     assert!(look("{{json .HostConfig.SecurityOpt}}").contains("no-new-privileges"));
     assert!(look("{{json .HostConfig.CapDrop}}").contains("ALL"));
@@ -356,6 +375,9 @@ async fn two_wishes_are_made_in_the_real_app() {
     assert!(versions.len() > 4, "no wish has a container");
     let ids = versions.iter().chain(&relays);
     ids.for_each(|id| is_closed_from_outside(id));
+    versions
+        .iter()
+        .for_each(|id| writes::is_closed_from_inside(id));
     relays.iter().for_each(|id| has_no_rights(id));
     assert_eq!(program.ends_with("-INT"), Some(0));
     assert_eq!(labelled(LABEL), Vec::<String>::new());
@@ -371,6 +393,12 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
     assert_eq!(killed.ends_with("-KILL"), None);
     // The relays end by themselves, because nobody holds their pipes any more.
     only_these_are_left(&versions, &label);
+    let more = volumes_and_images();
+    assert_eq!(more, Vec::<String>::new(), "beside the containers");
+    versions.iter().for_each(|id| {
+        let volumes = docker(&["inspect", "-f", "{{json .Mounts}}", id]);
+        assert_eq!(volumes, "[]");
+    });
     let image = docker(&["inspect", "-f", "{{.Config.Image}}", &versions[0]]);
 
     // Beside it: one without our label, and one of a demo that still runs. PID 1 always does.
@@ -406,6 +434,7 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
     assert_eq!(left.0, Vec::<String>::new(), "of the killed one");
     assert_eq!(left.1, [others[0].clone()], "of the one that still runs");
     assert_eq!(left.2, [others[1].clone()], "without our label");
+    assert_eq!(volumes_and_images(), Vec::<String>::new());
 }
 
 /// Somebody starts the demo a second time, or that of another checkout, while this one runs.
