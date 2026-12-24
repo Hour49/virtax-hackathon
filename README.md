@@ -12,7 +12,7 @@ Toma asked for nothing and has the normal app.*
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
 again on a copy of the live system. **Both halves have passed on virtax, with test programs in the place of the people:** the way from a sentence to a yes
-once, with another sentence than Mira's, and the update twice, with wishes that were written before it.
+twice, with other sentences than Mira's, and the update twice, with wishes that were written before it.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
@@ -25,7 +25,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 |---|---|---|
 | **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt): 3 of 4 wishes came along, and each of 36 confirmed saves was there once. But one run between them and one run after them [failed](evidence/golden-2/README.md):** the first by a mistake of ours, now repaired, the newest by a single error page. 7 earlier runs did not pass. A test program sent the owner's clicks. Not counted in any of these: two runs with mistakes that we planted |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
-| **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in one run, [52 of 52 checks](evidence/golden-1/results/golden-1-2026-12-24-174950.txt), with one sentence.** Two people asked for the same page: one kept it, one said no and stayed on the main app. That says little about other wishes |
+| **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in two of two runs, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-183109.txt), with two sentences.** Two people asked for the same page each time: one kept it, one said no and stayed on the main app. That says little about other wishes |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -33,7 +33,8 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 | **Faults that we planted,** beside changes that do no harm | Containers | **[17 of 20 faults noticed](evidence/faults/README.md), but 11 of 20 harmless changes were stopped by mistake.** 3 faults slipped through, among them other pupils' names on a page. These are 40 of 60 planned |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
-**Only that one sentence has gone the whole way on virtax:** "Show me one page with everything for this week." The ten wishes above were built by a test program
+**Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
+In [the second run](evidence/golden-1/README.md) we also checked what is on the page: a new open task was there at each look, and a task that the child had handed in never was. The ten wishes above were built by a test program
 with stand-ins, and the four wishes of the update were written before it.
 
 ## Check us in five minutes
@@ -59,7 +60,7 @@ release renames a label or adds a page: that alone caused five of the eleven mis
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back. After it nothing goes back, because people have saved since. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we did it too, but kept no output, so we don't count it.
+place](crates/updates/tests/run/crash.rs). On virtax no stored run shows it yet.
 
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
 may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
@@ -149,7 +150,7 @@ computer with Tailscale that can stop name lookups for a moment.
 ## What doesn't work
 
 - The update has passed on virtax twice, and failed once in between and once after. In [the newest run](evidence/golden-2/README.md), 1 of 685 pages that the test people opened was an error page, because the disk was busy and our ledger had to wait for it. That is not repaired. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
-- The way from a sentence to a yes has passed there once, with one sentence. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
+- The way from a sentence to a yes has passed there twice, with two sentences. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It will need a review first, because in a shared machine a hostile version can show one person's page to the next.
