@@ -12,10 +12,11 @@ use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
 use yours_core::ports::fleet::Fleet;
-use yours_core::ports::ledger::OperationLog;
+use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::ModelError;
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
+use yours_core::version::WishState;
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{family, file, operation, person, release, school_time, version};
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault};
@@ -108,6 +109,11 @@ fn wish() -> NewWish {
 }
 
 impl Setup {
+    fn state(&self) -> WishState {
+        let row = run(self.ledger.version(&wish().version));
+        row.unwrap().unwrap().state
+    }
+
     /// The program ends in the middle of the first `copy_world`: one machine is there, and nobody has
     /// written it down.
     fn crash(&self) {
@@ -150,6 +156,7 @@ fn a_wish_that_waits_says_where_and_why() {
     can_move(&start);
     let why = "check-1: the service is busy".to_owned();
     assert_eq!(run(start), Err(NotYet::Later { why }));
+    assert_eq!(setup.state(), WishState::Asked);
 
     // A step that another program wrote in another form. Nobody pays for a question then.
     let asked = setup.model.asked();

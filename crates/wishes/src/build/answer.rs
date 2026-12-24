@@ -213,4 +213,17 @@ mod tests {
             assert!(why.starts_with(&format!("\"{text}\" in names")), "{why}");
         }
     }
+
+    /// With `updated`, a person would ask again and again, and pay each time.
+    #[test]
+    fn the_ai_cannot_end_a_wish_with_our_own_words() {
+        let known = Known::read().unwrap();
+        for word in ["no_check", "no_code", "updated", "owner"] {
+            let answer = json!({ "no": word }).to_string();
+            let Err(Stop::Unusable(NotUsable(why))) = known.draft(&answer) else {
+                panic!("{word} ends the wish")
+            };
+            assert_eq!(why, SHAPE);
+        }
+    }
 }
