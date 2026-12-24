@@ -1,6 +1,6 @@
-//! What the builder leaves in the log when our own side is in trouble: which wish, and what kind of trouble. Never the
-//! text of an error, because it can repeat a row, a page or what the AI wrote. One test in a process of its own: what
-//! `tracing` remembers of a line counts for all threads.
+//! What the builder leaves in the log: that the test of a wish ran with its change, and what it said. And when our own side
+//! is in trouble: which wish, and what kind of trouble. Never the text of an error, because it can repeat a row, a page or
+//! what the AI wrote. One test in a process of its own: what `tracing` remembers of a line counts for all threads.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use serde_json::json;
@@ -97,6 +97,12 @@ struct Setup {
 
 /// The AI's answers about the code, and the runs of a check that end with an error.
 fn setup(codes: &[&str], broken: Broken) -> Setup {
+    // The first two runs are without the wish.
+    setup_with(codes, broken, 2)
+}
+
+/// The link is missing in the first `without` runs.
+fn setup_with(codes: &[&str], broken: Broken, without: u8) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -124,7 +130,12 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     let model = Arc::new(FakeModel::new(answers));
     let runs = AtomicU8::new(1);
     let checks = FakeChecks::new(move |check, _, _| {
-        judge(runs.fetch_add(1, Ordering::Relaxed), &broken, check)
+        judge(
+            runs.fetch_add(1, Ordering::Relaxed),
+            &broken,
+            without,
+            check,
+        )
     });
     let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
     let ports = Ports {
@@ -152,14 +163,17 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     }
 }
 
-/// The first two runs are without the wish, and there its link is missing.
-fn judge(number: u8, broken: &Broken, check: &Check) -> Result<CheckRun, CheckError> {
+fn judge(number: u8, broken: &Broken, without: u8, check: &Check) -> Result<CheckRun, CheckError> {
     if let Some((runs, error)) = broken
         && runs.contains(&number)
     {
         return Err(error.clone().into());
     }
-    let fails: &[_] = if number < 3 { &[(1, 2, NotFound)] } else { &[] };
+    let fails: &[_] = if number <= without {
+        &[(1, 2, NotFound)]
+    } else {
+        &[]
+    };
     Ok(check_run(check, fails).unwrap())
 }
 
@@ -213,6 +227,9 @@ fn all_that_can_go_wrong() {
     let failed = StoreError::Failed { why }.into();
     setup(&[TWO], Some((5..=7, failed))).is_built("block-broken");
 
+    // The first change doesn't bring the link, the second one does.
+    setup_with(&[ONE, ONE], None, 3).is_built("fails-once");
+
     // The three runs with the first change. It uses up a try, and it can be our own trouble all the same.
     let why = PLANTED.to_owned();
     let silent = DialError::NoAnswer { why }.into();
@@ -253,6 +270,16 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         .finish();
     tracing::subscriber::with_default(subscriber, all_that_can_go_wrong);
     let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    // Nothing else keeps that the test of a wish ran with its change, and what it said.
+    let runs = log.lines().filter(|line| line.contains("wish=fails-once"));
+    let runs = runs.filter_map(|line| line.split_once("a test ran with the change "));
+    let runs: Vec<_> = runs.map(|(_, said)| said).collect();
+    let wanted = [
+        "wish=fails-once try_number=1 own=true steps=3 passed=false",
+        "wish=fails-once try_number=2 own=true steps=3 passed=true",
+        "wish=fails-once try_number=2 own=true steps=3 passed=true",
+    ];
+    assert_eq!(runs, wanted, "{log}");
     for parts in [
         [
             "wish=ai-refuses",
