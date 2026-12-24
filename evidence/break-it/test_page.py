@@ -503,6 +503,16 @@ class OnNoCard(unittest.TestCase):
         self.assertIn("The file says about itself: put together by hand", text)
 
 
+def forget(*names):
+    """As if nobody had noticed these faults: each says the same as its wish does without the fault."""
+    def change(result):
+        wishes = {line["wish"]: line for line in result["lines"] if line["id"].startswith("W")}
+        for line in result["lines"]:
+            if line["id"] in names:
+                line.update({key: value for key, value in wishes[line["wish"]].items() if key != "id"})
+    return change
+
+
 class Faults(unittest.TestCase):
     """The stored result 2026-12-24-125242.json never changes, so what it says can stand here."""
 
@@ -610,6 +620,65 @@ class Faults(unittest.TestCase):
         self.assertEqual(made.code, 0)
         self.assertIn("made without a result", made.page.one("data-part", "faults").text)
         self.assertEqual([made.page.marked("data-count", name) for name in ("noticed", "false-alarms")], [[], []])
+
+    LATER = "of them only by a rule that we wrote after we had seen them slip through. Before it: "
+
+    def with_before(self, change, now=lambda result: None):
+        """The page with this result, and with a changed copy of it as the run before a rule. `now` changes the newer one."""
+        path, newer = changed(FAULTS, change), changed(FAULTS, now)
+        try:
+            return Made("--attacks", OFFLINE, "--faults", newer, "--before", path), path.name
+        finally:
+            path.unlink()
+            newer.unlink()
+
+    def test_faults_that_only_a_later_rule_notices_are_named_beside_the_count(self):
+        for slipped, words in ((["F01"], f"1 {self.LATER}3 of 5"), (["F01", "F03"], f"2 {self.LATER}2 of 5")):
+            with self.subTest(slipped=slipped):
+                made, name = self.with_before(forget(*slipped))
+                self.assertEqual((made.code, made.said), (0, ""))
+                top, half = made.page.one("data-count", "noticed").text, made.page.one("data-half", "faults").text
+                self.assertTrue(top.startswith("4 of 5 "), top)
+                self.assertIn(words, top)
+                self.assertIn(words, half)
+                self.assertIn(name, half)
+                self.assertNotIn("a rule that we wrote", made.page.one("data-half", "harmless").text)
+                self.assertEqual(len(made.page.marked("data-line")), 10)
+
+    def test_a_fault_that_was_noticed_before_and_slips_through_now_is_said_too(self):
+        for lost, count, words in ((["F01"], "3 of 5 ", ". Noticed then, and no longer: 1"), ([], "4 of 5 ", None)):
+            with self.subTest(lost=lost):
+                made, _ = self.with_before(forget("F03"), now=forget(*lost))
+                self.assertEqual(made.code, 0, made.said)
+                top, half = made.page.one("data-count", "noticed").text, made.page.one("data-half", "faults").text
+                self.assertTrue(top.startswith(count), top)
+                for text in (top, half):
+                    self.assertIn(f"1 {self.LATER}3 of 5{words or ''}", text)
+                    self.assertEqual("and no longer" in text, words is not None)
+
+    def test_without_a_run_before_nobody_speaks_of_a_later_rule(self):
+        self.assertNotIn("a rule that we wrote", self.made().page.text)
+
+    def test_a_run_before_that_says_nothing_about_a_rule_makes_no_page(self):
+        def one_fault_less(result):
+            result["lines"] = [line for line in result["lines"] if line["id"] != "F02"]
+        def not_the_usual_run(result):
+            forget("F01")(result)
+            result["command"] = "OLD_LABEL=1 evidence/faults/run.sh"
+        for name, change, reason in (
+            ("other faults", one_fault_less, "has not the same faults"),
+            ("nothing slipped through that is noticed now", lambda result: None, "no fault is noticed only now"),
+            ("not a result", lambda result: result.pop("lines"), "has not the form of a result"),
+            ("not the usual run", not_the_usual_run, "OLD_LABEL=1 evidence/faults/run.sh"),
+        ):
+            with self.subTest(name):
+                made, file = self.with_before(change)
+                self.assertEqual((made.code, made.html), (2, None))
+                self.assertIn(reason, made.said)
+                self.assertIn(file, made.said)
+        made = Made("--attacks", OFFLINE, "--before", FAULTS)
+        self.assertEqual((made.code, made.html), (2, None))
+        self.assertIn("--before needs a --faults file", made.said)
 
     def test_a_page_takes_one_result_only(self):
         made = Made("--attacks", OFFLINE, "--faults", FAULTS, "--faults", FAULTS)
