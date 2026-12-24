@@ -1,7 +1,7 @@
 //! How a version stands: what follows from the record, and is never stored.
 
 use super::comparison::whole;
-use super::{Decision, GoesTo, InUse, MOST_ROUNDS, MOST_TRIES, Versions, decide};
+use super::{Decision, GoesTo, InUse, MOST_GOES, MOST_ROUNDS, MOST_TRIES, Versions, decide};
 use std::collections::BTreeSet;
 use yours_core::ids::{BuildHash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
@@ -35,6 +35,18 @@ pub fn rounds(record: &UpdateRecord, id: &VersionId, build: &BuildHash) -> u8 {
     let row = record.versions.get(id);
     let begun = row.and_then(|row| row.rounds.get(build));
     begun.copied().unwrap_or(0)
+}
+
+/// Its last try came to no end in any go, so nobody begins it again.
+pub(super) fn is_out_of_goes(record: &UpdateRecord, id: &VersionId) -> bool {
+    let row = record.versions.get(id);
+    row.is_some_and(|row| {
+        let is_running = row
+            .tries
+            .as_ref()
+            .is_some_and(|tries| tries.last == Try::Running);
+        is_running && row.goes >= MOST_GOES
+    })
 }
 
 pub(super) fn candidate(tries: &Tries) -> Option<&Candidate> {
@@ -149,6 +161,9 @@ pub fn result(record: &UpdateRecord, versions: &Versions, id: &VersionId) -> Opt
         && rounds(record, id, &new.build) >= MOST_ROUNDS
     {
         // Nobody asks again, so what is missing stays unknown.
+        return Some(VersionResult::Unsure);
+    }
+    if is_out_of_goes(record, id) {
         return Some(VersionResult::Unsure);
     }
     // A next try begins only after the last one failed.

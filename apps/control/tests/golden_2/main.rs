@@ -39,6 +39,8 @@ use yours_updates::run::{How, Now};
 /// What our page says around the normal app.
 const LEFT_BEHIND: &str = "your version could not come along";
 
+const CAME_ALONG: &str = "The app was updated, and your version came along.";
+
 /// The whole update, until it has switched. The answer is how often somebody opened the app meanwhile.
 async fn goes_on_while_people_use_the_app(town: &Town) -> usize {
     let is_over = Cell::new(false);
@@ -94,6 +96,7 @@ async fn the_update_moves_whom_it_can_and_keeps_the_others_safe() {
     );
 
     for (name, wish) in [(ANA, "steps"), (BEN, "notes")] {
+        assert!(town.frame_of(name).await.contains(CAME_ALONG));
         let page = town.sees(name).await;
         assert!(page.contains("new app"), "{page}");
         assert!(page.contains(&format!("the wish {wish} works")), "{page}");
@@ -146,6 +149,29 @@ async fn without_an_ai_a_wish_that_does_not_fit_is_left_behind_and_the_update_go
     assert!(town.frame_of(ZOE).await.contains(LEFT_BEHIND));
     let saved = town.record(ZOE, "dark").await;
     assert_eq!(saved, Some("before the update".into()));
+}
+
+/// Everybody has the app open while the update goes on, and does nothing. The next click says what happened to
+/// them.
+#[tokio::test(start_paused = true)]
+async fn whoever_has_the_app_open_hears_at_the_next_click_what_happened() {
+    let town = Town::new().await;
+    let mut open = vec![];
+    for (name, says) in [
+        (ANA, CAME_ALONG),
+        (BEN, CAME_ALONG),
+        (ZOE, LEFT_BEHIND),
+        (VISITOR, "The app was updated."),
+    ] {
+        open.push((town.opens(name).await.unwrap(), says));
+    }
+    town.updates.begin(&release("release-2")).await.unwrap();
+    while town.updates.go_on().await != Now::NoUpdate {}
+    for (frame, says) in &open {
+        let page = town.clicks_in(frame).await;
+        assert!(page.contains(says), "{says}: {page}");
+        assert!(!page.contains("out of date"), "{page}");
+    }
 }
 
 /// The first piece of work is the copy of the live system. One save comes in each millisecond of it, so

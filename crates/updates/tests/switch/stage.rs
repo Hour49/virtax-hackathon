@@ -502,8 +502,6 @@ impl Stage {
                 };
                 own.into_iter().chain(trial)
             })
-            // Its people stay on this version. The fleet itself removes a fork of an old epoch.
-            .filter(|serves| !switched || serves.app_version() != wish("notes"))
             .chain([main_app("release-1")])
             .collect();
         for serves in &old {

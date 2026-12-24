@@ -147,18 +147,21 @@ async fn no_update_begins_to_a_release_that_the_owner_has_said_nothing_about() {
 }
 
 #[test]
-fn a_page_is_known_if_any_release_has_it() {
+fn a_page_and_a_person_are_known_if_any_release_has_them() {
     let tree = Tree::copy();
     let releases = tree.fill(&[]);
     let folder = ReleaseFolder::new(releases.clone());
     let [first, second] = OURS.map(|id| facts(&releases, id).unwrap().known_pages);
     assert_ne!(first, second);
-    assert_eq!(folder.known_pages().unwrap(), &first | &second);
+    let known = folder.known().unwrap();
+    assert_eq!(known.pages, &first | &second);
+    let everybody = School::invented().people.into_iter().map(|one| one.id);
+    assert_eq!(known.people, everybody.collect());
     // The update to this release is refused, and the others go on.
     fs::write(releases.join("release-2.facts.json"), "{}").unwrap();
-    assert_eq!(folder.known_pages(), Ok(first));
+    assert_eq!(folder.known().unwrap().pages, first);
 
-    let nowhere = ReleaseFolder::new(releases.join("nowhere")).known_pages();
+    let nowhere = ReleaseFolder::new(releases.join("nowhere")).known();
     assert!(
         matches!(nowhere, Err(ReleaseError::Failed { .. })),
         "{nowhere:?}"

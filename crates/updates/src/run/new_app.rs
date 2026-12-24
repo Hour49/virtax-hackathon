@@ -1,5 +1,5 @@
 //! The copy of the live system, and the plain new app on it. No version is built before this app has
-//! passed the owner's checks.
+//! passed the owner's checks and was compared with itself.
 
 use super::Updates;
 use super::asking::{Failed, Question, Says};
@@ -56,11 +56,12 @@ impl Updates {
             NoWorld::CannotStart { .. } | NoWorld::DatabaseChange { .. } => {
                 Halt::Stop(error.to_string())
             }
-            NoWorld::NotReady { .. } | NoWorld::NobodyThere | NoWorld::Ours { .. } => {
-                not_now(error)
-            }
+            NoWorld::NotReady { .. }
+            | NoWorld::NotStarted { .. }
+            | NoWorld::NobodyThere
+            | NoWorld::Ours { .. } => not_now(error),
         })?;
-        let says = self.ask(&world, &questions).await;
+        let says = self.ask(&world, 1, &questions).await;
         let dropped = self.drop_worlds(&[world]).await;
         match says.map_err(Halt::NotNow)? {
             Says::Passed => dropped.map_err(not_now)?,
@@ -79,6 +80,7 @@ impl Updates {
             }
             Says::Unsure { why } => return Err(Halt::NotNow(why)),
         }
+        self.next_to_itself(going, &release, wanted).await?;
         let new_app = Verdict::Passed;
         let told = self.tell(going, &[Event::Migrated { new_app }]).await;
         told.map_err(not_now)

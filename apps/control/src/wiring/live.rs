@@ -232,9 +232,9 @@ impl UpdateParts {
         mounted: &Mounted,
         releases: Arc<ReleaseFolder>,
     ) -> Result<Arc<Updates>, WiringError> {
-        let known_pages = releases.known_pages();
-        let known_pages = known_pages
-            .map_err(|error| not_connected("the releases (setting `releases`)")(&error))?;
+        let known = releases.known();
+        let known =
+            known.map_err(|error| not_connected("the releases (setting `releases`)")(&error))?;
         let switcher = Switcher::new(switch::Parts {
             runner: self.runner.clone(),
             ledger: live.ledger.clone(),
@@ -260,6 +260,7 @@ impl UpdateParts {
             releases: WithFacts(releases.clone()),
             observations: mounted.observations.clone(),
             clock: clock.clone(),
+            people: known.people,
         };
         let records = Records {
             live: live.store.clone(),
@@ -281,7 +282,7 @@ impl UpdateParts {
             switcher: Arc::new(switcher),
             clock,
             ids: Arc::new(SystemIds),
-            known_pages,
+            known_pages: known.pages,
         })))
     }
 

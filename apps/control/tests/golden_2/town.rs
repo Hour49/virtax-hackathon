@@ -358,7 +358,7 @@ fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
 }
 
 /// A frame that is open in a browser.
-struct Frame {
+pub struct Frame {
     address: String,
     cookie: String,
 }
@@ -446,7 +446,7 @@ impl Town {
     }
 
     /// `Err`: the page that came instead of a view.
-    async fn opens(&self, name: &str) -> Result<Frame, String> {
+    pub async fn opens(&self, name: &str) -> Result<Frame, String> {
         let page = self.frame_of(name).await;
         let source = between(&page, "src=\"http://", "\"");
         let (address, path) = source.split_once('/').unwrap();
@@ -466,6 +466,11 @@ impl Town {
             Ok(frame) => self.get(&frame.address, "/", &frame.cookie).await,
             Err(page) => page,
         }
+    }
+
+    /// A click in a page that is open since then.
+    pub async fn clicks_in(&self, frame: &Frame) -> String {
+        self.get(&frame.address, "/", &frame.cookie).await
     }
 
     /// The page of the app, when nothing goes on.

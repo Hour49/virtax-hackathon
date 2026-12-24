@@ -103,7 +103,7 @@ fn answers(story: &Story, number: u8, broken: Broken) -> Result<How, NoBuild> {
 fn costs_a_try(answer: &Result<How, NoBuild>) -> bool {
     match answer {
         Err(NoBuild::NotUsable { .. }) => true,
-        Err(NoBuild::NotNow { .. }) => false,
+        Err(NoBuild::NotNow { .. } | NoBuild::Ours { .. }) => false,
         Ok(how) => panic!("{how:?}"),
     }
 }
