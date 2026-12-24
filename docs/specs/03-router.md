@@ -21,11 +21,11 @@
 
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
-**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
+**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours: the name with "Apps that become yours", one sentence ("A school app that everybody can change for themselves: write a wish, try what comes out, and keep it if you like it."), and one link, "Open Wishtree", to `app`. Its title is "Welcome · Wishtree". The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
 
 **The start says what to open.** `control` prints `ready public=... data=...` for scripts, and then a line for people: `Open http://app.localhost:8080/ in a browser.` If one of its two addresses can't be used, it ends with code 1 before anything is made. It names the address and the setting, and for a port that is taken it says what to do: "127.0.0.1:8080 is taken. Stop the program that uses it, or change public_address in <the profile>."
 
-**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
+**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name. Above them stands: "This is a school app to try out. All people in it are invented, so there is no password. Everybody can choose the same person as you. Choose anybody, for example Ana Mără." The example is the first person on the page. Nothing says "not signed in yet": the page also comes after "Sign out".
 
 **The name is Wishtree,** with "Apps that become yours" beside it (the owner's choice, 24 December). Both stand above the heading of the sign-in page and of "The app is starting". The title of each page of ours ends in " · Wishtree", such as "Your app · Wishtree". What we say in the frame, in place of the app, has no name of ours: it is the app's place.
 
@@ -78,8 +78,9 @@ Our page around the app has one bar. It says whose version stands below it, and 
 - **First comes the label:** "Your version: " and the words of the wish, or "The normal app". What it says belongs to what the frame shows, so `/normal`, and the main app in place of a version that cannot start, are "The normal app".
 - **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
 - **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
-- Then come "Open again" as a button, and the links "Normal app", "Try your new version" and "My wishes", the name of the person, and "Sign out".
-- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Open again" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
+- **Whoever has never made a wish gets the button "Make a wish",** to `/` on `manage`, in the colour of our main buttons. It takes the place of the link "My wishes". It is there only if the ledger says that they have no wish, an AI is set up, and they use the normal app or a version of their own. If we can't know one of these, the link "My wishes" stands there as before.
+- Then come the links "Normal app", "Try your new version", "My wishes" and "Open again", the name of the person, and "Sign out".
+- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Make a wish" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
 
 `npm run bar` in `evidence/browser` measures it in Chromium and Firefox.
 
@@ -116,9 +117,35 @@ An update changes the app of everybody at one moment. Each person hears in one p
 - **"The app was updated." is said only in a browser in which this person has seen another release.** Somebody new has nothing to compare it with.
 - There is no button to close it. It would have to load the page again, and what somebody has typed in the app would be gone.
 
-**"Open again" is a button in our bar.** Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the button.
+**"Open again" is a link in our bar,** and on a phone it is behind "More". Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the link: "Press "Open again" above. On a phone it is behind "More"." The page about a version with a problem says the same of "Normal app". Our bar can't show it only when it is needed: it was made when the page was opened, and the reason comes later, in the frame.
 
 **Typed text.** A save that comes after the switch gets the text back, as in "The gate". "Open again" opens a new page and takes that text away, so the page says first: "Copy it before you press "Open again"." What somebody is still typing stays in their page until they send it.
+
+### What a person hears about their wish
+
+It stands in the same line under the bar, when our page on `app` is opened. A page that is open already doesn't change. `/normal` and `try` never have it.
+
+| When | The line | Until |
+|---|---|---|
+| Their row in the live database has a trial that still runs | "Your wish is ready." and the link "Try it", to `try` | They say yes or no, or the time is up |
+| Their latest wish is `NotBuilt` in the ledger | "We didn't build your wish." and the link "See why", to `/` on `manage` | It was said once in this browser, remembered like the news of an update |
+| The same, and the wish ended because the app can do it (`No::Already`) | "Your wish: the app can do this already." and the link "See where", to the same page | The same |
+
+**One line at a time.** The first that fits is said:
+
+1. "Your version could not start": it says what stands below.
+2. News of an update that this browser has not said yet.
+3. "Your wish is ready."
+4. `VersionLeftBehind`, again.
+5. "We didn't build your wish.", or "the app can do this already".
+
+What was not said waits for the next time. The line has no words of the wish and no reason: whoever looks over a shoulder reads neither. If the ledger can't be read, there is no line about a wish that was not built, and it is said the next time. **Why a wish was not built stands in its operation,** which has the ID of the version. If that can't be read, or there is none, the line is "We didn't build your wish.", which is true for both.
+
+"Their latest wish" is the family that they made last, as on the first page of `manage`: a new version that an update made of an older wish is no new wish.
+
+### The bar of a trial
+
+"New on the first page: "Steps"." stands in place of "Look around, then decide." if we are certain of it ([04](04-wish-builder.md), "Where the new thing is"). Otherwise the bar is as before. **The words come from the AI's check, so they are text from outside:** made one short line like the words of a wish in our bar, escaped, in a `<bdi>`, and never a link.
 
 ## A request
 
@@ -195,7 +222,8 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 - **A button whose session has ended says so** (403), with a link to the first page: somebody has signed out in another tab, or chosen another person. `Frame::session` answers that itself, for every form from `manage`. It can't send the browser to `app` as it does for a page, because our own `form-action 'self'` stops a form there, and the browser says nothing about it.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
-- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on. An owner also gets "The map" and "Updates". Nobody else has these links, because for them there are no such pages.
+- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on. An owner also gets "The map" and "Updates". Nobody else has these links, because for them there are no such pages. The bar ends with the button "Sign out".
+- **"Sign out" is a deed like every other one** (`POST /sign-out` on `manage`). It ends the session, so `app` and `try` are signed out too. The answer is a page, "You are signed out", with the link "Sign in" to `app`. It can't send the browser there, for the reason above. The hidden fields of its form don't stop a page from loading itself again.
 - If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
 
 **The way there:** our bar has a link "My wishes" for everybody who is signed in, also around the normal app ("Our bar" above). It never stands in the closed frame.
