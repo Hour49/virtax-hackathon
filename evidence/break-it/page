@@ -361,6 +361,8 @@ h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.25;letter-spacing:-.015em;marg
 h3{font-size:1.3125rem;line-height:1.3;margin:0;text-wrap:balance}
 p{margin:0 0 1rem;max-width:66ch}
 .whose{margin:0 0 .25rem;font-weight:650;color:var(--soft)}
+a{color:var(--strong)}
+.whose a{color:inherit}
 .lead{font-size:clamp(1.125rem,2vw,1.3125rem);line-height:1.5;margin:0}
 .counts{display:flex;flex-wrap:wrap;gap:.75rem 2.5rem;margin:1.5rem 0 0;padding:0;list-style:none}
 .counts li{max-width:24rem;font-size:1rem;line-height:1.35;color:var(--soft)}
@@ -553,6 +555,7 @@ def page(attack_groups, kill_groups, fault_group=None):
         killed += [group_html(group, [kill_html(kill) for kill in group.cards]) for group in kill_groups]
     else:
         killed = ["<p>This page was made without a run with kills.</p>"]
+    killed.insert(1, '<p><a href="/end-it/">End our server at any moment</a>: our update code in your browser, virtax and the database are stand-ins there.</p>')
     newline = "\n"
     return f"""<!doctype html>
 <html lang="en">
@@ -566,7 +569,7 @@ def page(attack_groups, kill_groups, fault_group=None):
 <body>
 <main>
 <header>
-<p class="whose">Wishtree</p>
+<p class="whose"><a href="/">Wishtree</a></p>
 <h1>Try to break it</h1>
 <p class="lead">In Wishtree, an AI writes the code of every version, so we treat each one as hostile. We attacked our own system: every card comes from a stored run, and each group says if that was on virtax.{not_tried} Take a defence away to see the same attack work. This page runs nothing.</p>
 <ul class="counts">

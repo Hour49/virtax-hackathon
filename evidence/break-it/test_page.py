@@ -305,7 +305,7 @@ class Recorded(unittest.TestCase):
                 self.assertFalse(name.startswith("on"), f"{element.tag} {name}")
                 self.assertNotIn(name, ("style", "src", "srcset", "action", "formaction", "ping"), element.tag)
                 if name == "href":
-                    self.assertTrue(value.startswith("#"), value)
+                    self.assertTrue(value.startswith("#") or (element.tag == "a" and value in ("/", "/end-it/")), value)
         self.assertEqual(len(made.page.tags("style")), 1)
         self.assertNotRegex(made.html, r"(?i)url\(|@import|https?://|javascript:")
 
@@ -315,6 +315,12 @@ class Recorded(unittest.TestCase):
         self.assertIn("every card comes from a stored run, and each group says if that was on virtax", page.text)
         self.assertEqual([title.text for title in page.tags("title")], ["Try to break it · Wishtree"])
         self.assertEqual([heading.text for heading in page.tags("h1")], ["Try to break it"])
+
+    def test_it_leads_to_the_front_page_and_to_the_page_where_a_stranger_ends_our_server(self):
+        for made in (everything(), Made("--golden", GOLDEN, "--attacks", OFFLINE)):
+            links = [(link.attributes["href"], link.text) for link in made.page.tags("a") if not link.attributes["href"].startswith("#")]
+            self.assertEqual(links, [("/", "Wishtree"), ("/end-it/", "End our server at any moment")])
+            self.assertIn("our update code in your browser, virtax and the database are stand-ins there", made.page.text)
 
 
 class GoldenPathThree(unittest.TestCase):
