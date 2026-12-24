@@ -1,9 +1,12 @@
 //! An update that the owner has begun goes on by itself (spec 05, "Who calls the run").
 
+use crate::shell::task::contain;
 use crate::shell::work::{Stop, Work, WorkError};
-use std::pin::Pin;
-use std::sync::Arc;
+use std::pin::{Pin, pin};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use tokio::sync::{Notify, oneshot};
+use tokio::time::sleep;
 use yours_core::Answer;
 use yours_core::ids::{ReleaseId, UpdateId};
 use yours_core::ports::ledger::{Ledger, LedgerError};
@@ -98,35 +101,175 @@ pub enum NotStopped {
 /// One for the whole program. The owner's page calls it, and it is background work too.
 pub struct OwnersUpdate {
     run: Arc<dyn Run>,
-    #[expect(dead_code, reason = "the work is not built yet")]
     clock: Arc<dyn Clock>,
+    standing: Mutex<Standing>,
+    /// The stops that the work has not taken yet. `None`: the work has ended, and nobody takes them.
+    stops: Mutex<Option<Vec<AskedStop>>>,
+    /// There is a new one in `stops`.
+    stop_asked: Notify,
+    /// The owner has begun or answered something.
+    called: Notify,
+    /// The run answers "busy" to the second of two callers. A stop waits for its turn here instead.
+    turn: tokio::sync::Mutex<()>,
+}
+
+struct AskedStop {
+    why: String,
+    answer: oneshot::Sender<Result<(), NotDone>>,
 }
 
 impl OwnersUpdate {
     pub fn new(run: Arc<dyn Run>, clock: Arc<dyn Clock>) -> Self {
-        Self { run, clock }
+        Self {
+            run,
+            clock,
+            standing: Mutex::new(Standing::Works),
+            stops: Mutex::new(Some(Vec::new())),
+            stop_asked: Notify::new(),
+            called: Notify::new(),
+            turn: tokio::sync::Mutex::default(),
+        }
     }
 
     pub fn standing(&self) -> Standing {
-        Standing::Works
+        lock(&self.standing).clone()
     }
 
     /// Whoever calls this or one of the others makes sure before that it is the owner who asks.
     pub async fn begin(&self, to: &ReleaseId) -> Result<UpdateId, NotBegun> {
-        self.run.begin(to).await
+        self.calls(self.run.begin(to)).await
     }
 
     pub async fn owner_says(&self, answer: &OwnerSays) -> Result<(), NotDone> {
-        self.run.owner_says(answer).await
+        self.calls(self.run.owner_says(answer)).await
     }
 
     pub async fn go_without_the_owner(&self) -> Result<(), NotDone> {
-        self.run.go_without_the_owner().await
+        self.calls(self.run.go_without_the_owner()).await
     }
 
     /// It is done also if this future is dropped after its first poll.
     pub async fn stop(&self, why: &str) -> Result<(), NotStopped> {
-        Ok(self.run.stop(why).await?)
+        let (answer, done) = oneshot::channel();
+        let why = why.to_owned();
+        match lock(&self.stops).as_mut() {
+            Some(stops) => stops.push(AskedStop { why, answer }),
+            None => return Err(NotStopped::ProgramEnds),
+        }
+        self.stop_asked.notify_one();
+        Ok(done.await.map_err(|_| NotStopped::ProgramEnds)??)
+    }
+
+    async fn calls<T, E>(&self, call: Answer<'_, T, E>) -> Result<T, E> {
+        let _turn = self.turn.lock().await;
+        // Also if the owner closes the page before the answer: it may be stored all the same.
+        let _wakes = Wakes(&self.called);
+        let done = call.await;
+        if done.is_ok() {
+            self.stands(Standing::Works);
+        }
+        done
+    }
+
+    fn stands(&self, standing: Standing) {
+        *lock(&self.standing) = standing;
+    }
+
+    /// One piece of the run. `None`: it was cut off for a stop.
+    async fn piece(&self) -> Option<Now> {
+        self.stands(Standing::Works);
+        let mut piece = pin!(async {
+            let now = contain(self.run.go_on()).await;
+            now.unwrap_or_else(|panicked| Now::NotNow {
+                why: panicked.to_string(),
+            })
+        });
+        tokio::select! {
+            biased;
+            now = &mut piece => return Some(now),
+            () = self.stop_is_asked() => {}
+        }
+        // The piece goes on meanwhile: it may hold what the ledger needs for the answer.
+        let state = tokio::select! {
+            biased;
+            now = &mut piece => return Some(now),
+            state = contain(self.run.state()) => state,
+        };
+        match state {
+            Ok(Ok(Some(UpdateState::Copied | UpdateState::Migrated))) => None,
+            _ => Some(piece.await),
+        }
+    }
+
+    /// Does the stops that were asked for. `unheard` is the reason of one that failed when nobody waited
+    /// for its answer any more. The error says that there is one again.
+    async fn stop_update(&self, unheard: &mut Option<String>) -> Result<(), String> {
+        let asked = lock(&self.stops).as_mut().map(std::mem::take);
+        let asked = asked.unwrap_or_default();
+        let first = asked.first().map(|one| one.why.clone());
+        let Some(why) = unheard.take().or(first) else {
+            return Ok(());
+        };
+        let done = {
+            let _turn = self.turn.lock().await;
+            contain(self.run.stop(&why)).await
+        };
+        let done = done.unwrap_or_else(|panicked| {
+            let why = panicked.to_string();
+            Err(LedgerError::Failed { why }.into())
+        });
+        let mut is_heard = false;
+        for one in asked {
+            is_heard |= one.answer.send(done.clone()).is_ok();
+        }
+        match done {
+            Ok(()) | Err(NotDone::NoUpdate | NotDone::Refused(_)) => Ok(()),
+            Err(_) if is_heard => Ok(()),
+            Err(
+                error @ (NotDone::Busy
+                | NotDone::Versions(_)
+                | NotDone::Ledger(_)
+                | NotDone::Store(_)),
+            ) => {
+                *unheard = Some(why);
+                Err(error.to_string())
+            }
+        }
+    }
+
+    async fn stop_is_asked(&self) {
+        while lock(&self.stops).as_ref().is_none_or(Vec::is_empty) {
+            self.stop_asked.notified().await;
+        }
+    }
+
+    /// Until the owner or the end of the program wants something.
+    async fn is_called(&self, ends: &mut Stop) {
+        tokio::select! {
+            () = ends.asked() => {}
+            () = self.stop_is_asked() => {}
+            () = self.called.notified() => {}
+        }
+    }
+
+    /// It counts what has passed since the last look, so a clock that is set back costs one look.
+    async fn pause(&self, why: &str, pause: Duration, ends: &mut Stop) {
+        let mut left = pause.as_secs();
+        let mut last = self.clock.now();
+        while left > 0 {
+            self.stands(Standing::TriesAgain {
+                why: why.to_owned(),
+                at: last.plus(left),
+            });
+            tokio::select! {
+                biased;
+                () = self.is_called(ends) => return,
+                () = sleep(LOOK) => {}
+            }
+            let now = self.clock.now();
+            left = left.saturating_sub(now.since(last));
+            last = now;
+        }
     }
 }
 
@@ -135,7 +278,63 @@ impl Work for OwnersUpdate {
         "update"
     }
 
-    fn run<'a>(&'a self, _: Stop) -> Answer<'a, (), WorkError> {
-        Box::pin(async { Ok(()) })
+    fn run<'a>(&'a self, mut ends: Stop) -> Answer<'a, (), WorkError> {
+        Box::pin(async move {
+            lock(&self.stops).get_or_insert_default();
+            let _nobody_after = NobodyAfter(&self.stops);
+            let mut next_pause = FIRST_PAUSE;
+            let mut unheard = None;
+            let mut last_end = Standing::Nothing;
+            loop {
+                let stopped = self.stop_update(&mut unheard).await;
+                if ends.is_asked() {
+                    return Ok(());
+                }
+                let now = match stopped {
+                    Ok(()) => self.piece().await,
+                    Err(why) => Some(Now::NotNow { why }),
+                };
+                let Some(now) = now else { continue };
+                let pause = std::mem::replace(&mut next_pause, FIRST_PAUSE);
+                match now {
+                    Now::GoOn => continue,
+                    Now::NotNow { why } => {
+                        next_pause = (pause * 2).min(LONGEST_PAUSE);
+                        self.pause(&why, pause, &mut ends).await;
+                        continue;
+                    }
+                    Now::WaitsForOwner(questions) => {
+                        self.stands(Standing::WaitsForOwner { questions });
+                    }
+                    Now::Over { update, how } => {
+                        last_end = Standing::Over { update, how };
+                        self.stands(last_end.clone());
+                    }
+                    Now::NoUpdate => self.stands(last_end.clone()),
+                }
+                self.is_called(&mut ends).await;
+            }
+        })
     }
+}
+
+struct Wakes<'a>(&'a Notify);
+
+impl Drop for Wakes<'_> {
+    fn drop(&mut self) {
+        self.0.notify_one();
+    }
+}
+
+/// When the work ends or is cut off, whoever waits for a stop is told so.
+struct NobodyAfter<'a>(&'a Mutex<Option<Vec<AskedStop>>>);
+
+impl Drop for NobodyAfter<'_> {
+    fn drop(&mut self) {
+        *lock(self.0) = None;
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
