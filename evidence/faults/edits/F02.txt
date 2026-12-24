@@ -1,0 +1,8 @@
+CHANGE 1
+FILE lib/message-view.php
+SEARCH
+            <span><?= h(relative_when($message['sent_at'], $now)) ?></span>
+REPLACE
+            <span><?= h(when($message['sent_at'])) ?></span>
+END
+DONE
