@@ -25,6 +25,24 @@ pub(super) struct Asked {
     pub settings: Settings,
 }
 
+impl NewWish {
+    /// The whole row of a wish that is not built yet.
+    pub(super) fn row(&self, state: WishState) -> VersionRecord {
+        let wish = self.clone();
+        VersionRecord {
+            id: wish.version,
+            parent: wish.parent,
+            family: wish.family,
+            author: wish.author,
+            words: wish.words,
+            state,
+            sharing: Sharing::Private,
+            cannot_start: false,
+            build: None,
+        }
+    }
+}
+
 /// One wish at work.
 pub(super) struct Job {
     pub tools: Arc<Tools>,
@@ -41,7 +59,7 @@ enum Does {
 }
 
 /// The check and the code have as many tries each.
-pub(super) const LAST_TRY: u8 = 3;
+pub const LAST_TRY: u8 = 3;
 
 const PLAN: [(&str, Does); 8] = [
     ("app", Does::App),
@@ -299,20 +317,9 @@ impl Job {
         }
     }
 
-    /// The whole row, made from the input. Nobody else changes it while the wish is worked on.
+    /// Nobody else changes the row while the wish is worked on.
     pub(super) async fn save(&self, state: WishState) -> Result<(), Stop> {
-        let wish = self.asked.wish.clone();
-        let row = VersionRecord {
-            id: wish.version,
-            parent: wish.parent,
-            family: wish.family,
-            author: wish.author,
-            words: wish.words,
-            state,
-            sharing: Sharing::Private,
-            cannot_start: false,
-            build: None,
-        };
+        let row = self.asked.wish.row(state);
         let saved = self.tools.ports.ledger.save_version(&row).await;
         saved.map_err(later)
     }
@@ -435,31 +442,34 @@ pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
             return Err(super::later(error));
         }
     };
-    Ok(
-        match Stand::read(|name| made.get(name)).map_err(super::later)? {
-            Stand::New => return Err(super::later("no step says what the app is")),
-            Stand::Read { .. } => End::No(No::NoCheck),
-            Stand::Frozen { .. } => End::No(No::NoCode),
-            Stand::Built {
-                app,
-                check,
-                built,
-                missed,
-            } => End::Checked(Box::new(Checked {
-                check: check.check().clone(),
-                says: check.says().to_owned(),
-                change: built.change,
-                files: built.files,
-                made_by: built.made_by,
-                parent: app.parent,
-                release: app.release,
-                not_noticed: missed.not_noticed,
-                not_looked_at: missed.not_looked_at,
-                _made_here: (),
-            })),
-            Stand::Ended(no) => End::No(no),
-        },
-    )
+    ended(|name| made.get(name))
+}
+
+/// What all steps of a done operation say together. `made` is what the step with this name says.
+pub(super) fn ended<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<End, NotYet> {
+    Ok(match Stand::read(made).map_err(super::later)? {
+        Stand::New => return Err(super::later("no step says what the app is")),
+        Stand::Read { .. } => End::No(No::NoCheck),
+        Stand::Frozen { .. } => End::No(No::NoCode),
+        Stand::Built {
+            app,
+            check,
+            built,
+            missed,
+        } => End::Checked(Box::new(Checked {
+            check: check.check().clone(),
+            says: check.says().to_owned(),
+            change: built.change,
+            files: built.files,
+            made_by: built.made_by,
+            parent: app.parent,
+            release: app.release,
+            not_noticed: missed.not_noticed,
+            not_looked_at: missed.not_looked_at,
+            _made_here: (),
+        })),
+        Stand::Ended(no) => End::No(no),
+    })
 }
 
 /// `16,000`

@@ -1,0 +1,208 @@
+//! What the tests of the works leave open. Most of them need no page: the wish is written down by hand.
+
+use crate::outside::Trouble;
+use crate::porter::Bad;
+use crate::restart::sent;
+use crate::stage::{BEN, play, settle};
+use crate::town::{CLOCK, STEPS, Town, is};
+use crate::work::pass;
+use control::manage::wishes::work::{Settling, Wishing};
+use control::shell::settings::Restarts;
+use control::shell::work::{Background, WorkState};
+use std::time::Duration;
+use tokio::time::Instant;
+use yours_core::access::Role;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::model::ModelError;
+use yours_core::ports::system::Clock;
+use yours_core::serves::AppVersion;
+use yours_core::text::Text;
+use yours_core::version::{VersionRecord, WishState};
+use yours_testkit::build::{built, family, person, version};
+use yours_wishes::build::NewWish;
+
+/// Ben's wish `STEPS` is written down. Nobody has woken the works.
+async fn taken() -> Town {
+    let town = Town::new().await;
+    is_taken(&town).await;
+    town.outside.forget();
+    town
+}
+
+async fn is_taken(town: &Town) {
+    let wish = NewWish {
+        version: version("bens-wish"),
+        family: family("bens-family"),
+        author: person(BEN),
+        role: Role::Pupil,
+        words: Text::new(STEPS).unwrap(),
+        parent: AppVersion::Main,
+        at: town.stage().clock.now(),
+    };
+    let builder = town.program(|program| program.builder.clone());
+    builder.take(wish).await.unwrap();
+}
+
+async fn state(town: &Town) -> WishState {
+    town.version(&version("bens-wish")).await.state
+}
+
+/// Only the work with this name.
+fn only(town: &Town, name: &str) -> Background {
+    let mut work = town.program(|program| program.work.clone());
+    work.retain(|one| one.name() == name);
+    let restarts = Restarts {
+        most: 5,
+        within: Duration::from_secs(60),
+    };
+    Background::start(work, restarts)
+}
+
+/// The browser was gone after the wish was written down and before the works were woken.
+#[test]
+fn a_wish_that_nobody_told_us_about_is_found() {
+    play(async {
+        let town = Town::new().await;
+        let _works = town.works();
+        settle().await;
+        is_taken(&town).await;
+        settle().await;
+        assert_eq!(state(&town).await, WishState::Asked);
+        pass(Wishing::LONGEST.as_secs()).await;
+        assert_eq!(state(&town).await, WishState::Trying);
+    });
+}
+
+/// Somebody works on it again after some trouble. So the page doesn't say that it waits, and nobody begins it once more,
+/// also when somebody else wakes the works.
+#[test]
+fn a_wish_at_work_does_not_wait() {
+    play(async {
+        let (town, mut ben) = sent().await;
+        town.porter.sends_away(STEPS, Bad::Says(ModelError::Busy));
+        let _works = town.works();
+        settle().await;
+        is(&ben.opens("/").await, "it waits");
+        town.porter.turns.hold(true);
+        pass(Wishing::PAUSE.as_secs()).await;
+        is(&ben.opens("/").await, "the test is written");
+
+        let mut teacher = town.signs_in("teacher-1").await;
+        let form = teacher.opens("/").await;
+        teacher.sends(&form, CLOCK).await;
+        settle().await;
+        assert_eq!(town.porter.turns.waiting(), [STEPS, CLOCK]);
+        for who in [&mut ben, &mut teacher] {
+            is(&who.opens("/").await, "the test is written");
+        }
+    });
+}
+
+/// For a minute, nobody can read which wishes are open. The works ask now and then, and not all the time.
+#[test]
+fn a_silent_ledger_keeps_no_processor_busy() {
+    play(async {
+        let town = taken().await;
+        let failures = 60 / Wishing::PAUSE.as_secs() as usize;
+        for number in 0..failures {
+            town.outside.trouble(number, Trouble::Lost);
+        }
+        let _works = only(&town, "wishing");
+        pass(30).await;
+        let calls = town.outside.calls().len();
+        assert!(calls < failures, "{calls} calls in half a minute");
+        pass(60).await;
+        assert_eq!(state(&town).await, WishState::Trying);
+    });
+}
+
+/// Not only while the AI is asked. It costs the wish some time and nothing else, and no work is given up.
+#[test]
+fn a_panic_anywhere_only_takes_longer() {
+    let calls = play(async {
+        let town = taken().await;
+        let _works = town.works();
+        settle().await;
+        assert_eq!(state(&town).await, WishState::Trying);
+        (town.outside.calls(), town.model.spent_micro_dollars())
+    });
+    let (calls, paid) = calls;
+    for (number, name) in calls.into_iter().enumerate() {
+        play(async {
+            let town = taken().await;
+            town.outside.before(number, || panic!("planned"));
+            let works = town.works();
+            pass(2 * Wishing::LONGEST.as_secs()).await;
+            let when = format!("at call {number}, {name}");
+            assert_eq!(state(&town).await, WishState::Trying, "{when}");
+            assert_eq!(town.model.spent_micro_dollars(), paid, "{when}");
+            assert_eq!(town.rows().await.open, [], "{when}");
+            let is_running = |one: &(&str, WorkState)| one.1 == WorkState::Running;
+            let states = works.states();
+            assert!(states.iter().all(is_running), "{when}: {states:?}");
+        });
+    }
+}
+
+/// A row that looks like a wish without a trial, and nobody knows it. It must not keep a processor busy.
+#[test]
+fn what_nobody_knows_is_not_tried_all_the_time() {
+    play(async {
+        let town = Town::new().await;
+        let stray = VersionRecord {
+            state: WishState::Checking,
+            build: None,
+            ..built("stray")
+        };
+        let ledger = &town.stage().ledger;
+        ledger.save_version(&stray).await.unwrap();
+        // Without this end, a mistake here would hang for ever.
+        town.outside.before(2_000, || panic!("over 2,000 calls"));
+        let _works = town.works();
+        pass(1_000).await;
+        let calls = town.outside.calls();
+        let looks = calls.iter().filter(|name| **name == "open_operations");
+        assert!(looks.count() < 100, "{} calls", calls.len());
+        // And it holds up nobody.
+        is_taken(&town).await;
+        pass(Wishing::LONGEST.as_secs()).await;
+        assert_eq!(state(&town).await, WishState::Trying);
+    });
+}
+
+/// An old trial goes away in the next minute, whatever went wrong in this one.
+#[test]
+fn a_panic_does_not_end_the_settling() {
+    play(async {
+        let town = taken().await;
+        town.builds().await;
+        town.stage().clock.pass(8 * 24 * 3600);
+        town.outside.forget();
+        // The first two calls of each time.
+        for number in [0, 1] {
+            town.outside.before(number, || panic!("planned"));
+        }
+        let works = only(&town, "settling");
+        pass(Settling::EVERY.as_secs() + 1).await;
+        assert_eq!(state(&town).await, WishState::Trying);
+        pass(Settling::EVERY.as_secs()).await;
+        assert_eq!(state(&town).await, WishState::Refused);
+        assert_eq!(works.states(), [("settling", WorkState::Running)]);
+    });
+}
+
+/// A machine or a store that doesn't answer keeps the program from ending no longer than anything else.
+#[test]
+fn a_stop_does_not_wait_for_the_settling() {
+    play(async {
+        let town = taken().await;
+        town.outside.trouble(0, Trouble::CrashBefore);
+        let works = only(&town, "settling");
+        settle().await;
+        assert_eq!(town.outside.calls().len(), 1);
+        let before = Instant::now();
+        let cut_off = works.stop(Duration::from_secs(10)).await;
+        assert_eq!(cut_off, [""; 0]);
+        assert!(before.elapsed() < Duration::from_secs(1));
+    });
+}

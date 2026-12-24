@@ -3,11 +3,12 @@
 use super::runs::{CHECK, Fails, Run, Setup, check_says, honest, wish};
 use super::support::{FAMILY, NOTHING, app, as_part, names, part, parts};
 use super::trouble::{crash_in_a_world, soon};
-use crate::build::{Checked, End, NewWish, No, NotNoticed, Role};
+use crate::build::{Checked, End, NewWish, No, NotNoticed};
 use crate::change::{apply, parse};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
+use yours_core::access::Role;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::check::{Check, Failure, FailureReason, StepKind};
 use yours_core::ids::{Hash, PointId};
