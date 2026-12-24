@@ -6,9 +6,3 @@
 pub mod alike;
 pub mod approval;
 pub mod factory;
-
-/// Until the decisions are built.
-#[allow(clippy::panic)]
-fn not_built() -> ! {
-    panic!("the decisions about sharing are not built yet")
-}

@@ -1,6 +1,7 @@
 //! The way into the factory and out of it. What it tests comes in a later part.
 
-use yours_core::sharing::FactoryReport;
+use yours_core::ids::BuildHash;
+use yours_core::sharing::{FactoryPart, FactoryReport, Outcome};
 use yours_core::version::{Sharing, VersionRecord};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -15,11 +16,35 @@ pub enum NotNow {
 /// wants. Nothing goes in again by itself, so an unsure test can't keep the factory busy for ever.
 ///
 /// `now` is what `approval::stands` says.
-pub fn enter(_now: Sharing) -> Result<Sharing, NotNow> {
-    super::not_built()
+pub fn enter(now: Sharing) -> Result<Sharing, NotNow> {
+    match now {
+        Sharing::Candidate | Sharing::FactoryFailed | Sharing::OwnerRefused => {
+            Ok(Sharing::InFactory)
+        }
+        Sharing::Private | Sharing::InFactory | Sharing::WaitingForOwner | Sharing::Shared => {
+            Err(NotNow::WrongState(now))
+        }
+    }
 }
 
 /// The owner is asked only if every part passed. A part that is unsure or missing did not pass.
-pub fn leave(_version: &VersionRecord, _report: &FactoryReport) -> Result<Sharing, NotNow> {
-    super::not_built()
+pub fn leave(version: &VersionRecord, report: &FactoryReport) -> Result<Sharing, NotNow> {
+    if version.sharing != Sharing::InFactory {
+        return Err(NotNow::WrongState(version.sharing));
+    }
+    let build = version.build.as_ref().ok_or(NotNow::OtherBuild)?;
+    if report.build != build.hash {
+        return Err(NotNow::OtherBuild);
+    }
+    Ok(if has_passed(report, &build.hash) {
+        Sharing::WaitingForOwner
+    } else {
+        Sharing::FactoryFailed
+    })
+}
+
+/// Did exactly this build pass every part?
+pub(crate) fn has_passed(report: &FactoryReport, build: &BuildHash) -> bool {
+    let passed = |part| report.found.get(part) == Some(&Outcome::Passed);
+    report.build == *build && FactoryPart::ALL.iter().all(passed)
 }
