@@ -1,0 +1,291 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 6,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/assignment?id=6",
+    "status": 200,
+    "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM HomeAssignmentsMessages ← Back to assignments CLASS 7a A short reflection Deadline: 24 Dec 2026, 16:00 UTC Instructions Write one thing you learned. Write one question. My note Note to myself Only you can see this note. Save it before you write your work below, because saving clears work you have typed but not handed in. Save note Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 7,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 8,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 9,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 10,
+  "operation": "expect_record",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 11,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 12,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 13,
+  "operation": "expect_record",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 4,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 5,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 6,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 2,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 3,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 4,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 5,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 6,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 7,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 8,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 9,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 10,
+  "operation": "expect_record",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 3,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 4,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 5,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 6,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 7,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 8,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 4,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 5,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 6,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "passed"
+ }
+]

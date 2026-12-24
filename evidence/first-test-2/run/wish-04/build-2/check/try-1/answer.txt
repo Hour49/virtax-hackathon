@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_order": {"in": {"page": true}, "texts": ["Plan next week's walk", "Count the garden birds"]}}
+      ]
+    },
+    {
+      "as": "pupil-2",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_order": {"in": {"page": true}, "texts": ["Observe the winter sky", "Read a weather chart", "tion", "tion", "re", "re"]}},
+        {"open": "/assignment?id=5"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "My notebook has six drawings and one question."}]}},
+        {"open": "/assignments"},
+        {"expect_order": {"in": {"page": true}, "texts": ["Observe the winter sky", "Read a weather chart", "A short reflection", "re", "re", "re"]}}
+      ]
+    },
+    {
+      "as": "pupil-4",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_order": {"in": {"page": true}, "texts": ["tion", "tion", "e", "e", "e", "e"]}}
+      ]
+    },
+    {
+      "as": "pupil-3",
+      "steps": [
+        {"open": "/assignments?class=class-7a"},
+        {"expect_order": {"in": {"page": true}, "texts": ["Compare two leaves", "tion", "tion", "e", "e", "e"]}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Make a star map"},
+          {"label": "Instructions", "value": "Mark five stars you can see. Name one of them."},
+          {"label": "Deadline", "value": "2027-01-10T16:00"}
+        ]}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Draw a winter tree"},
+          {"label": "Instructions", "value": "Look at a tree near your home. Draw its branches."},
+          {"label": "Deadline", "value": "2026-12-27T16:00"}
+        ]}},
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"page": true}, "contains": "Draw a winter tree"}}
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_order": {"in": {"page": true}, "texts": ["Draw a winter tree", "Plan next week's walk", "Make a star map", "Count the garden birds"]}}
+      ]
+    }
+  ]
+}

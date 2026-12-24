@@ -10,7 +10,9 @@ use yours_core::ports::updates::{BuiltAgain, NewParent, NoBuild, TryOrder};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::text::Invalid;
-use yours_core::version::{Build, BuiltOn, Sharing, Tries, Try, UpdateRecord, VersionRecord};
+use yours_core::version::{
+    Build, BuiltOn, Sharing, Tries, Try, UpdateRecord, VersionRecord, WishState,
+};
 
 /// As long as a random ID.
 const ID_LENGTH: usize = 32;
@@ -170,10 +172,14 @@ impl Updates {
 }
 
 /// The same wish of the same person. Nobody shares it before its tests are over.
+///
+/// An update carries over nothing that nobody said yes to. The ledger may not know of that yes yet, and then
+/// the state of the old row would leave this one open for ever.
 fn new_row(order: &TryOrder, built: BuiltAgain) -> VersionRecord {
     VersionRecord {
         id: order.version.clone(),
         parent: order.parent.version.clone(),
+        state: WishState::Accepted,
         sharing: Sharing::Private,
         cannot_start: false,
         build: Some(built.build),

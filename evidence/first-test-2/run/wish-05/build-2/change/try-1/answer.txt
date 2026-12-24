@@ -1,0 +1,67 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+REPLACE
+function time_of_day(string $value): string
+{
+    if (!valid_timestamp($value)) {
+        throw new DataFailure(false, false);
+    }
+    return (new DateTimeImmutable($value))->format('H:i') . ' UTC';
+}
+
+// Names the day by its distance from today. Calendar days count, not hours: seen from 23:00, 01:00 is tomorrow.
+function when_from_now(string $value, string $now): string
+{
+    $time = time_of_day($value);
+    $today = (new DateTimeImmutable($now))->setTime(0, 0);
+    $days = (int) $today->diff((new DateTimeImmutable($value))->setTime(0, 0))->format('%r%a');
+    $day = match ($days) {
+        -1 => 'yesterday',
+        0 => 'today',
+        1 => 'tomorrow',
+        default => $days > 0 ? 'in ' . $days . ' days' : abs($days) . ' days ago',
+    };
+    return $day . ', ' . $time;
+}
+
+function posted(string $name): string
+END
+FILE pages/home.php
+SEARCH
+        . '<p class="muted">School time: ' . h(when($me['now'])) . '</p>';
+REPLACE
+        . '<p class="muted">School time: ' . h(time_of_day($me['now'])) . '</p>';
+END
+FILE pages/assignments.php
+SEARCH
+            . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
+REPLACE
+            . '<span>Deadline: ' . h(when_from_now($assignment['deadline'], $me['now'])) . '</span>'
+END
+FILE pages/assignment.php
+SEARCH
+        . '<strong>' . h(when($assignment['deadline'])) . '</strong>'
+REPLACE
+        . '<strong>' . h(when_from_now($assignment['deadline'], $me['now'])) . '</strong>'
+END
+FILE pages/assignment.php
+SEARCH
+                echo '<p class="muted">' . h(when($work['submitted_at'])) . '</p>';
+REPLACE
+                echo '<p class="muted">' . h(when_from_now($work['submitted_at'], $me['now'])) . '</p>';
+END
+FILE pages/assignment.php
+SEARCH
+            echo '<p class="muted">' . h(when($submission['submitted_at'])) . '</p>'
+REPLACE
+            echo '<p class="muted">' . h(when_from_now($submission['submitted_at'], $me['now'])) . '</p>'
+END
+FILE pages/messages.php
+SEARCH
+            . '<span>' . h(when($message['sent_at'])) . '</span>'
+REPLACE
+            . '<span>' . h(when_from_now($message['sent_at'], $me['now'])) . '</span>'
+END
+DONE

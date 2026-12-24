@@ -1,0 +1,235 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Messages to deal with Once you put a message away, you cannot bring it back. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Put away Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Put away Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Put away Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Put away Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 1,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "operation": "expect_absent",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Messages to deal with Once you put a message away, you cannot bring it back. Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC The next task has six short steps. About Élia Vânt Put away Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 2,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "operation": "expect_status",
+  "result": "not_reached",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 4,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Messages to deal with Once you put a message away, you cannot bring it back. Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC The next task has six short steps. About Élia Vânt Put away Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC Please send warm boots for the winter walk. About Élia Vânt Put away Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC The class photo is on Friday morning. About Élia Vânt Put away Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "scene": 4,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "expect_absent",
+  "result": "failed",
+  "scene": 4,
+  "step": 4
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Messages to deal with Once you put a message away, you cannot bring it back. Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC The next task has six short steps. About Élia Vânt Put away Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC Please send warm boots for the winter walk. About Élia Vânt Put away Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC The class photo is on Friday morning. About Élia Vânt Put away Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 4,
+   "step": 5,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 4,
+  "step": 5
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 6
+ },
+ {
+  "operation": "expect_absent",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 7
+ },
+ {
+  "operation": "expect_absent",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 8
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 9
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 5,
+  "step": 1
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 5,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 6,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Messages to deal with Once you put a message away, you cannot bring it back. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Put away Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Put away Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Put away Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Put away Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_absent",
+  "result": "failed",
+  "scene": 6,
+  "step": 2
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 6,
+  "step": 3
+ }
+]

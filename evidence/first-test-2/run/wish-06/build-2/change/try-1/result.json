@@ -1,0 +1,6 @@
+{
+ "usable": false,
+ "code": "change.syntax",
+ "text": "Our program can't use it: change.syntax: expected FILE or NEW, in block 2 (CHANGE 2). ",
+ "only_wrapped": false
+}

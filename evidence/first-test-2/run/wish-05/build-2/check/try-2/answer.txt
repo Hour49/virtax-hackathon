@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"data_id": "assignment-5"}, "contains": "omorrow"}},
+        {"expect_absent": {"target": {"data_id": "assignment-5"}, "text": "24"}},
+        {"expect_text": {"target": {"data_id": "assignment-6"}, "contains": "omorrow"}},
+        {"expect_absent": {"target": {"data_id": "assignment-6"}, "text": "24"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "21"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "omorrow"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "in 2 days"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "In 2 days"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "-2 days"}},
+        {"open": "/assignment?id=5"},
+        {"expect_text": {"target": {"page": true}, "contains": "omorrow"}},
+        {"expect_absent": {"target": {"data_id": "assignment-5"}, "text": "24"}},
+        {"open": "/assignment?id=4"},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "21"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "omorrow"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "in 2 days"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "In 2 days"}}
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"data_id": "assignment-8"}, "contains": "6 days"}},
+        {"expect_absent": {"target": {"data_id": "assignment-8"}, "text": "6 days ago"}},
+        {"expect_absent": {"target": {"data_id": "assignment-8"}, "text": "29"}},
+        {"expect_absent": {"target": {"data_id": "assignment-7"}, "text": "18"}},
+        {"open": "/assignment?id=8"},
+        {"expect_text": {"target": {"page": true}, "contains": "6 days"}},
+        {"expect_absent": {"target": {"data_id": "assignment-8"}, "text": "29"}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Name the evening star"},
+          {"label": "Instructions", "value": "Look west after sunset. Write down its colour."},
+          {"label": "Deadline", "value": "2026-12-23T18:00"}
+        ]}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Listen for an owl"},
+          {"label": "Instructions", "value": "Sit still at dusk. Write down what you hear."},
+          {"label": "Deadline", "value": "2026-12-26T09:00"}
+        ]}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Grow a bean in a jar"},
+          {"label": "Instructions", "value": "Plant a bean in wet cotton. Draw its first leaf."},
+          {"label": "Deadline", "value": "2027-01-30T16:00"}
+        ]}}
+      ]
+    },
+    {
+      "as": "pupil-6",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"page": true}, "contains": "Name the evening star"}},
+        {"expect_absent": {"target": {"page": true}, "text": "omorrow"}},
+        {"expect_absent": {"target": {"page": true}, "text": "23"}},
+        {"expect_text": {"target": {"page": true}, "contains": "3 days"}},
+        {"expect_text": {"target": {"page": true}, "contains": "Grow a bean in a jar"}},
+        {"expect_absent": {"target": {"page": true}, "text": "in 7 days"}},
+        {"expect_absent": {"target": {"page": true}, "text": "In 7 days"}},
+        {"expect_absent": {"target": {"page": true}, "text": "30"}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Sketch a snowflake"},
+          {"label": "Instructions", "value": "Draw one snowflake. Count its points."},
+          {"label": "Deadline", "value": "2026-12-24T08:00"}
+        ]}}
+      ]
+    },
+    {
+      "as": "pupil-6",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"page": true}, "contains": "Sketch a snowflake"}},
+        {"expect_text": {"target": {"page": true}, "contains": "omorrow"}}
+      ]
+    }
+  ]
+}

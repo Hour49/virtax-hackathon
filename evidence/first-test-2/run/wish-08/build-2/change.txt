@@ -1,0 +1,125 @@
+CHANGE 1
+FILE public/app.css
+SEARCH
+.class-list span { color: var(--muted); font-size: 14px; }
+REPLACE
+.class-list span { color: var(--muted); font-size: 14px; }
+.pupil-work { list-style: none; padding: 0; margin: 0; }
+.pupil-work li { border-top: 1px solid var(--line); padding: 14px 0; }
+.pupil-work li:last-child { padding-bottom: 0; }
+.pupil-work p { margin: 4px 0 0; }
+END
+NEW pages/parents-evening.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    // One entry per pupil, even when a pupil is in several of the teacher's classes.
+    $pupils = [];
+    foreach ($me['classes'] as $class) {
+        foreach ($class['pupils'] as $pupil) {
+            $pupils[$pupil['id']]['name'] = $pupil['name'];
+            $pupils[$pupil['id']]['classes'][$class['id']] = $class['name'];
+        }
+    }
+    if (!isset($_GET['pupil'])) {
+        echo '<p class="eyebrow">YOUR PUPILS</p>'
+            . '<h1>Parents\' evening</h1>'
+            . '<p class="lead">One page per pupil: what came in on time, what was late and what never came.</p>';
+        if (!$pupils) {
+            echo '<p class="empty">There are no pupils in your classes yet.</p>';
+            return 'Parents\' evening';
+        }
+        echo '<table>'
+            . '<caption>Pupils in your classes</caption>'
+            . '<thead>'
+            . '<tr>'
+            . '<th scope="col">Pupil</th>'
+            . '<th scope="col">Class</th>'
+            . '<th scope="col">Page</th>'
+            . '</tr>'
+            . '</thead>'
+            . '<tbody>';
+        foreach ($pupils as $id => $pupil) {
+            echo '<tr id="person-' . h($id) . '">'
+                . '<th scope="row">' . h($pupil['name']) . '</th>'
+                . '<td>Class ' . h(implode(', ', $pupil['classes'])) . '</td>'
+                . '<td>'
+                . '<a href="/parents-evening?pupil=' . h($id) . '">Open pupil page</a>'
+                . '</td>'
+                . '</tr>';
+        }
+        echo '</tbody>'
+            . '</table>';
+        return 'Parents\' evening';
+    }
+    $id = $_GET['pupil'];
+    if (!is_string($id) || !isset($pupils[$id])) {
+        throw new PageError('This pupil is not in your classes. Open Parents\' evening to find your pupils.', 404);
+    }
+    $pupil = $pupils[$id];
+    $work = [];
+    foreach ($api->submissions() as $submission) {
+        if ($submission['pupil'] === $id) { $work[$submission['assignment']] = $submission; }
+    }
+    $onTime = $late = $neverCame = [];
+    $notDue = 0;
+    foreach ($api->assignments() as $assignment) {
+        if (!isset($pupil['classes'][$assignment['class']])) { continue; }
+        $submission = $work[$assignment['id']] ?? null;
+        // The same rules as work_status(): work handed in at the deadline itself is on time.
+        if ($submission !== null && $submission['submitted_at'] > $assignment['deadline']) {
+            $late[] = $assignment;
+        } elseif ($submission !== null) {
+            $onTime[] = $assignment;
+        } elseif ($assignment['deadline'] < $me['now']) {
+            $neverCame[] = $assignment;
+        } else {
+            $notDue++;
+        }
+    }
+    echo '<a class="back" href="/parents-evening">← Back to all pupils</a>'
+        . '<article id="person-' . h($id) . '">'
+        . '<p class="eyebrow">CLASS ' . h(implode(', ', $pupil['classes'])) . '</p>'
+        . '<h1>' . h($pupil['name']) . '</h1>';
+    foreach ([
+        ['On time', $onTime, 'Nothing has come in on time so far.'],
+        ['Late', $late, 'Nothing was late.'],
+        ['Never came', $neverCame, 'Nothing is missing.'],
+    ] as [$heading, $assignments, $none]) {
+        echo '<section class="panel section">'
+            . '<h2>' . h($heading) . '</h2>';
+        if (!$assignments) {
+            echo '<p class="muted">' . h($none) . '</p>'
+                . '</section>';
+            continue;
+        }
+        echo '<ul class="pupil-work">';
+        foreach ($assignments as $assignment) {
+            $submission = $work[$assignment['id']] ?? null;
+            echo '<li id="assignment-' . h($assignment['id']) . '">'
+                . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+                . '<p class="muted">Deadline: ' . h(when($assignment['deadline']))
+                . ($submission !== null ? ' · Handed in: ' . h(when($submission['submitted_at'])) : '')
+                . '</p>'
+                . '</li>';
+        }
+        echo '</ul>'
+            . '</section>';
+    }
+    if ($notDue > 0) {
+        echo '<p class="muted section">'
+            . ($notDue === 1 ? '1 assignment is not due yet, so it is not listed.' : $notDue . ' assignments are not due yet, so they are not listed.')
+            . '</p>';
+    }
+    echo '</article>';
+    return $pupil['name'];
+};
+return ['menu' => 'Parents\' evening', 'roles' => ['teacher'], 'order' => 50, 'handler' => $handler];
+END
+DONE

@@ -1,0 +1,20 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+    $submissions = $api->submissions();
+REPLACE
+    $submissions = $api->submissions();
+    if ($me['person']['role'] === 'pupil') {
+        // Work still to do comes first, the earliest due date at the top. Handed-in work follows in its usual order.
+        $handedIn = array_column($submissions, 'assignment');
+        $place = fn(array $a): array => in_array($a['id'], $handedIn, true) ? [1, ''] : [0, $a['due_at']];
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b));
+    }
+END
+FILE pages/home.php
+SEARCH
+        . '<p>All the work shared with you, in due order.</p>'
+REPLACE
+        . '<p>All the work shared with you, ' . ($role === 'pupil' ? 'starting with what you still have to do' : 'in due order') . '.</p>'
+END
+DONE
