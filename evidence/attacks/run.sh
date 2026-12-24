@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every attack that needs no virtax, with one command. It needs Docker and the browsers of evidence/browser
-# (README.md there), and nothing else may be busy with the ports or the database. About a minute after the build. The result is in results/offline-DATE-TIME.json,
+# (README.md there), and nothing else may be busy with the ports or the database. About two minutes after the build. The result is in results/offline-DATE-TIME.json,
 # and at the end as a table (./show).
 #
 #     evidence/attacks/run.sh            builds optimised, because one part measures waiting times
@@ -27,7 +27,7 @@ clean() {
 }
 trap clean EXIT
 
-[ -d evidence/browser/node_modules ] || { echo "first: npm ci --ignore-scripts, in evidence/browser" >&2; exit 1; }
+[ -d evidence/browser/node_modules ] || { echo "first, in evidence/browser: npm ci --ignore-scripts && npx playwright-core install chromium firefox" >&2; exit 1; }
 
 changed=$(git status --porcelain -- apps crates evidence/attacks/offline evidence/browser guests | head -1)
 commit=$(git rev-parse HEAD)${changed:+ with changes that are not committed}
@@ -91,7 +91,7 @@ jq -n --arg command "${PROFILE:+PROFILE=$PROFILE }evidence/attacks/run.sh" --arg
     --arg load "$(cut -d ' ' -f 1-3 /proc/loadavg)" --arg postgres "$POSTGRES" --argjson passed "$((1 - failed))" --argjson browsers "$browsers" \
     --argjson seconds "$(($(date +%s) - since))" --slurpfile rows "$work/rows" --slurpfile measured "$work/measured" '
     {command: $command, date: $date, commit: $commit, passed: ($passed == 1), seconds: $seconds,
-     versions: {rust: $rust, docker: $docker, postgres: $postgres, system: $system} + $browsers,
+     versions: ({rust: $rust, docker: $docker, postgres: $postgres, system: $system} + $browsers),
      computer: {processor: $processor, load_at_the_end: $load, note: "a busy desktop: the times are not for publishing"},
      virtax: "a fake, so this says nothing about it", rows: $rows, measured: $measured}' >"$result"
 echo "$rows runs, $measured measurements"
