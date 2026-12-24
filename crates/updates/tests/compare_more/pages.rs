@@ -22,6 +22,7 @@ the same inside of an element | <div><hr><hr></div> | <div><hr></div> \
     | <div><hr><p>Poem</p><hr></div> | <div><hr><p>Poem</p></div>
 something else comes with it | <hr><hr> | <hr><b>7a</b> | <hr><p>Poem</p><hr> | <hr><p>Poem</p><b>7a</b>
 a new line where a text was, or at the end | <p>A</p><hr> | <p>A</p><b>Poem</b><hr> | <hr><hr> | <hr><b>Poem</b><hr>
+the same with an empty line | <p></p><hr> | <p></p><b>Poem</b><hr> | <hr><hr> | <hr><b>Poem</b><hr>
 a new line above the new task | <hr> | <hr><hr> | <p>Poem</p><hr> | <hr><p>Poem</p><hr>
 two tasks with one title | <li>Map</li><li>Map</li> | <li>Map</li> \
     | <li>Map</li><li>Map, 7b</li> | <li>Map, 7b</li>
@@ -29,7 +30,7 @@ now there are two, and a line | <li>Map</li> | <li>Map, soon</li> \
     | <li>Map</li><li>Map</li><hr> | <li>Map, soon</li><li>Map</li><hr>
 ";
 
-/// The class app gives each record an ID.
+/// What has an ID is known by it.
 const WITH_IDS: &str = "
 two tasks with one title | <li id=a>Map</li><li id=b>Map</li> | <li id=b>Map</li> \
     | <li id=a>Map</li><li id=b>Map, 7b</li> | <li id=b>Map, 7b</li>
@@ -44,6 +45,201 @@ a new task in front of others that both change \
 fn an_id_says_which_of_two_equal_items_was_changed() {
     check(EQUAL_ITEMS, DIFFERENT);
     check(WITH_IDS, Same);
+}
+
+/// A row of a list of tasks. As in `pages/submissions.php` of the class app, only its link says which task it is.
+fn row(class: &str, task: &str, more: &str) -> String {
+    format!("<li{class}><a href='/submissions?assignment={task}'>Class 7a · {task}</a>{more}</li>")
+}
+
+/// The wish says at one task that all have handed in. The release changes each row, and some releases sort them in
+/// another way too. Then the place of a row doesn't say which one it was.
+#[test]
+fn a_mark_at_another_record_is_never_the_same() {
+    let done = "<b>All handed in</b>";
+    let list = |class: &str, tasks: &[&str], marked: &str| {
+        let more = |task: &str| if task == marked { done } else { "" };
+        let rows = tasks.iter().map(|task| row(class, task, more(task)));
+        rows.collect::<String>()
+    };
+    let new = " class=row";
+    for (old, now, marked, verdict) in [
+        (&["Map", "Poem"][..], &["Map", "Poem"][..], "Map", Same),
+        (&["Map", "Poem"], &["Map", "Poem"], "Poem", DIFFERENT),
+        // They have changed places. Which one of the two has moved?
+        (&["Map", "Poem"], &["Poem", "Map"], "Poem", DIFFERENT),
+        (&["Map", "Poem"], &["Poem", "Map"], "Map", DIFFERENT),
+        // Here it was the last one, and it is the first one now.
+        (
+            &["Map", "Poem", "Trip"],
+            &["Trip", "Map", "Poem"],
+            "Map",
+            Same,
+        ),
+        (
+            &["Map", "Poem", "Trip"],
+            &["Trip", "Map", "Poem"],
+            "Trip",
+            DIFFERENT,
+        ),
+        (
+            &["Map", "Poem", "Trip"],
+            &["Trip", "Map", "Poem"],
+            "Poem",
+            DIFFERENT,
+        ),
+        // The new app doesn't show this task any more, or another one before it.
+        (&["Map", "Poem"], &["Poem", "Essay"], "Poem", DIFFERENT),
+        (&["Map", "Poem"], &["Essay", "Poem"], "Essay", DIFFERENT),
+        (
+            &["Map", "Poem"],
+            &["Essay", "Map", "Poem"],
+            "Essay",
+            DIFFERENT,
+        ),
+        (&["Map", "Poem"], &["Essay", "Map", "Poem"], "Map", Same),
+    ] {
+        let (a, a_plus) = (list("", old, ""), list("", old, "Map"));
+        let found = said(&mains(
+            &a,
+            &a_plus,
+            &list(new, now, ""),
+            &list(new, now, marked),
+        ));
+        assert_eq!(found, verdict, "{now:?}: {marked}");
+    }
+}
+
+/// The same with other ways to change a record: `W` is what the wish adds, and nothing in the other worlds.
+const ANOTHER_RECORD: &str = "
+the text of each row is new | <li>MapW</li><li>Poem</li> | <li>7a: PoemW</li><li>7a: Map</li>
+a line between them | <li>MapW</li><hr><li>Poem</li> | <li>7a PoemW</li><hr><li>7a Map</li>
+a button | <li><a href='/task?id=1'>Map</a>W</li><li><a href='/task?id=2'>Poem</a></li> \
+    | <li class=x><a href='/task?id=2'>Poem</a>W</li><li class=x><a href='/task?id=1'>Map</a></li>
+a line below a task | <li>Map</li>W<li>Poem</li> | <li>7a Poem</li>W<li>7a Map</li>
+below the last one | <li>Map</li><li>Poem</li>W | <li>7a Poem</li><li>7a Map</li>W
+above the first one | W<li>Map</li><li>Poem</li> | W<li>7a Poem</li><li>7a Map</li>
+below the last one, and nothing but the order is new | <li>Map</li><li>Poem</li>W | <li>Poem</li><li>Map</li>W
+below one that is the first one now | <li>Map</li><li>Poem</li><li>Trip</li>W \
+    | <li>7a Trip</li><li>7a Map</li><li>7a Poem</li>W
+between two that stay, and another one stands there now | <li>Map</li><li>Poem</li>W<li>Trip</li> \
+    | <li>Poem</li><li>7a Map</li>W<li>Trip</li>
+the same, and it comes from below | <li>Trip</li>W<li>Poem</li><li>Map</li> \
+    | <li>Trip</li>W<li>7a Map</li><li>Poem</li>
+between two that stay, on the other side of it | <li>Map</li><li>Poem</li>W<li>Trip</li> \
+    | <li>Poem</li>W<li>7a Map</li><li>Trip</li>
+a pupil in a table | <table><tr><td>Ana<td>8<tr><td>Bo<td>5W<tr><td>Cy<td>9</table> \
+    | <table><tr class=x><td>Cy<td>9<tr class=x><td>Ana<td>8W<tr class=x><td>Bo<td>5</table>
+rows that have nothing in common with the old ones | <li>1W</li><li>2</li> | <li>OneW</li><li>Two</li>
+rows that have as much in common with each of them | <li>Map 1W</li><li>Map 2</li> \
+    | <li>Map AW</li><li>Map B</li>
+one that another new one has more in common with | <li>Map 2W</li><hr><li>Map 1</li> \
+    | <li>Map 1 AW</li><hr><li>Essay</li>
+one that has more in common with another new one | <li>Map 1 2W</li><li>Map 1 3 4 5</li> \
+    | <li>Poem 2W</li><li>Map 1 3 4 6</li>
+";
+
+/// What stays in its place can change, and it is still known.
+const THIS_RECORD: &str = "
+by how often a word is there | <li>Marks 7 7 7W</li><li>Marks 7 8 9</li> \
+    | <li class=x>Marks 7 7 7W</li><li class=x>Marks 7 8 9</li>
+a line without words is nothing to belong to | <li>Map</li>W<hr><li>Poem</li><hr><li>Trip</li> \
+    | <li>Trip</li><hr><li>Map</li>W<hr><li>Poem</li>
+the text beside it is another one | <p>MapW</p> | <p>Map, 7aW</p>
+another element has come for one, and nothing has moved | <p>Open</p>W<p>Open</p><div>7a</div> \
+    | <p>Open</p>W<p>Open</p><ul>7a</ul>
+";
+
+#[test]
+fn a_place_does_not_say_which_record_it_is() {
+    for (table, verdict) in [(ANOTHER_RECORD, DIFFERENT), (THIS_RECORD, Same)] {
+        for [name, wish, version] in rows(table) {
+            for added in [
+                "<b>Soon</b>",
+                "<form method=post><button>Hide</button></form>",
+            ] {
+                let [a, a_plus] = ["", added].map(|added| wish.replace('W', added));
+                let [b, b_plus] = ["", added].map(|added| version.replace('W', added));
+                assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
+            }
+        }
+    }
+}
+
+/// To know which row is which, we count for each word how many rows have it. Pages come from machines that nobody
+/// trusts, so there is a limit. Above it nobody knows, and it is never the same.
+#[test]
+fn rows_with_too_much_in_common_are_for_a_person() {
+    let list = |class: &str, rows: usize, more: &str| -> String {
+        let row = |at: usize| {
+            let more = if at == 0 { more } else { "" };
+            let words: String = (0..90).map(|word| format!("w{word} ")).collect();
+            format!("<li{class}>{words}n{at}{more}</li>")
+        };
+        (0..rows).map(row).collect()
+    };
+    for (rows, verdict) in [(200, Same), (220, DIFFERENT)] {
+        let [a, a_plus] = ["", "<b>Soon</b>"].map(|more| list("", rows, more));
+        let [b, b_plus] = ["", "<b>Soon</b>"].map(|more| list(" class=x", rows, more));
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{rows}");
+    }
+}
+
+/// Elements can stand inside each other 256 times, and each one has all the words of those in it. So only the first 200
+/// words of a row say which one it is.
+#[test]
+fn a_long_row_is_known_by_its_beginning() {
+    let words: String = (0..250).map(|word| format!("w{word} ")).collect();
+    let list = |class: &str, own_first: bool, more: &str| -> String {
+        let row = |own: &str, more: &str| {
+            let text = if own_first {
+                [own, " ", &words]
+            } else {
+                [&words, " ", own]
+            };
+            format!("<li{class}>{}{more}</li>", text.concat())
+        };
+        row("Map", more) + &row("Poem", "")
+    };
+    for (own_first, verdict) in [(true, Same), (false, DIFFERENT)] {
+        let [a, a_plus] = ["", "<b>Soon</b>"].map(|more| list("", own_first, more));
+        let [b, b_plus] = ["", "<b>Soon</b>"].map(|more| list(" class=x", own_first, more));
+        assert_eq!(
+            said(&mains(&a, &a_plus, &b, &b_plus)),
+            verdict,
+            "{own_first}"
+        );
+    }
+}
+
+/// Release 2 has the title of a task in a `header`, which is compared on its own. The ID stands around it.
+#[test]
+fn the_id_around_a_shared_part_says_whose_it_is() {
+    let task = |id: &str, name: &str, more: &str| {
+        format!("<article id='{id}'><header><h1>{name}</h1>{more}</header><p>Do it.</p></article>")
+    };
+    let done = "<b>All handed in</b>";
+    let (a, a_plus) = (task("task-1", "Map", ""), task("task-1", "Map", done));
+    for (id, name, verdict) in [("task-1", "Map, 7a", Same), ("task-2", "Poem", DIFFERENT)] {
+        let (b, b_plus) = (task(id, name, ""), task(id, name, done));
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
+        // The same if it is the only header of the page.
+        assert_eq!(said(&worlds(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
+    }
+}
+
+/// If no ID stood around it before, a new one says nothing.
+#[test]
+fn a_release_can_put_the_only_menu_somewhere_else() {
+    let link = |html: &str| swap(html, "Messages</a>", "Messages</a><a href='/week'>Week</a>");
+    let a = page("A");
+    let b = swap(
+        &swap(&a, "<nav", "<div id=side><nav"),
+        "</nav>",
+        "</nav></div>",
+    );
+    assert_eq!(said(&worlds(&a, &link(&a), &b, &link(&b))), Same);
+    assert_eq!(said(&worlds(&a, &link(&a), &b, &b)), DIFFERENT);
 }
 
 /// If the new app does by itself what the wish did, nobody knows what is left for the wish. The README leaves
@@ -89,6 +285,31 @@ fn changes_that_only_touch_are_no_question() {
     check(SIDE_BY_SIDE, Same);
 }
 
+/// One side adds something, and what stood beside it is gone on the other side or stands somewhere else. Nobody knows then
+/// if the new thing belonged to it. It doesn't help that every task has an ID.
+const ITS_NEIGHBOR_IS_GONE: &str = "
+the release moves the task, and the step stays behind, now above another task \
+    | <li id=a>Map</li><li id=b>Poem</li><li id=c>Trip</li> \
+    | <li id=a>Map</li><li>Step 1</li><li id=b>Poem</li><li id=c>Trip</li> \
+    | <li id=b>Poem</li><li id=c>Trip</li><li id=a>Map</li> \
+    | <li>Step 1</li><li id=b>Poem</li><li id=c>Trip</li><li id=a>Map</li>
+the release takes the task away, and its step stays \
+    | <li id=a>Map</li><li id=b>Poem</li> | <li id=a>Map</li><li>Step 1</li><li id=b>Poem</li> \
+    | <li id=b>Poem</li> | <li>Step 1</li><li id=b>Poem</li>
+a word beside a task that became another one \
+    | <b id=a>Map</b><b id=b>Poem</b> | <b id=a>Map</b> urgent <b id=b>Poem</b> \
+    | <b id=c>Trip</b><b id=b>Poem</b> | <b id=c>Trip</b> urgent <b id=b>Poem</b>
+the wish hides a task, and the release adds a line below each \
+    | <li id=a>Map</li><li id=b>Poem</li> | <li id=b>Poem</li> \
+    | <li id=a>Map</li><li>Room 3</li><li id=b>Poem</li><li>Room 5</li> \
+    | <li>Room 3</li><li id=b>Poem</li><li>Room 5</li>
+";
+
+#[test]
+fn something_new_does_not_stay_without_what_stood_beside_it() {
+    check(ITS_NEIGHBOR_IS_GONE, DIFFERENT);
+}
+
 /// The wish changes what stands before a text, and the release what stands after it. The text stays.
 #[test]
 fn a_text_between_two_changes_counts() {
@@ -101,6 +322,10 @@ fn a_text_between_two_changes_counts() {
     for (text, verdict) in [("Map", Same), ("Poem", DIFFERENT), ("", DIFFERENT)] {
         let found = said(&mains(&a, &a_plus, &b, &of("2", text, "2")));
         assert_eq!(found, verdict, "{text}");
+        // The same if nobody sees it.
+        let hidden = [&a, &a_plus, &b, &of("2", text, "2")];
+        let [a, a_plus, b, b_plus] = hidden.map(|html| html.replace("Map", "<!--Map-->"));
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{text}");
     }
 }
 
@@ -125,19 +350,20 @@ fn what_both_change_is_found_at_the_deepest_place() {
 #[test]
 fn one_style_is_enough_for_the_wish_to_come_last() {
     let text = "<b>Steps</b>";
-    for style in [
+    let styles = [
         "<link rel=stylesheet href='/new.css'>",
-        "<script>1</script>",
         "<style>b {}</style>",
         "<div><style>b {}</style></div>",
-    ] {
-        for (wish, release) in [(style, text), (text, style)] {
-            let of = |new: &[&str]| format!("<p>A</p>{}", new.concat());
-            let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
-            for (end, verdict) in [([release, wish], Same), ([wish, release], DIFFERENT)] {
-                let found = said(&mains(&a, &a_plus, &b, &of(&end)));
-                assert_eq!(found, verdict, "{end:?}");
-            }
+    ];
+    let both_ways = styles.map(|style| [(style, text), (text, style)]);
+    // With a script of the wish, a page is never the same.
+    let script = (text, "<script>1</script>");
+    for (wish, release) in both_ways.into_iter().flatten().chain([script]) {
+        let of = |new: &[&str]| format!("<p>A</p>{}", new.concat());
+        let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
+        for (end, verdict) in [([release, wish], Same), ([wish, release], DIFFERENT)] {
+            let found = said(&mains(&a, &a_plus, &b, &of(&end)));
+            assert_eq!(found, verdict, "{end:?}");
         }
     }
 }
@@ -157,6 +383,15 @@ fn what_the_parser_leaves_out_adds_up() {
 /// The two pages of a line differ in something that is easy to lose.
 const STILL_COUNTS: &str = "
 a space next to a comment | <p>Ana<!-- A --> Mara</p> | <p>Ana<!-- A -->Mara</p>
+beside a hidden block | <div>Mark: 1 <p hidden>x</p>0</div> | <div>Mark: 1<p hidden>x</p>0</div>
+behind a hidden block | <div>Mark: 1<p hidden>x</p> 0</div> | <div>Mark: 1<p hidden>x</p>0</div>
+beside a hidden form | <div>Mark: 1 <form hidden>x</form>0</div> | <div>Mark: 1<form hidden>x</form>0</div>
+beside a popover | <div>Mark: 1 <div popover>x</div>0</div> | <div>Mark: 1<div popover>x</div>0</div>
+beside a closed dialog | <div>Mark: 1 <dialog>x</dialog>0</div> | <div>Mark: 1<dialog>x</dialog>0</div>
+beside an open dialog | <div>Mark: 1 <dialog open>x</dialog>0</div> \
+    | <div>Mark: 1<dialog open>x</dialog>0</div>
+beside a table at the side | <div>Mark: 1 <table align=left></table>0</div> \
+    | <div>Mark: 1<table align=left></table>0</div>
 spaces in an element of a pre | <pre><b>a  b</b></pre> | <pre><b>a b</b></pre>
 spaces in a listing | <listing>a  b</listing> | <listing>a b</listing>
 spaces in a drawing | <svg><text>a  b</text></svg> | <svg><text>a b</text></svg>
@@ -168,7 +403,6 @@ spaces in xmp | <xmp>a  b</xmp> | <xmp>a b</xmp>
 an address in a drawing | <svg><a href='/a'>A</a></svg> | <svg><a xlink:href='/a'>A</a></svg>
 a form ID of a button | <button type=hidden name=_form_id value=0123456789abcdef0123456789abcdef>A</button> \
     | <button type=hidden name=_form_id value=fedcba9876543210fedcba9876543210>A</button>
-parts that all pages share change places | <nav>More</nav><footer>End</footer> | <footer>End</footer><nav>More</nav>
 ";
 
 #[test]
@@ -177,6 +411,12 @@ fn what_is_easy_to_lose_counts_too() {
         let found = said(&mains(one, one, one, other));
         assert_eq!(found, WRONG, "{name}");
     }
+    // Two parts that are compared on their own have changed places.
+    let [one, other] = [
+        "<nav>More</nav><footer>End</footer>",
+        "<footer>End</footer><nav>More</nav>",
+    ];
+    assert_eq!(said(&worlds(one, one, one, other)), WRONG);
     let right = page("A");
     let spaces = right
         .replace("<head>", "<head>\n  ")
@@ -194,6 +434,7 @@ fn a_wish_can_add_a_part_like_the_shared_ones() {
     assert_eq!(of(&own(&new(&a))), Same);
     assert_eq!(of(&own(&a)), WRONG);
     assert_eq!(of(&new(&a)), DIFFERENT);
+    assert_eq!(of(&swap(&own(&new(&a)), "Steps", "Bob")), DIFFERENT);
 }
 
 /// Release 2 of the class app puts the title of a task into a `header`. The old pages have none there, so nobody can
@@ -204,15 +445,16 @@ fn a_part_that_only_the_new_app_has_is_like_the_page_around_it() {
     let new = |date: &str| format!("<header><h1>Map</h1><p>{date}</p></header>");
     let (b, b_plus) = (new("29 Dec"), new("in 6 days"));
     assert_eq!(said(&mains(old, wish, &b, &b_plus)), DIFFERENT);
+    assert_eq!(said(&worlds(old, wish, &b, &b_plus)), DIFFERENT);
     // On a page that the wish leaves alone, there is no such doubt.
     assert_eq!(said(&mains(old, old, &b, &b_plus)), WRONG);
-    // Both bring a part of their own, and the version has both. It is right, but nobody knows which one is which.
+    // Both bring a part of their own, and the version has both at their places.
     let (own, other) = (
         "<header>Steps</header><p>A</p>",
         "<p>A</p><footer>7a</footer><header>7a</header>",
     );
     let both = "<header>Steps</header><p>A</p><footer>7a</footer><header>7a</header>";
-    assert_eq!(said(&mains("<p>A</p>", own, other, both)), DIFFERENT);
+    assert_eq!(said(&mains("<p>A</p>", own, other, both)), Same);
 }
 
 /// The release puts another `nav` in front of the menu, or takes one away there and has a new one at the end. So the
@@ -233,9 +475,81 @@ fn a_shared_part_is_not_known_by_its_number_alone() {
         (around(&nav("Old"), ""), around("", &nav("New")), "New"),
     ] {
         let wrong = behind(&b, &format!("<b>{other}</b>\n"));
-        for b_plus in [wrong, behind(&b, menu)] {
+        for (b_plus, verdict) in [(wrong, DIFFERENT), (behind(&b, menu), Same)] {
             let found = said(&worlds(&a, &behind(&a, menu), &b, &b_plus));
-            assert_eq!(found, DIFFERENT, "{b_plus}");
+            assert_eq!(found, verdict, "{b_plus}");
+        }
+    }
+}
+
+/// The release prints the same menu once more, for phones, and its style shows only one of the two. Which one is the old
+/// one?
+#[test]
+fn a_shared_part_that_is_there_twice_now_is_for_a_person() {
+    let menu = |more: &str| format!("<nav><a href='/'>Home</a>{more}</nav>");
+    let line = "<a href='/week'>This week</a>";
+    let (a, a_plus) = (menu(""), menu(line));
+    let b = menu("").repeat(2);
+    for b_plus in [[line, ""], ["", line], [line, line], ["", ""]] {
+        let b_plus = b_plus.map(menu).concat();
+        assert_eq!(
+            said(&mains(&a, &a_plus, &b, &b_plus)),
+            DIFFERENT,
+            "{b_plus}"
+        );
+    }
+    // The new one can also stand somewhere else.
+    let phone = |top: &str, menu: &str, main: &str| {
+        let top = if top.is_empty() {
+            String::new()
+        } else {
+            format!("<div id=phone>{top}</div>")
+        };
+        format!("{top}<main>{menu}<p>{main}</p></main>")
+    };
+    let (a, a_plus) = (phone("", &menu(""), "A"), phone("", &menu(line), "A"));
+    let b = phone(&menu(""), &menu(""), "A");
+    for [top, old] in [[line, ""], ["", line], [line, line], ["", ""]] {
+        let b_plus = phone(&menu(top), &menu(old), "A");
+        assert_eq!(
+            said(&worlds(&a, &a_plus, &b, &b_plus)),
+            DIFFERENT,
+            "{b_plus}"
+        );
+    }
+    // The wish leaves the menu alone.
+    let [a_plus, b_plus] = [phone("", &menu(""), "B"), phone(&menu(""), &menu(""), "B")];
+    assert_eq!(said(&worlds(&a, &a_plus, &b, &b_plus)), Same);
+    // The old app had it twice too, or the new one is another menu. Then it is clear.
+    let other = "<nav>More</nav>";
+    for (old, new) in [(menu(""), menu("")), (String::new(), other.to_owned())] {
+        let [a, a_plus] = ["", line].map(|line| menu(line) + &old + "<p>A</p>");
+        let [b, b_plus] = ["", line].map(|line| menu(line) + &new + "<p>B</p>");
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), Same, "{new}");
+    }
+}
+
+/// PHP takes the last one of two fields with the same name. Both add one here at the same place. In two forms they don't
+/// meet, and the router's field is in every form.
+#[test]
+fn of_two_fields_with_one_name_the_wishs_comes_last() {
+    let field = |name: &str| format!("<p><input type=hidden name={name} value=1></p>");
+    let id = "<input type=hidden name=_form_id value=0123456789abcdef0123456789abcdef>";
+    let one_form = |fields: &[&str]| format!("<form>{id}{}</form>", fields.concat());
+    let own_forms =
+        |fields: &[&str]| -> String { fields.iter().map(|field| one_form(&[field])).collect() };
+    let (class, sort) = (field("class"), field("sort"));
+    let wish = &*class.replace("value=1", "value=2");
+    type Around<'a> = &'a dyn Fn(&[&str]) -> String;
+    for (around, release, wish_first) in [
+        (&one_form as Around, &*class, DIFFERENT),
+        (&one_form, &sort, Same),
+        (&own_forms, &class, Same),
+    ] {
+        let [a, a_plus, b] = [&[][..], &[wish], &[release]].map(around);
+        for (both, verdict) in [([release, wish], Same), ([wish, release], wish_first)] {
+            let found = said(&mains(&a, &a_plus, &b, &around(&both)));
+            assert_eq!(found, verdict, "{both:?}");
         }
     }
 }

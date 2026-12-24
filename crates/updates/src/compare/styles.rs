@@ -21,12 +21,21 @@ impl Item for Line<'_> {
         None
     }
 
+    /// A line can only come and go, so nobody asks.
+    fn words(&self) -> Vec<(&str, &str)> {
+        vec![]
+    }
+
     fn has_both(_: [&Self; 4], _: Reading) -> Result<(), usize> {
         Err(0)
     }
 
-    fn last_wins(&self) -> bool {
+    fn last_wins(_: &[Self], _: &[Self]) -> bool {
         true
+    }
+
+    fn says_something(&self) -> bool {
+        false
     }
 }
 

@@ -2,6 +2,7 @@
 //! release.
 
 use super::Found;
+use super::became::MAX_WORDS;
 use super::lists::{Item, Reading, begins_right, same_difference, value_fits};
 use super::types::{Fault, Gap};
 use std::borrow::Cow;
@@ -119,6 +120,19 @@ impl<'a> Item for Operation<'a> {
         Some(self.name)
     }
 
+    /// No field has a space in its name.
+    fn words(&self) -> Vec<(&str, &str)> {
+        let fields = self.content.iter();
+        let fields = fields.map(|(name, value)| (name.as_str(), value.as_str()));
+        let people = self
+            .about
+            .iter()
+            .map(|person| ("a person", person.as_str()));
+        let classes = self.classes.iter().map(|class| ("a class", class.as_str()));
+        let words = people.chain(classes).chain(fields);
+        words.take(MAX_WORDS).collect()
+    }
+
     /// Each change in its own field. Whom it is about and in which class are two more of them.
     fn has_both(four: [&Self; 4], _: Reading) -> Result<(), usize> {
         let [_, _, b, b_plus] = four;
@@ -133,8 +147,13 @@ impl<'a> Item for Operation<'a> {
         if fits { Ok(()) } else { Err(0) }
     }
 
-    fn last_wins(&self) -> bool {
+    fn last_wins(_: &[Self], _: &[Self]) -> bool {
         false
+    }
+
+    /// The one beside it can be about the same thing, as a message about a new task.
+    fn says_something(&self) -> bool {
+        true
     }
 }
 

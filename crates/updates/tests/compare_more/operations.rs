@@ -111,6 +111,90 @@ fn a_save_that_both_still_do_is_not_lost() {
     }
 }
 
+/// The wish makes one of two reminders urgent. The release sends a language with each one, and in one case it also sends
+/// them in another order. Then the place of a save doesn't say which one it was.
+#[test]
+fn a_change_in_another_save_is_never_the_same() {
+    type Save = fn(&str) -> DataOperation;
+    // What says whose it is: the person, the class or a field.
+    let ways: [(&str, Save); 3] = [
+        ("person", |whose| {
+            operation(Write, "reminders.create", &[whose])
+        }),
+        ("class", |whose| {
+            in_class(operation(Write, "reminders.create", &[]), whose)
+        }),
+        ("field", |_| operation(Write, "reminders.create", &[])),
+    ];
+    let (one, other, new) = ("pupil-1", "pupil-2", " lang=1");
+    for ((name, way), (order, urgent, verdict)) in ways.iter().flat_map(|way| {
+        [
+            ([one, other], one, Same),
+            ([one, other], other, SAVES),
+            ([other, one], other, SAVES),
+            // It is right, but nobody knows which of the two has moved. A person can't see saves, so it has failed.
+            ([other, one], one, SAVES),
+        ]
+        .map(|case| (way, case))
+    }) {
+        let of = |whose: [&str; 2], urgent: &str, more: &str| -> Vec<_> {
+            let remind = |whose: &str| {
+                let title = if *name == "field" { whose } else { "Map" };
+                let fields = format!("title={title} urgent={}{more}", whose == urgent);
+                with(way(whose), &fields)
+            };
+            whose.map(remind).into()
+        };
+        let old = [one, other];
+        let four = [
+            of(old, "", ""),
+            of(old, one, ""),
+            of(order, "", new),
+            of(order, urgent, new),
+        ];
+        assert_eq!(
+            said(&operations(four)),
+            verdict,
+            "{name}, {order:?}: {urgent}"
+        );
+    }
+}
+
+/// The wish saves the same in another way, and the release has a new field in the old one. Nobody knows what is right.
+#[test]
+fn a_save_that_is_another_operation_now_is_not_lost() {
+    let of = |name: &str, fields| vec![with(operation(Write, name, &["pupil-1"]), fields)];
+    let (old, new) = ("title=Map", "title=Map urgent=true");
+    let (a, a_plus, b) = (
+        of("tasks.create", old),
+        of("tasks.plan", old),
+        of("tasks.create", new),
+    );
+    for b_plus in [b.clone(), a_plus.clone(), of("tasks.plan", new)] {
+        let four = [a.clone(), a_plus.clone(), b.clone(), b_plus];
+        assert_eq!(said(&operations(four)), SAVES);
+    }
+}
+
+/// One side saves something more after a task, and on the other side that task is gone or comes later. Nobody knows then if
+/// the new save belonged to it, as a message about this task. If the task only changes, that is no question.
+#[test]
+fn a_save_does_not_stay_without_the_one_beside_it() {
+    let of = |titles: &str| titles.split_whitespace().map(task).collect::<Vec<_>>();
+    for (old, wish, release, now, verdict) in [
+        ("A B", "A new B", "B", "new B", SAVES),
+        ("A B", "A new B", "B A", "new B A", SAVES),
+        ("A B", "A new B", "B A", "B A new", SAVES),
+        ("A B", "A B new", "B A", "B A new", SAVES),
+        // The wish holds the task back, and the release writes down each one.
+        ("A B", "B", "A log B", "log B", SAVES),
+        ("A", "A new", "C", "C new", Same),
+    ] {
+        let found = said(&operations([old, wish, release, now].map(of)));
+        assert_eq!(found, verdict, "{old}, {wish}, {release}, {now}");
+    }
+}
+
 /// The wish gives the task another title, and the release makes it urgent. Everything else has to stay.
 #[test]
 fn a_save_that_both_change_is_right_in_every_field() {
@@ -209,6 +293,12 @@ fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
     let same = [tasks(&["A"]), tasks(&["B", "A"]), tasks(&["B", "A"])];
     // Both save the same one, and the release another one before it. Until now it came once.
     let more = [vec![], tasks(&["B"]), tasks(&["A", "B"])];
+    // The release turns them around, and the wish saves one more at the end. Nobody knows which one it belongs to.
+    let sorted = [
+        tasks(&["A", "B"]),
+        tasks(&["A", "B", "C"]),
+        tasks(&["B", "A"]),
+    ];
     for ([a, a_plus, b], now, verdict) in [
         (&equal, tasks(&["A", "B"]), SILENT),
         (&equal, tasks(&["B", "A"]), SILENT),
@@ -222,6 +312,8 @@ fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
         (&same, tasks(&["A"]), SAVES),
         (&more, tasks(&["A", "B"]), SILENT),
         (&more, tasks(&["A", "B", "B"]), SAVES),
+        (&sorted, tasks(&["B", "C"]), SILENT),
+        (&sorted, tasks(&["C"]), SAVES),
     ] {
         let four = [a.clone(), a_plus.clone(), b.clone(), now.clone()];
         let mut input = operations(four);
