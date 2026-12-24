@@ -137,7 +137,7 @@ Ctrl-C ends it and removes everything but the image of the app.
 
 1. **Before it makes anything** it looks at the system, Docker, the port and the free memory (at least 2 GiB, from `/proc/meminfo`).
 2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, the lines are on the networks' own addresses, and no container publishes a port.
-3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs, and no folder of this computer inside. Files go in with `docker cp`.
+3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`), and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
 4. **Every container and network has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.
 5. **It removes what it made** at every end: Ctrl-C, `SIGTERM`, a closed terminal, a failure. If a stop comes during a call to Docker, it waits for the call and then removes, because Docker finishes what it began. Only the build of the image is broken off. Ctrl-C must not reach the `docker` command itself, so that runs in a process group of its own.
 6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label.
