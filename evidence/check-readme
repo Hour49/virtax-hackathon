@@ -560,7 +560,7 @@ def merges(root):
 
 def our_merges(root):
     git = merges(root)
-    return [Count("Git alone merged {} of our {} wishes into a new release without a conflict, and in {} of these {} a page was unavailable ({})", [
+    return [Count("In containers, git alone merged {} of our {} wishes into a new release without a conflict, and in {} of these {} a page was unavailable ({})", [
         git.without_conflict, git.wishes, git.unavailable, git.without_conflict, git.status,
     ])]
 

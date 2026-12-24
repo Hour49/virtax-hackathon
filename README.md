@@ -53,8 +53,8 @@ Neither needs virtax. What ran on virtax ran on our desktop, and there you have 
 
 ## What was hard
 
-**A merge without a conflict can still break the app.** Git alone merged [4 of our 10 wishes](evidence/first-test-2/RESULT.md) into a new release without a conflict,
-and in 3 of these 4 a page was unavailable (502): it was one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
+**A merge without a conflict can still break the app.** In containers, git alone merged [4 of our 10 wishes](evidence/first-test-2/RESULT.md) into a new release without a conflict,
+and in 3 of these 4 a page was unavailable (502): one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
 
 **After an update every page may look different, so we have to find out whose fault each difference is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
