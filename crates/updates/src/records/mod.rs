@@ -1,7 +1,7 @@
 //! Does a new version still find what its people saved with the old one (spec 05, "Extras of real
 //! people")?
 
-use crate::crawl::{Look, Shows, look_around};
+use crate::crawl::{Look, Shows, look_twice};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
@@ -66,7 +66,7 @@ impl Records {
     }
 
     async fn look(&self, one: &OnePerson<'_>, world: &TestWorld) -> Result<Look, VisitError> {
-        look_around(&*self.observations, &*self.clock, &world.app, one.person).await
+        look_twice(&*self.observations, &*self.clock, &world.app, one.person).await
     }
 }
 

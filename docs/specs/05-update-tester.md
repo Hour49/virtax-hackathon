@@ -60,7 +60,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **In a check:** a step that fails on such a page is a silent one, whatever the step looked for. The reason and the page stay as they are, so the next try still hears that the page was broken. If another step fails on any other page, the check has failed at once. A check that expects one of these statuses passes as before.
 - **In the check without the wish** (below): such a step is no answer, whatever failed after it. Otherwise our own silence would look like the proof that the check needs the wish.
 - **In the comparison:** a world that shows such a page is silent from this step of the journey on, if the status isn't as the five worlds should have it. If the old app has such an error there both times, only the version can be silent: a version that hides an error of the app has still failed at once.
-- **While somebody looks around:** we did not see all of this app. The other pages are still opened. In the plain new app it means that our server can't give a fair test now, so the round is given back.
+- **While somebody looks around:** we did not see all of this app. The other pages are still opened. In the plain new app it means that our server can't give a fair test now, so the round is given back. Only the test of people's saved records looks a second time at once ("Extras of real people").
 - **The price:** a version whose code breaks a page needs one more round in each try before it has failed. And if the plain new app always shows such an error on a page that it links to, the update says "not now" again and again, until the owner stops it. The owner reads that a page of the plain new app gave no answer. And a wish that repairs such a page of the app stays unsure, because its check without the wish ends on the error each time.
 - **Only pages of an app.** Our own pages never count here, also not "The app is starting" (503): a test visit goes to the machine and not through the router. A machine that does not run yet is not reached, which is the first row of the table.
 
@@ -314,7 +314,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
 
 1. Ask the store of each world which small records of this wish family the person has (`LiveStore::records`, keys only). If there are none in the old world, the person has nothing to lose: passed, and nothing is opened.
-2. **Look around** (below) in both worlds as this person.
+2. **Look around** (below) in both worlds as this person. If a page there has an error that can be our own silence, look around in this world once more, and what the second look finds counts. An address that has such an error both times is broken in the app itself, so it has been seen. An address that has it only once decides nothing.
 3. A record is **found** if the store has it in this world, and the version asked for it (`extras.get`, with this family and this key, allowed) while it made a page with status 200. The list of operations comes from our data service, so a version can't claim it. What the page says does not count.
 4. Compare the two:
 
