@@ -6,7 +6,7 @@ use control::frame::SESSION_COOKIE;
 use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{CutOff, Entrance, Shell};
-use control::shell::site::{Public, Site};
+use control::shell::site::{Public, Sites};
 use control::wiring::{Ports, mount};
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -172,11 +172,8 @@ async fn version_for_both(
 }
 
 impl Town {
-    /// `in_front` may stand in front of our own page, with the host that a browser sees.
-    pub async fn new(
-        shared: bool,
-        in_front: impl FnOnce(Arc<dyn Site>, &str) -> Arc<dyn Site>,
-    ) -> Self {
+    /// `in_front` may put something in front of our own pages. It gets the host that a browser sees.
+    pub async fn new(shared: bool, in_front: impl FnOnce(&mut Sites, &str)) -> Self {
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -212,7 +209,7 @@ impl Town {
         let host = format!("localhost:{}", public_at.port());
         let mounted = mount(ports, router::Settings::new("http", &host), [3; 32]).await;
         let mut mounted = mounted.unwrap();
-        mounted.sites.app = in_front(mounted.sites.app, &host);
+        in_front(&mut mounted.sites, &host);
         let public = Entrance {
             door: Box::new(public),
             site: Arc::new(Public::new("localhost", mounted.sites)),

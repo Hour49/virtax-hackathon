@@ -1,6 +1,6 @@
 //! Everything that these pages say, once. `reader.rs` says how links, buttons and fields are written.
 //!
-//! **No other test repeats a sentence of ours.** One that has to know a page asks for its `heading`, by the
+//! **No other test repeats a sentence of ours.** One that has to know a page asks `known_by`, with the
 //! name that the page has here.
 
 use crate::reader::{names, read};
@@ -834,12 +834,43 @@ fn full(text: &str) -> String {
 }
 
 /// By this the other tests know a page.
-#[expect(dead_code)] // Until the pages are there.
-pub fn heading(name: &str) -> String {
+#[derive(Debug, PartialEq)]
+pub struct Known {
+    status: u16,
+    heading: String,
+    /// What went wrong, above the rest.
+    problem: Option<String>,
+    /// How far a wish has come. The heading is the same at each step.
+    steps: Vec<String>,
+}
+
+impl Known {
+    /// `text` is a page as `reader.rs` gives it.
+    pub fn read(status: u16, text: &str) -> Self {
+        let line = |mark: &str| text.lines().find_map(|line| line.strip_prefix(mark));
+        let marks = ["- ✓ ", "- ● ", "- ○ "];
+        let is_step = |line: &&str| marks.iter().any(|mark| line.starts_with(mark));
+        Self {
+            status,
+            heading: line("# ").unwrap_or_default().to_owned(),
+            problem: line("! ").map(str::to_owned),
+            steps: text.lines().filter(is_step).map(str::to_owned).collect(),
+        }
+    }
+}
+
+pub fn known_by(name: &str) -> Known {
     let found = PAGES.iter().find(|(known, _, _)| *known == name);
-    let (_, _, text) = found.unwrap_or_else(|| panic!("no page has the name {name:?}"));
-    let line = text.trim().lines().next().unwrap();
-    line.strip_prefix("# ").unwrap().to_owned()
+    let (_, says, text) = found.unwrap_or_else(|| panic!("no page has the name {name:?}"));
+    let status = match says {
+        Says::Fine => 200,
+        Says::NotUnderstood => 400,
+        Says::NotThere => 404,
+        Says::NotPossible => 409,
+        Says::Failed => 502,
+        Says::NotNow => 503,
+    };
+    Known::read(status, text)
 }
 
 #[test]

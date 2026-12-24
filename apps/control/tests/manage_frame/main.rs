@@ -12,6 +12,7 @@ mod bar;
 #[path = "../frame/browser.rs"]
 mod browser;
 mod deeds;
+mod elsewhere;
 mod pages;
 mod site;
 #[path = "../router/stage.rs"]
