@@ -380,7 +380,8 @@ impl Site for Panics {
 #[tokio::test(start_paused = true)]
 async fn a_request_that_panics_harms_no_other() {
     let program = program(Arc::new(Panics), vec![]);
-    program.public.ask(&get(APP)).await;
+    // An answer, and not a connection that breaks off.
+    assert_eq!(status(&program.public.ask(&get(APP)).await), "500");
     assert_eq!(status(&program.public.ask(&get(MANAGE)).await), "200");
     assert_eq!(soon(program.shell.stop()).await, CutOff::default());
 }
