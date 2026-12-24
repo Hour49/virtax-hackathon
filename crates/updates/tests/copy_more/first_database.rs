@@ -9,7 +9,7 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::Runner;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::platform::{Machines, Phase, Which};
+use yours_core::ports::platform::{Disks, Machines, Networks, Phase, Tag, Which};
 use yours_core::serves::World;
 use yours_testkit::build::{operation, release, school_time};
 use yours_testkit::connections::FakeConnections;
@@ -17,7 +17,7 @@ use yours_testkit::fleet::SIZE;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::places::Places;
-use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
+use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault, Strange};
 use yours_testkit::run;
 use yours_testkit::system::FakeClock;
 use yours_updates::copy::{
@@ -145,7 +145,30 @@ fn the_database_of_a_test_world_is_no_reason_to_refuse() {
         last_used: school_time(),
     };
     run(stage.ledger.save_machine(&row)).unwrap();
-    assert!(stage.makes("first").is_ok());
+    // Its disk and its network are not taken for ours.
+    let platform = &*stage.platform;
+    let tag = Tag {
+        operation: operation("another"),
+        step: 0,
+    };
+    run(Disks::create(platform, 1 << 30, &tag)).unwrap();
+    run(Networks::create(platform, &tag)).unwrap();
+    let machine = stage.makes("first").unwrap();
+    let row = run(stage.ledger.machine(&machine)).unwrap().unwrap();
+    assert_eq!(Ok(row.disk), platform.disk(&machine));
+    assert_eq!(Ok(row.network), platform.network(&machine));
+}
+
+/// virtax made it twice. Nobody would know the second one, so both go.
+#[test]
+fn two_machines_from_one_call_are_never_the_live_database() {
+    let stage = Stage::new();
+    let strange = &stage.platform.strange;
+    strange.next(PlatformCall::CreateMachine, Strange::Twice);
+    let made = stage.makes("first");
+    assert!(matches!(made, Err(FirstFailed::NotMade { .. })), "{made:?}");
+    assert!(stage.platform.everything().is_empty());
+    stage.check(&stage.makes("second").unwrap());
 }
 
 #[test]
@@ -219,7 +242,10 @@ fn a_failure_leaves_nothing_or_can_be_repeated() {
         for fault in [PlatformFault::NotNow, PlatformFault::LostButDone] {
             let stage = Stage::new();
             stage.platform.faults.next(call, fault);
-            let _ = stage.makes("first");
+            let first = stage.makes("first");
+            // One failure is cleared up in the same call.
+            let is_over = !matches!(first, Err(FirstFailed::NotOver { .. }));
+            assert!(is_over, "{call:?} {fault:?}: {first:?}");
             again(&stage, &format!("{call:?} {fault:?}"));
         }
     }
