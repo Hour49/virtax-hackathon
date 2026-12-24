@@ -113,6 +113,7 @@ fn changes(known: &Seen, map: &Map<'_>) -> impl Iterator<Item = Mark> {
             Outcome::Passed
             | Outcome::Differs
             | Outcome::Failed
+            | Outcome::LeftBehind
             | Outcome::ParentFailed
             | Outcome::Unsure => true,
         };

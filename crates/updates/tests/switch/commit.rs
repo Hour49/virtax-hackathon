@@ -24,8 +24,8 @@ fn switched(stage: &Stage) -> (Program, Ended) {
 }
 
 #[track_caller]
-fn is_old(ended: &Ended) {
-    assert!(matches!(ended, Ended::OldRelease { .. }), "{ended:?}");
+fn is_put_off(ended: &Ended) {
+    assert!(matches!(ended, Ended::PutOff { .. }), "{ended:?}");
 }
 
 #[track_caller]
@@ -70,7 +70,7 @@ fn a_switch_that_did_not_happen_is_taken_back() {
         let stage = Stage::new();
         stage.live.faults.next(LiveCall::Switch, fault);
         let (program, ended) = switched(&stage);
-        is_old(&ended);
+        is_put_off(&ended);
         assert!(!stage.check(&program), "{fault:?}");
         assert_eq!(stage.times_back(), 1);
     }
