@@ -1,0 +1,68 @@
+health: {"status":"ok","warmed":10}
+
+-- line 1: a third task for 7a on 24 December, at another time. Tasks: 8 | status 200 | went to -
+    Same-day deadline
+    Your new assignment is not set yet. Class 7a already has a deadline on 24 Dec 2026:
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Deadline: 24 Dec 2026, 16:00 UTC
+    A short reflection
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Choose another deadline below, or confirm at the end of the form that you want to keep this one.
+    FOR YOUR CLASS
+    New assignment
+    Give your pupils a clear place to start.
+    Class
+    Choose class7a7b
+    Title
+    Instructions
+    Line one.
+<b>Line two</b>
+    Deadline
+    Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+    Set assignment
+    Set assignment anyway
+line 2: what she typed: {'_form_id': '2beeccabd84a3d0482dc7b8ee2ccde08', 'class': 'class-7a', 'title': 'A third one', 'instructions': 'Line one.\n<b>Line two</b>', 'deadline': '2026-12-24T09:00'} ; buttons: [('Set assignment', None, ''), ('Set assignment anyway', 'anyway', 'class-7a 2026-12-24')]
+
+line 2: she changes the day to 26 December, which is free: status 303 /assignments ; tasks 9
+
+-- line 2: she changes it to 26 December, now taken. Tasks: 9 | status 200 | went to -
+    Same-day deadline
+    Your new assignment is not set yet. Class 7a already has a deadline on 26 Dec 2026:
+    On the 26th
+    Deadline: 26 Dec 2026, 09:00 UTC
+    Deadline
+
+-- the same with "anyway", said for the 24th. Tasks: 9 | status 200 | went to -
+    Same-day deadline
+    Your new assignment is not set yet. Class 7a already has a deadline on 26 Dec 2026:
+    On the 26th
+    Deadline: 26 Dec 2026, 09:00 UTC
+    Deadline
+line 2: anyway: status 303 /assignments ; tasks 10 ; the last: {'class': 'class-7a', 'title': 'A third one', 'instructions': 'Line one.\n<b>Line two</b>', 'deadline': '2026-12-26T20:00:00Z', 'id': 10, 'created_by': 'teacher-1', 'created_at': '2026-12-23T12:00:00Z'}
+line 2: the button pressed twice, tasks called "Twice": 1
+
+line 3: 7a on 30 December, a free day: status 303 /assignments ; tasks 9
+line 3: 7b on 24 December, where only 7a has something: status 303 /assignments ; tasks 10
+who set task 8, of 7b, due 29 December: teacher-2
+
+-- line 3: Mira sets 7b a task for 29 December. She has none there herself, but Toma has. Tasks: 10 | status 200 | went to -
+    Same-day deadline
+    Your new assignment is not set yet. Class 7b already has a deadline on 29 Dec 2026:
+    Plan next week's walk
+
+-- a mistake and a taken day together. Tasks: 10 | status 422 | went to -
+    Please check this
+    Enter title.
+    FOR YOUR CLASS
+    New assignment
+    Give your pupils a clear place to start.
+    Class
+    Choose class7a7b
+    Title
+    Enter title.
+    Instructions
+    Line one.
+<b>Line two</b>
+    Deadline
+    Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+    Set assignment
