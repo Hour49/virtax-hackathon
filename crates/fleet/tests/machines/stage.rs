@@ -14,7 +14,9 @@ use yours_core::operation::{NoHook, Operation, OperationState};
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild};
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest};
 use yours_core::ports::ledger::{Ledger, OperationLog};
-use yours_core::ports::platform::{Disks, Machines, Networks, Phase, PlatformError, Points, Tag};
+use yours_core::ports::platform::{
+    Disks, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
+};
 use yours_core::serves::{Serves, World};
 use yours_core::version::VersionRecord;
 use yours_fleet::machines::{MachineFleet, Outside, Settings};
@@ -101,7 +103,12 @@ fn add_app(platform: &FakePlatform, app: &AppSource, files: &[(&str, &str)]) {
     platform.add_image(reference, Arc::new(PlainApp), inside);
 }
 
-fn new_fleet(watch: &Arc<Watch>, clock: &Arc<FakeClock>, ids: &Arc<FakeIds>) -> Arc<MachineFleet> {
+fn new_fleet(
+    watch: &Arc<Watch>,
+    clock: &Arc<FakeClock>,
+    ids: &Arc<FakeIds>,
+    settings: Settings,
+) -> Arc<MachineFleet> {
     let outside = Outside {
         machines: watch.clone(),
         points: watch.clone(),
@@ -115,7 +122,7 @@ fn new_fleet(watch: &Arc<Watch>, clock: &Arc<FakeClock>, ids: &Arc<FakeIds>) -> 
         ids: ids.clone(),
         hook: Arc::new(NoHook),
     };
-    Arc::new(MachineFleet::new(outside, Settings::default()))
+    Arc::new(MachineFleet::new(outside, settings))
 }
 
 impl Stage {
@@ -129,7 +136,7 @@ impl Stage {
         let clock = Arc::new(FakeClock::new(school_time()));
         let ids = Arc::new(FakeIds::default());
         let watch = Arc::new(Watch::new(platform.clone(), ledger.clone()));
-        let fleet = new_fleet(&watch, &clock, &ids);
+        let fleet = new_fleet(&watch, &clock, &ids, Settings::default());
         Self {
             platform,
             ledger,
@@ -219,10 +226,15 @@ impl Stage {
     pub fn restart(&self) -> Self {
         let watch = Arc::new(Watch::new(self.platform.clone(), self.ledger.clone()));
         Self {
-            fleet: new_fleet(&watch, &self.clock, &self.ids),
+            fleet: new_fleet(&watch, &self.clock, &self.ids, Settings::default()),
             watch,
             ..self.clone()
         }
+    }
+
+    /// Another fleet on the same fakes.
+    pub fn fleet_with(&self, settings: Settings) -> Arc<MachineFleet> {
+        new_fleet(&self.watch, &self.clock, &self.ids, settings)
     }
 
     pub async fn lease(&self, serves: &Serves) -> Result<Held, FleetError> {
@@ -309,15 +321,24 @@ impl Stage {
         self.capture_database(&made_by).await.0
     }
 
+    /// A copy has the size of its point, and this one has the size that the fleet counts with.
+    pub async fn database_in_its_size(&self) -> PointId {
+        let made_by = operation("a-live-database-in-its-size");
+        let size = Settings::default().database;
+        self.capture("database", 'd', &[], &made_by, size).await.0
+    }
+
     /// A clean point whose app says that it is broken. The fleet itself never makes one.
     pub async fn broken_app(&self, text: &str) -> PointId {
         let files = [("pages/steps.php", text)];
         let made_by = operation("a-broken-app");
-        self.capture("broken", 'e', &files, &made_by).await.0
+        let size = Settings::default().app;
+        self.capture("broken", 'e', &files, &made_by, size).await.0
     }
 
     async fn capture_database(&self, made_by: &OperationId) -> (PointId, MachineId) {
-        self.capture("database", 'd', &[], made_by).await
+        let size = Settings::default().app;
+        self.capture("database", 'd', &[], made_by, size).await
     }
 
     async fn capture(
@@ -326,6 +347,7 @@ impl Stage {
         letter: char,
         files: &[(&str, &str)],
         made_by: &OperationId,
+        size: Size,
     ) -> (PointId, MachineId) {
         let digest = letter.to_string().repeat(64);
         let source = AppSource::Image {
@@ -341,7 +363,6 @@ impl Stage {
         };
         let platform = &*self.platform;
         let network = Networks::create(platform, &tag(0)).await.unwrap();
-        let size = Settings::default().app;
         let machine = Machines::create(platform, reference, size, &network, &tag(1)).await;
         let machine = machine.unwrap();
         platform.arrived(&machine).await.unwrap();

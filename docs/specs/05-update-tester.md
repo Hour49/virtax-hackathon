@@ -27,7 +27,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 | Piece | Written down before it acts | What a restart finds |
 |---|---|---|
-| Begin | nothing. It is refused while another update is not cleared up | the row, `planned`, or none |
+| Begin | nothing. It is refused while another update is not cleared up, and if there is no room for it ("Is there room for it?") | the row, `planned`, or none |
 | Copy | the copier's own operation | the point, or nothing. It takes another one then |
 | New main app: base, database changes on a copy, the owner's checks, and a comparison with itself | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
 | One try of a version | `TryBegins` with its number, and `GoBegins`, because one try can begin up to three times. The build of the try before is removed first, because the row forgets it now | the same try again. The go that was cut off is used up. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
@@ -61,7 +61,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 | What went wrong | It counts as |
 |---|---|
-| Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure. The round goes on with the next part, and it is used up |
+| Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure, **if our server was quick enough** (below). The round goes on with the next part, and it is used up |
 | **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
 | Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
 | The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
@@ -83,12 +83,49 @@ Until `switching`, live users are not touched, apart from the short pause for th
 2. The fleet makes a clean point from the new main app, without any change (`Fleet::publish`). It is what `one_try` does last, and what a hostile version can disturb.
 3. A test world with the new data starts, with the plain new app in it.
 4. The owner's checks pass in it.
+5. Everybody of these checks looks around in it, and that is quick enough ("Is our server quick enough?").
 
 The look decides nothing else. If the new app fails a check here, the update does not stop: it passed the same checks before any version was built, so we don't know. Its clean point has an ID of its own that follows from the update, so the next look and the clearing up find what a crash left.
 
-**So a failure of our own costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
+**So a failure of our own, also slowness, costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
+
+**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, we ask the plain new app in the same way:
+
+1. Everything of this version is gone first, because its machines could be what makes the server slow.
+2. A fresh test world with the new data starts, with the plain new app in it, and nothing else of the update runs.
+3. Each person of the owner's checks looks around in it, one after the other.
+
+| What we see | Then |
+|---|---|
+| Each of them was done in a quarter of the time that a version has: 30 seconds (starting value) | The server is quick enough, so it was the version. The round counts, as before |
+| Somebody took longer, or a page gave no answer | The server is too slow. The round is given back, and nothing about this part is stored: a silence here is neither the first nor the second one |
+| The world did not start, or anything else in the look failed | The same, because nobody knows how quick the server is |
+| More addresses than we open, in good time | Quick enough. Many pages are no slowness |
+
+A quarter, because a wish adds pages, and two people look at the same machine at once in the test of an old version. On virtax in a nested VM, one app took everybody of the checks together about 25 seconds at most (24 December 2026, an upper limit worked out from the time of a whole test, not for publishing).
+
+One look is enough for a round. After it, the other parts that say nothing count without another one. If every answer is clear, nobody looks. So a hostile version costs us one more world for each of its rounds, and its rounds have their limit as before.
+
+The owner reads: "Our server is too slow for a fair test now: the plain new app took 41 seconds for one person, and 30 is the most." No person and no page is named.
+
+**What we can't tell apart:**
+
+- **The server was slow, and is quick again when we look.** This counts against the version, like every short failure of ours. One such round is no harm, three are.
+- **The new app beside the old version was slow at the same moment.** That proves nothing, because both use one database, and the old version can keep it busy. If we believed it, a hostile version could hold up the update for ever.
+- **Something outside of the update makes the server slow,** also a private machine that somebody uses just now. While that lasts, the update waits. We chose this, because a limit here would cost everybody their version at once, and a waiting update harms nobody. The owner sees why it waits, and can stop it.
 
 To give something back, the run reads the row again, because the failure may have been a save whose answer got lost. If that fails too, the round or the go stays used, like after a crash.
+
+**Is there room for it?** The comparison has five test worlds at the same time, and no piece of an update needs more. If they don't fit, the answer would be "no room" each time, for ever. So `Updates::begin` asks the fleet first (`Fleet::free_room`), and refuses. Nothing is written down then, and nobody's saves are held.
+
+- **What it needs** comes from the sizes in the settings of the fleet: five times an app machine and a database machine. With the starting values that is 5 x (256 + 512) = 3,840 MiB. How many worlds there are stands beside the comparison, in one place.
+- **What is there** follows both rules of [01](01-fleet.md), "Room". Forks that are idle count as room, because the fleet puts them to sleep when it makes a world. Asking puts nobody to sleep and keeps nothing free.
+- It is always five, also when nobody has a version yet: somebody can say yes to a wish a moment later.
+- If the platform can't say how much room there is, no update begins.
+
+The owner reads: "An update needs 3840 MiB of memory at the same time, and the server has 2304 MiB. So no update has begun."
+
+The room can still go away later, when many people come. Then the update waits as before, and the owner can stop it.
 
 **When it is over**, also when it was stopped:
 
@@ -249,7 +286,7 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **To look around** (`updates::crawl`) is to open `/` and then every visible link of the app, nearest first, each address once. It sends no form, so it can save nothing. A redirect counts as a link. Links that lead out of the app are left alone, and so are all links of a page with a `base`.
 
-- **We did not see all of it** when a page gave no answer in time, or a limit was reached: 200 addresses or 2 minutes for one person in one world (starting values). After the first page without an answer it stops, so a slow version can't use up the time of each page.
+- **We did not see all of it** when a page gave no answer in time, or a limit was reached: 200 addresses or 2 minutes for one person in one world (starting values). The run then asks whether our server was quick enough ("Whose fault is it?"). After the first page without an answer it stops, so a slow version can't use up the time of each page.
 - A page that the router would show to nobody (`NotShown`, `TooLarge`), or that is too much to read, has been seen. The person would see nothing there either.
 - A failure of our own ends it with an error, never with an answer.
 
@@ -442,7 +479,7 @@ A pure function, for each version:
 6. Run the database changes.
 7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
 8. Open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
-9. Retire the old forks, and the old release's main app. **An old fork is every private machine from before the switch,** also of a person who stays on their old version: the switch gave everybody a new epoch, so nobody can use it any more, and it would take up room until it was idle for ten minutes, just when room is short (seen on virtax, 24 December 2026). A page that is still on its way gets its whole answer first, for 30 seconds at most. A machine of somebody's epoch of now is never touched. A pass of the old release is refused, also from the main app and from shared VMs.
+9. Retire the old forks, and the old release's main app. **An old fork is every private machine from before the switch,** also of a person who stays on their old version: the switch gave everybody a new epoch, so nobody can use it any more, and it would take up room until it was idle long enough to sleep, just when room is short (seen on virtax, 24 December 2026). A page that is still on its way gets its whole answer first, for 30 seconds at most. A machine of somebody's epoch of now is never touched. A pass of the old release is refused, also from the main app and from shared VMs.
 
 **After a crash:** the router starts closed. Then we look at the live database:
 
@@ -473,6 +510,8 @@ People who stay on their old version get a fresh fork of it.
 - [ ] A release with a rename that nobody has read, or with a wrong field name, is refused before anything starts.
 - [ ] A hostile version that ends its own machine each time it is built again is left behind, and everybody else comes along.
 - [ ] While the platform or the database is away, no version loses anything, however long it takes.
+- [ ] While our server is too slow, no version loses anything, however long it takes. A version that is slow on a quick server is left behind after its rounds.
+- [ ] An update that the server has no room for does not begin, and the owner reads how much is there and how much it needs.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
 - [ ] The connection breaks while the switch is being saved, we look too early, and then it is saved after all: we go forward and lose nothing.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.

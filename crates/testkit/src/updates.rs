@@ -11,7 +11,7 @@ use yours_core::Answer;
 use yours_core::formats::change::{Block, Change, SourceFile};
 use yours_core::ids::{BuildHash, Hash, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, change_version};
 use yours_core::ports::live::{LiveStore, StoreError};
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, How, Itself, NewRelease, NoBuild, OldWithNew,
@@ -341,11 +341,15 @@ impl FakeOpenYeses {
                 continue;
             };
             let row = self.ledger.version(id).await.map_err(not_written)?;
-            if let Some(mut row) = row.filter(|row| row.state == WishState::Trying) {
-                row.state = WishState::Accepted;
-                let saved = self.ledger.save_version(&row).await;
-                saved.map_err(not_written)?;
-            }
+            let Some(row) = row else { continue };
+            let said = |row: &VersionRecord| {
+                (row.state == WishState::Trying).then(|| VersionRecord {
+                    state: WishState::Accepted,
+                    ..row.clone()
+                })
+            };
+            let saved = change_version(&*self.ledger, row, said).await;
+            let _ = saved.map_err(not_written)?;
         }
         Ok(())
     }

@@ -212,6 +212,16 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
         page.contains(">Pupils<") && page.contains(">Ana Mără<"),
         "{page}"
     );
+    // What the school says about them.
+    for about in [
+        "Class 7a",
+        "Teaches 7a and 7b",
+        "Teaches 7b",
+        "Children: Ana Mără, Lina Mără",
+        "Child: Élia Vânt",
+    ] {
+        assert!(page.contains(&format!(">{about}<")), "{about}: {page}");
+    }
     let door = ask(public, &format!("localhost:{port}"));
     assert!(door.starts_with("HTTP/1.1 200 "), "{door}");
     assert!(door.contains(&format!("href=\"{app}\"")), "{door}");
@@ -319,6 +329,8 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     assert!(ask(&public, "example.test").starts_with("HTTP/1.1 404 "));
     let door = ask(&public, "localhost");
     assert!(door.contains("is starting"), "{door}");
+    // It waits for virtax, and says so.
+    assert!(page.contains("Connecting to virtax"), "{page}");
 
     let id = program.0.id().to_string();
     let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();
