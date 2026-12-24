@@ -667,3 +667,27 @@ fn an_app_that_cannot_be_read_is_for_the_owner() {
     assert_eq!(setup.model.asked(), []);
     assert_eq!(setup.platform.everything(), setup.before);
 }
+
+/// Its code is for the older release, and the test school is the one of the live release.
+#[test]
+fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
+    let setup = setup();
+    let mut parent = setup.add_version("first", AppVersion::Main);
+    parent.build.as_mut().unwrap().release = release("release-0");
+    run(setup.ledger.save_version(&parent)).unwrap();
+    let before = setup.platform.everything();
+    let faults = &setup.fleet.faults;
+    faults.next(FleetCall::CopyWorld, FleetFault::Full);
+    let parent = version_of("first");
+    let end = run(setup.builder.start(NewWish { parent, ..wish() }));
+    assert_eq!(end, Ok(End::No(No::WaitsForUpdate)));
+    assert_eq!(
+        No::WaitsForUpdate.to_string(),
+        "Your version still waits for the last update of the app. You can make a new wish when it is done."
+    );
+    assert_eq!(setup.state(), WishState::NotBuilt);
+    assert_eq!(setup.model.asked(), []);
+    assert_eq!(setup.platform.everything(), before);
+    // Nobody asked for a test world.
+    assert_eq!(faults.left(), 1);
+}

@@ -14,7 +14,7 @@ use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepErr
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::platform::PlatformError;
-use yours_core::serves::World;
+use yours_core::serves::{AppVersion, World};
 use yours_core::version::{Sharing, VersionRecord, WishState};
 
 /// The input of the operation. A wish goes on with the settings that it began with, or the same question
@@ -323,6 +323,15 @@ impl Job {
         let ports = &self.tools.ports;
         let live = ports.release.live(&World::Live).await.map_err(later)?;
         let release = live.release;
+        // After an update, a person can stay on a version for the older release. The test school and all that
+        // comes later are for the live one.
+        if let AppVersion::Wish(id) = &self.asked.wish.parent {
+            let parent = ports.ledger.version(id).await.map_err(later)?;
+            let build = parent.and_then(|parent| parent.build);
+            if build.is_some_and(|build| build.release != release) {
+                return Err(Stop::No(No::WaitsForUpdate));
+            }
+        }
         let base = ports.ledger.base(&release).await.map_err(later)?;
         let school = base.ok_or(FleetError::NotBuilt)?.school;
         let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
