@@ -42,7 +42,7 @@ A pure function decides from the person's current version:
 
 All limits are starting values.
 
-A page that fails in a private fork offers "open this page in the normal app". A broken version therefore never locks anyone out. **A save that fails is never sent again by us.** We tell the person that we don't know whether it worked. The app can't say it, because its machine hears "refused" for everything. So when a page ends, the access check tells the router whether one of its saves is uncertain, and then we show our own page instead of the app's.
+A page that fails in a private fork offers "open this page in the normal app". A broken version therefore never locks anyone out. "Cannot start" in the table above is a lasting state, which only the update tester sets. A fork that does not start right now may start in a minute, so it only gets the offer. **A save that fails is never sent again by us.** We tell the person that we don't know whether it worked. The app can't say it, because its machine hears "refused" for everything. So when a page ends, the access check tells the router whether one of its saves is uncertain, and then we show our own page instead of the app's.
 
 We write this ourselves on `axum` and `hyper`. A proxy framework brings much that we don't need and little that we do.
 
@@ -50,7 +50,7 @@ We write this ourselves on `axum` and `hyper`. A proxy framework brings much tha
 
 During the switch of an update ([05](05-update-tester.md)), the router holds whole requests:
 
-- New ones wait, at most 10 seconds and at most 200 of them (starting values). After that, people see "one moment, we are updating".
+- New ones wait, at most 10 seconds and at most 200 of them (starting values). After that, people see "one moment, we are updating". If it was a save, that page gives back what they typed. The same goes for the "starting" page.
 - Running ones finish, **and so do their saves**. Only then does the switch begin. The other order would lock up: the router would wait for a page, and the page for its save.
 - When the gate opens, pages go to the person's new version. A held **save** goes through only if the person's version and the release are still the same. Otherwise they get their text back with "the app was updated, please check and send again". Old forms sent to new code could save the wrong thing.
 - After a crash during a switch, the gate starts closed.
@@ -70,7 +70,8 @@ Also:
 - **Saves** must come from the same random address. The router checks where a form was sent from, because the app has no cookies and can't do this itself.
 - **Redirects:** the router checks every one and allows only the same address.
 - **Cookies** set by the app are dropped. The session cookie belongs to the router, and scripts cannot read it.
-- **No referrer** is sent to other sites.
+- **No referrer** is sent to other sites (`Referrer-Policy: same-origin`). Not `no-referrer`: with that, browsers hide where a form comes from, even on the same address, and every save would be refused.
+- **Cookies for the parent domain.** A hostile page can set cookies that every later random address receives. They can't replace ours (`__Host-`), and the router ignores them. But enough of them make every request too large, and the person is locked out of all versions. So the random addresses must sit directly under a name for which browsers accept no cookies: `localhost` for the demo (still to be tested in #35), or a domain on the Public Suffix List.
 
 **What this does not stop:** misuse of saves the user is allowed to make, such as sending a message in their name, and a fake login form inside the frame. In browsers without layer 3, a link opened in a new tab can also carry data out. All of this goes into `docs/KNOWN.md`.
 

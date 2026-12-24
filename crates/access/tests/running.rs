@@ -5,7 +5,7 @@ mod support;
 
 use serde_json::{Value, json};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 use support::*;
 use yours_access::{Access, Error, MOST_RUNNING, Output, PageEnd, SaveUncertain};
@@ -31,6 +31,10 @@ use yours_testkit::run;
 struct Held<T> {
     inner: Arc<T>,
     holds: AtomicBool,
+    /// Only for the ledger: does the lookup of a machine wait too?
+    holds_machines: AtomicBool,
+    /// How often it was asked, for the calls that can wait.
+    calls: AtomicUsize,
 }
 
 impl<T> Held<T> {
@@ -38,6 +42,8 @@ impl<T> Held<T> {
         Arc::new(Self {
             inner: inner.clone(),
             holds: AtomicBool::new(holds),
+            holds_machines: AtomicBool::new(true),
+            calls: AtomicUsize::new(0),
         })
     }
 
@@ -45,7 +51,12 @@ impl<T> Held<T> {
         self.holds.store(false, Ordering::SeqCst);
     }
 
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+
     async fn wait(&self) {
+        self.calls.fetch_add(1, Ordering::SeqCst);
         std::future::poll_fn(|_| match self.holds.load(Ordering::SeqCst) {
             true => Poll::Pending,
             false => Poll::Ready(()),
@@ -102,6 +113,14 @@ impl LiveStore for Held<FakeLive> {
 }
 
 impl Ledger for Held<FakeLedger> {
+    fn machine<'a>(&'a self, id: &'a MachineId) -> Answer<'a, Option<MachineRecord>, LedgerError> {
+        Box::pin(async move {
+            if self.holds_machines.load(Ordering::SeqCst) {
+                self.wait().await;
+            }
+            self.inner.machine(id).await
+        })
+    }
     fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError> {
         Box::pin(async move {
             self.wait().await;
@@ -110,7 +129,6 @@ impl Ledger for Held<FakeLedger> {
     }
     pass_on! {
         fn save_machine(machine: &'a MachineRecord) -> Answer<'a, (), LedgerError>;
-        fn machine(id: &'a MachineId) -> Answer<'a, Option<MachineRecord>, LedgerError>;
         fn save_base(base: &'a Base) -> Answer<'a, (), LedgerError>;
         fn base(release: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError>;
         fn remove_base(release: &'a ReleaseId) -> Answer<'a, (), LedgerError>;
@@ -187,10 +205,7 @@ impl Stage {
 
     /// A request that has come as far as it can.
     fn started(&self) -> Answer<'_, Output, Error> {
-        let mut request = self.send();
-        let mut context = Context::from_waker(Waker::noop());
-        assert!(request.as_mut().poll(&mut context).is_pending());
-        request
+        waits(self.send())
     }
 
     /// The answer to a request that must not wait for anything. `run` would wait forever.
@@ -212,6 +227,14 @@ impl Stage {
         let seen = run(self.rig.live.read(&from, &read, self.rig.clock.now())).unwrap();
         seen["items"].as_array().unwrap().len()
     }
+}
+
+/// Lets a request come as far as it can, and it must not come to its end.
+fn waits<'a>(mut request: Answer<'a, Output, Error>) -> Answer<'a, Output, Error> {
+    let mut context = Context::from_waker(Waker::noop());
+    let first = request.as_mut().poll(&mut context);
+    assert!(first.is_pending(), "{first:?}");
+    request
 }
 
 #[test]
@@ -246,14 +269,17 @@ fn the_end_of_a_page_tells_of_a_save_without_a_certain_answer() {
     assert_eq!(quiet.at_once(), Err(Error::StoreUnavailable));
     assert_eq!(quiet.end(), Ok(()));
 
-    let lost = stage(saving(), false, false);
+    let mut lost = stage(saving(), false, false);
     lost.rig
         .live
         .faults
         .next(LiveCall::Save, LiveFault::LostButDone);
     assert_eq!(lost.at_once(), Err(Error::SaveUncertain));
-    // A later answer to another save does not make this one certain.
-    assert!(lost.at_once().is_ok());
+    // A good answer to another save does not make this one certain.
+    if let yours_access::Operation::Save { step, .. } = &mut lost.rig.op {
+        *step = yours_testkit::build::step(2);
+    }
+    assert!(matches!(lost.at_once(), Ok(Output::Saved(Saved::Now(_)))));
     // Also when another page opens after this pass has run out.
     lost.rig.clock.pass(60);
     let mut next = lost.rig.pages.first().unwrap().clone();
@@ -317,6 +343,8 @@ fn a_machine_that_retires_during_the_lookup_is_refused() {
     let mut machine = stage.rig.machine.clone();
     machine.state = MachineState::Retiring;
     stage.rig.machine = machine.clone();
+    // Only the version waits. A machine that is read before it would still be running.
+    stage.ledger.holds_machines.store(false, Ordering::SeqCst);
     let save = stage.started();
     run(stage.rig.ledger.save_machine(&machine)).unwrap();
     stage.ledger.let_go();
@@ -375,4 +403,102 @@ fn a_save_must_name_the_form_of_its_page() {
     stage.rig.op = good;
     assert!(stage.at_once().is_ok());
     assert_eq!(stage.end(), Ok(()));
+}
+
+/// The ledger is shared by everyone too, so waiting for it takes a place.
+#[test]
+fn requests_that_wait_for_the_ledger_have_a_place_already() {
+    let stage = stage(saving(), false, true);
+    let before = stage.messages();
+    let mut waiting: Vec<_> = (0..MOST_RUNNING).map(|_| stage.started()).collect();
+    let calls = stage.ledger.calls();
+    assert_eq!(stage.at_once(), Err(Error::TooManyRequests));
+    assert_eq!(stage.ledger.calls(), calls);
+
+    // One is dropped while it waits: its place is free, for one.
+    waiting.pop();
+    waiting.push(stage.started());
+    assert_eq!(stage.at_once(), Err(Error::TooManyRequests));
+
+    // None of them has reached the store, so nothing is uncertain and nothing is saved.
+    assert_eq!(stage.end(), Ok(()));
+    stage.ledger.let_go();
+    for request in waiting {
+        assert_eq!(run(request), Err(Error::Refused(Refusal::PageEnded)));
+    }
+    assert_eq!(stage.messages(), before);
+}
+
+#[test]
+fn a_request_that_is_dropped_or_refused_before_the_store_is_not_uncertain() {
+    let mut stage = stage(saving(), false, true);
+    drop(stage.started());
+    let refused = stage.started();
+    let mut machine = stage.rig.machine.clone();
+    machine.state = MachineState::Retiring;
+    run(stage.rig.ledger.save_machine(&machine)).unwrap();
+    stage.ledger.let_go();
+    assert_eq!(
+        run(refused),
+        Err(Error::Refused(Refusal::MachineNotRunning))
+    );
+    // Both places are free again.
+    stage.access = stage.access.with_most_running(1);
+    machine.state = MachineState::Running;
+    run(stage.rig.ledger.save_machine(&machine)).unwrap();
+    assert!(stage.at_once().is_ok());
+    assert_eq!(stage.end(), Ok(()));
+}
+
+/// Without an open page of its own, a call is always refused. The ledger only says which line of the
+/// decision it was, so a flood of them gets four places in all.
+#[test]
+fn calls_without_an_open_page_share_four_places_and_take_none_from_a_page() {
+    let stage = stage(Rig::current(), false, true);
+    let other = machine("machine-2");
+    let ended = {
+        let mut pass = stage.rig.pass.clone();
+        pass.request = RequestId::new("request-ended").unwrap();
+        signed(&claims(&pass))
+    };
+    // Signed by us, but not what the router wrote down for this page.
+    let altered = {
+        let mut pass = stage.rig.pass.clone();
+        pass.action = action("another action");
+        signed(&claims(&pass))
+    };
+    let (caller, op) = (&stage.rig.caller, &stage.rig.op);
+    // The last one has the right pass, but comes from another machine.
+    let calls = [
+        (caller, None),
+        (caller, Some(&altered)),
+        (caller, Some(&ended)),
+        (&other, stage.rig.wire.as_ref()),
+    ];
+    let send = |(caller, wire)| stage.access.execute(caller, wire, op);
+    let mut waiting: Vec<_> = calls.into_iter().map(|call| waits(send(call))).collect();
+    let asked = stage.ledger.calls();
+    assert_eq!(asked, calls.len());
+    for call in calls {
+        let mut context = Context::from_waker(Waker::noop());
+        let fifth = send(call).as_mut().poll(&mut context);
+        assert_eq!(fifth, Poll::Ready(Err(Error::TooManyRequests)));
+    }
+    assert_eq!(stage.ledger.calls(), asked);
+
+    let mut honest: Vec<_> = (0..MOST_RUNNING).map(|_| stage.started()).collect();
+    stage.ledger.let_go();
+    let answers: Vec<_> = waiting.drain(..).map(run).collect();
+    // One lookup for each stranger, whatever its pass says: no version is looked up for it.
+    assert_eq!(stage.ledger.calls(), asked + honest.len());
+    assert_eq!(run(honest.remove(0)), Rig::missing_record());
+    let expected = [
+        Refusal::PassInvalid,
+        Refusal::PassInvalid,
+        Refusal::PageEnded,
+        Refusal::MachineUnknown,
+    ];
+    assert_eq!(answers, expected.map(|why| Err(Error::Refused(why))));
+    // And their places are free again.
+    assert_eq!(run(send((caller, None))), Err(invalid()));
 }
