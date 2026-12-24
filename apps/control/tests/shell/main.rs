@@ -4,6 +4,7 @@
 //! everything waits.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
+mod ai;
 mod contracts;
 mod data;
 #[path = "../../../../crates/access/tests/support/held.rs"]

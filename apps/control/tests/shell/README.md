@@ -18,6 +18,9 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | A secret that is not text is wrong, not missing | `a_secret_that_is_not_text_does_not_fit` | program |
 | Secrets only from the environment, never shown | `settings::a_missing_or_wrong_secret_is_named_and_never_shown`, `an_unknown_field_is_named` (a secret in the file) | rule |
 | `live` never starts with fakes | `settings::live_without_its_database_does_not_start_with_fakes`, `every_missing_field_is_named` (`profile`) | rule |
+| Each way to the AI has all that it needs, and `off` has nothing | `ai::it_is_off_in_our_profile_and_then_nothing_else_is_said_about_it`, `each_way_gets_what_it_needs_and_no_secret_is_shown`, `every_field_of_a_way_is_needed_and_looked_at`, `the_secret_of_a_way_is_named_when_it_is_missing` | rule |
+| A personal sign-in makes wishes only on this computer | `ai::claude_makes_wishes_only_where_nobody_else_comes` | rule |
+| The client that is asked is the one of the settings | `ai::the_client_that_the_settings_describe_is_the_one_that_is_asked` | program |
 | `offline` connects to nothing | `the_offline_profile_starts_answers_a_page_and_stops` reads the sockets of the process; `an_unknown_field_is_named` | program, rule |
 | **Doorman:** its key, once and whole | `data::only_the_doorman_is_answered` | rule |
 | The machine is named exactly once | `data::a_machine_is_named_exactly_once` | rule |
