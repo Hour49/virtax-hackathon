@@ -141,6 +141,24 @@ fn a_change_in_another_save_is_never_the_same() {
     }
 }
 
+/// The wish saves a tick after two tasks. The release saves these in another way and in another order. A tick says itself
+/// what it is about, so here only the order counts.
+#[test]
+fn a_save_does_not_belong_to_the_one_before_it() {
+    let ticked = |mut saves: Vec<DataOperation>| {
+        saves.push(tick("1"));
+        saves
+    };
+    let old = || vec![task("Map"), task("Poem")];
+    let new = || {
+        ["Poem", "Map"]
+            .map(|title| with(task(title), &format!("class=7a title={title} urgent=false")))
+            .to_vec()
+    };
+    let found = said(&operations([old(), ticked(old()), new(), ticked(new())]));
+    assert_eq!(found, Same);
+}
+
 /// The wish gives the task another title, and the release makes it urgent. Everything else has to stay.
 #[test]
 fn a_save_that_both_change_is_right_in_every_field() {

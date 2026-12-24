@@ -33,6 +33,8 @@ impl Item for Line<'_> {
     fn last_wins(&self) -> bool {
         true
     }
+
+    const HAS_NEIGHBORS: bool = false;
 }
 
 /// The page chose the addresses, so a file only gets its number among all of them.

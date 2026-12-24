@@ -177,6 +177,9 @@ impl<'a> Item for Node<'a> {
         }
     }
 
+    /// A line beside a task can be about it.
+    const HAS_NEIGHBORS: bool = true;
+
     fn size(&self) -> usize {
         match self {
             Self::Element(element) => 1 + element.inside.iter().map(Self::size).sum::<usize>(),

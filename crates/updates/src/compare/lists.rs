@@ -7,7 +7,7 @@
 //! what it is compared with.
 
 use super::became::became;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::iter::zip;
 use std::ops::Range;
@@ -36,6 +36,10 @@ pub(super) trait Item: Eq + Hash {
 
     /// The last one of these wins, so the wish's has to come after the release's.
     fn last_wins(&self) -> bool;
+
+    /// What stands beside an item can belong to it. So if the one adds something beside an item that the other one has
+    /// moved, nobody knows where that has to be.
+    const HAS_NEIGHBORS: bool;
 
     /// How many nodes, lines or saves it is.
     fn size(&self) -> usize {
@@ -302,12 +306,18 @@ struct Change {
     new: Range<usize>,
     /// One item became another one of its kind, and we know that it is this one.
     same_kind: bool,
+    /// An item that was here could be at another place now, because one of its kind has come.
+    has_moved: bool,
 }
 
 impl Change {
-    /// Neither is before the other one if they overlap, or if both only add something at the same place.
+    /// Neither is before the other one if they overlap, if both only add something at the same place, or if one adds
+    /// something beside an item that the other one has moved.
     fn is_before(&self, other: &Self) -> bool {
-        self.old.end <= other.old.start && self.old != other.old
+        let adds = |change: &Self| !change.same_kind && !change.new.is_empty();
+        let is_beside = self.old.end == other.old.start
+            && (self.has_moved && adds(other) || other.has_moved && adds(self));
+        self.old.end <= other.old.start && self.old != other.old && !is_beside
     }
 }
 
@@ -335,6 +345,7 @@ fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change
                 old: from_old..at_old,
                 new: from_new..at_new,
                 same_kind: false,
+                has_moved: false,
             });
         }
         if old.get(at_old) != new.get(at_new) {
@@ -342,9 +353,19 @@ fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change
                 old: at_old..at_old + 1,
                 new: at_new..at_new + 1,
                 same_kind: true,
+                has_moved: false,
             });
         }
         (from_old, from_new) = (at_old + 1, at_new + 1);
+    }
+    if T::HAS_NEIGHBORS {
+        let come = changes.iter().filter(|change| !change.same_kind);
+        let come = come.flat_map(|change| part(new, change.new.clone()));
+        let come: HashSet<_> = come.filter_map(T::kind).collect();
+        for change in changes.iter_mut().filter(|change| !change.same_kind) {
+            let gone = part(old, change.old.clone()).iter();
+            change.has_moved = gone.filter_map(T::kind).any(|kind| come.contains(&kind));
+        }
     }
     Some(changes)
 }
@@ -463,6 +484,8 @@ mod tests {
         fn last_wins(&self) -> bool {
             false
         }
+
+        const HAS_NEIGHBORS: bool = false;
     }
 
     /// The wish changes the first item and the release the last one. So each needs a table of the whole list once,

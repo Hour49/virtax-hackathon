@@ -116,6 +116,11 @@ a line between them | <li>Map W</li><hr><li>Poem</li> | <li>7a Poem W</li><hr><l
 a button | <li><a href='/task?id=1'>Map</a>W</li><li><a href='/task?id=2'>Poem</a></li> \
     | <li class=x><a href='/task?id=2'>Poem</a>W</li><li class=x><a href='/task?id=1'>Map</a></li>
 a line below a task | <li>Map</li>W<li>Poem</li> | <li>7a Poem</li>W<li>7a Map</li>
+below the last one | <li>Map</li><li>Poem</li>W | <li>7a Poem</li><li>7a Map</li>W
+above the first one | W<li>Map</li><li>Poem</li> | W<li>7a Poem</li><li>7a Map</li>
+below the last one, and nothing but the order is new | <li>Map</li><li>Poem</li>W | <li>Poem</li><li>Map</li>W
+below one that is the first one now | <li>Map</li><li>Poem</li><li>Trip</li>W \
+    | <li>7a Trip</li><li>7a Map</li><li>7a Poem</li>W
 a pupil in a table | <table><tr><td>Ana<td>8<tr><td>Bo<td>5 W<tr><td>Cy<td>9</table> \
     | <table><tr class=x><td>Cy<td>9<tr class=x><td>Ana<td>8 W<tr class=x><td>Bo<td>5</table>
 rows that have nothing in common with the old ones | <li>1 W</li><li>2</li> | <li>One W</li><li>Two</li>

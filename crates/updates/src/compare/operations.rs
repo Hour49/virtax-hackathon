@@ -148,6 +148,9 @@ impl<'a> Item for Operation<'a> {
     fn last_wins(&self) -> bool {
         false
     }
+
+    /// A save says itself whom it is about.
+    const HAS_NEIGHBORS: bool = false;
 }
 
 /// What kind of data was read, if that was allowed, and whose it was: of a person, of a class, or without a
