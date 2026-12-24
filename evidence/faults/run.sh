@@ -17,14 +17,19 @@ cd "$ROOT"
 
 work=$(mktemp -d)
 export work
+# The containers and networks with this label.
+remove() { # LABEL
+    docker ps -q --filter "label=$1" | xargs -r docker kill >/dev/null
+    docker container prune -f --filter "label=$1" >/dev/null
+    docker network prune -f --filter "label=$1" >/dev/null
+}
+export -f remove
 clean() {
     local code=$?
     trap '' INT TERM HUP
     trap - EXIT
     set +e
-    docker ps -q --filter "label=$LABEL" | xargs -r docker kill >/dev/null
-    docker container prune -f --filter "label=$LABEL" >/dev/null
-    docker network prune -f --filter "label=$LABEL" >/dev/null
+    remove "$LABEL"
     docker image prune -af --filter "label=$LABEL" >/dev/null
     [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL" >&2; code=1; }
     exit "$code"
@@ -51,12 +56,12 @@ one_wish() { # WISH
     set -euo pipefail
     local name=$RUN-$1 plan=$work/plan-$1.json app number
     jq --argjson wish "$1" 'map(select(.wish == $wish))' "$work/plan.json" >"$plan"
-    docker network create --internal --label "$LABEL" "$name" >/dev/null
+    docker network create --internal --label "$LABEL" --label "wish=$name" "$name" >/dev/null
     local apps
     mapfile -t apps < <(jq -r '["old", "new"] + [.[] | .old_with_wish, .new, .new_with_wish] | unique[]' "$plan")
     for app in "${apps[@]}"; do
         case $app in old*) number=1 ;; *) number=2 ;; esac
-        docker create --name "$name-$app" --label "$LABEL" --network "$name" --network-alias "$app" --memory 256m \
+        docker create --name "$name-$app" --label "$LABEL" --label "wish=$name" --network "$name" --network-alias "$app" --memory 256m \
             -e APP_DATA_URL=http://data:9000 "$RUN:$number" >/dev/null
         docker cp -q "$work/apps/$app/." "$name-$app:/var/www/html/"
         docker start "$name-$app" >/dev/null
@@ -76,6 +81,8 @@ one_wish() { # WISH
         --entrypoint "$program" "$RUN:1" --ignored --nocapture >"$work/tests-$1" 2>&1 ||
         { echo "wish $1 failed:" >&2; tail -20 "$work/tests-$1" >&2; return 1; }
     echo "wish $1: $(wc -l <"$work/said-$1/lines") lines"
+    # Nobody needs its apps any more, and all wishes together have about seventy.
+    remove "wish=$name"
 }
 export -f one_wish
 
