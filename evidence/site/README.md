@@ -58,7 +58,7 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **Who pressed the owner's buttons:** in `golden-2-live.sh` a test program does, and the page says so. Which
   sentence it gets is read from two lines of the run: a call in the owner's place ("it has begun", "the owner says yes
   to each question"), or the clicks sent through the owner's real pages ("the owner presses "Begin" on their page",
-  "the owner looks at the pages of each question and says yes there"). Any other pair of lines, or a run of another
+  "the owner looks at the pages of each question and says yes there"; since run 13 "the owner opens each question, ... and answers there", and then the line of each wish has to say "said yes"). Any other pair of lines, or a run of another
   script, writes nothing.
 - **The pictures are of the same run.** The real page says so. It is refused unless the run's file says twice that
   the page and the style sheet of each person are kept, and the folder given with `--shown` is the one that lies

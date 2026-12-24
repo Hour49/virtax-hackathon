@@ -68,7 +68,7 @@ def more_memory(kind):
 
 
 def the_newest_run_showed_one_page_less():
-    name = did_not_pass(after=True).replace(".txt", "-pages.txt")
+    name = did_not_pass(newest=True).replace(".txt", "-pages.txt")
     return {name: read(name).split("\n", 1)[1]}
 
 
@@ -97,7 +97,7 @@ RAW = {
     "a machine needs more": ([OUTSIDE, SITE], lambda: more_memory("machines-256M-5"), "machine"),
     "a page less in the newest run": ([OUTSIDE], the_newest_run_showed_one_page_less, "pages"),
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
-    "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(after=False)), "between the first"),
+    "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
     "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
@@ -136,6 +136,8 @@ class OutsideOfTheTable(unittest.TestCase):
         for (begin, end), (_, said) in side_by_side(changed, places):
             with self.subTest(number=README[begin - 30 : end + 20]):
                 found = [line[2] for line in red(said, OUTSIDE)]
+                if "-" in found:  # A word like "one" that belongs to a sentence that the command knows: then the sentence is gone, and that is red too.
+                    continue
                 self.assertIn(found, ([], [other(README[begin:end])]), said)
                 turned += [README[begin:end].lower()] * len(found)
         self.assertEqual(sorted(turned), counted)

@@ -189,7 +189,7 @@ def an_update(root, row):
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
     # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
-    looked = re.findall(r"^ +(\S+): (\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
+    looked = re.findall(r"^ +(\S+): (?:asked \"[^\"]*\", )?(\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
     named = only([steps for wish, _, steps in looked if wish == "missed-deadlines"], "what the owner did not see of missed-deadlines")
     pages = {step.rsplit(" on ", 1)[1] for step in named.split("; ")}
     runs = updates(root)
@@ -205,8 +205,9 @@ def an_update(root, row):
         Count("{} of the wishes needed the owner's yes", [(len(needed), "wishes that came along, that looked different and that the owner said yes to", run)]),
         Count("at most {} pairs of pages", [(max(int(pairs) for _, pairs, _ in looked), "pairs of pages that the owner got for one question, at most", run)]),
         Count("{} more that differ were only named", [(len(pages), "pages of the steps of missed-deadlines that were only named", run)]),
-        Count("{} run between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
-        Count("{} after them", [runs.did_not_pass("after", "after the last that passed")]),
+        Count("{} runs between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
+        # Only if there is one: the row has nothing to say of none, and then may not say it.
+        *([Count("{} after them", [runs.did_not_pass("after", "after the last that passed")])] if runs.after else []),
         Count("{} before them", [runs.did_not_pass("earlier", "before the first that passed")]),
         Count("{} runs with planted mistakes", [runs.with_mistakes()]),
     ]
@@ -496,18 +497,19 @@ def one_more_machine(root):
 
 def our_updates(root):
     runs = updates(root)
-    newest = max(runs.normal)
-    showed = newest.with_name(f"{newest.stem}-pages.txt")
+    failed = max(path for path in runs.normal if path not in runs.passed)
+    showed = failed.with_name(f"{failed.stem}-pages.txt")
     looks = [line.split()[3] for line in text(showed).splitlines()]
     pages = str(showed.relative_to(root))
     last = max(runs.passed)
     record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
         Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", str(last.relative_to(root)))]),
-        Count("The update failed {} between the {} passes", [
+        Count("The update failed {} between the {} passes: first", [
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
-        Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the newest run", pages), (len(looks), "pages of the newest run", pages)]),
+        Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the last run that did not pass", pages), (len(looks), "pages of the last run that did not pass", pages)]),
+        Count("{} normal run with the repair has passed", [(sum(path > failed for path in runs.passed), "runs that passed after the last one that did not", GOLDEN_2)]),
     ]
 
 
@@ -515,7 +517,7 @@ def our_ways(root):
     _, passed = ways(root)
     sentences = len({wish["words"] for run in passed for wish in wishes_of(run)})
     return [
-        Count("from a sentence to a yes {} times, and the update {}.", [
+        Count("from a sentence to a yes {} times, and the update {} times.", [
             (len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1), updates(root).that_passed(),
         ]),
         Count("Only these {} sentences have gone the whole way", [(sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json")]),
