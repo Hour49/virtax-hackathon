@@ -853,11 +853,16 @@ impl Stage {
     pub fn start_with(&self, places: Places, steps: Option<&Steps>) -> Program {
         let places = Arc::new(places);
         let ledger = seam(&places, self.ledger.clone());
-        self.start_with(places, ledger)
+        self.start_on(places, ledger, steps)
     }
 
     /// The run reads and writes through this ledger, and everything else as always.
-    pub fn start_with(&self, places: Arc<Places>, ledger: Arc<dyn Ledger>) -> Program {
+    pub fn start_on(
+        &self,
+        places: Arc<Places>,
+        ledger: Arc<dyn Ledger>,
+        steps: Option<&Steps>,
+    ) -> Program {
         let gate = FakeGate::default();
         run(gate.close());
         let pages = Arc::new(Pages {
