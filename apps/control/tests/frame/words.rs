@@ -70,6 +70,9 @@ fn without_text() -> Vec<(OurPage, &'static str)> {
     all.push((OurPage::TooSlow, "too long to arrive"));
     all.push((OurPage::Moved, "Open again"));
     let notice = Notice::AppUpdated;
+    let slow = |loads_again| OurPage::SlowData { loads_again };
+    all.push((slow(true), "loads again by itself"));
+    all.push((slow(false), "Please try again"));
     all.push((OurPage::AfterUpdate { notice }, "The app was updated."));
     all
 }
@@ -96,6 +99,28 @@ fn every_page_says_what_happened() {
         typed: None,
     };
     assert!(!text(&html(&without)).contains("normal app"));
+}
+
+/// A live run counts this page by its title, so nobody else may have the same one.
+#[test]
+fn the_page_about_slow_data_has_one_title_of_its_own() {
+    let title = |page: &OurPage| {
+        let html = html(page);
+        let from = html.find("<h1>").unwrap() + 4;
+        html[from..html.find("</h1>").unwrap()].to_owned()
+    };
+    let slow = |loads_again| OurPage::SlowData { loads_again };
+    for page in [slow(true), slow(false)] {
+        assert_eq!(title(&page), "This is taking longer than usual");
+        // Nobody has saved anything, and nobody asked.
+        assert!(!text(&html(&page)).contains("saved"));
+    }
+    assert!(!text(&html(&slow(false))).contains("by itself"));
+    let others = without_text().into_iter();
+    let others = others.filter(|(page, _)| !matches!(page, OurPage::SlowData { .. }));
+    for (page, _) in others {
+        assert_ne!(title(&page), title(&slow(true)), "{page:?}");
+    }
 }
 
 /// Nothing was sent, or we know that we don't know. A page must not say more.

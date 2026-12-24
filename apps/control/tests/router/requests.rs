@@ -248,7 +248,8 @@ fn only_a_page_view_that_waits_for_its_machine_loads_itself_again() {
         let answer = tab.post("/", &body).await;
         assert_eq!(stage.ours(&answer), OurPage::Starting { typed: hello() });
         assert!(all(&answer, "refresh").is_empty(), "a form");
-        for part in ["image", "style", "script", "font"] {
+        // "empty" is what a script in the page asks for.
+        for part in ["image", "style", "script", "font", "empty"] {
             starts();
             let mut request = tab.page("/a-part");
             let part = HeaderValue::from_static(part);

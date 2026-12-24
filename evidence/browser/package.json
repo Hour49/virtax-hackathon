@@ -7,7 +7,9 @@
     "ours": "node ours.js",
     "shown": "node shown.js",
     "starting": "node starting.js",
-    "bar": "node bar.js"
+    "bar": "node bar.js",
+    "slow": "node slow.js",
+    "tree": "node tree.js"
   },
   "dependencies": {
     "playwright-core": "1.65.2"

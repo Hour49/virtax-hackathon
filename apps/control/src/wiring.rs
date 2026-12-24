@@ -116,6 +116,7 @@ struct ForOwner {
     owners: Vec<PersonId>,
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
+    live: Arc<dyn LiveStore>,
     ledger: Arc<dyn Ledger>,
     release: Arc<dyn ReleaseState>,
     kept: Arc<dyn KeptPages>,
@@ -152,6 +153,7 @@ impl Mounted {
             ledger: its.ledger.clone(),
             release: its.release.clone(),
             capacity,
+            people: Arc::new(map::InUse(its.live.clone())),
             results: Some(updates.clone()),
             clock: its.clock.clone(),
         };
@@ -221,6 +223,7 @@ pub async fn mount_with(
         owners,
         wishes: Arc::new(made.pages(frame.clone(), &outside)),
         frame: frame.clone(),
+        live: outside.live,
         ledger: outside.ledger,
         release,
         kept,

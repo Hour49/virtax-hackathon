@@ -1,0 +1,29 @@
+command:  evidence/what-is-left/live.sh
+commit:   861b2d9134ad56aa34da275270d7a0fc75cf2540
+date:     2026-12-24T15:43:37Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 59.52 at the start). Times are not for publishing
+raw:      /tmp/tmp.hWHfheJD6Q
+by hand:  bash -c '. infra/lib.sh; use_our_vm; remove_labelled evidence=what-is-left-688c9f14fb3cb2ab'    (only after kill -9)
+
+│ Waiting for the disk dsk_d1033a4c56146e374f84…
+│ Creating machine mch_90673d5cdd761c57eff8
+│ Waiting for the point pnt_de8113508e01528b0070…
+│ Waiting for the disk dsk_5bed038966477896fb1e…
+│ Creating machine mch_96229ba0315e3778fdc4
+    ok  a fresh machine, Alice was never here: none  {"mib_read":301,"found":0,"parts_not_read":0}
+Alice writes a message. The app says: 403
+│ Waiting for the point pnt_4361319743a8af27b84e…
+│ Waiting for the disk dsk_639dacfe87cbc4f4f9c4…
+│ Creating machine mch_6f654d3bb629786cee01
+    ok  right after her page: some  {"mib_read":301,"found":8,"parts_not_read":0}
+│ Waiting for the point pnt_720b64d14eaae6ae7feb…
+│ Waiting for the disk dsk_5d25b3dd861711953f43…
+│ Creating machine mch_a9bfd1294cabf4a214ce
+    ok  after 200 pages of others: some  {"mib_read":301,"found":4,"parts_not_read":0}
+3 looks, 0 not as expected
+== cleanup
+as expected, everything removed
+
+ended with: 0
