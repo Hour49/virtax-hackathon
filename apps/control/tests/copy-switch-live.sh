@@ -48,7 +48,7 @@ trap clean EXIT
 start_desk() {
     rm -f "$work/desk.in" "$work/desk.out"
     mkfifo "$work/desk.in" "$work/desk.out"
-    "$program" "$work/live.json" serves <"$work/desk.in" >"$work/desk.out" 2>>"$work/desk.said" &
+    "$program" "$work/live.json" serves "$work/saves" <"$work/desk.in" >"$work/desk.out" 2>>"$work/desk.said" &
     desk=$!
     exec {to_desk}>"$work/desk.in" {from_desk}<"$work/desk.out"
     hears ready

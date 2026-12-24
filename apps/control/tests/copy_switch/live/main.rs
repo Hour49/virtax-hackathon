@@ -4,10 +4,12 @@
 //! - `bases NAME...`: the bases of later releases. Their app is the image in `VX_NEXT_APP`.
 //! - `saves ADDRESS FILE [PAUSE]`: three people at a time save through the router, one save after the other,
 //!   until the file `FILE.stop` is there. Others take over before anybody has sent too much. Each save
-//!   is a line in FILE. PAUSE: so many ms between two saves of one person.
+//!   is a line in FILE. PAUSE: so many ms between two saves of one person, but
+//!   not while the file `FILE.quick` is there.
 //! - `limits`: how many messages one person may send in a day, and how much text.
 //! - `looks ADDRESS`: prints the page that a person sees now.
-//! - `serves`: people can use the app, and each line on the input is one thing to do (see `desk.rs`).
+//! - `serves FILE`: people can use the app, and each line on the input is one thing to do (see `desk.rs`). FILE is
+//!   the one of `saves`: during a switch the people save quickly.
 //!
 //! `control` has no way yet to start an update, so its real parts are put together here. After every
 //! `kill -9`, the real `control` does the repair.
@@ -48,7 +50,7 @@ async fn main() {
     };
     match what {
         ["bases", names @ ..] => stage::Stage::open(real).await.makes_bases(names).await,
-        ["serves"] => desk::serve(&settings, real).await,
+        ["serves", saves] => desk::serve(&settings, real, saves).await,
         other => panic!("not {other:?}"),
     }
 }
