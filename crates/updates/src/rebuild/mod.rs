@@ -64,14 +64,6 @@ struct Made {
     made_by: MadeBy,
 }
 
-/// Whose fault it is that a machine did not start or did not give its files. The texts are for the owner and
-/// the log, never for the AI.
-enum Fault {
-    /// Whatever runs in the machine can cause this on purpose.
-    OfItsApp(FleetError),
-    Ours(FleetError),
-}
-
 /// Why the old change does not come along as it is.
 enum NotCarried {
     /// The same try asks the AI. The text says why, for the log.
@@ -108,48 +100,28 @@ fn ours(why: impl ToString) -> NoBuild {
     NoBuild::Ours { why }
 }
 
-impl From<FleetError> for Fault {
-    fn from(error: FleetError) -> Self {
-        match error {
-            // The app hangs, or it ended its machine as soon as that had started.
-            FleetError::CannotStart { .. }
-            | FleetError::Platform(PlatformError::Refused { .. }) => Self::OfItsApp(error),
-            FleetError::Full
+/// Why the machine of the new version did not get ready, once nothing of it is left. The code of the new parent and of
+/// the change runs there.
+fn not_ready(error: FleetError, parent: &AppVersion) -> NoBuild {
+    match (error, parent) {
+        (FleetError::CannotStart { .. }, _) => {
+            not_usable("The app does not start with this change.")
+        }
+        // It ended its machine as soon as that had started, or virtax called the start off by itself. So the reason
+        // blames nobody. What another wish can cause on purpose costs a try. Nobody can break the main app on purpose,
+        // so that waits.
+        (FleetError::Platform(PlatformError::Refused { .. }), AppVersion::Wish(_)) => not_usable(
+            "The app did not get ready with this change. It is not known if the change is the reason.",
+        ),
+        (
+            error @ (FleetError::Full
             | FleetError::StillStarting
             | FleetError::NotBuilt
             | FleetError::OtherBase
             | FleetError::Ledger(_)
-            | FleetError::Platform(
-                PlatformError::NotNow { .. }
-                | PlatformError::Full { .. }
-                | PlatformError::Gone
-                | PlatformError::Unknown { .. },
-            ) => Self::Ours(error),
-        }
-    }
-}
-
-impl Fault {
-    /// Of the new parent as it is, without the change. Only `Rebuild` still asks its machine for files.
-    fn of_the_new_parent(self, parent: &AppVersion) -> NoBuild {
-        let why =
-            "The version that this one is built on does not start, or does not give its files.";
-        self.no_build(parent, why)
-    }
-
-    /// Of the new parent with the change in it. The code of both runs there, and virtax can call off a start by
-    /// itself. So the reason blames neither of them.
-    fn of_the_new_version(self, parent: &AppVersion) -> NoBuild {
-        let why = "The app did not get ready with this change. It is not known if the change is the reason.";
-        self.no_build(parent, why)
-    }
-
-    /// What another wish can cause on purpose costs a try. Nobody can break the main app on purpose, so that waits.
-    fn no_build(self, parent: &AppVersion, why: &str) -> NoBuild {
-        match (self, parent) {
-            (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(why),
-            (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => not_now(error),
-        }
+            | FleetError::Platform(_)),
+            _,
+        ) => not_now(error),
     }
 }
 
@@ -240,7 +212,7 @@ impl Ports {
             last_failure: order.last_failure.as_ref().and_then(without_the_page),
         };
         let answer = self.rebuild.rebuild(&question).await;
-        let answer = answer.map_err(|error| no_answer(error, &order.parent.version))?;
+        let answer = answer.map_err(no_answer)?;
         let files = apply(new, answer.change.as_slice());
         // `ApplyError` repeats a line of what `Rebuild` has read, and that can be from the code of somebody else.
         let files =
@@ -282,10 +254,7 @@ impl Ports {
         if let Err(error) = self.fleet.retire(&left).await {
             return not_now(error);
         }
-        if matches!(error, FleetError::CannotStart { .. }) {
-            return not_usable("The app does not start with this change.");
-        }
-        Fault::from(error).of_the_new_version(&order.parent.version)
+        not_ready(error, &order.parent.version)
     }
 }
 
@@ -308,7 +277,7 @@ fn of_the_wish(all: &[SourceFile], wish: &Build) -> Files {
 }
 
 /// What may have been paid uses up a try, and what cost nothing waits (`ModelError`).
-fn no_answer(error: RebuildError, parent: &AppVersion) -> NoBuild {
+fn no_answer(error: RebuildError) -> NoBuild {
     match error {
         RebuildError::NotUsable { why } => NoBuild::NotUsable { why },
         RebuildError::Model(ModelError::CutOff) => {
@@ -323,8 +292,9 @@ fn no_answer(error: RebuildError, parent: &AppVersion) -> NoBuild {
         ) => ours(error),
         // What is in the version can be why.
         RebuildError::Model(error @ ModelError::Refused { .. }) => not_now(error),
-        // It starts the new parent, and another wish can spoil that on purpose.
-        RebuildError::Fleet(error) => Fault::from(error).of_the_new_parent(parent),
+        // It starts only the main app, so this is never about the version below. Nobody can break the main app on
+        // purpose.
+        RebuildError::Fleet(error) => not_now(error),
     }
 }
 
