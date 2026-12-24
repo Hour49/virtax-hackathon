@@ -5,7 +5,7 @@ use crate::compare::{CompareInput, Comparison, Fault, Gap, Reason, Verdict};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::Compared;
 use yours_core::ports::versions::{CheckError, LastFailure, VisitError};
-use yours_core::version::Verdict as Said;
+use yours_core::version::{NotSeen, Verdict as Said};
 
 /// What the run hears. The place in `failure` goes to the AI and into the log.
 pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compared, CheckError> {
@@ -41,7 +41,12 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
         },
     };
     let failure = why.map(|why| LastFailure::OtherTest { why });
-    Ok(Compared { verdict, failure })
+    Ok(Compared {
+        verdict,
+        failure,
+        differs: None,
+        not_seen: NotSeen::default(),
+    })
 }
 
 /// Testing again would not help, and no version is at fault.

@@ -1,5 +1,6 @@
 //! The owner begins an update, sees how far it is, and stops it (spec 03, "The owner's page about updates").
 
+pub mod shown;
 mod words;
 
 use crate::frame::{Frame, ManagePage, Says, escape};
@@ -7,11 +8,13 @@ use crate::router::field;
 use crate::shell::site::{Answered, Site};
 use crate::updates::{OwnersUpdate, Standing};
 use http::{Method, Request, Response};
+use shown::ShownPages;
 use std::num::NonZeroU8;
 use std::sync::Arc;
 use words::{Button, Refusal, Versions};
 use yours_core::Answer;
 use yours_core::ids::{PersonId, ReleaseId};
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::Session;
 use yours_core::ports::system::Clock;
@@ -26,6 +29,16 @@ pub const BEGIN: &str = "/updates/begin";
 pub const STOP: &str = "/updates/stop";
 /// `POST`: go on without an answer.
 pub const GO_ON: &str = "/updates/go-on";
+/// The two pages of a question side by side, with the field `VERSION` in the query.
+pub const LOOK: &str = "/updates/look";
+/// `POST` with the field `VERSION`: the new page is fine.
+pub const FINE: &str = "/updates/fine";
+/// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left.
+pub const NOT_FINE: &str = "/updates/not-fine";
+/// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
+pub const NOT_SHOWN: &str = "We can't show you the two pages.";
+/// The field with the ID of the version that people use now.
+pub const VERSION: &str = "version";
 /// The field with the ID of the release.
 pub const RELEASE: &str = "release";
 /// While an update is going on, the page loads itself again after so many seconds. (guess)
@@ -49,6 +62,8 @@ pub struct Outside {
     pub ledger: Arc<dyn Ledger>,
     pub work: Arc<OwnersUpdate>,
     pub results: Arc<dyn Results>,
+    pub kept: Arc<dyn KeptPages>,
+    pub shown: Arc<ShownPages>,
     /// The same as the work has.
     pub clock: Arc<dyn Clock>,
 }

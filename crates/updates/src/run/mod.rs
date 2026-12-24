@@ -35,6 +35,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Fleet;
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::system::{Clock, Ids};
@@ -58,6 +59,8 @@ pub struct Parts {
     pub four_way: Arc<dyn FourWay>,
     pub records: Arc<dyn RecordsOfPeople>,
     pub old_with_new: Arc<dyn OldWithNew>,
+    /// What the owner looks at before an answer.
+    pub kept: Arc<dyn KeptPages>,
     pub copier: Arc<Copier>,
     pub switcher: Arc<Switcher>,
     pub clock: Arc<dyn Clock>,

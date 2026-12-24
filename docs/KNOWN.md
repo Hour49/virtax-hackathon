@@ -53,6 +53,8 @@ State them plainly. The README and the video script are written from this file.
   passes without having compared anything. The log counts these cases.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
+- When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
+  and 2 MiB are kept. The others are only named.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   put-away messages are in a folded part of the same page, or a warning has a page of its own.

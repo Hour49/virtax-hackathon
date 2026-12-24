@@ -2,6 +2,7 @@
 //! ends the start with its name.
 
 use super::databases::{self, Databases, Streams};
+use super::kept_pages::KeptPagesFolder;
 use super::missing::NotBuilt;
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
@@ -136,6 +137,7 @@ struct UpdateParts {
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
+    kept: Arc<KeptPagesFolder>,
 }
 
 impl UpdateParts {
@@ -168,6 +170,7 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
+            kept: Arc::new(KeptPagesFolder::beside(&real.ledger_file)),
         }
     }
 
@@ -204,6 +207,7 @@ impl UpdateParts {
             four_way: missing.clone(),
             records: missing.clone(),
             old_with_new: missing,
+            kept: self.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock: Arc::new(SystemClock),

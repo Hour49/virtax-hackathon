@@ -57,6 +57,11 @@ path = "../../evidence/attacks/offline/main.rs"
 name = "frame-stage"
 path = "tests/frame/serve/main.rs"
 
+# The kept pages of an update in real browsers, for evidence/browser.
+[[example]]
+name = "shown-stage"
+path = "tests/shown_pages/serve/main.rs"
+
 # A log can only be looked at in a process of its own.
 [[test]]
 name = "frame_log"

@@ -29,6 +29,11 @@ use yours_core::ports::versions::{CheckError, Observations, VisitError};
 /// version says comes last.
 const FIRST: [usize; 5] = [2, 0, 1, 3, 4];
 
+/// The owner looks at no more pairs of pages than this for one version. (guess)
+pub const MOST_KEPT_PAIRS: usize = 4;
+/// Nor at more bytes, all pairs of a version together, old and new, with their style files. (guess)
+pub const MOST_KEPT_BYTES: usize = 2 * 1024 * 1024;
+
 /// The journey that is made from the check of the wish. No other one may have this ID.
 pub const FROM_THE_CHECK: &str = "check";
 

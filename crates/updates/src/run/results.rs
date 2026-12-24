@@ -2,9 +2,10 @@
 
 use super::{NotDone, Updates};
 use crate::plan::result;
+use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
-use yours_core::version::{Try, UpdateRecord, UpdateState, VersionResult};
+use yours_core::version::{NotSeen, Try, UpdateRecord, UpdateState, VersionResult};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stands {
@@ -14,8 +15,10 @@ pub struct Stands {
     pub result: Option<VersionResult>,
     /// The number of the last try. 0: none has begun.
     pub tries: u8,
-    /// Why the last try did not pass. It can have text that a hostile page showed.
-    pub last_failure: Option<LastFailure>,
+    /// Why each try did not pass, by its number. It can have text that a hostile page showed.
+    pub failures: BTreeMap<u8, LastFailure>,
+    /// What the comparison of the new build says nothing about.
+    pub not_seen: NotSeen,
 }
 
 impl Updates {
@@ -50,7 +53,8 @@ impl Updates {
                 version: id.clone(),
                 result: result(update, &versions, id),
                 tries: tries.map_or(0, |tries| tries.number),
-                last_failure: row.and_then(|row| row.last_failure.clone()),
+                failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
+                not_seen: NotSeen::default(),
             }
         };
         let all = versions.parents_first().into_iter();

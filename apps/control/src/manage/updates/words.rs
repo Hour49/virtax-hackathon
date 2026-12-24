@@ -269,7 +269,7 @@ pub(super) fn list(state: UpdateState, versions: Option<&Versions>) -> String {
         return format!("{title}<p>Nobody uses a version of their own.</p>");
     }
     let rows = all.stands.iter().map(|one| {
-        let failure = one.last_failure.as_ref().map(last_failure);
+        let failure = one.failures.values().last().map(last_failure);
         format!(
             "<li><strong>{}</strong><br>{}{}</li>",
             wish(&one.version, versions),

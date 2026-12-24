@@ -2,6 +2,7 @@
 
 pub mod databases;
 mod installation;
+pub mod kept_pages;
 pub mod live;
 pub mod missing;
 mod passes;

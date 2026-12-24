@@ -8,8 +8,8 @@ use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence, TestedVersion, Tries,
-    Try, UpdateRecord, UpdateState, Verdict, VersionResult,
+    Candidate, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
+    TestedVersion, Tries, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
 };
 
 /// The next record. The caller stores it before it does anything else.
@@ -187,6 +187,8 @@ impl Change<'_> {
                 part,
                 verdict,
             } => row.tries = Some(self.found(build, part, *verdict)?),
+            // Not built yet.
+            VersionEvent::NotSeen { .. } => {}
             VersionEvent::Silent { build, part, why } => {
                 row.tries = Some(self.silent(build, *part, why, row)?);
             }
@@ -391,6 +393,7 @@ impl Change<'_> {
                 found: BTreeMap::new(),
                 records_of: BTreeMap::new(),
                 owner: None,
+                not_seen: NotSeen::default(),
             }),
         )
     }

@@ -7,6 +7,7 @@ use crate::build::{
 use serde_json::json;
 use std::pin::Pin;
 use std::sync::Arc;
+use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::machine::MachineState;
@@ -14,8 +15,8 @@ use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
-    TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
+    Approval, Base, Candidate, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
+    Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -63,7 +64,8 @@ fn plan(id: &str) -> Operation {
     }
 }
 
-fn an_update() -> UpdateRecord {
+/// With something in every field.
+fn a_tested_version() -> TestedVersion {
     let build = |text: &str| BuildHash(Hash::of(text.as_bytes()));
     let found = [
         (Part::OwnCheck, Verdict::Passed),
@@ -78,8 +80,12 @@ fn an_update() -> UpdateRecord {
             by: person("owner-1"),
             is_fine: true,
         }),
+        not_seen: NotSeen {
+            pages: ["/messages".to_owned()].into(),
+            journeys: [JourneyId::new("teacher").unwrap()].into(),
+        },
     };
-    let tested = TestedVersion {
+    TestedVersion {
         tries: Some(Tries {
             parent: Some(build("the parent")),
             number: 2,
@@ -104,14 +110,23 @@ fn an_update() -> UpdateRecord {
         last_failure: Some(LastFailure::OtherTest {
             why: "a page differs".to_owned(),
         }),
-    };
+        failures: [1, 2]
+            .map(|number| {
+                let why = format!("try {number} did not pass");
+                (number, LastFailure::OtherTest { why })
+            })
+            .into(),
+    }
+}
+
+fn an_update() -> UpdateRecord {
     UpdateRecord {
         id: update("update-1"),
         from: release("release-1"),
         to: release("release-2"),
         state: UpdateState::VersionsTested,
         switch: Some(operation("the-switch")),
-        versions: [(version("steps"), tested)].into(),
+        versions: [(version("steps"), a_tested_version())].into(),
         used_before: [(
             person("pupil-1"),
             UsedBefore {

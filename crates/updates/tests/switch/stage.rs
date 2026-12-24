@@ -148,6 +148,7 @@ fn tested(id: &str, own_check: Verdict, old: Option<OldVersionSafety>) -> Tested
                 found,
                 records_of: [(person(tester), Verdict::Passed)].into(),
                 owner: None,
+                not_seen: Default::default(),
             }),
         }),
         old_version: old.map(|safety| OldVersionTest {
