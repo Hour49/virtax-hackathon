@@ -60,7 +60,9 @@ release renames a label or adds a page: that alone caused five of the eleven mis
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back. After it nothing goes back, because people have saved since. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax no stored run shows it yet.
+place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts (`kill -9`), and our server did the repair.
+Killed before the switch, it went back, and killed right after it, it went forward, with each of 90 answered saves there once. But
+[that run](evidence/copy-switch/README.md) did not pass: after two kills, an app that nobody needs was left over until the next start.
 
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
 may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
