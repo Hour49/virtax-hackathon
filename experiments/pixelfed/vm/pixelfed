@@ -55,7 +55,10 @@ start_pixelfed() {
   soon 180 page
   PAGE_AT=$(now)
   control start worker scheduler
+  touch "$NOW/started"
 }
+# A stop in the middle of a start would make that start fail, and with it the machine.
+started() { soon 180 test -e "$NOW/started"; }
 
 serve() {
   local from
@@ -152,6 +155,7 @@ moved_from() { # URL : nothing may be left of the old address
 update() { # [URL]
   local from changes old=$APP_URL
   [ "$(readlink "$DATA/release")" = "$OLD" ] || die "the new release runs already"
+  started
   LAP=$(now) from=$LAP
   control stop web scheduler # from here on nobody can save
   soon 60 no_jobs
@@ -171,6 +175,7 @@ update() { # [URL]
 # A new address without an update.
 address() { # URL
   local old=$APP_URL
+  started
   control stop web scheduler worker
   move_to "$1"
   start_pixelfed
@@ -195,6 +200,7 @@ SQL
 
 state() {
   local answer
+  started # before that, not everything runs
   answer=$(curl -sf -m 5 --connect-to ::127.0.0.1:8080 "$APP_URL/api/v1/instance") || die "the web server doesn't answer"
   echo "release $(grep -oE 'Pixelfed [0-9][^)"]*' <<<"$answer" | cut -d' ' -f2)"
   echo "address $APP_URL"
@@ -202,6 +208,8 @@ state() {
   echo "running $(supervisorctl status | grep -cE '^(mariadb|redis|web|worker|scheduler) +RUNNING')"
   echo "deaths $(grep -c 'not expected' "$NOW/supervisord.log" || true)"
 }
+
+login() { echo "noor.visits@example.test $LAB_PASSWORD"; } # an invented visitor. New in every image
 
 logs() { # [LINES]
   tail -n "${1:-30}" "$NOW/supervisord.log" "$DATA"/log/*.log "$DATA/storage/logs/laravel.log" 2>&1 || true
@@ -246,13 +254,14 @@ ENV
   as_web php </etc/pixelfed/seed.php
   supervisorctl shutdown
   wait "$SUPERVISOR"
+  truncate -s 0 "$DATA"/log/*.log # what a machine logs is only its own
 }
 
 command=${1:?a command is missing}
 shift
 case $command in
   build) build; exit ;;
-  serve | run | watch | update | address | facts | holds | state | logs) settings; "$command" "$@"; exit ;;
+  serve | run | watch | update | address | facts | holds | state | login | logs) settings; "$command" "$@"; exit ;;
   visit) settings; as_web php /etc/pixelfed/visitor.php "$@"; exit ;;
   *) die "no such command: $command" ;;
 esac
