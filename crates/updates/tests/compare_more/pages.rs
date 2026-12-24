@@ -51,7 +51,16 @@ fn an_id_says_which_of_two_equal_items_was_changed() {
 const BOTH_CHANGE_IT: &str = "
 the same is new, once | <p>A</p> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b>
 and twice | <p>A</p> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b><b>Print</b>
+the release adds something else with it | <p>A</p> | <p>A</p><b>Print</b> \
+    | <p>A</p><i>7a</i><b>Print</b> | <p>A</p><i>7a</i><b>Print</b><b>Print</b>
+the release adds it at another place | <p>A</p> | <p>A</p><b>Print</b> \
+    | <b>Print</b><p>A</p> | <b>Print</b><p>A</p><b>Print</b>
+the release changes another one into it | <b>All</b> | <b>All</b><b>Print</b> | <b>Print</b> \
+    | <b>Print</b><b>Print</b>
+the wish does, and the release adds it | <b>All</b> | <b>Print</b> | <b>All</b><b>Print</b> \
+    | <b>Print</b><b>Print</b>
 the same is gone | <p>A</p><b>Print</b> | <p>A</p> | <p>A</p> | <p>A</p>
+each takes away another one of two, and none is left | <hr><p>A</p><hr> | <p>A</p><hr> | <hr><p>A</p> | <p>A</p>
 the same attribute | <a href='/a'>A</a> | <a href='/a' class=late>A</a> \
     | <a href='/b' class=late>A</a> | <a href='/b' class=late>A</a>
 the wish takes it away | <p>A</p><b>Print</b> | <p>A</p> | <p>A</p><b>Print all</b> | <p>A</p>

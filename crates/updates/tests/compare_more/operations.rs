@@ -42,6 +42,75 @@ fn what_the_wish_takes_away_and_the_new_app_still_does_is_wrong() {
     assert_eq!(said(&operations([old(), vec![], vec![], vec![]])), SAVES);
 }
 
+/// The wish sends a message, and now the new app sends the same one. The version would send it twice, wherever that
+/// is in the step. It is the same if one of them only changes another save into it.
+#[test]
+fn a_save_that_the_new_app_does_by_itself_now_is_not_done_twice() {
+    let message = || operation(Write, "messages.create", &["pupil-1"]);
+    let of = |titles: &[&str]| -> Vec<_> {
+        let save = |title: &&str| {
+            if *title == "message" {
+                message()
+            } else {
+                task(title)
+            }
+        };
+        titles.iter().map(save).collect()
+    };
+    for (old, wish, release, now) in [
+        (
+            &[][..],
+            &["message"][..],
+            &["log", "message"][..],
+            &["log", "message", "message"][..],
+        ),
+        (
+            &[],
+            &["message"],
+            &["log", "message"],
+            &["message", "log", "message"],
+        ),
+        (&[], &["message"], &["log", "message"], &["log", "message"]),
+        (
+            &["A"],
+            &["A", "message"],
+            &["message", "A"],
+            &["message", "A", "message"],
+        ),
+        (
+            &["A"],
+            &["A", "message"],
+            &["message", "A"],
+            &["message", "A"],
+        ),
+        (&["A"], &["A", "B"], &["B"], &["B", "B"]),
+        (&["A"], &["B"], &["A", "B"], &["B", "B"]),
+        (&["A", "C"], &["B", "C"], &["A", "B"], &["B", "B"]),
+    ] {
+        let found = said(&operations([of(old), of(wish), of(release), of(now)]));
+        assert_eq!(found, SAVES, "{now:?}");
+    }
+}
+
+/// Of two equal saves, the wish drops one and the release the other one. Both still do it once, and so would never
+/// the version.
+#[test]
+fn a_save_that_both_still_do_is_not_lost() {
+    let of = |titles: &[&str]| titles.iter().map(|title| task(title)).collect::<Vec<_>>();
+    for (old, wish, release, now) in [
+        (
+            &["A", "B", "A"][..],
+            &["B", "A"][..],
+            &["A", "B"][..],
+            &["B"][..],
+        ),
+        (&["A", "A"], &["B", "A", "B"], &["A"], &["B", "B"]),
+    ] {
+        let found = said(&operations([of(old), of(wish), of(release), of(now)]));
+        assert_eq!(found, SAVES, "{now:?}");
+    }
+}
+
 /// The wish gives the task another title, and the release makes it urgent. Everything else has to stay.
 #[test]
 fn a_save_that_both_change_is_right_in_every_field() {
@@ -138,6 +207,8 @@ fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
     let one = [tasks(&["A"]), tasks(&["B"]), tasks(&["C"])];
     // Both save the same one before it. Nobody knows if it comes once or twice, but it has to come.
     let same = [tasks(&["A"]), tasks(&["B", "A"]), tasks(&["B", "A"])];
+    // Both save the same one, and the release another one before it. Until now it came once.
+    let more = [vec![], tasks(&["B"]), tasks(&["A", "B"])];
     for ([a, a_plus, b], now, verdict) in [
         (&equal, tasks(&["A", "B"]), SILENT),
         (&equal, tasks(&["B", "A"]), SILENT),
@@ -149,6 +220,8 @@ fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
         (&one, tasks(&["B"]), SAVES),
         (&same, vec![], SILENT),
         (&same, tasks(&["A"]), SAVES),
+        (&more, tasks(&["A", "B"]), SILENT),
+        (&more, tasks(&["A", "B", "B"]), SAVES),
     ] {
         let four = [a.clone(), a_plus.clone(), b.clone(), now.clone()];
         let mut input = operations(four);

@@ -149,7 +149,44 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
         }
     }
     version.has(part(a, done..a.len()))?;
-    version.ends()
+    version.ends()?;
+    is_as_often([a_plus, b, b_plus], is_cut_off)
+}
+
+/// How often is an element or a save there? It has to be between the numbers of the other two.
+/// - More often than in both: the wish and the release have both brought it. The new app does by itself what the
+///   wish did, and a message could be sent twice.
+/// - Less often than in both: of two equal ones, each has taken away another one. Both still save something that the
+///   version would never save.
+///
+/// Nobody knows what is right then. A text or a line has no kind and doesn't count here: a space or a `}` comes and
+/// goes with many changes.
+fn is_as_often<T: Item>([a_plus, b, b_plus]: [&[T]; 3], is_cut_off: bool) -> Result<(), usize> {
+    let [wish, release] = [a_plus, b].map(|list| {
+        let mut numbers = HashMap::new();
+        for item in list.iter().filter(|item| item.kind().is_some()) {
+            *numbers.entry(item).or_insert(0) += 1;
+        }
+        numbers
+    });
+    let mut found = HashMap::new();
+    let mut before = 0;
+    for item in b_plus {
+        // What neither of them has is one item with the changes of both.
+        if let Some(most) = wish.get(item).max(release.get(item)) {
+            let number = found.entry(item).or_insert(0);
+            *number += 1;
+            if *number > *most {
+                return Err(before);
+            }
+        }
+        before += item.size();
+    }
+    let is_missing = |(item, number)| release.get(item).min(Some(number)) > found.get(item);
+    if !is_cut_off && wish.iter().any(is_missing) {
+        return Err(before);
+    }
+    Ok(())
 }
 
 /// The list of the version, on the way through it.
@@ -212,8 +249,8 @@ impl<'a, T: Item> Version<'a, T> {
         }
     }
 
-    /// Both added something here, and no recording says which one comes first. If they added the same, the new
-    /// app does by itself what the wish did. Then nobody knows if it should be there twice.
+    /// Both added something here, and no recording says which one comes first. If all of it is the same, nobody
+    /// knows if it should be there twice, and here that is so for a text or a line too.
     fn has_in_any_order(&mut self, wish: &[T], release: &[T]) -> Result<(), usize> {
         if wish == release {
             return self.stops();
