@@ -235,6 +235,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             contract: 1.try_into().unwrap(),
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
         });
     }
     releases
@@ -756,7 +757,7 @@ impl Stage {
         record.author = person(wish.people.first().unwrap_or(&"pupil-1"));
         record.parent = uses(wish.parent);
         let build = record.build.as_mut().unwrap();
-        build.check = check_of(TESTER);
+        build.check = check_of(TESTER).into();
         build.clean_point = run(self.fleet.publish(&new)).unwrap();
         build.files = [(page.path.clone(), Hash::of(&page.content))].into();
         let block = Block::New {

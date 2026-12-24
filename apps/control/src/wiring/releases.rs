@@ -145,10 +145,11 @@ impl Found {
                 .map_err(|error| not_the_format(one.path.as_str(), &error))
         });
         let checks = checks.collect::<Result<Vec<_>, _>>()?;
-        // No update uses the list yet. One that can't be used is refused all the same, before anything begins.
-        release
+        // A list that can't be used is refused here, before anything begins.
+        let label_renames = release
             .label_renames(&our_labels()?, &checks)
-            .map_err(|error| damaged(error.to_string()))?;
+            .map_err(|error| damaged(error.to_string()))?
+            .to_vec();
         Ok(NewRelease {
             owner_checks: checks,
             id: release.id,
@@ -158,6 +159,7 @@ impl Found {
             contract: release.data_contract.version,
             keeps: release.data_contract.keeps.into(),
             renames: release.operation_renames.into(),
+            label_renames,
         })
     }
 
