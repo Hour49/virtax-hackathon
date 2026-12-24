@@ -37,6 +37,7 @@ use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::Runner;
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::kept_pages::KeptPages;
@@ -61,6 +62,8 @@ pub struct Ports {
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
     pub fleet: Arc<dyn Fleet>,
+    /// Which machine's database `live` and `release` use for each world.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
@@ -321,6 +324,7 @@ impl Made {
             model,
             checks: Arc::new(checks),
             fleet: ports.fleet.clone(),
+            connections: ports.connections.clone(),
             workspace: ports.workspace.clone(),
             dialer: ports.dialer.clone(),
             store: ports.live.clone(),
