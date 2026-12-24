@@ -148,49 +148,52 @@ fn a_version_that_ends_our_program_has_the_same_limit() {
 /// Trouble that is made on purpose.
 type Fails = fn(&Stage);
 
+fn fleet(call: FleetCall, fault: FleetFault) -> impl Fn(&Stage) {
+    move |stage| stage.fleet.faults.next(call, fault)
+}
+
+/// What can go wrong in the look at the plain new app.
+const NEW_APP_FAILS: [(&str, Fails); 11] = [
+    ("no clean point", |stage| {
+        fleet(FleetCall::Publish, FleetFault::Lost)(stage);
+    }),
+    ("a clean point that nobody heard of", |stage| {
+        fleet(FleetCall::Publish, FleetFault::LostButDone)(stage);
+    }),
+    ("a clean point that does not start", |stage| {
+        fleet(FleetCall::Publish, FleetFault::CannotStart)(stage);
+    }),
+    ("no room", |stage| {
+        fleet(FleetCall::CopyWorld, FleetFault::Full)(stage);
+    }),
+    ("no world", |stage| {
+        fleet(FleetCall::CopyWorld, FleetFault::LostButDone)(stage);
+    }),
+    ("a world that starts for ever", |stage| {
+        fleet(FleetCall::CopyWorld, FleetFault::StillStarting)(stage);
+    }),
+    ("database change", |stage| {
+        stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    }),
+    ("gate", |stage| {
+        stage.live.faults.next(LiveCall::OpenGate, LiveFault::Fails);
+    }),
+    ("database", |stage| {
+        stage.checks.faults.next((), our_failure());
+    }),
+    ("no answer", |stage| {
+        stage.checks.faults.next((), no_answer());
+    }),
+    ("the owner's check", |stage| {
+        *stage.new_app.lock().unwrap() = BREAKS_APP;
+    }),
+];
+
 /// The version can't be built, and the plain new app can't be built or tested either. So it was not the
 /// version, however long it takes. The release was fine before, so nothing about it is decided.
 #[test]
 fn while_the_plain_new_app_has_trouble_too_nobody_loses_a_go() {
-    fn fleet(call: FleetCall, fault: FleetFault) -> impl Fn(&Stage) {
-        move |stage| stage.fleet.faults.next(call, fault)
-    }
-    let ways: [(&str, Fails); 11] = [
-        ("no clean point", |stage| {
-            fleet(FleetCall::Publish, FleetFault::Lost)(stage);
-        }),
-        ("a clean point that nobody heard of", |stage| {
-            fleet(FleetCall::Publish, FleetFault::LostButDone)(stage);
-        }),
-        ("a clean point that does not start", |stage| {
-            fleet(FleetCall::Publish, FleetFault::CannotStart)(stage);
-        }),
-        ("no room", |stage| {
-            fleet(FleetCall::CopyWorld, FleetFault::Full)(stage);
-        }),
-        ("no world", |stage| {
-            fleet(FleetCall::CopyWorld, FleetFault::LostButDone)(stage);
-        }),
-        ("a world that starts for ever", |stage| {
-            fleet(FleetCall::CopyWorld, FleetFault::StillStarting)(stage);
-        }),
-        ("database change", |stage| {
-            stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
-        }),
-        ("gate", |stage| {
-            stage.live.faults.next(LiveCall::OpenGate, LiveFault::Fails);
-        }),
-        ("database", |stage| {
-            stage.checks.faults.next((), our_failure());
-        }),
-        ("no answer", |stage| {
-            stage.checks.faults.next((), no_answer());
-        }),
-        ("the owner's check", |stage| {
-            *stage.new_app.lock().unwrap() = BREAKS_APP;
-        }),
-    ];
-    for (name, fails) in ways {
+    for (name, fails) in NEW_APP_FAILS {
         let stage = Stage::new(&[steps(&[NOT_NOW], None)]);
         let program = before_the_versions(&stage);
         for _ in 0..2 * MOST_GOES {
