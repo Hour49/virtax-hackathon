@@ -1,22 +1,34 @@
 // The people of golden path 1, each in a browser of their own, at a running `control`:
-//   node people.js http://app.localhost:PORT/ WORDS FOLDER [chromium|firefox]
+//   node people.js http://app.localhost:PORT/ WORDS GREETING FOLDER [chromium|firefox]
 // They click what stands on the pages. At each moment it prints "@ NAME" and waits for a line, so that whoever started
 // it can look behind the pages meanwhile. The answer to "@ ready PERSON" is a JSON list: words that only the wish puts on
-// a page, as the names of its own test say them. FOLDER gets a picture of each moment.
+// a page, as the names of its own test say them. GREETING begins the first heading of the app's first page. FOLDER gets a picture of each moment.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { BROWSERS } from "../browser/browsers.js";
 
-const [app, WORDS, folder, kind = "chromium"] = process.argv.slice(2);
+const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
 /** Makes a wish and says yes. */
-const YES = "pupil-2";
+const YES = "parent-1";
 /** Never makes one. */
 const STAYS = "pupil-3";
 /** Makes the same wish and says no. */
-const NO = "pupil-4";
+const NO = "parent-2";
 const LONGEST_WISH = 25 * 60_000;
 const NORMAL = "The normal app";
+/** The headings of the page of a wish while it is open. The last two go away by themselves too. */
+const NOT_YET = [
+  "Make a wish",
+  "Your wish is in line",
+  "We are working on your wish",
+  "Your wish has to wait",
+  "We can't show this page right now",
+];
+/** Ours, in the frame of the app, when its machine needs longer than a page waits. It doesn't load itself again there. */
+const STARTING = "The app is starting";
+const LONGEST_START = 2 * 60_000;
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const answers = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
 async function moment(name) {
@@ -26,6 +38,7 @@ async function moment(name) {
   return value;
 }
 let checks = 0;
+let starting = 0;
 const ok = (text) => (checks++, console.log(`    ok  ${text}`));
 
 const browser = await BROWSERS[kind]();
@@ -63,11 +76,30 @@ class Person {
     return tab;
   }
 
-  /** The app in the frame of our page, once it is there. */
+  /** The app in the frame of our page, once its first page is there. Our own pages stand in the same frame. */
   async inside(tab) {
     const frame = await (await tab.locator("iframe").elementHandle()).contentFrame();
-    await frame.getByRole("heading").first().waitFor();
+    const heading = await this.heading(frame);
+    assert.ok(heading.startsWith(GREETING), `${this.name} has "${heading}" in the frame, and not the app`);
     return frame;
+  }
+
+  /** Of the page in the frame, which is loaded again as long as the app only starts. */
+  async heading(frame) {
+    for (const begun = Date.now(); ; ) {
+      const first = frame.getByRole("heading").first();
+      await first.waitFor();
+      const heading = await first.innerText();
+      if (heading !== STARTING) return heading;
+      assert.ok(Date.now() - begun < LONGEST_START, `${this.name}: the app starts for too long`);
+      console.log(`            ${this.name}: "${STARTING}" in the frame, loaded again (${++starting} so far)`);
+      await pause(2_000);
+      await this.again(frame);
+    }
+  }
+
+  async again(frame) {
+    await Promise.all([frame.waitForNavigation(), frame.evaluate(() => location.reload())]);
   }
 
   async picture(tab, what) {
@@ -86,7 +118,8 @@ class Person {
       const link = frame.getByRole("link", { name: mark, exact: true }).first();
       if (!(await link.count())) continue;
       await Promise.all([frame.waitForNavigation(), link.click()]);
-      await frame.getByRole("heading").first().waitFor();
+      const heading = await this.heading(frame);
+      assert.notEqual(heading, "This page could not be shown", `${this.name}, behind "${mark}"`);
       await look(frame);
     }
     return [...seen].sort();
@@ -105,22 +138,30 @@ class Person {
 
   /** In a new tab, and in the one that was open all the time. */
   async hasTheNormalApp(marks, when) {
-    assert.deepEqual(await this.opensTheApp(marks), { label: NORMAL, seen: [] });
-    const frame = await this.inside(this.open);
-    await Promise.all([frame.waitForNavigation(), frame.evaluate(() => location.reload())]);
-    assert.deepEqual(await this.sees(this.open, marks), []);
+    await this.looksAtTheNormalApp(marks);
     ok(`${when}: ${this.name} has the normal app, in a new tab and in the one that is still open`);
   }
 
-  /** From the app to "Your wish is ready to try", without a click in between. */
-  async wishes() {
+  async looksAtTheNormalApp(marks) {
+    assert.deepEqual(await this.opensTheApp(marks), { label: NORMAL, seen: [] });
+    await this.again(await this.inside(this.open));
+    assert.deepEqual(await this.sees(this.open, marks), []);
+  }
+
+  async sendsTheWish() {
     this.wishing = await this.tab();
     const tab = this.wishing;
     await goes(tab, app);
     await tab.getByRole("link", { name: "My wishes" }).click();
     await tab.locator('form[action="/wish"] textarea').fill(WORDS);
-    const [begun, headings] = [Date.now(), []];
     await tab.getByRole("button", { name: "Send my wish" }).click();
+    await tab.locator("h1", { hasNotText: "Make a wish" }).waitFor();
+  }
+
+  /** To "Your wish is ready to try", without a click in between. */
+  async waitsForTheWish() {
+    const tab = this.wishing;
+    const [begun, headings] = [Date.now(), []];
     let heading;
     do {
       assert.ok(Date.now() - begun < LONGEST_WISH, `it takes too long: ${headings}`);
@@ -130,8 +171,8 @@ class Person {
         headings.push(heading);
         console.log(`${String(Date.now() - begun).padStart(7)} ms  ${this.name}: ${heading}`);
       }
-      await new Promise((done) => setTimeout(done, 500));
-    } while (["Make a wish", "Your wish is in line", "We are working on your wish"].includes(heading));
+      await pause(500);
+    } while (NOT_YET.includes(heading));
     assert.equal(heading, "Your wish is ready to try", await tab.locator("main").innerText());
     ok(`${this.name}: the wish is ready to try`);
     await this.picture(tab, "ready");
@@ -185,10 +226,26 @@ const [yes, stays, no] = await Promise.all([YES, STAYS, NO].map((name) => new Pe
 for (const one of [yes, stays, no]) await one.hasTheNormalApp([], "before");
 await moment("before");
 
+/** Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count. */
+async function looksWhileItIsBuilt(who) {
+  let [isReady, looks] = [false, 0];
+  const looking = async () => {
+    while (!isReady) {
+      await stays.looksAtTheNormalApp([]);
+      if (!isReady) looks++;
+      await pause(2_000);
+    }
+  };
+  await Promise.all([who.waitsForTheWish().then(() => (isReady = true)), looking()]);
+  assert.ok(looks, `${stays.name} never looked while the wish was built`);
+  ok(`while it is built: ${stays.name} has the normal app, in a new tab and in the one that is still open, ${looks} times`);
+}
+
 /** Up to the trial. The answer is what only the wish has. */
 async function asksFor(who) {
   const others = [stays, ...(who === no ? [] : [no])];
-  await Promise.all([who.wishes(), others[0].hasTheNormalApp([], "while it is built")]);
+  await who.sendsTheWish();
+  await looksWhileItIsBuilt(who);
   const marks = JSON.parse(await moment(`ready ${who.name}`));
   for (const one of others) await one.hasTheNormalApp(marks, "when it is ready");
   await who.tries(marks);
@@ -225,5 +282,6 @@ await stays.hasTheNormalApp([...marks, ...second], "in the end");
 await moment(`no ${no.name}`);
 
 await browser.close();
+console.log(`            "${STARTING}" was in a frame ${starting} times`);
 console.log(`${checks} checks in ${kind}, 0 failed`);
 process.exit(0);

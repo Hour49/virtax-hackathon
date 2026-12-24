@@ -68,7 +68,7 @@ pub struct Town {
     pub author: Arc<Author>,
     served: Arc<Mutex<Vec<Served>>>,
     live: Arc<FakeLive>,
-    ledger: Arc<FakeLedger>,
+    pub ledger: Arc<FakeLedger>,
     platform: Arc<FakePlatform>,
     public: Street,
     _shell: Shell,

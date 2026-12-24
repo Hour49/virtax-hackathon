@@ -1,8 +1,12 @@
-//! What golden path 1 on virtax needs besides `control` itself, a browser and `vx` (`evidence/golden-1`):
+//! What golden path 1 on virtax needs besides a browser and `vx` (`evidence/golden-1`):
 //!
-//! - `ledger FILE`: every wish and every machine that a running `control` has written down, as one line of JSON.
-//! - `rehearse ADDRESS`: the whole program with the fakes and the small app of the offline test, for real browsers,
-//!   until its input ends. So the people of the live run can be tried without virtax and without an AI.
+//! - `serve PROFILE`: `control` with its own wiring, and nothing in the place of any part of it.
+//! - `rehearse ADDRESS`: the whole program with the fakes and the small app of the offline test, for real browsers.
+//!   So the people of the live run can be tried without virtax and without an AI.
+//!
+//! Both say one line when they are ready. Then each line `ledger` on the input gets one line of JSON: every wish and
+//! every machine that is written down. It comes through the connection of the program itself, because whoever opens the
+//! file a second time holds up its commits. A TERM or the end of the input stops them.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[path = "../app.rs"]
@@ -20,13 +24,23 @@ mod shell;
 #[path = "../town.rs"]
 mod town;
 
+use control::frame::StartSteps;
+use control::shell::data::DataEndpoint;
+use control::shell::log::log;
+use control::shell::serve::{Entrance, Shell};
+use control::shell::settings::Settings;
+use control::shell::site::Public;
+use control::wiring::connect;
 use serde_json::json;
-use std::path::Path;
+use std::fmt::Display;
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, stdin};
+use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
 use town::Town;
-use yours_adapter_sqlite::SqliteLedger;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 use yours_core::ports::ledger::Ledger;
 
 /// Long enough for the page "We are working on your wish" to be seen.
@@ -37,20 +51,78 @@ async fn main() {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
-        ["ledger", file] => {
-            let ledger = SqliteLedger::open(Path::new(file)).await.unwrap();
-            let versions = ledger.versions().await.unwrap();
-            let machines = ledger.machines_there().await.unwrap();
-            println!("{}", json!({ "versions": versions, "machines": machines }));
-        }
+        ["serve", profile] => serve(profile).await,
         ["rehearse", address] => {
             let door = TcpListener::bind(address).await.unwrap();
             let host = format!("localhost:{}", door.local_addr().unwrap().port());
             let (nobody, _) = shell::door();
-            let _town = Town::behind(Box::new(door), nobody, &host, AN_ANSWER_TAKES).await;
+            let town = Town::behind(Box::new(door), nobody, &host, AN_ANSWER_TAKES).await;
             println!("http://app.{host}/");
-            stdin().read_to_end(&mut Vec::new()).await.unwrap();
+            answers(&*town.ledger).await;
         }
-        _ => panic!("ledger FILE, or rehearse ADDRESS"),
+        _ => panic!("serve PROFILE, or rehearse ADDRESS"),
     }
+}
+
+/// As in `main.rs` of `control`, but for the page that people see while it starts.
+async fn serve(profile: &str) {
+    or_end(log(LevelFilter::INFO, std::io::stderr).try_init());
+    // What a panic says may contain a request or a key.
+    std::panic::set_hook(Box::new(|panic| {
+        let place = panic.location().map(ToString::to_string);
+        tracing::error!(place, "task panicked");
+    }));
+    let text = or_end(std::fs::read_to_string(profile));
+    let settings = or_end(Settings::read(&text, &|name| std::env::var_os(name)));
+    let public = or_end(TcpListener::bind(settings.public_address).await);
+    let data = or_end(TcpListener::bind(settings.data_address).await);
+    let port = settings.public_address.port();
+    let parts = or_end(connect(&settings, port, &StartSteps::default()).await);
+    let shell = Shell::start(
+        Entrance {
+            door: Box::new(public),
+            site: Arc::new(Public::new(&settings.host, parts.sites)),
+        },
+        Entrance {
+            door: Box::new(data),
+            site: Arc::new(DataEndpoint::new(parts.doorman_key, parts.access)),
+        },
+        parts.work,
+        settings.limits,
+    );
+    println!("ready");
+    answers(&*parts.ledger).await;
+    let cut_off = shell.stop().await;
+    if cut_off.requests != 0 || !cut_off.work.is_empty() {
+        tracing::error!(requests = cut_off.requests, work = ?cut_off.work, "stop deadline reached");
+    }
+}
+
+/// One line after the other, so there is only one read at a time.
+async fn answers(ledger: &dyn Ledger) {
+    let mut terminate = signal(SignalKind::terminate()).unwrap();
+    let mut lines = BufReader::new(stdin()).lines();
+    loop {
+        let line = tokio::select! {
+            line = lines.next_line() => or_end(line),
+            _ = terminate.recv() => None,
+        };
+        match line.as_deref() {
+            Some("ledger") => {
+                let versions = or_end(ledger.versions().await);
+                let machines = or_end(ledger.machines_there().await);
+                println!("{}", json!({ "versions": versions, "machines": machines }));
+            }
+            Some(_) => panic!("only `ledger`"),
+            None => return,
+        }
+    }
+}
+
+/// Says why, which the panic of `serve` doesn't.
+fn or_end<T, E: Display>(result: Result<T, E>) -> T {
+    result.unwrap_or_else(|why| {
+        eprintln!("{why}");
+        std::process::exit(1)
+    })
 }
