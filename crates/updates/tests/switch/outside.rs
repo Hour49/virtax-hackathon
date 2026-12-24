@@ -1,8 +1,9 @@
 //! What the switch talks to: the fakes, with a place around every call where the program can end.
 
-use std::future::Future;
+use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use yours_core::Answer;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId};
@@ -25,11 +26,28 @@ use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::run;
 use yours_testkit::updates::FakeOpenYeses;
+use yours_updates::copy::PauseLimit;
 
 /// One of the fakes, as the program sees it.
 pub struct Seam<T> {
     pub inner: Arc<T>,
     pub places: Arc<Places>,
+}
+
+/// The people have waited long enough as soon as a call hangs.
+pub struct Limit(pub Arc<Places>);
+
+impl PauseLimit for Limit {
+    fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        self.0.note("the time begins");
+        Box::pin(poll_fn(|_| {
+            if self.0.is_hanging() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        }))
+    }
 }
 
 /// Our own look. A failure that was planned for the program is not ours.

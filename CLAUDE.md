@@ -1,4 +1,4 @@
-# Apps that become yours
+# Wishtree: apps that become yours
 
 One app, as many versions as people need, and every version still gets the updates. Built on virtax for its
 holiday hackathon. [SPEC.md](SPEC.md) says what we build and why. This file says how we work.
