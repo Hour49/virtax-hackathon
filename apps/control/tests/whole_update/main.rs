@@ -53,10 +53,22 @@ const VISITOR: &str = "pupil-3";
 const OLD: &str = "shared with you, in deadline order.";
 const NEW: &str = "shared with you, in due order.";
 const LONGEST: Duration = Duration::from_secs(900);
+/// How often the first visits, all together, may load "The app is starting" again.
+const LOADS_AGAIN: usize = 3;
 
 fn setting(name: &str) -> String {
     let set = std::env::var(name);
     set.unwrap_or_else(|_| panic!("{name} is not set: start this with whole-update.sh"))
+}
+
+/// After how long the browser loads this page again, if it is the one of a machine that still starts. No other
+/// failure counts, also not one that the browser would load again.
+fn still_starts(page: &str) -> Option<Duration> {
+    let (head, body) = page.split_once("\r\n\r\n")?;
+    let ours = head.starts_with("HTTP/1.1 503") && body.contains("The app is starting");
+    let seconds = head.lines().find_map(|line| line.strip_prefix("refresh: "));
+    let seconds = seconds.filter(|_| ours)?;
+    Some(Duration::from_secs(seconds.parse().ok()?))
 }
 
 /// What stays when `control` ends.
@@ -181,6 +193,33 @@ impl Open {
         page
     }
 
+    /// Everybody's first page, before the update: the sessions of the three with a wish, and the visitor's. On a
+    /// busy computer a machine can need longer than the router waits. Only here is that no failure: from the
+    /// beginning of the update on, nobody may get such a page.
+    async fn first_visits(&self) -> (Vec<String>, String) {
+        let everybody = ALL.iter().map(|wish| (wish.who, wish.reads()));
+        let (mut sessions, mut left) = (Vec::new(), LOADS_AGAIN);
+        for (who, reads) in everybody.chain([(VISITOR, OLD)]) {
+            let session = self.browser.signs_in(who).await;
+            let page = loop {
+                let page = self.browser.opens(&session, "/").await;
+                match still_starts(&page) {
+                    Some(wait) if left > 0 => {
+                        left -= 1;
+                        println!("{who}: the app is starting, {left} more loads");
+                        sleep(wait).await;
+                    }
+                    _ => break page,
+                }
+            };
+            assert!(page.starts_with("HTTP/1.1 200"), "{who}: {page}");
+            assert!(page.contains(reads), "{who}: {page}");
+            sessions.push(session);
+        }
+        let visitor = sessions.pop().unwrap();
+        (sessions, visitor)
+    }
+
     /// Until the update is over, or asks the owner something. Somebody uses the normal app meanwhile. The second
     /// one is how many pages they got.
     async fn goes_on(&self, visitor: &str) -> (Stops, usize) {
@@ -213,6 +252,29 @@ enum Stops {
     Over(How),
 }
 
+#[test]
+fn only_a_machine_that_still_starts_is_loaded_again() {
+    let page = |status: &str, refresh: &str, body: &str| {
+        still_starts(&format!("HTTP/1.1 {status}\r\n{refresh}\r\n{body}"))
+    };
+    let (again, starting) = ("refresh: 5\r\n", "<h1>The app is starting</h1>");
+    let busy = "503 Service Unavailable";
+    assert_eq!(page(busy, again, starting), Some(Duration::from_secs(5)));
+    for (status, refresh, body) in [
+        (busy, "", starting),
+        (busy, "", "The app is starting\r\nrefresh: 5\r\n"),
+        (busy, "refresh: 2\r\n", "<h1>Another page of ours</h1>"),
+        ("502 Bad Gateway", again, starting),
+        ("200 OK", again, starting),
+    ] {
+        assert_eq!(
+            page(status, refresh, body),
+            None,
+            "{status} {refresh} {body}"
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the images of whole-update.sh"]
 async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_others_safe() {
@@ -224,15 +286,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     puts_in(&server.live(&database).await).await;
 
     let open = server.opens().await;
-    let mut sessions = Vec::new();
-    for wish in ALL {
-        let session = open.browser.signs_in(wish.who).await;
-        let page = open.sees(&session).await;
-        assert!(page.contains(wish.reads()), "{}: {page}", wish.who);
-        sessions.push(session);
-    }
-    let visitor = open.browser.signs_in(VISITOR).await;
-    assert!(open.sees(&visitor).await.contains(OLD));
+    let (sessions, visitor) = open.first_visits().await;
 
     let update = open.update.begin(&release("release-2")).await.unwrap();
     let (stops, pages) = open.goes_on(&visitor).await;
