@@ -182,6 +182,17 @@ fn an_old_version_with_a_page_that_breaks_both_times_was_seen() {
     assert_eq!(verdict(&stage), Failed, "and what it finds can be lost");
 }
 
+/// The old version may have shown records there, so nobody knows whether the new one has lost them.
+#[test]
+fn a_page_of_the_old_version_that_breaks_both_times_hides_no_loss() {
+    let old = App::new([("/", broken(502))]);
+    let stage = Stage::new(&["a"], &["a"], old, asks(&[]));
+    assert_eq!(verdict(&stage), Unsure);
+    let old = App::new([("/", page(&["a"], &["/list"])), ("/list", broken(502))]);
+    let stage = Stage::new(&["a", "b"], &["a", "b"], old, asks(&["a"]));
+    assert_eq!(verdict(&stage), Unsure);
+}
+
 /// The first error can be our own silence.
 #[test]
 fn what_the_second_look_finds_counts() {
