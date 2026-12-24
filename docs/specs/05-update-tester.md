@@ -41,6 +41,23 @@ Parents first. For each version:
 4. At most three tries, each from a new fork.
 5. A merge without conflicts is not enough. The version must still pass its check, the checks of its parent, and the owner's checks for the new release.
 
+**Who does what.** The run of the update asks for **one try at a time** (`BuildAgain::one_try` in `crates/core/src/ports/updates.rs`). `updates::rebuild` does this one try: the merge, or else the question to the AI, and the clean point. The run does the rest:
+
+| | One try (`updates::rebuild`) | The run |
+|---|---|---|
+| Counting to three | no | yes, written down before the try begins. A try can still fail long after it was built, for example in the comparison |
+| Checks | no | yes. They need a world with the new data, and the comparison uses the same one |
+| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart |
+| After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
+
+Try 1 is the merge. If it does not fit, the same try asks the AI. Tries 2 and 3 always ask the AI. The answer is one of these:
+
+| Answer | Then |
+|---|---|
+| Carried over, or rebuilt | The run tests this build. If it fails, the next try gets the reason |
+| Not usable | It costs a try. After the third one the version has failed, and the last reason goes to the owner |
+| Not now: the platform or the AI could not be reached | It costs no try. The same one comes again later |
+
 The AI may not change the check. If the check itself no longer fits, for example because the page moved, that is a decision for a person.
 
 ## 3. Four-way check

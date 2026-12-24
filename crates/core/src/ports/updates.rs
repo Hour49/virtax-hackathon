@@ -6,6 +6,7 @@ use crate::formats::release::{AppSource, Migration};
 use crate::ids::{PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::versions::{CheckError, LastFailure};
+use crate::serves::AppVersion;
 use crate::version::{Build, BuiltOn, OldVersionSafety, Verdict, VersionRecord};
 
 /// Releases that are ready to be read. The ledger has only their IDs, and after a restart the run needs
@@ -35,37 +36,74 @@ pub enum ReleaseError {
     Failed { why: String },
 }
 
-/// One try to build a version again: the merge if it still fits, or else the AI, and then a clean point
-/// (spec 05, "Build every version again").
-pub trait Rebuilder: Send + Sync {
-    /// Every try starts from a new fork. After a crash the same order comes again, and what the first
-    /// one left was retired before. Counting the tries and testing the result is the caller's job.
-    fn build<'a>(&'a self, order: &'a BuildOrder) -> Answer<'a, Build, NoBuild>;
+/// One try to bring a wish to the new release (spec 05, "Build every version again"). `updates::rebuild`
+/// does it, and the run of the update asks for it.
+///
+/// **What a try is:** a new fork of the new parent, the change in it, and a clean point.
+/// - Try 1 carries the change over with a three-way merge. If it does not fit, the same try asks the AI.
+/// - Tries 2 and 3 always ask the AI, because what the try before made did not pass.
+///
+/// **What the run does itself,** and nobody else: it counts the tries, writes each one down before it
+/// begins, makes the worlds with the new data, runs the checks and the comparison in them, and says when
+/// no try is left. A try can still fail long after this call, so only the run can count.
+pub trait BuildAgain: Send + Sync {
+    /// Nothing is stored about it in the ledger except by the fleet. After a crash the same order comes
+    /// again, and the run has retired whatever had `order.version` before. The same question must not be
+    /// paid twice then: the reply cache knows it by the version and the number of the try.
+    ///
+    /// After an error, nothing of this try is left, and no clean point has this version.
+    fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild>;
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct BuildOrder {
-    pub update: UpdateId,
-    /// The version as it runs now, with its change, its check and its words.
+pub struct TryOrder {
+    /// The version as it runs now. Its build has the change, the locked check and the clean point of the
+    /// app **with** the wish.
     pub old: VersionRecord,
-    /// The ID for the new one.
+    /// The clean point that `old` was built on: the app **without** the wish, for the merge.
+    pub old_parent: PointId,
+    /// The ID that the new one gets.
     pub version: VersionId,
     pub release: ReleaseId,
-    pub on: BuiltOn,
-    /// The clean point of what it is built on.
-    pub parent: PointId,
-    /// From 1.
+    pub parent: NewParent,
+    /// From 1 to 3.
     pub number: u8,
-    /// Why the try before came to nothing. `None` for the first one, and when a restart came between.
+    /// Why the try before did not pass. `None` only for try 1.
     pub last_failure: Option<LastFailure>,
+}
+
+/// What it is built on now. When its parent is a wish too, this is the parent's new build, and it has
+/// passed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewParent {
+    pub version: AppVersion,
+    pub on: BuiltOn,
+    pub point: PointId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuiltAgain {
+    /// It has the old check, unchanged. `hash` is `BuildHash::of` the parent's `on`, `files` and the
+    /// check. `clean_point` was published as `order.version`. No check ran on it yet.
+    pub build: Build,
+    pub how: How,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
+    CarriedOver,
+    Rebuilt,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoBuild {
-    /// It counts as a try.
+    /// It costs a try: the answer of the AI breaks the format, or does not fit the files. The next try
+    /// gets the reason. It goes to the AI, so it has no expectation of the check and nobody's data.
     #[error("nothing usable came out: {why}")]
     NotUsable { why: String },
-    /// The platform or the AI could not be reached. The same try goes on later.
+    /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, or the
+    /// money for the AI is used up. The same try comes again later.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
 }

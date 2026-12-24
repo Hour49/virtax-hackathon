@@ -1,4 +1,4 @@
-//! Fakes of what the run of an update asks for: `Releases`, `Rebuilder`, `FourWay` and `OldWithNew`.
+//! Fakes of what the run of an update asks for: `Releases`, `BuildAgain`, `FourWay` and `OldWithNew`.
 //! The test says each answer. What they were not told, they refuse and say so.
 
 use crate::fault::Faults;
@@ -6,16 +6,17 @@ use crate::lock;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
-use yours_core::formats::change::{Block, SourceFile};
+use yours_core::formats::change::{Block, Change, SourceFile};
 use yours_core::ids::{BuildHash, Hash, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{
-    BuildOrder, Compared, FourWay, NewRelease, NoBuild, OldWithNew, Rebuilder, ReleaseError,
-    Releases, Worlds,
+    BuildAgain, BuiltAgain, Compared, FourWay, How, NewRelease, NoBuild, OldWithNew, ReleaseError,
+    Releases, TryOrder, Worlds,
 };
 use yours_core::ports::versions::{CheckError, VisitError};
-use yours_core::version::{Build, OldVersionSafety, Verdict, VersionRecord};
+use yours_core::text::Few;
+use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord};
 
 #[derive(Default)]
 pub struct FakeReleases(Mutex<BTreeMap<ReleaseId, NewRelease>>);
@@ -35,20 +36,23 @@ impl Releases for FakeReleases {
 /// How one try ends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Makes {
-    /// A version whose page `pages/steps.php` has this text.
-    Page(String),
+    /// The change still fits.
+    CarriedOver,
+    /// The AI wrote this text into every file of the wish.
+    Rebuilt(String),
     NotUsable,
     NotNow,
 }
 
-/// Publishes for real, in the fleet of the test. A try that nobody planned is carried over as it was.
-pub struct FakeRebuilder {
+/// The fake of `BuildAgain`. It publishes for real, in the fleet of the test. Try 1 is carried over if
+/// nobody planned it, and every later try has to be planned. It takes changes that are whole new files.
+pub struct FakeBuildAgain {
     fleet: Arc<dyn Fleet>,
     plans: Mutex<BTreeMap<(VersionId, u8), Makes>>,
-    orders: Mutex<Vec<BuildOrder>>,
+    orders: Mutex<Vec<TryOrder>>,
 }
 
-impl FakeRebuilder {
+impl FakeBuildAgain {
     pub fn new(fleet: Arc<dyn Fleet>) -> Self {
         Self {
             fleet,
@@ -57,73 +61,87 @@ impl FakeRebuilder {
         }
     }
 
+    /// `version` is the old one.
     pub fn plan(&self, version: &VersionId, number: u8, makes: Makes) {
         lock(&self.plans).insert((version.clone(), number), makes);
     }
 
-    /// Every order so far.
-    pub fn orders(&self) -> Vec<BuildOrder> {
+    /// Every order so far. A test can look that the number and the last failure are right.
+    pub fn orders(&self) -> Vec<TryOrder> {
         lock(&self.orders).clone()
     }
 }
 
-/// The files that a change makes when every block is a whole new file.
-fn files(build: &Build) -> Vec<SourceFile> {
-    let blocks = build.change.as_slice().iter();
-    let new = blocks.filter_map(|block| match block {
-        Block::New { file, content } => Some(SourceFile {
-            path: file.clone(),
-            content: content.clone().into_bytes(),
-        }),
-        Block::Edit { .. } => None,
-    });
-    new.collect()
+fn not_now(why: impl ToString) -> NoBuild {
+    let why = why.to_string();
+    NoBuild::NotNow { why }
 }
 
-impl Rebuilder for FakeRebuilder {
-    fn build<'a>(&'a self, order: &'a BuildOrder) -> Answer<'a, Build, NoBuild> {
+/// The files of the wish and the change that makes them, all with this text if there is one.
+fn written(old: &Build, text: Option<&str>) -> Result<(Vec<SourceFile>, Change), NoBuild> {
+    let (mut files, mut blocks) = (Vec::new(), Vec::new());
+    for block in old.change.as_slice() {
+        let Block::New { file, content } = block else {
+            return Err(not_now("this fake takes new files only"));
+        };
+        let content = text.unwrap_or(content).to_owned();
+        files.push(SourceFile {
+            path: file.clone(),
+            content: content.clone().into_bytes(),
+        });
+        let file = file.clone();
+        blocks.push(Block::New { file, content });
+    }
+    Ok((files, Few::new(blocks).map_err(not_now)?))
+}
+
+impl BuildAgain for FakeBuildAgain {
+    fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild> {
         Box::pin(async move {
             lock(&self.orders).push(order.clone());
-            let refused = |why: &dyn ToString| NoBuild::NotNow {
-                why: why.to_string(),
-            };
             let old = order.old.build.as_ref();
-            let old = old.ok_or_else(|| refused(&"the old version has no build"))?;
-            let plan = lock(&self.plans)
-                .get(&(order.old.id.clone(), order.number))
-                .cloned();
-            let mut files = files(old);
-            match plan {
-                None => {}
-                Some(Makes::Page(text)) => {
-                    for file in &mut files {
-                        file.content = text.clone().into_bytes();
-                    }
-                }
+            let old = old.ok_or_else(|| not_now("the old version has no build"))?;
+            let id = (order.old.id.clone(), order.number);
+            let planned = lock(&self.plans).get(&id).cloned();
+            let (new_text, how) = match planned {
+                None if order.number > 1 => return Err(not_now("nobody planned this try")),
+                None | Some(Makes::CarriedOver) => (None, How::CarriedOver),
+                Some(Makes::Rebuilt(text)) => (Some(text), How::Rebuilt),
                 Some(Makes::NotUsable) => {
-                    let why = "planned".to_owned();
+                    let why = "a planned answer that does not fit".to_owned();
                     return Err(NoBuild::NotUsable { why });
                 }
-                Some(Makes::NotNow) => return Err(refused(&"planned")),
-            }
+                Some(Makes::NotNow) => return Err(not_now("planned")),
+            };
+            let (files, change) = written(old, new_text.as_deref())?;
             let hashes: BTreeMap<_, _> = files
                 .iter()
                 .map(|file| (file.path.clone(), Hash::of(&file.content)))
                 .collect();
-            let hash = BuildHash::of(&order.on, &hashes, &old.check).map_err(|e| refused(&e))?;
+            let made_by = match how {
+                How::CarriedOver => old.made_by.clone(),
+                How::Rebuilt => MadeBy {
+                    model: "a-fake-model".to_owned(),
+                    prompt_version: "1".to_owned(),
+                },
+            };
             let new = NewBuild {
                 version: order.version.clone(),
-                parent: order.parent.clone(),
+                parent: order.parent.point.clone(),
                 files,
             };
-            let clean_point = self.fleet.publish(&new).await.map_err(|e| refused(&e))?;
-            Ok(Build {
+            let hash = BuildHash::of(&order.parent.on, &hashes, &old.check).map_err(not_now)?;
+            let clean_point = self.fleet.publish(&new).await.map_err(not_now)?;
+            let build = Build {
                 hash,
                 release: order.release.clone(),
+                change,
                 files: hashes,
+                check: old.check.clone(),
                 clean_point,
-                ..old.clone()
-            })
+                made_by,
+            };
+            Ok(BuiltAgain { build, how })
         })
     }
 }
