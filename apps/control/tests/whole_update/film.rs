@@ -1,7 +1,7 @@
 //! The same update while `demo/record/update-take.sh` films it, for a rehearsal without virtax: the owner's buttons are
 //! pressed at their pages, by the pointer of the take. What the two tell each other is at the top of `take-hooks.sh`.
 
-use crate::wishes::{ALL, ASKS};
+use crate::wishes::{ALL, ASKS, ASKS_TOO, FITS_NOT};
 use crate::{Open, VISITOR};
 use control::updates::Standing;
 use serde_json::json;
@@ -24,6 +24,19 @@ pub async fn begins(film: Option<&Film>, open: &Open) -> UpdateId {
     };
     film.gets_ready(open).await;
     film.begins(open).await
+}
+
+/// The question about `ASKS`. In a filmed run there is a second one.
+pub fn question<'a>(film: Option<&Film>, questions: &'a [Question]) -> &'a Question {
+    let mut asked: Vec<_> = questions.iter().map(|one| one.version.as_str()).collect();
+    asked.sort_unstable();
+    let expected: &[&str] = match film {
+        Some(_) => &[ASKS_TOO.id, ASKS.id],
+        None => &[ASKS.id],
+    };
+    assert_eq!(asked, expected, "only these have a script");
+    let about = questions.iter().find(|one| one.version.as_str() == ASKS.id);
+    about.unwrap()
 }
 
 /// The owner's yes, in the same way.
@@ -105,22 +118,31 @@ impl Film {
         updates.remove(0).id
     }
 
-    /// The owner's yes to the only question, and the ledger has it from them.
+    /// The owner's yes to both questions, and the ledger has each from them. Between the two the update asks nobody for
+    /// a moment, so only the ledger can say when it is over.
     async fn says_yes(&self, open: &Open, update: &UpdateId) {
-        self.tells("asks", ASKS.id);
-        self.waits("the owner said yes", || {
-            !matches!(open.update.standing(), Standing::WaitsForOwner { .. })
-        })
-        .await;
-        let row = open.ledger.update(update).await.unwrap().unwrap();
-        let row = serde_json::to_value(&row.versions).unwrap();
-        let owner = &row[ASKS.id]["tries"]["last"]["built"]["owner"];
-        assert_eq!(*owner, json!({ "by": OWNER, "is_fine": true }));
+        let wishes = [ASKS.id, ASKS_TOO.id];
+        self.tells("asks", &wishes.join(" "));
+        let since = Instant::now();
+        loop {
+            let row = open.ledger.update(update).await.unwrap().unwrap();
+            let row = serde_json::to_value(&row.versions).unwrap();
+            let owners = wishes.map(|wish| row[wish]["tries"]["last"]["built"]["owner"].clone());
+            if owners.iter().all(|owner| !owner.is_null()) {
+                let yes = json!({ "by": OWNER, "is_fine": true });
+                assert_eq!(owners, [yes.clone(), yes]);
+                return;
+            }
+            let ended = self.hears("filmed");
+            assert_eq!(ended, None, "the take has ended before the owner's yes");
+            assert!(since.elapsed() < LONGEST, "not in time: {owners:?}");
+            sleep(Duration::from_millis(200)).await;
+        }
     }
 
     /// Everybody opens the app again, and the windows close.
     pub async fn is_over(&self) {
-        self.tells("switched", "");
+        self.tells("switched", FITS_NOT.who);
         let since = Instant::now();
         while self.hears("filmed").is_none() {
             assert!(since.elapsed() < LONGEST, "the film does not end");

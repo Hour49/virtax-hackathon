@@ -36,7 +36,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use virtax::Virtax;
 use wire::Line;
-use wishes::{ALL, ASKS, FITS, FITS_NOT, puts_in};
+use wishes::{ASKS, FITS, FITS_NOT, Wish, puts_in};
 use yours_adapter_postgres::v1::Postgres;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::MachineId;
@@ -45,7 +45,6 @@ use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::serves::World;
 use yours_fleet::machines;
-use yours_testkit::build::version;
 use yours_testkit::guest::Inside;
 use yours_testkit::platform::FakePlatform;
 use yours_updates::run::{How, Question};
@@ -199,11 +198,11 @@ impl Open {
         page
     }
 
-    /// Everybody's first page, before the update: the sessions of the three with a wish, and the visitor's. On a
+    /// Everybody's first page, before the update: the sessions of those with a wish, and the visitor's. On a
     /// busy computer a machine can need longer than the router waits. Only here is that no failure: from the
     /// beginning of the update on, nobody may get such a page.
-    async fn first_visits(&self) -> (Vec<String>, String) {
-        let everybody = ALL.iter().map(|wish| (wish.who, wish.reads()));
+    async fn first_visits(&self, wishes: &[&Wish]) -> (Vec<String>, String) {
+        let everybody = wishes.iter().map(|wish| (wish.who, wish.reads()));
         let (mut sessions, mut left) = (Vec::new(), LOADS_AGAIN);
         for (who, reads) in everybody.chain([(VISITOR, OLD)]) {
             let session = self.browser.signs_in(who).await;
@@ -289,22 +288,20 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let database = live::first_database(server.real(), LiveSchool::Test, platform, streams).await;
     let database = database.unwrap();
     server.opens().await.stops().await;
-    puts_in(&server.live(&database).await).await;
+    let film = Film::of_this_run();
+    let wishes = wishes::of_a_run(film.is_some());
+    puts_in(&server.live(&database).await, wishes).await;
 
     let open = server.opens().await;
-    let (sessions, visitor) = open.first_visits().await;
+    let (sessions, visitor) = open.first_visits(wishes).await;
 
-    let film = Film::of_this_run();
     let update = film::begins(film.as_ref(), &open).await;
     let (stops, pages) = open.goes_on(&visitor).await;
     assert!(pages > 10, "{pages} pages");
     let Stops::Asks(questions) = stops else {
         panic!("nobody was asked: {stops:?}")
     };
-    let [question] = &questions[..] else {
-        panic!("only one wish has a script: {questions:?}")
-    };
-    assert_eq!(question.version, version(ASKS.id));
+    let question = film::question(film.as_ref(), &questions);
     // The run has put both pages where the frames of the owner's page read them.
     let shown = KeptPagesFolder::beside(&server.real().ledger_file);
     let kept = shown.kept(&update, &question.version).await.unwrap();
