@@ -145,9 +145,11 @@ elif verb == "exec":
     elif "pg_postmaster_start_time" in text:
         print("always the same" if os.environ.get("FAULT") == "old memory" else thing["id"])
     elif "LEFT JOIN" in text:
+        # The script waits for 50 answers of each client before its first cut. So with 10 there, one is missing at any speed.
         lost = os.environ.get("FAULT") == "a lost save"
         for saved in point["saved"]:
-            print(f"{saved - 10 * lost}|{saved - 10 * lost}")
+            there = 10 if lost else saved
+            print(f"{there}|{there}")
     elif "php" in args:
         first, tail = args[-2:]
         blind, dirty = os.environ.get("FAULT") == "blind", os.environ.get("FAULT") == "somebody else"
