@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use yours_core::formats::check::{Check, FailureReason, SavedCheck};
+use yours_core::ports::live::StoreError;
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
 use yours_testkit::answers::check_run;
 use yours_testkit::build::looks_for;
@@ -379,25 +380,36 @@ fn while_the_new_app_has_trouble_too_it_costs_nothing() {
     comes_along(&stage, &program, "the new app answers again");
 }
 
-/// Our database is away.
+const OUR_FAILURES: [(&str, Without); 2] = [
+    ("our database is away", |check| {
+        with_the_old_text(check, || Err(our_failure()))
+    }),
+    ("nothing has begun", |check| {
+        let why = "a planned failure of the database".to_owned();
+        let error = CheckError::NotBegun(StoreError::Failed { why });
+        with_the_old_text(check, || Err(error))
+    }),
+];
+
 #[test]
 fn a_failure_of_ours_in_the_proof_costs_nothing() {
     for parent in PARENTS {
-        let stage = school(&on(parent, &[GOOD]), &["steps"]);
-        answers(&stage, |check| {
-            with_the_old_text(check, || Err(our_failure()))
-        });
-        let program = until_its_turn(&stage, "good");
-        stage.trouble.main_app.store(true, Ordering::SeqCst);
-        for _ in 0..2 * MOST_GOES {
-            waits(&program, parent);
-            assert_eq!(stage.goes("steps"), 0, "on {parent}: it is given back");
-            assert_eq!(failures(&stage), [].into(), "on {parent}");
-            assert_eq!(built(&stage), [0; 0], "on {parent}");
+        for (name, without) in OUR_FAILURES {
+            let what = format!("{name}, on {parent}");
+            let stage = school(&on(parent, &[GOOD]), &["steps"]);
+            answers(&stage, without);
+            let program = until_its_turn(&stage, "good");
+            stage.trouble.main_app.store(true, Ordering::SeqCst);
+            for _ in 0..2 * MOST_GOES {
+                waits(&program, &what);
+                assert_eq!(stage.goes("steps"), 0, "{what}: it is given back");
+                assert_eq!(failures(&stage), [].into(), "{what}");
+                assert_eq!(built(&stage), [0; 0], "{what}");
+            }
+            stage.trouble.main_app.store(false, Ordering::SeqCst);
+            answers(&stage, is_gone);
+            comes_along(&stage, &program, &what);
         }
-        stage.trouble.main_app.store(false, Ordering::SeqCst);
-        answers(&stage, is_gone);
-        comes_along(&stage, &program, parent);
     }
 }
 
