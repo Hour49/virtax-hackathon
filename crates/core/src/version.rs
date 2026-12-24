@@ -84,6 +84,32 @@ pub struct Build {
     pub made_by: MadeBy,
 }
 
+/// What a build is made on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuiltOn {
+    /// The main app of this release.
+    Release(ReleaseId),
+    /// Another wish, in exactly this build.
+    Version(BuildHash),
+}
+
+impl BuildHash {
+    /// `files` holds `Hash::of` every changed file, as in `Build`. How the VM runs the app needs no
+    /// place of its own: a release never changes its image, and every chain of builds ends at one.
+    ///
+    /// It hashes JSON, which keeps the parts apart. Approvals are stored with this hash, so another
+    /// format makes all of them worthless.
+    pub fn of(
+        on: &BuiltOn,
+        files: &BTreeMap<FilePath, Hash>,
+        check: &Check,
+    ) -> Result<Self, serde_json::Error> {
+        let bytes = serde_json::to_vec(&(on, files, check))?;
+        Ok(Self(Hash::of(&bytes)))
+    }
+}
+
 /// The clean point of the main app of one release. The bases of two releases exist side by side while
 /// an update is tested.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
