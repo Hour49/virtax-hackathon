@@ -196,6 +196,50 @@ fn a_wish_can_add_a_part_like_the_shared_ones() {
     assert_eq!(of(&new(&a)), DIFFERENT);
 }
 
+/// Release 2 of the class app puts the title of a task into a `header`. The old pages have none there, so nobody can
+/// say that the wish doesn't change it.
+#[test]
+fn a_part_that_only_the_new_app_has_is_like_the_page_around_it() {
+    let (old, wish) = ("<h1>Map</h1><p>29 Dec</p>", "<h1>Map</h1><p>in 6 days</p>");
+    let new = |date: &str| format!("<header><h1>Map</h1><p>{date}</p></header>");
+    let (b, b_plus) = (new("29 Dec"), new("in 6 days"));
+    assert_eq!(said(&mains(old, wish, &b, &b_plus)), DIFFERENT);
+    // On a page that the wish leaves alone, there is no such doubt.
+    assert_eq!(said(&mains(old, old, &b, &b_plus)), WRONG);
+    // Both bring a part of their own, and the version has both. It is right, but nobody knows which one is which.
+    let (own, other) = (
+        "<header>Steps</header><p>A</p>",
+        "<p>A</p><footer>7a</footer><header>7a</header>",
+    );
+    let both = "<header>Steps</header><p>A</p><footer>7a</footer><header>7a</header>";
+    assert_eq!(said(&mains("<p>A</p>", own, other, both)), DIFFERENT);
+}
+
+/// The release puts another `nav` in front of the menu, or takes one away there and has a new one at the end. So the
+/// parts have other numbers now, and a line of the wish could stand in the wrong one.
+#[test]
+fn a_shared_part_is_not_known_by_its_number_alone() {
+    let nav = |name: &str| format!("<nav><b>{name}</b>\n</nav>");
+    let around = |before: &str, after: &str| {
+        let shell = "<div class=\"shell\">";
+        let html = swap(&page("A"), shell, &format!("{before}{shell}"));
+        swap(&html, "<footer>", &format!("{after}<footer>"))
+    };
+    let line = "<a href=\"/week\">This week</a>\n";
+    let behind = |html: &str, item: &str| swap(html, item, &format!("{item}{line}"));
+    let menu = "Messages</a>\n";
+    for (a, b, other) in [
+        (around("", ""), around(&nav("New"), ""), "New"),
+        (around(&nav("Old"), ""), around("", &nav("New")), "New"),
+    ] {
+        let wrong = behind(&b, &format!("<b>{other}</b>\n"));
+        for b_plus in [wrong, behind(&b, menu)] {
+            let found = said(&worlds(&a, &behind(&a, menu), &b, &b_plus));
+            assert_eq!(found, DIFFERENT, "{b_plus}");
+        }
+    }
+}
+
 /// The same line twice does no harm, but the new app has it by itself now. So a person looks if anything is left
 /// for the wish.
 #[test]

@@ -7,6 +7,7 @@ use super::lists::{self, Item, Reading, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
 use scraper::{ElementRef, Node as Parsed, Selector};
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter::zip;
 use std::ops::Deref;
 use yours_core::ids::FormId;
 use yours_pages::Tree;
@@ -214,24 +215,63 @@ pub(super) fn judge(
     shared: &[(&str, Selector)],
 ) -> Vec<(Found, String)> {
     let five = five.map(|(tree, body)| parts(tree, body, shared));
+    let [a, _, a_plus, ..] = &five;
+    let is_touched = a.rest != a_plus.rest;
     let rest = judge_part(five.each_ref().map(|page| &page.rest));
-    let places: BTreeSet<_> = five.iter().flat_map(|page| page.shared.keys()).collect();
+    let mut all: Vec<_> = rest.into_iter().collect();
+    for (selector, (name, _)) in shared.iter().enumerate() {
+        let of_it = five.each_ref().map(|page| {
+            let of_it = page.shared.range((selector, 1)..(selector + 1, 1));
+            of_it.map(|(_, part)| part).collect::<Vec<_>>()
+        });
+        for (before, found, node) in judge_shared(of_it.each_ref().map(|all| &all[..]), is_touched)
+        {
+            let number = if before > 0 {
+                format!(" {}", before + 1)
+            } else {
+                String::new()
+            };
+            all.push((found, format!("{name}{number}, {node}")));
+        }
+    }
+    all
+}
+
+/// The same for all that one selector found: how many come before this part, what is wrong and where.
+///
+/// A new release can bring such a part on one page only, for example a `header` around the title of a task. Then
+/// nobody can know two things, and a person decides:
+/// - Does the wish change this part? The old pages have none there. So it is like the page around it: if the wish
+///   changes that one, it could change this part too.
+/// - Which part is which? If one has come or gone, or several have changed, a part can have got another number. That
+///   matters if the wish changes one of them.
+fn judge_shared(five: [&[&Part]; 5], is_page_touched: bool) -> Vec<(usize, Found, String)> {
     let nothing = Part::default();
-    let judged = places.into_iter().filter_map(|place| {
-        let five = five
-            .each_ref()
-            .map(|page| page.shared.get(place).unwrap_or(&nothing));
-        let (found, node) = judge_part(five)?;
-        let (selector, number) = place;
-        let (name, _) = shared.get(*selector)?;
-        let number = if *number > 1 {
-            format!(" {number}")
-        } else {
-            String::new()
-        };
-        Some((found, format!("{name}{number}, {node}")))
+    let [a, _, a_plus, b, _] = five;
+    let [by_wish, by_release] = [a_plus, b].map(|new| {
+        let changed = zip(a, new).filter(|(old, new)| old != new).count();
+        a.len() != new.len() || changed > 1
     });
-    rest.into_iter().chain(judged).collect()
+    let has_new_numbers = by_release && a != a_plus;
+    let most = five.iter().map(|parts| parts.len()).max().unwrap_or(0);
+    let judged = (0..most).filter_map(|before| {
+        let parts = five.map(|parts| parts.get(before).copied().unwrap_or(&nothing));
+        let [old, _, wish, new, _] = parts;
+        let is_new = before >= a.len().max(a_plus.len());
+        let different = Found::Look(Look::LooksDifferent);
+        match judge_part(parts) {
+            Some((Found::Fault(_), node)) if has_new_numbers || is_new && is_page_touched => {
+                Some((before, different, node))
+            }
+            Some((found, node)) => Some((before, found, node)),
+            // Both changed the part with this number. Is it the same one?
+            None if old != wish && old != new && (by_wish || by_release) => {
+                Some((before, different, "node 1".to_owned()))
+            }
+            None => None,
+        }
+    });
+    judged.collect()
 }
 
 /// What is wrong with this part, and where.
