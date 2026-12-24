@@ -8,9 +8,10 @@ use std::f64::consts::{PI, TAU};
 pub(super) const SUN: f64 = 78.0;
 /// Wishes that nothing is built on stand here, so 200 of them fit without touching.
 pub(super) const OUTER: f64 = 400.0;
-/// Between these two stand the wishes that others are built on, those deeper in the tree further out.
+/// With many wishes, those that others are built on stand no closer to the middle than this. There they would
+/// be too small.
 const INNER: f64 = 225.0;
-const LAST_INNER: f64 = 330.0;
+const MANY: f64 = 40.0;
 const LARGEST: f64 = 33.0;
 /// A smaller one can't be seen.
 const SMALLEST: f64 = 2.0;
@@ -23,7 +24,9 @@ pub(super) struct Place {
     /// From the middle.
     pub far: f64,
     pub size: f64,
+    /// Nothing is built on it.
     pub is_outer: bool,
+    pub depth: u32,
 }
 
 impl Place {
@@ -81,13 +84,16 @@ pub(super) fn places(wishes: &[Wish<'_>]) -> BTreeMap<u32, Place> {
     } else {
         step / 2.0 - PI / 2.0
     };
+    // Those that others are built on stand between the middle and the ring outside, the deeper the further out.
+    let even = SUN + (OUTER - SUN) / (rings + 1.0);
+    let first = if steps > MANY { even.max(INNER) } else { even };
+    let ring = (OUTER - first) / rings;
     let place = |node: &Node| {
         let is_outer = node.children.is_empty();
-        let ring = (LAST_INNER - INNER) / (rings - 1.0).max(1.0);
         let far = if is_outer {
             OUTER
         } else {
-            INNER + f64::from(node.depth - 1) * ring
+            first + f64::from(node.depth - 1) * ring
         };
         let to_the_next = if is_outer {
             step * far
@@ -99,6 +105,7 @@ pub(super) fn places(wishes: &[Wish<'_>]) -> BTreeMap<u32, Place> {
             far,
             size: (to_the_next * PART).clamp(SMALLEST, LARGEST),
             is_outer,
+            depth: node.depth,
         }
     };
     nodes

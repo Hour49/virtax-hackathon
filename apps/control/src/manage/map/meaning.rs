@@ -348,7 +348,12 @@ fn grow(
         UpdateState::Planned | UpdateState::Copied => {
             (wish.stage == Stage::Ready).then_some(Outcome::Waits)
         }
-        _ => {
+        UpdateState::Migrated
+        | UpdateState::VersionsTested
+        | UpdateState::Ready
+        | UpdateState::Switching
+        | UpdateState::Done
+        | UpdateState::Stopped => {
             let mut results = results.into_iter().flatten();
             results.find(|one| is_ours(&one.version)).map(how)
         }

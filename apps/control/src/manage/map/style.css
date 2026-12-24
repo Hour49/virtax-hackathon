@@ -33,13 +33,13 @@ body>.bar{padding-inline:clamp(1rem,3vw,3rem)}
 .e{fill:none;stroke:var(--line);stroke-width:2.5}
 .e.lost{stroke:var(--bad);stroke-dasharray:3 8}
 .core{fill:var(--strong)}
-.sun text{fill:var(--on-strong);text-anchor:middle;font-size:25px;font-weight:650}
-.sun .rel{font-size:inherit;font-weight:400}
+.sun text{fill:var(--on-strong);text-anchor:middle;font-weight:400}
+.sun text:not(.rel){font-size:27px;font-weight:650}
 .halo{fill:var(--strong);opacity:.13;transform-box:fill-box;transform-origin:center}
 .body{fill:var(--soft);stroke:var(--field);stroke-width:2.5}
 .awake>.body{stroke:var(--strong)}
 .no{fill:CanvasText;text-anchor:middle;font-weight:600}
-.w{fill:var(--quiet);font-size:20px}
+.w{fill:var(--quiet);font-size:20px;paint-order:stroke;stroke:Canvas;stroke-width:6px;stroke-linejoin:round}
 .ring{fill:none;stroke:var(--strong);stroke-width:2}
 .dot{fill:var(--quiet)}
 .m{fill:Canvas;stroke-width:2.5;transform-box:fill-box;transform-origin:center}
@@ -67,6 +67,9 @@ body>.bar{padding-inline:clamp(1rem,3vw,3rem)}
 .e.differs{stroke:var(--ask)}
 .e.tested{stroke:var(--strong);stroke-dasharray:10 10}
 .e.waits,.e.failed,.e.parent-failed,.e.unsure{stroke-dasharray:3 8}
+.many .e{stroke-width:1.75;opacity:.7}
+.many .e.waits{opacity:.4;stroke-dasharray:none;stroke-width:1}
+.many .body{stroke-width:2}
 .beside{display:none;flex:0 0 19rem;align-self:center;list-style:none;margin:0;padding:0;font-size:.9375rem;line-height:1.35}
 .beside li{display:flex;gap:.6rem;margin:0;padding:.35rem 0}
 .beside b{flex:0 0 1.6rem;text-align:end;font-variant-numeric:tabular-nums}

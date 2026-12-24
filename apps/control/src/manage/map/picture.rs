@@ -6,16 +6,21 @@ use super::place::{OUTER, Place, SUN, places};
 use super::words::{captions, short};
 use crate::frame::escape;
 use std::collections::BTreeMap;
+use std::f64::consts::FRAC_PI_2;
 use yours_core::ids::ReleaseId;
 use yours_core::machine::MachineRecord;
 use yours_core::version::Sharing;
 
 /// With more wishes, their words don't fit into the picture.
 pub(super) const MOST_WORDS: usize = 12;
+/// From so many on, their lines are thinner. They would cover each other.
+const MANY: usize = 60;
 /// The smallest circle that a number fits into.
 const FITS_A_NUMBER: f64 = 13.0;
 /// How many letters of a wish fit into one of its two lines in the picture.
-const LINE: usize = 24;
+const LINE: usize = 30;
+/// The same for a wish that others are built on. It is between the lines of its neighbours.
+const INNER_LINE: usize = 18;
 
 struct Sky<'a> {
     map: &'a Map<'a>,
@@ -34,7 +39,12 @@ pub(super) fn sky(map: &Map<'_>, marks: &Marks, has_words: bool) -> String {
         has_words: has_words && !map.has_next,
     };
     let (now, next) = captions(map);
-    let mut html = format!("<div class=\"sky\">{}", sky.now(&now));
+    let many = if map.wishes.len() >= MANY {
+        " many"
+    } else {
+        ""
+    };
+    let mut html = format!("<div class=\"sky{many}\">{}", sky.now(&now));
     if let Some(next) = next {
         html += &sky.next(&next);
     }
@@ -103,6 +113,7 @@ impl Sky<'_> {
             far: 0.0,
             size: SUN,
             is_outer: false,
+            depth: 0,
         };
         self.places.get(&wish).copied().unwrap_or(middle)
     }
@@ -175,13 +186,26 @@ impl Sky<'_> {
                 place.size
             ),
         };
+        // Nobody could read a number on a cross or a bar, so it stands beside them.
+        let (x, y) = match how {
+            Outcome::Failed | Outcome::ParentFailed => {
+                let far = place.size * 1.7;
+                (place.angle.cos() * far, place.angle.sin() * far)
+            }
+            Outcome::Waits
+            | Outcome::Tested
+            | Outcome::TestedAgain
+            | Outcome::Passed
+            | Outcome::Differs
+            | Outcome::Unsure => (0.0, 0.0),
+        };
         let tests = wish
             .next
             .as_ref()
             .map(|next| machines(&next.machines, place));
         let inside = format!(
             "{shape}{}{}",
-            number_at(wish.number, place, 0.0, 0.0),
+            number_at(wish.number, place, x, y),
             tests.unwrap_or_default()
         );
         let what = format!("class=\"n {name}\" data-result=\"{name}\"");
@@ -194,29 +218,39 @@ impl Sky<'_> {
         )
     }
 
-    /// Outside of the circle, on the side that is away from the middle.
+    /// Further out than the wish and its machines. A wish that others are built on has lines on both sides, so
+    /// its words stand beside them.
     fn words(&self, wish: &Wish<'_>, place: Place) -> String {
         if !self.has_words {
             return String::new();
         }
-        let is_right = place.angle.cos() >= 0.0;
-        let (side, anchor) = if is_right {
-            (1.0, "start")
-        } else {
-            (-1.0, "end")
+        let reach = reach(place, wish.machines.len());
+        let (angle, far) = match (place.is_outer, place.depth % 2) {
+            (true, _) => (place.angle, reach + 14.0),
+            // Its machines are on the other side.
+            (false, 1) => (place.angle - FRAC_PI_2, place.size + 16.0),
+            // One further out would run into the words of the one before it.
+            (false, _) => (place.angle + FRAC_PI_2, reach + 12.0),
         };
-        let away = if wish.machines.is_empty() { 1.0 } else { 2.0 };
-        let (x, y) = if place.is_outer {
-            let far = place.size * away + 12.0;
-            (
-                place.angle.cos() * far + side * 8.0,
-                place.angle.sin() * far,
-            )
-        } else {
-            (side * (place.size + 10.0), -place.size)
+        let (mut x, mut y) = (angle.cos() * far, angle.sin() * far);
+        if place.is_outer && angle.cos().abs() < 0.5 {
+            // At the top and at the bottom there is no room further out, so they stand beside the machines.
+            let beside = reach * angle.cos().abs() + place.size * 0.36 + 10.0;
+            x = beside.copysign(angle.cos());
+            y = angle.sin() * (place.size + 14.0);
+        }
+        let anchor = match angle.cos() {
+            right if right > 0.25 => "start",
+            left if left < -0.25 => "end",
+            _ if place.is_outer && angle.cos() >= 0.0 => "start",
+            _ if place.is_outer => "end",
+            _ => "middle",
         };
-        let lines = two_lines(&short(wish.row.words.as_str(), 80));
-        let first = y + 7.0 - 12.0 * (lines.len().max(1) as f64 - 1.0);
+        let most = if place.is_outer { LINE } else { INNER_LINE };
+        let lines = two_lines(&short(wish.row.words.as_str(), 80), most);
+        // Two lines stand around the middle, or on the side that is away from the circle.
+        let more = 24.0 * f64::from(u8::from(lines.len() > 1));
+        let first = y + 7.0 - more * (1.0 - angle.sin()) / 2.0;
         let lines = (0_u8..).zip(&lines).map(|(line, text)| {
             let y = first + 24.0 * f64::from(line);
             format!("<tspan x=\"{x:.0}\" y=\"{y:.0}\">{}</tspan> ", escape(text))
@@ -255,20 +289,36 @@ fn number_at(number: u32, place: Place, x: f64, y: f64) -> String {
     format!("<text class=\"no\" x=\"{x:.0}\" y=\"{y:.0}\" font-size=\"{size:.0}\">{number}</text>")
 }
 
-/// In a row away from the middle. Many of them get smaller, so that they stay in the picture.
-fn machines(machines: &[&MachineRecord], place: Place) -> String {
-    let kinds: Vec<_> = machines
-        .iter()
-        .filter_map(|one| Kind::of(one.state))
-        .collect();
+/// How large a machine is. Many of them get smaller, so that they stay in the picture.
+fn machine_size(place: Place, count: usize) -> f64 {
     let room = 498.0 - OUTER - place.size;
-    let count = f64::from(u32::try_from(kinds.len()).unwrap_or(u32::MAX)).max(1.0);
-    let size = (place.size * 0.36).max(2.6).min(room / (2.6 * count + 0.6));
+    (place.size * 0.36)
+        .max(2.6)
+        .min(room / (2.6 * small(count) + 0.6))
+}
+
+/// From the middle of the wish to the end of its last machine.
+fn reach(place: Place, count: usize) -> f64 {
+    match count {
+        0 => place.size,
+        count => place.size + machine_size(place, count) * (0.3 + 2.6 * small(count)),
+    }
+}
+
+fn small(count: usize) -> f64 {
+    f64::from(u32::try_from(count).unwrap_or(u32::MAX))
+}
+
+/// In a row away from the middle.
+fn machines(machines: &[&MachineRecord], place: Place) -> String {
+    let kinds = machines.iter().filter_map(|one| Kind::of(one.state));
+    let kinds: Vec<_> = kinds.collect();
+    let size = machine_size(place, kinds.len());
     // One that others are built on has a line there, so its machines stand beside it.
     let angle = if place.is_outer {
         place.angle
     } else {
-        place.angle + 1.0
+        place.angle + FRAC_PI_2
     };
     let one = |(at, kind): (u32, &Kind)| {
         let away = place.size + size * (1.9 + 2.6 * f64::from(at));
@@ -288,7 +338,7 @@ fn main_kind(machines: &[&MachineRecord]) -> String {
 fn sun(title: &str, release: Option<&ReleaseId>) -> String {
     let release = release.map_or("unknown", ReleaseId::as_str);
     let letters = u32::try_from(release.chars().count()).unwrap_or(u32::MAX);
-    let size = (250.0 / f64::from(letters.max(1))).min(20.0);
+    let size = (225.0 / f64::from(letters.max(1))).min(23.0);
     format!(
         "<g class=\"sun\"><circle class=\"core\" r=\"{SUN}\"/><text y=\"-6\">{title}</text> \
          <text class=\"rel\" y=\"24\" font-size=\"{size:.1}\">{}</text></g>",
@@ -305,25 +355,20 @@ fn figure(tree: &str, more: &str, inside: &str, caption: &str) -> String {
     )
 }
 
-/// Breaks between two words where it can. What is too long for two lines ends with `…`.
-fn two_lines(text: &str) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    let mut words = text.split_whitespace();
-    while let Some(word) = words.next() {
-        let is_second = lines.len() == 2;
-        let Some(line) = lines.last_mut() else { break };
-        let length = line.chars().count() + 1 + word.chars().count();
-        if line.is_empty() || length <= LINE {
-            if !line.is_empty() {
-                line.push(' ');
-            }
-            line.push_str(word);
-        } else if is_second {
-            line.push('…');
-            break;
-        } else {
-            lines.push(word.to_owned());
-        }
+/// One line if it fits. Otherwise it breaks where both are about as long. What is still too long ends with `…`.
+fn two_lines(text: &str, most: usize) -> Vec<String> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let length = |text: &str| text.chars().count();
+    if length(&text) <= most {
+        return vec![text];
     }
-    lines.iter().map(|line| short(line, LINE + 4)).collect()
+    let breaks = text
+        .match_indices(' ')
+        .filter_map(|(at, _)| Some((text.get(..at)?, text.get(at + 1..)?)));
+    // The first line may be a bit longer than the second one.
+    let best = breaks.min_by_key(|(first, second)| length(first).abs_diff(length(second) + 1));
+    match best {
+        Some((first, second)) => vec![short(first, most), short(second, most)],
+        None => vec![short(&text, most)],
+    }
 }
