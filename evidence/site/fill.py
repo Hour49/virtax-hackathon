@@ -128,6 +128,9 @@ def read(text):
     run["failed_checks"] = re.findall(r"^FAILED  (.+?): wanted ", text, re.M)
     if len(run["failed_checks"]) != run["failed"]:
         raise Missing(f"the failed checks: the count says {run['failed']}, and {len(run['failed_checks'])} lines begin with FAILED")
+    lines = len(re.findall(r"^(?:    ok|FAILED)  \S", text, re.M))
+    if lines != run["checks"]:
+        raise Missing(f"a check: the sum says {run['checks']} checks, and there are {lines} lines of checks")
     run["ended"] = int(one(text, r"^ended with: (\d+)$", "how the script ended"))
 
     # A save that got the answer "saved" during the update, and is there afterwards, once.
