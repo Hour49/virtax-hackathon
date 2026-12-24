@@ -223,6 +223,7 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
             ledger: stage.ledger.clone(),
             fleet: Arc::new(fleet) as Arc<dyn Fleet>,
             dialer: dialer.clone(),
+            kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
             clock: stage.clock.clone(),
             ids: Arc::new(FakeIds::default()),
         };

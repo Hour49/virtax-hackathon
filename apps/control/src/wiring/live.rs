@@ -62,6 +62,7 @@ pub struct Live {
     pub ledger: Arc<SqliteLedger>,
     pub fleet: Arc<MachineFleet>,
     pub dialer: Arc<dyn Dialer>,
+    pub kept: Arc<KeptPagesFolder>,
 }
 
 fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
@@ -170,7 +171,7 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
-            kept: Arc::new(KeptPagesFolder::beside(&real.ledger_file)),
+            kept: live.kept.clone(),
         }
     }
 
@@ -335,6 +336,7 @@ impl Live {
             ledger,
             fleet: Arc::new(MachineFleet::new(outside, settings)),
             dialer: platform,
+            kept: Arc::new(KeptPagesFolder::beside(ledger_file)),
         })
     }
 
@@ -345,6 +347,7 @@ impl Live {
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
             dialer: self.dialer.clone(),
+            kept: self.kept.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
         }
