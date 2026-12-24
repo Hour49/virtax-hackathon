@@ -13,6 +13,7 @@ use control::shell::site::Public;
 use control::wiring::{Mounted, Ports, mount};
 use serde_json::json;
 use std::collections::BTreeSet;
+use std::sync::atomic::AtomicU8;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::sleep;
@@ -74,6 +75,8 @@ pub struct Town {
     pub data: Arc<Held<FakeLive>>,
     pub ledger: Arc<FakeLedger>,
     pub clock: Arc<FakeClock>,
+    /// For so many requests of the apps, the doorman gives up before `control` has them.
+    pub gives_up: Arc<AtomicU8>,
     /// Which apps `uses_the_app` has met.
     pub seen: Mutex<BTreeSet<&'static str>>,
     public: Street,
@@ -201,6 +204,7 @@ impl Outside {
     async fn add_releases(
         &self,
         data: &Street,
+        gives_up: &Arc<AtomicU8>,
         new_app: &'static str,
         help: &Help,
     ) -> FakeReleases {
@@ -210,6 +214,7 @@ impl Outside {
                 is_new: id == "release-2",
                 says,
                 data: data.clone(),
+                gives_up: gives_up.clone(),
                 platform: Arc::downgrade(&self.platform),
                 ledger: self.ledger.clone(),
                 live: self.live.clone(),
@@ -411,7 +416,8 @@ impl Town {
         let (public, public_door) = door();
         let (data, data_door) = door();
         let outside = Outside::new().await;
-        let releases = outside.add_releases(&data, says, &help).await;
+        let gives_up = Arc::default();
+        let releases = outside.add_releases(&data, &gives_up, says, &help).await;
         for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
             outside.add_wish(id, who).await;
         }
@@ -462,6 +468,7 @@ impl Town {
             data: held,
             ledger: outside.ledger,
             clock: outside.clock,
+            gives_up,
             seen: Mutex::default(),
             public,
             _shell: shell,
