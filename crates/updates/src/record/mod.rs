@@ -200,6 +200,8 @@ impl Recorder {
             // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
+            people: BTreeMap::new(),
+            typed: BTreeMap::new(),
         })
     }
 
@@ -229,6 +231,8 @@ impl Recorder {
             // The new app has passed all of them, or nobody would look at it here.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
+            people: BTreeMap::new(),
+            typed: BTreeMap::new(),
         })
     }
 

@@ -81,6 +81,7 @@ Their tests are in `../compare_more`. Run them with `cargo test -p yours-updates
 | **What a page runs, loads or opens by itself** can show anything, and nobody has recorded it: a script, a picture, a film, a refresh, what a style loads. If the version has it and the new app doesn't have it on this page, or not so often, a person decides. For that alone it never fails. What our policy blocks doesn't count, such as frames | `what_nobody_has_recorded_is_never_the_same`, `what_the_new_app_does_by_itself_is_no_question`, `what_a_style_file_loads_is_never_the_same_either` |
 | A part that all pages share is compared on its own only if it is surely the same one: there is one of it, and if an ID stood around it, it is the same ID. All others stay in their place, and the page is compared as a whole | `the_id_around_a_shared_part_says_whose_it_is`, `a_shared_part_is_not_known_by_its_number_alone`, `a_shared_part_that_is_there_twice_now_is_for_a_person` |
 | Of two fields with one name the wish's comes last, because PHP takes the last one | `of_two_fields_with_one_name_the_wishs_comes_last` |
+| **A name that nobody expects:** if the version names somebody of the test school at a step where neither A+ nor B does, it has failed, also if the name is only in the source | `compare_more/names.rs`, and `record/names.rs` for where the names come from |
 | Headers are compared by their names, so their order means nothing | `headers_can_come_in_another_order` |
 
 ## The planted faults

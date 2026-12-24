@@ -300,6 +300,18 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | An untouched page differs | Failed. The reason goes to the AI for the next try |
 | The wish saves something else than before, or reads other data | Failed. The same |
 | A touched page looks different, but the check passes and the operations fit | **A person decides, before the switch,** looking at both side by side. This is normal when the release redesigns that page |
+| It names somebody whom neither A+ nor B names at this step | Failed. See "Names of people" |
+
+**Names of people.** A rebuilt page can print more than it should of data that it may read: a teacher's page about one pupil also names the others who are missing work. Our data rules allow that read, because the right version needs it. So the page is wrong, and on a page that the wish changes anyway the comparison would only ask a person, who can't see a name in the source.
+
+- **The rule:** if B+ has the name of a person at a step where neither A+ nor B has it, the version has failed. It is no question, because only after a failure does the AI hear the reason and repair it. Everything in the answer counts: text, attributes, comments and the shared parts.
+- **The names come from us:** the people of the school that we fill the test worlds with. A page can't say who is a person. The reason names nobody.
+- **A name is the whole name, as it is written there,** with nothing that is a letter or a digit right before or after it. The code of a letter counts as the letter, such as `&#039;` in O'Vale, also in a comment, where a browser doesn't read it.
+- **No fault:** a name that A+ or B has at this step, wherever it stands there (so also a new person whom the release shows); the name of the person who looks; and a name that this journey typed or chose in a form. For the pages of the check, that is what the check typed. **What a version saved doesn't count,** or it could save all names first and then show them.
+- **If A+ or B has no page at this step,** nobody knows whom it would name, so the rule says nothing. What is said about missing pages stays.
+- **It finds mistakes and no tricks.** It doesn't see an ID, a first name alone, a name with a tag in the middle or in another code, a result without a name, or a page that names everybody anyway. It doesn't look at the first build of a wish, because the comparison runs only in updates.
+- **The price:** if a release shows more people on its pages, and the wish's own page rightly does the same, the version is stopped although it is right.
+- **It goes in only** if one run of all forty planted lines notices F13 and F14, loses no fault that is noticed today, and stops no harmless change that isn't stopped today.
 
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
 

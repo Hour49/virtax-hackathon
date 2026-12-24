@@ -110,6 +110,9 @@ fn words(fault: Fault) -> &'static str {
         Fault::Headers => "other headers",
         Fault::Styles => "another style file",
         Fault::Content => "other content",
+        Fault::Names => {
+            "it names a person, maybe only in its source, whom neither the old version nor the new app names here"
+        }
         Fault::Reads => "it reads other data",
         Fault::Saves => "it saves something else",
         Fault::Status => "another status",
