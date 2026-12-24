@@ -130,8 +130,7 @@ impl Updates {
             AppVersion::Main => self.base(&build_of(&old)?.release).await?,
             AppVersion::Wish(id) => self.row(id).await?.build.map(|build| build.clean_point),
         };
-        let last_failure = record.versions.get(id);
-        let last_failure = last_failure.and_then(|row| row.last_failure.clone());
+        let row = record.versions.get(id);
         Ok(TryOrder {
             parent: self.new_parent(record, &old.parent, parent).await?,
             old,
@@ -139,7 +138,7 @@ impl Updates {
             version,
             release: record.to.clone(),
             number,
-            last_failure: last_failure.filter(|_| number > 1),
+            last_failure: row.and_then(|row| row.last_failure.clone()),
         })
     }
 

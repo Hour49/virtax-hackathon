@@ -23,17 +23,29 @@ use yours_core::text::Few;
 use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord, WishState};
 
 #[derive(Default)]
-pub struct FakeReleases(Mutex<BTreeMap<ReleaseId, NewRelease>>);
+pub struct FakeReleases {
+    all: Mutex<BTreeMap<ReleaseId, NewRelease>>,
+    /// The next look fails like this.
+    pub faults: Faults<(), ReleaseError>,
+}
 
 impl FakeReleases {
     pub fn add(&self, release: NewRelease) {
-        lock(&self.0).insert(release.id.clone(), release);
+        lock(&self.all).insert(release.id.clone(), release);
     }
 }
 
 impl Releases for FakeReleases {
     fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
-        Box::pin(async move { lock(&self.0).get(id).cloned().ok_or(ReleaseError::Missing) })
+        Box::pin(async move {
+            match self.faults.take(&()) {
+                Some(error) => Err(error),
+                None => lock(&self.all)
+                    .get(id)
+                    .cloned()
+                    .ok_or(ReleaseError::Missing),
+            }
+        })
     }
 }
 

@@ -68,12 +68,11 @@ fn successors(record: &UpdateRecord, found: &Found, made: &Made) -> Result<Made,
 }
 
 /// Everything that somebody uses or tries, every accepted version that no newer one has replaced, and
-/// what these are built on. `rows` has no new build that failed.
+/// what these are built on.
 fn needed(
     rows: &[VersionRecord],
     everyone: &[(PersonId, PersonAccess)],
     live: &ReleaseId,
-    successors: &Made,
 ) -> BTreeSet<VersionId> {
     let trials = everyone.iter().filter_map(|(_, access)| {
         let trial = access.stored_trial()?;
@@ -81,10 +80,9 @@ fn needed(
     });
     let mut open: Vec<_> = trials.collect();
     open.extend(uses(everyone).into_values());
-    open.extend(successors.values().cloned());
-    let kept = rows.iter().filter(|row| {
-        is_accepted(row) && !successors.contains_key(&row.id) && !is_replaced(row, rows, live)
-    });
+    let kept = rows
+        .iter()
+        .filter(|row| is_accepted(row) && !is_replaced(row, rows, live));
     open.extend(kept.map(|row| row.id.clone()));
 
     let mut needed = BTreeSet::new();
@@ -131,8 +129,7 @@ impl Updates {
                 self.retire_version(new).await?;
             }
         }
-        self.retire_unused(&going.record, &made, &successors)
-            .await?;
+        self.retire_unused(&going.record).await?;
         let how = match &going.record.why_stopped {
             _ if going.record.state == UpdateState::Done => How::Switched,
             why => {
@@ -189,12 +186,8 @@ impl Updates {
     }
 
     /// Asks again who uses what: people are back in, and somebody may have begun to try a version.
-    async fn retire_unused(
-        &self,
-        record: &UpdateRecord,
-        made: &Made,
-        successors: &Made,
-    ) -> Result<(), Halt> {
+    /// The new builds that failed are gone by now.
+    async fn retire_unused(&self, record: &UpdateRecord) -> Result<(), Halt> {
         let live = match record.state {
             UpdateState::Done => &record.to,
             UpdateState::Planned
@@ -205,15 +198,9 @@ impl Updates {
             | UpdateState::Switching
             | UpdateState::Stopped => &record.from,
         };
-        let failed: BTreeSet<_> = made
-            .iter()
-            .filter(|(old, _)| !successors.contains_key(*old))
-            .map(|(_, new)| new)
-            .collect();
-        let mut rows = self.parts.ledger.versions().await.map_err(not_now)?;
-        rows.retain(|row| !failed.contains(&row.id));
+        let rows = self.parts.ledger.versions().await.map_err(not_now)?;
         let everyone = self.parts.live.everyone(&World::Live).await;
-        let needed = needed(&rows, &everyone.map_err(not_now)?, live, successors);
+        let needed = needed(&rows, &everyone.map_err(not_now)?, live);
         let mut unused: Vec<_> = rows
             .iter()
             .filter(|row| row.build.is_some() && is_accepted(row) && !needed.contains(&row.id))

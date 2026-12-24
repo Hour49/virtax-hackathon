@@ -126,14 +126,12 @@ impl Updates {
         Ok(made)
     }
 
-    /// Tries all of them. The first failure is the answer.
+    /// After a failure the next call removes what is left.
     pub(super) async fn drop_worlds(&self, worlds: &[TestWorld]) -> Result<(), WorldFailed> {
-        let mut dropped = Ok(());
         for world in worlds {
-            let one = self.parts.copier.drop_world(&world.id).await;
-            dropped = dropped.and(one);
+            self.parts.copier.drop_world(&world.id).await?;
         }
-        dropped
+        Ok(())
     }
 
     async fn make_ready(

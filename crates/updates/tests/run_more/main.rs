@@ -7,10 +7,12 @@
     clippy::indexing_slicing
 )]
 
+mod failures;
 #[path = "../run/outside.rs"]
 mod outside;
 #[path = "../run/stage.rs"]
 mod stage;
+mod versions;
 
 use stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Now, Stage, Wish, a_wish, answer};
 use yours_core::ports::ledger::Ledger;
@@ -98,6 +100,24 @@ fn the_owner_cannot_cut_the_tests_short() {
     assert_eq!(program.goes_on(), Now::NoUpdate);
     assert_eq!(stage.uses("pupil-1"), "asks, old");
     assert_eq!(stage.uses("pupil-2"), "fails, new");
+}
+
+/// The old version was tested while the owner was asked, so after a "no" the plan knows everything that it
+/// needs to go on. The next try could still help.
+#[test]
+fn after_a_no_the_next_try_comes_before_the_end() {
+    let asks = a_wish("asks", &["pupil-1"], &[LOOKS_NEW, GOOD], Some(Safe));
+    let stage = Stage::new(&[asks]);
+    let program = stage.program();
+    stage.begins(&program);
+    let question = program.questions().remove(0);
+    let no = answer(&question, false);
+    assert_eq!(run(program.updates.owner_says(&no)), Ok(()));
+    let early = run(program.updates.go_without_the_owner());
+    let is_early = matches!(early, Err(NotDone::Refused(Refused::StillTesting(_))));
+    assert!(is_early, "{early:?}");
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.uses("pupil-1"), "asks, new");
 }
 
 /// Somebody takes up another version after the tests, before the switch. The router compares with the
