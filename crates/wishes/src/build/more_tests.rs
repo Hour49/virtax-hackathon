@@ -246,6 +246,7 @@ fn a_wish_that_somebody_took_back_is_gone() {
     let runner = &setup.builder.tools.ports.runner;
     let undone = run(runner.resume(&id, &steps, Resume::Undo));
     assert_eq!(undone, Ok(Outcome::Undone { why: None }));
+    assert_eq!(setup.state(), WishState::NotBuilt);
     assert_eq!(setup.platform.everything(), setup.before);
     let gone = run(setup.builder.go_on(&wish().version));
     assert_eq!(gone, Err(NotYet::NoSuchWish));

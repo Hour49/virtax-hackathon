@@ -253,8 +253,12 @@ impl Step for WishStep {
 
     fn undo<'a>(&'a self, _: &'a SoFar, _: Option<&'a Made>) -> Answer<'a, (), StepError> {
         Box::pin(async {
-            let removed = self.job.remove_worlds().await;
-            removed.map_err(|stop| unknown(stop.why()))
+            let mut undone = self.job.remove_worlds().await;
+            // This step wrote the row, and it is the last one to be undone.
+            if undone.is_ok() && matches!(self.does, Does::App) {
+                undone = self.job.save(WishState::NotBuilt).await;
+            }
+            undone.map_err(|stop| unknown(stop.why()))
         })
     }
 }
