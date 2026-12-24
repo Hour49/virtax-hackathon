@@ -97,8 +97,17 @@ impl Names {
         }
     }
 
+    /// For what is done to all of these machines at once.
+    pub fn of_all<'a>(rows: impl IntoIterator<Item = &'a MachineRecord>) -> Self {
+        Self(rows.into_iter().flat_map(|row| Self::of(row).0).collect())
+    }
+
     pub fn has(&self, name: &Name) -> bool {
         self.0.contains_key(name)
+    }
+
+    pub fn is_in(&self, other: &Self) -> bool {
+        self.0.keys().all(|name| other.has(name))
     }
 
     /// Could they not be held at the same time?

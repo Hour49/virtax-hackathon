@@ -85,6 +85,7 @@ async fn worked(work: Work, stage: &Stage) {
         | Work::CopyWorld
         | Work::CopyWorldForTwo
         | Work::RetireMachines
+        | Work::RetireOldForks
         | Work::RetireVersion
         | Work::RetireRelease
         | Work::RetireWorlds => work.run(stage).await,

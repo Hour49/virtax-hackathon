@@ -16,7 +16,7 @@ use yours_core::ports::platform::{
 use yours_core::serves::Serves;
 use yours_fleet::machines::Settings;
 use yours_fleet::recover::{Pass, Recovery, Thing};
-use yours_testkit::build::{main_app, operation, release, version};
+use yours_testkit::build::{epoch, main_app, operation, person, release, version};
 use yours_testkit::guest::{Inside, PlainApp};
 
 /// Says which machine it is, or gives no answer.
@@ -244,12 +244,13 @@ pub enum Work {
     /// With two app machines.
     CopyWorldForTwo,
     RetireMachines,
+    RetireOldForks,
     RetireVersion,
     RetireRelease,
     RetireWorlds,
 }
 
-pub const ALL: [Work; 13] = [
+pub const ALL: [Work; 14] = [
     Work::Start,
     Work::Wake,
     Work::PutToSleep,
@@ -260,6 +261,7 @@ pub const ALL: [Work; 13] = [
     Work::CopyWorld,
     Work::CopyWorldForTwo,
     Work::RetireMachines,
+    Work::RetireOldForks,
     Work::RetireVersion,
     Work::RetireRelease,
     Work::RetireWorlds,
@@ -319,7 +321,7 @@ impl Work {
                 stage.visit(&fork_of("ana")).await.unwrap();
                 stage.clock.pass(settings.remove_after.as_secs());
             }
-            Self::RetireMachines => {
+            Self::RetireMachines | Self::RetireOldForks => {
                 stage.visit(&fork_of("ana")).await.unwrap();
             }
             Self::RetireVersion => {
@@ -359,6 +361,10 @@ impl Work {
                 drop(fleet.copy_world(&copy_for_two(stage).await).await);
             }
             Self::RetireMachines => retire(Retire::Machines(version("steps"))).await,
+            Self::RetireOldForks => {
+                let now = [(person("ana"), epoch(3))];
+                retire(Retire::OldForks(now.into())).await;
+            }
             Self::RetireVersion => retire(Retire::Version(version("other"))).await,
             Self::RetireRelease => retire(Retire::Release(release("release-2"))).await,
             Self::RetireWorlds => {
