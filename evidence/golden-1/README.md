@@ -13,15 +13,19 @@
 ```bash
 apps/control/tests/whole-wish.sh update    # the rehearsal: containers, stored answers, Chromium. No virtax, no AI
 UPDATE=yes evidence/golden-1/live.sh       # on virtax, with the AI. The results are called wish-update-DATE-TIME
-python3 evidence/golden-1/test_then_update.py    # the five rules, each with worlds that break it
+python3 evidence/golden-1/test_then_update.py    # the six rules, each with worlds that break it
 ```
 
 `parent-1` writes "Show me one page with what my child still has to hand in.", tries it and says yes. In the same installation the owner
 then begins release 2 on their own page, people save meanwhile, and `parent-1` opens the app again.
 
 **Not run on virtax yet.** The end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
-or the update stops. An update that stops because of trouble of the platform is a result too, and is counted. In each case five rules have to hold (`then-update.sh`): nobody else changes version, no
-answered save is lost, `parent-1` has an app that works, nothing is left over, and our bar says what really happened and why.
+or the update stops. An update that stops because of trouble of the platform is a result too, and is counted, with the reason that the ledger gives. In each case
+six rules have to hold (`then-update.sh`): nobody else changes version, no answered save is lost, `parent-1` has an app that works, only what is on a short list
+is still there, our bar says what really happened and why, and the update has ended and is cleared up. One that never begins or never ends makes the run red.
+
+Beside its output a run stores what was counted, also when it fails: each save and its answer (`-saves.txt`), the saves in the database (`-saves-in-the-database.txt`),
+what the four people saw (`-saw.json`) and the last look into the ledger (`-ledger.json`).
 
 **What to know about any result of it:**
 
@@ -30,6 +34,12 @@ answered save is lost, `parent-1` has an app that works, nothing is left over, a
 - The rehearsal goes the same way with a stored version of this wish, before the first run. In the live run the AI writes the version anew.
 - The owner is a program: if a page looks different, it opens the question and says yes. The people are programs too, `parent-1` in Chromium.
 - Our guess, committed before the first run: the wish comes along by itself. It is one new page.
+
+## Red without the change, green with it
+
+At its end a run says for each wish what the wish's own test did without the change and with it, and is red if that is not "failed" and "passed twice". Both come from what
+`control` has stored: the ledger keeps a test only after two runs without the change in which it failed in the same way, with the link that was missing from the first page, and the log has a line for
+each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs below, so none of their outputs has it.
 
 ## The three runs of 24 December 2026
 

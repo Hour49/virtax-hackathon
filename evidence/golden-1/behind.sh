@@ -61,6 +61,16 @@ is_tried() { # PERSON
     expect "the AI wrote it" claude-opus-5-6 "$(of_wish "$1" .build.made_by.model)"
     expect "during the trial nobody uses another app than before" "$(cut -d ' ' -f 1,2 <<<"$before")" "$(rows | cut -d ' ' -f 1,2)"
 }
+# At the end, when `control` has stopped.
+red_then_green() { # LEDGER-FILE PERSON...
+    local who version red
+    for who in "${@:2}"; do
+        version=$(cut -d ' ' -f 1 "$work/build-$who") || version=none
+        red=$(red_without "$1" "$version")
+        echo "            the own test of $who's wish, without the change: $red. With it: $(green_with "$version")"
+        expect "the own test of $who's wish was red without the change, and green twice with it" "red, true true" "${red%%, and*}, $(green_with "$version")"
+    done
+}
 said_yes() { # PERSON
     local version epoch trial trial_epoch machine
     look
@@ -103,4 +113,5 @@ hear_the_people() { # until they are done
     wait "$people" || code=$?
     people=''
     expect "the people in Chromium saw what they had to" 0 "$code"
+    [ -z "${UPDATE:-}" ] || the_rules_were_asked
 }

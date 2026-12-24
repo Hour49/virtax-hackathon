@@ -215,7 +215,8 @@ class Person {
 
   /**
    * Opens the app after an update, in the browser that they had before. Whatever goes wrong is part of the answer, as `error`.
-   * `tried` is what the trial showed. `open` and `handed_in`: are these two tasks on the page of the wish?
+   * `tried` is what the trial showed, and `upcoming`: is "Upcoming work" in the menu, which only release 2 has?
+   * `open` and `handed_in`: are these two tasks on the page of the wish?
    */
   async tells(marks, open, done) {
     const saw = { who: this.name, tried: this.tried ?? [] };
@@ -225,6 +226,7 @@ class Person {
       const text = async (what) => (await tab.locator(what).allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
       saw.label = await text(".whose");
       saw.bar = await text(".notice");
+      saw.upcoming = (await (await this.inside(tab)).getByRole("link", { name: "Upcoming work", exact: true }).count()) > 0;
       saw.seen = await this.sees(tab, marks);
       const has = (row) => this.read.includes(row);
       [saw.open, saw.handed_in] = [has(open), has(done)];

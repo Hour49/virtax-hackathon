@@ -18,7 +18,7 @@ case=$1 its=$2 test_program=$3 test=$4 updater=$5
 . "$HERE/then-update.sh"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
 WORDS='Show me one page with what my child still has to hand in.'
-OWNER=teacher-2 RUN=$VX_WISH_RUN LONGEST=15 STORED=yes
+OWNER=teacher-2 RUN=$VX_WISH_RUN LONGEST=15 STORED=yes UPDATE=yes
 work=$its/people
 mkdir "$work" "$work/shots"
 mkfifo "$work/ask" "$work/answer"
@@ -36,7 +36,7 @@ clean() {
     [ -z "${ask:-}" ] || exec {ask}>&-
     stop_both
     [ "$code" = 0 ] || tail -n 12 "$work"/*.said >&2 || true
-    if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP/$case" && cp -r "$work"/{shots,*.said,saw.json,ledger.json,saves} "$its/ai/config/asked" "$KEEP/$case/" || true; fi
+    if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP/$case" && { keep_the_raw "$KEEP/$case/the"; cp -r "$work"/{shots,*.said} "$its/ai/config/asked" "$KEEP/$case/"; } || true; fi
     exit "$code"
 }
 trap clean EXIT
@@ -53,16 +53,17 @@ PUBLIC=127.0.0.1:$(sed 's/.*:\([0-9]*\).*/\1/' <<<"$address")
 database=$(live_database)
 
 part "$case: three people, a wish, and release 2"
-TEACHER=teacher-1 HANDED_IN=never UPDATE=yes start_people 2000 "$address" "$WORDS" "Hello, " "$work/shots"
+TEACHER=teacher-1 HANDED_IN=never UPDATE=$UPDATE start_people 2000 "$address" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 part "$case: at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
 case $case in comes) wanted='by itself' ;; *) wanted='the old version is kept' ;; esac
-expect "the wish ended as it has to with these answers" "$wanted" "$(the_case "$(version_now "$WISHER")")"
+expect "the wish ended as it has to with these answers" "$wanted" "$became"
 exec {ask}>&-
 ask=''
 code=0
 wait "$control" || code=$?
 control=''
 expect "the stage ended well" 0 "$code"
+red_then_green "$its/ledger.sqlite" parent-1 parent-2
 ends

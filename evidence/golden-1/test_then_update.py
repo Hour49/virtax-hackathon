@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The five rules of then-update.sh, for a wish that goes through an update: `python3 evidence/golden-1/test_then_update.py`.
+"""The six rules of then-update.sh, for a wish that goes through an update: `python3 evidence/golden-1/test_then_update.py`.
 
 A world is what the script finds after an update: the ledger, the live database, virtax, the saves and what the people saw. There is a
 right one for each way in which the update can end, and no rule may be red there. In every other world here one thing is
@@ -22,13 +22,14 @@ OLD_WORDS = "The app was updated. You keep your old version for now, because {}.
 MAIN_WORDS = ("The app was updated, and your version could not come along, because {}. This is the normal app. "
               "Your wish and everything you saved are kept.")
 STUBS = r"""
-LONGEST=45 CLEANS=1 RUN=run WORDS=$1 database=db-1 updater=updater ask=1 before_update=$(<"$work/rows-before") wished=$2 machines_before='["m-trial"]'
+LONGEST=45 CLEANS=0 RUN=run WORDS=$1 database=db-1 updater=updater ask=1 before_update=$(<"$work/rows-before") wished=$2 from_before=$2 machines_before='["m-trial"]'
 sleep() { :; }
 look() { :; }
 others() { grep -v "^$1 " "$work/rows"; }
 sql() {
     case "$2" in
     *'FROM release') cat "$work/release" ;;
+    *"version <> 'main'"*) cat "$work/used" ;;
     *"FROM access"*) local who=${2##*= \'}; awk -v who="${who%\'}" '$1 == who { print $2 }' "$work/rows" ;;
     *'GROUP BY text') cat "$work/there-now" ;;
     *) cat "$work/most" ;;
@@ -37,8 +38,31 @@ sql() {
 things() { cat "$work/things"; }
 live_database() { cat "$work/databases"; }
 updater() { echo "50 65536"; }
-after_the_update "$(<"$work/saw")"
+"$3"
 ends
+"""
+# What a world does: only the end, the whole second half with the owner and those who save, or people who are gone before the update.
+WAYS = r"""
+the_end() { after_the_update "$(<"$work/saw")"; }
+whole_half() {
+    LONGEST=2 PUBLIC=x OWNER=teacher-2
+    ms() { local now=$(($(cat "$work/clock" 2>/dev/null || echo 0) + 5000)); echo "$now" >"$work/clock"; echo "$now"; }
+    save_with() { :; }
+    save_for() { :; }
+    some_saves() { :; }
+    stop_savers() { :; }
+    updater() { case $1 in owner-begins) echo "begun: 200 Updates · Wishtree" ;; *) echo "50 65536" ;; esac; }
+    the_update
+    wished=$from_before
+    the_end
+}
+gone_before() {
+    UPDATE=yes
+    exec {from}</dev/null
+    true &
+    people=$!
+    hear_the_people
+}
 """
 
 
@@ -73,8 +97,9 @@ class World:
         self.most = "9|185"
         self.things = None
         self.databases = "db-1"
-        its = {"label": f"Your version: {WORDS}", "seen": MARKS, "tried": MARKS, "open": True, "handed_in": False}
-        plain = {"label": "The normal app", "seen": [], "tried": MARKS, "open": False, "handed_in": False}
+        self.standing = 'Over { update: UpdateId("u"), at: 1 }'
+        its = {"label": f"Your version: {WORDS}", "seen": MARKS, "tried": MARKS, "open": True, "handed_in": False, "upcoming": state == "done" and now != OLD}
+        plain = {"label": "The normal app", "seen": [], "tried": MARKS, "open": False, "handed_in": False, "upcoming": state == "done"}
         self.saw = {who: {"who": who, **plain, "bar": "The app was updated." if state == "done" else ""} for who in ("parent-2", "pupil-3", "teacher-1")}
         self.saw["parent-1"] = {"who": "parent-1", **(plain if now == "main" else its), "bar": bar}
 
@@ -82,24 +107,25 @@ class World:
     def built(self):
         return self.update["versions"][OLD]["tries"]["last"]["built"]
 
-    def says(self):
+    def says(self, way="the_end"):
         """(the case, the numbers of the rules that are red, everything that it said)."""
-        ledger = {"updates": [self.update] if self.update else [], "standing": "Over", "versions": self.versions,
+        ledger = {"updates": [self.update] if self.update else [], "standing": self.standing, "versions": self.versions,
                   "machines": self.machines, "operations": self.operations}
         machines = len(self.machines)
         points = 2 + sum(one["build"] is not None for one in self.versions)
         with tempfile.TemporaryDirectory(prefix="then-update-") as work:
             for name, text in {
                 "ledger.json": json.dumps(ledger), "saw": json.dumps(list(self.saw.values())), "release": self.release,
-                "rows": "\n".join(self.rows), "rows-before": "\n".join(self.rows_before), "saves": "\n".join(self.saves),
+                "rows": "\n".join(self.rows), "rows-before": "\n".join(self.rows_before),
+                "used": "\n".join(f"{who} {version} 3 - 0" for who, version, _ in map(str.split, self.rows) if version != "main"), "saves": "\n".join(self.saves),
                 "there-now": "\n".join(self.there), "most": self.most, "databases": self.databases,
                 "things": self.things or f"{machines} {machines} {machines} {points}",
             }.items():
                 Path(work, name).write_text(text + "\n", encoding="utf-8")
             sources = "".join(f'. "{file}"\n' for file in (
                 ROOT / "infra/lib.sh", TESTS / "live-helpers.sh", TESTS / "saves-helpers.sh", HERE / "helpers.sh", HERE / "behind.sh", HERE / "then-update.sh"))
-            script = f'set -euo pipefail\nwork={work}\n{sources}{STUBS}'
-            done = subprocess.run(["bash", "-c", script, "bash", WORDS, OLD], capture_output=True, text=True, timeout=60)
+            script = f'set -euo pipefail\nwork={work}\n{sources}{WAYS}{STUBS}'
+            done = subprocess.run(["bash", "-c", script, "bash", WORDS, OLD, way], capture_output=True, text=True, timeout=60)
         said = done.stdout + done.stderr
         case = re.search(r"^== what became of the wish: (.*)$", said, re.M)
         red = {int(number) for number in re.findall(r"^FAILED  rule (\d)", said, re.M)}
@@ -156,6 +182,9 @@ class Rules(unittest.TestCase):
             world = World()
             world.saw["parent-2"].update(change)
             self.only(1, world)
+        world = RIGHT["the old version is kept"]()
+        world.saw["teacher-1"]["upcoming"] = False  # so it is still release 1
+        self.only(1, world)
         world = World()
         del world.saw["pupil-3"]
         self.only(1, world)
@@ -179,11 +208,19 @@ class Rules(unittest.TestCase):
     def test_rule_3_their_app_does_not_work(self):
         for case, change in (("by itself", {"seen": []}), ("by itself", {"seen": [], "tried": []}), ("the old version is kept", {"open": False}),
                              ("rebuilt by the AI", {"handed_in": True}), ("the update stopped", {"label": "The normal app"}),
-                             ("the main app", {"seen": MARKS}), ("by itself", {"label": None, "error": "waits too long for the app"})):
+                             ("the main app", {"seen": MARKS}), ("by itself", {"upcoming": False}), ("the old version is kept", {"upcoming": True}), ("the main app", {"upcoming": False}), ("by itself", {"label": None, "error": "waits too long for the app"})):
             with self.subTest(case, change=change):
                 world = RIGHT[case]()
                 world.saw["parent-1"].update(change)
                 self.assertEqual(self.only(3, world), case)
+
+    def test_rule_3_without_a_switch_they_are_on_the_version_from_before(self):
+        for version in (NEW, "2" * 32):
+            with self.subTest(version):
+                world = RIGHT["the update stopped"]()
+                world.rows[0] = f"parent-1 {version} -"
+                world.machines[-1] = private("m-own", "parent-1", version, 3)
+                self.assertEqual(self.only(3, world), "the update stopped")
 
     def test_rule_3_nobody_knows_the_version_that_they_have(self):
         world = World()
@@ -202,12 +239,40 @@ class Rules(unittest.TestCase):
             "a disk": lambda world: setattr(world, "things", "3 4 3 3"),
             "a point": lambda world: setattr(world, "things", "3 3 3 4"),
             "no list": lambda world: setattr(world, "things", "3 3 3 no-answer"),
+            "the main app of the old release": lambda world: world.machines.append(machine("m-old-app", {"app": {"kind": "everyone", "release": "release-1"}})),
+            "two main apps": lambda world: world.machines.append(machine("m-app-2", {"app": {"kind": "everyone", "release": "release-2"}})),
+            "a machine in which something is built": lambda world: world.machines.append(machine("m-build", {"workspace": {"from": "p"}})),
+            "a machine of somebody who has no version": lambda world: world.machines.append(private("m-no", "parent-2", "refused", 3)),
+            "a machine of a version that is shared": lambda world: world.machines.append(machine("m-all", {"app": {"kind": "shared", "version": NEW}})),
+            "a second machine of their version": lambda world: world.machines.append(private("m-own-2", "parent-1", NEW, 3)),
+            "the build and the point of the old version": lambda world: world.versions[0].update(build={}),
+            "no main app": lambda world: world.machines.pop(1),
             "another database on virtax": lambda world: setattr(world, "databases", "db-1\ndb-2"),
         }.items():
             with self.subTest(name):
                 world = World()
                 change(world)
                 self.only(4, world)
+
+    def test_rule_4_what_an_update_leaves_that_gives_nobody_a_new_version(self):
+        old_app = machine("m-old-app", {"app": {"kind": "everyone", "release": "release-1"}})
+        new_app = machine("m-new-app", {"app": {"kind": "everyone", "release": "release-2"}})
+        for case, app in (("the old version is kept", old_app), ("the main app", old_app), ("the update stopped", new_app)):
+            with self.subTest(case, left="a main app"):
+                world = RIGHT[case]()
+                world.machines.append(app)
+                self.assertEqual(self.only(4, world), case)
+            with self.subTest(case, left="the build of the new version"):
+                world = RIGHT[case]()
+                world.versions.append({"id": NEW, "build": {}})
+                self.assertEqual(self.only(4, world), case)
+        world = RIGHT["the main app"]()
+        world.machines.append(private("m-own", "parent-1", OLD, 2))
+        self.only(4, world)
+        # Its person can go back to it, so it has to be there.
+        world = RIGHT["the main app"]()
+        world.versions[0]["build"] = None
+        self.only(4, world)
 
     def test_rule_4_without_a_switch_the_machine_of_the_trial_may_still_be_there(self):
         world = RIGHT["the update stopped"]()
@@ -231,11 +296,67 @@ class Rules(unittest.TestCase):
             world.release = release
             self.assertEqual(self.only(5, world), case)
 
-    def test_an_update_that_is_not_over_is_a_case_of_its_own(self):
-        world = World("migrated", now=OLD, old_build=True, last="running", bar="")
-        self.assertEqual(world.says()[:2], ("the update did not get to its end", set()))
-        world.update = None
-        self.assertEqual(world.says()[:2], ("the update did not begin", set()))
+    def test_rule_5_our_bar_tells_somebody_else_of_a_version(self):
+        for case, said in (("by itself", "The app was updated, and your version came along."), ("the update stopped", "The app was updated.")):
+            world = RIGHT[case]()
+            world.saw["parent-2"]["bar"] = said
+            self.assertEqual(self.only(5, world), case)
+        world = World()
+        world.saw["teacher-1"]["bar"] = ""  # it says this once, and they opened the app before
+        self.assertEqual(world.says()[1], set())
+
+    def test_rule_6_an_update_that_did_not_begin_or_did_not_end_is_no_result(self):
+        never_ends = World("migrated", now=OLD, old_build=True, last="running", bar="", cleared_up=False)
+        never_ends.standing = "Working { since: 1 }"
+        never_begins = World("migrated", now=OLD, old_build=True, bar="")
+        never_begins.update, never_begins.standing = None, "Idle"
+        for wanted, world in (("the update did not get to its end", never_ends), ("the update did not begin", never_begins)):
+            for way in ("the_end", "whole_half"):
+                with self.subTest(wanted, way=way):
+                    case, red, said = world.says(way)
+                    self.assertEqual((case, red), (wanted, {6}), said)
+
+    def test_rule_6_the_whole_second_half_is_green_when_the_update_ends(self):
+        for wanted, world in RIGHT.items():
+            with self.subTest(wanted):
+                case, red, said = world().says("whole_half")
+                self.assertEqual((case, red), (wanted, set()), said)
+
+    def test_rule_6_it_is_not_cleared_up_or_does_not_say_why_it_stopped(self):
+        for case in RIGHT:
+            world = RIGHT[case]()
+            world.update["cleared_up"] = False
+            self.assertEqual(self.only(6, world), case)
+        for why in (None, ""):
+            world = RIGHT["the update stopped"]()
+            world.update["why_stopped"] = why
+            self.only(6, world)
+
+    def test_rule_6_the_people_are_gone_before_the_rules_were_checked(self):
+        case, red, said = World().says("gone_before")
+        self.assertEqual((case, red), (None, {6}), said)
+
+
+class Kept(unittest.TestCase):
+    def test_the_answered_saves_can_be_counted_again_from_what_is_kept(self):
+        with tempfile.TemporaryDirectory(prefix="then-update-") as folder:
+            work, kept = Path(folder, "work"), Path(folder, "kept")
+            work.mkdir()
+            kept.mkdir()
+            script = f'set -euo pipefail\nwork={work}\n. "{HERE}/then-update.sh"\nkeep_the_raw "{kept}/wish-update-1"'
+            files = {"saves": "saves.txt", "there": "saves-in-the-database.txt", "saw.json": "saw.json", "ledger.json": "ledger.json"}
+            for count, name in enumerate(["", *files]):  # a run that is cut off has only some of them
+                if name:
+                    (work / name).write_text(f"{name} as it was\n", encoding="utf-8")
+                subprocess.run(["bash", "-c", script], check=True, timeout=60)
+                self.assertEqual({one.name: one.read_text(encoding="utf-8") for one in kept.iterdir()},
+                                 {f"wish-update-1-{files[one]}": f"{one} as it was\n" for one in list(files)[:count]})
+            script = script.replace(str(kept), f"{folder}/nowhere")
+            self.assertNotEqual(subprocess.run(["bash", "-c", script], capture_output=True, timeout=60).returncode, 0)
+
+    def test_the_live_run_keeps_them_at_each_end(self):
+        clean = re.search(r"^clean\(\) \{\n(.*?)^\}", (HERE / "live.sh").read_text(encoding="utf-8"), re.M | re.S)[1]
+        self.assertLess(clean.index("keep_the_raw"), clean.index('rm -r "${work:?}"'))
 
 
 class People(unittest.TestCase):

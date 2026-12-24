@@ -94,6 +94,7 @@ clean() {
     [ -z "$installs" ] || in_vm "sudo cat $FILES/log" >"$work/doorman.log" || true
     [ -z "$events" ] || kill "$events" 2>/dev/null || true
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
+    [ -z "$UPDATE" ] || [ -z "$installs" ] || keep_the_raw "$ROOT/$RESULTS/$NAME-$stamp" || { say "not all raw files could be stored"; code=1; }
     keep "$code" || { say "not everything could be kept"; code=1; }
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
@@ -178,6 +179,7 @@ look
 jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
+red_then_green "$work/live.ledger" parent-1 parent-2
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
 ends
