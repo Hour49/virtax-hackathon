@@ -1,5 +1,5 @@
 use super::*;
-use crate::router::{OurPages, Outside, PassError, Settings, Show};
+use crate::router::{Ended, OurPages, Outside, PassError, Settings, Show};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use yours_core::ports::live::{LiveStore, Session};
@@ -23,9 +23,12 @@ impl Passes for Ends {
         })
     }
 
-    fn close(&self, _: &RequestId) -> Saves {
+    fn close(&self, _: &RequestId) -> Ended {
         self.0.fetch_add(1, Ordering::SeqCst);
-        Saves::Uncertain
+        Ended {
+            saves: Saves::Uncertain,
+            data_took_too_long: false,
+        }
     }
 }
 

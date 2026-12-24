@@ -51,6 +51,9 @@ pub const TO_THE_APP: [&str; 3] = ["accept", "accept-language", "content-type"];
 /// browser protection.
 pub const TO_THE_BROWSER: [&str; 2] = ["content-type", "location"];
 
+/// After so many seconds, the browser asks again for a page that waits for something of ours to start.
+pub(crate) const AGAIN: &str = "5";
+
 /// Everything that the router reaches outside of itself.
 #[derive(Clone)]
 pub struct Outside {
@@ -82,7 +85,16 @@ pub trait Passes: Send + Sync {
     fn open(&self, page: &OpenPage) -> Result<Secret<String>, PassError>;
     /// The page is over: answered, failed or cancelled. The router asks before it shows the app's
     /// answer, because the app cannot know: its machine hears "refused" for everything.
-    fn close(&self, request: &RequestId) -> Saves;
+    fn close(&self, request: &RequestId) -> Ended;
+}
+
+/// What we know ourselves about a page request that is over. Nothing of it comes from the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "the person has to hear that a save is uncertain"]
+pub struct Ended {
+    pub saves: Saves,
+    /// We gave up a read of this page because its time was over.
+    pub data_took_too_long: bool,
 }
 
 /// What became of the saves of one page request.
@@ -127,6 +139,9 @@ pub enum OurPage {
         offers_normal_app: bool,
         typed: Option<Typed>,
     },
+    /// "This is taking longer than usual." A page view whose data took too long. Nothing can have been saved.
+    /// `loads_again`: the browser asks once more by itself.
+    SlowData { loads_again: bool },
     /// "We don't know whether this was saved. Please look before you send it again." The app gave no
     /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
     SaveUnknown { typed: Typed },
@@ -166,7 +181,7 @@ impl OurPage {
             Self::TooSlow => 408,
             Self::TooLarge => 413,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
-            Self::Starting { .. } | Self::Updating { .. } => 503,
+            Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,
         }
     }
 }

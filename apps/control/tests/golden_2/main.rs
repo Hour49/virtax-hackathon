@@ -16,6 +16,8 @@
 
 mod app;
 mod by_itself;
+#[path = "../../../../crates/access/tests/support/held.rs"]
+mod held;
 mod lost_answer;
 mod on_the_page;
 #[allow(dead_code)]
@@ -24,6 +26,7 @@ mod outside;
 #[allow(dead_code)]
 #[path = "../shell/stage.rs"]
 mod shell;
+mod slow_data;
 mod town;
 
 use app::BROKEN;
