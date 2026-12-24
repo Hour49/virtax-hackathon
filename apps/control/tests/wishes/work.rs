@@ -184,7 +184,7 @@ fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
             assert_eq!(came[0].question, came[1].question, "{what}");
             assert_eq!(Books::of(&town).await, books, "{what}");
         }
-        for paid in [ModelError::NoText, ModelError::CutOff] {
+        for paid in [ModelError::NoText, ModelError::CutOff, ModelError::TimedOut] {
             let (town, mut ben) = sent().await;
             town.model.faults.next((), paid);
             let _works = town.works();
