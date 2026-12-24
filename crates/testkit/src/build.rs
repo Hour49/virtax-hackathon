@@ -4,6 +4,7 @@
 use serde_json::json;
 use yours_core::access::{Arrival, Arrived, Wishes, check_arrival};
 use yours_core::formats::change::{Block, FilePath, SourceFile};
+use yours_core::formats::check::SavedCheck;
 use yours_core::formats::class_app_v1::{ExtraRef, ExtraValue, Write};
 use yours_core::formats::pass::{Pass, PassFor};
 use yours_core::formats::release::Migration;
@@ -147,6 +148,27 @@ pub fn built(id: &str) -> VersionRecord {
         build: Some(build),
         ..asked(id)
     }
+}
+
+/// This check with one step more, which looks for this label of the app.
+pub fn looks_for(check: &SavedCheck, label: &str) -> SavedCheck {
+    let mut check = json!(check);
+    let steps = check.pointer_mut("/scenes/0/steps").unwrap();
+    let step = json!({ "expect_field": { "label": label, "value": "" } });
+    steps.as_array_mut().unwrap().push(step);
+    serde_json::from_value(check).unwrap()
+}
+
+/// This check one update later: the release calls the label something else now. The texts of a test are invented,
+/// because a real entry has the name of the person who has read it.
+pub fn renamed(check: &SavedCheck, from: &str, to: &str) -> SavedCheck {
+    let entry = json!({
+        "from": from, "to": to, "reviewed_by": "owner-1", "reviewed_at": "2026-12-23T12:00:00Z",
+    });
+    let entry = serde_json::from_value(entry).unwrap();
+    let new = check.for_release(&[entry]).unwrap();
+    assert_ne!(new, *check, "no step looks for the label {from}");
+    new
 }
 
 /// The owner's "yes" to this version, if it is built.

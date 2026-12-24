@@ -101,10 +101,10 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 | What failed | Whose it is |
 |---|---|
-| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate; `NoBuild::Ours` (below) | Ours, for certain. Given back at once |
+| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate, and the question who is in the school; `NoBuild::Ours` (below) | Ours, for certain. Given back at once |
 | Building the version (`NoBuild::NotNow`); starting its machine in a test world; the database during a visit; the test of the old version | The version can cause it. **We look at the plain new app** |
 
-**While a version is built again,** `NoBuild` says which of the two it is. No code of a wish runs in the machine of a main app, so trouble with it is ours if it can be over a moment later. What stays the same however often we ask keeps the limit of three goes. Otherwise the update would wait for it for ever.
+**While a version is built again,** `NoBuild` says which of the two it is. No code of a wish runs in the machine of a main app, so trouble with it is ours if it can be over a moment later. What stays the same however often we ask keeps the limit of three goes. Otherwise the update would wait for it for ever. The question who is in the school has no limit, although a damaged row stays damaged. It is the same for every version, so a limit would leave all of them behind, and only the owner can repair it.
 
 | Where | `Ours`: given back at once, without a limit | `NotNow`: we look at the plain new app |
 |---|---|---|
@@ -261,9 +261,9 @@ While a piece is running, the owner can't begin an update or go on without an an
 ## 1. Copy
 
 1. The **router** holds new requests that save, and gives running ones 1 second to finish ([03](03-router.md), "The gate"). Reads continue. Then close the gate for saves in the **database** (see [02](02-data-service.md)). It is the last line of defence: whoever still saves is refused. Pause limit: 5 seconds for all of it (starting value), counted from the moment the router holds the first save. Otherwise open both again and try later.
-2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 1.5 s.
+2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 1.5 s (seen in a nested VM, no measure of virtax's speed).
 3. Open the database's gate, and only then let the held saves go. If the gate does not open, they stay held, and people get their text back after 10 seconds.
-4. Start the test databases from that point, and **end all old connections in each copy first.** They hold their locks: in 60 of 60 copies the gate could not be closed until they were ended.
+4. Start the test databases from that point, and **end all old connections in each copy first.** They hold their locks: in 60 of 60 copies the gate could not be closed until they were ended (we held a lock on purpose in every run).
 5. The copies start with a closed gate, and only the update tester opens it. Whether saving is open is read from the `gate` row, never from the lock.
 
 A copy starts with the memory of the live database, including its open connections. Nothing may use those: the data service always opens new ones to the copy's own address.
@@ -330,6 +330,21 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | An untouched page differs | Failed. The reason goes to the AI for the next try |
 | The wish saves something else than before, or reads other data | Failed. The same |
 | A touched page looks different, but the check passes and the operations fit | **A person decides, before the switch,** looking at both side by side. This is normal when the release redesigns that page |
+| It names somebody whom neither A+ nor B names at this step | Failed. See "Names of people" |
+
+**Names of people.** A rebuilt page can print more than it should of data that it may read: a teacher's page about one pupil also names the others who are missing work. Our data rules allow that read, because the right version needs it. So the page is wrong, and on a page that the wish changes anyway the comparison would only ask a person, who can't see a name in the source.
+
+- **The rule:** if B+ has the name of a person at a step where neither A+ nor B has it, the version has failed. It is no question, because only after a failure does the AI hear the reason and repair it. Everything in the answer counts: text, attributes, comments and the shared parts.
+- **The names come from the copy itself.** The five worlds are copies of the live data, so the recorder asks the database of the old world (A) who is in the school: once, before the first visit, and no operation of a version can change them. It is a small port of its own, `Names`. A page can't say who is a person.
+- **Without the names, nothing is compared.** If the question fails, or nobody is in the school, that is our failure (`CheckError::NotBegun`): the update says "not now", no round is used, and no version is at fault. Otherwise the rule would find nothing, and nobody would hear of it.
+- **These are names of real people,** and in most schools ones that we have never seen. So no name and no ID of whoever was named gets into the reason that the AI hears, into the log or into the row of the update. The reason says only that somebody was named.
+- **A name is the whole name, as it is written there,** with nothing that is a letter or a digit right before or after it. The five letters that the app itself writes as codes (`&`, `<`, `>`, `"` and the apostrophe in O'Vale) are read as letters, the apostrophe also as `&#39;`, and in a comment too, where a browser doesn't read codes. No other code is read: a version that writes a name with codes for its letters gets past this rule.
+- **No fault:** a name that A+ or B has at this step, wherever it stands there (so also a new person whom the release shows); the name of the person who looks, also if somebody else has the same one or a part of it (Maria Pop, if Ana Maria Pop looks; so nobody notices if a page names Maria Pop to her); and a name that this journey typed or chose in a form. For the pages of the check, that is what the check typed. **What a version saved doesn't count,** or it could save all names first and then show them.
+- **If A+ or B has no page at this step,** nobody knows whom it would name, so the rule says nothing. What is said about missing pages stays.
+- **It finds mistakes and no tricks.** It doesn't see an ID, a first name alone, a name with a tag in the middle or in another code, a result without a name, or a page that names everybody anyway. It doesn't look at the first build of a wish, because the comparison runs only in updates.
+- **The price:** if a release shows more people on its pages, and the wish's own page rightly does the same, the version is stopped although it is right. The same happens if A+ writes a name in a way that this rule doesn't read, such as with a tag or `&nbsp;` in the middle, and the version writes it plainly. And if the old app shows a name at one visit and not at the next, the version can get the blame for it, where the comparison alone would ask a person.
+- **A name can be an ordinary word.** If somebody in the school is just called Rose or Will, a version that writes this word where nobody else does is stopped, although it is right. It costs a try, and after three of them its people get the normal app. Nothing is built for this.
+- **What it does to the forty planted lines** (one run, 24 December): F13 and F14 are stopped, no fault is lost, and the same 11 harmless changes are stopped as before (`evidence/faults/README.md`).
 
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
 

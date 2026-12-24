@@ -96,6 +96,7 @@ pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
+pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
@@ -234,6 +235,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             contract: 1.try_into().unwrap(),
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
         });
     }
     releases
@@ -599,7 +601,12 @@ impl Eyes {
             return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
-        Ok(if new.text == LOSES {
+        let loses = match new.text.as_str() {
+            LOSES => true,
+            LOSES_ONE => *one.person == person("pupil-1"),
+            _ => false,
+        };
+        Ok(if loses {
             Verdict::Failed
         } else {
             Verdict::Passed
@@ -750,7 +757,7 @@ impl Stage {
         record.author = person(wish.people.first().unwrap_or(&"pupil-1"));
         record.parent = uses(wish.parent);
         let build = record.build.as_mut().unwrap();
-        build.check = check_of(TESTER);
+        build.check = check_of(TESTER).into();
         build.clean_point = run(self.fleet.publish(&new)).unwrap();
         build.files = [(page.path.clone(), Hash::of(&page.content))].into();
         let block = Block::New {

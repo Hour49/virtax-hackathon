@@ -7,6 +7,14 @@ LINE='^[0-9]{13} [0-9]{13} save-(pupil|teacher)-[1-9]-[0-9]+ (saved|nothing|refu
 saved() { cat "$work/saves" 2>/dev/null | grep -c ' saved$' || true; } # 0 while there is no file
 has_saved() { [ "$(saved)" -ge "$1" ]; }
 some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
+# With the program of golden path 2, which has these arguments.
+save_with() { # PAUSE FROM TO AT_ONCE PERSON...
+    rm -f "$work/saves.stop"
+    "$program" saves "$PUBLIC" "$work/saves" "$@" 2>>"$work/savers.said" &
+    savers=$!
+}
+# One after the other, so far apart that they last this long. test_savers_last.py works it out for each group of golden-2-live.sh.
+save_for() { save_with "$(($1 * 60000 / (($3 - $2 + 1) * ($# - 3)) + 1))" "$2" "$3" 1 "${@:4}"; } # MINUTES FROM TO PERSON...
 stop_savers() {
     touch "$work/saves.stop"
     wait "$savers" || die "the people who save ended too early, or got no whole page after their last save: $(tail -3 "$work/savers.said")"

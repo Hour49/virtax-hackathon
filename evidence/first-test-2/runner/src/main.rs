@@ -186,7 +186,7 @@ fn run(file: &str, address: &str) -> Result<Value, Stopped> {
     };
     let run = run.map_err(|error| match error {
         CheckError::BadCheck { .. } | CheckError::NotTyped { .. } => (REFUSED, error.to_string()),
-        CheckError::Visit(_) => (TROUBLE, error.to_string()),
+        CheckError::NotBegun(_) | CheckError::Visit(_) => (TROUBLE, error.to_string()),
     })?;
     let steps = told(&document, run);
     steps.ok_or_else(|| {

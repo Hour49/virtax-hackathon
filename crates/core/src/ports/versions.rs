@@ -110,6 +110,10 @@ pub enum CheckError {
     /// one can repair that.
     #[error("the check cannot be used on this page: {why}")]
     NotTyped { why: String },
+    /// Something of ours failed before anybody opened a page, so no version can have caused it. The comparison
+    /// says this if it can't learn who is in the school.
+    #[error(transparent)]
+    NotBegun(StoreError),
     #[error(transparent)]
     Visit(#[from] VisitError),
 }
