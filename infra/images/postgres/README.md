@@ -11,9 +11,10 @@ Postgres 17 with an empty database, for the live database, its copies and the te
 - It stops cleanly, also when somebody is connected (`STOPSIGNAL SIGINT`).
 - All databases from this image have the same system identifier, because the database is made with the image. That matters only for replication, which we don't use.
 
-`./test` tries this in a container in about 10 seconds. It says nothing about virtax.
+`./test` tries this in a container in about 10 seconds. It says nothing about virtax. `./live.sh` does, in our own VM and in under a minute: start, clean stop, power cut, and a fork with its memory while four clients save.
 
 ```bash
 infra/images/postgres/test
+infra/images/postgres/live.sh
 docker build -t postgres-ours infra/images/postgres
 ```
