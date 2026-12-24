@@ -16,6 +16,13 @@ use yours_steps::address::destination;
 use yours_steps::find;
 use yours_steps::form::{self, NotFilled};
 
+/// Which release runs in a world. The new one can call a label something else.
+#[derive(Clone, Copy)]
+pub(super) enum Side {
+    Old,
+    New,
+}
+
 /// As in the check runner.
 const MAX_REDIRECTS: usize = 5;
 
@@ -96,6 +103,7 @@ pub(super) struct World<'a> {
     limits: &'a Limits,
     begin: Time,
     app: &'a MachineId,
+    side: Side,
     steps: BTreeMap<StepKey, RecordedStep>,
     here: Option<Here>,
     /// Of all pages and style files in `steps`.
@@ -105,12 +113,18 @@ pub(super) struct World<'a> {
 }
 
 impl<'a> World<'a> {
-    pub fn new(outside: &'a Outside, limits: &'a Limits, begin: Time, app: &'a MachineId) -> Self {
+    pub fn new(
+        outside: &'a Outside,
+        limits: &'a Limits,
+        begin: Time,
+        (app, side): (&'a MachineId, Side),
+    ) -> Self {
         Self {
             outside,
             limits,
             begin,
             app,
+            side,
             steps: BTreeMap::new(),
             here: None,
             bytes: 0,
@@ -136,7 +150,8 @@ impl<'a> World<'a> {
 
     /// What the step sends from the page in front of the person. `None`: it can't be done here.
     pub fn request(&self, step: &Planned<'_>) -> Result<Option<Request>, CheckError> {
-        if let Action::Open(path) = step.action {
+        let action = step.action(self.side);
+        if let Action::Open(path) = action {
             return Ok(Some(Request::get(path.clone())));
         }
         let Some((here, page)) = self
@@ -146,7 +161,7 @@ impl<'a> World<'a> {
         else {
             return Ok(None);
         };
-        let (address, form) = match step.action {
+        let (address, form) = match action {
             Action::Open(_) => return Ok(None),
             Action::Follow(link) => match find::address(page, link) {
                 Ok(address) => (address, None),

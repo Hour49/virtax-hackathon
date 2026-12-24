@@ -14,13 +14,14 @@ pub use said::{compared, itself};
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::poll_fn;
+use std::iter::zip;
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
-use world::{Request, World};
+use world::{Request, Side, World};
 use yours_core::Answer;
 use yours_core::formats::Route;
-use yours_core::formats::check::{Action, Check, Scene, Step};
+use yours_core::formats::check::{Action, Check, Scene, Step, Submit};
 use yours_core::formats::journey::{Journey, JourneyId, Source};
 use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
@@ -152,17 +153,16 @@ impl Recorder {
     /// fault.
     pub async fn record(&self, worlds: &Worlds<'_>) -> Result<CompareInput, CheckError> {
         let five = [
-            worlds.old,
-            worlds.old_again,
-            worlds.old_with_wish,
-            worlds.new,
-            worlds.new_with_wish,
+            (worlds.old, Side::Old),
+            (worlds.old_again, Side::Old),
+            (worlds.old_with_wish, Side::Old),
+            (worlds.new, Side::New),
+            (worlds.new_with_wish, Side::New),
         ];
-        if share_a_machine(&five) {
+        if share_a_machine(&five.map(|(world, _)| world)) {
             return Err(VisitError::NotATest.into());
         }
-        let mut steps = Vec::new();
-        plan_check(FROM_THE_CHECK, worlds.old_check, &mut steps)?;
+        let mut steps = plan_both(worlds)?;
         let scenes = worlds.old_check.scenes.as_slice();
         let not_in_it = |person: &&PersonId| scenes.iter().all(|scene| scene.person != **person);
         let others: Vec<_> = worlds.people.iter().filter(not_in_it).collect();
@@ -172,7 +172,9 @@ impl Recorder {
         let people = self.people_of(worlds.old).await?;
 
         let begin = self.outside.clock.now();
-        let mut five = five.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        let mut five = five.map(|(world, side)| {
+            World::new(&self.outside, &self.limits, begin, (&world.app, side))
+        });
         let mut pages = Vec::new();
         for step in &steps {
             if let Some(page) = play(&mut five, step).await?.map(Action::Open)
@@ -222,7 +224,8 @@ impl Recorder {
         }
         let steps = self.steps_of_the_owner(&twice.release.owner_checks)?;
         let begin = self.outside.clock.now();
-        let mut two = two.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        let mut two = two
+            .map(|world| World::new(&self.outside, &self.limits, begin, (&world.app, Side::New)));
         for step in &steps {
             play(&mut two, step).await?;
         }
@@ -344,19 +347,34 @@ fn share_a_machine(worlds: &[&TestWorld]) -> bool {
     !all.into_iter().all(|machine| machines.insert(machine))
 }
 
+/// It is one step, also if the two releases call a label by two names. All else in it is the same.
 struct Planned<'a> {
     key: StepKey,
-    action: &'a Action,
+    old: &'a Action,
+    new: &'a Action,
+}
+
+impl Planned<'_> {
+    fn action(&self, side: Side) -> &Action {
+        match side {
+            Side::Old => self.old,
+            Side::New => self.new,
+        }
+    }
+}
+
+fn values(submit: &Submit) -> impl Iterator<Item = &String> {
+    submit.fields.as_slice().iter().map(|field| &field.value)
 }
 
 /// What we planned, and never what a version saved: it could save all names and then show them.
 fn typed(steps: &[Planned]) -> BTreeMap<JourneyId, Vec<String>> {
     let mut typed = BTreeMap::<_, Vec<_>>::new();
-    for Planned { key, action } in steps {
-        if let Action::Submit(submit) = action {
-            let words = typed.entry(key.journey.clone()).or_default();
-            let fields = submit.fields.as_slice().iter();
-            words.extend(fields.map(|field| field.value.clone()));
+    for step in steps {
+        // Both releases get the same.
+        if let Action::Submit(submit) = step.new {
+            let words = typed.entry(step.key.journey.clone()).or_default();
+            words.extend(values(submit).cloned());
         }
     }
     typed
@@ -365,6 +383,32 @@ fn typed(steps: &[Planned]) -> BTreeMap<JourneyId, Vec<String>> {
 fn bad(why: &str) -> CheckError {
     let why = why.to_owned();
     CheckError::BadCheck { why }
+}
+
+/// The check of the wish, as the old build has it and as the new one has it.
+fn plan_both<'a>(worlds: &Worlds<'a>) -> Result<Vec<Planned<'a>>, CheckError> {
+    let (mut steps, mut in_new) = (Vec::new(), Vec::new());
+    plan_check(FROM_THE_CHECK, worlds.old_check, &mut steps)?;
+    plan_check(FROM_THE_CHECK, worlds.new_check, &mut in_new)?;
+    // Otherwise one key would stand for two steps, and nobody could compare what they did.
+    if steps.len() != in_new.len() || !zip(&steps, &in_new).all(|(old, new)| is_one_step(old, new))
+    {
+        return Err(bad(
+            "the old build and the new one have checks with different steps",
+        ));
+    }
+    for (step, Planned { new, .. }) in zip(&mut steps, in_new) {
+        step.new = new;
+    }
+    Ok(steps)
+}
+
+fn is_one_step(old: &Planned, new: &Planned) -> bool {
+    let does_the_same = match (old.old, new.new) {
+        (Action::Submit(old), Action::Submit(new)) => values(old).eq(values(new)),
+        (old, new) => old == new,
+    };
+    old.key == new.key && does_the_same
 }
 
 /// What a check does. What it expects was looked at before, in a world of its own.
@@ -413,7 +457,11 @@ fn plan<'a>(
                 step,
                 person: person.clone(),
             };
-            steps.push(Planned { key, action });
+            steps.push(Planned {
+                key,
+                old: action,
+                new: action,
+            });
         }
     }
 }
