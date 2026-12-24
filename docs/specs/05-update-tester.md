@@ -219,7 +219,7 @@ It counts as safe only if all of this passes, and only for exactly this code, re
 It reads the files again each time. A release is used only if everything fits:
 
 1. Exactly one folder has the ID that was asked for. Two with the same ID are refused, because an ID is never given to other content.
-2. The manifest follows the format, and the folder's name is its hash.
+2. The manifest follows the format, also the rules that look at more than one field (`contracts/release/README.md`), and the folder's name is its hash.
 3. Every file that it names is there, is an ordinary file inside the folder and no link, and has the hash that the manifest says. We read 1 MB of each at most; the source of the app itself is only hashed.
 4. The data contract is one that we have, with exactly our schema.
 5. Every owner's check can be read as a check.
@@ -233,6 +233,9 @@ It reads the files again each time. A release is used only if everything fits:
 | The folder can't be read now | `Failed` | waits |
 
 A broken folder of another release does not stop this one.
+If no folder has the ID and there is one whose manifest we can't read at all, the answer is `Damaged` and not `Missing`: it may be the one. `Missing` would cost people their old version.
+
+**Nothing of it is connected before the last side of an update is there.** `Updates::begin` reads the release first, so a missing `Releases` is what refuses every update until then. The setting comes with it.
 
 ## 5. Decide
 
