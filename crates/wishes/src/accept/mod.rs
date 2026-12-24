@@ -4,25 +4,30 @@
 //! follow it.
 
 mod ports;
+mod settle;
 mod steps;
 #[cfg(test)]
 mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
-use ports::later;
+use ports::{later, refused};
+use settle::is_accepted;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use steps::{Asked, Job, KIND, Said};
+use yours_core::Answer;
+use yours_core::access::AccessError;
 use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::operation::{NewOperation, Operation, Resume, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Workspace;
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{LiveStore, ReleaseState};
+use yours_core::ports::live::{AccessChange, ChangeError, Gate, LiveStore, ReleaseState};
 use yours_core::ports::system::Clock;
-use yours_core::serves::AppVersion;
+use yours_core::ports::updates::{OpenYeses, YesNotWritten};
+use yours_core::serves::{AppVersion, World};
 use yours_core::time::Time;
-use yours_core::version::VersionRecord;
+use yours_core::version::{VersionRecord, WishState};
 
 /// All that the trials work with.
 pub struct Ports {
@@ -117,10 +122,7 @@ impl Trials {
     /// "Try it". It takes seconds and needs a task of its own, like `Builder::start`. A second click
     /// gives the same answer.
     pub async fn start(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
-        let record = self.ports.record(wish).await?;
-        if record.author != *person {
-            return Err(Problem::NoSuchWish);
-        }
+        let record = self.own(person, wish).await?;
         let _claim = self.claim(person, wish)?;
         let is_done = match self.operation(wish).await? {
             Some(operation) => self.go_on(&operation).await?,
@@ -130,7 +132,7 @@ impl Trials {
             return Err(later("this wish is being prepared already"));
         }
         let (asked, epoch) = self.trial(person, wish).await?;
-        self.stands(&asked, epoch).await
+        self.ports.settle(&asked, epoch).await
     }
 
     /// What the person tries now, for our pages. `None` also while its start is not done, because nobody
@@ -152,6 +154,125 @@ impl Trials {
         })
     }
 
+    /// How this wish of this person stands, for its page. It only reads: it settles nothing, moves nobody,
+    /// removes nothing and waits for nobody, so a page can ask again and again.
+    ///
+    /// `None`: the trial has not begun, or its start is not done, so nobody can answer yet. `Changed` and
+    /// `Owner`: so it ended.
+    pub async fn look(
+        &self,
+        person: &PersonId,
+        wish: &VersionId,
+    ) -> Result<Option<Stands>, Problem> {
+        let record = self.own(person, wish).await?;
+        let Some(operation) = self.operation(wish).await? else {
+            // An update gives an accepted wish a new version, and nobody tries that one.
+            return Ok(is_accepted(&record).then_some(Stands::Accepted));
+        };
+        match Said::read(&operation)? {
+            Said::Begun(asked, epoch) => self.ports.look(&asked, epoch).await.map(Some),
+            Said::Ended(reason) => Err(reason.into()),
+            Said::Nothing => Ok(None),
+        }
+    }
+
+    /// The first answer counts, and a yes after the time counts as none.
+    pub async fn yes(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
+        let (asked, epoch) = self.trial(person, wish).await?;
+        let accept = AccessChange::Accept {
+            epoch,
+            copy_records: None,
+        };
+        match self.ports.change(person, &accept).await {
+            // If the trial is over, the row says how it ended.
+            Ok(_)
+            | Err(ChangeError::NotAllowed(AccessError::NoSuchTrial | AccessError::TrialOver)) => {
+                self.ports.settle(&asked, epoch).await
+            }
+            Err(error) => Err(refused(error)),
+        }
+    }
+
+    pub async fn no(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
+        let (asked, epoch) = self.trial(person, wish).await?;
+        self.ports.end_trial(person, epoch).await?;
+        self.ports.settle(&asked, epoch).await
+    }
+
+    /// Takes a yes back: to the main app, or to another version that they accepted. It removes
+    /// nothing, so they can return.
+    pub async fn go_to(&self, person: &PersonId, to: &AppVersion) -> Result<(), Problem> {
+        let ports = &self.ports;
+        let mut row = ports.row(person).await?;
+        if let Some(epoch) = row.stored_trial().map(|trial| trial.epoch) {
+            // Whoever is refused goes on with their trial.
+            ports.may_go(person, to).await?;
+            // The move would end it, too. But a yes can be on its way or come from another tab, and the
+            // move would hide it: the row names only the version of now.
+            ports.end_trial(person, epoch).await?;
+            row = ports.row(person).await?;
+        }
+        ports.write_down_yes(row.version()).await.map_err(later)?;
+        if row.version() == to {
+            return Ok(());
+        }
+        ports.may_go(person, to).await?;
+        let there = AccessChange::MoveTo(to.clone());
+        let moved = ports.change(person, &there).await.map_err(refused)?;
+        // An update can come between the look and the move. Then they are on a version for the old release.
+        let Err(problem) = ports.may_go(person, to).await else {
+            return Ok(());
+        };
+        // If it came after the move, it has already taken them to where they belong.
+        if ports.row(person).await?.epoch() != moved.epoch() {
+            return Ok(());
+        }
+        let back = AccessChange::MoveTo(AppVersion::Main);
+        ports.change(person, &back).await.map_err(refused)?;
+        Err(problem)
+    }
+
+    /// `control` calls it in the background, right after its start and then every minute. An error says that
+    /// something has to wait for the next call.
+    ///
+    /// First it writes down each yes that the ledger doesn't know yet. While the gate is closed it does
+    /// nothing else, because everybody waits. `OpenYeses` does only this first part. `control` waits for it
+    /// before the first request. An update asks for it after it has closed the gate and before it reads the
+    /// rows, or the update could hide such a yes.
+    pub async fn tidy(&self) -> Result<(), Problem> {
+        let ports = &self.ports;
+        // This comes first, because it asks no machine. Each start below can wait half a minute for one.
+        let mut first = self.write_down().await.map_err(later);
+        let gate = ports.release.gate(&World::Live).await.map_err(later)?;
+        if gate == Gate::Closed {
+            return first;
+        }
+        // One wish in trouble does not stop the others.
+        for operation in ports.ledger.open_operations().await.map_err(later)? {
+            if operation.kind == KIND {
+                first = first.and(self.go_on(&operation).await.map(drop));
+            }
+        }
+        for record in ports.ledger.versions().await.map_err(later)? {
+            if record.state == WishState::Trying {
+                first = first.and(self.follow(&record.id).await);
+            }
+        }
+        first
+    }
+
+    /// Lets the ledger and the machines follow the row.
+    async fn follow(&self, wish: &VersionId) -> Result<(), Problem> {
+        let Some(operation) = self.operation(wish).await? else {
+            return Ok(());
+        };
+        match Said::read(&operation)? {
+            Said::Begun(asked, epoch) => self.ports.settle(&asked, epoch).await.map(drop),
+            // Somebody is still preparing it.
+            Said::Nothing | Said::Ended(_) => Ok(()),
+        }
+    }
+
     fn claim(&self, person: &PersonId, wish: &VersionId) -> Result<Claim<'_>, Problem> {
         let starting = self.starting.lock();
         let mut starting = starting.unwrap_or_else(PoisonError::into_inner);
@@ -165,6 +286,15 @@ impl Trials {
                 Ok(Claim { trials, person })
             }
         }
+    }
+
+    /// The record of a wish of this person. Somebody else's is none for them.
+    async fn own(&self, person: &PersonId, wish: &VersionId) -> Result<VersionRecord, Problem> {
+        let record = self.ports.record(wish).await?;
+        if record.author != *person {
+            return Err(Problem::NoSuchWish);
+        }
+        Ok(record)
     }
 
     async fn operation(&self, wish: &VersionId) -> Result<Option<Operation>, Problem> {
@@ -238,19 +368,23 @@ impl Trials {
             Said::Nothing => Err(later("this wish is not prepared yet")),
         }
     }
+}
 
-    /// How the wish stands, by the person's row.
-    async fn stands(&self, asked: &Asked, epoch: Epoch) -> Result<Stands, Problem> {
-        let row = self.ports.row(&asked.person).await?;
-        let trial = row.trial_at(self.ports.clock.now());
-        if let Some(trial) = trial.filter(|trial| trial.epoch == epoch) {
-            return Ok(Stands::Trying(Box::new(asked.shown(trial.until))));
-        }
-        let uses_it = *row.version() == AppVersion::Wish(asked.wish.clone());
-        Ok(if uses_it {
-            Stands::Accepted
-        } else {
-            Stands::Ended
+/// It reads the rows and writes only into the ledger.
+impl OpenYeses for Trials {
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
+        Box::pin(async move {
+            let everyone = self.ports.store.everyone(&World::Live).await;
+            let everyone = everyone.map_err(|error| YesNotWritten {
+                why: error.to_string(),
+            })?;
+            let mut first = Ok(());
+            for (_, row) in &everyone {
+                first = first.and(self.ports.write_down_yes(row.version()).await);
+            }
+            first.map_err(|error| YesNotWritten {
+                why: error.to_string(),
+            })
         })
     }
 }

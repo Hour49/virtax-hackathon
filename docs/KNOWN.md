@@ -60,6 +60,15 @@ State them plainly. The README and the video script are written from this file.
   page into the path itself. This has to be closed before an AI is connected to updates.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
+- While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
+  yet.
+- If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
+  and say yes to it, that yes is lost: the wish is gone, and they are told that the trial is over.
+- If our program ends right after somebody went back to a version of theirs, or the database gives no answer to that, and an
+  update came just before, they stay on a version for the old release until they open the normal app. If the update has
+  removed that version already, they see an error page, and every later update stops until they open the normal app or
+  somebody moves them there by hand.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.
