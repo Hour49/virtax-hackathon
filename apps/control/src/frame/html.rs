@@ -8,6 +8,7 @@ const OUTSIDE: &str = "\
 body{margin:0;font:1rem/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText;overflow-wrap:anywhere}\
 main{max-width:36rem;margin:0 auto;padding:1.5rem 1rem}\
 h1{font-size:1.4rem;line-height:1.3;margin:0 0 .75rem}\
+h2{font-size:1.15rem;line-height:1.3;margin:1.5rem 0 .5rem}\
 p{margin:0 0 1rem}\
 a{color:var(--strong)}\
 :focus-visible{outline:3px solid var(--strong);outline-offset:2px}\
@@ -30,7 +31,36 @@ border-bottom:1px solid var(--line);background:var(--soft)}\
 white-space:pre-wrap}\
 .trial nav{margin:0;gap:.25rem .75rem}\
 .notice{margin:0;padding:.5rem 1rem;background:var(--trial);border-bottom:1px solid var(--line)}\
-.people button{width:100%}";
+.people button{width:100%}\
+:root{--quiet:light-dark(#565e6b,#aab2be);--field:light-dark(#767e8b,#8b94a2)}\
+form>label{display:block;font-weight:600;margin:0 0 .25rem}\
+textarea{display:block;width:100%;margin:0 0 .75rem;padding:.6rem .75rem;font:inherit;\
+border:1px solid var(--field);border-radius:.5rem;background:Canvas;color:inherit;resize:vertical;\
+field-sizing:content;min-height:5.9rem;max-height:24rem}\
+textarea[readonly]{background:var(--soft)}\
+summary{padding:.65rem 0;cursor:pointer;color:var(--strong)}\
+.quiet{color:var(--quiet)}\
+.problem{padding:.6rem .75rem;border-left:4px solid var(--strong);background:var(--trial);font-weight:600}\
+.said{margin:0 0 1rem;padding-inline-start:.75rem;border-inline-start:3px solid var(--line);white-space:pre-wrap}\
+.wish{max-height:9.75rem;overflow:auto}\
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:0 0 1rem}\
+.act form{display:contents}\
+.inline{display:inline-flex;align-items:center;min-height:2.75rem}\
+.steps,.apps{list-style:none;margin:0 0 1rem;padding:0}\
+.steps li{display:flex;gap:.6rem;margin:0;padding:.35rem 0}\
+.steps span{flex:none;width:1.25rem;text-align:center}\
+.steps .now{font-weight:600}\
+.steps .later{color:var(--quiet)}\
+.apps li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem 1rem;\
+min-height:3.5rem;margin:0;padding:.4rem 0;border-top:1px solid var(--line)}\
+.apps p{flex:1 1 14rem;margin:0}\
+.apps [dir]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}\
+.apps .quiet{flex-basis:60%}\
+.apps .using{flex:none;font-weight:600}\
+button,.button{transition:transform 120ms cubic-bezier(.23,1,.32,1)}\
+button:active,.button:active{transform:scale(.97)}\
+@media (prefers-reduced-motion:reduce){button,.button{transition:none}\
+button:active,.button:active{transform:none}}";
 
 /// For the pages in the frame. They can stand in place of any answer, so they stay small.
 const INSIDE: &str = "\
