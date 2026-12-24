@@ -91,9 +91,16 @@ fn went(
         GoesTo::OldVersion => (Way::Old(why_not(Some(row))), id),
         GoesTo::MainApp => (Way::Main(why_not(Some(row))), id),
     };
+    // Whoever comes along has passed the last try. A failure of it can still be stored: the owner said no first, or
+    // somebody whose records were not found has left the version since.
+    let passed = match goes_to {
+        GoesTo::NewVersion => row.tries.as_ref().map(|tries| tries.number),
+        GoesTo::OldVersion | GoesTo::MainApp => None,
+    };
+    let failed = row.failures.keys();
     Went {
         way,
-        stopped: row.failures.len(),
+        stopped: failed.filter(|number| Some(**number) != passed).count(),
         now: now.clone(),
     }
 }

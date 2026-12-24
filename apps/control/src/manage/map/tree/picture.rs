@@ -3,7 +3,7 @@
 
 use super::ends::ends;
 use super::grow::{class, trunk_class};
-use super::place::{Places, Sheet, sheets};
+use super::place::{MOST_WORDS, Places, Sheet, sheets};
 use super::way::Way;
 use super::{Branch, LevelState, Sign, Tree};
 use crate::frame::escape;
@@ -208,7 +208,7 @@ impl Drawing<'_> {
 
     /// Each try that did not pass: a dead twig on the way to this level.
     fn stopped(&self, wish: u32, sign: &Sign) -> String {
-        if self.places.is_dense {
+        if self.tree.branches.len() > MOST_WORDS {
             return String::new();
         }
         let from = self.places.far(sign.at.saturating_sub(1));

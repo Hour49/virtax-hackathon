@@ -153,7 +153,7 @@ fn legend(tree: &Tree<'_>) -> String {
     if has(Way::Along) {
         all += &key(Way::Along, "came along, nobody wrote down how");
     }
-    if tree.signs().any(|sign| sign.stopped > 0) {
+    if tree.branches.len() <= MOST_WORDS && tree.signs().any(|sign| sign.stopped > 0) {
         let sign = small(Way::Stands(Outcome::Failed));
         all += &format!("<li data-key=\"stopped\">{sign}a try that did not pass</li>");
     }

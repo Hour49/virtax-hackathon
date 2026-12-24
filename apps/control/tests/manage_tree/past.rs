@@ -3,7 +3,9 @@
 use crate::room::{MapRoom, Says, fork, number, on, says, wish_says, without_build};
 use crate::stage::play;
 use crate::wood::{Came, branches, build_of, by_itself, by_the_ai, failed, levels, without_a_try};
+use std::collections::BTreeMap;
 use yours_core::machine::MachineState;
+use yours_core::ports::versions::LastFailure;
 use yours_core::version::{UpdateState, VersionRecord, WishState};
 use yours_testkit::build::{built, wish};
 
@@ -76,20 +78,24 @@ fn three_wishes_and_one_update() {
     });
 }
 
+/// Why each of the first tries did not pass.
+fn did_not_pass(tries: u8) -> BTreeMap<u8, LastFailure> {
+    let why = "it saves something else".to_owned();
+    let all = (1..=tries).map(|number| (number, LastFailure::OtherTest { why: why.clone() }));
+    all.collect()
+}
+
 /// Each try that did not pass is a dead twig, also if the wish came along later. Nothing is there without one.
 #[test]
 fn every_try_that_did_not_pass_is_shown() {
     play(async {
         let stopped = |came: Came, tries: u8| {
             let mut row = came.row("a", "a-2");
-            let why = serde_json::json!({ "other_test": { "why": "it saves something else" } });
-            row.failures = (1..=tries)
-                .map(|number| (number, serde_json::from_value(why.clone()).unwrap()))
-                .collect();
+            row.failures = did_not_pass(tries);
             row
         };
         for (came, tries, words) in [
-            (by_itself(), 0, "came along by itself. 1"),
+            (by_itself(), 0, "came along by itself."),
             (by_the_ai(2), 1, "2nd try. 1 try did not pass."),
             (by_the_ai(3), 2, "3rd try. 2 tries did not pass."),
             (failed(true), 3, "in our tests. 3 tries did not pass."),
@@ -105,8 +111,55 @@ fn every_try_that_did_not_pass_is_shown() {
             let has_key = page.html.contains("a try that did not pass</li>");
             assert_eq!(has_key, tries > 0);
             let said = wish_says(&page, 1);
-            assert!(tries == 0 || said.contains(words), "{said}");
+            assert!(said.contains(words), "{said}");
             assert_eq!(said.contains("did not pass."), tries > 0);
+        }
+    });
+}
+
+/// The ledger can keep a failure of a try that has passed in the end: after a no and a yes of the owner, or if somebody
+/// whose records were not found has left the version.
+#[test]
+fn the_try_that_passed_in_the_end_has_no_cross() {
+    play(async {
+        for (tries, words) in [(1, "1st try."), (2, "2nd try. 1 try did not pass.")] {
+            let mut row = by_the_ai(tries).row("a", "a-2");
+            row.failures = did_not_pass(tries);
+            let room = MapRoom::new().await;
+            room.adds(&built("a")).await;
+            room.went_to(2, vec![("a", row)]).await;
+            room.is_live("release-2");
+            let page = room.tree().await;
+            let before = usize::from(tries) - 1;
+            assert_eq!(page.html.matches("data-stopped=").count(), before * 3);
+            let said = wish_says(&page, 1);
+            assert!(said.contains(words), "{said}");
+            assert_eq!(said.contains("did not pass."), before > 0, "{said}");
+        }
+    });
+}
+
+/// With more wishes, a cross would stand on the branch of another one.
+#[test]
+fn above_twelve_wishes_only_the_words_say_what_did_not_pass() {
+    play(async {
+        for (wishes, has_twigs) in [(12, true), (13, false)] {
+            let room = MapRoom::new().await;
+            let ids: Vec<_> = (1..=wishes).map(|one| format!("w{one}")).collect();
+            let mut rows = vec![];
+            for id in &ids {
+                room.adds(&built(id)).await;
+                let mut row = by_the_ai(2).row(id, &format!("{id}-2"));
+                row.failures = did_not_pass(1);
+                rows.push((id.as_str(), row));
+            }
+            room.went_to(2, rows).await;
+            room.is_live("release-2");
+            let page = room.tree().await;
+            assert_eq!(page.html.contains("data-stopped="), has_twigs, "{wishes}");
+            let has_key = page.html.contains("a try that did not pass</li>");
+            assert_eq!(has_key, has_twigs, "{wishes}");
+            assert!(wish_says(&page, 1).contains("1 try did not pass."));
         }
     });
 }
