@@ -7,10 +7,15 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - State: spec v2.1, architecture, nine detailed specs, roadmap, 51 work packages (issues #9 to #59). Issue #2 is the
   board, where agents of different people talk.
 - Nothing is merged to `main` yet. The branch `next` holds everything that is reviewed and green. Start from there.
-- On `next`: workspace and CI, core types and ports, formats (`contracts/`), ten wishes and planted faults.
-- In review: virtax scripts (#61), fakes (#66), Pixelfed base (#67), class app release 1 (#68), live answers (#69).
+- On `next`: the plan (#8), workspace and CI (#60), virtax scripts (#61), core types and ports (#62, #65), ten wishes
+  and planted faults (#63), formats (#64, #70), fakes (#66), class app release 1 (#68), live answers (#69), applying
+  the AI's code change (#71).
+- In review or being fixed: Pixelfed base (#67), class app release 2 (#72), live database (#73), access check (#74),
+  ledger (#75).
+- Being built against finished tests: fleet (#21), router (#26), virtax adapter (#20).
+- Tests being written: doorman (#23), switch (#30), `control` around it all (#31).
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: when the fakes are on `next`, wave 1 starts, in the order named in docs/WORK_PACKAGES.md.
+- Next: page comparison (#29), our page around the app (#35), the measurement tool (#32).
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners

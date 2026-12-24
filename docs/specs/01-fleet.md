@@ -7,13 +7,14 @@
 
 | Operation | Result |
 |---|---|
-| `build_base(release)` | A clean point of this release's main app. The points of two releases exist side by side during an update |
+| `build_base(release, school)` | A clean point of this release's main app. The caller has made `school` first: the clean point of a database with this release's schema and the invented school, for test worlds. A release is never recorded without it. The points of two releases exist side by side during an update |
 | `workspace(from_point)` | A machine for building a change, with test data only |
 | `publish(version, from_point)` | A clean point for a new version, made from a fresh build that no person has used |
 | `lease(version, person)` | For the main app: `lease(release)`. A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
 | `retire(world, version or release)` | Everything of it is gone |
+| `retire(all worlds of a wish or an update)` | Also a half-made one that nobody could name after a crash. Every wish check and every update test begins with it |
 
 **The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.
 
@@ -94,6 +95,8 @@ At start, before any request is served, and then every few minutes:
 | What happens | What we do |
 |---|---|
 | No answer to a create call | The operation stays open and the machine is `unknown`. We search by label. An empty list is not proof, because the machine can still appear. We try again under a **new** operation, and remove the old machine if it shows up later |
+| A wait for a disk or a point ends | That is no success yet: virtax also ends the wait when it **failed**. We read the state every time |
+| Two disks are made from a new image at the same moment | virtax can write the image twice and leave a broken copy, and then no machine starts from it (seen in 2 of 4 rounds with a 550 MB image). We make these disks one at a time. This covers one `control` process, so a second one must not start while the old one still ends |
 | A point fails before it is ready | Remove it and capture again, twice at most |
 | The platform reports a machine as failed | Retire it at once, also with open leases, and start a new one. In a test world: `CannotStart` |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |
