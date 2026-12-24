@@ -58,12 +58,13 @@ During the switch of an update ([05](05-update-tester.md)), the router holds who
 
 ## Browser protection
 
-A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all three layers below, none of the 12 ways we tried got out. Two of them, preconnect and WebRTC in Firefox, also failed without protection, so for those we know nothing.
+A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all layers below, nothing got out. On 24 December we tried again with our real router and a stand-in for our outer page (Chromium 159 and Firefox 159, more ways, four runs on one computer): again nothing got out. Preconnect and DNS prefetch in both browsers, and WebRTC in Firefox, also failed without protection, so for those we know nothing.
 
 | Layer | What it does |
 |---|---|
 | **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers |
 | **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address |
+| **`frame-src` on our own page** | The frame can only show the random address it was made for. Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
 | **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
 
 Also:
