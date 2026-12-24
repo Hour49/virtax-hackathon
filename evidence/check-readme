@@ -39,7 +39,9 @@ TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
-FAULTS = "evidence/faults/results/2026-12-24-162200.json"
+FAULTS = "evidence/faults/results/2026-12-24-190301.json"
+# The last run without the rule about names, which we wrote for two of the faults that it missed.
+FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
 
@@ -300,18 +302,21 @@ def same_ten_sentences(root, _):
 
 
 def planted_faults(root, _):
-    rows = list(show.rows(data(root / FAULTS)))
-    faults = [row for row in rows if row["id"].startswith("F")]
+    rows, before = (list(show.rows(data(root / file))) for file in (FAULTS, FAULTS_BEFORE))
+    faults, faults_before = ([row for row in some if row["id"].startswith("F")] for some in (rows, before))
+    noticed, noticed_before = ({row["id"] for row in some if any(row["seen"])} for some in (faults, faults_before))
     harmless = [row for row in rows if row["id"].startswith("H")]
     planned = re.findall(r"^\| ([FH]\d+) \|", text(root / PLANNED_FAULTS), re.M)
     return [
         Count("{} of {} planned", [(len(rows), "faults and harmless changes", FAULTS), (len(set(planned)), "planned lines", PLANNED_FAULTS)]),
-        Count("{} of {} faults noticed", [(sum(any(row["seen"]) for row in faults), "faults that some test notices", FAULTS), (len(faults), "faults", FAULTS)]),
+        Count("{} of {} faults noticed", [(len(noticed), "faults that some test notices", FAULTS), (len(faults), "faults", FAULTS)]),
+        Count("{} of them by a rule", [(len(noticed - noticed_before), f"faults that no test noticed in {FAULTS_BEFORE}, and one does now", FAULTS)]),
+        Count("before it: {} of {}", [(len(noticed_before), "faults that some test noticed before", FAULTS_BEFORE), (len(faults_before), "faults before", FAULTS_BEFORE)]),
         Count("{} of {} harmless changes were stopped", [
             (sum(row["with"].startswith("stops") for row in harmless), "harmless changes that the comparison stops", FAULTS),
             (len(harmless), "harmless changes", FAULTS),
         ]),
-        Count("{} faults slipped through", [(sum(not any(row["seen"]) for row in faults), "faults that no test notices", FAULTS)]),
+        Count("{} fault slipped through", [(len(faults) - len(noticed), "faults that no test notices", FAULTS)]),
     ]
 
 
