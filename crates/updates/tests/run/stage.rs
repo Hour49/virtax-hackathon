@@ -4,7 +4,7 @@
 //! and the same answers come after a restart. The tests of a version are fakes, but they look first
 //! whether the world that they get is right.
 
-use crate::outside::{FakeSchools, NoLimit, Pages, Seam, until_it_ends};
+use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -731,6 +731,7 @@ impl Stage {
             database,
             fleet,
             yeses: seam(places, self.yeses.clone()),
+            limit: Arc::new(Limit(places.clone())),
             one_pause,
         });
         (copier, switcher)
@@ -842,6 +843,12 @@ impl Stage {
         let there: Vec<_> = rows.filter(|row| row.state != MachineState::Gone).collect();
         for row in &there {
             assert_eq!(row.world, World::Live, "a test world is left: {row:?}");
+        }
+        let live = self.live_release();
+        for row in &there {
+            if let Purpose::App(Serves::Everyone { release }) = &row.purpose {
+                assert_eq!(*release, live, "the main app of another release");
+            }
         }
         let mut machines: BTreeSet<_> = there.iter().map(|row| row.id.clone()).collect();
         machines.insert(run(self.database.machine()).unwrap());
