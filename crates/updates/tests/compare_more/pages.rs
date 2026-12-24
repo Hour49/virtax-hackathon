@@ -156,6 +156,20 @@ fn rows_with_too_much_in_common_are_for_a_person() {
     }
 }
 
+/// Release 2 has the title of a task in a `header`, which is compared on its own. The ID stands around it.
+#[test]
+fn the_id_around_a_shared_part_says_whose_it_is() {
+    let task = |id: &str, name: &str, more: &str| {
+        format!("<article id='{id}'><header><h1>{name}</h1>{more}</header><p>Do it.</p></article>")
+    };
+    let done = "<b>All handed in</b>";
+    let (a, a_plus) = (task("task-1", "Map", ""), task("task-1", "Map", done));
+    for (id, name, verdict) in [("task-1", "Map, 7a", Same), ("task-2", "Poem", DIFFERENT)] {
+        let (b, b_plus) = (task(id, name, ""), task(id, name, done));
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
+    }
+}
+
 /// If the new app does by itself what the wish did, nobody knows what is left for the wish. The README leaves
 /// open what is right if the wish takes something away that the release changes. Then a person decides too.
 const BOTH_CHANGE_IT: &str = "
@@ -356,6 +370,31 @@ fn a_shared_part_is_not_known_by_its_number_alone() {
             let found = said(&worlds(&a, &behind(&a, menu), &b, &b_plus));
             assert_eq!(found, DIFFERENT, "{b_plus}");
         }
+    }
+}
+
+/// The release prints the same menu once more, for phones, and its style shows only one of the two. Which one is the old
+/// one?
+#[test]
+fn a_shared_part_that_is_there_twice_now_is_for_a_person() {
+    let menu = |more: &str| format!("<nav><a href='/'>Home</a>{more}</nav>");
+    let line = "<a href='/week'>This week</a>";
+    let (a, a_plus) = (menu(""), menu(line));
+    let b = menu("").repeat(2);
+    for b_plus in [[line, ""], ["", line], [line, line], ["", ""]] {
+        let b_plus = b_plus.map(menu).concat();
+        assert_eq!(
+            said(&mains(&a, &a_plus, &b, &b_plus)),
+            DIFFERENT,
+            "{b_plus}"
+        );
+    }
+    // The old app had it twice too, or the new one is another menu. Then it is clear.
+    let other = "<nav>More</nav>";
+    for (old, new) in [(menu(""), menu("")), (String::new(), other.to_owned())] {
+        let [a, a_plus] = ["", line].map(|line| menu(line) + &old + "<p>A</p>");
+        let [b, b_plus] = ["", line].map(|line| menu(line) + &new + "<p>B</p>");
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), Same, "{new}");
     }
 }
 

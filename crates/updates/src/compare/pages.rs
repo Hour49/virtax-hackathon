@@ -6,7 +6,7 @@ use super::Found;
 use super::lists::{self, Item, Reading, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
 use scraper::{ElementRef, Node as Parsed, Selector};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::iter::zip;
 use std::ops::Deref;
 use yours_core::ids::FormId;
@@ -226,18 +226,26 @@ impl Node<'_> {
 }
 
 /// A part of a page that is compared on its own.
-#[derive(Default, PartialEq, Eq)]
+#[derive(Default, PartialEq, Eq, Hash)]
 struct Part<'a> {
     nodes: Vec<Node<'a>>,
     /// How often the parser found something wrong. What it leaves out shows only here.
     left_out: usize,
 }
 
+/// A part that all pages share, or one that looks like it.
+#[derive(Default, PartialEq, Eq, Hash)]
+struct SharedPart<'a> {
+    part: Part<'a>,
+    /// The closest ID around it. It can say whose part this is, for example which task has this title.
+    id: Option<&'a str>,
+}
+
 /// A page without the parts that all pages share, and these parts.
 struct Parts<'a> {
     rest: Part<'a>,
     /// By the number of the selector, and by its place among all that this selector found.
-    shared: BTreeMap<(usize, usize), Part<'a>>,
+    shared: BTreeMap<(usize, usize), SharedPart<'a>>,
 }
 
 /// What is wrong with the pages of a step, in each part of them. `shared` has the selectors of the parts that
@@ -275,29 +283,41 @@ pub(super) fn judge(
 /// nobody can know two things, and a person decides:
 /// - Does the wish change this part? The old pages have none there. So it is like the page around it: if the wish
 ///   changes that one, it could change this part too.
-/// - Which part is which? If one has come or gone, or several have changed, a part can have got another number. That
-///   matters if the wish changes one of them.
-fn judge_shared(five: [&[&Part]; 5], is_page_touched: bool) -> Vec<(usize, Found, String)> {
-    let nothing = Part::default();
+/// - Which part is which? If one has come or gone, or several have changed, a part can have got another number. If the
+///   new app has the same one more often, or if another ID stands around it, it can be another one with its number.
+///   That matters if the wish changes one of them.
+fn judge_shared(five: [&[&SharedPart]; 5], is_page_touched: bool) -> Vec<(usize, Found, String)> {
+    let nothing = SharedPart::default();
     let [a, _, a_plus, b, _] = five;
     let [by_wish, by_release] = [a_plus, b].map(|new| {
         let changed = zip(a, new).filter(|(old, new)| old != new).count();
         a.len() != new.len() || changed > 1
     });
     let has_new_numbers = by_release && a != a_plus;
+    let [in_old, in_new] = [a, b].map(|parts| {
+        let mut numbers = HashMap::new();
+        for part in parts {
+            *numbers.entry(*part).or_insert(0) += 1;
+        }
+        numbers
+    });
     let most = five.iter().map(|parts| parts.len()).max().unwrap_or(0);
     let judged = (0..most).filter_map(|before| {
         let parts = five.map(|parts| parts.get(before).copied().unwrap_or(&nothing));
         let [old, _, wish, new, _] = parts;
         let is_new = before >= a.len().max(a_plus.len());
+        let is_another = old.id.is_some() && old.id != new.id;
+        let has_copy = in_new.get(old) > in_old.get(old);
         let different = Found::Look(Look::LooksDifferent);
-        match judge_part(parts) {
+        match judge_part(parts.map(|shared| &shared.part)) {
             Some((Found::Fault(_), node)) if has_new_numbers || is_new && is_page_touched => {
                 Some((before, different, node))
             }
             Some((found, node)) => Some((before, found, node)),
-            // Both changed the part with this number. Is it the same one?
-            None if old != wish && old != new && (by_wish || by_release) => {
+            // The wish changed the part with this number. Is it still the same one?
+            None if old != wish
+                && (old != new && (by_wish || by_release) || is_another || has_copy) =>
+            {
                 Some((before, different, "node 1".to_owned()))
             }
             None => None,
@@ -330,6 +350,7 @@ fn parts<'a>(tree: &'a Tree, body: &[u8], selectors: &[(&str, Selector)]) -> Par
         selectors,
         shared: BTreeMap::new(),
         found: BTreeMap::new(),
+        id: None,
     };
     let nodes = reader.inside(tree.html.tree.root(), false);
     // The parser also leaves out this mark, and doesn't count it.
@@ -348,9 +369,11 @@ type Source<'a> = <ElementRef<'a> as Deref>::Target;
 
 struct Reader<'a, 's> {
     selectors: &'s [(&'s str, Selector)],
-    shared: BTreeMap<(usize, usize), Part<'a>>,
+    shared: BTreeMap<(usize, usize), SharedPart<'a>>,
     /// How many each selector has found.
     found: BTreeMap<usize, usize>,
+    /// The closest ID around the place where it is.
+    id: Option<&'a str>,
 }
 
 impl<'a> Reader<'a, '_> {
@@ -401,10 +424,14 @@ impl<'a> Reader<'a, '_> {
         });
         let [namespace, local] = name;
         let is_exact = is_exact || namespace != HTML || EXACT.contains(&local);
+        let around = self.id;
+        self.id = attributes.get(&["", "id"]).copied().flatten().or(around);
+        let inside = self.inside(*source, is_exact);
+        self.id = around;
         let node = Node::Element(Element {
             name,
             attributes,
-            inside: self.inside(*source, is_exact),
+            inside,
         });
         let Some(place) = place else {
             return node;
@@ -413,7 +440,7 @@ impl<'a> Reader<'a, '_> {
             nodes: vec![node],
             left_out: 0,
         };
-        self.shared.insert(place, part);
+        self.shared.insert(place, SharedPart { part, id: around });
         Node::Shared(place.0)
     }
 }
