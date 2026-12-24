@@ -533,9 +533,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             "We found no way to test this wish, so we didn't build it. Write what you want to see, and on which page.",
         ),
         (
-            No::NoCode,
-            "We tried three times and it didn't work. Your app is as it was.",
+            No::NoAnswer,
+            "We asked the AI three times and got no answer that we could use. Please ask again.",
         ),
+        (No::NoCode, "We tried three times and it didn't work."),
         (
             No::Updated,
             "The app was updated while we worked on your wish. Please ask again.",

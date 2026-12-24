@@ -173,7 +173,10 @@ pub enum No {
          which page."
     )]
     NoCheck,
-    #[error("We tried three times and it didn't work. Your app is as it was.")]
+    /// So it says nothing about their words. Also if the last answer was cut off.
+    #[error("We asked the AI three times and got no answer that we could use. Please ask again.")]
+    NoAnswer,
+    #[error("We tried three times and it didn't work.")]
     NoCode,
     #[error("The app was updated while we worked on your wish. Please ask again.")]
     Updated,
