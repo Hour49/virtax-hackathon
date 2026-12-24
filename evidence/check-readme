@@ -24,7 +24,7 @@ GOLDEN_3 = "evidence/golden-3/results/golden-3-*.txt"
 ATTACK_PAGE = (
     ("golden", "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"),
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
-    ("attacks", "evidence/attacks/results/offline-2026-12-24-0539.json"),
+    ("attacks", "evidence/attacks/results/offline-2026-12-24-1507.json"),
 )
 TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
