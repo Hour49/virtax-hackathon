@@ -228,14 +228,20 @@ impl<'a> Node<'a> {
     fn fields(nodes: &[Self]) -> BTreeSet<&'a str> {
         let mut names = BTreeSet::new();
         for node in nodes {
-            if let Self::Element(element) = node
-                && element.name != [HTML, "form"]
-            {
-                names.extend(element.attributes.get(&["", "name"]).copied().flatten());
-                names.extend(Self::fields(&element.inside));
-            }
+            node.add_fields(&mut names);
         }
         names
+    }
+
+    fn add_fields(&self, names: &mut BTreeSet<&'a str>) {
+        if let Self::Element(element) = self
+            && element.name != [HTML, "form"]
+        {
+            names.extend(element.attributes.get(&["", "name"]).copied().flatten());
+            for node in &element.inside {
+                node.add_fields(names);
+            }
+        }
     }
 
     /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough.
