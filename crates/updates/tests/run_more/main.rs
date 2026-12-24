@@ -10,6 +10,7 @@
 mod failures;
 #[path = "../run/outside.rs"]
 mod outside;
+mod returns;
 #[path = "../run/stage.rs"]
 mod stage;
 mod versions;
