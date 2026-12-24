@@ -59,9 +59,7 @@ use yours_core::ports::fleet::{
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::platform::{
-    Capacity, Disks, Machines, Networks, PlatformError, Points, Size,
-};
+use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points, Size};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::{Serves, World};
 

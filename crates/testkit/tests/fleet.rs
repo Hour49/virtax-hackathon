@@ -9,9 +9,7 @@ use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
 use yours_core::lease::GivenBack;
-use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy,
-};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::platform::{Machines, Phase, PlatformError};

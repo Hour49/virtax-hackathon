@@ -109,13 +109,15 @@ State them plainly. The README and the video script are written from this file.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
-- If our server is so slow that looking at one person's pages takes over two minutes, that round of the test of an old version has no
-  result; after three such rounds the version counts as unsafe, and its people get the normal app although nothing may be wrong with it.
+- When a test of a version ends without a result, the update looks whether our server is quick enough: the plain new app has to show its
+  pages to one person in 30 seconds. If it can't, the test doesn't count, and the update waits as long as that lasts, until the owner stops
+  it. If the server was slow only for a moment, the test counts against the version; after three of them, its people get the normal app
+  although nothing may be wrong with it. The 30 seconds are a starting value, tested on fakes only.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
   new app runs before anybody waits) were tested on fakes only, not on virtax yet.
-- An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
-  at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
+- An update begins only if the server has room for five copies of the system at once, 5 x 768 MiB beside the live one. That is asked once.
+  If the room goes away later, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
   on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.

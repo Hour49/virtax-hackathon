@@ -40,6 +40,9 @@ struct Sides {
 /// this is where.
 type Found = (Verdict, Option<LastFailure>);
 
+/// The comparison has them at the same time, and no piece of an update needs more. `begin` asks for this room.
+pub(super) const MOST_WORLDS: usize = 5;
+
 /// It stands in the place of an address that the owner did not write down.
 const NOT_IN_THE_LIST: &str = "/a-page-that-is-not-in-the-owners-list";
 
@@ -240,6 +243,9 @@ impl Updates {
         part: Part,
         (verdict, why): Found,
     ) -> Result<bool, Halt> {
+        if verdict == Verdict::Unsure {
+            self.server_is_quick(going).await?;
+        }
         let why = why.map(|why| without_page_text(why, &self.parts.known_pages));
         let build = round.build.clone();
         if let (Verdict::Unsure, Some(why)) = (verdict, &why) {
@@ -362,7 +368,7 @@ impl Updates {
         let old = self.without_the_wish(&sides.old, &going.record.from);
         let old = old.await?;
         let new = self.without_the_wish(&sides.new, &going.record.to).await?;
-        let all = [
+        let all: [_; MOST_WORLDS] = [
             wanted(old.clone(), None),
             wanted(old, None),
             wanted(app_of(&sides.old)?, None),
@@ -475,6 +481,9 @@ impl Updates {
                 Err(error) => (unsure_without(error), Ok(())),
             };
             let (verdict, why) = found?;
+            if verdict == Verdict::Unsure {
+                self.server_is_quick(going).await?;
+            }
             let event = VersionEvent::RecordsOf {
                 build: round.build.clone(),
                 person: person.clone(),
