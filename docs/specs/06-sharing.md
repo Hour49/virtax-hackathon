@@ -214,7 +214,7 @@ The yes makes exactly this the accepted records, in the same transaction. The no
 ## Building on top
 
 - A personal layer is a version whose parent is a shared version. It is made like any other wish, always runs in private forks, and nobody else sees it.
-- **Not possible yet:** a wish doesn't keep the hashes of its parent's files (#41). Until it does, the form for a wish refuses whoever uses somebody else's version, keeps what they typed, and writes nothing down. `Joins` may be connected only when the form does that.
+- **Not possible yet:** a wish doesn't keep the hashes of its parent's files (#41). Until it does, whoever uses somebody else's version reads why in place of the form, with a link to choose another app. A form from before they joined is refused: they keep what they typed, and nothing is written down. `Joins` may be connected only when the form does that.
 - **A shared version is built on the main app only.** What people build on top of it stays private.
 - If the shared parent changes, its layers are rebuilt and checked like any other version.
 - Whoever joins leaves the layers on their old version behind. They can go back to them.

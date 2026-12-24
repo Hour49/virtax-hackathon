@@ -84,6 +84,8 @@ pub struct Page {
     pub apps: Vec<App>,
     /// Their other wishes that came to nothing, the newest first.
     pub earlier: Vec<Earlier>,
+    /// `Facts::uses_another_wish`: a wish would be refused, so the page asks for none.
+    pub on_another_wish: bool,
 }
 
 /// What the page is about. `words` are the person's own.
@@ -283,6 +285,7 @@ impl Facts {
             now,
             apps: self.apps(),
             earlier: self.earlier(about),
+            on_another_wish: self.uses_another_wish(),
         }
     }
 

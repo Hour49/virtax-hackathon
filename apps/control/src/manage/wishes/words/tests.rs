@@ -38,6 +38,7 @@ fn first(
     now: &Now,
     words: &str,
     problem: Option<&Problem>,
+    on_another_wish: bool,
     around: &Around<'_>,
 ) -> ManagePage<'static> {
     let left_behind = App {
@@ -54,6 +55,7 @@ fn first(
         now: now.clone(),
         apps: vec![left_behind],
         earlier: vec![not_kept],
+        on_another_wish,
     };
     let shows = Shows::First {
         page: &shown,
@@ -107,17 +109,18 @@ fn states() -> Vec<(Now, bool)> {
     ]
 }
 
-/// While one is open, no other wish is taken, and without an AI there is none at all. A field or "Ask again"
-/// would lead nowhere then.
+/// While one is open, no other wish is taken, nor on the app of somebody else, and without an AI there is none at
+/// all. A field or "Ask again" would lead nowhere then.
 #[test]
 fn a_page_asks_for_a_wish_only_if_it_would_be_taken() {
     for (now, is_taken) in states() {
-        for has_ai in [true, false] {
+        for (has_ai, on_another) in [(true, false), (true, true), (false, false), (false, true)] {
             let around = Around { has_ai, ..around() };
-            let body = first(&now, "Tick off steps.", None, &around).body;
-            let asks = is_taken && has_ai;
-            assert_eq!(body.contains("<textarea"), asks, "{now:?}, {has_ai}");
-            assert_eq!(body.contains("/?again="), asks, "{now:?}, {has_ai}");
+            let body = first(&now, "Tick off steps.", None, on_another, &around).body;
+            let asks = is_taken && has_ai && !on_another;
+            let when = format!("{now:?}, AI: {has_ai}, on another: {on_another}");
+            assert_eq!(body.contains("<textarea"), asks, "{when}");
+            assert_eq!(body.contains("/?again="), asks, "{when}");
         }
     }
 }
@@ -128,7 +131,7 @@ fn a_page_that_tells_of_a_problem_never_loads_itself_again() {
     let mut followed = 0;
     for (now, _) in states() {
         let loads_again = |problem| {
-            let page = first(&now, "Tick off steps.", problem, &around());
+            let page = first(&now, "Tick off steps.", problem, false, &around());
             // The page says it, too.
             let says_so = page.body.contains("/?still");
             assert_eq!(page.again_after.is_some(), says_so, "{now:?}");
@@ -153,7 +156,13 @@ fn a_problem_is_never_answered_as_fine() {
         Problem::TooManyRecords,
         Problem::Later { why: why() },
     ] {
-        let page = first(&Now::Normal, "Tick off steps.", Some(&problem), &around());
+        let page = first(
+            &Now::Normal,
+            "Tick off steps.",
+            Some(&problem),
+            false,
+            &around(),
+        );
         assert_ne!(page.says, Says::Fine, "{problem:?}");
         assert!(page.body.contains("class=\"problem\""), "{problem:?}");
     }
@@ -164,7 +173,7 @@ fn a_problem_is_never_answered_as_fine() {
 fn the_field_names_all_that_belongs_to_it() {
     let no_wish = |role| {
         let around = Around { role, ..around() };
-        first(&Now::NoWish, "Tick off steps.", None, &around).body
+        first(&Now::NoWish, "Tick off steps.", None, false, &around).body
     };
     // Whoever has no role that we know gets no example: it would be for somebody else.
     let (teacher, nobody) = (no_wish(Some(Role::Teacher)), no_wish(None));
@@ -191,7 +200,7 @@ fn the_field_names_all_that_belongs_to_it() {
 fn a_long_wish_is_not_read_out_at_every_button() {
     // The cut is before a letter of two bytes, and "&" is longer as markup.
     let long = "ă&".repeat(2_048);
-    let body = first(&Now::Normal, &long, None, &around()).body;
+    let body = first(&Now::Normal, &long, None, false, &around()).body;
     let names: Vec<_> = body.split("aria-label=\"").skip(1).collect();
     assert_eq!(names.len(), 2, "one for each \"Ask again\"");
     for name in names {

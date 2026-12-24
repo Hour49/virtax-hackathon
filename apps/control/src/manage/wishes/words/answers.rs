@@ -6,7 +6,7 @@ use super::super::{THE_APP, USE};
 use super::parts::{
     Form, act, bright, button, form, look_at, press, quote, to_copy, tried, went_wrong,
 };
-use super::{Around, MAKE, NotSent, Told, WHAT, says};
+use super::{Around, CHOOSE, MAKE, NOT_HERE, NotSent, ON_ANOTHER, Told, WHAT, says};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
@@ -117,11 +117,10 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
 }
 
 /// They use the app of somebody else.
-pub fn on_another_wish(typed: &str) -> Told {
-    let why = "Your app is made from the wish of somebody else, and we can't add to such an app yet. \
-               Your own wish was not sent.";
-    let next = bright("Choose another app", THE_APP);
-    to_keep("You can't change this app yet", why, typed, next)
+pub fn on_another_wish(typed: &str, not_sent: &'static str) -> Told {
+    let told = to_keep(NOT_HERE, not_sent, typed, bright(CHOOSE, THE_APP));
+    let below = format!("{ON_ANOTHER}{}", told.below);
+    Told { below, ..told }
 }
 
 /// There can be no form. So nothing is lost, they can copy what they typed.

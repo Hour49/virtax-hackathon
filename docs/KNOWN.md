@@ -112,8 +112,8 @@ State them plainly. The README and the video script are written from this file.
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - Sharing a version runs only in tests: on fakes, with the ledger in SQLite and with the people's rows in Postgres. `control`
   doesn't call it yet and has no pages for it. The factory isn't built either, so no real version can get as far as the owner's yes.
-- Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. The page still offers
-  the form there, and answers with what they typed and a way back to the normal app.
+- Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. Their page
+  says so in place of the form, with a way back to the normal app.
 - When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
   the same patterns of keys. We don't compare what is in a record. Otherwise they start empty, and the old records stay.
 - A live database that was made before 24 December 2026 has no place for the trial of a shared version, and `control` can't read

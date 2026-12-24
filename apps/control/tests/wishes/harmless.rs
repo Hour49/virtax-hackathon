@@ -81,6 +81,7 @@ fn lists() -> Page {
             words: text(NASTY),
             became: Became::NotKept,
         }],
+        on_another_wish: false,
     }
 }
 

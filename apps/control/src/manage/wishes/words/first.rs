@@ -1,14 +1,14 @@
 //! `/`: the wish, and then the ways to another app, to another wish and to the earlier ones.
 
-use super::super::USE;
 use super::super::forms::Deed;
 use super::super::places::Unsure;
 use super::super::stands::{App, At, Became, Choice, Earlier, Now, Page};
+use super::super::{THE_APP, USE};
 use super::parts::{
     Form, act, ask_again, bright, button, form, line, look_at, open_my_app, press, quote, sentence,
     tried, use_this, went_wrong,
 };
-use super::{Around, MAKE, NEEDS_AI, NO_AI, Told, WHAT, says};
+use super::{Around, CHOOSE, MAKE, NEEDS_AI, NO_AI, NOT_HERE, ON_ANOTHER, Told, WHAT, says};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::access::Role;
 use yours_core::serves::AppVersion;
@@ -24,7 +24,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     // With a problem this answers a form, and a browser would load the address of that form.
     let changes = waits && !still && problem.is_none();
     // "Ask again" opens the form, so it is only there if a wish would be taken.
-    let can_ask = around.has_ai && !page.now.is_open();
+    let can_ask = no_wish(page, around).is_none() && !page.now.is_open();
 
     let mut below = went_wrong(problem) + &about(page, around);
     if waits {
@@ -32,12 +32,12 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     }
     below += &apps(&page.apps, can_ask, around);
     if matches!(page.now, Now::Own { .. } | Now::Normal) {
-        below += &another(around);
+        below += &another(page, around);
     }
     below += &earlier(&page.earlier, can_ask);
     Told {
         says: says(problem),
-        heading: heading(&page.now, around.has_ai),
+        heading: heading(page, around),
         below,
         changes,
     }
@@ -50,14 +50,30 @@ pub fn only_the_app(page: &Page, around: &Around<'_>) -> Told {
         UNKNOWN.to_owned(),
         earlier(&page.earlier, false),
     ];
-    let heading = heading(&page.now, around.has_ai);
+    let heading = heading(page, around);
     Told::new(Says::Fine, heading, below.concat())
 }
 
-fn heading(now: &Now, has_ai: bool) -> &'static str {
-    match now {
-        Now::NoWish | Now::Again { .. } if !has_ai => NO_AI,
-        Now::NoWish | Now::Again { .. } => MAKE,
+/// Why no wish would be taken, whatever they type: the heading, and what stands below it. `None`: one would.
+fn no_wish(page: &Page, around: &Around<'_>) -> Option<(&'static str, String)> {
+    if !around.has_ai {
+        return Some((NO_AI, NEEDS_AI.to_owned()));
+    }
+    let choose = || act(&[button(CHOOSE, THE_APP)]);
+    page.on_another_wish
+        .then(|| (NOT_HERE, ON_ANOTHER.to_owned() + &choose()))
+}
+
+/// Where the form would be.
+fn no_form((heading, why): (&str, String)) -> String {
+    format!("<h2>{heading}</h2>{why}")
+}
+
+fn heading(page: &Page, around: &Around<'_>) -> &'static str {
+    match &page.now {
+        Now::NoWish | Now::Again { .. } => {
+            no_wish(page, around).map_or(MAKE, |(heading, _)| heading)
+        }
         Now::InLine { .. } => "Your wish is in line",
         Now::Working { .. } => "We are working on your wish",
         Now::Waits { .. } => "Your wish has to wait",
@@ -73,9 +89,11 @@ fn heading(now: &Now, has_ai: bool) -> &'static str {
 
 /// What has become of the wish, or which app they use now.
 fn about(page: &Page, around: &Around<'_>) -> String {
+    let say_again = |told: &str, label, words| say_again(told, label, words, page, around);
     match &page.now {
-        Now::NoWish | Now::Again { .. } if !around.has_ai => {
-            NEEDS_AI.to_owned() + &act(&[open_my_app(around)])
+        Now::NoWish | Now::Again { .. } if no_wish(page, around).is_some() => {
+            let why = no_wish(page, around).map(|(_, why)| why);
+            why.unwrap_or_default() + &act(&[open_my_app(around)])
         }
         Now::NoWish => {
             let first = Form {
@@ -85,7 +103,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             };
             form(&first, around) + SAFE
         }
-        Now::Again { words } => say_again("", WHAT, words, around) + SAFE,
+        Now::Again { words } => say_again("", WHAT, words) + SAFE,
         Now::InLine { words, before } => quote(words) + &in_line(*before),
         Now::Working {
             words,
@@ -110,11 +128,9 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             format!("{words}<p>You can go back at any time.</p>{open}")
         }
         Now::Normal => kept(&page.apps).to_owned(),
-        Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words, around),
-        Now::NotBuilt { words, no } => not_built(words, no, around),
-        Now::OutOfDate { words } => {
-            say_again(&sentence(&Problem::Changed), "Your wish", words, around)
-        }
+        Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words),
+        Now::NotBuilt { words, no } => not_built(words, no, page, around),
+        Now::OutOfDate { words } => say_again(&sentence(&Problem::Changed), "Your wish", words),
     }
 }
 
@@ -146,10 +162,16 @@ fn example(role: Role) -> &'static str {
 }
 
 /// What became of a wish (`told` is markup), and the form with its words, so that nobody has to type them twice.
-/// Without an AI there is no form, and the words stand above: they alone say which wish the page is about.
-fn say_again(told: &str, label: &'static str, words: &WishWords, around: &Around<'_>) -> String {
-    if !around.has_ai {
-        return format!("{}{told}{}", quote(words), no_ai());
+/// If there can be no form, the words stand above: they alone say which wish the page is about.
+fn say_again(
+    told: &str,
+    label: &'static str,
+    words: &WishWords,
+    page: &Page,
+    around: &Around<'_>,
+) -> String {
+    if let Some(why) = no_wish(page, around) {
+        return format!("{}{told}{}", quote(words), no_form(why));
     }
     let filled = Form {
         label,
@@ -159,9 +181,9 @@ fn say_again(told: &str, label: &'static str, words: &WishWords, around: &Around
     told.to_owned() + &form(&filled, around)
 }
 
-fn another(around: &Around<'_>) -> String {
-    if !around.has_ai {
-        return no_ai();
+fn another(page: &Page, around: &Around<'_>) -> String {
+    if let Some(why) = no_wish(page, around) {
+        return no_form(why);
     }
     let empty = Form {
         label: WHAT,
@@ -169,11 +191,6 @@ fn another(around: &Around<'_>) -> String {
     };
     let form = form(&empty, around);
     format!("<h2>Make another wish</h2><p>It is added to the app that you use now.</p>{form}")
-}
-
-/// Where the form would be.
-fn no_ai() -> String {
-    format!("<h2>{NO_AI}</h2>{NEEDS_AI}")
 }
 
 fn in_line(before: usize) -> String {
@@ -271,13 +288,13 @@ fn is_there(no: &No) -> bool {
     matches!(no, No::Already { .. })
 }
 
-fn not_built(words: &WishWords, no: &No, around: &Around<'_>) -> String {
+fn not_built(words: &WishWords, no: &No, page: &Page, around: &Around<'_>) -> String {
     let (open, label) = if is_there(no) {
         (act(&[open_my_app(around)]), "Did you mean something else?")
     } else {
         (String::new(), "Say it another way")
     };
-    say_again(&(sentence(no) + &open), label, words, around)
+    say_again(&(sentence(no) + &open), label, words, page, around)
 }
 
 /// Whoever has only the normal app is not asked.

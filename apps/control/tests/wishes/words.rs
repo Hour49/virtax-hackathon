@@ -21,7 +21,7 @@ use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::No;
 
 /// These stand on several pages.
-const PARTS: [(&str, &str); 6] = [
+const PARTS: [(&str, &str); 7] = [
     (
         "{send}",
         "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private.
@@ -31,6 +31,12 @@ const PARTS: [(&str, &str); 6] = [
         "{no AI}",
         "## You can't make a wish right now
 Wishes need an AI, and none is set up here. Everything else works.",
+    ),
+    (
+        "{another's}",
+        "## You can't change this app yet
+Your app is made from the wish of somebody else, and we can't add to such an app yet.
+[Choose another app](/?app)",
     ),
     (
         "{another}",
@@ -56,7 +62,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 62] = [
+const PAGES: [(&str, Says, &str); 65] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -305,7 +311,30 @@ You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)
-{another}"),
+{another's}"),
+    ("the trial is over, on the app of somebody else", Says::Fine, "
+# This trial is over
+> Tick off steps.
+The trial changed nothing in your own app.
+{another's}
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
++ Earlier wishes
+  - \"Tick off steps.\" | Not kept"),
+    ("an earlier wish again, on the app of somebody else", Says::Fine, "
+# You can't change this app yet
+Your app is made from the wish of somebody else, and we can't add to such an app yet.
+[Choose another app](/?app)
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)"),
+    ("the app of somebody else, no AI", Says::Fine, "
+# This is your app now
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+{no AI}"),
     ("their own app, no AI", Says::Fine, "
 # This is your app now
 > Tick off steps.
@@ -436,7 +465,8 @@ Your first wish is not done yet, so this one was not sent. You can copy it from 
 [*See my first wish*](/)"),
     ("on the wish of somebody else", Says::NotPossible, "
 # You can't change this app yet
-Your app is made from the wish of somebody else, and we can't add to such an app yet. Your own wish was not sent. You can copy it from here:
+Your app is made from the wish of somebody else, and we can't add to such an app yet.
+Your wish was not sent. You can copy it from here:
 [to copy: And a clock.]
 [*Choose another app*](/?app)"),
     ("nothing typed", Says::NotUnderstood, "
@@ -643,6 +673,7 @@ pub fn alone(now: Now) -> Page {
         now,
         apps: vec![],
         earlier: vec![],
+        on_another_wish: false,
     }
 }
 
@@ -667,6 +698,17 @@ fn apps(main: Choice, own: Choice) -> Vec<App> {
         is: own,
     };
     vec![normal, own]
+}
+
+/// For somebody who uses the app of somebody else. They can only go back to the normal one.
+fn on_another(now: Now, wishes: &[(&str, Became)]) -> Page {
+    let normal = apps(Choice::Possible, Choice::InUse).remove(0);
+    Page {
+        now,
+        apps: vec![normal],
+        earlier: earlier(wishes),
+        on_another_wish: true,
+    }
 }
 
 fn earlier(all: &[(&str, Became)]) -> Vec<Earlier> {
@@ -702,7 +744,12 @@ fn ready(trying: Trying, unsure: Unsure) -> Now {
 pub fn shown(name: &str) -> ManagePage<'static> {
     use Choice::{InUse, LeftBehind};
     let no_ai = |page: &Page| made_without_ai(&first(page));
-    let page = |now, apps, earlier| Page { now, apps, earlier };
+    let page = |now, apps, earlier| Page {
+        now,
+        apps,
+        earlier,
+        on_another_wish: false,
+    };
     let own = Now::Own {
         words: Some(steps()),
     };
@@ -735,7 +782,12 @@ pub fn shown(name: &str) -> ManagePage<'static> {
 /// A page `/` with more than one app below it.
 fn with_apps(name: &str) -> ManagePage<'static> {
     use Choice::{InUse, LeftBehind, Possible, Updating};
-    let page = |now, apps, earlier| Page { now, apps, earlier };
+    let page = |now, apps, earlier| Page {
+        now,
+        apps,
+        earlier,
+        on_another_wish: false,
+    };
     let own = Now::Own {
         words: Some(steps()),
     };
@@ -751,13 +803,16 @@ fn with_apps(name: &str) -> ManagePage<'static> {
                 earlier(&[("one", Became::NotKept)]),
             ),
         }),
-        "the app of somebody else" => {
-            let normal = apps(Possible, InUse).remove(0);
-            made(&first(&page(
-                Now::Own { words: None },
-                vec![normal],
-                vec![],
-            )))
+        "the app of somebody else" => made(&first(&on_another(Now::Own { words: None }, &[]))),
+        "the app of somebody else, no AI" => {
+            made_without_ai(&first(&on_another(Now::Own { words: None }, &[])))
+        }
+        "the trial is over, on the app of somebody else" => made(&first(&on_another(
+            Now::Over { words: steps() },
+            &[("one", Became::NotKept)],
+        ))),
+        "an earlier wish again, on the app of somebody else" => {
+            made(&first(&on_another(Now::Again { words: steps() }, &[])))
         }
         "the normal app" => made(&first(&page(Now::Normal, apps(InUse, Possible), vec![]))),
         "the normal app, theirs is left behind" => {
@@ -853,6 +908,7 @@ fn answer(name: &str) -> ManagePage<'static> {
         now: Now::Normal,
         apps: apps(Choice::InUse, Choice::Possible),
         earlier: vec![],
+        on_another_wish: false,
     };
     let not_there = |problem| {
         made(&Shows::First {
@@ -1110,6 +1166,7 @@ fn every_button_and_every_field_has_a_name_of_its_own() {
         now: Now::Normal,
         apps: apps.into(),
         earlier: earlier.into(),
+        on_another_wish: false,
     };
     let names = names(&made(&first(&page)).body);
     let different: BTreeSet<_> = names.iter().collect();
