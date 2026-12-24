@@ -14,6 +14,7 @@ mod admission;
 pub(crate) mod forms;
 mod gate;
 pub(crate) mod headers;
+mod no_machine;
 mod request;
 mod routing;
 mod site;
@@ -269,6 +270,7 @@ pub struct Router {
     views: std::sync::Mutex<views::Views>,
     gate: gate::Gate,
     requests: admission::Requests,
+    no_machine: no_machine::NoMachine,
 }
 
 impl Router {
@@ -287,6 +289,7 @@ impl Router {
             views: std::sync::Mutex::default(),
             gate: gate::Gate::new(closed),
             requests: admission::Requests::default(),
+            no_machine: no_machine::NoMachine::default(),
         }
     }
 

@@ -3,6 +3,7 @@
 use super::forms::{self, Form};
 use super::gate::{Kind, Running};
 use super::headers;
+use super::no_machine::Why;
 use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
 use super::{GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
@@ -356,21 +357,23 @@ impl Router {
             .outside
             .fleet
             .lease(&World::Live, &route.destination.serves);
-        match tokio::time::timeout(self.settings.machine_time, lease).await {
-            Ok(Ok(lease)) => Ok(lease),
-            Err(_) | Ok(Err(FleetError::Full | FleetError::StillStarting)) => {
-                Err(OurPage::Starting {
-                    typed: visit.typed(),
-                })
-            }
+        let why = match tokio::time::timeout(self.settings.machine_time, lease).await {
+            Ok(Ok(lease)) => return Ok(lease),
+            Err(_) => Why::NoAnswerInTime,
+            Ok(Err(FleetError::StillStarting)) => Why::StillStarting,
+            Ok(Err(FleetError::Full)) => Why::Full,
             Ok(Err(
                 FleetError::CannotStart { .. }
                 | FleetError::NotBuilt
                 | FleetError::OtherBase
                 | FleetError::Platform(_)
                 | FleetError::Ledger(_),
-            )) => Err(visit.failed()),
-        }
+            )) => return Err(visit.failed()),
+        };
+        self.no_machine.say(why, self.outside.clock.now());
+        Err(OurPage::Starting {
+            typed: visit.typed(),
+        })
     }
 
     fn guest_request(&self, visit: &Visit, form: &FormId) -> Result<PageRequest, headers::Invalid> {
