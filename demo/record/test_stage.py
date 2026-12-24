@@ -49,7 +49,10 @@ FAKES = {
     # Windows of other programs are there all the time.
     "bin/xwininfo": BASH + '''printf ' 0x1 "a window of somebody"\\n 0x2 "another"\\n'\n''',
     "bin/xterm": BASH + 'env >"$FOLDER/state/xterm.tmp" && mv "$FOLDER/state/xterm.tmp" "$FOLDER/state/xterm.env"\nexec sleep infinity\n',
-    "bin/ffmpeg": BASH + 'echo "$*" >>"$FOLDER/state/ffmpeg.calls"\nfor last; do :; done\necho film >"$last"\nexit "${FFMPEG_ENDS:-0}"\n',
+    # SCREEN_DIES: as the real one when its screen goes away in the middle (tried with a real Xvfb on 24 December 2026,
+    # #237): it writes what it has, and ends with 0, or with 187 if it was started with -xerror.
+    "bin/ffmpeg": BASH + 'echo "$*" >>"$FOLDER/state/ffmpeg.calls"\nfor last; do :; done\necho film >"$last"\n'
+                         'if [ -n "${SCREEN_DIES:-}" ]; then case " $* " in *" -xerror "*) exit 187 ;; *) exit 0 ;; esac; fi\nexit "${FFMPEG_ENDS:-0}"\n',
     "bin/ffprobe": BASH + "echo 5.000000,4883\n",
 }
 # The page's own script, with a document, a file and a clock that the test gives it.
@@ -276,6 +279,16 @@ class TheStage(unittest.TestCase):
         for what, left in (("take cut 1", ["cut.part.mp4"]), ("still cut", ["cut.part.png"])):
             with self.subTest(what):
                 stage = self.stage(f"stage_up; {what}; echo went-on", FFMPEG_ENDS="255")
+                code, said = stage.ended()
+                self.assertEqual(code, 1, said)
+                self.assertIn("cut failed", said)
+                self.assertNotIn("went-on", said)
+                self.assertEqual(sorted(one.name for one in (stage.run_folder() / "takes").iterdir()), left)
+
+    def test_a_take_or_a_picture_whose_screen_died_in_the_middle_gets_no_name_and_ends_the_script(self):
+        for what, left in (("take cut 8", ["cut.part.mp4"]), ("still cut", ["cut.part.png"])):
+            with self.subTest(what):
+                stage = self.stage(f"stage_up; {what}; echo went-on", SCREEN_DIES="1")
                 code, said = stage.ended()
                 self.assertEqual(code, 1, said)
                 self.assertIn("cut failed", said)

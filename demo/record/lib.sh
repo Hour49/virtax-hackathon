@@ -128,10 +128,12 @@ status() { jq -cn --arg words "$1" --argjson at "$(date +%s%3N)" '{words: $words
     && mv "$STAGE_RUN/frame/status.tmp" "$STAGE_RUN/frame/status.json"; } # WORDS
 
 # A take has its name only when it is complete. One that was cut off stays as NAME.part.mp4, and ends the script.
+# -xerror: without it ffmpeg ends with 0 when the screen dies in the middle ("Error during demuxing"), and a take of
+# two seconds would get its name.
 take() { # NAME SECONDS
     local to=$STAGE_RUN/takes/$1
     [ ! -e "$to.mp4" ] || stage_die "the take $1 is there already: nothing is replaced"
-    ffmpeg -hide_banner -loglevel error -y -f x11grab -framerate 30 -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -t "$2" \
+    ffmpeg -hide_banner -loglevel error -xerror -y -f x11grab -framerate 30 -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -t "$2" \
         -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "$to.part.mp4" || stage_die "the take $1 failed"
     mv "$to.part.mp4" "$to.mp4"
     # What it can be made from again.
@@ -142,7 +144,7 @@ take() { # NAME SECONDS
 still() { # NAME
     local to=$STAGE_RUN/takes/$1
     [ ! -e "$to.png" ] || stage_die "the picture $1 is there already: nothing is replaced"
-    ffmpeg -hide_banner -loglevel error -y -f x11grab -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -frames:v 1 "$to.part.png" || stage_die "the picture $1 failed"
+    ffmpeg -hide_banner -loglevel error -xerror -y -f x11grab -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -frames:v 1 "$to.part.png" || stage_die "the picture $1 failed"
     mv "$to.part.png" "$to.png"
 }
 click() { DISPLAY=$SCREEN "$XDO" mousemove "$1" "$2" click 1; } # X Y
