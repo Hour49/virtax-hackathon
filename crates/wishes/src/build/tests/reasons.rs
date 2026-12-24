@@ -18,10 +18,12 @@ fn reason(setup: &Setup, new: NewWish) -> ForOwner {
 
 #[test]
 fn each_end_because_of_what_is_below_has_its_reason() {
-    for (what, goes) in GONE {
+    // Without its build, its check is gone as well, and a first build looks at the checks first.
+    let expected = [ForOwner::EarlierCheck, ForOwner::BelowIsGone];
+    for ((what, goes), expected) in GONE.into_iter().zip(expected) {
         let setup = on_two_wishes();
         setup.fakes.machines.change_version("first", goes);
-        assert_eq!(reason(&setup, third()), ForOwner::BelowIsGone, "{what}");
+        assert_eq!(reason(&setup, third()), expected, "{what}");
     }
     for (what, breaks) in WRONG {
         for id in ["first", "second"] {
