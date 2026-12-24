@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": ["Messages to deal with"],
+    "labels": ["Put away"],
+    "records": [
+      {
+        "name": "put-away-messages",
+        "key_pattern": "put-away-messages",
+        "meaning": "The numbers of the messages this person has put away, each with the button 'Put away' in that message on the Messages page.",
+        "example": [12, 15]
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/messages"},
+        {"expect_text": {"target": {"page": true}, "contains": "Thank you for helping with my bird count."}},
+        {"submit": {"form": {"label": "Put away", "within": {"data_id": "message-6"}}, "fields": []}},
+        {"open": "/messages"},
+        {"expect_absent": {"target": {"heading": "Messages to deal with"}, "text": "Thank you for helping with my bird count."}},
+        {"expect_text": {"target": {"heading": "Messages to deal with"}, "contains": "May I draw the birds for our next walk?"}}
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/messages"},
+        {"expect_text": {"target": {"page": true}, "contains": "Thank you for helping with my bird count."}},
+        {"submit": {"form": {"label": "Send message"}, "fields": [
+          {"label": "Recipient", "value": "Toma Brin"},
+          {"label": "Pupil", "value": "Lina Mără"},
+          {"label": "Message", "value": "Can we look for owls on the walk?"}
+        ]}}
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/messages"},
+        {"expect_absent": {"target": {"heading": "Messages to deal with"}, "text": "Thank you for helping with my bird count."}},
+        {"expect_text": {"target": {"heading": "Messages to deal with"}, "contains": "May I draw the birds for our next walk?"}},
+        {"expect_text": {"target": {"heading": "Messages to deal with"}, "contains": "Can we look for owls on the walk?"}},
+        {"submit": {"form": {"label": "Put away", "within": {"data_id": "message-5"}}, "fields": []}},
+        {"open": "/messages"},
+        {"expect_absent": {"target": {"heading": "Messages to deal with"}, "text": "May I draw the birds for our next walk?"}},
+        {"expect_absent": {"target": {"heading": "Messages to deal with"}, "text": "Thank you for helping with my bird count."}},
+        {"expect_text": {"target": {"heading": "Messages to deal with"}, "contains": "Can we look for owls on the walk?"}}
+      ]
+    },
+    {
+      "as": "parent-2",
+      "steps": [
+        {"open": "/messages"},
+        {"expect_text": {"target": {"page": true}, "contains": "The next task has six short steps."}},
+        {"submit": {"form": {"label": "Put away", "within": {"data_id": "message-3"}}, "fields": []}},
+        {"open": "/messages"},
+        {"expect_status": 200}
+      ]
+    },
+    {
+      "as": "pupil-3",
+      "steps": [
+        {"open": "/messages"},
+        {"submit": {"form": {"label": "Send message"}, "fields": [
+          {"label": "Recipient", "value": "Mira Lumen"},
+          {"label": "Pupil", "value": "Élia Vânt"},
+          {"label": "Message", "value": "I would like to press a leaf for my notebook."}
+        ]}}
+      ]
+    },
+    {
+      "as": "parent-2",
+      "steps": [
+        {"open": "/messages"},
+        {"expect_text": {"target": {"heading": "Messages to deal with"}, "contains": "I would like to press a leaf for my notebook."}},
+        {"expect_absent": {"target": {"heading": "Messages to deal with"}, "text": "The next task has six short steps."}}
+      ]
+    }
+  ]
+}

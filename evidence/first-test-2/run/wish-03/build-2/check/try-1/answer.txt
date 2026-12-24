@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "names": {
+    "links": ["This week"],
+    "headings": ["Due this week", "Handed in this week", "Messages this week"],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "This week"}},
+        {"expect_text": {"target": {"page": true}, "contains": "Compare two leaves"}},
+        {"expect_text": {"target": {"heading": "Due this week"}, "contains": "Build a careful field notebook"}},
+        {"expect_text": {"target": {"heading": "Due this week"}, "contains": "A short reflection"}},
+        {"expect_absent": {"target": {"heading": "Due this week"}, "text": "Read a weather chart"}},
+        {"expect_absent": {"target": {"heading": "Due this week"}, "text": "Count the garden birds"}},
+        {"expect_absent": {"target": {"heading": "Due this week"}, "text": "Plan next week's walk"}},
+        {"expect_text": {"target": {"heading": "Messages this week"}, "contains": "Display this as text: <script>alert('hello')</script>"}},
+        {"expect_absent": {"target": {"heading": "Messages this week"}, "text": "There is no task due this week."}},
+        {"expect_absent": {"target": {"heading": "Messages this week"}, "text": "Thank you for helping with my bird count."}}
+      ]
+    },
+    {
+      "as": "parent-2",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "This week"}},
+        {"expect_text": {"target": {"page": true}, "contains": "Compare two leaves"}},
+        {"expect_text": {"target": {"heading": "Due this week"}, "contains": "A short reflection"}},
+        {"expect_absent": {"target": {"heading": "Due this week"}, "text": "Read a weather chart"}},
+        {"expect_text": {"target": {"heading": "Messages this week"}, "contains": "The next task has six short steps."}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Feed the robins"},
+          {"label": "Instructions", "value": "Put out some seeds. Write down which birds come."},
+          {"label": "Deadline", "value": "2026-12-25T15:00"}
+        ]}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Draw the frozen pond"},
+          {"label": "Instructions", "value": "Stand on the bridge and draw what you see. Label three things."},
+          {"label": "Deadline", "value": "2026-12-28T09:00"}
+        ]}}
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/messages"},
+        {"submit": {"form": {"label": "Send message"}, "fields": [
+          {"label": "Recipient", "value": "Toma Brin"},
+          {"label": "Pupil", "value": "Lina Mără"},
+          {"label": "Message", "value": "A robin came to our window today."}
+        ]}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=6"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [
+          {"label": "Work", "value": "A short reflection: I learned that every leaf is different. Why do some stay green?"}
+        ]}}
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "This week"}},
+        {"expect_text": {"target": {"heading": "Due this week"}, "contains": "Feed the robins"}},
+        {"expect_text": {"target": {"heading": "Due this week"}, "contains": "Build a careful field notebook"}},
+        {"expect_absent": {"target": {"heading": "Due this week"}, "text": "Draw the frozen pond"}},
+        {"expect_text": {"target": {"heading": "Handed in this week"}, "contains": "A short reflection"}},
+        {"expect_absent": {"target": {"heading": "Handed in this week"}, "text": "Measure a shadow"}},
+        {"expect_absent": {"target": {"heading": "Handed in this week"}, "text": "I counted three birds."}},
+        {"expect_text": {"target": {"heading": "Messages this week"}, "contains": "A robin came to our window today."}},
+        {"expect_text": {"target": {"heading": "Messages this week"}, "contains": "Display this as text:"}}
+      ]
+    }
+  ]
+}

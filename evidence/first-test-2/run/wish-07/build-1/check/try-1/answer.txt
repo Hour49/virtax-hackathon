@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "names": {
+    "links": ["Use this task"],
+    "headings": ["Start from an old task"],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"expect_text": {"target": {"heading": "Start from an old task"}, "contains": "Compare two leaves"}},
+        {"follow": {"link": "Use this task", "within": {"item": "Read a weather chart"}}},
+        {"expect_field": {"label": "Title", "value": "Read a weather chart"}},
+        {"expect_field": {"label": "Instructions", "value": "Read the chart. Explain the warmest day."}},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [{"label": "Class", "value": "7b"}, {"label": "Deadline", "value": "2027-01-14T16:00"}]}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"expect_field": {"label": "Title", "value": ""}},
+        {"expect_field": {"label": "Instructions", "value": ""}},
+        {"follow": {"link": "Use this task", "within": {"item": "Observe the winter sky"}}},
+        {"expect_field": {"label": "Title", "value": "Observe the winter sky"}},
+        {"expect_field": {"label": "Instructions", "value": "Name three things you can see. Describe their shapes."}},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [{"label": "Class", "value": "7b"}, {"label": "Title", "value": "Observe tonight's sky"}, {"label": "Deadline", "value": "2027-01-21T16:00"}]}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"follow": {"link": "Use this task", "within": {"item": "Measure a shadow"}}},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [{"label": "Class", "value": "7b"}, {"label": "Instructions", "value": "Measure a friend's shadow at noon. Write down its length."}, {"label": "Deadline", "value": "2026-12-16T16:00"}]}},
+        {"expect_field": {"label": "Class", "value": "7b"}},
+        {"expect_field": {"label": "Title", "value": "Measure a shadow"}},
+        {"expect_field": {"label": "Instructions", "value": "Measure a friend's shadow at noon. Write down its length."}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"follow": {"link": "Use this task", "within": {"item": "Count the garden birds"}}},
+        {"expect_field": {"label": "Title", "value": "Count the garden birds"}},
+        {"expect_field": {"label": "Instructions", "value": "Count the birds for ten minutes. Record the total."}}
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_count": {"in": {"page": true}, "exactly": 4}},
+        {"expect_text": {"target": {"page": true}, "contains": "Read a weather chart"}},
+        {"expect_text": {"target": {"page": true}, "contains": "14 Jan 2027, 16:00 UTC"}},
+        {"expect_text": {"target": {"page": true}, "contains": "Observe tonight's sky"}},
+        {"expect_text": {"target": {"page": true}, "contains": "21 Jan 2027, 16:00 UTC"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Use this task"}}
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"data_id": "assignment-1"}, "contains": "Observe the winter sky"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Use this task"}},
+        {"open": "/assignment?id=3"},
+        {"expect_absent": {"target": {"page": true}, "text": "Use this task"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+02:19:33 start: build run --calls 120 --jobs 4, commit 71edcf8
+02:22:37 wish-01/build-1/check/try-1: usable after 183 s
+02:25:30 wish-02/build-1/check/try-1: check.name_unknown after 356 s
+02:26:26 wish-01/build-1/change/try-1: usable after 228 s
+02:26:26 wish-03/build-1/check/try-1: check.name_unknown after 412 s
+02:27:35 wish-04/build-1/check/try-1: check.name_unknown after 481 s
+02:31:08 wish-03/build-1/check/try-2: usable after 282 s
+02:32:08 wish-02/build-1/check/try-2: usable after 398 s
+02:32:49 wish-04/build-1/check/try-2: usable after 314 s
+02:34:24 wish-04/build-1/change/try-1: usable after 95 s
+02:34:30 wish-06/build-1/check/try-1: usable after 6 s
+02:35:33 wish-03/build-1/change/try-1: usable after 265 s
+02:35:49 wish-05/build-1/check/try-1: usable after 563 s
+02:38:11 wish-05/build-1/change/try-1: change.syntax after 142 s
+02:40:10 wish-05/build-1/change/try-2: usable after 119 s
+02:43:23 wish-02/build-1/change/try-1: usable after 675 s
+02:43:42 wish-07/build-1/check/try-1: usable after 489 s
+02:44:23 wish-06/build-1/change/try-1: usable after 593 s
+02:45:03 wish-08/build-1/check/try-1: usable after 293 s
+02:50:05 wish-07/build-1/change/try-1: usable after 383 s
+02:51:06 wish-08/build-1/change/try-1: usable after 363 s
+02:51:26 wish-09/build-1/check/try-1: usable after 483 s
+02:51:38 wish-10/build-1/check/try-1: usable after 434 s
+02:53:00 wish-01/build-2/check/try-1: usable after 175 s
+02:54:15 The PC was low on memory, so the run was ended from outside between 02:53:00 and 02:53:29. Four running calls were lost and nothing of them was stored. They count as trouble, not as tries.
+02:54:15 start: build run --calls 93 --jobs 2, commit 71edcf8. 27 of the 120 calls are used, the four lost ones too
+02:54:31 wish-09/build-1/check/try-1: usable after 14 s
+02:54:32 wish-10/build-1/check/try-1: usable after 14 s
+03:00:01 wish-09/build-1/change/try-1: usable after 330 s
+03:00:09 wish-01/build-2/check/try-1: usable after 8 s
+03:05:13 wish-01/build-2/change/try-1: usable after 304 s
+03:06:29 wish-10/build-1/change/try-1: usable after 717 s
+03:11:59 wish-02/build-2/check/try-1: check.name_unknown after 406 s
+03:14:13 wish-03/build-2/check/try-1: usable after 465 s
+03:17:14 wish-03/build-2/change/try-1: usable after 181 s
+03:18:03 wish-02/build-2/check/try-2: usable after 363 s
+03:20:27 Ended on purpose at 03:19:52, because Docker and WSL of this PC are restarted. Two running calls were lost (started 03:17:14 and 03:18:03) and nothing of them was stored. They count as trouble, not as tries. 36 of the 120 calls are used, the six lost ones too.
+03:22:49 start: build run --calls 84 --jobs 3, commit 71edcf8. Docker is back and has 12 GB instead of 48
+03:22:50 wish-02/build-2/check/try-1: check.name_unknown after 0 s
+03:23:00 wish-02/build-2/check/try-2: usable after 10 s
+03:28:57 wish-05/build-2/check/try-1: check.name_unknown after 366 s
+03:31:27 wish-04/build-2/check/try-1: usable after 517 s
+03:32:51 wish-04/build-2/change/try-1: usable after 84 s
+03:32:57 wish-06/build-2/check/try-1: usable after 6 s
+03:36:31 wish-05/build-2/check/try-2: usable after 454 s
+03:37:18 wish-02/build-2/change/try-1: usable after 858 s
+03:39:16 wish-05/build-2/change/try-1: usable after 165 s
+03:40:49 wish-06/build-2/change/try-1: change.syntax after 472 s
+03:43:25 wish-08/build-2/check/try-1: usable after 248 s
+03:44:25 wish-07/build-2/check/try-1: check.name_unknown after 426 s
+03:46:03 wish-06/build-2/change/try-2: usable after 314 s
+03:48:44 wish-08/build-2/change/try-1: usable after 320 s
+03:50:44 wish-07/build-2/check/try-2: usable after 380 s
+03:51:55 wish-09/build-2/check/try-1: usable after 352 s
+03:56:02 wish-07/build-2/change/try-1: usable after 318 s
+03:56:15 wish-10/build-2/check/try-1: check.name_unknown after 451 s
+03:58:41 wish-09/build-2/change/try-1: usable after 407 s
+04:01:51 wish-10/build-2/check/try-2: usable after 336 s
+04:11:37 wish-10/build-2/change/try-1: usable after 586 s
+

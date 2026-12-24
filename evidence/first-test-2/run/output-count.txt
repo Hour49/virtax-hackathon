@@ -1,0 +1,58 @@
+The judges, one letter for each line: y yes, n no, ? can't tell. Every judge.json says the same as the last column.
+wish  release  first  second  right
+   1        1  n?yyy  n?yyy   nnyyy
+   1        2  n?yyy  n?yyy   nnyyy
+   2        1  nyyy   nyyy    nyyy
+   3        1  yyyyn  yyyyn   yyyyn
+   4        1  yyyyy  -       yyyyy
+   5        1  yyyy   -       yyyy
+   6        1  nnyyy  nnyyy   nnyyy
+   6        2  nnyyy  nnyyy   nnyyy
+   7        1  yyyy   yyyy    yyyy
+   7        2  yyyy   yyyy    yyyy
+   8        1  nnyyy  nnyyy   nnyyy
+   8        2  nnyyy  nnyyy   nnyyy
+   9        1  yynyy  yynyy   yynyy
+   9        2  yynyy  yynyy   yynyy
+  10        1  yyy    yyn     yyn
+  10        2  yyy    yyn     yyn
+They differ in: wish 10, line 3, release 1; wish 10, line 3, release 2
+Can't tell: wish 1, line 2, release 1; wish 1, line 2, release 2
+
+Lines that are right
+  on release 1, all wishes: 35 of 45
+  on release 1, the 6 moved ones: 19 of 27
+  on release 2, the 6 moved ones: 19 of 27
+  moved wishes in which a line changed its answer: none
+  right in every line on release 1: wishes 4, 5, 7. Moved, and right in every line on release 2: 7
+
+Our check against the judges
+  release 1: the check passes for 9 wishes, and in 6 of them a line is not right: 1, 2, 3, 8, 9, 10
+  release 2: the check passes for 5 wishes, and in 4 of them a line is not right: 1, 8, 9, 10
+  the check fails on release 2 for 2, 3, 4, 5: not judged there, so nobody knows if it is right about them
+
+The move
+  merged by git without a conflict: 1, 3, 6, 8. Of these the check failed for: 1 (status 502); 3 (status 502); 8 (status 502)
+  failed tries of the AI: 14. The first step that failed in each:
+    wish 2, 3 of them: submit, not_found. It fills in "Deadline": yes. The page says "Deadline": no
+    wish 3, 3 of them: submit, not_found. It fills in "Deadline": yes. The page says "Deadline": no
+    wish 4, 3 of them: submit, not_found. It fills in "Deadline": yes. The page says "Deadline": no
+    wish 5, 3 of them: submit, not_found. It fills in "Deadline": yes. The page says "Deadline": no
+    wish 7, 1 of them: submit, not_found. It fills in "Deadline": yes. The page says "Deadline": no
+    wish 10, 1 of them: submit, not_found. It fills in "Deadline": yes. The page says "Deadline": no
+  checks that fill in "Deadline" somewhere: 2, 3, 4, 5, 7, 10
+
+Each build against the other's check, 18 runs: passed 9, says something else 7, only other names 2
+  wish-02, check of build-1: says something else. 5 of 60 steps failed, 34 skipped. Names only this check has: Save steps. Only the other has: Save ticks
+  wish-02, check of build-2: only other names. 2 of 53 steps failed, 26 skipped. Names only this check has: Save ticks. Only the other has: Save steps
+  wish-03, check of build-2: only other names. 19 of 35 steps failed, 0 skipped. Names only this check has: Due this week, Handed in this week, Messages this week. Only the other has: none
+  wish-07, check of build-1: says something else. 10 of 35 steps failed, 12 skipped. Names only this check has: Start from an old task, Use this task. Only the other has: Start from an old assignment, Start from this one
+  wish-07, check of build-2: says something else. 9 of 29 steps failed, 12 skipped. Names only this check has: Start from an old assignment, Start from this one. Only the other has: Start from an old task, Use this task
+  wish-09, check of build-1: says something else. 5 of 28 steps failed, 9 skipped. Names only this check has: Put away. Only the other has: Put this message away
+  wish-09, check of build-2: says something else. 5 of 28 steps failed, 9 skipped. Names only this check has: Put this message away. Only the other has: Put away
+  wish-10, check of build-1: says something else. 3 of 25 steps failed, 0 skipped. Names only this check has: Another deadline on the same day. Only the other has: Two deadlines on the same day
+  wish-10, check of build-2: says something else. 5 of 40 steps failed, 0 skipped. Names only this check has: Two deadlines on the same day. Only the other has: Another deadline on the same day
+
+Calls
+  build: 49 calls, 282.7 minutes, 1,349,637 tokens in, 2,111,951 out, $50.12 at list price
+  move: 19 calls, 52.0 minutes, 629,000 tokens in, 391,801 out, $12.87 at list price
