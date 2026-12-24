@@ -629,6 +629,7 @@ impl Stage {
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
+            known_pages: ["/", "/messages"].map(Into::into).into(),
         });
         Program {
             updates,

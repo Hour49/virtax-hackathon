@@ -14,11 +14,14 @@ const TEXT: &str = "Dear Ana, your mother called";
 
 /// The second step fails, on a page of a real person.
 fn on_a_page_of_somebody(stage: &Stage, reason: FailureReason) -> CheckRun {
+    on(stage, "/messages?about=Ana&next=/a?b", reason)
+}
+
+fn on(stage: &Stage, path: &str, reason: FailureReason) -> CheckRun {
     let mut run = shows(stage, &[(2, reason)]);
     let StepRun::Failed(failure) = &mut run.steps[1] else {
         panic!("{run:?}");
     };
-    let path = "/messages?about=Ana&next=/a?b";
     failure.observed.path = path.to_owned().try_into().unwrap();
     failure.observed.text = TEXT.to_owned();
     failure.observed.truncated = true;
@@ -103,5 +106,44 @@ fn nor_does_the_comparison() {
     stage.four_way.says.next((), says);
     round(&stage, &program, vec![]);
     assert_eq!(stage.four_way.says.left(), 0);
+    next_try_hears(&stage, &program, expected);
+}
+
+const NOT_IN_THE_LIST: &str = "/a-page-that-is-not-in-the-owners-list";
+
+/// A version chooses where its links and redirects lead, so it could write a word of a page there.
+const CHOSEN_BY_A_VERSION: [&str; 6] = [
+    "/a/Ana",
+    "/Ana?about=1",
+    "/messages/Ana",
+    "/messages/?about=Ana",
+    "/Messages",
+    "/mess%61ges",
+];
+
+#[test]
+fn a_page_that_the_owner_did_not_write_down_has_no_name() {
+    for path in CHOSEN_BY_A_VERSION {
+        let (stage, program) = before_its_tests();
+        let mut expected = what_may_be_told(&stage, ExpectationFailed);
+        expected.observed.path = NOT_IN_THE_LIST.to_owned().try_into().unwrap();
+        let run = on(&stage, path, ExpectationFailed);
+        round(&stage, &program, vec![run]);
+        next_try_hears(&stage, &program, expected);
+    }
+}
+
+/// The step says which silence it is. Otherwise a version could be silent on another page each time, and
+/// nobody would ever hold it against it.
+#[test]
+fn a_silent_step_is_the_same_one_on_every_page() {
+    let (stage, program) = before_its_tests();
+    let mut expected = what_may_be_told(&stage, RequestFailed);
+    expected.observed.path = NOT_IN_THE_LIST.to_owned().try_into().unwrap();
+    let passes = || shows(&stage, &[]);
+    let first = on(&stage, "/messages", RequestFailed);
+    round(&stage, &program, vec![first, passes(), passes()]);
+    let second = on(&stage, "/a/Ana", RequestFailed);
+    round(&stage, &program, vec![second]);
     next_try_hears(&stage, &program, expected);
 }
