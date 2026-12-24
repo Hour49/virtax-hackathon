@@ -26,6 +26,7 @@ ATTACK_PAGE = (
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
     ("attacks", "evidence/attacks/results/offline-2026-12-24-1507.json"),
 )
+GOLDEN_2 = "evidence/golden-2/results/golden-2-*.txt"
 TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
@@ -101,8 +102,11 @@ def an_update(root, row):
     built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
     moved = [one for one in built if one.get("version") in at_the_end]
     saved = [line for line in text(root / saves).splitlines() if line.split()[3] == "saved"]
+    ended = [path for path in files(root, GOLDEN_2) if text(path).endswith("\nended with: 0\n")]
+    passed = [path for path in ended if page.log(path).failed == 0]
     return [
         Count("{} wishes and a real AI", [(len(versions), "wishes in the ledger's row of the update", run)]),
+        Count("Passed {}", [(len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_2)]),
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("{} of {} wishes came along", [
             (len(moved), "wishes whose new version runs at the end", run),
