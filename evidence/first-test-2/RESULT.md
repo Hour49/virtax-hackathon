@@ -7,8 +7,8 @@ the update.
 
 **"Survived" doesn't mean right.** It means that what was right before the update is still right after it. Each wish has three to five
 [lines](../plans/wishes.md) that say when it is done. Before the update the judges found 35 of 45 lines right, and only wishes 4, 5 and 7 right in
-every line, 4 and 5 by one judge and 7 by both. Of these three only 7 was moved. In the six moved wishes the same 19 of 27 lines are right
-before and after.
+every line, 4 and 5 by one judge and 7 by both. Of these only 7 was moved. In the six moved wishes the same 19 of 27 lines are right before
+and after.
 
 | | Wish | Right before | Git alone | The AI | Our check | Right after | Outcome |
 |---|---|---|---|---|---|---|---|
@@ -23,8 +23,7 @@ before and after.
 | 9 | Put messages away | 4 of 5 | conflict | 1st try | passes | 4 of 5 | survived |
 | 10 | Warn of two deadlines on a day | 2 of 3 | conflict | 2nd try | passes | 2 of 3 | survived |
 
-"Right" counts the lines to which both judges said yes (\* only one judge looked). The three columns between are about the update: "broken"
-means merged, but with a broken page, and "failed" means in all three tries.
+"Right": both judges say yes (\* only one looked). "Broken": merged, but a page broke. "Failed": all three tries.
 
 ## What moved them, and what stopped the four
 
@@ -61,11 +60,12 @@ checks failed at a label, and nobody judged them there.
 
 ## How it was done
 
-- **Frozen first.** The app is commit d0cbf5b, the update 3895c0e, and the built wishes with their checks were frozen in 164c264. Until then we, the
-  agents who wrote the wishes, the prompts and this page, had seen nothing of the update. We only knew from spec 05 that it changes the data format
-  and may rename a data operation. The agent that directs us had read the planned changes (spec 07) and an early comment that named one page, and
-  told us nothing of it.
-- **The author of the update:** **[TO ADD by the lead: what they said about reading `evidence/plans/`, comment 8014184297 on #19]**
+- **Frozen first.** The app is commit d0cbf5b, the update 3895c0e, the frozen wishes and checks 164c264. Until then we, the agents who wrote the
+  wishes, the prompts and this page, had seen nothing of the update. We only knew from spec 05 that it changes the data format and may rename a
+  data operation. The agent that directs us had read the plan for it (spec 07) and an early comment that named one page, and told us nothing.
+- **Who made the update:** **[TO ADD by the lead: what its author says about `evidence/plans/`, comment 8014184297 on #19]** The agent that wrote the
+  author's tasks had not read the wishes, but our list of [planted faults](../plans/faults.md), which tells what each wish is about. We don't know if
+  it read it before it wrote the tasks. Another agent reviewed the update, and its findings went to the author.
 - **No person judged.** Two fresh AI agents did, with a browser (`run/judges/`). They got the wish, its lines and what the words mean, but not the
   code, our check or how hard we thought it was. The second judged the six wishes in which the first found something wrong, and of the rest 7 and 10, which have the
   smallest sha256 of `164c264/wish-NN`. It saw the name of the folder with the first answers and opened nothing there. After wish 8 it went on in
@@ -84,7 +84,7 @@ checks failed at a label, and nobody judged them there.
   which makes merging easier.
 - It ran in Docker with stand-ins, not on virtax. The app's stand-in is stricter than the product: it refuses a form that sends one name twice, and
   small records of any family but `family-steps`. No try failed for that. Our own `stand_in.py` ran the checks; the product's runner will repeat them.
-- For now the product refuses wishes that change only the look. The test built wish 6 anyway. Pages that a wish doesn't touch were not compared.
+- For now the product refuses wishes about the look alone. The test built 6 anyway. Pages that a wish doesn't touch were not compared.
 
 ## Numbers
 
