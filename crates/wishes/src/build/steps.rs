@@ -13,6 +13,7 @@ use yours_core::Answer;
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::model::{ModelError, Question};
+use yours_core::ports::platform::PlatformError;
 use yours_core::serves::World;
 use yours_core::version::{Sharing, VersionRecord, WishState};
 
@@ -323,7 +324,11 @@ impl Job {
         let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
         // If one of them is gone, nobody pays for a question.
         self.earlier().await?;
-        let files = as_text(read(ports, &parent).await?);
+        let files = match read(ports, &parent).await {
+            // It has a link in it, say, or a file of another kind.
+            Err(FleetError::Platform(PlatformError::Refused { why })) => Err(NotUsable(why)),
+            files => as_text(files?),
+        };
         let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
         Ok(App {
             release,

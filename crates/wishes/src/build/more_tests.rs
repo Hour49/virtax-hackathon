@@ -653,3 +653,16 @@ fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
     assert_eq!(setup.model.asked().len(), 4);
     assert_eq!(setup.state(), WishState::NotBuilt);
 }
+
+/// It has a link in it, say, or a file of another kind. That stays so until a person changes the app.
+#[test]
+fn an_app_that_cannot_be_read_is_for_the_owner() {
+    let setup = setup();
+    let faults = &setup.platform.faults;
+    faults.next(PlatformCall::Files, PlatformFault::Refused);
+    let end = run(setup.builder.start(wish()));
+    assert!(matches!(end, Ok(End::No(No::Owner { .. }))), "{end:?}");
+    assert_eq!(setup.state(), WishState::NotBuilt);
+    assert_eq!(setup.model.asked(), []);
+    assert_eq!(setup.platform.everything(), setup.before);
+}
