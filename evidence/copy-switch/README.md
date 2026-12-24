@@ -20,16 +20,20 @@ One run, 51 checks, 0 failed, 382 s. It is the first stored run of `switch` that
 - **Conditions:** the load was 28 at the start, 19 to 42 during the run (16 processors, `-load.txt`), and this computer had 10,088 open connections at the start. No merge check ran beside it. Up to one build and
   light jobs of ours were allowed, and other programs of this computer's owner ran.
 - **Each of 61 answered saves is in the database once,** at the end and at each of the five stops as far as they had come. In each stop, three people had sent a save while the switch kept everybody out.
-- **9 saves got no answer:** three at each of the three kills of the test program (`unknown` in `-saves.txt`). None of them is there twice.
+- **9 times somebody did not learn what became of their save:** three at each of the three kills of the test program (`unknown` in `-saves.txt`). None of these saves is there twice. The run doesn't say how many of them are
+  in the database.
 - **15 saves were not sent on.** Their senders were told that nothing was saved (`nothing`), and none of these is in the database. No save was refused.
 - **What was killed:** three times the test program made of `control`'s parts, and once the real `control`, while it was going back. The real `control` did each repair: it went back after a kill before the switch, also
   at the second try, and forward after the kill right after the switch, in the same database machine.
-- **Nothing was left over at any of the five stops,** and nothing at the end. `control` also cleared up the two updates that had worked. The two stored runs before this one had not shown that.
+- **At each of the five stops there was exactly what should be there.** After the update that failed, that includes its app, which stays until the update is cleared up. At the last stop only the database and the main app
+  were left, with its two points.
+- **`control` also cleared up the two updates that had worked,** which the two stored runs before this one had not shown. For the first of them the output shows it: 4 points became 2. For the last one the script waits for
+  `control`'s own line about it, and would have failed without it.
 
 What this run does not show:
 
 - The unknown saves show that the gate held, not that an answered save survives a kill.
-- No answer of virtax got lost, so #364's repair is not proven.
+- We did not see an answer of virtax get lost, so #364's repair is not proven.
 
 ## 24 December 2026, 22:33, `copy` (`results/live-copy-2026-12-24-203353.txt`, commit 28955c4): passed
 
