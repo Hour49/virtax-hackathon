@@ -112,8 +112,7 @@ fn all_places() -> Vec<Named> {
         hears.lock().unwrap().push(named(place));
     }));
     begins(&Stage::new(&SCHOOL), places);
-    let all = std::mem::take(&mut *heard.lock().unwrap());
-    all
+    std::mem::take(&mut *heard.lock().unwrap())
 }
 
 /// A program that begins the update and comes as far as it can.
