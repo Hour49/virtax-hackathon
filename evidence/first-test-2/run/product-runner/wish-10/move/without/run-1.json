@@ -1,0 +1,204 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 1,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "operation": "submit",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 2,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 3,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 9
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 4,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 3
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 4
+ },
+ {
+  "operation": "expect_absent",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 5
+ }
+]

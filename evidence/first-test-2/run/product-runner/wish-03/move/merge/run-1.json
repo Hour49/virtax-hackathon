@@ -1,0 +1,462 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_status",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_status",
+  "result": "failed",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 5,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 6,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 7,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 7
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 1,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 1,
+  "step": 9
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 1,
+  "step": 10
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_status",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_status",
+  "result": "failed",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 5,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 2,
+  "step": 5
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 6,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 2,
+  "step": 6
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 7
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 9
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 10
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 11
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 12
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Toma BrinTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 4,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 5,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 5,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 6,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 6,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_status",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_status",
+  "result": "failed",
+  "scene": 6,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 6,
+  "step": 4
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 5,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 6,
+  "step": 5
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 6,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 6,
+  "step": 6
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 7,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 6,
+  "step": 7
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 502,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 8,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 6,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 6,
+  "step": 9
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 6,
+  "step": 10
+ }
+]

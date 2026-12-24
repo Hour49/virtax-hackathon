@@ -1,0 +1,72 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] === 'parent') { throw new DataFailure(true, true); }
+REPLACE
+    $parent = $me['person']['role'] === 'parent';
+    $putAway = $parent ? ($api->extra('family-steps', 'put-away-messages')['value'] ?? []) : [];
+    $shown = array_filter($messages, fn(array $m): bool => !in_array($m['id'], $putAway, true));
+    $errors = [];
+    if ($parent && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $done = current(array_filter($messages, fn(array $m): bool => (string) $m['id'] === posted('message')));
+        if (!$done) { throw new DataFailure(true, true); }
+        $ids = array_values(array_unique([...$putAway, $done['id']]));
+        // A record holds at most 4,096 bytes.
+        if (strlen(json_encode($ids)) > 4096) { $errors['save'] = 'We could not put this message away. There is no room for more.'; }
+        save_or_error(fn() => $api->saveExtra('family-steps', 'put-away-messages', $ids), '/messages', $errors);
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+END
+FILE pages/messages.php
+SEARCH
+    <?php if (!$messages): ?>
+        <p class="empty">No messages yet.</p>
+    <?php endif; ?>
+    <ol class="cards messages">
+        <?php foreach ($messages as $message) { render_message($message, $names); } ?>
+    </ol>
+REPLACE
+    <?php if ($parent): ?>
+        <section class="section">
+            <h2>Messages to deal with</h2>
+            <?php if ($shown): ?>
+                <p>Once you put a message away, you cannot bring it back.</p>
+            <?php endif; ?>
+    <?php endif; ?>
+    <?php if (!$shown): ?>
+        <p class="empty"><?= $messages ? 'You have dealt with all your messages.' : 'No messages yet.' ?></p>
+    <?php endif; ?>
+    <ol class="cards messages">
+        <?php foreach ($shown as $message) { render_message($message, $names, $parent); } ?>
+    </ol>
+    <?php if ($parent): ?>
+        </section>
+    <?php endif; ?>
+END
+FILE lib/message-view.php
+SEARCH
+function render_message(array $message, array $names): void
+REPLACE
+function render_message(array $message, array $names, bool $canPutAway = false): void
+END
+FILE lib/message-view.php
+SEARCH
+        <p class="muted">About <?= h($names[$message['about_pupil']]) ?></p>
+REPLACE
+        <p class="muted">About <?= h($names[$message['about_pupil']]) ?></p>
+        <?php if ($canPutAway): ?>
+            <?php form_start('/messages'); ?>
+                <input type="hidden" name="message" value="<?= h($message['id']) ?>">
+                <button type="submit">Put away</button>
+            </form>
+        <?php endif; ?>
+END
+FILE public/app.css
+SEARCH
+.messages .muted { margin-bottom: 0; }
+REPLACE
+.messages .muted { margin-bottom: 0; }
+.messages form { margin-top: 18px; }
+END
+DONE

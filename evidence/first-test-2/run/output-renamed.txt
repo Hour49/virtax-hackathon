@@ -1,0 +1,25 @@
+The frozen checks with "Due date and time" for "Deadline". Every line is two runs on fresh apps, and the two agreed.
+wish  2, without: fails at 1.2, expect_order: not_found. 60 steps, 40 skipped with the old label, 6 of these reached now
+wish  2, try-1  : passes. 60 steps, 18 skipped with the old label, 18 of these reached now
+wish  2, try-2  : passes. 60 steps, 18 skipped with the old label, 18 of these reached now
+wish  2, try-3  : passes. 60 steps, 18 skipped with the old label, 18 of these reached now
+wish  3, without: fails at 1.2, follow: not_found. 42 steps, 26 skipped with the old label, 0 of these reached now
+wish  3, try-1  : passes. 42 steps, 0 skipped with the old label, 0 of these reached now
+wish  3, try-2  : passes. 42 steps, 0 skipped with the old label, 0 of these reached now
+wish  3, try-3  : passes. 42 steps, 0 skipped with the old label, 0 of these reached now
+wish  4, without: fails at 1.2, expect_order: expectation_failed. 29 steps, 2 skipped with the old label, 2 of these reached now
+wish  4, try-1  : passes. 29 steps, 2 skipped with the old label, 2 of these reached now
+wish  4, try-2  : passes. 29 steps, 2 skipped with the old label, 2 of these reached now
+wish  4, try-3  : passes. 29 steps, 2 skipped with the old label, 2 of these reached now
+wish  5, without: fails at 2.2, expect_text: expectation_failed. 35 steps, 4 skipped with the old label, 4 of these reached now
+wish  5, try-1  : passes. 35 steps, 4 skipped with the old label, 4 of these reached now
+wish  5, try-2  : passes. 35 steps, 4 skipped with the old label, 4 of these reached now
+wish  5, try-3  : passes. 35 steps, 4 skipped with the old label, 4 of these reached now
+wish  7, without: fails at 1.2, expect_text: not_found. 35 steps, 12 skipped with the old label, 0 of these reached now
+wish  7, try-1  : passes. 35 steps, 3 skipped with the old label, 3 of these reached now
+wish  7, try-2  : passes. 35 steps, 0 skipped with the old label, 0 of these reached now
+wish 10, without: fails at 1.3, expect_text: expectation_failed. 25 steps, 17 skipped with the old label, 14 of these reached now
+wish 10, try-1  : passes. 25 steps, 17 skipped with the old label, 17 of these reached now
+wish 10, try-2  : passes. 25 steps, 0 skipped with the old label, 0 of these reached now
+The check fails without the wish, as it has to: 2, 3, 4, 5, 7, 10
+The first answer passes: 2, 3, 4, 5, 7, 10

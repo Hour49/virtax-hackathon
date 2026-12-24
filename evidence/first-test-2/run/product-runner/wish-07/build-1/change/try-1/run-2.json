@@ -1,0 +1,212 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 2,
+  "step": 5
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 2,
+  "step": 6
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 2,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 4,
+  "step": 3
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 4,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 5,
+  "step": 1
+ },
+ {
+  "operation": "expect_count",
+  "result": "passed",
+  "scene": 5,
+  "step": 2
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 5,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 5,
+  "step": 4
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 5,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 5,
+  "step": 6
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 5,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 6,
+  "step": 1
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 6,
+  "step": 2
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 6,
+  "step": 3
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 6,
+  "step": 4
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 6,
+  "step": 5
+ }
+]

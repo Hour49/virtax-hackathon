@@ -1,0 +1,7 @@
+- Several things of one kind are table rows or list items.
+- A heading from `names` comes first in a `section` of its own, once on a page.
+- A link or a label from `names` is there once on a page, or once in each row or list item.
+- Each field has a `label`, around it or linked to its ID by `for`. Radio buttons are in a `fieldset`, and its `legend` names the group.
+- A field for something that can be saved shows what is saved now.
+- A new page has its link in the menu, unless the person's own words say where to find it.
+- The links, headings and labels that the app has now keep their texts. So do the IDs made from data, such as `assignment-5` or `person-pupil-1`, each once on a page.
