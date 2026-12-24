@@ -626,7 +626,7 @@ def the_pages_wishes(root):
 def the_pages_merges(root):
     git = merges(root)
     return [
-        Count("{} of {} wishes that git alone merged into the new release had no conflict", [git.without_conflict, git.wishes]),
+        Count("{} of {} wishes: git alone merged them into the new release without a conflict", [git.without_conflict, git.wishes]),
         Count("{} of these {} then had a page that was unavailable ({})", [git.unavailable, git.without_conflict, git.status]),
     ]
 

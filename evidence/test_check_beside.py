@@ -222,7 +222,7 @@ class TheTemplate(unittest.TestCase):
             "a fork": r"One more fork added (\d+) MiB", "a machine": r"one more whole machine (\d+)", "the idle fork": r"after (\d+) seconds",
             "wishes that came along": r"<b>(\d+) of 10</b> wishes came along", "the target": r"written down (\d+) as the target",
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
-            "without a conflict": r"<b>(\d+) of \d+</b> wishes that git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes that git alone merged",
+            "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
             "unavailable": r"<b>(\d+) of these \d+</b>", "all without a conflict": r"<b>\d+ of these (\d+)</b>", "the answer": r"was unavailable \((\d+)\)",
             "the fork again": r"<b>(\d+) MiB</b> for one more fork", "a container": r"for one more fork, (\d+) for one more container",
         }

@@ -84,6 +84,8 @@ the old version isn't safe, the person gets the normal app.
 connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and against what virtax says about the caller.
 
+**If virtax doesn't answer in time, a machine may exist or not:** a [result of its own](crates/core/src/ports/platform.rs), `Unknown`, and we look before creating another.
+
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from that moment.
@@ -127,11 +129,11 @@ There is [one text for each part](docs/specs), and [the plan as we wrote it](SPE
 
 **If you have ten minutes, read these five files:**
 
-- [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, because it shows what we do when virtax gives no clear answer
-- [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking, because every data request rests on that answer
-- [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): the copy of the live database, because it wakes up with the open connections and locks of the people who use it
-- [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): everybody moves at one moment, because our server can die at any point of it
-- [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, because this is the part that is still wrong sometimes
+- [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, and what we do without a clear answer
+- [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking: every data request rests on it
+- [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): the copy of the live database wakes up with its users' open connections and locks
+- [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): everybody moves at one moment, and our server can die at any point
+- [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, the part that is still wrong sometimes
 
 ## Try it
 
@@ -195,7 +197,7 @@ ones in `docs/` were adapted from working rules that existed before the event. N
 ## Licences
 
 Our own code is under [Apache-2.0](LICENSE), like virtax's SDK, which it uses. The virtax server is not open source: it has
-[a licence of its own](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies, so read it before you use this at work.
+[a licence of its own](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies.
 
 Everything in `experiments/pixelfed`, our own scripts there too, is under the licence of [Pixelfed](https://github.com/pixelfed/pixelfed),
 [AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the examples are invented.
