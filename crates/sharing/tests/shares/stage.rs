@@ -252,7 +252,7 @@ impl Stage {
             row.author = person(author);
             let build = row.build.as_mut().unwrap();
             build.clean_point = clean_point;
-            build.check = check_of(id, author);
+            build.check = check_of(id, author).into();
             stage.ledger.save_version(&row).await.unwrap();
             stage.uses(author, id);
         }

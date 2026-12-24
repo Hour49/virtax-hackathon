@@ -5,6 +5,7 @@ use crate::stage::{Going, OWNER, Shows, Stage, hash, ids, one_run, test_worlds};
 use std::sync::atomic::Ordering;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::StoreError;
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::sharing::Outcome;
 use yours_core::version::{Sharing, UpdateState};
@@ -84,6 +85,10 @@ fn what_a_run_shows() {
             Outcome::Unsure,
         ),
         (error(VisitError::NotATest), Outcome::Unsure),
+        (
+            Shows::Error(CheckError::NotBegun(StoreError::Failed { why: why() })),
+            Outcome::Unsure,
+        ),
     ];
     for (shows, expected) in cases {
         let stage = Stage::new();

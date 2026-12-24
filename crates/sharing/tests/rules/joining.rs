@@ -27,7 +27,7 @@ fn keeps(row: &mut VersionRecord, kinds: &[(&str, &str)]) {
         "scenes": [{ "as": "pupil-1", "steps": [{ "open": "/steps" }, { "expect_status": 200 }] }],
     }))
     .unwrap();
-    row.build.as_mut().unwrap().check = check;
+    row.build.as_mut().unwrap().check = check.into();
 }
 
 /// `steps` of Ana is shared. Ben uses his `plan`, and Cleo the main app. All three keep ticks.

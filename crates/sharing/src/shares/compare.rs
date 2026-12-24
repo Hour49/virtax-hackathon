@@ -143,7 +143,8 @@ impl Tools {
     /// An error says why we don't know what the version does.
     async fn run_once(&self, run: &Run) -> Result<Outcome, String> {
         let app = self.build(&run.version).await?;
-        let check = self.build(&run.check_of).await?.check;
+        let checked = self.build(&run.check_of).await?;
+        let check = checked.check.to_run();
         let base = self.ports.ledger.base(&app.release).await;
         let base = base.map_err(text)?.ok_or("the release has no base")?;
         let copy = WorldCopy {
@@ -158,9 +159,9 @@ impl Tools {
         let world = self.ports.fleet.copy_world(&copy).await.map_err(text)?;
         let connected = self.databases.connect(&copy.made_for, &world).await;
         connected.map_err(text)?;
-        self.let_in(&world, &run.version, &check).await?;
-        let shown = self.within_the_time(run, &check, &world).await?;
-        outcome(&check, shown)
+        self.let_in(&world, &run.version, check).await?;
+        let shown = self.within_the_time(run, check, &world).await?;
+        outcome(check, shown)
     }
 
     async fn build(&self, version: &VersionId) -> Result<Build, String> {
@@ -282,9 +283,10 @@ fn outcome(check: &Check, shown: Result<CheckRun, CheckError>) -> Result<Outcome
             | CheckError::Visit(VisitError::NotShown { .. }),
         ) => Ok(Outcome::Failed),
         Err(
-            error @ CheckError::Visit(
+            error @ (CheckError::NotBegun(_)
+            | CheckError::Visit(
                 VisitError::NotATest | VisitError::Dial(_) | VisitError::Store(_),
-            ),
+            )),
         ) => Err(text(error)),
     }
 }

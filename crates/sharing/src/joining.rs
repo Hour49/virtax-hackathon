@@ -171,5 +171,5 @@ pub(crate) fn records(facts: &Facts<'_>, shared: &VersionRecord) -> Records {
 /// `None`: it has no build, so nobody can say what it keeps.
 fn kinds_of(version: &VersionRecord) -> Option<&[RecordKind]> {
     let build = version.build.as_ref()?;
-    Some(build.check.names.records.as_slice())
+    Some(build.check.names().records.as_slice())
 }
