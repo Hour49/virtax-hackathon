@@ -22,9 +22,9 @@ RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
     if [ -n "${OUTPUT_IS_KEPT:-}" ]; then
         # Without these, bash can give the cleanup a 0 after ctrl+c, and a run that was cut off says that it passed.
-        trap 'exit 129' HUP
-        trap 'exit 130' INT
-        trap 'exit 143' TERM
+        trap 'cut_off 129' HUP
+        trap 'cut_off 130' INT
+        trap 'cut_off 143' TERM
         return 0
     fi
     local file code=0 changed
@@ -47,6 +47,15 @@ keep_output() {
     printf '\nended with: %s\n' "$code" >>"$file"
     say "${file#"$ROOT"/}"
     exit "$code"
+}
+
+# cut_off CODE: a signal came. It calls the script's `clean` itself, which gets CODE as $1 and finds it in $? too. Only
+# `exit` is not enough: if the signal is the second one and `clean` has just begun, `exit` ends the script there, and
+# machines stay behind.
+cut_off() {
+    nothing_stops_the_cleanup
+    declare -F clean >/dev/null || exit "$1" # it has made nothing yet
+    (exit "$1") || clean "$1"
 }
 
 # The first thing in a cleanup. Otherwise a second ctrl+c ends it in the middle, and machines stay behind.

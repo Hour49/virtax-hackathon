@@ -31,23 +31,33 @@ printf 'Postgres test logs: %s\n' "$logs"
 parts=(preflight data quotas lists concurrency connections contracts port author)
 containers=()
 pids=()
-cleanup() {
-    local pid container
+cleanup() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} pid container
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
+    trap - EXIT
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     for container in "${containers[@]}"; do docker rm -fv "$container" >/dev/null 2>&1 || true; done
     for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+    exit "$code"
 }
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'cleanup 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'cleanup 143' TERM
 
 run_part() (
     local part=$1
     export VX_PG_CONTAINER=$2
     export VX_PG_PORT
-    trap 'docker rm -fv "$VX_PG_CONTAINER" >/dev/null 2>&1 || true' EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
+    remove_container() { # [CODE], as in `cleanup`
+        local code=${1:-$?}
+        trap '' HUP INT TERM
+        trap - EXIT
+        docker rm -fv "$VX_PG_CONTAINER" >/dev/null 2>&1 || true
+        exit "$code"
+    }
+    trap remove_container EXIT
+    trap 'remove_container 130' INT
+    trap 'remove_container 143' TERM
     # Keep PID 1 alive across the crash tests; remove this container and its volume on exit.
     docker run --detach --rm --name "$VX_PG_CONTAINER" --label vx-test=data-tests-1 \
         --memory 1g --publish 127.0.0.1::5432 \

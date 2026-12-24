@@ -13,10 +13,11 @@ cd "$ROOT"
 work=$(mktemp -d)
 program=''
 part='the build'
-clean() {
-    local code=$? left
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} left
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
-    # First of all, or it could still make a container. `timeout` ends its whole group.
+    # Before the rest, or it could still make a container. `timeout` ends its whole group.
     if [ -n "$program" ]; then kill "$program" 2>/dev/null && wait "$program" || true; fi
     left=$(docker ps -aq --filter "name=^$RUN-")
     [ -z "$left" ] || docker rm -fv $left >/dev/null || code=1
@@ -28,8 +29,8 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
 
 echo "== build"
 # Its path, and not `cargo test` again below: that could wait for another build while the time limit runs.
