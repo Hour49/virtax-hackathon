@@ -15,7 +15,8 @@ async fn setup() -> Setup {
     let why = "Block 1 (pages/home.php): There is no such file.".to_owned();
     rebuild.answer(id, 3, Err(RebuildError::NotUsable { why }));
     // Without the old parent, try 1 asks the AI as well. `fits` does not.
-    rebuild.answer(id, 1, Err(ModelError::Busy.into()));
+    let why = "This question is refused.".to_owned();
+    rebuild.answer(id, 1, Err(ModelError::Refused { why }.into()));
     let not_now = TryOrder {
         old_parent: None,
         version: version("notes-later"),
