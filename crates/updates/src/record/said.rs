@@ -3,7 +3,7 @@
 use super::FIRST;
 use crate::compare::{CompareInput, Comparison, Fault, Gap, Reason, Verdict};
 use yours_core::ports::live::StoreError;
-use yours_core::ports::updates::Compared;
+use yours_core::ports::updates::{Compared, Itself};
 use yours_core::ports::versions::{CheckError, LastFailure, VisitError};
 use yours_core::version::Verdict as Said;
 
@@ -42,6 +42,12 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
     };
     let failure = why.map(|why| LastFailure::OtherTest { why });
     Ok(Compared { verdict, failure })
+}
+
+/// What the run hears about the plain new app next to itself. Only what a second time can settle is unknown.
+pub fn itself(_: &CompareInput, _: &Comparison) -> Result<Itself, CheckError> {
+    let why = "not built yet".to_owned();
+    Ok(Itself::Unknown { why })
 }
 
 /// Testing again would not help, and no version is at fault.

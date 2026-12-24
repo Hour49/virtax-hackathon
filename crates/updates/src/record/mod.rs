@@ -5,7 +5,7 @@ mod said;
 mod styles;
 mod world;
 
-pub use said::compared;
+pub use said::{compared, itself};
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,7 +22,7 @@ use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::{Compared, FourWay, Worlds};
+use yours_core::ports::updates::{Compared, FourWay, Itself, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
 
 /// The places in the list of worlds whose address, or page, counts first: A+, A, A2, B, B+. What the tested
@@ -31,6 +31,14 @@ const FIRST: [usize; 5] = [2, 0, 1, 3, 4];
 
 /// The journey that is made from the check of the wish. No other one may have this ID.
 pub const FROM_THE_CHECK: &str = "check";
+
+/// How the IDs of the journeys begin that are made from the owner's checks: the first one is `owner-check-1`.
+/// No journey of the owner may have one that begins like this.
+pub const FROM_THE_OWNERS_CHECKS: &str = "owner-check-";
+
+/// It stands in a recorded page wherever the app wrote the form ID that it was given for this page. So two
+/// pages that differ only there are the same, and any other ID is a difference: the router would not take it.
+pub const FORM_ID: &str = "the-form-id-of-this-page";
 
 pub struct Outside {
     pub observations: Arc<dyn Observations>,
@@ -154,6 +162,13 @@ impl Recorder {
         })
     }
 
+    /// The same for the plain new app next to itself. Everything but `a2` is its first recording, so whatever
+    /// the comparison finds is a difference between the two.
+    pub async fn record_twice(&self, _: &Twice<'_>) -> Result<CompareInput, CheckError> {
+        let why = "recording the new app twice is not built yet".to_owned();
+        Err(CheckError::BadCheck { why })
+    }
+
     /// Every step of every journey that is played, in order. Each scene begins with `open`, so nobody goes on
     /// from a page of the scene before.
     fn steps<'a>(&'a self, check: &'a Check) -> Result<Vec<Planned<'a>>, CheckError> {
@@ -201,6 +216,18 @@ impl FourWay for Recorder {
         Box::pin(async move {
             let input = self.record(worlds).await?;
             compared(&input, &(self.outside.compare)(&input))
+        })
+    }
+
+    // Both are not built yet.
+    fn people(&self) -> BTreeSet<PersonId> {
+        BTreeSet::new()
+    }
+
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
+        Box::pin(async move {
+            let input = self.record_twice(twice).await?;
+            itself(&input, &(self.outside.compare)(&input))
         })
     }
 }

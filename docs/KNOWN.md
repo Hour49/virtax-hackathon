@@ -48,6 +48,9 @@ State them plainly. The README and the video script are written from this file.
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
   within seconds. If it only says that it is busy, nothing is paid and we wait.
+- Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
+  blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
+  the check of a wish opens, that wish does not come along, and the reason blames its code.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.

@@ -184,6 +184,8 @@ impl Visits {
         Ok(Observation {
             page: as_page(page)?,
             operations,
+            // Not built yet.
+            form_id: None,
         })
     }
 
@@ -335,6 +337,7 @@ fn ours(page: &OurPage) -> Observation {
             body: vec![],
         },
         operations: vec![],
+        form_id: None,
     }
 }
 

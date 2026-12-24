@@ -137,6 +137,7 @@ impl Observations for Meddler {
                     return Ok(Observation {
                         page,
                         operations: vec![],
+                        form_id: None,
                     });
                 }
                 if breaks == Breaks::ForgetsTheChoice {

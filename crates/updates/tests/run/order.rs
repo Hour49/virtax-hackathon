@@ -102,6 +102,7 @@ fn a_new_version_has_to_pass_every_test() {
     let asked: BTreeSet<_> = stage.asked().into_iter().collect();
     let expected = [
         "the owner's check on main",
+        "the new app with itself",
         "check of top on top",
         "the owner's check on top",
         "comparison of top with main",

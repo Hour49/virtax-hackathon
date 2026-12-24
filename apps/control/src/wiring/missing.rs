@@ -1,12 +1,13 @@
 //! The sides of an update that are not built yet. None of them does anything, and no update can begin
 //! while one is missing. Take a name away together with its `impl` when its real side is there.
 
+use std::collections::BTreeSet;
 use yours_core::Answer;
-use yours_core::ids::{ReleaseId, UpdateId};
+use yours_core::ids::{PersonId, ReleaseId, UpdateId};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, FourWay, NewRelease, NoBuild, OldWithNew, OnePerson,
-    OpenYeses, RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds, YesNotWritten,
+    BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
+    OpenYeses, RecordsOfPeople, ReleaseError, Releases, TryOrder, Twice, Worlds, YesNotWritten,
 };
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::version::{OldVersionSafety, Verdict, VersionRecord};
@@ -45,6 +46,14 @@ impl BuildAgain for NotBuilt {
 
 impl FourWay for NotBuilt {
     fn compare<'a>(&'a self, _: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
+        Box::pin(async { no_test() })
+    }
+
+    fn people(&self) -> BTreeSet<PersonId> {
+        BTreeSet::new()
+    }
+
+    fn with_itself<'a>(&'a self, _: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
         Box::pin(async { no_test() })
     }
 }
