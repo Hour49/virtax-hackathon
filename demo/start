@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The product in containers, without virtax: docs/specs/09-evidence.md, "The demo without virtax".
+#   demo/start [--check] [--port <number>]
+# Needs Linux, Docker on this computer, and Rust.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+stop() { printf '%s\n' "$@" >&2; exit 1; }
+# The program looks at the computer itself. These two come before minutes of building.
+[ "$(uname -s)" = Linux ] ||
+    stop "The demo without virtax runs on Linux only for now, and this is $(uname -s)." "Use a computer with Linux."
+command -v cargo >/dev/null || stop "There is no Rust here." "Install it from https://rustup.rs and start again."
+cargo build --locked -p demo
+# It takes the place of this script, so that a signal for the script reaches the demo.
+exec cargo run --quiet --locked -p demo -- "$@"
