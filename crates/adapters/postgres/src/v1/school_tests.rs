@@ -352,7 +352,7 @@ async fn updated() -> Arc<Machine> {
     {}
     store.close_gate(&World::Live).await.unwrap();
     let change = Migration {
-        id: MigrationId::new("class-app-v2").unwrap(),
+        id: MigrationId::new(crate::v2::CHANGE_ID).unwrap(),
         ..contract_2()
     };
     store.migrate(&World::Live, &[change]).await.unwrap();
