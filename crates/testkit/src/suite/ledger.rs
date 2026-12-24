@@ -91,6 +91,7 @@ fn an_update() -> UpdateRecord {
             safety: OldVersionSafety::Unsafe,
         }),
         rounds: [(build("the new build"), 2), (build("the old build"), 1)].into(),
+        goes: 2,
         silent: [(
             Part::Comparison,
             Silence {

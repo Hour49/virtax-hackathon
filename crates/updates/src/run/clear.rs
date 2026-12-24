@@ -1,5 +1,6 @@
 //! After the switch, or after an update that was stopped: what nobody needs any more goes away.
 
+use super::look::look_of;
 use super::record::{Going, Halt, not_now};
 use super::tries::made_by;
 use super::used::{Moment, Uses, carried_over, is_accepted, is_replaced, uses};
@@ -129,6 +130,8 @@ impl Updates {
                 self.retire_version(new).await?;
             }
         }
+        let look = look_of(&going.record.id).map_err(not_now)?;
+        self.retire_version(&look).await?;
         self.retire_unused(&going.record).await?;
         let how = match &going.record.why_stopped {
             _ if going.record.state == UpdateState::Done => How::Switched,

@@ -13,6 +13,9 @@ pub(super) enum Halt {
     /// A failure of our own, or no answer about the new release. Nothing was decided, and the same piece
     /// comes again.
     NotNow(String),
+    /// The same, and the version that is built or tested can have caused it. Whoever began the go or the
+    /// round looks at the plain new app then, and answers `NotNow`.
+    Unclear(String),
     /// The new release can't be used. The update ends, and nobody is moved.
     Stop(String),
 }
