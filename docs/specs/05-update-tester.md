@@ -597,6 +597,8 @@ The ledger keeps only the last failure of a version. So the program reads the ro
 | 1, at try 2 | A teacher's message is sent twice | Its own check and the owner's checks pass. The comparison fails, and its reason names `/messages` |
 | 9, at try 1 | "Upcoming work" is in the wrong order | The same, and the reason names `/upcoming` |
 
+**The script never says yes to a planted mistake, as we planted it, word for word.** If the owner is asked about a build that still has that text, it says no, the result names the wish, and that check fails: a test has to catch the mistake, and not the owner. After the no, the version is built again if a try is left, and the owner can be asked about the next build. A build without that text gets its yes, also if the AI has kept the mistake and written it in another way: nothing here notices that.
+
 A version that stops for another reason doesn't count as caught. Then the real AI gets the reason and one more question. Nobody knows whether it repairs the mistake, so these two wishes may stay behind, and then the check "did it come along" fails. If a prompt has changed since run 7, the planted answers are never used, and the check says "never".
 
 **What `control` waits for** is measured from outside (`apps/control/tests/control_waits.py`), because nobody knows yet what the 502 of run 7 waited for: each commit into the ledger, each look of ours into it (they wait in the same queue as the data requests), the ledger's thread on the disk, threads without a processor, and once a second a `SELECT 1` in the database's machine. For each page that took over 2 s, the script prints what of this happened meanwhile. `control` and its ledger run on the computer itself, and only the machines are in the VM.

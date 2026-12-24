@@ -13,6 +13,16 @@ The times are of a nested VM on a busy desktop and not for publishing.
 **Golden path 2 passed on virtax twice: runs 8 and 10.** It passes when one run gets to its end by itself and every check is ok.
 Run 9, between them, failed.
 
+**Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
+
+- **"Each of the answered saves is there once"** would also have been ok if the database had answered with none of the saves: the script then compared the people's list with itself.
+  A database that gives no answer ends the script, so that was the only gap, and it was not hit. The same database said right after it that one person had sent
+  8 messages (run 8) and 9 (run 10), and that the most text of one person was 185 bytes. The invented school has at most 2 messages of anybody. Its teacher-1 has 87 bytes there, and
+  their six saves have 98. So the saves were in the list, and with a list that isn't empty the check counts each of the 33 and 36. In run 10 all 36 are also on pages of the
+  new release (`-looks.txt`). Run 8 has no such file.
+- **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
+  the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
 ## Run 10, 24 December 2026, 18:38 (`results/golden-2-2026-12-24-163738*`, commit 412e0ef)
 
 **46 checks, 0 failed.** The script ended by itself after 670 s; the update took 382 s of that, from "Begin" to the end. "Begin" and both yeses went through the owner's
