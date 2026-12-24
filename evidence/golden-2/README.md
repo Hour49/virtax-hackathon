@@ -26,7 +26,7 @@ Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not
 
 ## Run 13, 24 December 2026, 23:04 (`results/golden-2-2026-12-24-210426*`, commit 28955c4)
 
-**47 checks, 0 failed.** The first normal run with the repaired ledger (#319). The script ended by itself after 555 s; the update took 375 s of that, from "Begin" to the end. "Begin" and both yeses
+**47 checks, 0 failed.** The first normal run with the repair for the error page of run 12: commit 311ef5a (#319), which 28955c4 has in it. The script ended by itself after 555 s; the update took 375 s of that, from "Begin" to the end. "Begin" and both yeses
 went through the owner's real pages, with requests to them and not with a browser. Nothing was planted.
 
 - **The wishes** ended as in runs 8 and 10: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe. Git alone moved 11. For wish 1 the version that git
@@ -39,7 +39,7 @@ went through the owner's real pages, with requests to them and not with a browse
 - **The computer:** the run began only when the load had been under 40 for two minutes. During it, it was 23 to 58 on 16 processors (`-load.txt`), of other programs. No build and no merge check of ours ran beside it, but two small
   test jobs of ours did.
 - **The AI:** four questions, 0.74 dollars at list prices.
-- **What it does not show:** it is one run. One normal run with the repair has passed, and that doesn't prove that the ledger is quick enough on another disk or a busier one. The two small jobs of ours ran in its first two minutes, before the
+- **What it does not show:** it is one run. One normal run with the repair has passed, which does not prove that the cause is gone. The two small jobs of ours ran in its first two minutes, before the
   update began. The computer was a busy desktop, so the times say nothing about a real server. Wish 3 did not come along, as in every run that passed, and as expected: its check looks for a label that release 2 has renamed.
 
 ## Run 12, 24 December 2026, 20:15 (`results/golden-2-2026-12-24-181506*`, commit 8632ad6)
