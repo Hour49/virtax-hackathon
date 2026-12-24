@@ -12,6 +12,7 @@ use yours_fleet::machines::MachineFleet;
 use yours_testkit::build::file;
 use yours_testkit::guest::BROKEN;
 use yours_testkit::suite;
+use yours_testkit::suite::fleet::Place;
 
 #[test]
 fn the_fleet_passes_the_suite() {
@@ -19,7 +20,7 @@ fn the_fleet_passes_the_suite() {
         let stage = Stage::empty();
         let database = stage.database().await;
         let newest = Arc::new(Newest(Mutex::new(stage.clone())));
-        let [school, crash] = [newest.clone(), newest.clone()];
+        let [school, crash, publish] = [newest.clone(), newest.clone(), newest.clone()];
         let [platform, all] = [stage.platform.clone(), stage.platform.clone()];
         suite::fleet::Setup {
             database,
@@ -44,6 +45,10 @@ fn the_fleet_passes_the_suite() {
             crash_in_copy: Box::new(move |copy| {
                 let crash = crash.clone();
                 Box::pin(async move { crash.crash_in_copy(copy).await })
+            }),
+            crash_in_publish: Box::new(move |new, place| {
+                let publish = publish.clone();
+                Box::pin(async move { publish.crash_in_publish(new, place).await })
             }),
             everything: Box::new(move || {
                 let everything = all.everything();
@@ -83,9 +88,33 @@ impl Newest {
             stage.watch.let_go(0);
         }
         copies.abort();
-        let next = stage.restart();
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = next;
+        self.restart();
         Ok(())
+    }
+
+    async fn crash_in_publish(&self, new: &NewBuild, place: Place) -> Result<(), FleetError> {
+        let stage = self.stage();
+        stage.watch.hold(place == Place::Middle);
+        let (fleet, new) = (stage.fleet.clone(), new.clone());
+        let publishes = tokio::spawn(async move { fleet.publish(&new).await });
+        match place {
+            Place::Middle => loop {
+                settle().await;
+                if stage.watch.waiting()[0] == "the answer of fork" {
+                    break;
+                }
+                stage.watch.let_go(0);
+            },
+            // Whoever would have saved it is gone.
+            Place::Answer => drop(publishes.await),
+        }
+        self.restart();
+        Ok(())
+    }
+
+    fn restart(&self) {
+        let next = self.stage().restart();
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = next;
     }
 }
 

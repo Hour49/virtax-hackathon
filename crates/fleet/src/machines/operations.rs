@@ -23,6 +23,7 @@ use yours_core::serves::World;
 pub(super) const KIND: &str = "fleet/";
 pub(super) const REMOVAL: &str = "fleet/remove";
 pub(super) const COPY_WORLD: &str = "fleet/world";
+pub(super) const PUBLISH: &str = "fleet/publish";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) enum Source {

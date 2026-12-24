@@ -1,7 +1,7 @@
 use super::{
     coordinator::{Coordinator, lock},
     locks::{Held, Name, Names},
-    operations::{Action, COPY_WORLD, Plan, Source, result},
+    operations::{Action, COPY_WORLD, PUBLISH, Plan, Source, result},
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -187,7 +187,7 @@ impl Coordinator {
         plan.push(("health".to_owned(), Action::Health("machine".to_owned())));
         plan.push(("point".to_owned(), Action::Capture("machine".to_owned())));
         plan.push(("clean".to_owned(), Action::Clean));
-        let made = self.perform(&held, "fleet/publish", plan, Some(room));
+        let made = self.perform(&held, PUBLISH, plan, Some(room));
         let point: PointId = result(&made.await?, "point")?;
         lock(&self.published).insert(build.version, point.clone());
         Ok(point)
