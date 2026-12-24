@@ -344,7 +344,7 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             Some(Doubt::Check | Doubt::CheckAndPage) => {
                 "Update: it comes along, because the owner said yes."
             }
-            Some(Doubt::Page) | None => "Update: it works with the new release.",
+            Some(Doubt::Page | Doubt::NobodySaw) | None => "Update: it works with the new release.",
         },
         Outcome::Differs => match doubt {
             Some(Doubt::Check) => {
@@ -352,6 +352,9 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             }
             Some(Doubt::CheckAndPage) => {
                 "Update: its check does not show whether it works with the new release, and a page looks different."
+            }
+            Some(Doubt::NobodySaw) => {
+                "Update: it works in our tests, but nobody has seen all of it with live data."
             }
             Some(Doubt::Page) | None => {
                 "Update: it works with the new release, but a page looks different."
