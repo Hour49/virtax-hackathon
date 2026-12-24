@@ -12,7 +12,7 @@ use crate::fault::Faults;
 use crate::guest::{Guest, GuestApp, Inside};
 use crate::lock;
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
@@ -206,6 +206,9 @@ struct State {
     points: Table<PointId, Point>,
     networks: Table<NetworkId, ()>,
     disks: Table<DiskId, Disk>,
+    /// They are there, but no machine can start from them.
+    spoiled: BTreeSet<PointId>,
+    never_sleep: BTreeSet<MachineId>,
 }
 
 /// The fake of all ports in `core::ports::platform`, and of `Workspace`, `Dialer` and `Identity`.
@@ -235,6 +238,12 @@ fn not_ours() -> PlatformError {
 fn no_answer() -> PlatformError {
     PlatformError::Unknown {
         why: "a planned lost answer".to_owned(),
+    }
+}
+
+fn too_late() -> PlatformError {
+    PlatformError::Unknown {
+        why: "the machine is still on its way".to_owned(),
     }
 }
 
@@ -337,10 +346,23 @@ impl State {
         Ok(())
     }
 
+    /// A point that a machine can start from.
+    fn usable(&self, id: &PointId) -> Result<&Point, PlatformError> {
+        let point = self.points.get(id)?;
+        if self.spoiled.contains(id) {
+            return Err(refused("the point is unusable"));
+        }
+        if !point.ready {
+            return Err(not_now("the point is still being made"));
+        }
+        Ok(point)
+    }
+
     /// Waits for a machine that is on its way.
     fn settle(&mut self, id: &MachineId) -> Result<Phase, PlatformError> {
+        let stays = self.never_sleep.contains(id);
         let machine = self.machines.get_mut(id)?;
-        if machine.phase == Phase::Moving {
+        if machine.phase == Phase::Moving && !stays {
             machine.phase = Phase::Running;
         }
         Ok(machine.phase)
@@ -436,6 +458,22 @@ impl FakePlatform {
         lock(&self.state).set_phase(machine, Phase::Failed)
     }
 
+    /// The point stays, but no machine can start from it any more.
+    pub fn spoil_point(&self, point: &PointId) -> Result<(), PlatformError> {
+        let mut state = lock(&self.state);
+        state.points.any(point)?;
+        state.spoiled.insert(point.clone());
+        Ok(())
+    }
+
+    /// Asked to sleep, the machine begins to fall asleep and never gets there.
+    pub fn never_sleeps(&self, machine: &MachineId) -> Result<(), PlatformError> {
+        let mut state = lock(&self.state);
+        state.machines.any(machine)?;
+        state.never_sleep.insert(machine.clone());
+        Ok(())
+    }
+
     pub fn address(&self, machine: &MachineId) -> Result<IpAddr, PlatformError> {
         Ok(lock(&self.state).machines.any(machine)?.guest.address)
     }
@@ -488,11 +526,12 @@ impl FakePlatform {
         }
     }
 
-    /// The first machine that was made with this address. Whether it runs does not matter.
+    /// The machine that is awake with this address. virtax does not name one that sleeps.
     pub(crate) fn at_address(&self, address: IpAddr) -> Option<MachineId> {
         let state = lock(&self.state);
         let mut rows = state.machines.0.iter().filter(|(_, row)| !row.late);
-        let found = rows.find(|(_, row)| row.value.guest.address == address);
+        let found =
+            rows.find(|(_, row)| is_awake(row.value.phase) && row.value.guest.address == address);
         found.map(|(id, _)| id.clone())
     }
 
@@ -613,10 +652,7 @@ impl Machines for FakePlatform {
             // The second machine of `Strange::Twice` has a disk of its own: a disk boots one machine.
             let is_second = Cell::new(false);
             let one = |state: &mut State, labels: Labels, late: bool| {
-                let from = state.points.get(point)?;
-                if !from.ready {
-                    return Err(not_now("the point is still being made"));
-                }
+                let from = state.usable(point)?;
                 let (size, guest) = (from.size, from.guest.clone());
                 if state.disks.get(boot)?.boots.as_ref() != Some(point) {
                     return Err(refused("the disk is not a copy of the point's boot disk"));
@@ -661,7 +697,8 @@ impl Machines for FakePlatform {
         Box::pin(async move {
             self.call(PlatformCall::Arrived, |state| {
                 match state.settle(machine)? {
-                    Phase::Moving | Phase::Running => Ok(()),
+                    Phase::Running => Ok(()),
+                    Phase::Moving => Err(too_late()),
                     Phase::Failed => Err(refused("the machine failed")),
                     Phase::Asleep | Phase::Stopped => Err(not_now("the machine is not starting")),
                 }
@@ -672,8 +709,13 @@ impl Machines for FakePlatform {
     fn sleep<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
             self.call(PlatformCall::Sleep, |state| {
+                let stays = state.never_sleep.contains(machine);
                 let machine = state.machines.get_mut(machine)?;
                 match machine.phase {
+                    Phase::Running | Phase::Moving if stays => {
+                        machine.phase = Phase::Moving;
+                        return Err(too_late());
+                    }
                     Phase::Running | Phase::Asleep => machine.phase = Phase::Asleep,
                     Phase::Moving | Phase::Stopped | Phase::Failed => {
                         return Err(not_now("the machine does not run"));
@@ -754,7 +796,7 @@ impl Points for FakePlatform {
         Box::pin(async move {
             self.call(PlatformCall::PointReady, |state| {
                 state.points.get_mut(point)?.ready = true;
-                Ok(())
+                state.usable(point).map(|_| ())
             })
         })
     }
@@ -766,9 +808,7 @@ impl Points for FakePlatform {
     ) -> Answer<'a, DiskId, PlatformError> {
         Box::pin(async move {
             let one = |state: &mut State, labels: Labels, late: bool| {
-                if !state.points.get(point)?.ready {
-                    return Err(not_now("the point is still being made"));
-                }
+                state.usable(point)?;
                 let boots = Some(point.clone());
                 state.add_disk(labels, late, Disk { boots })
             };

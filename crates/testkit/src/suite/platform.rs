@@ -33,6 +33,19 @@ pub struct Setup {
     pub image: ImageRef,
     pub size: Size,
     pub foreign: Foreign,
+    /// `None` on the real platform, which cannot be told to do this. The adapter has tests of its
+    /// own for it.
+    pub mishaps: Option<Mishaps>,
+}
+
+pub type Spoil<Id> = Box<dyn Fn(&Id) -> Result<(), PlatformError> + Send + Sync>;
+
+/// What can go wrong on the platform itself.
+pub struct Mishaps {
+    /// The point stays, but no machine can start from it any more.
+    pub spoil_point: Spoil<PointId>,
+    /// Asked to sleep, the machine begins to fall asleep and never gets there.
+    pub never_sleeps: Spoil<MachineId>,
 }
 
 /// What somebody else has on the same platform, without our mark. The setup makes it past the
@@ -59,6 +72,8 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         only_machines_that_are_awake_take_room
         a_machine_that_does_not_fit_is_refused
         what_is_not_ours_is_never_touched
+        a_point_that_is_unusable_is_not_ready
+        a_machine_that_never_falls_asleep_can_be_removed
     }
 }
 
@@ -346,5 +361,36 @@ async fn what_is_not_ours_is_never_touched(setup: Setup) {
     assert!(!seen.contains(&foreign.network));
     let seen = ids(setup.disks.list(&all).await.unwrap());
     assert!(!seen.contains(&foreign.disk));
+    setup.clean().await;
+}
+
+/// Otherwise a version is published, and nobody can get a fork of it.
+async fn a_point_that_is_unusable_is_not_ready(setup: Setup) {
+    let Some(mishaps) = &setup.mishaps else {
+        eprintln!("not played: this platform cannot be told to do it");
+        return;
+    };
+    let (machine, _) = setup.machine().await;
+    let point = setup.point(&machine).await;
+    (mishaps.spoil_point)(&point).unwrap();
+    assert_refused(setup.points.ready(&point).await, "ready");
+    let copy = setup.points.copy_boot_disk(&point, &setup.tag(3)).await;
+    assert_refused(copy, "copy a disk");
+    assert_eq!(setup.disks_of(3).await, []);
+    setup.clean().await;
+}
+
+async fn a_machine_that_never_falls_asleep_can_be_removed(setup: Setup) {
+    let Some(mishaps) = &setup.mishaps else {
+        eprintln!("not played: this platform cannot be told to do it");
+        return;
+    };
+    let (machine, _) = setup.machine().await;
+    (mishaps.never_sleeps)(&machine).unwrap();
+    let asleep = setup.machines.sleep(&machine).await;
+    assert!(matches!(asleep, Err(PlatformError::Unknown { .. })));
+    assert_eq!(setup.machines.phase(&machine).await, Ok(Phase::Moving));
+    setup.machines.remove(&machine).await.unwrap();
+    assert_eq!(setup.machines_of(1).await, []);
     setup.clean().await;
 }

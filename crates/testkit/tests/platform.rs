@@ -95,6 +95,16 @@ fn the_fake_passes_the_platform_suite() {
             points: fake.clone(),
             networks: fake.clone(),
             disks: fake.clone(),
+            mishaps: Some(suite::platform::Mishaps {
+                spoil_point: {
+                    let fake = fake.clone();
+                    Box::new(move |point| fake.spoil_point(point))
+                },
+                never_sleeps: {
+                    let fake = fake.clone();
+                    Box::new(move |machine| fake.never_sleeps(machine))
+                },
+            }),
             capacity: fake,
             operation: operation("the-suite"),
             image: image(),
@@ -283,7 +293,8 @@ fn an_address_is_given_out_again() {
         fake.sleep(&first).await.unwrap();
         let other = machine(&fake).await;
         assert_ne!(fake.address(&other), Ok(address), "a sleeper keeps it");
-        assert_eq!(fake.who_is(address).await, Ok(first.clone()));
+        let asleep = fake.who_is(address).await;
+        assert_eq!(asleep, Err(IdentityError::Nobody));
 
         Machines::remove(&*fake, &first).await.unwrap();
         assert_eq!(fake.who_is(address).await, Err(IdentityError::Nobody));

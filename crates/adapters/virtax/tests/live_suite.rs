@@ -51,6 +51,7 @@ async fn the_adapter_passes_the_platform_suite() {
             network: NetworkId::new(network).unwrap(),
             disk: DiskId::new(disk).unwrap(),
         },
+        mishaps: None,
     })
     .await;
 }
