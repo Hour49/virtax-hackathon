@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "names": {
+    "links": [
+      "View hand-ins"
+    ],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/new-assignment"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Set assignment"
+            },
+            "fields": [
+              {
+                "label": "Class",
+                "value": "7a"
+              },
+              {
+                "label": "Title",
+                "value": "Draw a map of the playground"
+              },
+              {
+                "label": "Instructions",
+                "value": "Mark the gate, the trees and the long bench."
+              },
+              {
+                "label": "Deadline",
+                "value": "2027-01-20T15:00"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "follow": {
+            "link": "Draw a map of the playground"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Mark the gate, the trees and the long bench."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "20 Jan 2027, 15:00 UTC"
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Draw a map of the playground"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Mark the gate, the trees and the long bench."
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Hand in"
+            },
+            "fields": [
+              {
+                "label": "Work",
+                "value": "The long bench stands between two birches."
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "The long bench stands between two birches."
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Draw a map of the playground"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "The long bench stands between two birches."
+          }
+        },
+        {
+          "follow": {
+            "link": "View hand-ins"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-1"
+            },
+            "contains": "The long bench stands between two birches."
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Draw a map of the playground"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-1"
+            },
+            "contains": "The long bench stands between two birches."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "names": {
+    "links": [
+      "View hand-ins"
+    ],
+    "headings": [],
+    "labels": [
+      "Due date and time"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/new-assignment"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Set assignment"
+            },
+            "fields": [
+              {
+                "label": "Class",
+                "value": "7b"
+              },
+              {
+                "label": "Title",
+                "value": "Listen to a quiet street"
+              },
+              {
+                "label": "Instructions",
+                "value": "Sit still for five minutes and list every sound."
+              },
+              {
+                "label": "Due date and time",
+                "value": "2027-01-22T09:30"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "follow": {
+            "link": "Listen to a quiet street"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Sit still for five minutes and list every sound."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "22 Jan 2027, 09:30 UTC"
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Listen to a quiet street"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Sit still for five minutes and list every sound."
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Hand in"
+            },
+            "fields": [
+              {
+                "label": "Work",
+                "value": "A bicycle bell, a dog and somebody whistling."
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "A bicycle bell, a dog and somebody whistling."
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Listen to a quiet street"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "A bicycle bell, a dog and somebody whistling."
+          }
+        },
+        {
+          "follow": {
+            "link": "View hand-ins"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-5"
+            },
+            "contains": "A bicycle bell, a dog and somebody whistling."
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Listen to a quiet street"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-5"
+            },
+            "contains": "A bicycle bell, a dog and somebody whistling."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -31,7 +31,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use worlds::Worlds;
 use yours_core::Answer;
-use yours_core::access::{Arrived, PersonAccess};
+use yours_core::access::{Arrived, PersonAccess, Role};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::Migration;
@@ -204,6 +204,14 @@ impl LiveStore for Postgres {
         read!(self.pool(world), read, |tx| extras::keys(
             &tx, person, family
         ))
+    }
+
+    fn role<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+    ) -> Answer<'a, Option<Role>, StoreError> {
+        read!(self.pool(world), read, |tx| rights::look(&tx, person))
     }
 
     fn access<'a>(

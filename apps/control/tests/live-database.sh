@@ -12,7 +12,7 @@ work=$(mktemp -d)
 clean() {
     local code=$?
     trap - EXIT
-    docker rm -fv "$RUN-1" "$RUN-2" >/dev/null 2>&1 || true
+    docker rm -fv "$RUN-1" "$RUN-2" "$RUN-3" >/dev/null 2>&1 || true
     docker image rm "$RUN" >/dev/null 2>&1 || true
     rm -f "${work:?}"/{said,live.json,ledger.sqlite,ledger.sqlite.first-database}
     rmdir "${work:?}" || code=1
@@ -27,7 +27,7 @@ bin=$(cargo metadata --format-version 1 --no-deps | jq -er .target_directory)/de
 
 docker build -q -t "$RUN" infra/images/postgres >/dev/null
 # With every statement in its log, so that the password would be seen there.
-for name in "$RUN-1" "$RUN-2"; do
+for name in "$RUN-1" "$RUN-2" "$RUN-3"; do
     docker run -d --name "$name" --memory 512m -p 127.0.0.1::5432 "$RUN" \
         -c log_statement=all >/dev/null
 done
@@ -51,13 +51,13 @@ export CONTROL_DOORMAN_KEY
 
 # The databases are still starting now, as in a new machine.
 code=0
-VX_LIVE_PROFILE=$work/live.json VX_LIVE_PORTS="$(port "$RUN-1") $(port "$RUN-2")" timeout -k 5 100 \
+VX_LIVE_PROFILE=$work/live.json VX_LIVE_PORTS="$(port "$RUN-1") $(port "$RUN-2") $(port "$RUN-3")" timeout -k 5 100 \
     cargo test -q --locked -p control --test live_database -- --ignored >"$work/said" 2>&1 || code=$?
 [ "$code" = 0 ] || cat "$work/said"
 expect "the live profile starts, and the next start finds everything" "0 1" \
     "$code $(grep -c '^test result: ok. 1 passed' "$work/said" || true)"
 people=$(jq '.people | length' contracts/seed.json)
-for name in "$RUN-1" "$RUN-2"; do
+for name in "$RUN-1" "$RUN-2" "$RUN-3"; do
     which="the ${name##*-}. database"
     expect "$which has the school, and our password opens it" "$people" \
         "$(sql "$name" "$PASSWORD" 'SELECT count(*) FROM people' || true)"
@@ -68,6 +68,10 @@ for name in "$RUN-1" "$RUN-2"; do
     expect "$which: the statement that sets it is" yes \
         "$(grep -q 'ALTER ROLE CURRENT_USER' "$work/said" && echo yes || echo no)"
 done
+
+live() { sql "$1" "$PASSWORD" 'SELECT release FROM release' || true; } # CONTAINER
+expect "the live database, the first school and the school of an update have their release" \
+    "release-1 release-1 release-2" "$(live "$RUN-1") $(live "$RUN-2") $(live "$RUN-3")"
 
 first() { # CODE TEXT WORDS ARGUMENTS...
     local wanted=$1 text=$2 words=$3 code=0

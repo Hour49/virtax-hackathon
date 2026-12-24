@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use yours_core::Answer;
-use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal};
+use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal, Role};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{Migration, MigrationId};
@@ -31,6 +31,7 @@ pub enum LiveCall {
     Read,
     Save,
     Record,
+    Role,
     Access,
     Everyone,
     ChangeAccess,
@@ -621,6 +622,18 @@ impl LiveStore for FakeLive {
                 let ids = database.extras.keys();
                 let its = ids.filter(|(who, of, _)| who == person && of == family);
                 Ok(its.map(|(_, _, key)| key.clone()).collect())
+            })
+        })
+    }
+
+    fn role<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+    ) -> Answer<'a, Option<Role>, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Role, world, |database| {
+                Ok(database.school.role(person))
             })
         })
     }

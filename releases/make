@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Fills in what follows from other files in our releases (docs/specs/05-update-tester.md, "The releases of the
+class app").
+
+    releases/make            write the hashes and the renames into both release.json
+    releases/make --check    change nothing, and fail if one of them is old
+    releases/make --to FOLDER [--image ID=REFERENCE]...
+                             put both releases into the folder that `control` reads. An image takes the place
+                             of the source of the app
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import re
+import sys
+import tarfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+POSTGRES = "crates/adapters/postgres/src/v2"
+# What an image is built from: the same as in the .dockerignore of the app.
+APP_FILES = ["Dockerfile", ".dockerignore"]
+APP_FOLDERS = ["config", "lib", "pages", "public"]
+IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+
+
+class Problem(Exception):
+    pass
+
+
+class Release:
+    """One release in the repo. A person writes its manifest and its checks."""
+
+    def __init__(self, name, app, files, renames=None):
+        self.place = f"releases/{name}/release.json"
+        self.app = app
+        # Files that stand somewhere else in the repo, by their path in the release.
+        self.files = files
+        self.proposals = renames
+        self.manifest = json.loads(read(self.place))
+
+    def file(self, path):
+        """The bytes of a file that the manifest names, and where they come from."""
+        if path == "app.tar":
+            return tar(self.app), self.app
+        source = self.files.get(path) or f"releases/{Path(self.place).parent.name}/{path}"
+        return read(source), source
+
+    def named(self, manifest):
+        """Every part of a manifest that has a path and a hash."""
+        app = [manifest["app"]] if manifest["app"]["kind"] == "source" else []
+        return [*app, *manifest["migrations"], manifest["data_contract"]["schema"], *manifest["owner_checks"]]
+
+    def renames(self):
+        """The proposals. Who has read one stays as long as it is still what was read."""
+        if self.proposals is None:
+            return self.manifest["operation_renames"]
+        renames = []
+        for proposal in json.loads(read(self.proposals)):
+            proposal.pop("why", None)
+            read_ones = (one for one in self.manifest["operation_renames"] if without_review(one) == proposal)
+            renames.append(next(read_ones, proposal))
+        return renames
+
+    def filled_in(self):
+        """The manifest as it has to be, and what is old in the one that we have."""
+        manifest, old = json.loads(json.dumps(self.manifest)), []
+        for part in self.named(manifest):
+            content, source = self.file(part["path"])
+            digest = hashlib.sha256(content).hexdigest()
+            if part["sha256"] != digest:
+                old.append(f"{self.place}: {source} is not the one that it names")
+                part["sha256"] = digest
+        manifest["operation_renames"] = self.renames()
+        if manifest["operation_renames"] != self.manifest["operation_renames"]:
+            old.append(f"{self.place}: {self.proposals} proposes other renames")
+        return manifest, old
+
+
+def releases():
+    schema_1 = "contracts/class-app-v1/schema.json"
+    schema_2 = "guests/class-app-v2/stub/schema-v2.json"
+    return [
+        Release("release-1", "guests/class-app", {"contracts/class-app-v1.json": schema_1}),
+        Release(
+            "release-2",
+            "guests/class-app-v2",
+            {
+                "contracts/class-app-v2.json": schema_2,
+                "migrations/class-app-v2.sql": f"{POSTGRES}/change.sql",
+            },
+            f"{POSTGRES}/renames.json",
+        ),
+    ]
+
+
+def read(path):
+    try:
+        return (ROOT / path).read_bytes()
+    except OSError as error:
+        raise Problem(f"{path}: {error.strerror}") from error
+
+
+def without_review(rename):
+    return {key: value for key, value in rename.items() if key not in ("reviewed_by", "reviewed_at")}
+
+
+def tar(app):
+    """The same bytes on every computer: only names and contents count, in the order of the names."""
+    inside = [path for folder in APP_FOLDERS for path in (ROOT / app / folder).rglob("*") if not path.is_dir()]
+    names = APP_FILES + [path.relative_to(ROOT / app).as_posix() for path in inside]
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name in sorted(names):
+            content = read(f"{app}/{name}")
+            # A new entry has the date 0, the rights 644 and no owner.
+            entry = tarfile.TarInfo(name)
+            entry.size = len(content)
+            archive.addfile(entry, io.BytesIO(content))
+    return packed.getvalue()
+
+
+def text(manifest):
+    return (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def images(given, known):
+    """The references by the ID of their release."""
+    chosen = {}
+    for one in given:
+        name, _, reference = one.partition("=")
+        if name not in known:
+            raise Problem(f"--image {one}: there is no release {name}")
+        if len(reference) > 512 or not IMAGE.fullmatch(reference):
+            raise Problem(f"--image {one}: an image has to end in @sha256: and its 64 digits")
+        chosen[name] = reference
+    return chosen
+
+
+def is_there(folder, name, content):
+    """Whether the folder has this release already. The same ID with other content is a problem."""
+    for manifest in folder.glob("*/release.json"):
+        try:
+            other = json.loads(manifest.read_bytes()).get("id")
+        except (ValueError, AttributeError) as error:
+            raise Problem(f"{manifest} cannot be read, so it may be {name}") from error
+        if other != name:
+            continue
+        its = manifest.parent
+        files = {path.relative_to(its).as_posix(): path for path in its.rglob("*") if not path.is_dir()}
+        same = files.keys() == content.keys() and all(files[path].read_bytes() == content[path] for path in files)
+        if not same or its.name != hashlib.sha256(content["release.json"]).hexdigest():
+            raise Problem(f"{its} has {name} with other content, and an ID never gets another one")
+        return True
+    return False
+
+
+def put(ours, folder, given):
+    if not folder.is_dir():
+        raise Problem(f"{folder} is no folder")
+    chosen = images(given, [release.manifest["id"] for release in ours])
+    new = []
+    # Nothing is written before everything fits.
+    for release in ours:
+        manifest = dict(release.manifest)
+        name = manifest["id"]
+        if name in chosen:
+            manifest["app"] = {"kind": "image", "reference": chosen[name]}
+        content = {part["path"]: release.file(part["path"])[0] for part in release.named(manifest)}
+        content["release.json"] = text(manifest)
+        if not is_there(folder, name, content):
+            new.append(content)
+    for content in new:
+        its = folder / hashlib.sha256(content["release.json"]).hexdigest()
+        # The manifest comes last, and at once: without it, nobody takes this for a release.
+        manifest = content.pop("release.json")
+        for path, one in content.items():
+            (its / path).parent.mkdir(parents=True, exist_ok=True)
+            (its / path).write_bytes(one)
+        unfinished = its / "release.json.new"
+        unfinished.write_bytes(manifest)
+        unfinished.replace(its / "release.json")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--to", type=Path, metavar="FOLDER")
+    parser.add_argument("--image", action="append", default=[], metavar="ID=REFERENCE")
+    asked = parser.parse_args()
+    if asked.check and asked.to or asked.image and not asked.to:
+        parser.error("--check stands alone, and --image needs --to")
+
+    ours = releases()
+    filled_in = [release.filled_in() for release in ours]
+    old = [line for _, lines in filled_in for line in lines]
+    if asked.check or asked.to:
+        if old:
+            raise Problem("\n".join([*old, "Run releases/make, and commit what it writes."]))
+        if asked.to:
+            put(ours, asked.to, asked.image)
+        return
+    for release, (manifest, lines) in zip(ours, filled_in):
+        if lines:
+            (ROOT / release.place).write_bytes(text(manifest))
+            print("\n".join(lines))
+
+
+try:
+    main()
+except Problem as problem:
+    sys.exit(str(problem))

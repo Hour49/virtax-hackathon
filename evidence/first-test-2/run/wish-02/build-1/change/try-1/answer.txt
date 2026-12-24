@@ -1,0 +1,110 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function badge(string $text): void
+REPLACE
+// The short steps of a long task, numbered from 1. A task that is short already has none.
+function task_steps(string $instructions): array
+{
+    $lines = [];
+    foreach (explode("\n", $instructions) as $line) {
+        $line = trim(preg_replace('/\s+/u', ' ', $line));
+        if ($line !== '') { $lines[] = $line; }
+    }
+    // A list on one line, such as "1. Read. 2. Write."
+    if (count($lines) === 1 && preg_match('/^1[.)] /', $lines[0])) {
+        $lines = preg_split('/ (?=\d{1,3}[.)] )/', $lines[0]);
+    }
+    $mark = '/^(?:\d{1,3}[.)]|[-–*•]) /u';
+    $listed = count(preg_grep($mark, $lines)) > count($lines) / 2;
+    $steps = [];
+    foreach ($lines as $line) {
+        $text = preg_replace($mark, '', $line);
+        if (!$listed) {
+            // Without a list, every sentence is a step.
+            array_push($steps, ...preg_split('/(?<=[.!?])(?<!\bMr\.|\bMrs\.|\bMs\.|\bDr\.) (?=\p{Lu})/u', $text));
+        } elseif ($text !== $line) {
+            $steps[] = $text;
+        } elseif ($steps) {
+            // A line without a number or bullet belongs to the step above it.
+            $steps[count($steps) - 1] .= ' ' . $line;
+        }
+    }
+    // A task is long from three steps on, or from two if there is a lot to read.
+    if (count($steps) < (strlen($instructions) > 200 ? 2 : 3)) { return []; }
+    // The ticks of 500 steps fit in one record, so a longer list ends with one long step.
+    $rest = array_splice($steps, 499);
+    if ($rest) { $steps[] = implode(' ', $rest); }
+    return array_combine(range(1, count($steps)), $steps);
+}
+
+function badge(string $text): void
+END
+FILE pages/assignment.php
+SEARCH
+    $submissions = $api->submissions(['assignment' => $id]);
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] !== 'pupil') { throw new DataFailure(true, true); }
+        check_text($errors, 'work', 'Work', 16384);
+        save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+    }
+REPLACE
+    $submissions = $api->submissions(['assignment' => $id]);
+    $steps = $me['person']['role'] === 'pupil' ? task_steps($assignment['instructions']) : [];
+    $done = $steps ? ($api->extra('family-steps', 'assignment-' . $id)['value']['done'] ?? []) : [];
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] !== 'pupil') { throw new DataFailure(true, true); }
+        // This page has two forms: one saves the steps, the other hands in the work.
+        if ($steps && posted('form') === 'steps') {
+            $done = array_values(array_filter(array_keys($steps), fn(int $number): bool => posted('step-' . $number) !== ''));
+            save_or_error(fn() => $api->saveExtra('family-steps', 'assignment-' . $id, ['done' => $done]), '/assignment?id=' . $id, $errors);
+        } else {
+            check_text($errors, 'work', 'Work', 16384);
+            save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+        }
+    }
+END
+FILE pages/assignment.php
+SEARCH
+    $names = people($me);
+REPLACE
+    if ($steps) {
+        echo '<section class="panel section">'
+            . '<h2>Steps</h2>'
+            . '<p>Take one step at a time. Tick the steps you have done, then save.</p>';
+        form_start('/assignment?id=' . $id);
+        echo '<input type="hidden" name="form" value="steps">'
+            . '<ol class="steps">';
+        foreach ($steps as $number => $step) {
+            echo '<li>'
+                . '<p id="step-' . $number . '-text">' . h($step) . '</p>'
+                . '<label>'
+                . '<input type="checkbox" name="step-' . $number . '" value="1" aria-describedby="step-' . $number . '-text"'
+                . (in_array($number, $done, true) ? ' checked' : '') . '> Done'
+                . '</label>'
+                . '</li>';
+        }
+        echo '</ol>';
+        if (!$submissions) { echo '<p class="hint">Save your steps before you write your answer below: saving empties the answer box.</p>'; }
+        echo '<button type="submit">Save steps</button>'
+            . '</form>'
+            . '</section>';
+    }
+    $names = people($me);
+END
+FILE public/app.css
+SEARCH
+.form-panel { margin-top: 30px; }
+REPLACE
+.form-panel { margin-top: 30px; }
+.steps { list-style: none; counter-reset: step; padding: 0; margin: 20px 0; }
+.steps li { counter-increment: step; display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+.steps li::before { content: counter(step) "."; color: var(--muted); font-weight: 650; }
+.steps p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.steps label { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; cursor: pointer; }
+.steps input { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--green); }
+.steps li:has(:checked) p { color: var(--muted); text-decoration: line-through; }
+END
+DONE

@@ -1,0 +1,118 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function badge(string $text): void
+REPLACE
+// Splits a long task into short steps. The keys are the step numbers, from 1. A short task has no steps.
+// There are at most 100, so that the ticks fit into one record: the last step then holds the rest.
+function task_steps(string $text): array
+{
+    // Follow the teacher's own numbers ("1.", "2)" or "Step 3:"), so that step 2 here is step 2 in class.
+    $steps = [];
+    $rest = $text;
+    while (count($steps) < 100) {
+        $number = '(?:step\h+)?' . (count($steps) + 1) . '[.):](?:\h+(?=\S)|(?=\p{L}))';
+        $parts = preg_split('/(?:^\h*|(?<=[.!?:;])\h+)' . $number . '/imu', $rest, 2);
+        if (count($parts) < 2) { break; }
+        [$steps[], $rest] = $parts;
+    }
+    $steps[] = $rest;
+    if (count($steps) < 3) {
+        // Without numbers, each line and each sentence is a step. "Mr." or an initial does not end a sentence.
+        $sentences = [];
+        $ends = '/\R+|(?<=[.!?])(?<!\b\p{L}\.|\bMr\.|\bMs\.|\bDr\.|\bSt\.|\bMrs\.)\s+(?=[\p{Lu}"“‘(])/u';
+        foreach (preg_split($ends, $text, 100) as $part) {
+            // The list shows its own numbers, so take off a bullet or a leftover number.
+            $part = preg_replace('/\A\s*(?:[-*•–]|\d{1,2}[.)])(?:\s+|\z|(?=\p{L}))/u', '', $part);
+            if (trim($part) !== '') { $sentences[] = $part; }
+        }
+        // One or two short sentences are not a long task.
+        if (count($sentences) < 2 || (count($sentences) === 2 && strlen($text) <= 200)) { return []; }
+        $steps = ['', ...$sentences];
+    }
+    // Words before number 1 are not a step. They can still be read under Instructions.
+    unset($steps[0]);
+    return array_map('trim', $steps);
+}
+
+function badge(string $text): void
+END
+FILE pages/assignment.php
+SEARCH
+    $errors = [];
+REPLACE
+    $steps = $me['person']['role'] === 'pupil' ? task_steps($assignment['instructions']) : [];
+    // Load the ticks before a save: if handing in fails, the page must still show the typed work.
+    $saved = $steps ? $api->extra('family-steps', 'assignment-' . $id) : [];
+    $ticked = array_intersect(array_keys($steps), $saved['value'] ?? []);
+    $errors = [];
+END
+FILE pages/assignment.php
+SEARCH
+        check_text($errors, 'work', 'Work', 16384);
+        save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+REPLACE
+        if ($steps && posted('ticks') !== '') {
+            $ticked = array_values(array_filter(array_keys($steps), fn(int $number): bool => posted('step-' . $number) !== ''));
+            save_or_error(fn() => $api->saveExtra('family-steps', 'assignment-' . $id, $ticked), '/assignment?id=' . $id, $errors);
+        } else {
+            check_text($errors, 'work', 'Work', 16384);
+            save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+        }
+END
+FILE pages/assignment.php
+SEARCH
+    if ($me['person']['role'] === 'teacher') {
+REPLACE
+    if ($steps) {
+        echo '<section class="panel section">'
+            . '<h2>Steps</h2>'
+            . '<p class="muted">You have ticked ' . count($ticked) . ' of ' . count($steps) . ' steps.</p>';
+        form_start('/assignment?id=' . $id);
+        echo '<input type="hidden" name="ticks" value="1">'
+            . '<ol class="steps">';
+        foreach ($steps as $number => $step) {
+            $field = 'step-' . $number;
+            echo '<li>'
+                . '<p class="prose" id="' . h($field) . '-text">' . h($step) . '</p>'
+                . '<div class="tick">'
+                . '<input type="checkbox" id="' . h($field) . '" name="' . h($field) . '" value="1" aria-describedby="' . h($field) . '-text"'
+                . (in_array($number, $ticked, true) ? ' checked' : '') . '>'
+                . '<label for="' . h($field) . '">Done</label>'
+                . '</div>'
+                . '</li>';
+        }
+        echo '</ol>';
+        if (!$submissions) {
+            echo '<p class="hint">Save your ticks before you write your work below. Saving them clears text you have not handed in.</p>';
+        }
+        echo '<button type="submit">Save ticks</button>'
+            . '</form>'
+            . '</section>';
+    }
+    if ($me['person']['role'] === 'teacher') {
+END
+FILE public/app.css
+SEARCH
+.form-panel { margin-top: 30px; }
+REPLACE
+.form-panel { margin-top: 30px; }
+.steps { list-style: none; counter-reset: step; display: grid; gap: 8px; max-width: 680px; margin: 0 0 20px; padding: 0; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: 0 10px; padding: 2px 16px; border: 1px solid var(--line); border-radius: 8px; }
+.steps li:has(:checked) { background: #edf2e9; }
+.steps li::before { content: counter(step) "."; font-weight: 650; }
+.steps li::before, .steps .prose { margin: 0; padding: 10px 0; }
+.tick { display: flex; align-items: center; align-self: start; }
+.tick input { flex: none; width: 24px; height: 24px; margin: 0; padding: 0; accent-color: var(--green); cursor: pointer; }
+.tick label { margin: 0; padding: 10px 0 10px 10px; cursor: pointer; }
+END
+FILE public/app.css
+SEARCH
+    .class-list li { flex-direction: column; gap: 4px; }
+REPLACE
+    .class-list li { flex-direction: column; gap: 4px; }
+    .steps li { grid-template-columns: 2em minmax(0, 1fr); }
+    .steps .prose { padding-bottom: 0; }
+    .tick { grid-column: 2; }
+END
+DONE

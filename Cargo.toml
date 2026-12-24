@@ -57,6 +57,13 @@ tracing = "0.1"
 # The version that the server runs.
 virtax = "=0.1.19"
 
+# Many tests try every order of events, so they compute a lot. Libraries are built once and kept. Of our own
+# crates only these two are worth it: optimising all of them takes longer than it saves.
+[profile.dev.package]
+"*".opt-level = 1
+yours-core.opt-level = 1
+yours-testkit.opt-level = 1
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

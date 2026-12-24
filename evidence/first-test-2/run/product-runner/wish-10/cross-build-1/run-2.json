@@ -1,0 +1,191 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 422,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Two deadlines on the same day Class 7a already has this work due on 24 Dec 2026: Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC A short reflection Deadline: 24 Dec 2026, 16:00 UTC Your new assignment is not set yet. You can change the deadline above, or keep this day. Set assignment anyway Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 422,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Two deadlines on the same day Class 7a already has this work due on 25 Dec 2026: Map the frozen puddles Deadline: 25 Dec 2026, 09:00 UTC Your new assignment is not set yet. You can change the deadline above, or keep this day. Set assignment anyway Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 3,
+   "step": 7,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 3,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 3,
+  "step": 9
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 422,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Two deadlines on the same day Class 7b already has this work due on 29 Dec 2026: Plan next week's walk Deadline: 29 Dec 2026, 16:00 UTC Your new assignment is not set yet. You can change the deadline above, or keep this day. Set assignment anyway Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 4,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 4,
+  "step": 3
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 4
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 4,
+  "step": 5
+ }
+]

@@ -9,6 +9,7 @@ use super::tidying::Tidying;
 use super::{Mounted, Parts, Ports, WiringError, installation, mount, random};
 use crate::router;
 use crate::shell::settings::{self, Real};
+use std::collections::BTreeSet;
 use std::fmt::Display;
 use std::path::Path;
 use std::pin::Pin;
@@ -207,6 +208,8 @@ impl UpdateParts {
             switcher: Arc::new(switcher),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
+            // The owner's list comes with the recorder, which needs it too. Until then no page has a name.
+            known_pages: BTreeSet::new(),
         })))
     }
 }

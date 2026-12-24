@@ -7,7 +7,7 @@ use crate::build::{
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
-use yours_core::access::{AccessError, PersonAccess, Refusal};
+use yours_core::access::{AccessError, PersonAccess, Refusal, Role};
 use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, NewSubmission, Read, Write};
 use yours_core::ids::{ClassId, JobId, PersonId};
 use yours_core::ports::live::{
@@ -42,6 +42,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
     cases! { make;
         each_person_reads_only_what_they_may
         me_is_what_the_contract_shows
+        everyone_has_a_role_and_a_stranger_has_none
         a_save_can_be_read_and_has_an_answer
         the_app_rules_refuse_a_save
         the_same_save_counts_once
@@ -244,6 +245,20 @@ async fn me_is_what_the_contract_shows(setup: Setup) {
     assert_eq!(parent["contacts"], json!([]), "parents only read");
     let roster = &parent["classes"][0]["pupils"];
     assert_eq!(roster.as_array().unwrap().len(), 1, "only their own child");
+}
+
+async fn everyone_has_a_role_and_a_stranger_has_none(setup: Setup) {
+    for world in [&World::Live, &setup.test_world] {
+        for (name, role) in [
+            ("pupil-1", Some(Role::Pupil)),
+            ("teacher-1", Some(Role::Teacher)),
+            ("parent-1", Some(Role::Parent)),
+            ("nobody", None),
+        ] {
+            let found = setup.store.role(world, &person(name)).await;
+            assert_eq!(found, Ok(role), "{name} in {world:?}");
+        }
+    }
 }
 
 async fn a_save_can_be_read_and_has_an_answer(setup: Setup) {

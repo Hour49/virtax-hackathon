@@ -17,7 +17,7 @@ use yours_testkit::places::{Hangs, Places};
 use yours_testkit::run;
 
 /// Until the first round of tests of the new version. The owner has two checks.
-fn before_its_tests() -> (Stage, Program) {
+pub fn before_its_tests() -> (Stage, Program) {
     let steps = a_wish("steps", &["pupil-1"], &[GOOD, GOOD], Some(Safe));
     let stage = Stage::new(&[steps]);
     let mut new = run(stage.releases.release(&release(crate::stage::NEW))).unwrap();
@@ -32,7 +32,7 @@ fn before_its_tests() -> (Stage, Program) {
 }
 
 /// All checks here have two steps.
-fn shows(stage: &Stage, fails: &[(u64, FailureReason)]) -> CheckRun {
+pub fn shows(stage: &Stage, fails: &[(u64, FailureReason)]) -> CheckRun {
     let check = stage.version("steps").build.unwrap().check;
     let fails: Vec<_> = fails.iter().map(|(step, why)| (1, *step, *why)).collect();
     check_run(&check, &fails).unwrap()

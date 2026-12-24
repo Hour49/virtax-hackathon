@@ -1,0 +1,94 @@
+CHANGE 1
+FILE public/app.css
+SEARCH
+td .prose { font-size: 14px; }
+REPLACE
+td .prose { font-size: 14px; }
+.missed th:nth-child(2) { width: 20%; }
+.missed ul { list-style: none; padding: 0; margin: 0; }
+.missed li + li { margin-top: 18px; }
+.missed .record-meta { align-items: center; margin-top: 6px; }
+END
+NEW pages/missed-deadlines.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    $passed = array_filter($api->assignments(), fn(array $a): bool => $a['deadline'] < $me['now']);
+    usort($passed, fn(array $a, array $b): int => [$a['deadline'], $a['id']] <=> [$b['deadline'], $b['id']]);
+    $submissions = [];
+    foreach ($api->submissions() as $s) {
+        $submissions[$s['assignment']][$s['pupil']] = $s;
+    }
+    $rows = [];
+    foreach ($me['classes'] as $class) {
+        $assignments = array_filter($passed, fn(array $a): bool => $a['class'] === $class['id']);
+        foreach ($class['pupils'] as $pupil) {
+            $run = [];
+            $missed = [];
+            foreach ($assignments as $assignment) {
+                $submission = $submissions[$assignment['id']][$pupil['id']] ?? null;
+                // Late work missed its deadline too: only work that was in on time ends a run.
+                if ($submission !== null && $submission['submitted_at'] <= $assignment['deadline']) {
+                    $run = [];
+                    continue;
+                }
+                $run[] = [$assignment, $submission];
+                // The latest run of two or more is the one to show.
+                if (count($run) >= 2) { $missed = $run; }
+            }
+            if ($missed) { $rows[] = [$pupil, $class, $missed]; }
+        }
+    }
+    echo '<p class="eyebrow">CLASS OVERVIEW</p>'
+        . '<h1>Missed deadlines</h1>'
+        . '<p class="lead">See who may need a reminder or a little help.</p>'
+        . '<section class="section">'
+        . '<h2 id="missed-title">Missed two deadlines in a row</h2>'
+        . '<p class="muted">Work handed in late counts as missed too.</p>';
+    if (!$rows) {
+        echo '<p class="empty">No pupils to show. Nobody in your classes has missed one deadline right after another.</p>'
+            . '</section>';
+        return 'Missed deadlines';
+    }
+    echo '<table class="missed" aria-labelledby="missed-title">'
+        . '<thead>'
+        . '<tr>'
+        . '<th scope="col">Pupil</th>'
+        . '<th scope="col">Class</th>'
+        . '<th scope="col">Latest deadlines missed in a row</th>'
+        . '</tr>'
+        . '</thead>'
+        . '<tbody>';
+    foreach ($rows as [$pupil, $class, $missed]) {
+        echo '<tr id="person-' . h($pupil['id']) . '">'
+            . '<th scope="row">' . h($pupil['name']) . '</th>'
+            . '<td>Class ' . h($class['name']) . '</td>'
+            . '<td>'
+            . '<ul>';
+        foreach ($missed as [$assignment, $submission]) {
+            echo '<li>'
+                . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+                . '<div class="record-meta">'
+                . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>';
+            badge(work_status($assignment, $submission, $me['now']));
+            echo '</div>'
+                . '</li>';
+        }
+        echo '</ul>'
+            . '</td>'
+            . '</tr>';
+    }
+    echo '</tbody>'
+        . '</table>'
+        . '</section>';
+    return 'Missed deadlines';
+};
+return ['menu' => 'Missed deadlines', 'roles' => ['teacher'], 'order' => 25, 'handler' => $handler];
+END
+DONE

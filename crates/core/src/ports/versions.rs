@@ -141,17 +141,15 @@ pub struct RebuildOrder {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LastFailure {
+    /// From an update, it has no text of a page and no query in the path: the check ran in a copy of the
+    /// live data.
     CheckFailed(Failure),
     /// The change itself did not fit, so no check ran.
-    NotUsable {
-        why: String,
-    },
+    NotUsable { why: String },
     /// Its own check passed, and something else did not: the checks of its parent, the owner's checks, or
     /// the comparison with the old release. It names the page and what kind of thing differs. It has no
     /// text from a page, because that can be about a real person.
-    OtherTest {
-        why: String,
-    },
+    OtherTest { why: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

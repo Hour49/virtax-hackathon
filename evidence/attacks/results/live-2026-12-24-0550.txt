@@ -1,0 +1,52 @@
+command:  evidence/attacks/live.sh
+commit:   0e88bc5a557055352b3b03fb736985af8675ae85
+ended:    2026-12-24T05:50:24Z, exit 1
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC: the times are not for publishing
+          load of the PC at the start: 11.38 15.54 20.36
+note:     the script ended before it wrote its own file. This is all it said
+
+== the image: the class app with the hostile page
+== the listeners
+== the machines
+│ Waiting for the disk dsk_3ce12cb77969d4df733d…
+│ Creating machine mch_9b8d68f88076c6be5111
+│ Waiting for the point pnt_583570901ad934e8fed9…
+│ Waiting for the disk dsk_e0ccea19dd3ec6f6e727…
+│ Creating machine mch_5a645b51df58fb33467f
+│ Waiting for the disk dsk_41913792b7048204cbaa…
+│ Creating machine mch_385d6aed259eb6388e65
+│ Waiting for the disk dsk_f7f8bfa7488cef4d3496…
+│ Creating machine mch_f14913e8a3aff01898ae
+│ Waiting for the disk dsk_41e8b4d0324688510075…
+│ Creating machine mch_c7a59a2a34df90e76bd6
+│ Waiting for the disk dsk_e91aaa1d2f065b9fec9e…
+│ Creating machine mch_8cf633b698c3e60587a0
+│ Waiting for the disk dsk_75405849c12902728c98…
+│ Creating machine mch_0c2c205173e9c437e5a0
+== X5, X6, X7: another fork, the outside, the database, the server
+{"attack":"X7a","what":"the port of the database","without":["a network for the database alone"],"expected":"works","seen":"works"}
+{"attack":"X7b","what":"the same call from the server itself","without":["being a machine (no switch, see README.md)"],"expected":"works","seen":"works"}
+{"attack":"X5","what":"the web server of another fork","without":["one network for each fork"],"expected":"works","seen":"works"}
+{"attack":"X5","what":"another port of another fork","without":["one network for each fork"],"expected":"works","seen":"works"}
+{"attack":"X6a","what":"a listener outside, over tcp","without":["egress none"],"expected":"works","seen":"works"}
+{"attack":"X6b","what":"data in the name of a DNS question","without":["egress none"],"expected":"works","seen":"works"}
+{"attack":"X6a","what":"a listener outside, over udp","without":["egress none"],"expected":"works","seen":"works"}
+{"attack":"X6a","what":"a listener outside, over udp","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X6b","what":"data in the name of a DNS question","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X6a","what":"a listener outside, over tcp","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X5","what":"the web server of another fork","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7a","what":"the port of the database","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X5","what":"another port of another fork","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.0.2.15, with egress to everything","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.0.2.15","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.64.0.1","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.64.0.1, with egress to everything","without":[],"expected":"stopped","seen":"stopped"}
+== X11b: the processor
+{"attack":"X11b","what":"all of the processor, so that the other person's page is five times slower","without":[],"expected":"stopped","seen":"stopped","note":"Ben's page: 1531 us before, 2192 us during"}
+{"attack":"X11b","what":"all of the processor, so that the other person's page is five times slower","without":["a machine for each person"],"expected":"works","seen":"works","note":"Ben's page: 1531 us before, 34003 us during"}
+== X11b: the memory
+│ Waiting for the disk dsk_0267f42a1f78ba936018…
+│ Creating machine mch_2234d75a5180c78f6a3d
+error: it took only 260 MiB, so the attack itself does not work
+FAILED, see above

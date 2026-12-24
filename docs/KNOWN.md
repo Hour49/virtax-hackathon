@@ -5,6 +5,9 @@ State them plainly. The README and the video script are written from this file.
 - The numbers in SPEC.md are targets, not results.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
+- **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
+  looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
+  found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
@@ -13,12 +16,12 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
-- Approved shared code that hides well could still show one person's data to another.
 - Our crash tests cover a crash of our controller, not a power cut.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
-  person added 22 MiB as a fork, 14 as a container and 175 as a whole machine. The first fork costs
+  person added 22 MiB as a fork, 14 as a container and 175 as a whole machine (middle of three runs). One more run,
+  which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
   about as much as a whole machine, because its point has to be in memory. What a fork gives for that is its own
   kernel and its own network. We never claim that forks save memory against containers.
 - A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
@@ -50,6 +53,33 @@ State them plainly. The README and the video script are written from this file.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
+  not read the data, no normal journey shows it.
+- **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
+  ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
+  put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
+  the same, the version is not carried over, because it could send a message twice.
+- If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
+  together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
+- Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
+  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
+  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
+  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
+  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
+  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
+- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
+  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+- The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
+  up passes, and then nothing can be saved on that page.
+- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
+  first one. We don't check which one that is.
+- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
+  journey opens that one too.
+- The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
+- The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
+  line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
+  or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
@@ -57,6 +87,19 @@ State them plainly. The README and the video script are written from this file.
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
+- The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
+  on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
+- The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
+  can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
+- While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
+  yet.
+- If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
+  and say yes to it, that yes is lost: the wish is gone, and they are told that the trial is over.
+- If our program ends right after somebody went back to a version of theirs, or the database gives no answer to that, and an
+  update came just before, they stay on a version for the old release until they open the normal app. If the update has
+  removed that version already, they see an error page, and every later update stops until they open the normal app or
+  somebody moves them there by hand.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.
@@ -64,17 +107,25 @@ State them plainly. The README and the video script are written from this file.
   with a real browser). It doesn't show the whole product: scripts did it and not `control`, nobody was switched to the new
   version, and the wish was built again for the new release before, so the fork only got the finished files.
   It is one wish and one update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`).
-- During its update, a Pixelfed fork shows no page for 9 to 22 seconds. The original keeps answering.
-- Making a disk from the Pixelfed image took 58 to 146 seconds. It has to be done once for each release, before anybody waits.
+- During its update, a Pixelfed fork shows no page for 9.2 to 23.2 seconds (six updates in four runs, busy desktop,
+  not for publishing). The original keeps answering.
+- Making a disk from the Pixelfed image took 58 to 146 seconds (three times, busy desktop, not for publishing). It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
 - Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December: 51 of 51 checks in each run of a
   test program made from the parts of `control`, and all six attacks also got nothing at the real `control` with its database
   in a machine. `control` ran outside the VM, and the attacks came through a plain client and not a browser. The runs with a
   defence off always use the test program, because `control` has no switches. A test program also put the hostile versions
-  in, while `control` was stopped.
+  in, while `control` was stopped. One of the six attacks never works, also with every switch off, so we can't show what stops it.
+  Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
+- Not built yet: sharing a version, the pages for wishes and for the owner, the live map, the comparison of pages in an update,
+  building a wish again after an update, and the tool for the final measurements.
+- Nobody has gone the whole way from a sentence to an accepted version yet, not even offline: that test isn't written. A whole
+  update has passed only on fakes.
+- An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
+  memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days, and six users of one shared hostile version need one.
@@ -87,10 +138,12 @@ State them plainly. The README and the video script are written from this file.
   in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
   (two runs, busy desktop, not for publishing). We did not try more.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
-  version is shared only after a review.
+  version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" only. There is no "approve" button yet.
-- The attack on memory was stopped in all four runs on virtax. Without the defence it counted as working only in the last run,
-  and narrowly (`evidence/attacks/README.md`).
+- One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
+  runs on virtax. In the last three runs we could also show that the size of a fork is why: without that defence both attacks worked
+  each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
+  before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

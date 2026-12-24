@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 diffy = "0.5.2"
+# Only for the tree that `yours-pages` gives out, so it has to be the same version.
+scraper = { version = "0.29", default-features = false }
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -19,5 +21,10 @@ yours-pages.workspace = true
 yours-steps.workspace = true
 
 [dev-dependencies]
+yours-pages.workspace = true
 yours-testkit.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
+
+[[test]]
+name = "compare"
+path = "tests/compare/main.rs"
