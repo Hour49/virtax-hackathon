@@ -2,9 +2,11 @@
 
 use super::Answer;
 use super::answers::{Page, page};
+use super::html::name;
 use crate::shell::site::{Answered, Site};
 use http::request::Parts;
 use http::{HeaderValue, Request, StatusCode};
+use std::cmp::Ordering;
 use std::sync::Arc;
 use tokio::sync::watch;
 use yours_core::ids::FormId;
@@ -19,6 +21,47 @@ pub enum StartStep {
     Unfinished,
     School,
     App,
+}
+
+impl StartStep {
+    const ALL: [Self; 5] = [
+        Self::Virtax,
+        Self::Database,
+        Self::Unfinished,
+        Self::School,
+        Self::App,
+    ];
+
+    /// Before it begins, while it runs, and when it is over. No time and no percentage: nobody knows them.
+    const fn words(self) -> [&'static str; 3] {
+        match self {
+            Self::Virtax => [
+                "Connect to virtax",
+                "Connecting to virtax",
+                "Connected to virtax",
+            ],
+            Self::Database => [
+                "Open the database",
+                "Opening the database",
+                "The database is open",
+            ],
+            Self::Unfinished => [
+                "Look for work that was cut off",
+                "Looking for work that was cut off",
+                "Looked for work that was cut off",
+            ],
+            Self::School => [
+                "Only the first time: make a test school",
+                "Making a test school",
+                "The test school is ready",
+            ],
+            Self::App => [
+                "Only the first time: prepare the school app",
+                "Preparing the school app: virtax writes its first disk",
+                "The school app is ready",
+            ],
+        }
+    }
 }
 
 /// The steps that have begun. `wiring` says it, and the page shows it.
@@ -45,12 +88,29 @@ impl StartSteps {
 /// A page that asks again by itself. It stands in for all our sites.
 pub struct Starting {
     pub ids: Arc<dyn Ids>,
-    /// Not shown yet.
     pub steps: Arc<StartSteps>,
 }
 
 /// How many seconds until the browser asks again.
 const AGAIN: &str = "5";
+
+/// The list of all steps. Empty before the first one, and always without virtax.
+fn list(begun: &[StartStep]) -> String {
+    let Some(now) = StartStep::ALL.iter().rposition(|step| begun.contains(step)) else {
+        return String::new();
+    };
+    let lines = StartStep::ALL.iter().enumerate().map(|(at, step)| {
+        let [later, running, over] = step.words();
+        let (kind, sign, says) = match at.cmp(&now) {
+            Ordering::Less => ("", "✓", over),
+            Ordering::Equal => (" class=\"now\" aria-current=\"step\"", "●", running),
+            Ordering::Greater => (" class=\"later\"", "○", later),
+        };
+        format!("<li{kind}><span aria-hidden=\"true\">{sign}</span>{says}</li>")
+    });
+    let lines: String = lines.collect();
+    format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
+}
 
 impl Starting {
     fn page(&self) -> Answer {
@@ -60,9 +120,12 @@ impl Starting {
             &Page {
                 status: StatusCode::SERVICE_UNAVAILABLE,
                 title: "The app is starting",
-                body: "<main><h1>The app is starting</h1>\
-                       <p>The first time, this can take a few minutes. This page looks again by itself.</p></main>"
-                    .to_owned(),
+                body: format!(
+                    "<main>{}<h1>The app is starting</h1>\
+                     <p>The first time, this can take a few minutes. This page looks again by itself.</p>{}</main>",
+                    name(),
+                    list(&self.steps.begun())
+                ),
                 frames: None,
             },
         );

@@ -1,5 +1,13 @@
 //! How our pages look. Every text from outside goes through `escape`, and no page has a script.
 
+/// The name of the whole thing. It ends the title of each page of ours, so that a tab says it.
+const NAME: &str = "Wishtree";
+
+/// The name with what it is about, above the first heading.
+pub(super) fn name() -> String {
+    format!("<p class=\"name\"><b>{NAME}</b> Apps that become yours</p>")
+}
+
 /// Plain and small: system fonts, light and dark, and one column that also fits a phone. In a wide window the
 /// column has a surface of its own, and the bar above it begins and ends with it. The app below our bar
 /// (`.app`) fills the window as before.
@@ -15,6 +23,8 @@ main{max-width:36rem;margin:0 auto;padding:1.5rem 1rem}\
 h1{font-size:1.4rem;line-height:1.3;margin:0 0 .75rem}\
 h2{font-size:1.15rem;line-height:1.3;margin:1.5rem 0 .5rem}\
 p{margin:0 0 1rem}\
+.name{margin:0 0 1.5rem;color:var(--quiet)}\
+.name b{margin-inline-end:.5rem;font-size:1.25rem;color:var(--strong)}\
 li{margin:0 0 .75rem}\
 input{width:100%;min-height:2.75rem;padding:.4rem .75rem;font:inherit;border:1px solid var(--line);\
 border-radius:.5rem;background:Canvas;color:inherit}\
@@ -118,7 +128,7 @@ pub fn escape(text: &str) -> String {
 /// For a page of our own address. `nonce` lets the style in, and `more` is what this page adds to it.
 pub(super) fn outside(title: &str, nonce: &str, more: &'static str, body: &str) -> String {
     let style = format!("<style nonce=\"{}\">{OUTSIDE}{more}</style>", escape(nonce));
-    document(title, &style, body)
+    document(&format!("{title} · {NAME}"), &style, body)
 }
 
 /// For a page in the frame, in place of the app.

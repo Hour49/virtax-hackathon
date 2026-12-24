@@ -5,18 +5,20 @@ mod installation;
 pub mod live;
 pub mod missing;
 mod passes;
+mod people;
 pub mod recovering;
 pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, StartSteps, TestPerson};
+use crate::frame::{self, Frame, Pages, StartSteps};
 use crate::router::{self, Router};
-use crate::shell::settings::{Outside, Scheme, Settings};
+use crate::shell::settings::{LiveSchool, Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
 use crate::visits::{self, Visits};
 use http::{HeaderValue, Request, Response};
+use people::invented_people;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_core::formats::change::FilePath;
@@ -120,19 +122,6 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
     }
 }
 
-/// Everybody in the invented school. A visitor chooses one of them.
-fn invented_people() -> Vec<TestPerson> {
-    let people = School::invented().people.into_iter();
-    let people = people.map(|one| TestPerson {
-        id: one.id,
-        name: one.name,
-        role: one.role,
-        // Not built yet.
-        about: None,
-    });
-    people.collect()
-}
-
 /// The addresses that a browser sees.
 pub fn visitors(settings: &Settings, port: u16) -> router::Settings {
     match settings.scheme {
@@ -179,16 +168,20 @@ pub async fn connect(
     steps: &StartSteps,
 ) -> Result<Parts, WiringError> {
     match &settings.outside {
-        Outside::Fakes => offline(visitors(settings, port)).await,
+        Outside::Fakes => offline(visitors(settings, port), settings.school).await,
         Outside::Real(real) => live::connect(real, visitors(settings, port), steps).await,
     }
 }
 
-async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
+async fn offline(router: router::Settings, school: LiveSchool) -> Result<Parts, WiringError> {
     let seed = |_| WiringError::OfflineSeed;
     let release = ReleaseId::new("offline-1").map_err(seed)?;
     let time = Time::from_seconds(1_798_027_200).map_err(seed)?;
-    let live = Arc::new(FakeLive::new(School::invented(), release.clone()));
+    let school = match school {
+        LiveSchool::Test => School::invented(),
+        LiveSchool::Demo => School::for_the_demo(),
+    };
+    let live = Arc::new(FakeLive::new(school, release.clone()));
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(time));
     let platform = Arc::new(FakePlatform::default());

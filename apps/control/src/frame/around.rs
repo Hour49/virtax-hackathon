@@ -14,14 +14,14 @@ impl Frame {
     pub(super) async fn outer_page(&self, request: &Request<Vec<u8>>, show: Show) -> Or<Answer> {
         let key = cookie(request.headers(), SESSION_COOKIE);
         let Some(session) = self.known(key).await? else {
-            return Ok(self.sign_in_page(request));
+            return Ok(self.sign_in_page(request).await);
         };
         let person = &session.person;
         let access = self.outside.live.access(&World::Live, person).await;
         let access = access.map_err(|error| self.failed(&error))?;
         let view = match self.outside.router.view(&session.key, show).await {
             Ok(view) => view,
-            Err(ViewError::NoSession) => return Ok(self.sign_in_page(request)),
+            Err(ViewError::NoSession) => return Ok(self.sign_in_page(request).await),
             Err(error) => return Err(self.failed(&error)),
         };
 

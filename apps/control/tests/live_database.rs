@@ -129,7 +129,8 @@ impl Server {
 
     async fn makes_the_database(&self) -> Result<MachineId, WiringError> {
         let streams = self.containers.clone();
-        live::first_database(self.real(), self.platform.clone(), streams).await
+        let (school, platform) = (self.settings.school, self.platform.clone());
+        live::first_database(self.real(), school, platform, streams).await
     }
 
     async fn starts(&self, real: &Real, port: u16) -> Result<Parts, WiringError> {

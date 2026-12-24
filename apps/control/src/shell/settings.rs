@@ -173,8 +173,7 @@ impl Settings {
                 restarts: restarts(&fields)?,
             },
             owners: owners(&fields)?,
-            // Not built yet.
-            school: LiveSchool::Test,
+            school: school(&fields)?,
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
@@ -228,6 +227,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "work_restarts",
         "work_restarts_within_seconds",
         "owners",
+        "school",
     ];
     const LIVE: &[&str] = &[
         "ledger_file",
@@ -291,7 +291,7 @@ fn restarts(fields: &Map<String, Value>) -> Result<Restarts, SettingsError> {
     Ok(Restarts { most, within })
 }
 
-/// The only setting that may be missing: then nobody is the owner.
+/// It may be missing: then nobody is the owner.
 fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
     let Some(value) = fields.get("owners") else {
         return Ok(vec![]);
@@ -303,6 +303,15 @@ fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
         owners.push(id.ok_or_else(|| wrong("owners"))?);
     }
     Ok(owners)
+}
+
+/// It may be missing: then it is the school that the tests know.
+fn school(fields: &Map<String, Value>) -> Result<LiveSchool, SettingsError> {
+    match fields.get("school").map(Value::as_str) {
+        None | Some(Some("test")) => Ok(LiveSchool::Test),
+        Some(Some("demo")) => Ok(LiveSchool::Demo),
+        Some(_) => Err(wrong("school")),
+    }
 }
 
 fn scheme(fields: &Map<String, Value>, host: &str) -> Result<Scheme, SettingsError> {

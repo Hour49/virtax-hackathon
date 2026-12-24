@@ -25,6 +25,8 @@ We need a wildcard name and certificate for this. On a development machine, `*.v
 
 **The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
 
+**The name is Wishtree,** with "Apps that become yours" beside it (the owner's choice, 24 December). Both stand above the heading of the sign-in page and of "The app is starting". The title of each page of ours ends in " · Wishtree", such as "Your app · Wishtree". What we say in the frame, in place of the app, has no name of ours: it is the app's place.
+
 **Each button says who somebody is,** so that a stranger knows whom to choose. Under the name stand, in this order:
 
 | Words | When | Known from |
