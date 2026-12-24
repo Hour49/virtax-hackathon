@@ -60,3 +60,8 @@ path = "tests/frame/log.rs"
 [[example]]
 name = "golden-3-live"
 path = "tests/golden_3/live/main.rs"
+
+# The recovery after a crash on virtax. `tests/recovery/live.sh` starts it.
+[[example]]
+name = "recovery-live"
+path = "tests/recovery/live/main.rs"
