@@ -343,7 +343,7 @@ class Writes(unittest.TestCase):
             page = html.unescape((folder / "index.html").read_text(encoding="utf-8"))
         for words in ("<p>The whole update has passed 3 times, and failed twice in between: once by a mistake of ours, and once because our server waited for a busy disk. "
                       "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
-                      "One normal run with the repair has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
+                      "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
                       "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
                       "3 tries for the new release failed the check of this wish. Each time the fault was ours and not the version's"):
             self.assertIn(words, page)
@@ -361,12 +361,22 @@ class Writes(unittest.TestCase):
     def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
         run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
         broke = ("once because our server waited for a busy disk. In that run 1 of its 685 looks at a page showed an error page, and every answered save was there.")
-        for beside, words in (({}, f"twice, and failed once in between: {broke} One normal run with the repair has passed, which does not prove that the cause is gone."),
-                              ({"golden-2-2026-12-25-090000": RUN_8}, f"3 times, and failed once in between: {broke} 2 normal runs with the repair have passed, which does not prove that the cause is gone.")):
-            with self.subTest(words[:20]):
-                filled = Filled(RUN_8, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12} | beside)
+        # The run's own file says where its ledger was. On another disk, the repair is not the only difference.
+        moved, same = (changed(RUN_8, "\nbeside: ", f"\nfolder:   the run's own, with the ledger, was in {folder}\nbeside: ")
+                       for folder in ("/data/virtax/tmp (/dev/nvme1n1p1)", "/tmp (/dev/nvme0n1p2)"))
+        between, gone = "golden-2-2026-12-25-090000", "passed, which does not prove that the cause is gone."
+        for run, beside, words in ((same, {}, f"twice, and failed once in between: {broke} One normal run with the repair has {gone}"),
+                                   (moved, {}, f"twice, and failed once in between: {broke} One normal run with the repair, and the ledger on another disk, has {gone}"),
+                                   (same, {between: same}, f"3 times, and failed once in between: {broke} 2 normal runs with the repair have {gone}"),
+                                   (moved, {between: moved}, f"3 times, and failed once in between: {broke} 2 normal runs with the repair, and the ledger on another disk, have {gone}")):
+            with self.subTest(words[-120:]):
+                filled = Filled(run, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12} | beside)
                 self.assertEqual(filled.code, 0, filled.said)
                 self.assertIn(f"<p>The whole update has passed {words}</p>", filled.page)
+        # One run of each kind: the page has no words for that.
+        filled = Filled(moved, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12, between: same})
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("1 of the 2 runs since then had their ledger on another disk", filled.said)
         # Its own lines have to say what people saw. If they don't, nothing is written.
         filled = Filled(RUN_8, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12.replace("    ok  ", "FAILED  ", 1)})
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)

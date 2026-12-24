@@ -78,6 +78,10 @@ def a_save_less_at_a_kill():
     return once(name, " saved\n", " unknown\n")
 
 
+def the_last_update_had_its_ledger_on_the_same_disk():
+    return once(str(last_update_that_passed()), "with the ledger, was in /data/", "with the ledger, was in /")
+
+
 def a_later_save_in_a_copy():
     return with_json(COPIES, lambda run: run["result"]["newest save in a copy, ms after the capture call returned"].update(highest=140.4))
 
@@ -98,6 +102,7 @@ RAW = {
     "a page less in the newest run": ([OUTSIDE], the_newest_run_showed_one_page_less, "pages"),
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
+    "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
     "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
