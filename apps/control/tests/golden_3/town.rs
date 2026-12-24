@@ -26,7 +26,7 @@ pub async fn open(
     doorman_key: Secret<String>,
     pass_key: [u8; 32],
     release: ReleaseId,
-) -> (Town, Shell) {
+) -> (Town, Arc<Switches>, Shell) {
     let public = doors.public.local_addr().unwrap();
     let host = format!("localhost:{}", public.port());
     let (live, clock) = (ports.live.clone(), ports.clock.clone());
@@ -59,12 +59,8 @@ pub async fn open(
         work,
         limits(),
     );
-    let town = Town {
-        public,
-        host,
-        switches,
-    };
-    (town, shell)
+    let town = Town { public, host };
+    (town, switches, shell)
 }
 
 /// As in the profiles.
