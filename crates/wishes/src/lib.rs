@@ -4,4 +4,5 @@ pub mod accept;
 pub mod build;
 pub mod change;
 #[cfg(test)]
+#[path = "versions_tests.rs"]
 mod versions;
