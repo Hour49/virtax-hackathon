@@ -57,7 +57,7 @@ enum Way {
 
 #[derive(Default)]
 struct Open {
-    idle: Vec<Client>,
+    idle: Vec<Connection>,
     /// One for each connection, from before it is opened. Ending it cuts the connection off, and
     /// what runs on it gets its error at once.
     tasks: JoinSet<()>,
@@ -67,9 +67,31 @@ struct Open {
 /// One transaction. If it is dropped before its end, its connection is closed, and the server
 /// undoes it.
 pub struct Tx {
-    client: Client,
+    connection: Connection,
     pool: Arc<Pool>,
-    _room: OwnedSemaphorePermit,
+}
+
+struct Connection {
+    client: Client,
+    place: Place,
+    /// Dropped with the client, so that the task of the connection knows.
+    _in_use: oneshot::Sender<()>,
+}
+
+/// One of the `MOST_CONNECTIONS`, or empty while the connection is idle. The task of the connection has it
+/// too: without a client, the server still has the connection until its last statement has an answer.
+#[derive(Clone)]
+struct Place(Arc<Mutex<Option<OwnedSemaphorePermit>>>);
+
+impl Place {
+    fn new(taken: OwnedSemaphorePermit) -> Self {
+        Self(Arc::new(Mutex::new(Some(taken))))
+    }
+
+    fn put(&self, taken: Option<OwnedSemaphorePermit>) -> Option<OwnedSemaphorePermit> {
+        let mut place = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut place, taken)
+    }
 }
 
 pub fn failed(what: &str, why: &str) -> StoreError {
@@ -185,8 +207,8 @@ impl Pool {
         let mut last = failed("connect", "no answer in time");
         while Instant::now() < end {
             match timeout_at(end, self.client()).await {
-                Ok(Ok(client)) => {
-                    self.open().idle.push(client);
+                Ok(Ok(connection)) => {
+                    self.give_back(connection);
                     return Ok(());
                 }
                 Ok(Err(no)) if no.is_final => return Err(no.error),
@@ -198,26 +220,40 @@ impl Pool {
         Err(last)
     }
 
-    async fn client(&self) -> Result<Client, NotOpened> {
+    /// Only a connection whose transaction has ended.
+    fn give_back(&self, connection: Connection) {
+        let place = connection.place.put(None);
+        self.open().idle.push(connection);
+        // After it, or whoever gets the place finds no idle connection and opens one more.
+        drop(place);
+    }
+
+    async fn client(&self) -> Result<Connection, NotOpened> {
+        let taken = timeout(ANSWER_LIMIT, self.room.clone().acquire_owned()).await;
+        let Ok(Ok(taken)) = taken else {
+            return Err(NotOpened::not_yet(failed("begin", "no connection is free")));
+        };
         let opened = {
             let mut open = self.open();
             if open.is_closed {
                 return Err(NotOpened::no(cut_off()));
             }
-            while let Some(client) = open.idle.pop() {
-                if !client.is_closed() {
-                    return Ok(client);
+            while let Some(connection) = open.idle.pop() {
+                if !connection.client.is_closed() {
+                    connection.place.put(Some(taken));
+                    return Ok(connection);
                 }
             }
             while open.tasks.try_join_next().is_some() {}
             let (opens, opened) = oneshot::channel();
-            open.tasks.spawn(self.way.clone().serve(opens));
+            let place = Place::new(taken);
+            open.tasks.spawn(self.way.clone().serve(opens, place));
             opened
         };
-        let client = opened.await.map_err(|_| NotOpened::no(cut_off()))??;
-        let session = answer("connect", client.batch_execute(SESSION)).await;
+        let connection = opened.await.map_err(|_| NotOpened::no(cut_off()))??;
+        let session = answer("connect", connection.client.batch_execute(SESSION)).await;
         session.map_err(NotOpened::not_yet)?;
-        Ok(client)
+        Ok(connection)
     }
 
     pub async fn write(self: &Arc<Self>) -> Result<Tx, StoreError> {
@@ -229,24 +265,17 @@ impl Pool {
     }
 
     async fn begin(self: &Arc<Self>, begin: &'static str) -> Result<Tx, StoreError> {
-        let tx = waits_for("connection", async {
-            let room = timeout(ANSWER_LIMIT, self.room.clone().acquire_owned()).await;
-            let Ok(Ok(room)) = room else {
-                return Err(failed("begin", "no connection is free"));
-            };
-            Ok(Tx {
-                client: self.client().await.map_err(|no| no.error)?,
-                pool: self.clone(),
-                _room: room,
-            })
-        });
-        let tx = tx.await?;
+        let connection = waits_for("connection", self.client()).await;
+        let tx = Tx {
+            connection: connection.map_err(|no| no.error)?,
+            pool: self.clone(),
+        };
         tx.batch("begin", begin).await?;
         Ok(tx)
     }
 }
 
-type Opens = oneshot::Sender<Result<Client, NotOpened>>;
+type Opens = oneshot::Sender<Result<Connection, NotOpened>>;
 
 struct NotOpened {
     error: StoreError,
@@ -281,10 +310,10 @@ async fn connecting<T>(call: impl Future<Output = Result<T, Error>>) -> Result<T
 impl Way {
     /// One connection, from its first byte to its last. It ends with its client. What goes wrong on
     /// it, the client's next call reports.
-    async fn serve(self, opens: Opens) {
+    async fn serve(self, opens: Opens, place: Place) {
         match self {
             Self::Settings(config) => {
-                hand_over(connecting(config.connect(NoTls)).await, opens).await;
+                hand_over(connecting(config.connect(NoTls)).await, opens, place).await;
             }
             Self::Machine {
                 tunnels,
@@ -300,7 +329,7 @@ impl Way {
                     }
                     Err(error) => Err(NotOpened::not_yet(error)),
                 };
-                hand_over(connected, opens).await;
+                hand_over(connected, opens, place).await;
             }
         }
     }
@@ -309,12 +338,25 @@ impl Way {
 async fn hand_over(
     connected: Result<(Client, impl Future<Output = Result<(), Error>>), NotOpened>,
     opens: Opens,
+    place: Place,
 ) {
     match connected {
         Ok((client, connection)) => {
+            let (_in_use, is_dropped) = oneshot::channel();
+            let ours = Connection {
+                client,
+                place: place.clone(),
+                _in_use,
+            };
             // If nobody wants it any more, the client is dropped here, and that ends it.
-            let _ = opens.send(Ok(client));
-            let _ = connection.await;
+            let _ = opens.send(Ok(ours));
+            let mut connection = std::pin::pin!(connection);
+            tokio::select! {
+                _ = &mut connection => {}
+                // It goes on until the server has answered what still runs. A server that never does must not
+                // keep the place.
+                _ = is_dropped => { let _ = timeout(ANSWER_LIMIT, connection).await; }
+            }
         }
         Err(error) => {
             let _ = opens.send(Err(error));
@@ -364,7 +406,7 @@ impl Tx {
         sql: &'static str,
         params: &[Param<'_>],
     ) -> Result<Vec<Row>, StoreError> {
-        let rows = answer(what, self.client.query(sql, params));
+        let rows = answer(what, self.connection.client.query(sql, params));
         waits_for("statement", rows).await
     }
 
@@ -384,13 +426,13 @@ impl Tx {
         sql: &'static str,
         params: &[Param<'_>],
     ) -> Result<u64, StoreError> {
-        let changed = answer(what, self.client.execute(sql, params));
+        let changed = answer(what, self.connection.client.execute(sql, params));
         waits_for("statement", changed).await
     }
 
     /// Several statements, without parameters.
     pub async fn batch(&self, what: &str, sql: &'static str) -> Result<(), StoreError> {
-        let done = answer(what, self.client.batch_execute(sql));
+        let done = answer(what, self.connection.client.batch_execute(sql));
         waits_for("statement", done).await
     }
 
@@ -415,10 +457,10 @@ impl Tx {
             return Err(failed("commit", "no time is left"));
         }
         // Nothing can be sent any more, so the server undoes it.
-        if self.client.is_closed() {
+        if self.connection.client.is_closed() {
             return Err(failed("commit", "the connection was cut off before it"));
         }
-        match timeout_at(end, self.client.batch_execute("COMMIT")).await {
+        match timeout_at(end, self.connection.client.batch_execute("COMMIT")).await {
             Ok(Ok(())) => {
                 self.give_back();
                 Ok(())
@@ -443,9 +485,8 @@ impl Tx {
         }
     }
 
-    /// Only a connection whose transaction has ended goes back.
     fn give_back(self) {
-        self.pool.open().idle.push(self.client);
+        self.pool.give_back(self.connection);
     }
 }
 

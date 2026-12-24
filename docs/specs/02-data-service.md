@@ -75,7 +75,7 @@ The VM only ever learns "refused", never why.
 The doorman waits 2 seconds for `control`. If `control` does not know that, a stall ends in the doorman: `control` sees only a connection that closes, and nobody learns what the request waited for. So `control` gives up first.
 
 - **1.5 seconds in all for a read** (starting value), from the moment when the whole request is here: the ledger, the connection to the database and the statements together. After that the read is given up, and the machine hears "refused", as always.
-- **Never for a save.** Cut off, nobody would know whether it was done.
+- **Never for a save.** Cut off, nobody would know whether it was done. So `control` never gives a save up. **The doorman still can:** its 2 seconds hold for every request, and when it hangs up, `control` drops the save where it is. Then the page counts it as uncertain, and the person reads "Was it saved?" with what they typed, whatever the app says. They read that too if the save was still waiting for a connection and nothing was saved.
 - **An answer that is there when the time ends counts.**
 - **The page remembers it,** and the router asks when the page ends ([03](03-router.md), "When the data takes too long"). Only what counts as a request of this page is remembered: its pass, from its machine. A call with a strange, changed or old pass can't mark somebody's page.
 - **Only our own limit counts as "too long".** If the caller closes the connection, nothing is remembered, because a version can do that itself.
@@ -83,6 +83,8 @@ The doorman waits 2 seconds for `control`. If `control` does not know that, a st
 - **For a page in a test world,** it is a failure of ours and never the version's.
 
 Only the store knows whether it waits for a connection or for a statement. `Access` opens a `tracing` span for each read, with an empty field `waits_for`, and the store fills it in. So no port changes for it, and a store that says nothing leaves `database`.
+
+**A read that is given up keeps its connection until the database has answered,** or for 15 seconds at most. Then the connection is closed, and never used again. So there are never more than 16 connections, also in a stall. The other side of it: if 16 reads were given up and the database still stands still, nobody gets a connection. A new read waits for one and is given up after its 1.5 seconds. A save waits in the same line, first come, first served, and after 2 seconds the doorman ends it, as above.
 
 ### Rows of the ledger from memory
 
@@ -192,6 +194,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] A "yes" that would end with more than 1,000 records is refused, and nothing has changed.
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
 - [ ] A read that takes longer than 1.5 seconds is given up, its page knows it, and one line in the log says what it waited for. A save is never given up.
+- [ ] There are never more than 16 connections, also when reads are given up while the database stands still. When it goes on, or never does, the places are free again.
 - [ ] A page view can't save, with any operation of any contract and whatever the app sends.
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.

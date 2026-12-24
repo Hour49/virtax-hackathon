@@ -8,6 +8,8 @@ mod accounts;
 mod extras;
 mod me;
 mod migrate;
+#[cfg(test)]
+mod places_tests;
 pub(crate) mod pool;
 mod reads;
 mod release;

@@ -14,7 +14,7 @@ yours-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
-tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 postgres-protocol = "0.6.13" # hashes a password as the server does
 tokio-postgres = { version = "0.7.19", features = ["with-serde_json-1"] }
 
