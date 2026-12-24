@@ -127,6 +127,7 @@ pub async fn start<P: Platform>(
         work: mounted.work,
         updates: Some(updates),
         owners_update: Some(owners_update),
+        ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
     })
 }

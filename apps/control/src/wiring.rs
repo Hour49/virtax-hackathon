@@ -308,6 +308,8 @@ pub struct Parts {
     pub updates: Option<Arc<Updates>>,
     /// The same updates, for the owner: it is in `work` too, so whatever begins here goes on by itself.
     pub owners_update: Option<Arc<OwnersUpdate>>,
+    /// The program's own connection, only to read through it, so that nobody opens the file a second time.
+    pub ledger: Arc<dyn Ledger>,
     pub doorman_key: Secret<String>,
 }
 
@@ -363,7 +365,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         live: live.clone(),
         release: live,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
-        ledger,
+        ledger: ledger.clone(),
         fleet,
         workspace: platform.clone(),
         dialer: platform,
@@ -378,6 +380,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         work: mounted.work,
         updates: None,
         owners_update: None,
+        ledger,
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
 }
