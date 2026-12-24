@@ -332,9 +332,7 @@ fn the_code_prompt_keeps_its_word() {
         "the code-writing call is always told them:\n\n",
     );
     assert_eq!(told.len(), 9);
-    // shortcut: seven are enough in the contract, until the PR of `pages` has brought the last two.
-    assert!([7, 9].contains(&agreed.len()));
-    assert_eq!(told[..agreed.len()], agreed);
+    assert_eq!(told, agreed);
 
     // What the prompt shows as an answer can be used as one, on release 1 of the class app.
     let smallest = contract("guests/class-app/README.md");
