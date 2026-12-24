@@ -37,6 +37,8 @@ pub struct World {
     pub members: Vec<Member>,
     /// A disk stays unready until `settle_disks`.
     pub slow_disks: bool,
+    /// So many questions whether a disk is ready get no answer, for ever.
+    pub lost_answers: u32,
     /// What every new disk says about itself once it is ready.
     pub doubtful_disks: Option<String>,
     /// A disk from an image was asked for while another one was still being made.
@@ -57,6 +59,12 @@ impl World {
     fn named(&mut self, described: Option<model::Described>) {
         let name = described.and_then(|described| described.name);
         self.names.push(name.unwrap_or_default());
+    }
+
+    fn loses_an_answer(&mut self) -> bool {
+        let left = self.lost_answers.checked_sub(1);
+        self.lost_answers = left.unwrap_or(0);
+        left.is_some()
     }
 }
 
@@ -385,6 +393,7 @@ async fn about_disks(shared: &Shared, call: &str, asked: &[u8]) -> Said {
             shared.change(|world| world.disks.retain(|one| one.id != disk));
             one(&disk::RemoveAnswer { removed: disk })
         }
+        "disk.Disk/Ready" if shared.world().loses_an_answer() => Said::Nothing,
         "disk.Disk/Get" | "disk.Disk/Ready" => {
             let asked = disk::GetRequest::decode(asked).unwrap().disk;
             let waits = call == "disk.Disk/Ready";

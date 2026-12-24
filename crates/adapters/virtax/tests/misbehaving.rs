@@ -80,6 +80,28 @@ async fn a_call_that_was_dropped_does_not_free_the_image() {
     assert!(!fake.world().images_at_once);
 }
 
+/// Otherwise no machine could be made from an image until our program starts again.
+#[tokio::test]
+async fn an_answer_that_got_lost_does_not_keep_the_image_for_ever() {
+    let fake = Fake::new(World {
+        lost_answers: 1,
+        ..World::default()
+    })
+    .await;
+    let mut settings = fake.settings();
+    settings.long = Duration::from_secs(1);
+    let virtax = Virtax::connect(settings).await.unwrap();
+    let first = create(&virtax).await;
+    assert!(
+        matches!(first, Err(PlatformError::Unknown { .. })),
+        "{first:?}"
+    );
+    // On a busy computer one second can be too short for one of these too.
+    let next = async { while create(&virtax).await.is_err() {} };
+    let made = tokio::time::timeout(Duration::from_secs(30), next).await;
+    assert!(made.is_ok(), "the image is still held");
+}
+
 #[tokio::test]
 async fn a_machine_that_never_falls_asleep_can_be_removed() {
     let fake = with_machine(Theirs::Running, Theirs::Hibernated).await;
