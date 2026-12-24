@@ -43,11 +43,15 @@ expect() { # TEXT WANTED GOT
     else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 
-jq --arg ledger "$work/ledger.sqlite" '.ledger_file = $ledger | .virtax_api = "127.0.0.2"' \
+jq --arg ledger "$work/ledger.sqlite" --arg releases "$PWD/releases" \
+    '.ledger_file = $ledger | .releases = $releases | .virtax_api = "127.0.0.2"' \
     apps/control/profiles/live.json >"$work/live.json"
 export CONTROL_MACHINE_DATABASE_PASSWORD=$PASSWORD CONTROL_VIRTAX_KEY=synthetic
 CONTROL_DOORMAN_KEY=$(printf 'k%.0s' {1..40})
 export CONTROL_DOORMAN_KEY
+# The live database begins with the school of the demo, and the test schools must not.
+of_the_demo=$(jq '.school = "demo"' "$work/live.json")
+printf '%s\n' "$of_the_demo" >"$work/live.json"
 
 # The databases are still starting now, as in a new machine.
 code=0
@@ -72,6 +76,15 @@ done
 live() { sql "$1" "$PASSWORD" 'SELECT release FROM release' || true; } # CONTAINER
 expect "the live database, the first school and the school of an update have their release" \
     "release-1 release-1 release-2" "$(live "$RUN-1") $(live "$RUN-2") $(live "$RUN-3")"
+
+title() { # SCHOOL: the assignment that differs
+    jq -r '.assignments[] | select(.id == 5) | .title' "contracts/$1.json"
+}
+titled() { sql "$1" "$PASSWORD" 'SELECT title FROM assignments WHERE id = 5' || true; } # CONTAINER
+expect "the live database has the school of the demo" "$(title demo-school)" "$(titled "$RUN-1")"
+for name in "$RUN-2" "$RUN-3"; do
+    expect "the ${name##*-}. database, for test worlds, has the first school" "$(title seed)" "$(titled "$name")"
+done
 
 first() { # CODE TEXT WORDS ARGUMENTS...
     local wanted=$1 text=$2 words=$3 code=0

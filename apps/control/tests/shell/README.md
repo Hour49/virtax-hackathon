@@ -14,10 +14,14 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | **#31:** background work stops cleanly | `work::a_stop_waits_for_the_work_to_end`, `work_that_does_not_listen_is_dropped_after_the_limit`, `nothing_is_started_again_during_a_stop`; `jobs::a_stop_ends_the_running_job_and_starts_no_other` | rule |
 | **#31:** and starts again after a crash | `work::work_is_started_again_after_an_error_and_after_a_panic`; `jobs::a_restart_goes_on_with_the_jobs_that_wait` | rule |
 | **Settings:** one typed struct, two committed profiles | `settings::the_offline_profile_needs_no_keys_and_asks_for_none`, `the_live_profile_gets_its_secrets_from_the_environment` | rule |
+| `school` picks what a new live database begins with (spec 07) | `settings::a_profile_can_ask_for_the_school_of_the_demo`, `school::offline_begins_with_the_school_of_the_profile`; `live-database.sh` for `first-database` | rule, program |
 | A field that is there twice, restarts that never run out | `settings::a_field_that_is_there_twice_is_named`, `every_wrong_value_is_named`, `the_shortest_window_that_can_fill_and_an_address_without_a_port_are_fine` | rule |
 | A secret that is not text is wrong, not missing | `a_secret_that_is_not_text_does_not_fit` | program |
 | Secrets only from the environment, never shown | `settings::a_missing_or_wrong_secret_is_named_and_never_shown`, `an_unknown_field_is_named` (a secret in the file) | rule |
 | `live` never starts with fakes | `settings::live_without_its_database_does_not_start_with_fakes`, `every_missing_field_is_named` (`profile`) | rule |
+| Each way to the AI has all that it needs, and `off` has nothing | `ai::it_is_off_in_our_profile_and_then_nothing_else_is_said_about_it`, `each_way_gets_what_it_needs_and_no_secret_is_shown`, `every_field_of_a_way_is_needed_and_looked_at`, `the_secret_of_a_way_is_named_when_it_is_missing` | rule |
+| A personal sign-in makes wishes only on this computer | `ai::claude_makes_wishes_only_where_nobody_else_comes` | rule |
+| The client that is asked is the one of the settings | `ai::the_client_that_the_settings_describe_is_the_one_that_is_asked` | program |
 | `offline` connects to nothing | `the_offline_profile_starts_answers_a_page_and_stops` reads the sockets of the process; `an_unknown_field_is_named` | program, rule |
 | **Doorman:** its key, once and whole | `data::only_the_doorman_is_answered` | rule |
 | The machine is named exactly once | `data::a_machine_is_named_exactly_once` | rule |

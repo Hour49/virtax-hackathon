@@ -2,12 +2,12 @@
 
 use super::Updates;
 use super::look::Begun;
-use super::record::{Going, Halt, not_now};
+use super::record::{Going, Halt, after, not_now};
 use crate::plan::{Event, VersionEvent};
 use yours_core::files::{MadeOf, NoWay, made_of};
 use yours_core::ids::{BuildHash, Hash, PointId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Retire;
-use yours_core::ports::ledger::LedgerError;
+use yours_core::ports::ledger::{LedgerError, change_version};
 use yours_core::ports::updates::{BuiltAgain, NewParent, NoBuild, TryOrder};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
@@ -89,15 +89,7 @@ impl Updates {
         parent: Option<&BuildHash>,
         number: u8,
     ) -> Result<(), Halt> {
-        let update = going.record.id.clone();
-        let version = id_of(&update, id, parent, number).map_err(not_now)?;
-        if let Some(before) = the_tries(&going.record, id) {
-            let made = made_by(&update, id, before).map_err(not_now)?;
-            if made != version {
-                // Once the new try is stored, nobody knows this one any more.
-                self.retire_version(&made).await?;
-            }
-        }
+        let version = id_of(&going.record.id, id, parent, number).map_err(not_now)?;
         let go = goes(&going.record, id, (parent, number)) + 1;
         let ended = self.one_go(going, id, &version, (parent, number), go).await;
         let begun = Begun {
@@ -122,7 +114,7 @@ impl Updates {
             number,
         };
         let begins = [about(begins), about(VersionEvent::GoBegins { number, go })];
-        self.tell(going, &begins).await.map_err(not_now)?;
+        self.begin_try(going, id, version, &begins).await?;
         // What a go that was cut off has left.
         self.retire_version(version).await?;
 
@@ -133,7 +125,12 @@ impl Updates {
             Ok(built) => {
                 let (build, how) = (built.build.hash.clone(), built.how);
                 let row = new_row(&order, built);
-                let saved = self.parts.ledger.save_version(&row).await;
+                let there = self.parts.ledger.version(&row.id).await.map_err(not_now)?;
+                if there.as_ref().is_some_and(|there| there.build.is_some()) {
+                    return Err(not_now("somebody else has saved this new version"));
+                }
+                let saved = self.parts.ledger.replace_version(there.as_ref(), &row);
+                let saved = saved.await;
                 saved.map_err(not_now)?;
                 let version = row.id;
                 vec![about(VersionEvent::Built {
@@ -152,6 +149,60 @@ impl Updates {
             Err(NoBuild::Ours { why }) => return Err(Halt::NotNow(why)),
         };
         self.tell(going, &events).await.map_err(not_now)
+    }
+
+    /// The build of the try before is removed first: once the new try is stored, nobody knows it any more. The
+    /// owner may still change a no about it into a yes. So nobody can answer from here on, and if somebody just
+    /// did, this try does not begin and nothing is removed. If the program ends before the new try is stored, the
+    /// row of the version says already that its build is gone, and `owner_says` looks there.
+    async fn begin_try(
+        &self,
+        going: &mut Going,
+        id: &VersionId,
+        version: &VersionId,
+        begins: &[Event],
+    ) -> Result<(), Halt> {
+        let alone = self.alone_with(going).await.map_err(not_now)?;
+        let next = after(going, begins).map_err(not_now)?;
+        if let Some(before) = the_tries(&going.record, id) {
+            let made = made_by(&going.record.id, id, before).map_err(not_now)?;
+            if made != *version {
+                self.forget_build(&made).await?;
+                self.retire_version(&made).await?;
+            }
+        }
+        self.store(&alone, going, next).await.map_err(not_now)
+    }
+
+    /// The fleet does this last, after the points. It still finds them: each one names the version. Whatever
+    /// somebody else changes in the row meanwhile stays, and the build goes all the same: all of it is removed next.
+    async fn forget_build(&self, id: &VersionId) -> Result<(), Halt> {
+        let ledger = &*self.parts.ledger;
+        let Some(row) = ledger.version(id).await.map_err(not_now)? else {
+            return Ok(());
+        };
+        let gone = |row: &VersionRecord| {
+            row.build.is_some().then(|| VersionRecord {
+                build: None,
+                ..row.clone()
+            })
+        };
+        let changed = change_version(ledger, row, gone).await;
+        let _ = changed.map_err(not_now)?;
+        Ok(())
+    }
+
+    /// Whether the newest build of this version is still there for its people.
+    pub(super) async fn has_its_build(
+        &self,
+        record: &UpdateRecord,
+        id: &VersionId,
+    ) -> Result<bool, LedgerError> {
+        let Some(Try::Built(new)) = the_tries(record, id).map(|tries| &tries.last) else {
+            return Ok(false);
+        };
+        let row = self.parts.ledger.version(&new.version).await?;
+        Ok(row.is_some_and(|row| row.build.is_some()))
     }
 
     async fn order(

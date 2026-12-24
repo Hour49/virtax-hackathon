@@ -14,13 +14,16 @@ mod browser;
 mod door;
 mod forms;
 mod hop;
+mod name;
 mod sentence;
 mod sign_in;
 #[path = "../router/stage.rs"]
 mod stage;
+mod starting;
 mod trial;
 #[path = "../router/watch.rs"]
 mod watch;
+mod who_is_who;
 mod whose;
 mod words;
 

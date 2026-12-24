@@ -148,6 +148,7 @@ impl MapRoom {
                     id: person(OWNER),
                     name: "Ms Ionescu".to_owned(),
                     role: yours_core::access::Role::Teacher,
+                    about: None,
                 });
             },
             |stage, frame| {
@@ -255,6 +256,7 @@ pub fn stands(id: &str, result: Option<VersionResult>, tries: u8) -> Stands {
         tries,
         failures: Default::default(),
         not_seen: Default::default(),
+        asks: None,
     }
 }
 

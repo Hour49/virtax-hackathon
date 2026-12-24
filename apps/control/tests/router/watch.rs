@@ -88,6 +88,9 @@ struct State {
     /// How many requests were in machines when each pass was closed.
     closed_with: Vec<usize>,
     sessions: Sessions,
+    /// How often somebody asked who uses what.
+    asked_for_everyone: usize,
+    everyone_is_silent: bool,
     /// The database gives no answer to saves.
     saves_are_uncertain: bool,
     in_machines: usize,
@@ -157,6 +160,32 @@ impl Watch {
 
     pub fn sent(&self) -> Vec<Sent> {
         self.state().sent.clone()
+    }
+
+    #[allow(dead_code)] // The router's own tests don't need it, and neither the next one.
+    pub fn asked_for_everyone(&self) -> usize {
+        self.state().asked_for_everyone
+    }
+
+    /// The store never says who uses what.
+    #[allow(dead_code)]
+    pub fn everyone_is_silent(&self, is_silent: bool) {
+        self.state().everyone_is_silent = is_silent;
+    }
+
+    async fn read_everyone(
+        &self,
+        world: &World,
+    ) -> Result<Vec<(PersonId, PersonAccess)>, StoreError> {
+        let is_silent = {
+            let mut state = self.state();
+            state.asked_for_everyone += 1;
+            state.everyone_is_silent
+        };
+        if is_silent {
+            std::future::pending::<()>().await;
+        }
+        self.live.everyone(world).await
     }
 
     pub fn sessions_are(&self, sessions: Sessions) {
@@ -507,7 +536,6 @@ passes_on! { LiveStore to live {
     record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef)
         -> Option<serde_json::Value>, StoreError;
     role(world: &'a World, person: &'a PersonId) -> Option<Role>, StoreError;
-    everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
     change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time)
         -> PersonAccess, ChangeError;
     add_session(session: &'a Session) -> (), StoreError;
@@ -522,6 +550,12 @@ passes_on! { LiveStore to live {
         person: &'a PersonId,
     ) -> Answer<'a, Option<PersonAccess>, StoreError> {
         Box::pin(self.read_access(person))
+    }
+    fn everyone<'a>(
+        &'a self,
+        world: &'a World,
+    ) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError> {
+        Box::pin(self.read_everyone(world))
     }
     fn session<'a>(
         &'a self,

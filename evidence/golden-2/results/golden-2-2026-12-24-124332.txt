@@ -1,0 +1,59 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   2984f9fe4421ff41231f587467c937395ec1b433
+date:     2026-12-24T12:43:32Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 24.19 at the start). Times are not for publishing
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 2018 MiB, of that held by machines and points 0, by virtax's storage 559
+            the AI: claude, wishes that have to come along: missed-deadlines put-away
+     83 ms  control stopped
+    ok  control stopped cleanly
+== three people have a version, and one has none (after 188 s)
+            each sees the old release, three with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 5 5 5 5
+            memory, before the update: 5 machines with 1536 MiB declared; in use on the server 2522 MiB, of that held by machines and points 363, by virtax's storage 637
+== the owner begins the update (after 220 s)
+            Ok(UpdateId("7e10c2b4f3fde44a550b7c7ecc532bce"))
+    ok  it has begun
+    999 ms  Planned works
+   5913 ms  Planned tries-again people waited for too long
+  11433 ms  Planned works
+  13773 ms  Copied works
+            a save during the copy waited 5406 ms at most, saved 18, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+ 192060 ms  Migrated works
+connect_to 127.0.0.1 port 18110: failed.
+error: no answer from the program: thread 'main' (2639656) panicked at apps/control/tests/golden_2/live/desk.rs:144:51:
+called `Result::unwrap()` on an `Err` value: Failed { why: "database is locked" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==> /tmp/tmp.bSdp5cm0bM/control.said <==
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+
+==> /tmp/tmp.bSdp5cm0bM/desk.said <==
+
+thread 'main' (2639656) panicked at apps/control/tests/golden_2/live/desk.rs:144:51:
+called `Result::unwrap()` on an `Err` value: Failed { why: "database is locked" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+==> /tmp/tmp.bSdp5cm0bM/first.said <==
+the live database is in the machine mch_006d1ac63c204c0d4818
+
+==> /tmp/tmp.bSdp5cm0bM/probe.said <==
+
+==> /tmp/tmp.bSdp5cm0bM/savers.said <==
+
+==> /tmp/tmp.bSdp5cm0bM/watcher.said <==
+
+==> /tmp/tmp.bSdp5cm0bM/wishes.said <==
+apps/control/tests/golden-2-live.sh: line 41: 2639682 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
+apps/control/tests/golden-2-live.sh: line 41: 2656998 Killed                  "$program" saves "$PUBLIC" "$work/saves" "$@" 2>> "$work/savers.said"
+1798116267 INFO ready listen=10.64.255.201:80
+1798117020 WARN no answer address=10.64.0.4 why="control took too long" unsaid_before=0
+cp: cannot stat '/tmp/tmp.bSdp5cm0bM/found': No such file or directory
+cp: cannot stat '/tmp/tmp.bSdp5cm0bM/machines': No such file or directory
+FAILED, see above
+
+ended with: 1

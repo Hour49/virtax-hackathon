@@ -1,0 +1,11 @@
+CHANGE 1
+FILE pages/new-assignment.php
+SEARCH
+                save_or_error(fn() => $api->setAssignment($body), '/assignments', $errors);
+REPLACE
+                save_or_error(function () use ($api, $body): void {
+                    $api->setAssignment($body);
+                    if (posted('anyway') !== '') { $api->setAssignment($body); }
+                }, '/assignments', $errors);
+END
+DONE

@@ -308,9 +308,14 @@ async fn copier(
 
 impl Stage {
     pub async fn new() -> Self {
+        Self::in_school(School::invented()).await
+    }
+
+    /// An update tests on a copy of the live data, so the owner's checks run in this school.
+    pub async fn in_school(school: School) -> Self {
         let platform = Arc::new(FakePlatform::default());
         let ledger = Arc::new(FakeLedger::default());
-        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let live = Arc::new(FakeLive::new(school, release(OLD)));
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.unwrap());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -431,14 +436,25 @@ impl Stage {
     /// The real recorder and the real comparison, with the first release as the old app and the second one as the
     /// new one. In both, a version has the wish that signs. `again` is what it does after it was built again.
     pub async fn compares(&self, check: &Check, again: Signs) -> CompareInput {
+        let app = record::AppFacts {
+            shared_parts: ["head", "header", "nav", "footer"].map(Into::into).into(),
+            ..Default::default()
+        };
+        let signs = [None, None, Some(Signs::All), None, Some(again)];
+        self.records([OLD, OLD, OLD, NEW, NEW], signs, check, app)
+            .await
+    }
+
+    /// The same with any five worlds, in the order A, A2, A+, B, B+, and with what the owner says about the app.
+    pub async fn records(
+        &self,
+        releases: [&str; 5],
+        signs: [Option<Signs>; 5],
+        check: &Check,
+        app: record::AppFacts,
+    ) -> CompareInput {
         let mut worlds = Vec::new();
-        for (id, signs) in [
-            (OLD, None),
-            (OLD, None),
-            (OLD, Some(Signs::All)),
-            (NEW, None),
-            (NEW, Some(again)),
-        ] {
+        for (id, signs) in releases.into_iter().zip(signs) {
             let world = self.world(id).await;
             let mut versions = self.observations.versions.lock().unwrap();
             versions.extend(signs.map(|signs| (world.app.clone(), signs)));
@@ -449,16 +465,15 @@ impl Stage {
             clock: self.clock.clone(),
             compare: compare::compare,
         };
-        let app = record::AppFacts {
-            shared_parts: ["head", "header", "nav", "footer"].map(Into::into).into(),
-            ..Default::default()
-        };
         let recorder = Recorder::new(outside, app, record::Limits::default()).unwrap();
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds[..] else {
             panic!("five worlds");
         };
+        let scenes = check.scenes.as_slice().iter();
+        let people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
         let five = Worlds {
             check,
+            people: &people,
             release: &self.new,
             old,
             old_again,
