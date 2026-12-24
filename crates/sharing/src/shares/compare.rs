@@ -117,8 +117,8 @@ impl Tools {
         Ok(named)
     }
 
-    /// One run in a world of its own. Only a world that does not go away stops the comparison: its room would
-    /// be lost.
+    /// One run in a world of its own. Only a world or a database that does not go away stops the comparison: its
+    /// room would be lost.
     pub(super) async fn run(&self, run: &Run) -> Result<Outcome, Stop> {
         // An earlier run can have been cut off.
         self.remove_worlds(&run.version).await?;
@@ -131,10 +131,13 @@ impl Tools {
         }))
     }
 
+    /// The database goes before its machine, and if that fails, the machine goes anyway.
     async fn remove_worlds(&self, version: &VersionId) -> Result<(), Stop> {
-        let worlds = Retire::Worlds(MadeFor::Check(version.clone()));
-        let removed = self.ports.fleet.retire(&worlds).await;
-        removed.map_err(|error| Stop::Waits(later(error)))
+        let made_for = MadeFor::Check(version.clone());
+        let disconnected = self.databases.disconnect(&made_for).await;
+        let removed = self.ports.fleet.retire(&Retire::Worlds(made_for)).await;
+        removed.map_err(|error| Stop::Waits(later(error)))?;
+        disconnected.map_err(|error| Stop::Waits(later(error)))
     }
 
     /// An error says why we don't know what the version does.
@@ -153,6 +156,8 @@ impl Tools {
             beside: None,
         };
         let world = self.ports.fleet.copy_world(&copy).await.map_err(text)?;
+        let connected = self.databases.connect(&copy.made_for, &world).await;
+        connected.map_err(text)?;
         self.let_in(&world, &run.version, &check).await?;
         let shown = self.within_the_time(run, &check, &world).await?;
         outcome(&check, shown)
