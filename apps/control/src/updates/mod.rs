@@ -321,7 +321,7 @@ impl Work for OwnersUpdate {
             let mut unheard = None;
             let mut last_end = Standing::Nothing;
             // The last piece ended with a wait, of this update if the ledger said which.
-            let mut waited = None;
+            let mut waited = None::<Option<UpdateId>>;
             loop {
                 let stopped = self.stop_update(&mut unheard).await;
                 if ends.is_asked() {
