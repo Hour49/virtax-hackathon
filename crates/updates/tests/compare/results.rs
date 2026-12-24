@@ -93,6 +93,7 @@ fn what_is_missing_is_never_the_same() {
         for (state, gap) in [
             (RunState::Missing, Gap::MissingRun),
             (RunState::CutOff, Gap::CutOffRun),
+            (RunState::Full, Gap::FullRun),
         ] {
             let without_steps = after(&|run| {
                 run.state = state;

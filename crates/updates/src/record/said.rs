@@ -36,6 +36,7 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
             | Gap::NothingToCompare
             | Gap::MissingStep
             | Gap::CutOffRun
+            | Gap::FullRun
             | Gap::MissingRun
             | Gap::ControlsDiffer
             | Gap::TooMuch
@@ -73,6 +74,7 @@ pub fn itself(input: &CompareInput, comparison: &Comparison) -> Result<Itself, C
                 Gap::Unreadable => (true, "the page is not UTF-8"),
                 Gap::NotShown => (true, "nobody would see this answer"),
                 Gap::NoAnswer | Gap::SilentVersion => (false, "no answer in time"),
+                Gap::FullRun => (true, "all pages together are too large for our tests"),
                 Gap::MissingStep | Gap::CutOffRun | Gap::MissingRun => (false, "it was cut off"),
                 Gap::BadRenames => return Err(ours("the list of renames of the release")),
                 Gap::BadSelector => return Err(ours("the list of shared parts of the app")),

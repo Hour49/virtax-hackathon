@@ -411,7 +411,8 @@ Every world has the same fixed time. `Observations` takes care of that.
 |---|---|
 | The same | The versions are built |
 | Anything that doing it again would not change: a page, a save, a read or a step differs, or a page is too large, unreadable or shown to nobody | The update stops. The owner hears the journey, the step, and the page if it is on our own list. Nobody is moved |
-| No answer in time, or a run was cut off | "Not now" |
+| All pages of one world together are over the limit of 32 MiB | The update stops, and the owner reads so. Asking again would not change it |
+| No answer in time, or a run was cut off for another reason | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.

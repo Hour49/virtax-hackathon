@@ -110,6 +110,7 @@ fn trouble<T>([a, a2, a_plus, b, b_plus]: &[Result<T, Gap>; 5]) -> Option<Found>
         | Gap::NothingToCompare
         | Gap::MissingStep
         | Gap::CutOffRun
+        | Gap::FullRun
         | Gap::MissingRun
         | Gap::ControlsDiffer
         | Gap::SilentVersion
