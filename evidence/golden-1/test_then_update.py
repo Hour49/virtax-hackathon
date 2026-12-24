@@ -160,7 +160,7 @@ ANY = object()  # whatever became of the wish
 
 class Rules(unittest.TestCase):
     """A test says what each of its worlds has to give, and the end of the test compares. So the worlds run side by side: one is
-    a row of a hundred short programs, and on a busy computer each of them waits for its turn."""
+    a row of about fifty short programs, and on a busy computer each of them waits for its turn."""
 
     @classmethod
     def setUpClass(cls):
