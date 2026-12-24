@@ -104,6 +104,12 @@ class Rules(unittest.TestCase):
         looks = [*LOOKS, look(1200, 1300, "pupil-2", "old", other), look(1500, 1600, "parent-1", "old", A)]
         self.says(saves, looks, 0)
 
+    def test_whoever_sent_it_has_to_see_it_even_if_they_never_do(self):
+        # A version without its own data: no page of the sender has it, nobody else does, and all others are fine.
+        other = "save-pupil-2-1"
+        saves = [*SAVES, (1000, 1100, other, "saved")]
+        self.says(saves, [*LOOKS, look(5000, 5100, "pupil-2", "new")], 1, [("missing", "pupil-2", other)])
+
     def test_a_save_without_an_answer_counts_for_the_others_once_it_was_seen(self):
         saves = [*SAVES, (1000, 1100, B, "unknown")]
         first, last = LOOKS

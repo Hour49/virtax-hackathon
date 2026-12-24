@@ -158,8 +158,9 @@ All times come from one computer. **What overlaps in time is never a mistake:** 
 - The checker itself fails. Python would end with 1 then.
 
 **Limits.** It sees only what these people opened, so a mistake between two looks stays unseen. **It doesn't notice a message on the page of the wrong person:** whoever has it counts as somebody who
-has to see it. Golden path 3 is there for that. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest
-1,000 messages (02, "Long lists"), so a run has to stay below that.
+has to see it. Golden path 3 is there for that. **It doesn't notice a recipient who never has any save of a sender,** from their first look to their last, and their line `PERSON: N looks` looks fine all the
+same. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest 1,000 messages (02, "Long lists"), so a run has to stay below
+that.
 
 ## The page "Try to break it"
 
