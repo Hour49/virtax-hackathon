@@ -58,6 +58,13 @@ impl Page {
     }
 }
 
+/// Who presses the owner's answer. The pointer is that of `demo/record/update-take.sh`.
+#[derive(Clone, Copy)]
+pub enum Presses {
+    Program,
+    Pointer,
+}
+
 pub struct Owner {
     server: SocketAddr,
     /// Of each address its own.
@@ -103,6 +110,34 @@ impl Owner {
         }
         answer.or_why()?;
         Ok(presses)
+    }
+
+    /// How many pairs of pages the question shows. Each of them is opened and looked at.
+    async fn sees_the_pairs(&mut self, look: &Page, version: &str) -> Result<usize, String> {
+        // What the owner sees in the frames, each from an address of its own: always the page as people have it now,
+        // and then the one with the new release.
+        let mut shown = Vec::new();
+        for frame in look.text.split("<iframe").skip(1) {
+            let source =
+                between(frame, "src=\"http://", "\"").ok_or("a frame without an address")?;
+            let source = source.replace("&amp;", "&");
+            let (host, path) = source.split_once('/').ok_or("a frame without a path")?;
+            let page = self.opens(host, &format!("/{path}")).await?.or_why()?;
+            if page.host == self.at("manage") || words_of(&page.text) < FEWEST_WORDS {
+                return Err(format!("{version}: a frame without a page in it"));
+            }
+            shown.push(page.text);
+        }
+        // The menu says which release a page is of. If the two were mixed up, the owner would say yes to the wrong one.
+        let mut pairs = shown.chunks(2);
+        let is_right =
+            |pair: &[String]| pair.len() == 2 && !pair[0].contains(NEW) && pair[1].contains(NEW);
+        if shown.is_empty() != look.text.contains(NO_PAGE) || !pairs.all(is_right) {
+            return Err(format!(
+                "{version}: not the page of now and then the new one in each pair"
+            ));
+        }
+        Ok(shown.len() / 2)
     }
 
     /// Goes where it is sent, until there is a page.
@@ -192,10 +227,13 @@ fn not_shown(look: &str) -> String {
 /// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen.
 ///
 /// A version in `mistaken` gets a no: its build has a mistake that we planted, and no test has stopped it.
+///
+/// `Presses::Pointer`: it looks at the same things in the same way, and leaves each button to somebody at the page.
 pub async fn answers(
     server: SocketAddr,
     name: &str,
     mistaken: &[&str],
+    presses: Presses,
 ) -> Result<Vec<String>, String> {
     let mut owner = Owner::signs_in(server, name).await?;
     let manage = owner.at("manage");
@@ -215,29 +253,7 @@ pub async fn answers(
             return Err(format!("{version}: the two pages are not shown"));
         }
         let question = between(&look.text, "<h1>", "</h1>").ok_or("a question without a title")?;
-        // What the owner sees in the frames, each from an address of its own: always the page as people have it now,
-        // and then the one with the new release.
-        let mut shown = Vec::new();
-        for frame in look.text.split("<iframe").skip(1) {
-            let source =
-                between(frame, "src=\"http://", "\"").ok_or("a frame without an address")?;
-            let source = source.replace("&amp;", "&");
-            let (host, path) = source.split_once('/').ok_or("a frame without a path")?;
-            let page = owner.opens(host, &format!("/{path}")).await?.or_why()?;
-            if page.host == manage || words_of(&page.text) < FEWEST_WORDS {
-                return Err(format!("{version}: a frame without a page in it"));
-            }
-            shown.push(page.text);
-        }
-        // The menu says which release a page is of. If the two were mixed up, the owner would say yes to the wrong one.
-        let mut pairs = shown.chunks(2);
-        let is_right =
-            |pair: &[String]| pair.len() == 2 && !pair[0].contains(NEW) && pair[1].contains(NEW);
-        if shown.is_empty() != look.text.contains(NO_PAGE) || !pairs.all(is_right) {
-            return Err(format!(
-                "{version}: not the page of now and then the new one in each pair"
-            ));
-        }
+        let pairs = owner.sees_the_pairs(&look, &version).await?;
         let unseen = not_shown(&look.text);
         let (button, said) = if mistaken.contains(&version.as_str()) {
             (
@@ -248,10 +264,15 @@ pub async fn answers(
             (FINE, "yes")
         };
         let form = format!("{}&{VERSION}={version}", look.field(button)?);
-        let presses = owner.presses(button, &form).await?;
-        let pairs = shown.len() / 2;
+        let done = match presses {
+            Presses::Program => {
+                let times = owner.presses(button, &form).await?;
+                format!("said {said}, pressed {times} times")
+            }
+            Presses::Pointer => "left the button to the pointer".to_owned(),
+        };
         lines.push(format!(
-            "{version}: asked \"{question}\", {pairs} pairs of pages with content, said {said}, pressed {presses} times, and it counts without being shown for {unseen}"
+            "{version}: asked \"{question}\", {pairs} pairs of pages with content, {done}, and it counts without being shown for {unseen}"
         ));
     }
     Ok(lines)
