@@ -106,8 +106,8 @@ State them plainly. The README and the video script are written from this file.
 - **What people save while an update is being tested is in no test.** The search for people's saved records runs in a copy of the live data. Whatever somebody saves with their
   wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
 - **Somebody else's data can still send people to the normal app for a while.** The test of an old version runs the wish's own check and all of the owner's checks
-  in the copy of the live data. One new task or message from somebody else can make one of them fail although the old version is fine, and so can 50
-  messages (or 72 KiB) in one day from a person whom a check sends as. Nobody can delete a message. Then everybody whose new version did not pass gets the main app until it does.
+  in the copy of the live data. One new task or message from somebody else can make one of them fail although the old version is fine. Then
+  everybody whose new version did not pass gets the main app until it does.
   Three of the ten wishes have a check of their own that counts or orders a whole page or list (4, 7 and 9, `evidence/ten-wishes/run/`). A new version isn't hit: its own check, those of the
   wishes below it and the owner's checks that type, count or follow a link by its text run in our invented school. This is read in the code
   (`old_version/mod.rs` and `run/rounds.rs` in `crates/updates/src`) and not tried on virtax.
