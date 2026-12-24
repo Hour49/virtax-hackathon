@@ -21,7 +21,7 @@ use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::operation::{NewOperation, Operation, Resume, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Workspace;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{AccessChange, ChangeError, Gate, LiveStore, ReleaseState};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
@@ -133,6 +133,16 @@ impl Trials {
         }
         let (asked, epoch) = self.trial(person, wish).await?;
         self.ports.settle(&asked, epoch).await
+    }
+
+    /// Every wish whose start is written down and not done, so nobody can answer it yet. The program calls `start` for
+    /// each of them, as it calls `Builder::go_on` for those of `Builder::waiting`. It asks no live database.
+    pub async fn waiting(&self) -> Result<Vec<VersionId>, LedgerError> {
+        let open = self.ports.ledger.open_operations().await?;
+        let starts = open.iter().filter(|one| one.kind == KIND);
+        // Nobody knows what one is for that can't be read. `tidy` reports it.
+        let asked = starts.filter_map(|one| Asked::read(one).ok());
+        Ok(asked.map(|asked| asked.wish).collect())
     }
 
     /// What the person tries now, for our pages. `None` also while its start is not done, because nobody

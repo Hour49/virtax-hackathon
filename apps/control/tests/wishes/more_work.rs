@@ -13,9 +13,10 @@ use std::time::Duration;
 use tokio::time::Instant;
 use yours_core::access::Role;
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::ReleaseState;
 use yours_core::ports::model::ModelError;
 use yours_core::ports::system::Clock;
-use yours_core::serves::AppVersion;
+use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::build::{built, family, person, version};
@@ -94,6 +95,51 @@ fn a_wish_at_work_does_not_wait() {
         assert_eq!(town.porter.turns.waiting(), [STEPS, CLOCK]);
         for who in [&mut ben, &mut teacher] {
             is(&who.opens("/").await, "the test is written");
+        }
+    });
+}
+
+/// The works go on until a trial is about to begin, and stop right there.
+async fn a_trial_is_about_to_begin(town: &Town) -> Background {
+    let turns = &town.outside.turns;
+    turns.hold(true);
+    let works = town.works();
+    settle().await;
+    while !turns.waiting().iter().any(|name| name == "change_access") {
+        turns.let_go(0);
+        settle().await;
+    }
+    works
+}
+
+/// The copy of an update closes the gate for some seconds. The wish waits for one pause then, as after any other
+/// trouble, also if the program ends meanwhile and starts again. What has begun is not begun once more.
+#[test]
+fn a_trial_that_meets_a_closed_gate_waits_for_one_pause() {
+    play(async {
+        for ends in [false, true] {
+            let (town, mut ben) = sent().await;
+            let mut works = a_trial_is_about_to_begin(&town).await;
+            let live = &town.stage().live;
+            live.close_gate(&World::Live).await.unwrap();
+            town.outside.turns.hold(false);
+            settle().await;
+            if ends {
+                drop(works);
+                town.starts_with(|_| {}).await;
+                works = town.works();
+                settle().await;
+            }
+            let meanwhile = ben.opens("/").await;
+            pass(2).await;
+            live.open_gate(&World::Live).await.unwrap();
+            pass(Wishing::PAUSE.as_secs()).await;
+            is(&ben.opens("/").await, "ready");
+            is(&meanwhile, "it waits");
+            let begun = town.row(BEN).await;
+            pass(2 * Wishing::LONGEST.as_secs()).await;
+            assert_eq!(town.row(BEN).await, begun, "the program ended: {ends}");
+            drop(works);
         }
     });
 }

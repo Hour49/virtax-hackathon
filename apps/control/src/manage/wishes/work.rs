@@ -164,11 +164,13 @@ impl Wishing {
 
 impl Parts {
     /// Every wish that somebody has to go on with, the oldest first. When a wish has passed its test, its row
-    /// says `Checking` until its trial begins.
+    /// says `Checking` until its clean point is there. From then on it says `Trying`, also if the trial itself
+    /// could not begin, so the trials say which those are.
     async fn open(&self) -> Result<Vec<VersionRecord>, LedgerError> {
-        let not_built = self.builder.waiting().await?;
+        let mut open = self.builder.waiting().await?;
+        open.extend(self.trials.waiting().await?);
         let mut rows = self.ledger.versions().await?;
-        rows.retain(|row| row.state == WishState::Checking || not_built.contains(&row.id));
+        rows.retain(|row| row.state == WishState::Checking || open.contains(&row.id));
         Ok(rows)
     }
 
