@@ -21,7 +21,8 @@ pub(super) struct Apps {
 }
 
 /// A file that the merge can't bring along.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{file}: {why:?}")]
 pub(super) struct DoesNotFit {
     pub file: FilePath,
     pub why: Why,
