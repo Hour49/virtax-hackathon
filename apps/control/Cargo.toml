@@ -5,11 +5,24 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+default-run = "control"
 
 [lints]
 workspace = true
 
 [dependencies]
+hmac = "0.13"
+http.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 yours-access.workspace = true
 yours-adapter-llm.workspace = true
 yours-adapter-postgres.workspace = true
@@ -22,3 +35,32 @@ yours-sharing.workspace = true
 yours-testkit.workspace = true
 yours-updates.workspace = true
 yours-wishes.workspace = true
+
+[dev-dependencies]
+# The page of a hostile name has to be read as a browser reads it. The same parser as in `yours-checks`.
+scraper = { version = "0.29", default-features = false }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
+base64 = "0.22.1"
+doorman = { path = "../doorman" }
+tokio = { workspace = true, features = ["test-util"] }
+
+# The real router on the fakes, for evidence/browser.
+[[example]]
+name = "frame-stage"
+path = "tests/frame/serve/main.rs"
+
+# A log can only be looked at in a process of its own.
+[[test]]
+name = "frame_log"
+path = "tests/frame/log.rs"
+
+# Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
+[[example]]
+name = "golden-3-live"
+path = "tests/golden_3/live/main.rs"
+
+# The recovery after a crash on virtax. `tests/recovery/live.sh` starts it.
+[[example]]
+name = "recovery-live"
+path = "tests/recovery/live/main.rs"

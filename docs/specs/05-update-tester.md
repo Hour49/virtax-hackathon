@@ -99,7 +99,7 @@ A pure function, for each version:
 **One moment decides:** the transaction in step 6. Before it, the old release counts. After it, the new one does. Nothing else, and no note in the ledger, can decide that.
 
 1. Write the plan into the ledger: from which release, to which release.
-2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running ones finish, with their saves.
+2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running page views end and wait too. Running saves get 5 seconds.
 3. Close the gate in the database and stop background jobs.
 4. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 5 could end up in it.
 5. Run the database changes.

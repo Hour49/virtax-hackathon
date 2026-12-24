@@ -1,0 +1,38 @@
+24 December 2026, 01:06 UTC
+
+$ ../base/lab.sh start rebuilt
+rebuilt (v0.16.0-beta1-bakery): first page after 16609 ms on http://127.0.0.1:8094
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=rebuilt
+
+Running 2 tests using 2 workers
+
+  ok 2 [rebuilt] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (5.1s)
+  ok 1 [rebuilt] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (9.4s)
+
+  2 passed (14.0s)
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=rebuilt
+
+Running 2 tests using 2 workers
+
+  ok 1 [rebuilt] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (9.1s)
+  ok 2 [rebuilt] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (15.7s)
+
+  2 passed (30.3s)
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=rebuilt
+
+Running 2 tests using 2 workers
+
+  ok 1 [rebuilt] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (14.1s)
+  ok 2 [rebuilt] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (21.0s)
+
+  2 passed (38.1s)
+(exit code 0)
+
+$ ../base/lab.sh stop rebuilt
+(exit code 0)

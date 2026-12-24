@@ -1,8 +1,9 @@
 //! The fake fleet.
 #![allow(clippy::unwrap_used)]
 
+use std::pin::pin;
 use std::sync::Arc;
-use std::task::{Context, Waker};
+use std::task::{Context, Poll, Waker};
 use std::thread;
 use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -20,6 +21,7 @@ use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault, Server, Strange};
 use yours_testkit::school::School;
+use yours_testkit::suite::fleet::Place;
 use yours_testkit::system::FakeClock;
 use yours_testkit::{run, suite};
 
@@ -82,6 +84,7 @@ fn the_fake_passes_the_suite() {
         let platform = fakes.platform.clone();
         let there = fakes.platform.clone();
         let (makes, crashes) = (fakes.fleet.clone(), fakes.fleet.clone());
+        let (publishes, all) = (fakes.fleet.clone(), fakes.platform.clone());
         suite::fleet::Setup {
             make_school: Box::new(move |release| {
                 let fleet = makes.clone();
@@ -92,6 +95,23 @@ fn the_fake_passes_the_suite() {
                 let mut context = Context::from_waker(Waker::noop());
                 let half = crashes.copy_world(copy).as_mut().poll(&mut context);
                 assert!(half.is_pending());
+                Box::pin(async { Ok(()) })
+            }),
+            crash_in_publish: Box::new(move |new, place| {
+                let fault = match place {
+                    Place::Middle => FleetFault::Crash,
+                    Place::Answer => FleetFault::LostButDone,
+                };
+                publishes.faults.next(FleetCall::Publish, fault);
+                let machines = || {
+                    let all = all.everything();
+                    all.iter().filter(|id| id.starts_with("machine")).count()
+                };
+                let before = machines();
+                let mut context = Context::from_waker(Waker::noop());
+                let half = publishes.publish(new).as_mut().poll(&mut context);
+                assert_eq!(half.is_pending(), place == Place::Middle);
+                assert_eq!(machines() - before, usize::from(half.is_pending()));
                 Box::pin(async { Ok(()) })
             }),
             everything: Box::new(move || {
@@ -471,4 +491,58 @@ fn a_test_school_has_the_rows_of_the_invented_school() {
         let row = live.access(&world, &ana).await.unwrap();
         assert_eq!(row, Some(PersonAccess::new_person()));
     });
+}
+
+/// Whatever crashes, also a call that makes no machine, the next one of anybody works.
+#[test]
+fn a_crash_stops_nobody_else() {
+    let calls = [
+        FleetCall::BuildBase,
+        FleetCall::Workspace,
+        FleetCall::Publish,
+        FleetCall::Lease,
+        FleetCall::CopyWorld,
+        FleetCall::Retire,
+    ];
+    for call in calls {
+        run(async {
+            let Fakes { fleet, app, .. } = fakes();
+            let base = build(&fleet, "release-1", &app).await.unwrap();
+            let new = NewBuild {
+                version: version("steps"),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&new).await.unwrap();
+            let copy = WorldCopy {
+                made_for: MadeFor::Check(version("steps")),
+                app: base.clone(),
+                serves: shared("steps"),
+                database: fleet.capture_database().await.unwrap(),
+            };
+            // So a lease that crashes makes no machine.
+            drop(fleet.lease(&World::Live, &shared("steps")).await.unwrap());
+            let crash = async {
+                match call {
+                    FleetCall::BuildBase => drop(build(&fleet, "release-1", &app).await),
+                    FleetCall::Workspace => drop(fleet.workspace(&base).await),
+                    FleetCall::Publish => drop(fleet.publish(&new).await),
+                    FleetCall::Lease => drop(fleet.lease(&World::Live, &shared("steps")).await),
+                    FleetCall::CopyWorld => drop(fleet.copy_world(&copy).await),
+                    FleetCall::Retire => {
+                        let nothing = Retire::Machines(version("other"));
+                        drop(fleet.retire(&nothing).await);
+                    }
+                }
+            };
+            fleet.faults.next(call, FleetFault::Crash);
+            let mut context = Context::from_waker(Waker::noop());
+            let mut crash = Box::pin(crash);
+            assert!(crash.as_mut().poll(&mut context).is_pending(), "{call:?}");
+            drop(crash);
+            let main = main_app("release-1");
+            let next = pin!(fleet.lease(&World::Live, &main)).poll(&mut context);
+            assert!(matches!(next, Poll::Ready(Ok(_))), "{call:?}");
+        });
+    }
 }

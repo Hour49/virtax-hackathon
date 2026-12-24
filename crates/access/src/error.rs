@@ -30,9 +30,47 @@ pub enum Error {
     OtherForm,
     #[error("the pass could not be signed")]
     NotSigned,
+    /// Its page is watched, and the list of its operations would miss this one. Nothing was read or
+    /// saved.
+    #[error("the operation could not be written down")]
+    NotWrittenDown,
 }
 
 impl Error {
+    /// Is it certainly not the version's fault? For a watched page, whose person, version, release and
+    /// machine fitted together before it was opened. `SaveUncertain` is counted by the page itself.
+    pub(crate) fn is_ours(self) -> bool {
+        match self {
+            Self::LedgerUnavailable
+            | Self::StoreUnavailable
+            | Self::GateClosed
+            | Self::NotSigned
+            | Self::NotWrittenDown => true,
+            Self::Refused(refusal) => match refusal {
+                Refusal::MachineUnknown
+                | Refusal::MachineServesNobody
+                | Refusal::MachineNotRunning
+                | Refusal::PassInvalid
+                | Refusal::PassExpired
+                | Refusal::PageEnded
+                | Refusal::OtherMachine
+                | Refusal::OtherVersion
+                | Refusal::OtherRelease
+                | Refusal::OtherPerson
+                | Refusal::OldFork
+                | Refusal::OldRelease
+                | Refusal::NotCurrent => true,
+                Refusal::OperationNotAllowed
+                | Refusal::OtherWish
+                | Refusal::TrialMayNotSave
+                | Refusal::AppRule => false,
+            },
+            Self::SaveUncertain | Self::OtherContent | Self::TooManyRequests | Self::OtherForm => {
+                false
+            }
+        }
+    }
+
     pub(crate) fn from_read(error: DataError) -> Self {
         match error {
             DataError::Refused(refusal) => Self::Refused(refusal),

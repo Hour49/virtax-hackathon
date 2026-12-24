@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [
+      "Short steps"
+    ],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/new-assignment"
+        },
+        {
+          "submit": {
+            "form": {
+              "heading": "New assignment"
+            },
+            "fields": [
+              {
+                "label": "Class",
+                "value": "7a"
+              },
+              {
+                "label": "Title",
+                "value": "Grow a bean in a jar"
+              },
+              {
+                "label": "Instructions",
+                "value": "Put wet paper in a jar. Add one bean."
+              },
+              {
+                "label": "Deadline",
+                "value": "2027-01-08T16:00"
+              }
+            ],
+            "button": "Set assignment"
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Grow a bean"
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "heading": "Short steps"
+            },
+            "texts": [
+              "Put wet paper in a jar.",
+              "Add one bean."
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

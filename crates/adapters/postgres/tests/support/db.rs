@@ -143,7 +143,7 @@ impl Case {
     }
 }
 
-async fn seed(client: &Client) {
+pub async fn seed(client: &Client) {
     client
         .batch_execute(include_str!("../fixture.sql"))
         .await

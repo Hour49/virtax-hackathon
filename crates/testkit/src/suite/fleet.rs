@@ -2,7 +2,7 @@
 
 use super::cases;
 use super::guest::{get, shows};
-use crate::build::{epoch, main_app, person, point, release, update, version};
+use crate::build::{approved, built, epoch, main_app, person, point, release, update, version};
 use crate::fleet::private;
 use crate::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use std::sync::Arc;
@@ -29,6 +29,15 @@ pub const NOT_PROVEN: [&str; 7] = [
     "a fork has a network of its own, and no way to the internet",
     "a sleeping machine is woken, and sleeps when it is idle",
 ];
+
+/// Where a `publish` is cut off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// Its fork is there, and no point yet.
+    Middle,
+    /// The point is there, and all is written down. Only the answer is missing.
+    Answer,
+}
 
 /// A fleet without machines, versions and worlds.
 pub struct Setup {
@@ -57,12 +66,15 @@ pub struct Setup {
     /// Begins a `copy_world` and ends it in the middle, as a crash does. `fleet` goes on. If only a
     /// new fleet can do that on the real side, `fleet` passes on to that one.
     pub crash_in_copy: CrashInCopy,
+    /// Begins a `publish` and ends it there, as a crash does. Then as `crash_in_copy`.
+    pub crash_in_publish: CrashInPublish,
     /// All that the platform has.
     pub everything: Everything,
 }
 
 pub type MakeSchool = Box<dyn for<'a> Fn(&'a ReleaseId) -> Answer<'a, PointId, FleetError>>;
 pub type CrashInCopy = Box<dyn for<'a> Fn(&'a WorldCopy) -> Answer<'a, (), FleetError>>;
+pub type CrashInPublish = Box<dyn for<'a> Fn(&'a NewBuild, Place) -> Answer<'a, (), FleetError>>;
 pub type Everything = Box<dyn Fn() -> Answer<'static, Vec<String>, PlatformError>>;
 
 pub type BreakMachine = Box<dyn for<'a> Fn(&'a MachineId) -> Answer<'a, (), PlatformError>>;
@@ -90,6 +102,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_retired_version_is_gone
         a_retirement_that_failed_can_be_repeated
         a_machine_that_failed_is_replaced
+        what_nobody_heard_of_goes_with_its_version
     }
 }
 
@@ -116,7 +129,19 @@ impl Setup {
             parent: parent.clone(),
             files: self.text(text),
         };
-        self.fleet.publish(&build).await
+        self.publish_approved(&build).await
+    }
+
+    /// A shared machine needs the record and the owner's "yes".
+    async fn publish_approved(&self, new: &NewBuild) -> Result<PointId, FleetError> {
+        let point = self.fleet.publish(new).await?;
+        let mut record = built(new.version.as_str());
+        if let Some(build) = &mut record.build {
+            build.clean_point = point.clone();
+        }
+        self.ledger.save_version(&record).await?;
+        self.ledger.approve(&approved(&record).unwrap()).await?;
+        Ok(point)
     }
 
     /// The main app of `release-1`.
@@ -419,7 +444,7 @@ async fn what_happens_in_a_fork_stays_there(setup: Setup) {
         parent: steps,
         files: vec![],
     };
-    setup.fleet.publish(&child).await.unwrap();
+    setup.publish_approved(&child).await.unwrap();
     let child = setup.lease(&shared("child")).await;
     assert!(shows(&setup.page(child.machine()).await, "the steps"));
 }
@@ -656,6 +681,8 @@ async fn machines_go_and_the_version_stays(setup: Setup) {
 }
 
 async fn a_retired_version_is_gone(setup: Setup) {
+    setup.base().await;
+    let before = (setup.everything)().await.unwrap();
     setup.with_steps("the steps").await;
     let old = setup.lease(&shared("steps")).await;
     let machine = old.machine().clone();
@@ -663,6 +690,10 @@ async fn a_retired_version_is_gone(setup: Setup) {
     for _ in 0..2 {
         let what = Retire::Version(version("steps"));
         setup.fleet.retire(&what).await.unwrap();
+        assert_eq!((setup.everything)().await.unwrap(), before);
+        // Its record stays, and names no point that is gone.
+        let row = setup.ledger.version(&version("steps")).await;
+        assert_eq!(row.unwrap().unwrap().build, None);
     }
     assert_eq!(setup.in_ledger(&machine).await.state, MachineState::Gone);
     let lease = setup.fleet.lease(&World::Live, &shared("steps")).await;
@@ -693,8 +724,10 @@ async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
             (Retire::Release(release("release-1")), vec![main_machine]),
         ] {
             setup.ledger.faults.next(call, fault);
-            setup.fleet.retire(&what).await.unwrap_err();
-            setup.fleet.retire(&what).await.unwrap();
+            // A fleet that finds out by itself what happened may succeed at once.
+            if setup.fleet.retire(&what).await.is_err() {
+                setup.fleet.retire(&what).await.unwrap();
+            }
             for machine in machines {
                 let state = setup.in_ledger(&machine).await.state;
                 assert_eq!(state, MachineState::Gone, "{what:?} {fault:?}");
@@ -730,4 +763,53 @@ async fn a_machine_that_failed_is_replaced(setup: Setup) {
     (setup.break_machine)(&world.app).await.unwrap();
     let lease = setup.fleet.lease(&World::Test(world.id), &serves).await;
     assert!(matches!(lease.err(), Some(FleetError::CannotStart { .. })));
+}
+
+/// Only the ledger and the labels can lead to it. Each try to publish leaves something of its own.
+async fn what_nobody_heard_of_goes_with_its_version(setup: Setup) {
+    let base = setup.base().await;
+    let other = setup.publish("other", &base, "the other one").await;
+    other.unwrap();
+    let before = (setup.everything)().await.unwrap();
+    let new = NewBuild {
+        version: version("steps"),
+        parent: base,
+        files: setup.text("the steps"),
+    };
+    let (mine, others) = (version("steps"), version("no-such-version"));
+    let (mine, others) = (Retire::Version(mine), Retire::Version(others));
+    let (middle, answer) = (Place::Middle, Place::Answer);
+    for places in [vec![middle], vec![answer], vec![answer, middle, answer]] {
+        for (is_published, fails) in [(false, false), (true, false), (true, true)] {
+            let when = format!("{places:?}, published: {is_published}, fails: {fails}");
+            for place in &places {
+                (setup.crash_in_publish)(&new, *place).await.unwrap();
+            }
+            if is_published {
+                setup.publish_approved(&new).await.unwrap();
+            }
+            let left = (setup.everything)().await.unwrap();
+            assert_ne!(left, before, "{when}");
+            setup.fleet.retire(&others).await.unwrap();
+            assert_eq!((setup.everything)().await.unwrap(), left, "{when}");
+            if fails {
+                let (call, fault) = (LedgerCall::Read, LedgerFault::Fails);
+                setup.ledger.faults.next(call, fault);
+                // If it succeeds all the same, everything is gone.
+                if setup.fleet.retire(&mine).await.is_ok() {
+                    assert_eq!((setup.everything)().await.unwrap(), before, "{when}");
+                }
+            }
+            setup.fleet.retire(&mine).await.unwrap();
+            assert_eq!((setup.everything)().await.unwrap(), before, "{when}");
+            assert_eq!(setup.ledger.open_operations().await, Ok(vec![]), "{when}");
+            let lease = setup.fleet.lease(&World::Live, &shared("steps")).await;
+            assert_eq!(lease.err(), Some(FleetError::NotBuilt), "{when}");
+        }
+    }
+    let lease = setup.fleet.lease(&World::Live, &shared("other")).await;
+    assert!(shows(
+        &setup.page(lease.unwrap().machine()).await,
+        "the other one"
+    ));
 }
