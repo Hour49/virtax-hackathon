@@ -145,11 +145,16 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the pages for the owner, the live map, and the tool for the final measurements.
+- Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
 - The comparison of pages and the building again of a wish are connected in the `live` profile, and no update has run there yet.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
   yet. A whole update has passed only on fakes.
+- The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
+  It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
+  the ledger and 28 ms for the page, with 50,000 rows 372 and 80 ms (middle of 20, not an optimised build, busy desktop, not for publishing).
+  Everybody else who needs the ledger waits for that long.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
