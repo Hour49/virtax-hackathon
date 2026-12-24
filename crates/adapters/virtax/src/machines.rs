@@ -1,3 +1,9 @@
+//! Machines and forks: make, start from a point, sleep, wake, stop, remove.
+//!
+//! virtax says of a machine where it is (`phase`) and where it is going (`wanted`). `stand.rs` turns the two into one
+//! answer. When virtax gives no clear one, ours is `Unknown`: it may have happened, so whoever asked has to look before
+//! trying again. Only what surely did nothing is called refused (`error.rs`).
+
 use crate::error::{after_a_change, platform, unknown};
 use crate::stand::Stand;
 use crate::{Virtax, labels, or_gone, within};
@@ -11,6 +17,9 @@ use yours_core::ports::platform::{Machines, Phase, PlatformError, Seen, Size, Ta
 
 /// Between two tries, when virtax needs a moment.
 const PAUSE: Duration = Duration::from_millis(20);
+
+/// Between two tries, when virtax gives no clear answer.
+const LONG_PAUSE: Duration = Duration::from_secs(1);
 
 /// The one way into a machine. It must have this name in a fork too, because virtax matches the
 /// devices of a fork with those of its point by name.
@@ -75,14 +84,16 @@ impl Virtax {
         made.await.unwrap_or_else(stopped)
     }
 
-    /// Waits until virtax no longer works on the disk, however that ended.
+    /// Waits until virtax no longer works on the disk, however that ended. Each question has a time limit, because
+    /// an answer can get lost. The waiting has none: until virtax says so, it may still be writing the image.
     async fn settled(&self, disk: &virtax::DiskId) {
         loop {
-            let answer = self.client.disk(disk).ready().await.map_err(platform);
+            let ready = async { self.client.disk(disk).ready().await.map_err(platform) };
+            let answer = within(self.long, ready).await;
             if !matches!(answer, Err(PlatformError::Unknown { .. })) {
                 return;
             }
-            sleep(PAUSE).await;
+            sleep(LONG_PAUSE).await;
         }
     }
 
