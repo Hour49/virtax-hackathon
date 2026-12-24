@@ -24,6 +24,11 @@ impl<Call: Ord, Fault> Faults<Call, Fault> {
         lock(&self.0).values().map(VecDeque::len).sum()
     }
 
+    /// Whatever is still planned does not happen. For a program that ended before it came to that call.
+    pub fn forget(&self) {
+        lock(&self.0).clear();
+    }
+
     pub(crate) fn take(&self, call: &Call) -> Option<Fault> {
         lock(&self.0).get_mut(call)?.pop_front()
     }

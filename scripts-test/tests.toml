@@ -9,6 +9,7 @@
 "guests/class-app-v2/tests/test_stub.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_stub.py"
 "guests/class-app-v2/tests/test_v2.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_v2.py"
 "infra/test.sh" = "bash infra/test.sh" # its vx is a fake, and no file of it calls docker
+"scripts-test/test_workflows.py" = "uv run --quiet --no-project --with pyyaml==6.0.3 scripts-test/test_workflows.py"
 
 [may_skip]
 "evidence/first-test-2/test_ask.py" = { tests = 1, why = "it needs the claude program" }

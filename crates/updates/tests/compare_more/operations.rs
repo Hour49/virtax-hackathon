@@ -160,6 +160,60 @@ fn a_change_in_another_save_is_never_the_same() {
     }
 }
 
+/// The release moves every day by one, so the first message now has the day of the second one. The wish makes the message
+/// about Poem urgent, and the version the one about Map.
+#[test]
+fn a_changed_save_does_not_take_over_the_wish_of_another_one() {
+    let save = |fields: &str| with(operation(Write, "messages.create", &["pupil-1"]), fields);
+    let old = |poem: &str| {
+        vec![
+            save("title=Map day=5 week=1 urgent=no"),
+            save(&format!("title=Poem day=6 week=2 urgent={poem}")),
+        ]
+    };
+    let new = |map: &str| {
+        vec![
+            save(&format!("title=Map day=6 week=2 urgent={map}")),
+            save("title=Poem day=7 week=3 urgent=no"),
+        ]
+    };
+    let four = [old("no"), old("yes"), new("no"), new("yes")];
+    assert_eq!(said(&operations(four)), SAVES);
+}
+
+/// The release sends a language with each message, and says "yes" once where all said "no". That value hasn't come from
+/// another message, so it is still clear which one is which.
+#[test]
+fn a_value_that_only_one_save_has_lost_is_no_question() {
+    let of = |fields: [&str; 3]| -> Vec<_> {
+        let save = |fields| with(operation(Write, "messages.create", &["pupil-1"]), fields);
+        fields.map(save).into()
+    };
+    let four = [
+        of([
+            "title=Map day=5 urgent=no",
+            "title=Poem day=6 urgent=no",
+            "title=Trip day=7 urgent=no",
+        ]),
+        of([
+            "title=Map day=5 urgent=no color=1",
+            "title=Poem day=6 urgent=no",
+            "title=Trip day=7 urgent=no",
+        ]),
+        of([
+            "title=Map day=5 urgent=yes lang=1",
+            "title=Poem day=6 urgent=no lang=1",
+            "title=Trip day=7 urgent=no lang=1",
+        ]),
+        of([
+            "title=Map day=5 urgent=yes color=1 lang=1",
+            "title=Poem day=6 urgent=no lang=1",
+            "title=Trip day=7 urgent=no lang=1",
+        ]),
+    ];
+    assert_eq!(said(&operations(four)), Same);
+}
+
 /// The wish saves the same in another way, and the release has a new field in the old one. Nobody knows what is right.
 #[test]
 fn a_save_that_is_another_operation_now_is_not_lost() {

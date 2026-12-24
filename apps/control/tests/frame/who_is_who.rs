@@ -6,6 +6,7 @@ use control::frame::{SIGN_IN, TestPerson};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::Instant;
+use yours_core::access::Role;
 use yours_core::ports::live::AccessChange;
 use yours_core::serves::AppVersion;
 use yours_testkit::live::{LiveCall, LiveFault};
@@ -173,5 +174,43 @@ fn one_question_is_enough_for_everybody() {
         let leases = ours.stage.watch.leases();
         sign_in_page(&ours).await;
         assert_eq!(ours.stage.watch.leases(), leases);
+    });
+}
+
+/// A stranger knows nobody here, so the page says that it doesn't matter, and names somebody.
+#[test]
+fn the_page_says_what_this_is_and_whom_to_choose() {
+    play(async {
+        let intro = "This is a school app to try out. All people in it are invented, so there is no password. \
+                     Everybody can choose the same person as you.";
+        let says = async |people: Vec<TestPerson>| {
+            let ours = Ours::with(|settings| settings.people = people).await;
+            sign_in_page(&ours).await.text()
+        };
+        let teacher = TestPerson {
+            role: Role::Teacher,
+            ..pupil("teacher-1", "Mr Brin")
+        };
+        let parent = people().remove(2);
+        assert_eq!((parent.name.as_str(), parent.role), (NASTY, Role::Parent));
+        // The first on the page, whatever the order in the settings is.
+        let ana = pupil(ANA, "Ana Mără");
+        for (people, first) in [
+            (people(), "Ana Mără"),
+            (vec![parent.clone(), teacher.clone(), ana], "Ana Mără"),
+            (vec![parent.clone(), teacher], "Mr Brin"),
+            (vec![parent], NASTY),
+        ] {
+            let page = says(people).await;
+            let example = format!("{intro} Choose anybody, for example {first}.");
+            assert!(page.contains(&example), "{first}: {page}");
+            // It also comes after "Sign out", and after a session that is over.
+            assert!(!page.contains("not signed in yet"), "{page}");
+        }
+        let nobody = says(vec![]).await;
+        assert!(
+            nobody.contains(intro) && !nobody.contains("Choose anybody"),
+            "{nobody}"
+        );
     });
 }
