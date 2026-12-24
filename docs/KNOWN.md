@@ -135,6 +135,7 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
+- The tree with the past of all wishes (`/map/tree`) has a text and tests, and is not built yet.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them

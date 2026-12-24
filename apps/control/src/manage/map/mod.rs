@@ -15,22 +15,32 @@ use super::updates::Results;
 use crate::frame::{Frame, ManagePage, Says};
 use crate::shell::site::{Answered, Site};
 use changed::Memory;
-use http::{Method, Request, Response};
+use http::{Method, Request, Response, StatusCode};
 use std::num::NonZeroU8;
 use std::sync::{Arc, Mutex, PoisonError};
+use yours_core::Answer;
 use yours_core::ids::PersonId;
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{ReleaseState, Session};
+use yours_core::ports::live::{ReleaseState, Session, StoreError};
 use yours_core::ports::platform::Capacity;
 use yours_core::ports::system::Clock;
+use yours_core::serves::AppVersion;
 
 /// On `manage.<host>`: the page. `?still` does not load itself again, and `?words` shows the wishes in
 /// their own words. Both together: `?still&words`.
 pub const MAP: &str = "/map";
+/// The past of all wishes (spec 03, "The tree"). It knows `?still` and `?words` too, and `?grow`.
+pub const TREE: &str = "/map/tree";
 /// The page loads itself again after so many seconds. Every movement in `style.css` that repeats fits into
 /// them. (starting value)
 const AGAIN_AFTER: NonZeroU8 = NonZeroU8::new(3).unwrap();
 const STYLE: &str = include_str!("style.css");
+
+/// How many people use what in the live world. It gives numbers, so no page can show who they are.
+pub trait People: Send + Sync {
+    /// What nobody uses may be missing.
+    fn count(&self) -> Answer<'_, Vec<(AppVersion, usize)>, StoreError>;
+}
 
 /// Everything that the map reaches outside of itself. It only reads.
 #[derive(Clone)]
@@ -41,6 +51,8 @@ pub struct Outside {
     pub release: Arc<dyn ReleaseState>,
     /// The memory of the server, as virtax measures it.
     pub capacity: Arc<dyn Capacity>,
+    /// For the tree.
+    pub people: Arc<dyn People>,
     /// `None`: this profile has no updates.
     pub results: Option<Arc<dyn Results>>,
     pub clock: Arc<dyn Clock>,
@@ -127,7 +139,13 @@ impl Site for MapPages {
                 Ok(session) => session,
                 Err(answer) => return *answer,
             };
-            let is_map = request.method() == Method::GET && request.uri().path() == MAP;
+            let is_get = request.method() == Method::GET;
+            if is_get && request.uri().path() == TREE && self.owners.contains(&session.person) {
+                let mut answer = Response::new(b"not built yet".to_vec());
+                *answer.status_mut() = StatusCode::NOT_IMPLEMENTED;
+                return answer;
+            }
+            let is_map = is_get && request.uri().path() == MAP;
             // Before anything is read, so nobody else can tell that there is such a page.
             if !is_map || !self.owners.contains(&session.person) {
                 return frame.manage_has_no_such_page();

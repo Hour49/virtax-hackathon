@@ -151,6 +151,7 @@ Also:
 | Approvals | Owner | Factory results, the code change, approve or refuse |
 | Updates | Owner | Each version's result, and what differs |
 | Map | Owner, demo | The live tree: versions, machines, who sleeps, memory |
+| Tree | Owner, demo | The past of every wish: each release, and how the wish came through it |
 
 Plain pages built on the server. The map refreshes itself (see "The live map").
 
@@ -254,6 +255,57 @@ A legend under the picture explains the signs of the machines (each with a shape
 
 **The picture** is SVG that the server draws. Wishes that nothing is built on stand on the outer ring, so 200 of them fit without touching. If the words are shown and there are 12 wishes or fewer, a wide screen has them in the picture too: next to the circles, or in a narrow list beside the two trees while an update is going on. Screen readers skip the picture. The policy forbids `style` attributes, so positions are SVG attributes, and the style of the map comes with the page, in our one `<style>`. At 360 px the second tree stands below the first.
 
+### The tree
+
+`/map/tree` on `manage` (`apps/control/src/manage/map/`), beside the map and with the same rules: for the owners only, it only reads, it has no form and no script, and it never shows who somebody is. The map shows what runs **now**. The tree shows **the whole life of the app**: which wish came along by itself, which one the AI rebuilt, which one stayed behind and why. Each of the two pages has a link to the other.
+
+**It is the picture of the name:** the app is called Wishtree (owner, 24 December 2026). The app is the trunk, the wishes are the branches. The heading of the page is "Wishtree".
+
+**What it shows.** The normal app is the trunk. Each release is a level, the oldest at the bottom. Each wish is a branch that leaves the trunk at the release it was made on, and a wish that is built on another one is a twig of that branch. On each level the branch has a sign that says how it got there. While an update is going on, one more level grows on top, dotted.
+
+| Way | On the branch | In words | When |
+|---|---|---|---|
+| `made` | Open circle, in the colour of the trunk | "Made on release-1." | The first level of the wish |
+| `self` | Whole line, disc | "release-2: came along by itself." | It passed, and `Candidate::how` is `carried_over` |
+| `ai` | The line is cut and begins anew, a square with the number of the try | "release-2: rebuilt by the AI, 2nd try." | It passed, and `how` is `rebuilt`, or the try is the 2nd or 3rd: these always ask the AI |
+| `along` | Whole line, open square | "release-2: came along. Nobody wrote down how." | It passed at the 1st try, in a row from before `how` was stored |
+| `old` | The line ends one level below. Dotted from there, two bars | "release-2: kept the old version, because ..." | It did not pass, and the old version is safe with the new data |
+| `main` | The same, with a cross | "release-2: the normal app for now, because ..." | It did not pass, and no test shows that the old version is safe |
+
+The four reasons are those of "What a person hears after an update", with the same rules: "it did not work in our tests", "a page of it looks different", "it is built on another version that could not come along", "we could not test it completely".
+
+**Where the facts come from.** Everything is stored already, and nothing is guessed.
+
+| Fact | Where it comes from |
+|---|---|
+| The levels | The updates of the ledger that are done, oldest first: `from` of the first one, then each `to`. Without any, the live release alone. An update that was stopped makes no level. **No update has a date, so the tree shows none** |
+| Which level is live | The live database, as on the map. If it gives no answer, no level is called live |
+| What an update did with a wish | The `TestedVersion` of that update, also long after it is cleared up. The rows of old versions say nothing about it: they lose their build |
+| On which release a wish was made | The lowest one that anything names: the release of a build that it still has, or `from` of a done update that tested it |
+| The level that grows | `Results` and the update, as in the second tree of the map |
+| Machines | The ledger, as on the map: a leaf for each one that serves the wish in the live world |
+| How many people use it | The live database, through the port `People`, which gives numbers and no names |
+
+- **"It passed" means what it meant in the update** (`updates::plan`): every part of the test passed, or a page looked different and the owner said yes. The parts and people of a done update are those in its row. A wish that is built on another one passed only if it was tested on the build of that one that came along itself.
+- **Which wishes:** those that people can use, and those in the making, which are a dotted bud on the live level. The numbers and the parents are those of the map. A wish that was refused is not on the tree, also if a machine of it is left: the map shows that.
+- **A wish that stayed behind can come back.** The next update tries again. Then its branch goes on at that level, and the gap stays visible.
+- **While an update is going on, nobody has moved.** So the level on top never says that a wish came along. A wish that passed has its way (`self`, `ai`, `along`) with the words "works by itself", "works, rebuilt by the AI, 1st try" or "works". All others have the results of the map: `waits`, `tested`, `failed`, `differs`, `parent-failed`, `unsure`. As soon as the update is done, the level is one like the others.
+- **What we don't know is called unknown.** If the live database does not say who uses what within 2 seconds, all branches are equally thin, and the words say that we don't know how many people use them. Never 0.
+
+**Thickness** is the number of people, by its root, so that 50 people don't cover their neighbours. Above the trunk stands how many use the normal app. In words: "1 person uses it.", "24 people use it.", "Nobody uses it now." or "We don't know how many people use it."
+
+**The item of the normal app** (`#main-app`) says "release-1 is live", while an update is going on also "release-2 is being tested on a copy", and how many people use it.
+
+**Above the picture** stands in numbers how often, over all updates that are done, a wish came along by itself, was rebuilt by the AI, kept its old version, or got the normal app. How often nobody knows how stands there only if it happened.
+
+**With one and with three wishes** it has to look finished, because that is what we film. With 4 wishes or fewer, the lines, signs and words are drawn larger. With 12 or fewer, each branch says beside its end how it came through the last update, and its words if the owner asked for them (`?words`). With more there is a list beside the picture of those that are not on the newest level, at most 13, and how many more there are.
+
+**The sizes.** The picture is made for a wide screen, for a laptop and for a phone. All of them show the same, and CSS chooses one. With more than 40 wishes, one drawing serves a wide screen and a laptop. At 1920x1080, picture and legend are on the first screen. The same facts in words stand below: one item for each wish, and with more than 40 wishes folded into a `details`.
+
+**It loads itself again** every 3 seconds while an update is not cleared up, and otherwise every 30 seconds (starting values), because history only changes with an update. `?still` and `?words` do what they do on the map. A result that has just come in is marked, by the same memory as the map's.
+
+**`?grow` shows how the tree grew,** release by release, once, about 1.6 seconds for each level (starting value). It is CSS alone, it does not load itself again, and with `prefers-reduced-motion` the whole tree is there at once. We film this one.
+
 ## Done when
 
 - [ ] Two people open the same address and see two different versions.
@@ -266,3 +318,5 @@ A legend under the picture explains the signs of the machines (each with a shape
 - [ ] Every wish and every machine of the ledger is on the map exactly once, with 1, 12 and 200 wishes.
 - [ ] The map shows nobody's name or ID, and what it can't read is called unknown.
 - [ ] At 1920x1080 the picture, the lines under it and the legend need no scrolling, measured in a browser with 1, 12 and 200 wishes, before, during and after an update.
+- [ ] The tree says of every wish and every update what the ledger has stored, also after three more updates, and guesses nothing.
+- [ ] At 1920x1080 the tree and its legend need no scrolling, measured in a browser with 1, 3, 12 and 200 wishes, with and without an update, and somebody has looked at the pictures, also at 1280 and 390 px.
