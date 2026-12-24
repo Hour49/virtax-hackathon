@@ -226,6 +226,16 @@ impl Builder {
         steps::end(self.tools.ports.runner.start(new, &steps).await)
     }
 
+    /// Every wish that has begun and not ended, the oldest first. `control` calls this at its start, and `go_on` for
+    /// each one: that comes with #39. Until then, nobody goes on with them after a crash.
+    pub async fn waiting(&self) -> Result<Vec<VersionId>, LedgerError> {
+        let open = self.tools.ports.ledger.open_operations().await?;
+        let wishes = open.into_iter().filter(|one| one.kind == KIND);
+        // `start` made each of these IDs from the one of a version.
+        let versions = wishes.filter_map(|one| VersionId::new(one.id.as_str()).ok());
+        Ok(versions.collect())
+    }
+
     /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
     pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
         let id = OperationId::new(wish.as_str()).map_err(later)?;
