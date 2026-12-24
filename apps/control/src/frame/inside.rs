@@ -57,7 +57,13 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
         OurPage::AfterUpdate { notice } => {
             return (news::heading(*notice), news::sentence(*notice).into());
         }
-        OurPage::Starting { .. } => ("The app is starting", "Please try again in a moment."),
+        OurPage::Starting { typed: None } => (
+            "The app is starting",
+            "This can take a moment. This page looks again by itself.",
+        ),
+        OurPage::Starting { typed: Some(_) } => {
+            ("The app is starting", "Please try again in a moment.")
+        }
         OurPage::Updating { .. } => (
             "One moment, we are updating",
             "Please try again in a moment.",
@@ -70,6 +76,14 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
                 NORMAL_APP
             } else {
                 "Something went wrong. Please try again."
+            },
+        ),
+        OurPage::SlowData { loads_again } => (
+            "This is taking longer than usual",
+            if *loads_again {
+                "Please wait a moment. This page loads again by itself."
+            } else {
+                "Please try again in a moment."
             },
         ),
         OurPage::SaveUnknown { .. } => (
@@ -87,6 +101,7 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         | OurPage::TooLarge
         | OurPage::TooSlow
         | OurPage::Moved
+        | OurPage::SlowData { .. }
         | OurPage::AfterUpdate { .. } => None,
         OurPage::Starting { typed }
         | OurPage::Updating { typed }
@@ -119,6 +134,7 @@ impl OurPages for Pages {
             OurPage::Starting { .. }
             | OurPage::Updating { .. }
             | OurPage::Failed { .. }
+            | OurPage::SlowData { .. }
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

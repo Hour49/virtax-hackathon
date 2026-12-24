@@ -1,7 +1,7 @@
 //! What goes through between the browser and the app, and what we add (spec 03, "Browser
 //! protection").
 
-use crate::stage::{ANA, BEN, Plan, Stage, all, enter, hello, html, play, text};
+use crate::stage::{ANA, BEN, OURS, Plan, Stage, all, enter, hello, html, play, text};
 use control::router::{OurPage, Show};
 use http::Response;
 use std::collections::BTreeMap;
@@ -34,7 +34,13 @@ pub fn assert_protected(answer: &Response<Vec<u8>>) {
     assert_safe_policy(&only("content-security-policy"));
     for name in answer.headers().keys() {
         let is_cookie = name == "set-cookie" && answer.status() == 303;
-        assert!(is_cookie || KNOWN.contains(&name.as_str()), "{name}");
+        // Only two pages of ours load themselves again, slow data and a machine that starts. The header names no address.
+        let is_again = name == "refresh"
+            && answer.status() == 503
+            && text(answer).starts_with(OURS)
+            && ["2", "5"].contains(&all(answer, "refresh").join(" ").as_str());
+        let is_known = is_cookie || is_again || KNOWN.contains(&name.as_str());
+        assert!(is_known, "{name}");
     }
 }
 

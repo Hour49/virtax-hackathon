@@ -13,7 +13,7 @@ use yours_core::ids::VersionId;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::version::{VersionRecord, WishState};
 use yours_wishes::accept::{Problem, Trials};
-use yours_wishes::build::{Builder, End, No, NotYet};
+use yours_wishes::build::{Builder, End, No};
 
 /// Works on the open wishes, the oldest first and `at_once` of them at the same time. A wish that passed its
 /// test gets its trial at once, also when the program ended in between.
@@ -24,7 +24,8 @@ use yours_wishes::build::{Builder, End, No, NotYet};
 /// and that is as safe as a crash.
 ///
 /// **What it may log about trouble:** a warning with the ID of the wish and the kind of the trouble, so that
-/// whoever runs this can see which wish waits. Never `why` or the text of an error, and never the `Debug` of a
+/// whoever runs this can see which wish waits. The step of a wish or of its trial has logged the kind of the inner
+/// error just before (`crates/wishes/src/kind.rs`). Never `why` or the text of an error, and never the `Debug` of a
 /// `Problem`, a `Stands` or a `Trying`: they can repeat what the AI wrote, or a row.
 pub struct Wishing {
     parts: Arc<Parts>,
@@ -185,10 +186,7 @@ impl Parts {
             Ok(End::Checked(_)) => {}
             Ok(End::No(No::Owner { .. })) => return needs_the_owner(),
             Ok(End::No(_)) => return Ok(()),
-            Err(NotYet::Later { .. }) => return Err("it can't be built now"),
-            Err(NotYet::Running) => return Err("somebody else works on it"),
-            Err(NotYet::NoSuchWish) => return Err("nobody knows it"),
-            Err(NotYet::Ledger(_)) => return Err("no answer from the ledger"),
+            Err(not_yet) => return Err(not_yet.kind()),
         }
         match self.trials.start(&wish.author, &wish.id).await {
             Ok(_) | Err(Problem::Changed) => Ok(()),
@@ -206,7 +204,7 @@ fn kind_of(problem: &Problem) -> Kind {
         Problem::Owner { .. } => "the owner has to look at it",
         Problem::Updating => "an update is going on",
         Problem::TooManyRecords => "too many records",
-        Problem::Later { .. } => "a trial can't go on now",
+        Problem::Later { kind, .. } => kind,
     }
 }
 

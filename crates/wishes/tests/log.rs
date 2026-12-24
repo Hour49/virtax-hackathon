@@ -1,0 +1,288 @@
+//! What the builder leaves in the log when our own side is in trouble: which wish, and what kind of trouble. Never the
+//! text of an error, because it can repeat a row, a page or what the AI wrote. One test in a process of its own: what
+//! `tracing` remembers of a line counts for all threads.
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use serde_json::json;
+use std::io::{self, Write};
+use std::ops::RangeInclusive;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
+use yours_core::Answer;
+use yours_core::access::Role;
+use yours_core::formats::check::Check;
+use yours_core::formats::check::FailureReason::NotFound;
+use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::operation::{NoHook, Runner, StepState};
+use yours_core::ports::fleet::Fleet;
+use yours_core::ports::guest::{CommandResult, DialError, Page};
+use yours_core::ports::ledger::OperationLog;
+use yours_core::ports::live::StoreError;
+use yours_core::ports::model::ModelError;
+use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
+use yours_core::serves::AppVersion;
+use yours_core::text::Text;
+use yours_testkit::answers::{FakeChecks, check_run};
+use yours_testkit::build::{family, file, operation, person, release, school_time, version};
+use yours_testkit::connections::{ConnectionsCall, ConnectionsFault, FakeConnections};
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
+use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
+use yours_testkit::live::FakeLive;
+use yours_testkit::model::{FakeModel, Recording};
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::run;
+use yours_testkit::school::School;
+use yours_testkit::system::FakeClock;
+use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Settings};
+
+/// Stands in every error and in every answer of the AI here.
+const PLANTED: &str = "Dorian at 10.0.0.7";
+/// The reason that a fake gives when it fails.
+const REASON: &str = "a planned";
+
+const CHECK: &str = r#"{"says":"It looks for a new page.","check":{"version":1,
+"names":{"links":["My notes"],"headings":["My notes"],"labels":[],"records":[]},"scenes":[{"as":"teacher-1",
+"steps":[{"open":"/"},{"follow":{"link":"My notes"}},{"expect_count":{"in":{"heading":"My notes"},"exactly":0}}]}]}}"#;
+
+const ONE: &str = "CHANGE 1\nNEW pages/a.php\nCONTENT\nDorian at 10.0.0.7\nEND\nDONE\n";
+const TWO: &str =
+    "CHANGE 1\nNEW pages/a.php\nCONTENT\na\nEND\nNEW pages/b.php\nCONTENT\nb\nEND\nDONE\n";
+/// Then `/health` of the fake app says 500, and the file is in its answer.
+const BROKEN: &str =
+    "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR Dorian at 10.0.0.7\nEND\nDONE\n";
+
+/// Then `/health` gives no answer.
+const HANGS: &str = "CHANGE 1\nNEW pages/a.php\nCONTENT\nHANGS\nEND\nDONE\n";
+
+struct App;
+
+impl GuestApp for App {
+    fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
+        let files = visit.inside.lock().unwrap().files.clone();
+        let hangs = files.values().any(|text| text.starts_with(b"HANGS"));
+        if hangs && visit.request.path == "/health" {
+            let why = PLANTED.to_owned();
+            return Box::pin(async { Err(DialError::NoAnswer { why }) });
+        }
+        PlainApp.answer(visit)
+    }
+
+    fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult {
+        PlainApp.command(inside, command)
+    }
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+type Broken = Option<(RangeInclusive<u8>, VisitError)>;
+
+struct Setup {
+    ledger: Arc<FakeLedger>,
+    model: Arc<FakeModel>,
+    connections: Arc<FakeConnections>,
+    builder: Builder,
+}
+
+/// The AI's answers about the code, and the runs of a check that end with an error.
+fn setup(codes: &[&str], broken: Broken) -> Setup {
+    let platform = Arc::new(FakePlatform::default());
+    let ledger = Arc::new(FakeLedger::default());
+    let clock = Arc::new(FakeClock::new(school_time()));
+    let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
+    let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+    let fleet = Arc::new(fleet.with_live(live.clone()));
+    let reference = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
+    let source = AppSource::Image { reference };
+    let page = file("pages/home.php", "home\n");
+    let inside = Inside {
+        files: [(page.path, page.content)].into(),
+        ..Inside::default()
+    };
+    fleet.add_app(&source, Arc::new(App), inside).unwrap();
+    run(async {
+        let release = release("release-1");
+        let school = fleet.capture_school(&release).await.unwrap();
+        let base = fleet.build_base(&release, &source, &school).await;
+        base.unwrap();
+    });
+    let codes = (1..).zip(codes);
+    let codes = codes.map(|(number, code)| Recording::new("wish-code", code).on_try(number));
+    let mut answers = vec![Recording::new("wish-check", CHECK).on_try(1)];
+    answers.extend(codes);
+    let model = Arc::new(FakeModel::new(answers));
+    let runs = AtomicU8::new(1);
+    let checks = FakeChecks::new(move |check, _, _| {
+        judge(runs.fetch_add(1, Ordering::Relaxed), &broken, check)
+    });
+    let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
+    let ports = Ports {
+        model: model.clone(),
+        checks: Arc::new(checks),
+        fleet,
+        connections: connections.clone(),
+        workspace: platform.clone(),
+        dialer: platform,
+        store: live.clone(),
+        release: live,
+        ledger: ledger.clone(),
+        clock,
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
+    };
+    let settings = Settings {
+        model: "a-model".to_owned(),
+        max_answer_tokens: 16_000,
+    };
+    Setup {
+        ledger,
+        model,
+        connections,
+        builder: Builder::new(ports, settings).unwrap(),
+    }
+}
+
+/// The first two runs are without the wish, and there its link is missing.
+fn judge(number: u8, broken: &Broken, check: &Check) -> Result<CheckRun, CheckError> {
+    if let Some((runs, error)) = broken
+        && runs.contains(&number)
+    {
+        return Err(error.clone().into());
+    }
+    let fails: &[_] = if number < 3 { &[(1, 2, NotFound)] } else { &[] };
+    Ok(check_run(check, fails).unwrap())
+}
+
+impl Setup {
+    fn start(&self, id: &str) -> Result<End, NotYet> {
+        run(self.builder.start(NewWish {
+            version: version(id),
+            family: family("f7c2"),
+            author: person("teacher-1"),
+            role: Role::Teacher,
+            words: Text::new(PLANTED).unwrap(),
+            parent: AppVersion::Main,
+            at: school_time(),
+        }))
+    }
+
+    fn waits(&self, id: &str) {
+        let end = self.start(id);
+        assert!(matches!(end, Err(NotYet::Later { .. })), "{id}: {end:?}");
+    }
+
+    fn is_built(&self, id: &str) {
+        let end = self.start(id);
+        assert!(matches!(end, Ok(End::Checked(_))), "{id}: {end:?}");
+    }
+}
+
+/// Each wish has the name of what goes wrong with it.
+fn all_that_can_go_wrong() {
+    let refused = setup(&[ONE], None);
+    let why = PLANTED.to_owned();
+    refused.model.faults.next((), ModelError::Refused { why });
+    refused.waits("ai-refuses");
+
+    // The database of the test world, before a run and after it.
+    for (id, call) in [
+        ("no-database", ConnectionsCall::Connect),
+        ("not-let-go", ConnectionsCall::Disconnect),
+    ] {
+        let setup = setup(&[ONE], None);
+        setup.connections.faults.next(call, ConnectionsFault::Fails);
+        setup.waits(id);
+    }
+
+    // `/health` ran the change, so both of these use up a try.
+    setup(&[BROKEN, ONE], None).is_built("health-500");
+    setup(&[HANGS, ONE], None).is_built("health-silent");
+
+    // Four runs, and then the ones without a block. Nobody has to know what they would have shown.
+    let why = PLANTED.to_owned();
+    let failed = StoreError::Failed { why }.into();
+    setup(&[TWO], Some((5..=7, failed))).is_built("block-broken");
+
+    // The three runs with the first change. It uses up a try, and it can be our own trouble all the same.
+    let why = PLANTED.to_owned();
+    let silent = DialError::NoAnswer { why }.into();
+    setup(&[ONE, ONE], Some((3..=5, silent))).is_built("runs-silent");
+
+    // A row that another program wrote in another form. The wish waits until somebody looks at it.
+    let unread = setup(&[ONE], None);
+    let why = PLANTED.to_owned();
+    unread.model.faults.next((), ModelError::Refused { why });
+    unread.waits("step-unread");
+    let other = StepState::Done(json!({ "app": PLANTED }));
+    run(unread.ledger.set_step(&operation("step-unread"), 0, &other)).unwrap();
+    let end = run(unread.builder.go_on(&version("step-unread")));
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    let look = run(unread.builder.look(&version("step-unread")));
+    assert!(matches!(look, Err(NotYet::Later { .. })), "{look:?}");
+
+    // Whoever calls the builder has the error of the ledger, and logs its kind.
+    let faults = &unread.ledger.faults;
+    for (fault, kind) in [
+        (LedgerFault::Fails, "ledger: failed"),
+        (LedgerFault::Damaged, "ledger: a row can't be read"),
+    ] {
+        faults.next(LedgerCall::ReadOperation, fault);
+        let end = run(unread.builder.go_on(&version("step-unread")));
+        assert_eq!(end.unwrap_err().kind(), kind);
+    }
+}
+
+#[test]
+fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
+    let log = Log::default();
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    tracing::subscriber::with_default(subscriber, all_that_can_go_wrong);
+    let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    for parts in [
+        [
+            "wish=ai-refuses",
+            "step=\"check-1\"",
+            "AI: refused the question",
+        ],
+        ["wish=no-database", "step=\"check-1\"", "database: failed"],
+        ["wish=not-let-go", "step=\"check-1\"", "database: failed"],
+        ["wish=health-500", "status=500", "not healthy"],
+        ["wish=health-silent", "app: no whole answer", "not healthy"],
+        // The first block has it, and then nobody looks at the others.
+        ["wish=block-broken", "block=1", "database: failed"],
+        ["wish=runs-silent", "in any run", "app: no whole answer"],
+        [
+            "wish=step-unread",
+            "step=\"check-1\"",
+            "what the steps say can't be read",
+        ],
+        // From the page, which only looks.
+        [
+            "wish=step-unread",
+            "our own side",
+            "what a step says has another form",
+        ],
+    ] {
+        let has_all = |line: &&str| parts.iter().all(|part| line.contains(part));
+        let lines = log.lines().filter(has_all).count();
+        assert_eq!(lines, 1, "{parts:?}:\n{log}");
+    }
+    for text in [PLANTED, "Dorian", "10.0.0.7", REASON] {
+        assert!(!log.contains(text), "{text:?} is in the log:\n{log}");
+    }
+}

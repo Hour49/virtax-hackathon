@@ -1,7 +1,7 @@
 //! The planted faults and the harmless changes of `evidence/plans/faults.md`, one small recording each. They are
 //! written by hand. How many a real update shows is measured later (#53).
 
-use crate::support::Said::{Failed, Person, Same};
+use crate::support::Said::{Failed, Person, Same, Unsure};
 use crate::support::*;
 use std::collections::BTreeSet;
 
@@ -174,8 +174,9 @@ fn faults_in_journeys() -> Vec<Case> {
         ("F21", stuck(), Failed(Fault::Way)),
         (
             "F22",
+            // The class app says so when code breaks. A second round in the same place makes it a fault.
             set(touched(), [404, 200, 404, 502], status),
-            Failed(Fault::Status),
+            Unsure(Gap::SilentVersion),
         ),
         ("F26", journey(fixed), Failed(Fault::Content)),
         (
