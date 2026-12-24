@@ -40,6 +40,9 @@ class Release:
     def __init__(self, root):
         self.app, self.contracts = Path(root).resolve() / "guests/class-app", Path(root).resolve() / "contracts"
         self.seed = json.loads((self.contracts / "seed.json").read_text(encoding="utf-8")) | {"extras": []}
+        self.school = self.seed  # as the app gets it, see look
+        self.rules = {f"contracts/{f.relative_to(self.contracts).as_posix()}": f.read_text(encoding="utf-8")
+                      for f in self.contracts.rglob("*") if f.suffix in (".json", ".py")}
         self.files = {}
         for file in sorted(f for folder in ("lib", "pages", "public") for f in (self.app / folder).rglob("*") if f.is_file()):
             try:
@@ -50,6 +53,11 @@ class Release:
     @functools.cached_property
     def images(self):
         return [docker("build", "-q", "--label", "ft2", str(folder)) for folder in (self.app, self.app / "stub")]
+
+    def look(self):
+        """Asks the stand-in for the school as this release's app gets it. Release 2 keeps it in another format than contracts/seed.json."""
+        with World(self) as url:
+            self.school = requests.get(url + "/__test/state", timeout=20).json()["seed"]
 
 
 class World:
@@ -70,12 +78,13 @@ class World:
         if self.changed:
             docker("cp", "-", f"{self.name}-app:{HTML}", input=packed(self.changed))
         docker("start", self.name + "-app")
-        docker("run", "-d", "--name", self.name + "-stub", *mine, "--network", f"name={self.name},alias=stub", "--network", "bridge",
-               "--memory", "768m", "--cpus", "1", "-e", "APP_URL=http://app", "-e", "CLASSAPP_TEST=1",
-               "-v", f"{self.release.contracts}:/contracts:ro", "-p", "127.0.0.1::8080", stub)
+        docker("create", "--name", self.name + "-stub", *mine, "--network", f"name={self.name},alias=stub", "--network", "bridge",
+               "--memory", "768m", "--cpus", "1", "-e", "APP_URL=http://app", "-e", "CLASSAPP_TEST=1", "-p", "127.0.0.1::8080", stub)
+        # Before it starts, because release 2's stand-in refuses a school that is sent to it later.
+        docker("cp", "-", self.name + "-stub:/", input=packed(self.release.rules | {"contracts/seed.json": json.dumps(self.seed)}))
+        docker("start", self.name + "-stub")
         url = "http://" + docker("port", self.name + "-stub", "8080").splitlines()[0]
         self.wait(url)
-        requests.post(url + "/__test/reset", json={"seed": self.seed}, timeout=20).raise_for_status()
         return url
 
     def wait(self, url):

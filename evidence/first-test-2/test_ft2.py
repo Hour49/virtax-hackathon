@@ -4,8 +4,10 @@
 # ///
 """Self-checks of the test's scripts. No model call and no container: uv run test_ft2.py"""
 import copy
+import io
 import json
 import re
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -54,6 +56,24 @@ class Questions(unittest.TestCase):
     def test_the_small_records_of_the_test_data_stay_out(self):
         self.assertNotIn("step-1", ft2.check_question(*WISH, OLD) + ft2.change_question(*WISH, OLD, EXAMPLE))
         self.assertEqual(world.World(OLD).seed["extras"], [])
+
+    def test_the_stand_in_starts_with_our_school(self):
+        # Release 2's stand-in refuses a school that is sent to it later.
+        record, done = {"family": "family-steps", "person": "pupil-1", "key": "k", "value": 1}, []
+        place = world.World(world.Release(ft2.ROOT), extras=[record])
+        with mock.patch.object(world, "docker", lambda *args, **more: done.append((args, more.get("input"))) or "127.0.0.1:1"), \
+                mock.patch.object(world.World, "wait"), mock.patch.object(world.requests, "post"):
+            place.start()
+        steps = [args[0] for args, _ in done if any(f"{place.name}-stub" in str(arg) for arg in args)]
+        self.assertEqual(steps[:3], ["create", "cp", "start"])
+        tar = tarfile.open(fileobj=io.BytesIO(next(given for args, given in done if args[0] == "cp")))
+        self.assertEqual(json.load(tar.extractfile("contracts/seed.json"))["extras"], [record])
+        self.assertIn("contracts/rules.py", tar.getnames())
+
+    def test_a_question_shows_the_school_as_the_app_gets_it(self):
+        with mock.patch.object(OLD, "school", {"now": "from the stand-in", "extras": ["zzz-saved-record"]}, create=True):
+            self.assertIn("from the stand-in", ft2.shown(OLD))
+            self.assertNotIn("zzz-saved-record", ft2.shown(OLD))
 
     def test_the_examples_in_the_prompts_are_valid(self):
         rules.validate("check", EXAMPLE)

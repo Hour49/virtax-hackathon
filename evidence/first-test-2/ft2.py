@@ -75,7 +75,7 @@ def prompt(name, **values):
 def shown(release):
     """The app and its test data as a builder sees them. The data's own small records stay out: they show how one of the wishes could work."""
     return prompt("app.md", files="\n".join(f'<file path="{path}">\n{text}</file>' for path, text in release.files.items()),
-                  data=pretty({key: value for key, value in release.seed.items() if key != "extras"}))
+                  data=pretty({key: value for key, value in release.school.items() if key != "extras"}))
 
 
 def check_question(who, words, release):
@@ -464,6 +464,8 @@ def main():
     if args.command == "serve":
         return serve(args.run, *wishes, args.on, args.plain, old, new)
     asker = Asker(args.calls)
+    if args.command == "move":
+        new.look()
     # The first builds come first, so that a limit leaves one build of every wish and not two of the first five.
     jobs = {"build": lambda: [(build, number, which, wish, asker, old) for which in (1, 2) for number, wish in wishes.items()],
             "cross": lambda: [(cross, number, old) for number in wishes],
