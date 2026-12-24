@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": ["Tasks handed in"],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-2",
+      "steps": [
+        {"open": "/"},
+        {"expect_text": {"target": {"heading": "Tasks handed in"}, "contains": "2"}}
+      ]
+    },
+    {
+      "as": "pupil-3",
+      "steps": [
+        {"open": "/"},
+        {"expect_text": {"target": {"heading": "Tasks handed in"}, "contains": "3"}}
+      ]
+    },
+    {
+      "as": "pupil-4",
+      "steps": [
+        {"open": "/"},
+        {"expect_text": {"target": {"heading": "Tasks handed in"}, "contains": "4"}},
+        {"open": "/assignment?id=5"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "I drew the ivy beside our window."}]}},
+        {"open": "/"},
+        {"expect_text": {"target": {"heading": "Tasks handed in"}, "contains": "5"}}
+      ]
+    }
+  ]
+}

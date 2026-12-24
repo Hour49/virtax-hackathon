@@ -8,7 +8,7 @@ use super::{
 };
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
-use yours_core::ports::fleet::FleetError;
+use yours_core::ports::fleet::{FleetError, FreeRoom};
 use yours_core::ports::platform::{Phase, PlatformError};
 use yours_core::serves::World;
 
@@ -187,11 +187,7 @@ impl Coordinator {
             Ok(room) => return Ok(room),
             Err(no_room) => no_room,
         };
-        let mut idle = self.outside.ledger.machines().await?;
-        for row in &mut idle {
-            self.last_used(row);
-        }
-        idle.retain(|row| decisions::may_sleep(row) && self.leases.open(&row.id) == 0);
+        let mut idle = self.idle_forks().await?;
         let all = self
             .settings
             .app
@@ -215,6 +211,37 @@ impl Coordinator {
             }
         }
         Err(first.unwrap_or(FleetError::Full))
+    }
+
+    /// The forks that `make_room` may put to sleep, as far as their rows say it.
+    async fn idle_forks(&self) -> Result<Vec<MachineRecord>, FleetError> {
+        let mut idle = self.outside.ledger.machines().await?;
+        for row in &mut idle {
+            self.last_used(row);
+        }
+        idle.retain(|row| decisions::may_sleep(row) && self.leases.open(&row.id) == 0);
+        Ok(idle)
+    }
+
+    pub async fn free_room(&self) -> Result<FreeRoom, FleetError> {
+        // First what is free. A fork that falls asleep after that is in neither number, and never in both.
+        let bytes = self.room.left(&*self.outside.capacity).await?;
+        let app_bytes = self.settings.app.memory_bytes;
+        let mut idle_bytes: u64 = 0;
+        for row in self.idle_forks().await? {
+            match self.outside.machines.phase(&row.id).await {
+                Ok(Phase::Running) => idle_bytes = idle_bytes.saturating_add(app_bytes),
+                Ok(Phase::Moving | Phase::Asleep | Phase::Stopped | Phase::Failed)
+                | Err(PlatformError::Gone) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(FreeRoom {
+            bytes,
+            idle_bytes,
+            app_bytes,
+            database_bytes: self.settings.database.memory_bytes,
+        })
     }
 
     /// Puts an idle fork to sleep. `false`: it is in use, or it takes no room.

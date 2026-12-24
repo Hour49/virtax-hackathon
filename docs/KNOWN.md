@@ -67,9 +67,18 @@ State them plainly. The README and the video script are written from this file.
   check of the wish looks at, the old version counts as unsafe although it works, and its people get the normal app.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
+- When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
+  and 2 MiB are kept. The others are only named.
+- An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
+  don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **Of the first five planted faults, 4 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
+  containers, no virtax). Ten lines are few. A version that works only for the people in its check is noticed by nobody. Both false alarms come
+  from one renamed label in the release.
+- A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
+- If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
@@ -92,6 +101,8 @@ State them plainly. The README and the video script are written from this file.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
+- The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
+  How much time it saves on virtax, where all worlds share the processors, is not measured.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.

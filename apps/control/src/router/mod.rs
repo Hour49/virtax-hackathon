@@ -40,7 +40,7 @@ use yours_core::secret::Secret;
 use yours_core::version::WishWords;
 
 pub(crate) use forms::field;
-pub(crate) use headers::{address, single};
+pub(crate) use headers::{address, is_a_path, single};
 pub(crate) use views::cookie;
 
 /// The only headers of the browser that the app gets. The router adds `x-app-pass` and

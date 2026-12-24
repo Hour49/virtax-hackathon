@@ -9,7 +9,9 @@ use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::AppSource;
 use yours_core::ids::{MachineId, PointId, ReleaseId};
 use yours_core::lease::Lease;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::guest::{CommandResult, Limits, Workspace};
 use yours_core::ports::platform::PlatformError;
 use yours_core::ports::versions::{Rebuild, RebuildError, RebuildOrder, Rebuilt};
@@ -178,6 +180,10 @@ impl Fleet for Outside {
 
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
         self.fleet.copy_world(copy)
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.fleet.free_room()
     }
 }
 
