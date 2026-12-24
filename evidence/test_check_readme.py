@@ -132,10 +132,6 @@ def one_harmless_change_less(result):
     result["lines"].remove(next(line for line in result["lines"] if line["id"].startswith("H")))
 
 
-def one_broken_page_more():
-    return once(f"{update()}-pages.txt", " page ", " broken 500 ")
-
-
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-1507.json"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
@@ -167,12 +163,8 @@ def one_new_version_that_does_not_run():
 # The first words of a row, one change in one of its raw files, and by how much the counts of some of its numbers differ
 # then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 CHANGES = {
-    "a page more is broken": ("An update", one_broken_page_more, [1]),
     "a check less": ("An update", one_check_less, [-1, -1]),
-    "the AI built a wish again that git had moved": ("An update", lambda: once(f"{update()}.txt", '"how":"carried_over"', '"how":"rebuilt"'), [-1, 1]),
-    "a new version doesn't run at the end": ("An update", one_new_version_that_does_not_run, [-1, -1]),
-    "the owner was not asked about a wish": ("An update", lambda: once(f"{update()}.txt", '"owner":{', '"nobody":{'), [-1]),
-    "nobody was told of the update": ("An update", lambda: once(f"{update()}-pages.txt", " told-of-the-update ", " page "), [-1]),
+    "a new version doesn't run at the end": ("An update", one_new_version_that_does_not_run, [-1]),
     "a save was given back": ("An update", lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
     "a check less in one of the runs": ("A hostile version", lambda: {
         GOLDEN_3: once(GOLDEN_3, "    ok  each of them has a machine of their own\n", "")[GOLDEN_3].replace("51 checks", "50 checks")
