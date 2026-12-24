@@ -10,7 +10,7 @@ use yours_core::ids::VersionId;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
-use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
+use yours_core::version::{NotSeen, Try, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_updates::plan::{Doubt, MOST_TRIES, Refused, doubt};
 use yours_updates::run::{AfterFailure, Asks, NotBegun, NotDone, OldVersionCan, Question, Stands};
 
@@ -388,9 +388,10 @@ pub(super) fn list(update: &UpdateRecord, versions: Option<&Versions>) -> String
     }
     let rows = all.stands.iter().map(|one| {
         format!(
-            "<li><strong>{}</strong><br>{}{}{}</li>",
+            "<li><strong>{}</strong><br>{}{}{}{}</li>",
             wish(&one.version, versions),
             how_it_stands(one, update),
+            new_labels(update, &one.version, all),
             failures(&one.failures),
             not_seen(&one.not_seen)
         )
@@ -432,6 +433,22 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
         0 => result.to_owned(),
         tries => format!("{result} Try {tries} of {MOST_TRIES}."),
     }
+}
+
+/// What was put into the check of its new build. Nobody has written the check like this, so the owner reads it.
+fn new_labels(update: &UpdateRecord, id: &VersionId, all: &Versions) -> String {
+    let tries = update.versions.get(id).and_then(|row| row.tries.as_ref());
+    let Some(Try::Built(new)) = tries.map(|tries| &tries.last) else {
+        return String::new();
+    };
+    let row = all.rows.iter().find(|row| row.id == new.version);
+    let build = row.and_then(|row| row.build.as_ref());
+    let labels = build.into_iter().flat_map(|build| build.check.labels());
+    let sentences = labels.map(|(before, now)| {
+        let [before, now] = [before, now].map(|label| escape(label.as_str()));
+        format!("<br>Its check looked for \"{now}\" in place of \"{before}\".")
+    });
+    sentences.collect()
 }
 
 /// After three tries, the first reason can be the one that helps.
