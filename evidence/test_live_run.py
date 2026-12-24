@@ -16,13 +16,12 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
+# A script calls these two hundreds of times, so they don't start a Python each time.
+QUICK = {"curl": "#!/bin/sh\nprintf 200\n", "sleep": f"#!/bin/sh\nexec {shutil.which('sleep')} 0.01\n"}
 FAKE = r'''#!/usr/bin/env python3
 import fcntl, json, os, pathlib, re, signal, sys, time
 
 home, name, args = pathlib.Path(os.environ["FAKE"]), pathlib.Path(sys.argv[0]).name, sys.argv[1:]
-if name == "sleep":
-    time.sleep(0.01)
-    sys.exit()
 flag = lambda key: args[args.index(key) + 1] if key in args else None
 lock = open(home / "lock", "w")
 
@@ -74,9 +73,6 @@ def make(kind, **more):
 
 
 see = lambda: change(lambda state: json.loads(json.dumps(state)))
-if name == "curl":
-    print("200", end="")
-    sys.exit()
 if name == "docker":
     if args[0] == "run":
         def begin(state):
@@ -172,8 +168,8 @@ class Run:
         shutil.copy(HERE.parent / "infra/lib.sh", root / "infra")
         (root / "infra/vm.sh").write_text("#!/bin/sh\n[ \"$1\" != env ] || echo VIRTAX_REGISTRY=r VIRTAX_REGISTRY_PUSH=p\n")
         (root / "infra/vm.sh").chmod(0o755)
-        for name in ("vx", "docker", "curl", "sleep"):
-            (programs / name).write_text(FAKE)
+        for name, text in ({"vx": FAKE, "docker": FAKE} | QUICK).items():
+            (programs / name).write_text(text)
             (programs / name).chmod(0o755)
         self.state = fake / "state"
         self.state.write_text(json.dumps({"things": {}, "later": {}, "containers": {}, "saved": {}, "count": 0, "calls": 0, "cut": 0, "looks": 0}))
@@ -190,6 +186,7 @@ class Run:
         (file,) = (root / "evidence" / script / "results").iterdir()
         self.said, self.state = file.read_text(), json.loads(self.state.read_text())
         self.left = [*self.state["things"], *self.state["later"], *self.state["containers"]]
+        shutil.rmtree(self.folder, ignore_errors=True)  # a fake that was cut off can still be ending
 
 
 class Scripts(unittest.TestCase):
