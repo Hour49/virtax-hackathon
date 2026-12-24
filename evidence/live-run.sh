@@ -22,6 +22,7 @@ begin() {
     # Ctrl+c also reaches `tee`. It has to stay until the end, or the cleanup would write to nobody and die.
     exec </dev/null > >(trap '' INT TERM HUP && exec tee "$file") 2>&1
     writer=$!
+    exec {said}>&1 # for the_end: the script can be cut off while its output goes somewhere else, as in `in_background ... >FILE`
     trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -62,6 +63,7 @@ the_end() {
     trap '' HUP INT TERM PIPE # once it cleans up, nothing stops it
     trap - EXIT
     set +e
+    exec >&"$said" 2>&1
     echo "== cleanup"
     end_of $(jobs -rp)
     # `docker run --rm` removes a container that ends. One that never started is removed by `prune`.
@@ -86,7 +88,7 @@ the_end() {
     fi
     [ "$code" = 0 ] && echo "as expected, everything removed" || echo "NOT as expected, see above"
     printf '\nended with: %s\n' "$code"
-    exec >/dev/null 2>&1
+    exec >/dev/null 2>&1 {said}>&-
     for _ in $(seq 50); do kill -0 "$writer" || break; sleep 0.1; done
     exit "$code"
 }

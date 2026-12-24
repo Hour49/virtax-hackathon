@@ -7,164 +7,242 @@ vx, docker, curl and sleep are fakes, so this says nothing about virtax. It show
 import json
 import os
 import pathlib
+import re
+import select
 import shutil
 import signal
+import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
-# A script calls these two hundreds of times, so they don't start a Python each time.
-QUICK = {"curl": "#!/bin/sh\nprintf 200\n", "sleep": f"#!/bin/sh\nexec {shutil.which('sleep')} 0.01\n"}
-FAKE = r'''#!/usr/bin/env python3
-import fcntl, json, os, pathlib, re, signal, sys, time
-
-home, name, args = pathlib.Path(os.environ["FAKE"]), pathlib.Path(sys.argv[0]).name, sys.argv[1:]
-flag = lambda key: args[args.index(key) + 1] if key in args else None
-lock = open(home / "lock", "w")
-
-
-def change(work):
-    """The state, one program at a time."""
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    state = json.loads((home / "state").read_text())
-    done = work(state)
-    (home / "new").write_text(json.dumps(state))
-    (home / "new").replace(home / "state")
-    fcntl.flock(lock, fcntl.LOCK_UN)
-    return done
+# A script calls these hundreds of times, so none of them starts a Python: `vx` and `docker` only ask the fake in this
+# process, and a bash needs a twentieth of the time to begin.
+ASK = r"""#!/bin/bash
+exec 3<>"/dev/tcp/127.0.0.1/$FAKE_PORT" || exit 1
+printf '%s\0' "${0##*/}" "$#" "$@" >&3
+# The only call that reads: what the client of the database is to do.
+if [ "$1" = run ]; then { IFS= read -r line; printf '%s\0' "$line" >&3; }; fi
+while IFS= read -r line <&3; do
+    case $line in
+        o*) printf '%s\n' "${line:1}" ;;
+        e*) printf '%s\n' "${line:1}" >&2 ;;
+        x*) exit "${line:1}" ;;
+    esac
+done
+exit 1
+"""
+PROGRAMS = {"vx": ASK, "docker": ASK, "curl": "#!/bin/sh\nprintf 200\n", "sleep": f"#!/bin/sh\nexec {shutil.which('sleep')} 0.01\n"}
 
 
-def cut_off(state):
-    """At the call with this number, and once more at the first removal if SECOND is set."""
-    state["calls"] += 1
-    first = state["calls"] == int(os.environ.get("CUT", 0))
-    second = "SECOND" in os.environ and state["cut"] == 1 and "remove" in args
-    state["cut"] += first or second
-    return first or second
+class End(Exception):
+    """A call to a fake is over, with this code and these last words."""
+
+    def __init__(self, code=0, words=""):
+        super().__init__(code, words)
+        self.code, self.words = code, words
 
 
-def interrupt():
-    script = int((home / "script").read_text())
-    if os.environ["HOW"] == "ctrl+c":
-        os.killpg(script, signal.SIGINT)
-    else:
-        os.kill(script, signal.SIGTERM)
+class Fake(socketserver.ThreadingTCPServer):
+    """vx and docker, with all that they have made. Each call has a connection and a thread of its own."""
+
+    daemon_threads = True
+    block_on_close = False
+    request_queue_size = 100
+
+    def __init__(self, folder, settings):
+        super().__init__(("127.0.0.1", 0), Call)
+        self.folder, self.settings, self.fault = folder, settings, settings.get("FAULT")
+        self.lock = threading.RLock()
+        self.things, self.later, self.containers, self.saved = {}, {}, {}, {}
+        self.count = self.calls = self.cut = self.looks = 0
+        self.first_made = None  # the number of the first call that made something
+        threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
+
+    def is_cut_off(self, args):
+        """At the call with this number, and once more at the first removal if SECOND is set."""
+        with self.lock:
+            self.calls += 1
+            first = self.calls == int(self.settings.get("CUT", 0))
+            second = "SECOND" in self.settings and self.cut == 1 and "remove" in args
+            self.cut += first or second
+            return first or second
+
+    def interrupt(self):
+        script = int((self.folder / "script").read_text())
+        if self.settings["HOW"] == "ctrl+c":
+            os.killpg(script, signal.SIGINT)
+        else:
+            os.kill(script, signal.SIGTERM)
 
 
-def make(kind, **more):
-    """A call that is cut off has reached virtax all the same: its thing is there a little later."""
-    def begin(state):
-        state["count"] += 1
-        thing = {"id": f"{kind}-{state['count']}", "kind": kind, "name": flag("--name"), "label": flag("--label"), **more}
-        if any((t["kind"], t["name"]) == (kind, thing["name"]) for t in state["things"].values()):
-            sys.exit(f"there is a {kind} with the name {thing['name']}")
-        state["later"][thing["id"]] = thing
-        return thing, cut_off(state)
-    thing, now = change(begin)
-    if now:
-        interrupt()
-        time.sleep(0.1)
-    change(lambda state: state["things"].update({thing["id"]: state["later"].pop(thing["id"], thing)}))
-    print(json.dumps(thing))
-    sys.exit()
+class Call(socketserver.StreamRequestHandler):
+    def handle(self):
+        try:
+            name = self.word()
+            self.args = [self.word() for _ in range(int(self.word()))]
+            try:
+                (self.docker if name == "docker" else self.vx)()
+                raise End
+            except End as end:
+                if end.words:
+                    self.say(end.words, "e")
+                self.say(end.code, "x")
+        except OSError:
+            pass  # whoever asked was ended
 
+    def word(self):
+        word = b""
+        while not word.endswith(b"\0"):
+            one = self.rfile.read(1)
+            if not one:
+                raise ConnectionError("it asked only half")
+            word += one
+        return word[:-1].decode()
 
-see = lambda: change(lambda state: json.loads(json.dumps(state)))
-if name == "docker":
-    if args[0] == "run":
-        def begin(state):
-            state["count"] += 1
-            state["containers"][str(state["count"])] = flag("--label")
-            return str(state["count"]), cut_off(state)
-        its, now = change(begin)
+    def say(self, words, kind="o"):
+        self.wfile.write("".join(f"{kind}{line}\n" for line in str(words).split("\n")).encode())
+
+    def flag(self, key):
+        return self.args[self.args.index(key) + 1] if key in self.args else None
+
+    def is_ended(self):
+        """The program that asked is gone. While it waits for us, it says nothing."""
+        return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
+
+    def make(self, kind, **more):
+        """A call that is cut off has reached virtax all the same: its thing is there a little later."""
+        fake = self.server
+        with fake.lock:
+            fake.count += 1
+            thing = {"id": f"{kind}-{fake.count}", "kind": kind, "name": self.flag("--name"), "label": self.flag("--label"), **more}
+            if any((t["kind"], t["name"]) == (kind, thing["name"]) for t in fake.things.values()):
+                raise End(1, f"there is a {kind} with the name {thing['name']}")
+            fake.later[thing["id"]] = thing
+            now = fake.is_cut_off(self.args)
+            fake.first_made = fake.first_made or fake.calls
         if now:
-            interrupt()
-        client = re.search(r"VALUES \((\d)", sys.stdin.read())[1]
-        def save(state):
-            if its not in state["containers"]:
-                sys.exit(137)
-            state["saved"][client] = state["saved"].get(client, 0) + 1
-            return state["saved"][client]
-        while True:
-            print(change(save), flush=True)
-            time.sleep(0.005)
-    if change(cut_off):
-        interrupt()
-    if args[0] == "ps":
-        if os.environ.get("FAULT") == "no docker at the end" and "-aq" in args:
-            sys.exit("no docker")
-        print("\n".join(i for i, label in see()["containers"].items() if f"label={label}" == flag("--filter")))
-    if args[0] == "kill":
-        change(lambda state: [state["containers"].pop(i, None) for i in args[1:]])
-    sys.exit()
+            fake.interrupt()
+            time.sleep(0.1)
+            if self.is_ended():
+                raise End  # then the list shows it, the second time that somebody asks
+        with fake.lock:
+            if thing["id"] in fake.later:  # or it was seen meanwhile, and may be removed already
+                fake.things[thing["id"]] = fake.later.pop(thing["id"])
+        self.say(json.dumps(thing))
+        raise End
 
-kind, verb = (args + [""])[:2]
-if kind == "version":
-    print("a fake of vx")
-    sys.exit()
-if verb == "create" and kind == "machine":
-    make("machine", disk=args[2], point=flag("--point"))
-if verb == "capture":
-    make("point", saved=[last for _, last in sorted(see()["saved"].items())])
-if verb in ("create", "from-image"):
-    make(kind)
-if verb == "copy":
-    make("disk", source=args[2])
-if change(cut_off):
-    interrupt()
-if verb == "list":
-    if os.environ.get("FAULT") == "no first list" and see()["calls"] == 1:
-        sys.exit("no connection")
-    def look(state):
-        found = [t for t in state["things"].values() if t["kind"] == kind and flag("--label") in (None, t["label"])]
-        state["things"].update(state["later"])
-        state["later"] = {}
-        return found
-    print(json.dumps({kind + "s": change(look)}))
-    sys.exit()
-if verb == "tunnel":
-    print("127.0.0.1:4242", flush=True)
-    time.sleep(1000)
-if verb in ("wait", "stop"):
-    sys.exit()
-if verb == "remove":
-    change(lambda state: state["things"].pop(args[2]))
-    sys.exit()
-things = see()["things"]
-thing = things[args[2]]
-if verb == "get":
-    print(json.dumps({"disks": [{"name": "boot", "disk": "frozen in " + thing["id"]}]}))
-elif verb == "logs":
-    print("ready" if os.environ.get("FAULT") == "clean" else "database system was not properly shut down; automatic recovery in progress")
-elif verb == "exec":
-    text = " ".join(args)
-    point = things.get(things.get(thing["disk"], {}).get("source", "").replace("frozen in ", ""))
-    if "SELECT 1\"" in text:
-        print(1)
-    elif "pg_postmaster_start_time" in text:
-        print("always the same" if os.environ.get("FAULT") == "old memory" else thing["id"])
-    elif "LEFT JOIN" in text:
-        # The script waits for 50 answers of each client before its first cut. So with 10 there, one is missing at any speed.
-        lost = os.environ.get("FAULT") == "a lost save"
-        for saved in point["saved"]:
-            there = 10 if lost else saved
-            print(f"{there}|{there}")
-    elif "php" in args:
-        first, tail = args[-2:]
-        blind, dirty = os.environ.get("FAULT") == "blind", os.environ.get("FAULT") == "somebody else"
-        found = not blind if tail.startswith("anary") else dirty or see()["looks"] >= 2
-        change(lambda state: state.update(looks=state["looks"] + 1))
-        print(json.dumps({"mib_read": 250, "found": int(found), "parts_not_read": 0}))
-'''
+    def cut_off(self):
+        if self.server.is_cut_off(self.args):
+            self.server.interrupt()
+
+    def docker(self):
+        fake, args = self.server, self.args
+        if args[0] == "run":
+            client = re.search(r"VALUES \((\d)", self.word())[1]
+            with fake.lock:
+                fake.count += 1
+                its = str(fake.count)
+                fake.containers[its] = self.flag("--label")
+                now = fake.is_cut_off(args)
+            if now:
+                fake.interrupt()
+            while True:
+                with fake.lock:
+                    if its not in fake.containers:
+                        raise End(137)
+                    fake.saved[client] = saved = fake.saved.get(client, 0) + 1
+                self.say(saved)
+                # The script waits for 50. After them, there is no hurry.
+                time.sleep(0.005 if saved < 50 else 0.02)
+        self.cut_off()
+        with fake.lock:
+            if args[0] == "ps":
+                if fake.fault == "no docker at the end" and "-aq" in args:
+                    raise End(1, "no docker")
+                found = [i for i, label in fake.containers.items() if f"label={label}" == self.flag("--filter")]
+                if found:
+                    self.say("\n".join(found))
+            if args[0] == "kill":
+                for one in args[1:]:
+                    fake.containers.pop(one, None)
+
+    def vx(self):
+        fake, args = self.server, self.args
+        kind, verb = (args + [""])[:2]
+        if kind == "version":
+            self.say("a fake of vx")
+            return
+        if verb == "create" and kind == "machine":
+            self.make("machine", disk=args[2], point=self.flag("--point"))
+        if verb == "capture":
+            with fake.lock:
+                saved = [last for _, last in sorted(fake.saved.items())]
+            self.make("point", saved=saved)
+        if verb in ("create", "from-image"):
+            self.make(kind)
+        if verb == "copy":
+            self.make("disk", source=args[2])
+        self.cut_off()
+        if verb == "tunnel":
+            self.say("127.0.0.1:4242")
+            self.connection.recv(1)  # until somebody ends it
+            return
+        if verb in ("wait", "stop"):
+            return
+        with fake.lock:
+            if verb == "list":
+                if fake.fault == "no first list" and fake.calls == 1:
+                    raise End(1, "no connection")
+                found = [t for t in fake.things.values() if t["kind"] == kind and self.flag("--label") in (None, t["label"])]
+                # Only from the next list of this kind on.
+                for late in [t for t in fake.later.values() if t["kind"] == kind]:
+                    fake.things[late["id"]] = fake.later.pop(late["id"])
+                self.say(json.dumps({kind + "s": found}))
+            elif args[2] not in fake.things:
+                raise End(1, f"there is no {args[2]}")
+            elif verb == "remove":
+                del fake.things[args[2]]
+            else:
+                self.about(fake.things[args[2]], verb)
+
+    def about(self, thing, verb):
+        fake, args = self.server, self.args
+        if verb == "get":
+            self.say(json.dumps({"disks": [{"name": "boot", "disk": "frozen in " + thing["id"]}]}))
+        elif verb == "logs":
+            self.say("ready" if fake.fault == "clean" else "database system was not properly shut down; automatic recovery in progress")
+        elif verb == "exec":
+            text = " ".join(args)
+            point = fake.things.get(fake.things.get(thing["disk"], {}).get("source", "").replace("frozen in ", ""))
+            if "SELECT 1\"" in text:
+                self.say(1)
+            elif "pg_postmaster_start_time" in text:
+                self.say("always the same" if fake.fault == "old memory" else thing["id"])
+            elif "LEFT JOIN" in text:
+                # The script waits for 50 answers of each client before its first cut. So with 10 there, one is missing at any speed.
+                for saved in point["saved"]:
+                    there = 10 if fake.fault == "a lost save" else saved
+                    self.say(f"{there}|{there}")
+            elif "php" in args:
+                tail = args[-1]
+                blind, dirty = fake.fault == "blind", fake.fault == "somebody else"
+                found = not blind if tail.startswith("anary") else dirty or fake.looks >= 2
+                fake.looks += 1
+                self.say(json.dumps({"mib_read": 250, "found": int(found), "parts_not_read": 0}))
 
 
 class Run:
     """One run of a script, in a copy of the repo that has only what it needs."""
 
-    def __init__(self, script, **settings):
+    def __init__(self, script, text=None, **settings):
+        """`text`: a script that is not in the repo, only in this copy."""
         self.folder = pathlib.Path(tempfile.mkdtemp(prefix="live-run-"))
         root, fake, programs = self.folder / "repo", self.folder / "fake", self.folder / "bin"
         for folder in (root / "infra", fake, programs, self.folder / "tmp"):
@@ -172,27 +250,33 @@ class Run:
         # Without the stored results: what lies there afterwards is from this run.
         shutil.copytree(HERE, root / "evidence", ignore=lambda folder, names: [
             n for n in names if n == "results" or folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
+        if text:
+            (root / "evidence" / script).mkdir()
+            (root / "evidence" / script / "live.sh").write_text(text)
+            (root / "evidence" / script / "live.sh").chmod(0o755)
         shutil.copy(HERE.parent / "infra/lib.sh", root / "infra")
         (root / "infra/vm.sh").write_text("#!/bin/sh\n[ \"$1\" != env ] || echo VIRTAX_REGISTRY=r VIRTAX_REGISTRY_PUSH=p\n")
         (root / "infra/vm.sh").chmod(0o755)
-        for name, text in ({"vx": FAKE, "docker": FAKE} | QUICK).items():
-            (programs / name).write_text(text)
+        for name, words in PROGRAMS.items():
+            (programs / name).write_text(words)
             (programs / name).chmod(0o755)
-        self.state = fake / "state"
-        self.state.write_text(json.dumps({"things": {}, "later": {}, "containers": {}, "saved": {}, "count": 0, "calls": 0, "cut": 0, "looks": 0}))
         git = ["git", "-C", str(root), "-c", "user.name=a test", "-c", "user.email=test@example.invalid"]
         for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "all"]):
             subprocess.run(git + command, check=True, env=os.environ | {"GIT_CONFIG_GLOBAL": "/dev/null"})
         settings = {key: str(value) for key, value in settings.items()}
+        self.fake = Fake(fake, settings)
         begin = 'echo $$ >"$FAKE/script"; exec "$0"'
         with (self.folder / "terminal").open("wb") as terminal:
             self.code = subprocess.run(
                 ["bash", "-c", begin, root / "evidence" / script / "live.sh"], stdin=subprocess.DEVNULL, stdout=terminal,
                 stderr=subprocess.STDOUT, start_new_session=True, timeout=100,
-                env=os.environ | {"PATH": f"{programs}:{os.environ['PATH']}", "FAKE": str(fake), "TMPDIR": str(self.folder / "tmp")} | settings).returncode
+                env=os.environ | {"PATH": f"{programs}:{os.environ['PATH']}", "FAKE": str(fake), "FAKE_PORT": str(self.fake.server_address[1]),
+                                  "TMPDIR": str(self.folder / "tmp")} | settings).returncode
         (file,) = (root / "evidence" / script / "results").iterdir()
-        self.said, self.state = file.read_text(), json.loads(self.state.read_text())
-        self.left = [*self.state["things"], *self.state["later"], *self.state["containers"]]
+        self.said = file.read_text()
+        self.left = [*self.fake.things, *self.fake.later, *self.fake.containers]
+        self.fake.shutdown()
+        self.fake.server_close()
         shutil.rmtree(self.folder, ignore_errors=True)  # a fake that was cut off can still be ending
 
 
@@ -240,18 +324,34 @@ class Scripts(unittest.TestCase):
 
     def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
         run = Run("what-is-left", FAULT="no first list")
-        self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
+        self.assertEqual((run.code, run.fake.count, run.left), (1, 0, []), run.said)
 
     def test_a_docker_that_gives_no_list_does_not_say_that_no_container_is_left(self):
         run = Run("what-is-left", FAULT="no docker at the end")
         self.assertEqual((run.code, run.left), (1, []), run.said)
         self.assertIn("NOBODY KNOWS if there are still containers", run.said)
 
+    def test_what_the_cleanup_says_is_seen_also_if_the_cut_comes_while_a_job_begins(self):
+        """`in_background ... >FILE` sends the output of the whole script to FILE for this moment."""
+        run = Run("cut-inside", text="""#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "$0")/../live-run.sh"
+begin cut-inside
+set -T
+trap '[ "$BASH_COMMAND" != "set +m" ] || kill -INT $$' DEBUG # inside of in_background
+in_background sleep 1 >"$WORK/job" 2>&1
+echo "it was not cut off"
+""")
+        self.assertNotIn("it was not cut off", run.said)
+        self.assertTrue(run.said.endswith("== cleanup\nNOT as expected, see above\n\nended with: 130\n"), run.said)
+
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []
         scripts = ("power-cuts", "what-is-left")
         for script, whole in zip(scripts, side_by_side([(script, {}) for script in scripts]), strict=True):
-            calls = whole.state["calls"]
+            calls = whole.fake.calls
+            # Here there is only one thing, and the first list doesn't show it yet. So one look at nothing is not enough.
+            cuts.append((script, whole.fake.first_made, "ctrl+c", {"HOW": "ctrl+c", "CUT": whole.fake.first_made}))
             step = max(1, calls // 24)
             for number, at in enumerate(range(2, calls, step)):
                 how = ("ctrl+c", "kill", "twice")[number % 3]
@@ -260,7 +360,7 @@ class Scripts(unittest.TestCase):
         runs = side_by_side([(script, settings) for script, _, _, settings in cuts])
         for (script, at, how, _), run in zip(cuts, runs, strict=True):
             with self.subTest(script=script, at=at, how=how):
-                self.assertGreater(run.state["cut"], 0)
+                self.assertGreater(run.fake.cut, 0)
                 self.assertEqual(run.left, [], run.said)
                 self.assertIn("ended with: ", run.said)
                 # One that had its result before it was cut off keeps it.
