@@ -1,0 +1,72 @@
+command:  ./crates/adapters/virtax/first-call.sh 
+commit:   511fe74041023f2b3848dfff32d6339bbcf27b45
+date:     2026-12-24T21:58:03Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 21.77 at the start). Times are not for publishing
+beside:   jobs of ours in the fourth build place, light jobs of ours, and other programs of this computer's owner. No merge check: this run held heavy-1 and three of the four build places
+connections: (written afterwards) at most 128,074 of the 262,144 places in this computer's connection table, noted every 2 s from 14 s after the start.
+          The kernel log's last "table full" was at 23:57:29 local time, 33 s before the start, and there was none during the run
+
+
+running 1 test
+test the_first_call_of_a_new_fork_arrives has been running for over 60 seconds
+mch_88aae92f9bf50c3db30f: the forks are copied from it, own address 10.64.0.2
+mch_092b377fa0b4f5811880: healthy 871 ms after running (asked 3, no answer 2), first call after 289 ms: 200 mch_092b377fa0b4f5811880, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_092b377fa0b4f5811880
+mch_1f08220566755473609d: healthy 2558 ms after running (asked 9, no answer 8), first call after 119 ms: 200 mch_1f08220566755473609d, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_1f08220566755473609d
+mch_589080f84ddaf6f52b0a: healthy 2056 ms after running (asked 7, no answer 6), first call after 109 ms: 200 mch_589080f84ddaf6f52b0a, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_589080f84ddaf6f52b0a
+mch_9f64f381781fb140aafb: healthy 1424 ms after running (asked 5, no answer 4), first call after 97 ms: 200 mch_9f64f381781fb140aafb, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_9f64f381781fb140aafb
+mch_cfe8ef8caa6c409bb585: healthy 1297 ms after running (asked 5, no answer 4), first call after 49 ms: 200 mch_cfe8ef8caa6c409bb585, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_cfe8ef8caa6c409bb585
+mch_f5e1e0b07408e3259707: healthy 291 ms after running (asked 1, no answer 0), first call after 54 ms: 200 mch_f5e1e0b07408e3259707, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_f5e1e0b07408e3259707
+mch_c85d82041afa30c5f8b0: healthy 218 ms after running (asked 1, no answer 0), first call after 36 ms: 200 mch_c85d82041afa30c5f8b0, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_c85d82041afa30c5f8b0
+mch_83d409b290e0729b5f97: healthy 409 ms after running (asked 2, no answer 1), first call after 41 ms: 200 mch_83d409b290e0729b5f97, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_83d409b290e0729b5f97
+mch_35190371ebfb87ac2e87: healthy 380 ms after running (asked 2, no answer 1), first call after 38 ms: 200 mch_35190371ebfb87ac2e87, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_35190371ebfb87ac2e87
+mch_e389737fe3fcd09147ab: healthy 277 ms after running (asked 1, no answer 0), first call after 37 ms: 200 mch_e389737fe3fcd09147ab, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_e389737fe3fcd09147ab
+mch_b4f245d3b7b33d971211: healthy 259 ms after running (asked 1, no answer 0), first call after 46 ms: 200 mch_b4f245d3b7b33d971211, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_b4f245d3b7b33d971211
+mch_c6bbb7085c8b8b3589e4: healthy 248 ms after running (asked 1, no answer 0), first call after 38 ms: 200 mch_c6bbb7085c8b8b3589e4, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_c6bbb7085c8b8b3589e4
+mch_5bb8497dd2ec08a8f7ed: healthy 268 ms after running (asked 1, no answer 0), first call after 36 ms: 200 mch_5bb8497dd2ec08a8f7ed, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_5bb8497dd2ec08a8f7ed
+mch_d7ca9b585aa5963cbd6b: healthy 278 ms after running (asked 1, no answer 0), first call after 33 ms: 200 mch_d7ca9b585aa5963cbd6b, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_d7ca9b585aa5963cbd6b
+mch_6e20fbb28effd63f58c1: healthy 256 ms after running (asked 1, no answer 0), first call after 35 ms: 200 mch_6e20fbb28effd63f58c1, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_6e20fbb28effd63f58c1
+mch_6028a628ab701d1ae0f3: healthy 266 ms after running (asked 1, no answer 0), first call after 37 ms: 200 mch_6028a628ab701d1ae0f3, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_6028a628ab701d1ae0f3
+mch_3a1f2f1775cd27793d36: healthy 248 ms after running (asked 1, no answer 0), first call after 52 ms: 200 mch_3a1f2f1775cd27793d36, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_3a1f2f1775cd27793d36
+mch_6ebe3e7eb29a52968beb: healthy 249 ms after running (asked 1, no answer 0), first call after 40 ms: 200 mch_6ebe3e7eb29a52968beb, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_6ebe3e7eb29a52968beb
+mch_73417bdba62ca9ffa8c2: healthy 298 ms after running (asked 1, no answer 0), first call after 35 ms: 200 mch_73417bdba62ca9ffa8c2, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_73417bdba62ca9ffa8c2
+mch_d8d8d1da6c699b511cc6: healthy 270 ms after running (asked 1, no answer 0), first call after 35 ms: 200 mch_d8d8d1da6c699b511cc6, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_d8d8d1da6c699b511cc6
+mch_28e65e64f000d5f662aa: healthy 252 ms after running (asked 1, no answer 0), first call after 39 ms: 200 mch_28e65e64f000d5f662aa, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_28e65e64f000d5f662aa
+mch_240b82b511d03c6da719: healthy 271 ms after running (asked 1, no answer 0), first call after 42 ms: 200 mch_240b82b511d03c6da719, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_240b82b511d03c6da719
+mch_3de622cf64086c53fcb7: healthy 247 ms after running (asked 1, no answer 0), first call after 85 ms: 200 mch_3de622cf64086c53fcb7, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_3de622cf64086c53fcb7
+mch_eb3fe37b5ddcba29e286: healthy 299 ms after running (asked 1, no answer 0), first call after 33 ms: 200 mch_eb3fe37b5ddcba29e286, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_eb3fe37b5ddcba29e286
+mch_3fe1e455cd3ccc8cc452: healthy 280 ms after running (asked 1, no answer 0), first call after 31 ms: 200 mch_3fe1e455cd3ccc8cc452, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_3fe1e455cd3ccc8cc452
+mch_d218df766afb052bd925: healthy 298 ms after running (asked 1, no answer 0), first call after 43 ms: 200 mch_d218df766afb052bd925, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_d218df766afb052bd925
+mch_945452bfbe1683abe5c4: healthy 252 ms after running (asked 1, no answer 0), first call after 47 ms: 200 mch_945452bfbe1683abe5c4, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_945452bfbe1683abe5c4
+mch_0f2f52f65c57b80f1037: healthy 278 ms after running (asked 1, no answer 0), first call after 32 ms: 200 mch_0f2f52f65c57b80f1037, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_0f2f52f65c57b80f1037
+mch_aaf35e6b39135777c91c: healthy 286 ms after running (asked 1, no answer 0), first call after 40 ms: 200 mch_aaf35e6b39135777c91c, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_aaf35e6b39135777c91c
+mch_ff0b3f83d03290c67c38: healthy 347 ms after running (asked 2, no answer 1), first call after 26 ms: 200 mch_ff0b3f83d03290c67c38, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_ff0b3f83d03290c67c38
+mch_2a79207aee0a96f871f5: healthy 253 ms after running (asked 1, no answer 0), first call after 188 ms: 200 mch_2a79207aee0a96f871f5, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_2a79207aee0a96f871f5
+mch_6a011903b607d077737d: healthy 165 ms after running (asked 1, no answer 0), first call after 213 ms: 200 mch_6a011903b607d077737d, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_6a011903b607d077737d
+mch_c6e6edb3d7d419753dd5: healthy 361 ms after running (asked 2, no answer 1), first call after 219 ms: 200 mch_c6e6edb3d7d419753dd5, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_c6e6edb3d7d419753dd5
+mch_6a4fadff23ac142160e4: healthy 290 ms after running (asked 1, no answer 0), first call after 248 ms: 200 mch_6a4fadff23ac142160e4, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_6a4fadff23ac142160e4
+mch_7cdc4835f09d2811e447: healthy 454 ms after running (asked 2, no answer 1), first call after 170 ms: 200 mch_7cdc4835f09d2811e447, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_7cdc4835f09d2811e447
+mch_ee065bce6e1633e27b99: healthy 273 ms after running (asked 1, no answer 0), first call after 96 ms: 200 mch_ee065bce6e1633e27b99, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_ee065bce6e1633e27b99
+mch_2bf2d75c880b159129e6: healthy 269 ms after running (asked 1, no answer 0), first call after 79 ms: 200 mch_2bf2d75c880b159129e6, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_2bf2d75c880b159129e6
+mch_1eb5533757e4c8a5979e: healthy 268 ms after running (asked 1, no answer 0), first call after 66 ms: 200 mch_1eb5533757e4c8a5979e, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_1eb5533757e4c8a5979e
+mch_19ac3c26cf640f5d1afa: healthy 231 ms after running (asked 1, no answer 0), first call after 72 ms: 200 mch_19ac3c26cf640f5d1afa, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_19ac3c26cf640f5d1afa
+mch_fbcc13bdaebe30585dfb: healthy 163 ms after running (asked 1, no answer 0), first call after 40 ms: 200 mch_fbcc13bdaebe30585dfb, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_fbcc13bdaebe30585dfb
+mch_cb85a78747c885a2e21b: healthy 56 ms after running (asked 1, no answer 0), first call after 22 ms: 200 mch_cb85a78747c885a2e21b, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_cb85a78747c885a2e21b
+mch_81c768ad015a99ea303b: healthy 71 ms after running (asked 1, no answer 0), first call after 29 ms: 200 mch_81c768ad015a99ea303b, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_81c768ad015a99ea303b
+mch_846021282b9883baecfe: healthy 244 ms after running (asked 1, no answer 0), first call after 513 ms: 200 mch_846021282b9883baecfe, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_846021282b9883baecfe
+mch_acba45b78c125aa17439: healthy 780 ms after running (asked 3, no answer 2), first call after 72 ms: 200 mch_acba45b78c125aa17439, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_acba45b78c125aa17439
+mch_1a4042c568281f00e9d2: healthy 873 ms after running (asked 3, no answer 2), first call after 112 ms: 200 mch_1a4042c568281f00e9d2, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_1a4042c568281f00e9d2
+mch_3d343fe07635d5fb5762: healthy 741 ms after running (asked 3, no answer 2), first call after 108 ms: 200 mch_3d343fe07635d5fb5762, from 10.64.0.3, own address 10.64.0.3, second call: 200 mch_3d343fe07635d5fb5762
+mch_49593f260b23792bf617: healthy 747 ms after running (asked 3, no answer 2), first call after 109 ms: 200 mch_49593f260b23792bf617, from 10.64.0.4, own address 10.64.0.4, second call: 200 mch_49593f260b23792bf617
+mch_8a9dd63d4426bc4496ac: healthy 565 ms after running (asked 2, no answer 1), first call after 194 ms: 200 mch_8a9dd63d4426bc4496ac, from 10.64.0.6, own address 10.64.0.6, second call: 200 mch_8a9dd63d4426bc4496ac
+mch_83982e63faa1891d2918: healthy 823 ms after running (asked 3, no answer 2), first call after 202 ms: 200 mch_83982e63faa1891d2918, from 10.64.0.5, own address 10.64.0.5, second call: 200 mch_83982e63faa1891d2918
+mch_a005589cfa9ec04a3d41: healthy 574 ms after running (asked 2, no answer 1), first call after 326 ms: 200 mch_a005589cfa9ec04a3d41, from 10.64.0.7, own address 10.64.0.7, second call: 200 mch_a005589cfa9ec04a3d41
+50 of 50 first calls arrived
+health questions without an answer: at most 8 for one fork
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 117.94s
+
+all first calls arrived, everything removed
+
+ended with: 0

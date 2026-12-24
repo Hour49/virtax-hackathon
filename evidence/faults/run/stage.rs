@@ -132,6 +132,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         contract: read(&manifest["data_contract"]["version"]),
         keeps: read(&manifest["data_contract"]["keeps"]),
         renames: read(&manifest["operation_renames"]),
+        label_renames: vec![],
     }
 }
 
@@ -292,7 +293,7 @@ impl Stage {
         its.clean_point = self.fleet.publish(&build).await.unwrap();
         its.release = release.id.clone();
         if let Some(check) = &line.check {
-            its.check = check.clone();
+            its.check = check.clone().into();
         }
         self.ledger.save_version(&row).await.unwrap();
     }
@@ -447,6 +448,7 @@ impl Stage {
         }
         let outside = record::Outside {
             observations: self.visits.clone(),
+            names: self.live.clone(),
             clock: self.clock.clone(),
             compare: compare::compare,
         };

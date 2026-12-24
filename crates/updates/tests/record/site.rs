@@ -14,14 +14,16 @@ use yours_core::formats::release::{OperationName, Release};
 use yours_core::ids::{FormId, MachineId, PersonId, TestWorldId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::guest::{Method, Page, PageRequest};
-use yours_core::ports::live::StoreError;
+use yours_core::ports::live::{Names, StoreError};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{
     CheckError, DataOperation, Observation, Observations, VisitError,
 };
+use yours_core::serves::World;
 use yours_testkit::build::{machine, person, release, school_time};
 use yours_testkit::run;
+use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
 use yours_updates::compare::{
     CompareInput, Comparison, NoPage, RecordedStep, Run, RunState, StepKey, Verdict,
@@ -147,11 +149,17 @@ pub struct Seen {
     pub at: u64,
 }
 
+type Everybody = Result<BTreeMap<PersonId, String>, StoreError>;
+
 pub struct Site {
     clock: Arc<FakeClock>,
     replies: Mutex<BTreeMap<(usize, String), Reply>>,
     seen: Mutex<Vec<Seen>>,
     busy: Mutex<BTreeSet<usize>>,
+    /// Who is in the school of each world.
+    people: Mutex<BTreeMap<World, Everybody>>,
+    /// Which world was asked for them, and how many visits there were before.
+    asked_for_names: Mutex<Vec<(World, usize)>>,
 }
 
 impl Site {
@@ -161,6 +169,8 @@ impl Site {
             replies: Mutex::default(),
             seen: Mutex::default(),
             busy: Mutex::default(),
+            people: Mutex::default(),
+            asked_for_names: Mutex::default(),
         }
     }
 
@@ -180,6 +190,33 @@ impl Site {
         });
         let planned = self.replies.lock().unwrap().get(&(world, what)).cloned();
         planned.unwrap_or_else(|| with_status(404, "There is no such page"))
+    }
+}
+
+/// Every test world here is called after its place in the list.
+pub fn world_of(world: usize) -> World {
+    World::Test(TestWorldId::new(format!("world-{world}")).unwrap())
+}
+
+pub fn people(all: &[(&str, &str)]) -> BTreeMap<PersonId, String> {
+    let all = all.iter();
+    all.map(|(id, name)| (person(id), (*name).to_owned()))
+        .collect()
+}
+
+/// The invented school, if the test says nothing else.
+impl Names for Site {
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
+        Box::pin(async move {
+            let before = self.seen.lock().unwrap().len();
+            let mut asked = self.asked_for_names.lock().unwrap();
+            asked.push((world.clone(), before));
+            let planned = self.people.lock().unwrap().get(world).cloned();
+            planned.unwrap_or_else(|| {
+                let school = School::invented().people.into_iter();
+                Ok(school.map(|one| (one.id, one.name)).collect())
+            })
+        })
     }
 }
 
@@ -310,6 +347,7 @@ pub fn new_release() -> NewRelease {
         contract: example.data_contract.version,
         keeps: example.data_contract.keeps.as_slice().to_vec(),
         renames: example.operation_renames.as_slice().to_vec(),
+        label_renames: vec![],
     }
 }
 
@@ -327,9 +365,20 @@ impl Stage {
         self.site.replies.lock().unwrap().insert(place, reply);
     }
 
+    /// Who is in the school of this world, or how the question ends.
+    pub fn school_of(&self, world: usize, everybody: Everybody) {
+        let mut people = self.site.people.lock().unwrap();
+        people.insert(world_of(world), everybody);
+    }
+
+    pub fn asked_for_names(&self) -> Vec<(World, usize)> {
+        self.site.asked_for_names.lock().unwrap().clone()
+    }
+
     pub fn recorder(&self) -> Recorder {
         let outside = Outside {
             observations: self.site.clone(),
+            names: self.site.clone(),
             clock: self.site.clock.clone(),
             compare: self.compare,
         };
@@ -470,6 +519,10 @@ pub fn no_page(step: &RecordedStep) -> Option<NoPage> {
 /// For a recorder that a test makes itself.
 impl Stage {
     pub fn observations(&self) -> Arc<dyn Observations> {
+        self.site.clone()
+    }
+
+    pub fn names(&self) -> Arc<dyn Names> {
         self.site.clone()
     }
 

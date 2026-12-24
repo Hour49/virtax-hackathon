@@ -66,6 +66,13 @@ build() {
     (cd "$ROOT" && CARGO_BUILD_JOBS=4 "${capped[@]}" cargo build -q --locked "$@")
 }
 
+# build_control EXAMPLE: the programs of `control` as somebody installs them, and this example beside them. Not in one
+# command: an example turns the feature `offline` on, and then the programs would have the fakes in them.
+build_control() {
+    build -p control --example "$1"
+    build -p control --bins
+}
+
 target_folder() { (cd "$ROOT" && cargo metadata --format-version 1 --no-deps | jq -er .target_directory); }
 
 # push NAME:TAG: the local image goes into the VM's registry. Prints how virtax names exactly this one.

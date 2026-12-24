@@ -97,15 +97,15 @@ A data request reads one machine and each version in the chain. Every call to th
 1. **Only `machine`, `version`, `approval`, and the lists of all versions and all updates.** Everything else stands in the line, also the list of machines. A list is remembered only as the whole table that was read, and never put together from rows.
 2. **The memory knows an answer or says "not known".** Whoever finds "not known" stands in the line, and then reads the file. That a row does not exist is never remembered.
 3. **From the call of a write until its end, its row and the list of its table are "not known".** That holds for each write of its own when two of them wait, and also when nobody waits for the write any more. Whoever asks stands in the line, behind the commit.
-4. **A write never puts a row into the memory. It only makes it forget,** before its caller hears the answer, and also after an error or `Changed`. The next read brings the row from the file. If that fails, whoever asks hears that the ledger is unavailable, and is refused.
+4. **A write never puts a row into the memory. It only makes it forget,** after the commit and before its caller hears the answer, and also after an error or `Changed`. The next read brings the row from the file. If that fails, whoever asks hears that the ledger is unavailable, and is refused.
 5. **After a start the memory is empty.** A crash between the commit and the memory therefore leaves nothing old.
 6. **Only the thread that has the file fills the memory.** If it breaks, nothing is answered from memory any more. No file may have two open ledgers in one program: each would miss what the other one writes. `crates/layers/tests/one_ledger.rs` looks where we open it.
 
 What it must never do: let an old epoch or a machine that is gone pass, not for one moment.
 
-**The tests:** `crates/adapters/sqlite/tests/same_program.rs` runs on a real file, with every write of the port except the journal of operations. The ledger's thread is stopped in the commit, after it, and in the middle of the answer, and each time another caller reads the row and its lists. The same with a write that nobody waits for any more, with an answer that is lost, and with a thread that breaks. `apps/control/tests/shell/held_commit.rs` asks for data through `control` while the commit of somebody else stands still. **Two things have no test:** a file that can't be read any more after a lost answer, and the time on a slow disk.
+**The tests:** `crates/adapters/sqlite/tests/same_program.rs` runs on a real file, with every write of the port except the journal of operations. The ledger's thread is stopped in the commit, after it, and in the middle of the answer, and each time another caller reads the row and its lists. The same with a write that nobody waits for any more, with an answer that is lost, and with a thread that breaks. `apps/control/tests/shell/held_commit.rs` asks for data through `control` while the commit of somebody else stands still. **Two things have no test:** a file that can't be read any more after a lost answer, and the time on a slow disk. **Two rules have none either, because nobody can see them from outside while a file has one ledger:** that "does not exist" is never remembered (rule 2), and that the row is forgotten after the commit and not before it (rule 4).
 
-**What still waits:** a page that wakes or starts a machine, because that writes, and the first read of a row after each write of it.
+**What still waits:** a page that wakes or starts a machine, because that writes, and the first read of a row after a start and after each write of it.
 
 ## One save, one transaction
 

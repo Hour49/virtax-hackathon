@@ -18,7 +18,7 @@ use yours_core::ids::{
 };
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
-    MOST_SESSIONS, ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
+    MOST_SESSIONS, Names, ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
@@ -35,6 +35,7 @@ pub enum LiveCall {
     Role,
     Access,
     Everyone,
+    Names,
     ChangeAccess,
     Session,
     Job,
@@ -615,6 +616,24 @@ impl Database {
             last_switch: Some(switch.operation.clone()),
         };
         Ok(())
+    }
+}
+
+impl Names for FakeLive {
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Names, world, |database| {
+                let people = database.school.people.iter();
+                let names: BTreeMap<_, _> = people
+                    .map(|one| (one.id.clone(), one.name.clone()))
+                    .collect();
+                if names.is_empty() {
+                    let why = "there is nobody in the school".to_owned();
+                    return Err(StoreError::Damaged { why });
+                }
+                Ok(names)
+            })
+        })
     }
 }
 
