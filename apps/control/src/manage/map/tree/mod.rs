@@ -24,6 +24,7 @@ pub(super) use words::{NO_TREE, page};
 use yours_core::ids::{FamilyId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord};
+use yours_updates::plan::{Doubt, doubt};
 
 const STYLE: &str = include_str!("style.css");
 
@@ -53,8 +54,22 @@ struct Sign {
     /// Its level, from 0.
     at: usize,
     way: Way,
+    /// On the level that grows: what a person has to decide, or has decided.
+    doubt: Option<Doubt>,
     /// It has just come in.
     is_new: bool,
+}
+
+impl Sign {
+    /// `is_next`: it is a test on a copy, and nobody has moved.
+    fn says(&self, is_next: bool) -> String {
+        self.way.says(is_next, self.doubt)
+    }
+
+    /// Its tests have shown that it works there. A yes to a check that proves nothing has not.
+    fn is_shown_to_work(&self) -> bool {
+        self.way.is_there() && !matches!(self.doubt, Some(Doubt::Check | Doubt::CheckAndPage))
+    }
 }
 
 struct Branch<'a> {
@@ -220,6 +235,7 @@ impl Rings<'_> {
         let sign = |at, way| Sign {
             at,
             way,
+            doubt: None,
             is_new: false,
         };
         let live = self.levels.iter();
@@ -243,10 +259,11 @@ impl Rings<'_> {
         let mut signs = vec![sign(made, Way::Made)];
         signs.extend(ways);
         let next = self.updates + 1;
-        if let Some(way) = self.next_way(wish, past.now).filter(|_| made < next) {
+        if let Some((way, doubt)) = self.next_way(wish, past.now).filter(|_| made < next) {
             signs.push(Sign {
                 at: next,
                 way,
+                doubt,
                 is_new: self.marks.has_result(wish.number),
             });
         }
@@ -254,14 +271,16 @@ impl Rings<'_> {
     }
 
     /// On the level that grows. `now`: the version that people use, if an update has tested the wish before.
-    fn next_way(&self, wish: &Wish<'_>, now: Option<&VersionId>) -> Option<Way> {
+    fn next_way(&self, wish: &Wish<'_>, now: Option<&VersionId>) -> Option<(Way, Option<Doubt>)> {
         let (update, known) = (self.next?, wish.next.as_ref()?);
-        // The map takes any row of the wish. It can have two: the old build that is kept for a twig is
-        // tested too.
+        // The wish can have two rows: the old build that is kept for a twig is tested too.
         let now = now.unwrap_or(&wish.row.id);
         let mut results = self.facts.results.iter().flatten();
-        let own = results.find(|one| one.version == *now).map(how);
+        let own = results
+            .find(|one| one.version == *now)
+            .map(|one| how(one, update));
         let row = update.versions.get(now);
-        Some(Way::on_a_copy(own.unwrap_or(known.result), || came(row)))
+        let way = Way::on_a_copy(own.unwrap_or(known.result), || came(row));
+        Some((way, row.and_then(doubt)))
     }
 }

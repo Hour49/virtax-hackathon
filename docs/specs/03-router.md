@@ -234,6 +234,16 @@ It shows the words of the wish, and for each pair its place, the page as people 
 - **If the pages are too large, missing, damaged or can't be read, the page says so, and the owner can still answer.** What was left out is named. The update must not wait for something that nobody has any more.
 - It never loads itself again: that would throw away the place that somebody has scrolled to.
 
+**The question can be another one:** without the wish, its check passes in the new app too, or fails only in a way that proves nothing ([05](05-update-tester.md), "Does the check still prove something?"). In the update's row, `OwnCheck` of the last build is `LooksDifferent` then. The row does not say which of the two it was, so the sentence has to be true for both. Everywhere, "a page looks different" would be wrong for it, unless the comparison says so as well. Then both sentences are there.
+
+| Where | What it says |
+|---|---|
+| In the list of what waits for the owner, for each wish, and on the page of the question | "Without this wish, its check does not fail in the way that it should. Perhaps the new app does this by itself now, or the check does not see the difference." |
+| How the version stands | "Its check does not show whether it works with the new release." After a yes: "It comes along, because the owner said yes." After a no: "It stays behind, because the owner said no." |
+| In place of the two pages, if the comparison says that none looks different | "The comparison found no page that looks different." |
+| The two answers | "Take it along", and "Leave it behind" |
+| Under them | "If you leave it behind, we don't build it again: its check would say the same. Its people keep the old version if it is safe with the new data. Otherwise they get the normal app. The wish is kept." |
+
 **The pages are hostile,** because a version wrote them. So nothing of them is on `manage`:
 
 | | |
@@ -254,7 +264,7 @@ It shows the words of the wish, and for each pair its place, the page as people 
 
 **What it shows.** A picture, and under it the same facts in words. In the middle stands the main app with its release. Around it stand the wishes, each joined by a line to what it is built on, and beside each wish its machines. **While an update is going on, a second tree grows next to the first:** the new release, with every wish in the same place, first dotted, then marked with its result. When the switch has happened, the new tree moves into the place of the old one, and says that it is live now.
 
-A wish is marked as failed only when no try is left. Until then it is still being tested.
+A wish is marked as failed only when no try is left. Until then it is still being tested. After a no to a check that proves nothing, none is left. Then the words are "Update: it stays behind, because the owner said no.", because nothing shows that it does not work.
 
 | Fact | Where it comes from |
 |---|---|
@@ -303,9 +313,9 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 |---|---|
 | Not tested yet | Dotted circle |
 | Being built and tested | Half-filled disc |
-| Works | Full disc |
-| Works, but a page looks different | Diamond |
-| Does not work | Cross |
+| Works, or the owner said yes | Full disc |
+| A person decides: a page looks different, or its check proves nothing | Diamond |
+| Does not work, or the owner said no and its check proves nothing | Cross |
 | What it is built on does not work | Bar |
 | The tests did not say | Triangle |
 
@@ -351,7 +361,7 @@ The four reasons are those of "What a person hears after an update", with the sa
 - **A wish without a row in a done update** gets no sign on that level, only a dotted line, and is counted nowhere. In words: "release-2: it was not part of this update." We don't know more than that.
 - **A wish can have two rows in one update.** If a twig stays behind, the old build of its parent is kept for it, and the next update carries both builds over (`needed` in `run/clear.rs`). The branch follows the wish from build to build: in each update it takes the row of the version that came out of the one before. The kept build is not on the tree and is not counted.
 - **A wish that stayed behind can come back.** The next update tries again. Then its branch goes on at that level, and the gap stays visible.
-- **While an update is going on, nobody has moved.** So the level on top never says that a wish came along. A wish that passed has its way (`self`, `ai`, `along`) with the words "works by itself", "works, rebuilt by the AI, 1st try" or "works". All others have the results of the map: `waits`, `tested`, `failed`, `differs`, `parent-failed`, `unsure`. As soon as the update is done, the level is one like the others.
+- **While an update is going on, nobody has moved.** So the level on top never says that a wish came along. A wish that passed has its way (`self`, `ai`, `along`) with the words "works by itself", "works, rebuilt by the AI, 1st try" or "works". If its check proves nothing and the owner said yes, nobody has shown that it works. Then the words are "the owner said yes" or "rebuilt by the AI, 1st try, and the owner said yes", and it is not counted among those that work. All others have the results of the map: `waits`, `tested`, `failed`, `differs`, `parent-failed`, `unsure`. The words of a question about the check are "its check does not show whether it works", and after a no to it "stays behind, because the owner said no". As soon as the update is done, the level is one like the others.
 - **What we don't know is called unknown.** If the live database does not say who uses what within 2 seconds, all branches are equally thin, and the words say that we don't know how many people use them. Never 0. If the results of an update that is going on can't be read, the level on top has no signs, and the page says why. If the switch has begun and the live database does not say which release is live, nobody knows whether people have moved. Then the page says only that the switch has begun.
 
 **Thickness** is the number of people, by its root, so that 50 people don't cover their neighbours. Above the trunk stands how many use the normal app. In words: "1 person uses it.", "24 people use it.", "Nobody uses it now." or "We don't know how many people use it."

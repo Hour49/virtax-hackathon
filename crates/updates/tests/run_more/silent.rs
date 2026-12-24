@@ -42,7 +42,8 @@ pub fn shows(stage: &Stage, fails: &[(u64, FailureReason)]) -> CheckRun {
     check_run(&check, &fails).unwrap()
 }
 
-/// One round. The runs are, in this order, those of its own check and of the owner's two.
+/// One round. The runs are, in this order, that of its own check, the same without the wish if it passed, and
+/// those of the owner's two.
 fn round(stage: &Stage, program: &Program, runs: &[&[(u64, FailureReason)]]) {
     for fails in runs {
         stage.checks.shows.next((), shows(stage, fails));
@@ -56,13 +57,15 @@ fn found(stage: &Stage, part: Part) -> Verdict {
 }
 
 const PASSES: &[(u64, FailureReason)] = &[];
+/// Its own check without the wish, as it should be.
+pub const MISSING: &[(u64, FailureReason)] = &[(2, ExpectationFailed)];
 const SILENT: &[(u64, FailureReason)] = &[(2, RequestFailed)];
 
 /// The first check of the owner is not the second one, although it is the same step.
 #[test]
 fn silence_in_another_check_is_another_one() {
     let (stage, program) = before_its_tests();
-    round(&stage, &program, &[PASSES, SILENT, PASSES]);
+    round(&stage, &program, &[PASSES, MISSING, SILENT, PASSES]);
     round(&stage, &program, &[PASSES, SILENT]);
     assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Unsure);
 }
@@ -79,7 +82,11 @@ fn silence_in_the_check_of_another_parent_is_another_one() {
         on("second", "first", &["pupil-3"]),
         on("steps", "second", &["pupil-1"]),
     ]);
-    round(&stage, &program, &[PASSES, SILENT, PASSES, PASSES, PASSES]);
+    round(
+        &stage,
+        &program,
+        &[PASSES, MISSING, SILENT, PASSES, PASSES, PASSES],
+    );
     round(&stage, &program, &[PASSES, SILENT]);
     assert_eq!(found(&stage, Part::ParentChecks), Verdict::Unsure);
     round(&stage, &program, &[PASSES, SILENT]);
@@ -91,7 +98,11 @@ fn silence_in_the_check_of_another_parent_is_another_one() {
 #[test]
 fn the_first_silence_of_a_part_counts() {
     let (stage, program) = before_its_tests();
-    round(&stage, &program, &[PASSES, SILENT, &[(1, RequestFailed)]]);
+    round(
+        &stage,
+        &program,
+        &[PASSES, MISSING, SILENT, &[(1, RequestFailed)]],
+    );
     assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Unsure);
     let compared = stage.times_asked("comparison of steps with main");
     assert_eq!(compared, 1, "the round goes on after the first silence");
@@ -141,7 +152,7 @@ fn a_real_failure_counts_more_than_silence() {
 
     let (stage, program) = before_its_tests();
     let fails: &[_] = &[(2, ExpectationFailed)];
-    round(&stage, &program, &[PASSES, SILENT, fails]);
+    round(&stage, &program, &[PASSES, MISSING, SILENT, fails]);
     assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Failed);
 }
 
@@ -157,6 +168,7 @@ fn silence_counts_more_than_a_check_that_says_nothing() {
         for number in 1..=2 {
             if number == 1 {
                 stage.checks.shows.next((), shows(&stage, PASSES));
+                stage.checks.shows.next((), shows(&stage, MISSING));
             }
             let cut_off = CheckRun { steps: vec![] };
             let mut owners = [shows(&stage, SILENT), cut_off];
@@ -177,6 +189,7 @@ fn silence_counts_more_than_a_check_that_says_nothing() {
 fn a_check_that_passes_does_not_answer_for_another_one() {
     let (stage, program) = before_its_tests();
     stage.checks.shows.next((), shows(&stage, PASSES));
+    stage.checks.shows.next((), shows(&stage, MISSING));
     stage.checks.shows.next((), CheckRun { steps: vec![] });
     assert_eq!(run_once(&program), Now::GoOn);
     assert_eq!(stage.times_asked("the owner's check on steps"), 1);

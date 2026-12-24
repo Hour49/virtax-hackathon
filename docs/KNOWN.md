@@ -88,6 +88,8 @@ State them plainly. The README and the video script are written from this file.
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
+- An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
+  thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged

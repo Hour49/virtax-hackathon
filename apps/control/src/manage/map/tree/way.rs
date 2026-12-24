@@ -3,6 +3,7 @@
 
 use super::super::meaning::Outcome;
 use yours_core::choice::WhyNot;
+use yours_updates::plan::Doubt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Way {
@@ -34,6 +35,7 @@ impl Way {
             | Outcome::TestedAgain
             | Outcome::Differs
             | Outcome::Failed
+            | Outcome::LeftBehind
             | Outcome::ParentFailed
             | Outcome::Unsure => Self::Stands(result),
         }
@@ -84,9 +86,11 @@ impl Way {
             Self::Made | Self::Itself | Self::Ai(_) | Self::Along | Self::Making => false,
             Self::Stands(result) => match result {
                 Outcome::Waits | Outcome::Tested | Outcome::TestedAgain | Outcome::Passed => false,
-                Outcome::Differs | Outcome::Failed | Outcome::ParentFailed | Outcome::Unsure => {
-                    true
-                }
+                Outcome::Differs
+                | Outcome::Failed
+                | Outcome::LeftBehind
+                | Outcome::ParentFailed
+                | Outcome::Unsure => true,
             },
         }
     }
@@ -135,10 +139,19 @@ impl Way {
         format!("<g transform=\"scale({scale:.1})\">{ring}{shape}</g>")
     }
 
-    /// `is_next`: it is a test on a copy, and nobody has moved.
-    pub fn says(self, is_next: bool) -> String {
+    /// `is_next`: it is a test on a copy, and nobody has moved. `doubt`: what a person has to decide there, or
+    /// has decided. After a yes to a check that proves nothing, nobody has shown that it works.
+    pub fn says(self, is_next: bool, doubt: Option<Doubt>) -> String {
+        let said_yes = is_next && matches!(doubt, Some(Doubt::Check | Doubt::CheckAndPage));
         match self {
             Self::Made => "new, no update yet".to_owned(),
+            Self::Ai(number) if said_yes => {
+                format!(
+                    "rebuilt by the AI, {}, and the owner said yes",
+                    the_try(number)
+                )
+            }
+            Self::Itself | Self::Along if said_yes => "the owner said yes".to_owned(),
             Self::Itself if is_next => "works by itself".to_owned(),
             Self::Itself => "came along by itself".to_owned(),
             Self::Ai(number) if is_next => format!("works, rebuilt by the AI, {}", the_try(number)),
@@ -149,7 +162,7 @@ impl Way {
             Self::Main(why) => format!("the normal app for now, because {}", because(why)),
             Self::Making => "it is being made".to_owned(),
             Self::Absent => "it was not part of this update".to_owned(),
-            Self::Stands(result) => tested(result).to_owned(),
+            Self::Stands(result) => tested(result, doubt).to_owned(),
         }
     }
 }
@@ -174,14 +187,21 @@ fn because(why: WhyNot) -> &'static str {
     }
 }
 
-fn tested(result: Outcome) -> &'static str {
+fn tested(result: Outcome, doubt: Option<Doubt>) -> &'static str {
     match result {
         Outcome::Waits => "waits for its test",
         Outcome::Tested => "is being built and tested",
         Outcome::TestedAgain => "the last try did not work, so it is being built again",
         Outcome::Passed => "works",
-        Outcome::Differs => "works, but a page looks different",
+        Outcome::Differs => match doubt {
+            Some(Doubt::Check) => "its check does not show whether it works",
+            Some(Doubt::CheckAndPage) => {
+                "its check does not show whether it works, and a page looks different"
+            }
+            Some(Doubt::Page) | None => "works, but a page looks different",
+        },
         Outcome::Failed => "does not work",
+        Outcome::LeftBehind => "stays behind, because the owner said no",
         Outcome::ParentFailed => "what it is built on does not work",
         Outcome::Unsure => "the tests did not say whether it works",
     }

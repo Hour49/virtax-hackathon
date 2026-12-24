@@ -10,6 +10,7 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::platform::Room;
 use yours_core::time::{TextTime, Time};
 use yours_core::version::{Sharing, UpdateState};
+use yours_updates::plan::Doubt;
 
 /// Without the ledger.
 pub(super) const NO_MAP: &str = "<h1>The map</h1><p>We can't read our records right now, so there is no map. \
@@ -321,7 +322,7 @@ fn fact(wish: &Wish<'_>, has_words: bool, now: Time) -> String {
         } else {
             machines(tests, now)
         };
-        format!(" <br>{} {tests}", result(next.result))
+        format!(" <br>{} {tests}", result(next.result, next.doubt))
     });
     format!(
         "<li id=\"wish-{number}\"><strong>Wish {number}</strong>{words}<br><span class=\"quiet\">{on}{shared}. \
@@ -331,16 +332,33 @@ fn fact(wish: &Wish<'_>, has_words: bool, now: Time) -> String {
     )
 }
 
-fn result(result: Outcome) -> &'static str {
+fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
     match result {
         Outcome::Waits => "Update: not tested yet.",
         Outcome::Tested => "Update: it is being built and tested.",
         Outcome::TestedAgain => {
             "Update: the last try did not work. It is being built and tested again."
         }
-        Outcome::Passed => "Update: it works with the new release.",
-        Outcome::Differs => "Update: it works with the new release, but a page looks different.",
+        Outcome::Passed => match doubt {
+            // Nobody has shown that it works.
+            Some(Doubt::Check | Doubt::CheckAndPage) => {
+                "Update: it comes along, because the owner said yes."
+            }
+            Some(Doubt::Page) | None => "Update: it works with the new release.",
+        },
+        Outcome::Differs => match doubt {
+            Some(Doubt::Check) => {
+                "Update: its check does not show whether it works with the new release."
+            }
+            Some(Doubt::CheckAndPage) => {
+                "Update: its check does not show whether it works with the new release, and a page looks different."
+            }
+            Some(Doubt::Page) | None => {
+                "Update: it works with the new release, but a page looks different."
+            }
+        },
         Outcome::Failed => "Update: it does not work with the new release.",
+        Outcome::LeftBehind => "Update: it stays behind, because the owner said no.",
         Outcome::ParentFailed => "Update: what it is built on does not work with the new release.",
         Outcome::Unsure => {
             "Update: the tests did not say whether it works, so it counts as not working."

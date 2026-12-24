@@ -86,7 +86,7 @@ fn numbers(tree: &Tree<'_>, knows_results: bool) -> String {
             .signs()
             .filter(|sign| sign.at == tree.top() && sign.way != Way::Made);
         let (all, work) = on.fold((0, 0), |(all, work), sign| {
-            (all + 1, work + usize::from(sign.way.is_there()))
+            (all + 1, work + usize::from(sign.is_shown_to_work()))
         });
         let work = match all {
             0 if !knows_results => ". We can't read the results now".to_owned(),
@@ -186,21 +186,20 @@ fn is_a_result(way: Way) -> bool {
 
 /// With many wishes, those that are not on the newest level, beside the picture.
 fn behind(tree: &Tree<'_>) -> String {
-    let last = |one: &Branch<'_>| one.signs.last().map(|last| (last.at, last.way));
     let all = tree.branches.iter().filter_map(|one| {
-        let (_, way) = last(one).filter(|(at, way)| *at == tree.top() && way.is_behind())?;
-        Some((one.number, way))
+        let last = one.signs.last()?;
+        (last.at == tree.top() && last.way.is_behind()).then_some((one.number, last))
     });
     let all: Vec<_> = all.collect();
     if all.is_empty() || tree.branches.len() <= MOST_WORDS {
         return String::new();
     }
     let is_next = tree.is(tree.top(), LevelState::Next);
-    let list = all.iter().take(MOST_LISTED).map(|(number, way)| {
+    let list = all.iter().take(MOST_LISTED).map(|(number, sign)| {
         format!(
             "<li data-behind=\"{number}\">{}<span><a href=\"#wish-{number}\">{number}</a> {}</span></li>",
-            small(*way),
-            way.says(is_next)
+            small(sign.way),
+            sign.says(is_next)
         )
     });
     let more = match all.len().saturating_sub(MOST_LISTED) {
@@ -278,7 +277,7 @@ fn step(tree: &Tree<'_>, sign: &Sign) -> String {
         | Way::Old(_)
         | Way::Main(_)
         | Way::Absent
-        | Way::Stands(_) => format!("{level}: {}. ", sign.way.says(is_next)),
+        | Way::Stands(_) => format!("{level}: {}. ", sign.says(is_next)),
     }
 }
 

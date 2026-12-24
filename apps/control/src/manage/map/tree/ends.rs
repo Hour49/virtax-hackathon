@@ -94,7 +94,7 @@ fn label(one: &Branch<'_>, tree: &Tree<'_>, places: &Places, has_words: bool) ->
     // That nobody wrote down how stands in the legend. Here it is one sentence too many.
     let mut how = match last.way == Way::Along {
         true => "came along".to_owned(),
-        false => last.way.says(tree.is(last.at, LevelState::Next)),
+        false => last.says(tree.is(last.at, LevelState::Next)),
     };
     if let Some(many @ 2..) = one.people {
         how += &format!(". {many} people");

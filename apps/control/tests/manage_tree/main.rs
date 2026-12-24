@@ -28,6 +28,7 @@
 
 #[path = "../frame/browser.rs"]
 mod browser;
+mod doubt;
 mod during;
 mod kept;
 #[path = "show/life.rs"]
