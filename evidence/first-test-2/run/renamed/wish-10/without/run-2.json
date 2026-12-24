@@ -1,0 +1,230 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 3,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classes Class 7a Class 7b Class 7a Due date and time: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7a Due date and time: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7a Due date and time: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 4,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classes Class 7a Class 7b Class 7a Due date and time: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7a Due date and time: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7a Due date and time: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "open",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 7,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 3,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 5,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 6,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 7,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 7,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classes Class 7a Class 7b Class 7a Due date and time: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7a Due date and time: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7b Due date and time: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7a Due date and time: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7a Due date and time: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7a Due date and time: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 8,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 9,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 9,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classes Class 7a Class 7b Class 7a Due date and time: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7a Due date and time: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7b Due date and time: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7a Due date and time: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7a Due date and time: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7a Due date and time: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 4,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 3,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 3,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classes Class 7a Class 7b Class 7a Due date and time: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7a Due date and time: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7b Due date and time: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7a Due date and time: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7a Due date and time: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7a Due date and time: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7b Due date and time: 29 Dec 2026, 10:00 UTC Trace a bird track 0 handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 4,
+  "step": 4,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 5,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 5,
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classes Class 7a Class 7b Class 7a Due date and time: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7a Due date and time: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7b Due date and time: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7a Due date and time: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7a Due date and time: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7a Due date and time: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7b Due date and time: 29 Dec 2026, 10:00 UTC Trace a bird track 0 handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ }
+]

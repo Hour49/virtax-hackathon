@@ -1,0 +1,28 @@
+$ uv run product.py run --again <part> --release2 <checkout> --runner <program>      (24 December 2026, once for each part)
+move: 31 repeated, twice each, 2460 steps, 72 s
+build-1: 18 repeated, twice each, 1400 steps, 45 s
+build-2: 18 repeated, twice each, 1224 steps, 45 s
+cross: 18 repeated, twice each, 1312 steps, 45 s
+
+$ uv run product.py run
+85 pairs of runs with both runners (build-1: 18, build-2: 18, cross: 18, move: 31), 3198 steps. Each pair agrees with itself.
+Not repeated: 0
+The check was refused: 0
+Another result, or another reason: 0 steps
+Failed alike in 393 steps. The page in the failure document differs in 63: text 63
+
+A control of the script: the part move once more with stand_in.py itself, so without --runner
+$ uv run product.py run --out <folder>
+31 pairs of runs with both runners (move: 31), 1230 steps. Each pair agrees with itself.
+Not repeated: 54
+The check was refused: 0
+Another result, or another reason: 0 steps
+Failed alike in 194 steps. The page in the failure document differs in 0: none
+
+$ ft2-runner run/renamed/wish-NN/check.json http://127.0.0.1:1      (the checks with the new label. It refuses them before it asks for a page)
+wish-02, ends with 1: the check cannot be used: Scene 2, step 2: the label "Due date and time" is not in names.
+wish-03, ends with 1: the check cannot be used: Scene 4, step 2: the label "Due date and time" is not in names.
+wish-04, ends with 1: the check cannot be used: Scene 6, step 2: the label "Due date and time" is not in names.
+wish-05, ends with 1: the check cannot be used: Scene 1, step 2: the label "Due date and time" is not in names.
+wish-07, ends with 1: the check cannot be used: Scene 1, step 6: the label "Due date and time" is not in names.
+wish-10, ends with 1: the check cannot be used: Scene 1, step 2: the label "Due date and time" is not in names.

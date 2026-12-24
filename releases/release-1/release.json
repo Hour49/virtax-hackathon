@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "release-1",
+  "previous": null,
+  "app": {
+    "kind": "source",
+    "path": "app.tar",
+    "sha256": "0de4ff2ac83020050731fa0bac4de9a41911489a0a343b38d8a3c0c7e2580064"
+  },
+  "migrations": [],
+  "data_contract": {
+    "name": "class-app",
+    "version": 1,
+    "schema": {
+      "path": "contracts/class-app-v1.json",
+      "sha256": "948f3b69355c7eefde1e8e52307dfbc3ac4af6686cabc0782441f3cc617ccfd3"
+    },
+    "keeps": []
+  },
+  "policy_revision": "policy-1",
+  "owner_checks": [
+    {
+      "path": "checks/pages.json",
+      "sha256": "e05af6da320c679870ce3c4f4c73aaec6c576a3bc6e5f9b55485b46cd34e3c54"
+    },
+    {
+      "path": "checks/work.json",
+      "sha256": "4175e532ae0461fd5b0f77a05e990b11827fa5e5c0bf752f17af4cfbbf5723b3"
+    },
+    {
+      "path": "checks/messages.json",
+      "sha256": "1ac6cfadb352b75c3037197613527134a7a23a974087d582e9a8b5c6f4725357"
+    }
+  ],
+  "operation_renames": []
+}

@@ -1,0 +1,14 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+    $submissions = $api->submissions();
+REPLACE
+    $submissions = $api->submissions();
+    if ($me['person']['role'] === 'pupil') {
+        // Work still to do comes first, then handed-in work. Each group is in deadline order.
+        $handedIn = array_column($submissions, 'assignment');
+        usort($assignments, fn(array $a, array $b): int =>
+            [in_array($a['id'], $handedIn, true), $a['deadline']] <=> [in_array($b['id'], $handedIn, true), $b['deadline']]);
+    }
+END
+DONE

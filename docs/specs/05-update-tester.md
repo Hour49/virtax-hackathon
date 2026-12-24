@@ -43,7 +43,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - every version that somebody uses, whatever the ledger says
 - the versions that these are built on
 
-**`accepted` alone gives nobody a version.** A new version has the state of the old one from its first moment, before any test, and one that failed is there until the update is cleared up. So whoever lets a person go back to a version asks `choice::may_return` right before the move. It says no to a new version until its update is cleared up, and to every version between the switch and then.
+**`accepted` alone gives nobody a version.** A new version has the state of the old one from its first moment, before any test, and one that failed is there until the update is cleared up. So whoever lets a person go back to a version asks `choice::may_return` right before the move. It says no to a new version until its update is cleared up, and to every version between the switch and then. It asks `choice::works_with` too, because `may_return` says nothing about the release: the build has to be made for the live one, or the finished update to it has found exactly this build safe.
 
 **The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and gets no notice, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
 
@@ -75,6 +75,32 @@ The tries end with the update. The wish itself is always kept.
 
 **What the people see.** Whoever could not come along gets the main app, and our page around it says: "The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept." It is shown until the person chooses a version. The run stores who used what just before the switch (`used_before`), and the router compares it with the person's epoch. Somebody who took up a version in the last moment before the gate closed goes to the right place too, but gets no such text.
 
+### Who calls the run
+
+`OwnersUpdate` (`apps/control/src/updates/`) is background work that calls `go_on` until the update is over. The owner begins an update, answers, or stops it, and everything else goes on by itself, also after a restart: the ledger has the update, so nobody has to begin it again.
+
+| `go_on` says | Then |
+|---|---|
+| Go on | The next piece comes at once |
+| Not now | The same piece comes again after a pause: 5 seconds, then twice as long each time, 5 minutes at most (starting values). A piece that worked sets the pause back. The owner sees why, and when it is tried again. If our clock is set back meanwhile, the pause does not get longer |
+| It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
+| Over, or no update | Nothing happens until the owner begins one. The owner sees how the last one ended, until the program starts again |
+
+**A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
+
+**Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
+
+- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up.
+- In every other state, the piece ends first. It takes seconds, and in the copy and the switch people are waiting. If the switch has begun, the stop comes too late, and the owner is told so. We do the same if we can't read the state.
+- **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
+- If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there sees the failure and can press the button again.
+
+While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
+
+**If the answer to "begin" got lost,** the update may be in the ledger all the same. So the work looks there again after every failure of the ledger or the database, for "begin", an answer and "go on without an answer". Otherwise such an update would stand still until the next start.
+
+**When the program ends,** the piece that is running may finish, within the time that a clean stop has. No other piece begins. A stop that the owner asked for before is still done.
+
 ## 1. Copy
 
 1. The **router** holds new requests that save, and gives running ones 1 second to finish ([03](03-router.md), "The gate"). Reads continue. Then close the gate for saves in the **database** (see [02](02-data-service.md)). It is the last line of defence: whoever still saves is refused. Pause limit: 5 seconds for all of it (starting value), counted from the moment the router holds the first save. Otherwise open both again and try later.
@@ -103,7 +129,7 @@ Parents first. For each version:
 |---|---|---|
 | Counting to three | no | yes, written down before the try begins. A try can still fail long after it was built, for example in the comparison |
 | Checks | no | yes. They need a world with the new data, and the comparison uses the same one |
-| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart |
+| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart. **Without the text of a page and without what stands after the `?` of its address,** because the tests run in a copy of the live data. The address itself stays only if it is on the owner's list of pages. For every other one it says `/a-page-that-is-not-in-the-owners-list`, because a version chooses its own addresses and could write a word of a page there |
 | After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
 
 Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old parent's clean point is gone, because an earlier update left this version on its old release. Tries 2 and 3 always ask the AI. The answer is one of these:
@@ -162,11 +188,32 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
 
-For the recordings:
+**Which journeys.** First the one from the check of the wish: its steps that open, follow or submit something, in their order, without its expectations. Its ID is `check`. Then the journeys that the owner wrote for the app, on the pages as the check left them. Only the test people of the check use the version in the worlds with the wish, so a journey with anybody else in it is not played, and its pages can show up as not opened. Journeys of real people are not played here at all.
 
-- If a step can't be done in a world, the journey opens the address where that step ended with the wish, says "not possible", and goes on.
-- Style files are recorded whole, also imported ones.
-- Every world has the same fixed time. `Observations` takes care of that.
+**One step at a time.** A step begins when all worlds are done with the one before. Within a step the worlds may be asked side by side, but each machine gets one request at a time. Each world finds the link or the form on **its own** page, with the form ID of that page. What a step means on a page, what a form sends and which redirects are followed is as in the check runner: at most five, always with a GET, and none that wants the form again.
+
+| What came back in a world | It is recorded as | And then |
+|---|---|---|
+| A page, with any status | The page where the step ended, with all operations of the step: those of the redirects, of the page and of its style files | The next step |
+| `NotShown`, or a redirect that nobody follows | `NotShown`, at the address that was asked for | The next step. Nothing can be followed or submitted from here, only opened |
+| `TooLarge` | A page that is over the limit of the page reader. Its status is written down as 200, because nobody knows it | The same |
+| `NoAnswer` | `NoAnswer`, with the operations of the requests before it in this step | **This world gets no request any more,** in no journey: nobody knows what was saved, so any later page could differ for that reason alone. Its run is cut off, unless this was the last step. The others go on |
+| The machine can't be reached, or is not the app of a test world | Nothing | Its run is cut off, or missing if nothing was recorded yet. The others go on |
+| The database or the ledger failed | Nothing | It all ends at once with that error. It is our failure, so the run of the update gives the round back |
+
+**A step that can't be done** has no link, form, field or button that fits, or several, or one that leads out of the app. First every world that can do the step does it. Then each of the others opens, with a GET, the address where the step ended in the first world that could do it, in the order A+, A, A2, B, B+, and the step is recorded as not possible. If no world can do it, nothing is sent: each world records what it has in front of it once more, as not possible and without operations.
+
+**Style files** are recorded whole, by the address that the page or the file names: those that the page links, and those that a `style` element or another style file imports, each once. They are found as a browser finds them, also with `..` in the address, which a link may not have (`contracts/check`). They are asked for as a browser does it, so they use up no form ID. A file counts only if a browser would use it, with a status from 200 to 299 and the type `text/css`. Otherwise it is not there. If one gives no answer, the step has no answer. If one is too large, or there are more than 20, the page is too much.
+
+**Limits (starting values):** 400 steps in all journeys together, 10 minutes, and 32 MiB of pages and style files for each world. With more steps nothing is sent. After the time no new request begins, and the runs are cut off. A world that sends more than its share is cut off alone. So a hostile version can make itself unsure, and no more.
+
+**What comes out.** "The same" is passed. "A person decides" is `LooksDifferent`. A cut-off run, a silent control and everything else that nobody knows is unsure, without a reason. The silence of the tested version alone is unsure with its place. A fault is failed with its place. If our own list of renames or of shared parts is wrong, that is our failure and an error, because testing again would not help and no version is at fault.
+
+**The place goes to the AI and into the log.** It is the journey, the number of the step, what kind of thing is wrong, and the page if it is on our own list of pages. The page is the one of the first world that has one, in the order A+, A, A2, B, B+. So the tested version can't choose the words, and the same silence has the same place in the next round. No text of a page, of a form or of a person is in it, or in an error.
+
+The check itself ran before, in a world of its own, and nobody moves to a version whose check has not passed. So the recorder tells the comparison that it passed.
+
+Every world has the same fixed time. `Observations` takes care of that.
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
 
@@ -220,11 +267,12 @@ It reads the files again each time. A release is used only if everything fits:
 
 1. Exactly one folder has the ID that was asked for. Two with the same ID are refused, because an ID is never given to other content.
 2. The manifest follows the format, also the rules that look at more than one field (`contracts/release/README.md`), and the folder's name is its hash.
-3. Every file that it names is there, is an ordinary file inside the folder and no link, and has the hash that the manifest says. We read 1 MB of each at most; the source of the app itself is only hashed.
-4. The data contract is one that we have, with exactly our schema.
-5. Every owner's check can be read as a check.
-6. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
-7. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
+3. Every file that it names is there, is an ordinary file inside the folder and no link, and has the hash that the manifest says. We read 1 MB of each at most; the source of the app itself is read piece by piece.
+4. **Every text file in the source of the app has LF line ends only, and one at its end.** A change of a wish can only be put into such a file. With one CR in a new release, every wish that touches the file would fail. The error names the file. A file with a zero byte is no text. The source has to be a whole tar, or nobody has looked. For a release that names an image, we can't look inside here.
+5. The data contract is one that we have, with exactly our schema.
+6. Every owner's check can be read as a check.
+7. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
+8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
 
 | What it finds | Answer | Then the update |
 |---|---|---|
@@ -236,6 +284,18 @@ A broken folder of another release does not stop this one.
 If no folder has the ID and there is one whose manifest we can't read at all, the answer is `Damaged` and not `Missing`: it may be the one. `Missing` would cost people their old version.
 
 **Nothing of it is connected before the last side of an update is there.** `Updates::begin` reads the release first, so a missing `Releases` is what refuses every update until then. The setting comes with it.
+
+### The releases of the class app
+
+`releases/` has one folder for each release, with its `release.json` and the owner's checks. A person writes them. `releases/make` only writes what follows from other files.
+
+1. **`releases/make`** writes the hash of every file into both `release.json`, and the renames. **`releases/make --check`** changes nothing. It fails and names each file that is not the one in the manifest any more. A test runs it, so CI fails too.
+2. **The app** is a tar with exactly the files that its image is built from: the `Dockerfile`, `.dockerignore`, `config`, `lib`, `pages` and `public`. The same files give the same bytes on every computer, whatever their dates and rights are.
+3. **`releases/make --to FOLDER`** puts both releases into the folder that `Releases` reads, each with every file that it names. `--image ID=REFERENCE` names an image in place of the tar, because `Fleet` makes a base only from an image today. If the folder has the same ID with other content, it fails and changes nothing. Doing it twice is fine.
+4. **The renames are the proposals of the data service,** without their reason. `make` never writes who has read one. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again.
+5. **Nobody has read them yet, so the second release is refused** ("Where a release comes from", rule 6), and no update can start.
+6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
+7. **They leave room for each other.** The checks of two releases run in one database, in both orders. So a pupil hands in work only for an assignment that the same check has set, and every title, instruction, answer and message that they write has 8 characters or more, is written only once, and is not in the test school.
 
 ## 5. Decide
 

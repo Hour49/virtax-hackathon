@@ -1,0 +1,76 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] === 'parent') { throw new DataFailure(true, true); }
+REPLACE
+    $parent = $me['person']['role'] === 'parent';
+    // The IDs of the messages this parent has put away.
+    $away = $parent ? ($api->extra('family-steps', 'messages')['value'] ?? []) : [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $parent) {
+        // Parents still cannot send messages. They can only put away, or put back, one they can read.
+        $message = current(array_filter($messages, fn(array $m): bool => (string) $m['id'] === posted('message')));
+        if (!$message) { throw new DataFailure(true, true); }
+        $ids = array_values(array_diff($away, [$message['id']]));
+        if (posted('back') === '') { $ids[] = $message['id']; }
+        // A record holds at most 4,096 bytes.
+        if (strlen(json_encode($ids)) > 4096) { $errors['save'] = 'No more messages can be put away. Put one back first to make room.'; }
+        save_or_error(fn() => $api->saveExtra('family-steps', 'messages', $ids), '/messages', $errors);
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+END
+FILE pages/messages.php
+SEARCH
+    if (!$messages) { echo '<p class="empty">No messages yet.</p>'; }
+    echo '<ol class="cards messages">';
+    foreach ($messages as $message) {
+REPLACE
+    // With ?away=1 a parent sees the messages put away instead, to read them again or put them back.
+    $showAway = $parent && isset($_GET['away']);
+    $shown = array_filter($messages, fn(array $m): bool => in_array($m['id'], $away, true) === $showAway);
+    if ($parent) {
+        echo '<section class="section">'
+            . '<h2>' . ($showAway ? 'Messages you have put away' : 'Messages to deal with') . '</h2>';
+    }
+    if (!$messages) {
+        echo '<p class="empty">No messages yet.</p>';
+    } elseif (!$shown) {
+        echo '<p class="empty">' . ($showAway ? 'You have not put any messages away.' : 'Nothing left to deal with.') . '</p>';
+    }
+    echo '<ol class="cards messages">';
+    foreach ($shown as $message) {
+END
+FILE pages/messages.php
+SEARCH
+            . '<p class="muted">About ' . h($names[$message['about_pupil']]) . '</p>'
+            . '</li>';
+    }
+    echo '</ol>';
+REPLACE
+            . '<p class="muted">About ' . h($names[$message['about_pupil']]) . '</p>';
+        if ($parent) {
+            form_start('/messages');
+            echo '<input type="hidden" name="message" value="' . h($message['id']) . '">'
+                . ($showAway ? '<input type="hidden" name="back" value="1">' : '')
+                . '<button type="submit">' . ($showAway ? 'Put this message back' : 'Put this message away') . '</button>'
+                . '</form>';
+        }
+        echo '</li>';
+    }
+    echo '</ol>';
+    if ($parent) {
+        if ($showAway) {
+            echo '<p><a href="/messages">← Back to messages</a></p>';
+        } elseif (count($shown) < count($messages)) {
+            echo '<p><a href="/messages?away=1">See what you have put away</a></p>';
+        }
+        echo '</section>';
+    }
+END
+FILE public/app.css
+SEARCH
+.messages .muted { margin-bottom: 0; }
+REPLACE
+.messages .muted { margin-bottom: 0; }
+.messages form { margin-top: 18px; }
+END
+DONE

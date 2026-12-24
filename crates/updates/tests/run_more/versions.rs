@@ -69,6 +69,21 @@ fn a_version_is_not_replaced_by_one_that_is_only_tried() {
     assert!(stage.candidate("first").is_some());
 }
 
+/// Ana has said yes: the live database knows it, and the ledger failed before it was written down there. The
+/// new version is hers all the same, and nobody would settle it later.
+#[test]
+fn a_yes_that_the_ledger_does_not_know_yet_counts_for_the_new_version() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    stage.change_version("steps", |record| record.state = WishState::Trying);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::VersionsTested);
+    let new = stage.candidate("steps").unwrap().version;
+    assert_eq!(stage.version(new.as_str()).state, WishState::Accepted);
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+}
+
 /// The owner changes a "yes" to a "no", and what was built on that version begins again. Its earlier
 /// failures were on something that is gone, so the AI does not hear of them.
 #[test]

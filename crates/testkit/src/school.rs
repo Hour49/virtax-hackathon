@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use yours_core::access::Refusal;
+pub use yours_core::access::Role;
 use yours_core::formats::class_app_v1::{
     ExtraValue, MOST_ITEMS, MOST_LIST_TEXT, MOST_SENT, MOST_SENT_TEXT, NewAssignment, NewMessage,
     NewSubmission, Read, SENDER_SECONDS, Write,
@@ -40,14 +41,6 @@ pub struct Person {
     pub name: String,
     pub role: Role,
     pub email: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Pupil,
-    Teacher,
-    Parent,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -184,7 +177,7 @@ impl School {
         self.people.iter().find(|person| person.id == *id)
     }
 
-    fn role(&self, id: &PersonId) -> Option<Role> {
+    pub fn role(&self, id: &PersonId) -> Option<Role> {
         self.person(id).map(|person| person.role)
     }
 

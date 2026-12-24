@@ -63,8 +63,10 @@ pub const VISITOR: &str = "pupil-4";
 const TESTER: &str = "pupil-6";
 
 pub struct Town {
-    pub updates: Updates,
+    pub updates: Arc<Updates>,
     pub live: Arc<FakeLive>,
+    pub ledger: Arc<FakeLedger>,
+    pub clock: Arc<FakeClock>,
     /// Which apps `uses_the_app` has met.
     pub seen: Mutex<BTreeSet<&'static str>>,
     public: Street,
@@ -293,6 +295,7 @@ impl Outside {
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
+            known_pages: BTreeSet::new(),
         })
     }
 
@@ -376,8 +379,10 @@ impl Town {
             LIMITS,
         );
         Self {
-            updates,
+            updates: Arc::new(updates),
             live: outside.live,
+            ledger: outside.ledger,
+            clock: outside.clock,
             seen: Mutex::default(),
             public,
             _shell: shell,

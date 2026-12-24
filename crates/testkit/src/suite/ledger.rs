@@ -44,6 +44,8 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_plan_is_added_once
         a_step_changes_alone
         open_work_is_listed_oldest_first
+        versions_are_listed_oldest_first
+        updates_are_listed_oldest_first
     }
 }
 
@@ -303,4 +305,40 @@ async fn open_work_is_listed_oldest_first(setup: Setup) {
     let open = ledger.open_operations().await.unwrap().into_iter();
     let ids: Vec<_> = open.map(|one| one.id).collect();
     assert_eq!(ids, [operation("e"), operation("c"), operation("a")]);
+}
+
+async fn versions_are_listed_oldest_first(setup: Setup) {
+    let ledger = (setup.open)().await;
+    // The names sort the other way round.
+    for id in ["c", "b", "a"] {
+        ledger.save_version(&asked(id)).await.unwrap();
+    }
+    // It has changed, but it is as old as before.
+    ledger.save_version(&built("c")).await.unwrap();
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let versions = Ok(vec![built("c"), asked("b"), asked("a")]);
+    assert_eq!(ledger.versions().await, versions);
+}
+
+/// The last one that is done has made its release live.
+async fn updates_are_listed_oldest_first(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let update = |id: &str, state| UpdateRecord {
+        id: update(id),
+        state,
+        ..an_update()
+    };
+    // The names sort the other way round.
+    for id in ["c", "b", "a"] {
+        let new = update(id, UpdateState::Planned);
+        ledger.save_update(&new).await.unwrap();
+    }
+    // It has changed, but it is as old as before.
+    let done = update("c", UpdateState::Done);
+    ledger.save_update(&done).await.unwrap();
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let [b, a] = ["b", "a"].map(|id| update(id, UpdateState::Planned));
+    assert_eq!(ledger.updates().await, Ok(vec![done, b, a]));
 }

@@ -12,8 +12,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio_postgres::Client;
+use yours_core::formats::release::{Migration, MigrationId};
 use yours_core::ids::ReleaseId;
-use yours_testkit::build::release;
+use yours_testkit::build::{contract_2, release};
 
 const LIMIT: Duration = Duration::from_secs(60);
 const STARTING: &str = "known-to-everybody";
@@ -149,8 +150,12 @@ impl Machine {
     }
 
     async fn fill(self: &Arc<Self>, limit: Duration) -> Result<(), StoreError> {
+        self.fill_for(RELEASE, limit).await
+    }
+
+    async fn fill_for(self: &Arc<Self>, name: &str, limit: Duration) -> Result<(), StoreError> {
         let starting = Secret::new(STARTING.to_owned());
-        let release = ReleaseId::new(RELEASE).unwrap();
+        let release = ReleaseId::new(name).unwrap();
         fill_machine(
             self.clone(),
             &machine("machine-1"),
@@ -190,11 +195,11 @@ fn why(filled: Result<(), StoreError>) -> String {
 async fn a_release_whose_tables_we_do_not_have_is_refused_before_anything_is_opened() {
     let dead = Machine::dead();
     let (tunnels, starting) = (dead.clone(), Secret::new(STARTING.to_owned()));
-    let second = release("release-2");
+    let third = release("release-3");
     let first = machine("machine-1");
-    let filled = fill_machine(tunnels, &first, &second, &starting, LIMIT).await;
+    let filled = fill_machine(tunnels, &first, &third, &starting, LIMIT).await;
     let why = why(filled);
-    assert!(why.contains("release-2") && why.contains("W2-8"), "{why}");
+    assert!(why.contains("release-3"), "{why}");
     assert_eq!(dead.tries.load(Ordering::SeqCst), 0);
 }
 
@@ -313,4 +318,91 @@ async fn a_refused_password_ends_the_waiting_at_once() {
     let why = why(machine.fill(LIMIT).await);
     assert!(why.contains("28P01"), "{why}");
     assert_eq!(machine.tries.load(Ordering::SeqCst), before + 1);
+}
+
+/// The whole database as text: what `pg_dump` writes, without the names of the user and the database.
+fn dump(machine: &Machine) -> String {
+    let name = &machine.name;
+    let all = [
+        "exec",
+        &container(),
+        "pg_dump",
+        "-U",
+        "postgres",
+        "--inserts",
+        name,
+    ];
+    let dump = docker(&all);
+    // A newer pg_dump writes a random key around the dump.
+    let lines = dump.lines().filter(|line| !line.starts_with('\\'));
+    lines.collect::<Vec<_>>().join("\n").replace(name, "it")
+}
+
+/// A live database of release 1, brought to release 2 by its real change.
+async fn updated() -> Arc<Machine> {
+    let (machine_1, sql) = Machine::new(0).await;
+    machine_1.fill(LIMIT).await.unwrap();
+    let store = Postgres::on_machines(machine_1.clone());
+    let first = machine("machine-1");
+    drop(sql);
+    // Until the server has seen that the superuser is gone.
+    while Connections::connect(&store, &World::Live, &first)
+        .await
+        .is_err()
+    {}
+    store.close_gate(&World::Live).await.unwrap();
+    let change = Migration {
+        id: MigrationId::new(crate::v2::CHANGE_ID).unwrap(),
+        ..contract_2()
+    };
+    store.migrate(&World::Live, &[change]).await.unwrap();
+    store.open_gate(&World::Live).await.unwrap();
+    store.disconnect(&World::Live).await.unwrap();
+    machine_1
+}
+
+/// The tests of a wish on release 2 run in this school, and the update moves the live data there. So a
+/// difference between the two would be a test on something that nobody has.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn the_school_of_release_2_is_what_its_change_makes_of_the_first_one() {
+    let (new, sql) = Machine::new(0).await;
+    assert_eq!(new.fill_for("release-2", LIMIT).await, Ok(()));
+    assert!(new.lets_in(OURS).await && !new.lets_in(STARTING).await);
+    let live = "SELECT count(*) FROM release WHERE release = 'release-2' AND last_switch IS NULL";
+    assert_eq!(count(&sql, live).await, 1);
+
+    let old = updated().await;
+    let (made, updated) = (dump(&new), dump(&old));
+    for part in [
+        "teacher_only_is_from_the_pupil",
+        "due_at",
+        "May I draw the birds",
+        "setval",
+    ] {
+        assert!(made.contains(part), "no {part} in the dump");
+    }
+    // The switch writes this row, and no change does.
+    let release = |name| format!("INSERT INTO public.release VALUES (true, '{name}', NULL);");
+    let updated = updated.replace(&release("release-1"), &release("release-2"));
+    assert!(updated.contains(&release("release-2")), "{updated}");
+    for (made, updated) in made.lines().zip(updated.lines()) {
+        assert_eq!(made, updated);
+    }
+    assert_eq!(made.lines().count(), updated.lines().count());
+}
+
+/// The last step fails: the password can't be set without this language. Then nothing is there, also not the
+/// change.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_school_of_release_2_that_fails_in_the_end_leaves_nothing() {
+    let (machine, sql) = Machine::new(0).await;
+    let without = "REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC";
+    sql.batch_execute(without).await.unwrap();
+    let why_not = why(machine.fill_for("release-2", LIMIT).await);
+    assert!(why_not.starts_with("the password"), "{why_not}");
+    assert!(machine.lets_in(STARTING).await && !machine.lets_in(OURS).await);
+    let tables = "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'";
+    assert_eq!(count(&sql, tables).await, 0);
 }

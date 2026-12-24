@@ -10,6 +10,7 @@ pub mod operation;
 pub mod ports;
 pub mod secret;
 pub mod serves;
+pub mod sharing;
 pub mod text;
 pub mod time;
 pub mod version;

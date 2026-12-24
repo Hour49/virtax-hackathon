@@ -8,6 +8,16 @@ use crate::ids::{ActionId, Epoch, FamilyId, MachineId, PersonId, ReleaseId, Requ
 use crate::machine::{MachineRecord, MachineState, Purpose};
 use crate::serves::{AppVersion, Serves, World};
 use crate::time::Time;
+use serde::{Deserialize, Serialize};
+
+/// What somebody is in the school. It comes from the live database, never from a form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    Pupil,
+    Teacher,
+    Parent,
+}
 
 /// What one person uses now, and what they are trying. One row of the live database.
 #[derive(Debug, Clone, PartialEq, Eq)]

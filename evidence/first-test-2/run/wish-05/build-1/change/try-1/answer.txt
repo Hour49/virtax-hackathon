@@ -1,0 +1,69 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+REPLACE
+// Names the day by its distance from the school clock, such as "tomorrow, 16:00 UTC".
+// Counts calendar days, not periods of 24 hours: at 23:00, a deadline at 01:00 is tomorrow.
+function relative_when(string $value, string $now): string
+{
+    if (!valid_timestamp($value) || !valid_timestamp($now)) {
+        throw new DataFailure(false, false);
+    }
+    $moment = new DateTimeImmutable($value);
+    $today = (new DateTimeImmutable($now))->setTime(0, 0);
+    $days = (int) $today->diff($moment->setTime(0, 0))->format('%r%a');
+    $day = match ($days) {
+        -1 => 'yesterday',
+        0 => 'today',
+        1 => 'tomorrow',
+        default => $days > 0 ? 'in ' . $days . ' days' : abs($days) . ' days ago',
+    };
+    return $day . ', ' . $moment->format('H:i') . ' UTC';
+}
+
+function posted(string $name): string
+END
+CHANGE 2
+FILE pages/assignment.php
+SEARCH
+        . '<strong>' . h(when($assignment['deadline'])) . '</strong>'
+REPLACE
+        . '<strong>' . h(relative_when($assignment['deadline'], $me['now'])) . '</strong>'
+END
+CHANGE 3
+FILE pages/assignment.php
+SEARCH
+                echo '<p class="muted">' . h(when($work['submitted_at'])) . '</p>';
+REPLACE
+                echo '<p class="muted">' . h(relative_when($work['submitted_at'], $me['now'])) . '</p>';
+END
+CHANGE 4
+FILE pages/assignment.php
+SEARCH
+            echo '<p class="muted">' . h(when($submission['submitted_at'])) . '</p>'
+REPLACE
+            echo '<p class="muted">' . h(relative_when($submission['submitted_at'], $me['now'])) . '</p>'
+END
+CHANGE 5
+FILE pages/assignments.php
+SEARCH
+            . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
+REPLACE
+            . '<span>Deadline: ' . h(relative_when($assignment['deadline'], $me['now'])) . '</span>'
+END
+CHANGE 6
+FILE pages/home.php
+SEARCH
+        . '<p class="muted">School time: ' . h(when($me['now'])) . '</p>';
+REPLACE
+        . '<p class="muted">School time: ' . h(relative_when($me['now'], $me['now'])) . '</p>';
+END
+CHANGE 7
+FILE pages/messages.php
+SEARCH
+            . '<span>' . h(when($message['sent_at'])) . '</span>'
+REPLACE
+            . '<span>' . h(relative_when($message['sent_at'], $me['now'])) . '</span>'
+END
+DONE

@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Sketch a snowflake"},
+          {"label": "Instructions", "value": "Draw one snowflake with six arms."},
+          {"label": "Deadline", "value": "2026-12-26T09:00"}
+        ]}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Water the class plant"},
+          {"label": "Instructions", "value": "Give it one small cup of water."},
+          {"label": "Deadline", "value": "2026-12-23T18:00"}
+        ]}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7a"},
+          {"label": "Title", "value": "Keep a rain diary"},
+          {"label": "Instructions", "value": "Write one line each time it rains."},
+          {"label": "Deadline", "value": "2027-01-26T16:00"}
+        ]}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"data_id": "assignment-5"}, "contains": "omorrow"}},
+        {"expect_text": {"target": {"page": true}, "contains": "Keep a rain diary"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Dec"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Jan"}},
+        {"expect_absent": {"target": {"page": true}, "text": "n 3 days"}},
+        {"open": "/assignment?id=5"},
+        {"expect_text": {"target": {"page": true}, "contains": "omorrow"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Dec"}},
+        {"open": "/assignment?id=4"},
+        {"expect_absent": {"target": {"page": true}, "text": "Dec"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "omorrow"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "oday"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "n 2 days"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "-1 day"}},
+        {"expect_absent": {"target": {"data_id": "assignment-4"}, "text": "-2 days"}}
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"data_id": "assignment-8"}, "contains": "n 6 days"}},
+        {"expect_text": {"target": {"page": true}, "contains": "n 3 days"}},
+        {"expect_absent": {"target": {"page": true}, "text": "omorrow"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Dec"}},
+        {"open": "/assignment?id=8"},
+        {"expect_text": {"target": {"page": true}, "contains": "n 6 days"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Dec"}}
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Bring a pine cone"},
+          {"label": "Instructions", "value": "Put it on the table by the door."},
+          {"label": "Deadline", "value": "2026-12-24T09:00"}
+        ]}}
+      ]
+    },
+    {
+      "as": "pupil-6",
+      "steps": [
+        {"open": "/assignments"},
+        {"expect_text": {"target": {"page": true}, "contains": "omorrow"}},
+        {"expect_absent": {"target": {"page": true}, "text": "Dec"}}
+      ]
+    }
+  ]
+}

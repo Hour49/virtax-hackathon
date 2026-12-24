@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "id": "release-2",
+  "previous": "release-1",
+  "app": {
+    "kind": "source",
+    "path": "app.tar",
+    "sha256": "ae892f70299a949b6607b4bbe2151de2d21a3117adba51c74eaca0090e25f4c9"
+  },
+  "migrations": [
+    {
+      "id": "class-app-v2",
+      "path": "migrations/class-app-v2.sql",
+      "sha256": "910f509d6166ac0bd9b9d984b9b9b36cac34a365dc693f9ce2670d54c1850de2"
+    }
+  ],
+  "data_contract": {
+    "name": "class-app",
+    "version": 2,
+    "schema": {
+      "path": "contracts/class-app-v2.json",
+      "sha256": "de0a0b8f253294dac46e4893b89b861cc01a75b6300136c4cca63ced09b3d8b1"
+    },
+    "keeps": [
+      1
+    ]
+  },
+  "policy_revision": "policy-2",
+  "owner_checks": [
+    {
+      "path": "checks/pages.json",
+      "sha256": "6bb9997bb372a3ac1dd9555a57bd7d644ca2a9b9b4b0397bf8e73ead99438e62"
+    },
+    {
+      "path": "checks/work.json",
+      "sha256": "202fd1b62bbc9407c70257e7eae96b6489e63fdd404518abaf9b8d798c622286"
+    },
+    {
+      "path": "checks/messages.json",
+      "sha256": "40e86cc621d12d590f9fd0b29b177d97803b1ec3d36d6c6d092a6322217ac256"
+    }
+  ],
+  "operation_renames": [
+    {
+      "from_contract": "class-app-v1",
+      "to_contract": "class-app-v2",
+      "from": "assignments.create",
+      "to": "assignments.schedule",
+      "kind": "write",
+      "renamed_fields": {
+        "deadline": "due_at"
+      },
+      "reviewed_by": "bogdan",
+      "reviewed_at": "2026-12-24T09:57:00Z"
+    },
+    {
+      "from_contract": "class-app-v1",
+      "to_contract": "class-app-v2",
+      "from": "messages.create",
+      "to": "messages.create",
+      "kind": "write",
+      "new_fields": {
+        "teacher_only": false
+      },
+      "reviewed_by": "bogdan",
+      "reviewed_at": "2026-12-24T09:57:00Z"
+    }
+  ]
+}

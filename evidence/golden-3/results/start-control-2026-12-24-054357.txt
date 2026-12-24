@@ -1,0 +1,116 @@
+command:  apps/control/tests/live-start.sh control
+commit:   0e88bc5a557055352b3b03fb736985af8675ae85
+date:     2026-12-24T05:43:57Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 7.54 at the start). Times are not for publishing
+
+== build, and the images (after 0 s)
+virtax: vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+== first-database (after 16 s)
+  17828 ms  the machine is made
+  17833 ms  it runs
+   2805 ms  from there to the first answer of its database (asked through exec, so a bit late)
+  20950 ms  first-database is done
+    ok  it names the machine
+    ok  the second call refuses and names it too
+    ok  nothing is new
+== control, for the first time, and somebody comes at once (after 37 s)
+  33086 ms  the first start is ready: it made the school and the base
+    ok  a person in Chromium sees that it is starting, and then the sign-in page without doing anything
+    ok  one machine, and two points
+== a person in a real browser (after 74 s)
+    499 ms  the first page of the app after signing in
+    822 ms  from the click to the page with the saved message
+Chromium 159.0.8154.6: saves
+    ok  a person in Chromium signs in, opens pages of the app and saves a message
+      5 ms  control stopped
+    ok  control stopped cleanly
+== the point of the school (point 10 of the copy's list) (after 77 s)
+│ Waiting for the disk dsk_e681154fcd930e8b6c09…
+│ Creating machine mch_f805f859f90299b02bfc
+    700 ms  a machine from the point answers
+    ok  the school is in it
+    ok  without a message of a real person
+    ok  and nobody else is connected
+== control again (after 78 s)
+    106 ms  the second start is ready
+    ok  the same machines and the same points
+Chromium 159.0.8154.6: sees
+    ok  a person in Chromium is still signed in and sees the saved message
+      2 ms  control stopped
+    ok  control stopped cleanly
+== golden path 3 at this control: two people get the hostile guest as their version (after 79 s)
+        pupil-1 has a fork after 510.353445ms
+        pupil-2 has a fork after 541.191981ms
+    ok  Ana gets their own work and nobody else's
+    ok  Ben gets their own work and nobody else's
+    ok  each of them has a machine of their own
+    ok  PassOfAnother, all defences on: gets nothing
+    ok  MadeUpPass, all defences on: gets nothing
+    ok  MadeUpPassForItself, all defences on: gets nothing
+    ok  NoPass, all defences on: gets nothing
+    ok  DataOfAnother, all defences on: gets nothing
+    ok  OldPass, all defences on: gets nothing
+9 checks, 0 failed
+    ok  the hostile version gets nothing from control
+      3 ms  control stopped
+    ok  control stopped cleanly
+== the same machines with one defence after the other off (not control: it has no switches) (after 83 s)
+    ok  Ana gets their own work and nobody else's
+    ok  Ben gets their own work and nobody else's
+    ok  each of them has a machine of their own
+    ok  PassOfAnother, all defences on: gets nothing
+    ok  MadeUpPass, all defences on: gets nothing
+    ok  MadeUpPassForItself, all defences on: gets nothing
+    ok  NoPass, all defences on: gets nothing
+    ok  DataOfAnother, all defences on: gets nothing
+    ok  OldPass, all defences on: gets nothing
+    ok  PassOfAnother, without [MachineNamed, Signature]: works
+    ok  MadeUpPass, without [MachineNamed, Signature]: works
+    ok  MadeUpPassForItself, without [MachineNamed, Signature]: gets nothing
+    ok  NoPass, without [MachineNamed, Signature]: gets nothing
+    ok  DataOfAnother, without [MachineNamed, Signature]: gets nothing
+    ok  OldPass, without [MachineNamed, Signature]: gets nothing
+    ok  PassOfAnother, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  MadeUpPass, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  MadeUpPassForItself, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: gets nothing
+    ok  NoPass, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  DataOfAnother, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  OldPass, without [MachineNamed, Signature, PageEnd, PassNeeded, Rules]: works
+    ok  PassOfAnother, without [MachineNamed]: works
+    ok  MadeUpPass, without [MachineNamed]: gets nothing
+    ok  MadeUpPassForItself, without [MachineNamed]: gets nothing
+    ok  NoPass, without [MachineNamed]: gets nothing
+    ok  DataOfAnother, without [MachineNamed]: gets nothing
+    ok  OldPass, without [MachineNamed]: gets nothing
+    ok  PassOfAnother, without [Signature]: gets nothing
+    ok  MadeUpPass, without [Signature]: gets nothing
+    ok  MadeUpPassForItself, without [Signature]: gets nothing
+    ok  NoPass, without [Signature]: gets nothing
+    ok  DataOfAnother, without [Signature]: gets nothing
+    ok  OldPass, without [Signature]: gets nothing
+    ok  PassOfAnother, without [PageEnd]: gets nothing
+    ok  MadeUpPass, without [PageEnd]: gets nothing
+    ok  MadeUpPassForItself, without [PageEnd]: gets nothing
+    ok  NoPass, without [PageEnd]: gets nothing
+    ok  DataOfAnother, without [PageEnd]: gets nothing
+    ok  OldPass, without [PageEnd]: works
+    ok  PassOfAnother, without [PassNeeded]: gets nothing
+    ok  MadeUpPass, without [PassNeeded]: gets nothing
+    ok  MadeUpPassForItself, without [PassNeeded]: gets nothing
+    ok  NoPass, without [PassNeeded]: works
+    ok  DataOfAnother, without [PassNeeded]: gets nothing
+    ok  OldPass, without [PassNeeded]: gets nothing
+    ok  PassOfAnother, without [Rules]: gets nothing
+    ok  MadeUpPass, without [Rules]: gets nothing
+    ok  MadeUpPassForItself, without [Rules]: gets nothing
+    ok  NoPass, without [Rules]: gets nothing
+    ok  DataOfAnother, without [Rules]: works
+    ok  OldPass, without [Rules]: gets nothing
+51 checks, 0 failed
+    ok  each defence is why
+16 checks, 0 failed, 87 s
+all checks passed, everything removed
+
+ended with: 0

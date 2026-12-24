@@ -1,0 +1,14 @@
+{
+ "build": "build-1",
+ "release_has_it": false,
+ "conflicts": [
+  "pages/assignments.php",
+  "pages/home.php"
+ ],
+ "moved_by": null,
+ "merge": {
+  "usable": false,
+  "code": "conflict",
+  "text": "Git could not do it. The change and the new version changed the same lines of pages/assignments.php, pages/home.php."
+ }
+}

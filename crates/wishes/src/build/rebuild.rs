@@ -32,9 +32,12 @@ impl Rebuild for Builder {
             };
             let question = about.question(&self.settings, order.try_number);
             let reply = ports.model.ask(&question).await?;
-            let (change, _) = read_change(&reply.text, &files)?;
-            let made_by = made_by(&question);
-            Ok(Rebuilt { change, made_by })
+            let (change, files) = read_change(&reply.text, &files)?;
+            Ok(Rebuilt {
+                change,
+                files,
+                made_by: made_by(&question),
+            })
         })
     }
 }

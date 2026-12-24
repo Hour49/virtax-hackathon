@@ -11,6 +11,7 @@ use control::wiring::missing::NotBuilt;
 use control::wiring::recovering::Recovering;
 use control::wiring::tidying::Tidying;
 use control::wiring::{WiringError, live};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -307,6 +308,7 @@ impl Server {
             switcher,
             clock: Arc::new(FakeClock::new(school_time())),
             ids: Arc::new(FakeIds::default()),
+            known_pages: BTreeSet::new(),
         }))
     }
 

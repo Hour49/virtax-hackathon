@@ -10,6 +10,7 @@
 mod failures;
 #[path = "../run/outside.rs"]
 mod outside;
+mod page_text;
 mod returns;
 mod silent;
 #[path = "../run/stage.rs"]

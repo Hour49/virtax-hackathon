@@ -363,9 +363,13 @@ impl Job {
                 let most = with_commas(self.asked.settings.max_answer_tokens);
                 format!("The answer was cut off at {most} tokens. {advice}")
             }
-            // As our own trouble, it would be paid again each time that the wish goes on.
-            Err(ModelError::NoText) => "There was no answer.".to_owned(),
-            Err(error) => return Err(later(error)),
+            // As our own trouble, these would be paid again each time that the wish goes on.
+            Err(ModelError::NoText | ModelError::TimedOut | ModelError::Lost { .. }) => {
+                "There was no answer.".to_owned()
+            }
+            Err(
+                error @ (ModelError::CapReached | ModelError::Busy | ModelError::Refused { .. }),
+            ) => return Err(later(error)),
         };
         Ok(Err(Done::Unusable(Unusable { answer: None, why })))
     }

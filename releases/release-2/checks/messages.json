@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [
+      "Only for the teacher"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-5",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send message"
+            },
+            "fields": [
+              {
+                "label": "Recipient",
+                "value": "Toma Brin"
+              },
+              {
+                "label": "Pupil",
+                "value": "Lina Mără"
+              },
+              {
+                "label": "Message",
+                "value": "Which street should we listen to?"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Which street should we listen to?"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send message"
+            },
+            "fields": [
+              {
+                "label": "Recipient",
+                "value": "Toma Brin"
+              },
+              {
+                "label": "Pupil",
+                "value": "Lina Mără"
+              },
+              {
+                "label": "Message",
+                "value": "I am worried about speaking in front of everyone."
+              },
+              {
+                "label": "Only for the teacher",
+                "value": "on"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "I am worried about speaking in front of everyone."
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Which street should we listen to?"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "I am worried about speaking in front of everyone."
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send message"
+            },
+            "fields": [
+              {
+                "label": "Recipient",
+                "value": "Lina Mără"
+              },
+              {
+                "label": "Pupil",
+                "value": "Lina Mără"
+              },
+              {
+                "label": "Message",
+                "value": "Take the one behind the old library."
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Take the one behind the old library."
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Take the one behind the old library."
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Which street should we listen to?"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "I am worried about speaking in front of everyone."
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-6",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_field": {
+            "label": "Message",
+            "value": ""
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Which street should we listen to?"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Take the one behind the old library."
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "I am worried about speaking in front of everyone."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "only other names",
+ "steps": 50,
+ "failed_steps": {
+  "not_found": 1
+ }
+}

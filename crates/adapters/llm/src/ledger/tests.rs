@@ -441,16 +441,24 @@ fn calls_count_without_a_gap() {
     assert_eq!(ledger(u64::MAX, &[1]), Ok((u64::MAX, 1)));
 }
 
+async fn why_lost(client: &Client) -> String {
+    let answer = client.ask(&question("a")).await;
+    let Err(ModelError::Lost { why }) = answer else {
+        panic!("this should be lost: {answer:?}");
+    };
+    why
+}
+
 /// The first error of the HTTP library only says that a request to this address failed.
 #[tokio::test]
 async fn the_reason_says_what_broke() {
     let mut world = World::new("reason", |_, _| Act::Send(vec![])).await;
-    let short = why(&world.client(), "a").await;
+    let short = why_lost(&world.client()).await;
     assert!(short.contains("closed"), "{short}");
 
     // Its words are cut, and the key is hidden in them, like in those of the service.
     world.server.address += &format!("/{KEY}/{}", "x".repeat(200));
-    let long = why(&world.client(), "a").await;
+    let long = why_lost(&world.client()).await;
     assert!(long.contains("[hidden]") && !long.contains(KEY), "{long}");
     assert_eq!(long.chars().count(), 200);
 }
