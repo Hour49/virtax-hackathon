@@ -12,7 +12,9 @@ use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{AppSource, Migration};
 use yours_core::ids::{JobId, MachineId, PersonId, PointId, ReleaseId, RequestId, SaveStep};
 use yours_core::lease::Lease;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::guest::{DialError, Dialer, Limits, Method, Page, PageRequest};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -487,6 +489,7 @@ passes_on! { Fleet to fleet {
     workspace(from: &'a PointId) -> Lease, FleetError;
     publish(build: &'a NewBuild) -> PointId, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
+    free_room() -> FreeRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
     }
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
