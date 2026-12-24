@@ -41,14 +41,16 @@ stamp=$(date -u +%F-%H%M%S)
 work=$(mktemp -d)
 account='' kept=''
 load() { echo "            load of this computer, $1: $(cut -d ' ' -f 1-3 /proc/loadavg) (1, 5 and 15 minutes), $(nproc) processors"; } # TEXT
-# The files with the name of the account, the part before the @, in them or in their own names. A search that fails has
-# found nothing out.
+# The files with the name of the account, the part before the @, in them or in their paths. The home folder doesn't count,
+# because it often has the same name. A search that fails has found nothing out.
 of_the_account() { # PATH...
-    local names code=0
-    names=$(find "$@" -printf '%P\n') || return 1
-    grep -rliF -e "${account%@*}" -- "$@" || code=$?
-    [ "$code" -lt 2 ] || return 1
-    grep -iF -e "${account%@*}" <<<"$names" || true
+    local files file lines
+    files=$(find "$@" -type f) || return 1
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        lines=$({ echo "$file"; cat "$file"; } | LC_ALL=C sed "s|${HOME:?}||g" | { LC_ALL=C grep -ciF -e "${account%@*}" || true; }) || return 1
+        [ "$lines" = 0 ] || echo "$file"
+    done <<<"$files"
 }
 keep() { # CODE
     local one
@@ -217,11 +219,12 @@ expect "the people in Chromium saw what they had to" 0 "$code"
 part "the AI, and what is kept"
 echo "            the questions, in micro-dollars at list prices (nobody paid them):"
 sed 's/^/            /' "$work/ai/spent.jsonl"
-# The second wish has the same words, so an answer for it can be the kept one of the first.
+# The second wish has the same words, so an answer for it can be the kept one of the first. A question that the AI had no
+# time for is asked again, and the first one costs 0.
 for prompt in wish-check wish-code; do
-    expect "the AI was asked for the ${prompt#wish-}, and each answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
+    expect "the AI was asked for the ${prompt#wish-}, and an answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
         '[.[] | select(.prompt == $prompt).call] as $asked | [.[] | select(.cost > 0).call] as $paid
-            | if ($asked | length) >= 1 and $asked - $paid == [] then "yes" else "asked \($asked), with a cost \($paid)" end' "$work/ai/spent.jsonl")"
+            | if $asked - $paid != $asked then "yes" else "asked \($asked), with a cost \($paid)" end' "$work/ai/spent.jsonl")"
 done
 look
 # The people and the school are invented. The wishes, their tests and their code are the AI's answers.

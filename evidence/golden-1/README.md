@@ -39,7 +39,7 @@ a new link there, because that is where the people look.
 
 | Check | How it is seen | If it were broken |
 |---|---|---|
-| Others stay on the main app | `pupil-3` opens it in a new tab and reloads the one that was always open: again and again while the wish is built, when it is ready, during the trial, after the yes and in the end. All other rows of the live database are compared | A word of the wish on their page, another label in our bar, a page of ours in place of the app, or a row that changed |
+| Others stay on the main app | `pupil-3` opens it in a new tab and reloads the one that was always open: while the wish is built (the open one every few seconds, a new one at growing intervals, because the router keeps 32 views for each person), when it is ready, during the trial, after the yes and in the end. All other rows of the live database are compared | A word of the wish on their page, another label in our bar, a page of ours in place of the app, or a row that changed |
 | Nothing goes live without a yes | During the trial, `parent-1` opens their own app too, and their row still says `main` | Their app has the wish already |
 | They try what passed the test | The hash of each changed file in the machine of the trial, against the ledger's hashes of the tested build | Another file |
 | They get exactly what they tried | The hashes of **all** files of the app in both machines, and the build and the clean point in the ledger | A file or a build that differs |
@@ -59,7 +59,7 @@ each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs, the last look into the ledger, and the answers of the AI with
 their costs. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
-`claude` is signed in with, the part before the @, in it or in its own name. The script looks for it at the end, and a search that fails counts
+`claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 
 **When it is cut off** with ctrl+c, or somebody in it dies, it stops the people and `control`, and then removes everything from the VM. A second

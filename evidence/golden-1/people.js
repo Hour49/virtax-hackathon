@@ -9,6 +9,8 @@ import { createInterface } from "node:readline";
 import { BROWSERS } from "../browser/browsers.js";
 
 const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
+/** So often at least somebody looks at their app for each wish. */
+const LOOKS = Number(process.env.LOOKS ?? 1);
 /** Makes a wish and says yes. */
 const YES = "parent-1";
 /** Never makes one. */
@@ -138,12 +140,17 @@ class Person {
 
   /** In a new tab, and in the one that was open all the time. */
   async hasTheNormalApp(marks, when) {
-    await this.looksAtTheNormalApp(marks);
+    await this.looksInANewTab(marks);
+    await this.looksAgain(marks);
     ok(`${when}: ${this.name} has the normal app, in a new tab and in the one that is still open`);
   }
 
-  async looksAtTheNormalApp(marks) {
+  async looksInANewTab(marks) {
     assert.deepEqual(await this.opensTheApp(marks), { label: NORMAL, seen: [] });
+  }
+
+  /** In the tab that was open all the time. */
+  async looksAgain(marks) {
     await this.again(await this.inside(this.open));
     assert.deepEqual(await this.sees(this.open, marks), []);
   }
@@ -226,19 +233,30 @@ const [yes, stays, no] = await Promise.all([YES, STAYS, NO].map((name) => new Pe
 for (const one of [yes, stays, no]) await one.hasTheNormalApp([], "before");
 await moment("before");
 
-/** Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count. */
+/**
+ * Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count.
+ * The router keeps 32 views for each person, also of tabs that are closed, and the oldest is the tab that has to stay open.
+ * So a new tab comes after 0, 3, 9, 21 ... seconds: ten in the longest time that a wish may take.
+ */
 async function looksWhileItIsBuilt(who) {
-  let [isReady, looks] = [false, 0];
+  let [isReady, all, before, tabs, next] = [false, 0, 0, 0, 0];
+  const begun = Date.now();
   const looking = async () => {
-    while (!isReady) {
-      await stays.looksAtTheNormalApp([]);
-      if (!isReady) looks++;
-      await pause(2_000);
+    while (!isReady || all < LOOKS) {
+      if (!isReady && Date.now() - begun >= next) {
+        await stays.looksInANewTab([]);
+        tabs++;
+        next = 2 * next + 3_000;
+      }
+      await stays.looksAgain([]);
+      all++;
+      if (!isReady) before++;
+      await pause(isReady ? 0 : 2_000);
     }
   };
   await Promise.all([who.waitsForTheWish().then(() => (isReady = true)), looking()]);
-  assert.ok(looks, `${stays.name} never looked while the wish was built`);
-  ok(`while it is built: ${stays.name} has the normal app, in a new tab and in the one that is still open, ${looks} times`);
+  assert.ok(before, `${stays.name} never looked while the wish was built`);
+  ok(`while it is built: ${stays.name} has the normal app, ${before} times in the tab that is still open, and in ${tabs} new ones`);
 }
 
 /** Up to the trial. The answer is what only the wish has. */

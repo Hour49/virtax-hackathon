@@ -20,8 +20,8 @@ starts() { # KIND: the program and its people, in a folder of their own
     trap ends EXIT
     start_program "$program" rehearse 127.0.0.1:0
     hears 60
-    # What they start has this in its environment, so it can be found.
-    REHEARSAL=$work start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "$1"
+    # What they start has REHEARSAL in its environment, so it can be found. More LOOKS than the router keeps views.
+    LOOKS=40 REHEARSAL=$work start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "$1"
 }
 ends() {
     local code=$?
