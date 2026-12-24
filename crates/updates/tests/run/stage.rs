@@ -25,7 +25,8 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, NewRelease, NoBuild, OnePerson, TryOrder, Worlds,
+    BuildAgain, BuiltAgain, Compared, Itself, NewRelease, NoBuild, OnePerson, TryOrder, Twice,
+    Worlds,
 };
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
@@ -63,6 +64,8 @@ const TESTER: &str = "pupil-6";
 /// The owner's check is about this one.
 const TEACHER: &str = "teacher-1";
 pub const OWNER: &str = "teacher-2";
+/// Somebody in a journey of the owner. Many tests give this person a version.
+const PLAYER: &str = "pupil-1";
 
 // What a version, or the plain new app, can do. Everything else passes its tests.
 pub const GOOD: &str = "is good";
@@ -389,6 +392,21 @@ impl Eyes {
         Compared { verdict, failure }
     }
 
+    /// Both run the plain new app, and everybody who plays there uses it.
+    fn twice(&self, twice: &Twice<'_>) -> Itself {
+        assert_eq!(twice.release.id, release(NEW));
+        assert_ne!(twice.one.id, twice.other.id, "each has its own copy");
+        assert_eq!(count_worlds(&self.ledger), 2, "others take up room");
+        for world in [twice.one, twice.other] {
+            for who in [TEACHER, PLAYER] {
+                let runs = self.look(world, &person(who));
+                assert_eq!((runs.name(), runs.is_new), ("main", true));
+            }
+        }
+        self.note("the new app with itself".to_owned());
+        Itself::Same
+    }
+
     fn records(&self, one: &OnePerson<'_>) -> Result<Verdict, CheckError> {
         assert_ne!(one.old_with_wish.id, one.new_with_wish.id);
         assert_eq!(count_worlds(&self.ledger), 2, "others take up room");
@@ -476,12 +494,16 @@ impl Stage {
             ran: Arc::default(),
         };
         let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
-        Self {
+        let looks_twice = eyes.clone();
+        let stage = Self {
             builds: Arc::new(FakeBuildAgain::new(fleet.clone())),
             checks: Arc::new(FakeChecks::new(move |check, wish, world| {
                 checks.check(check, wish, world)
             })),
-            four_way: Arc::new(FakeFourWay::new(move |worlds| compares.compare(worlds))),
+            four_way: Arc::new(
+                FakeFourWay::new(move |worlds| compares.compare(worlds))
+                    .with_twice(move |twice| looks_twice.twice(twice)),
+            ),
             records: Arc::new(FakeRecords::new(move |one| records.records(one))),
             old_with_new: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
@@ -497,7 +519,10 @@ impl Stage {
             releases,
             clock,
             new_app,
-        }
+        };
+        let people = &stage.four_way.people;
+        people.lock().unwrap().insert(person(PLAYER));
+        stage
     }
 
     fn add(&self, wish: &Wish) {
