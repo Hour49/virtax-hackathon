@@ -99,7 +99,7 @@ page. [Every data request is checked](crates/access/src/service.rs) against the 
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from it.
-In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point. That has run on virtax, but not with a hard stop afterwards, which could then lose writes.
+In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point. That has run on virtax, but not with a hard stop of that machine afterwards, which could then lose writes.
 
 | We need | We use | Code |
 |---|---|---|
@@ -109,7 +109,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
 
-**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md)
+**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md), with a stand-in app,
 in three runs with virtax 0.1.19 in a VM on a desktop PC.
 
 ## How it is built
