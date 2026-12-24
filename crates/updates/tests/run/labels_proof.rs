@@ -191,9 +191,13 @@ fn behind_a_link(stage: &Stage) {
     );
 }
 
-/// How the check ends with the old text, and with the new one.
+/// How the check ends with the old text, and with the new one. The one of `good` has neither, and ends as it should.
 fn ends(check: &Check, [old, new]: [(u64, u64, FailureReason); 2]) -> Result<CheckRun, CheckError> {
-    let fails = if has(check, "Colour") { old } else { new };
+    let fails = match ["Colour", "Shade"].map(|label| has(check, label)) {
+        [true, _] => old,
+        [false, true] => new,
+        [false, false] => return is_missing(check),
+    };
     Ok(check_run(check, &[fails]).unwrap())
 }
 
