@@ -1,9 +1,478 @@
 #!/usr/bin/env -S python3 -I
-"""The page "Try to break it", made from stored results: docs/specs/09-evidence.md says what it has to do.
+"""The page "Try to break it" as one HTML file, made from stored results (docs/specs/09-evidence.md):
 
-Not built yet. The tests in test_page.py are the target."""
+evidence/break-it/page --out break-it.html --golden FILE --attacks FILE [--attacks FILE] [--kills FILE]
+
+Everything on a card comes from a file. The words for the attacks of evidence/attacks are in its `show`.
+
+Exit code: 0 if everything came out as expected, 1 if not, and then the page says it, 2 if there is no page."""
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import re
 import sys
+import tempfile
+from html import escape
+from pathlib import Path
+from typing import NamedTuple
+
+STOPPED, STILL_WORKS, NOT_SHOWN, NOT_AS_EXPECTED = "stopped", "still-works", "not-shown", "not-as-expected"
+TEST_PROGRAM = "In a test program. The real control has no such switch."
+
+GOLDEN_ATTACKS = {
+    "PassOfAnother": "Use Ben's pass while his page is open",
+    "MadeUpPass": "Show a pass that we never signed",
+    "MadeUpPassForItself": "Show a made-up pass that says Ben uses Ana's machine",
+    "NoPass": "Ask for data without a pass",
+    "DataOfAnother": "Ask for Ben's work with Ana's own good pass",
+    "OldPass": "Use a pass after its page has ended",
+}
+GOLDEN_DEFENCES = {
+    "MachineNamed": "the machine named in the pass",
+    "Signature": "our signature",
+    "PageEnd": "the end of its page",
+    "PassNeeded": "the rule that no pass means no data",
+    "Rules": "the app's rules in the data service",
+}
+
+
+class Refused(Exception):
+    """A file can't be shown. The text says why."""
+
+
+class Card(NamedTuple):
+    attack: str
+    words: str
+    state: str
+    held: str  # what happened with every defence on
+    without: str = ""  # and without the one that stops it, only if it is stopped
+    was_tried: bool = True
+
+
+class Kill(NamedTuple):
+    words: str
+    checks: list  # (is it as expected, what it says)
+
+    @property
+    def held(self):
+        return all(ok for ok, _ in self.checks)
+
+
+class Group(NamedTuple):
+    """What one file says."""
+
+    file: str
+    recorded: tuple  # where, and the rest of the line
+    cards: list
+    note: str = ""
+    wrong: tuple = ()  # what is not as expected and is on no card
+    has_x10: bool = False
+
+
+# Reading the files
+
+
+def show():
+    """evidence/attacks/show as a module: the one place for the words of its attacks and defences."""
+    sys.dont_write_bytecode = True
+    path = str(Path(__file__).resolve().parent.parent / "attacks/show")
+    loader = importlib.machinery.SourceFileLoader("show", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("show", loader))
+    loader.exec_module(module)
+    return module
+
+
+def sentence(text):
+    return text[:1].upper() + text[1:]
+
+
+def recorded(date, virtax, fake, commit, file, more=""):
+    where = "on virtax" if virtax else "without virtax"
+    # A long commit in the version says no more than its beginning.
+    about = re.sub(r"\b([0-9a-f]{12})[0-9a-f]{28}\b\.?", r"\1", virtax or fake)
+    return f"Recorded {where}", f"on {date[:10]} ({about}), commit {commit[:12]}, {more}{file}"
+
+
+def attacks(path):
+    module = show()
+    try:
+        result, scenes, rows = module.load(path)
+    except module.NotShown as error:
+        raise Refused(str(error)) from error
+    seen = {(what, off): seen for _, what, off, _, seen in rows}
+    wrong = {(row[1], row[2]) for row in rows if row[3] != row[4]}
+    cards = []
+    for scene in scenes:
+        held, _ = module.cells(scene, seen)
+        its_rows = {*((what, frozenset()) for what in scene.tries), *scene.off}
+        without = ""
+        if its_rows & wrong:
+            state = NOT_AS_EXPECTED
+            held = held.removesuffix(", see below")
+            if "NOT AS EXPECTED" not in held and held != module.THROUGH:
+                held += ", NOT AS EXPECTED"
+        elif scene.open:
+            state = STILL_WORKS
+        elif held.startswith("stopped by "):
+            state, without = STOPPED, f"Works without {held.removeprefix('stopped by ')}"
+        else:
+            state = NOT_SHOWN
+        cards.append(Card(scene.attack, scene.words, state, sentence(held), without, bool(scene.tries)))
+    failed = () if wrong or result["passed"] else ("The file says that the run failed, and no attack in it says why.",)
+    line = recorded(result["date"], result["versions"].get("virtax"), result.get("virtax"), result["commit"], path.name)
+    return Group(path.name, line, cards, wrong=failed, has_x10=any(scene.attack == "X10" for scene in scenes))
+
+
+class Log(NamedTuple):
+    """The printed output of a run with a head."""
+
+    head: dict
+    parts: list  # (title, [(is it as expected, what it says)])
+    checks: int
+    failed: int
+    code: int
+
+
+def log(path):
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError) as error:
+        raise Refused(f"it can't be read: {error}") from error
+    head, key = {}, None
+    for line in lines:
+        if not line.strip():
+            break
+        if found := re.match(r"(\w+): +(\S.*)$", line):
+            key = found[1]
+            head[key] = found[2].strip()
+        elif key and line.startswith(" "):
+            head[key] += f" {line.strip()}"
+    for key in ("command", "commit", "date", "virtax"):
+        if key not in head:
+            raise Refused(f"its head has no \"{key}:\"")
+
+    last = next((line for line in reversed(lines) if line.strip()), "")
+    end = re.fullmatch(r"ended with: (\d+)", last)
+    if not end:
+        raise Refused("the run did not end: its last line is not \"ended with:\" and a code")
+    counts = [found for line in lines if (found := re.match(r"(\d+) checks, (\d+) failed\b", line))]
+    if len(counts) != 1:
+        raise Refused(f"it has {len(counts)} lines \"N checks, M failed\", and one was wanted")
+
+    parts = [("", [])]
+    for line in lines:
+        if found := re.match(r"== (.+?)(?: \(after [\d.]+ s\))?$", line):
+            parts.append((found[1], []))
+        elif found := re.match(r"(    ok|FAILED)  (\S.*)$", line):
+            parts[-1][1].append((found[1] != "FAILED", found[2]))
+    all_checks = [ok for _, checks in parts for ok, _ in checks]
+    found, counted = (len(all_checks), all_checks.count(False)), (int(counts[0][1]), int(counts[0][2]))
+    if found != counted:
+        raise Refused(f"it counts {counted[0]} checks and {counted[1]} failed, and has {found[0]} and {found[1]}")
+    return Log(head, parts, *counted, int(end[1]))
+
+
+def code_of(run):
+    """What a bad end means if every check was fine."""
+    return () if run.failed or run.code == 0 else (f"Every check is as expected, but the run ended with {run.code}.",)
+
+
+def golden(path):
+    run = log(path)
+    seen, others = {}, []
+    for ok, text in (check for _, checks in run.parts for check in checks):
+        found = re.fullmatch(r"(\w+), (?:all defences on|without \[([\w, ]+)\]): (works|gets nothing)", text)
+        if not found:
+            others += [] if ok else [f"FAILED: {text}"]
+            continue
+        attack, off = found[1], frozenset(found[2].split(", ") if found[2] else ())
+        unknown = [name for name in (attack, *sorted(off)) if name not in GOLDEN_ATTACKS and name not in GOLDEN_DEFENCES]
+        if unknown or attack not in GOLDEN_ATTACKS:
+            raise Refused(f"not known here: {', '.join(unknown) or attack}")
+        its = seen.setdefault(attack, {})
+        if off in its:
+            raise Refused(f"it is there twice: {text}")
+        # FAILED: the opposite of what the line says.
+        its[off] = (ok, ok == (found[3] == "works"))
+    if not seen:
+        raise Refused("it has no attack")
+    cards = [golden_card(attack, its) for attack, its in seen.items()]
+    line = recorded(run.head["date"], run.head["virtax"], None, run.head["commit"], path.name)
+    return Group(path.name, line, cards, run.head.get("note", ""), (*others, *code_of(run)))
+
+
+def golden_card(attack, seen):
+    words = GOLDEN_ATTACKS[attack]
+    if frozenset() not in seen:
+        raise Refused(f"{attack} was not tried with every defence on")
+    if seen[frozenset()][1]:
+        return Card(attack, words, NOT_AS_EXPECTED, show().THROUGH)
+    if not all(ok for ok, _ in seen.values()):
+        held = "Stopped, but without a defence it did NOT come out AS EXPECTED"
+        return Card(attack, words, NOT_AS_EXPECTED, held)
+    working = [off for off, (_, works) in seen.items() if works]
+    fewest = [off for off in working if not any(other < off for other in working)]
+    if not fewest:
+        return Card(attack, words, NOT_SHOWN, "Gets nothing, also with every defence off")
+    if len(fewest) > 1:
+        raise Refused(f"{attack} works with two different sets of defences off, so nothing says what stops it")
+    names = [text for name, text in GOLDEN_DEFENCES.items() if name in fewest[0]]
+    if len(names) > 2:
+        raise Refused(f"{attack} needs {len(names)} defences off, and there are no words for that")
+    without = names[0] if len(names) == 1 else "both"
+    return Card(attack, words, STOPPED, f"Stopped by {' or '.join(names)}", f"Works without {without}")
+
+
+def kills(path):
+    run = log(path)
+    cards = [Kill(sentence(title), checks) for title, checks in run.parts if "kill -9" in title]
+    if not cards:
+        raise Refused("no part of it has \"kill -9\" in its title")
+    if empty := [card.words for card in cards if not card.checks]:
+        raise Refused(f"nothing was checked: {empty[0]}")
+    others = [f"FAILED: {text}" for title, checks in run.parts if "kill -9" not in title for ok, text in checks if not ok]
+    counted = f"{run.checks} checks, {run.failed} failed, "
+    line = recorded(run.head["date"], run.head["virtax"], None, run.head["commit"], path.name, counted)
+    return Group(path.name, line, cards, run.head.get("note", ""), (*others, *code_of(run)))
+
+
+# Writing the page
+
+STYLE = """
+:root{color-scheme:light dark;--back:#fff;--text:#14171c;--soft:#5a6270;--line:#d5d9e0;--strong:#0a55c4;--panel:#f3f5f9;--bad:#b3261e;--off:#878f9d}
+@media (prefers-color-scheme:dark){:root{--back:#12151a;--text:#eceff4;--soft:#a5adba;--line:#333a45;--strong:#8ab8ff;--panel:#1a1f27;--bad:#ff9b91;--off:#79828f}}
+*,::before{box-sizing:border-box}
+body{margin:0;background:var(--back);color:var(--text);font:1.125rem/1.6 system-ui,sans-serif}
+main{max-width:78rem;margin:0 auto;padding:clamp(1.5rem,3vw,2.5rem) 1.25rem 4rem}
+h1{font-size:clamp(2.5rem,6vw,4rem);line-height:1.05;letter-spacing:-.03em;margin:0 0 1rem}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.25;letter-spacing:-.015em;margin:0 0 .5rem}
+h3{font-size:1.3125rem;line-height:1.3;margin:0;text-wrap:balance}
+p{margin:0 0 1rem;max-width:66ch}
+.whose{margin:0 0 .25rem;font-weight:650;color:var(--soft)}
+.lead{font-size:clamp(1.125rem,2vw,1.3125rem);line-height:1.5;margin:0}
+.counts{display:flex;flex-wrap:wrap;gap:.75rem 2.5rem;margin:1.5rem 0 0;padding:0;list-style:none}
+.counts li{font-size:1rem;line-height:1.35;color:var(--soft)}
+.counts b{display:block;font-size:2.5rem;line-height:1.1;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.counts .stopped b{color:var(--strong)}
+.counts .bad b{color:var(--bad)}
+section{margin-top:clamp(2rem,4vw,3rem)}
+section+section{margin-top:clamp(3.5rem,8vw,6rem)}
+.recorded{font-size:1rem;color:var(--soft);max-width:none;margin:0 0 1.5rem;overflow-wrap:anywhere}
+.recorded b{color:var(--text)}
+.group+.group{margin-top:3.5rem}
+.cards{display:grid;gap:2.25rem 2.5rem;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr))}
+.card{display:flex;flex-direction:column;gap:.75rem;border-top:3px solid var(--strong);padding-top:.875rem}
+.card h3{min-height:2.6em}
+.still-works,.not-as-expected,.failed{border-color:var(--bad)}
+.not-shown{border-color:var(--off)}
+.says{display:grid;font-size:1rem;line-height:1.45}
+.says>*{grid-area:1/1;margin:0}
+.verdict,.says b{font-weight:650}
+.stopped .verdict{color:var(--strong)}
+.still-works .verdict,.not-as-expected .verdict,.without b{color:var(--bad)}
+.not-shown .verdict{color:var(--soft)}
+.not-as-expected{background:var(--panel);padding:.875rem 1rem 1rem}
+.without b{display:block}
+.without{color:var(--soft);visibility:hidden}
+/* The attack comes from the left, the defence stands in its way, and what it wants is on the right. */
+.way{position:relative;height:1.75rem}
+.way i{position:absolute;top:50%}
+.from{left:0;width:.875rem;height:.875rem;margin-top:-.4375rem;border:.4375rem solid var(--bad);border-radius:50%}
+.beam{left:.4375rem;width:calc(50% - .4375rem);border-top:3px solid var(--bad);margin-top:-1.5px}
+.wall{left:50%;height:1.75rem;margin-top:-.875rem;border-left:.4375rem solid var(--strong);border-radius:1px}
+.goal{right:0;width:1rem;height:1rem;margin-top:-.5rem;border:2px solid var(--off);border-radius:.1875rem}
+.rest{left:calc(50% + .9rem);right:1.25rem;border-top:2px dotted var(--line);margin-top:-1px}
+.open .wall,.open .rest{display:none}
+.open .beam{width:calc(100% - .4375rem)}
+.open .goal{border-width:.5rem;border-color:var(--bad)}
+.unknown .wall{border-left:3px dashed var(--off)}
+.untried .beam{border-top:2px dotted var(--off)}
+.untried .from{border-color:var(--off)}
+label{display:inline-flex;align-items:center;gap:.625rem;align-self:start;font-size:1rem;min-height:1.75rem;cursor:pointer;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:.25em}
+label:hover{text-decoration-color:currentcolor}
+input{appearance:none;flex:none;width:2.5rem;height:1.5rem;margin:0;border:2px solid var(--off);border-radius:1rem;background:var(--back);cursor:pointer;padding:.1875rem}
+input::before{content:"";display:block;width:.875rem;height:.875rem;border:.4375rem solid var(--strong);border-radius:50%}
+input:checked{border-color:var(--bad)}
+input:checked::before{border-color:var(--bad);margin-left:1rem}
+input:focus-visible{outline:3px solid var(--strong);outline-offset:3px}
+.stopped:has(:checked){border-color:var(--bad)}
+.stopped:has(:checked) .beam{width:calc(100% - .4375rem)}
+.stopped:has(:checked) .wall{height:.375rem;margin-top:.5rem;opacity:.45}
+.stopped:has(:checked) .rest{visibility:hidden}
+.stopped:has(:checked) .goal{border-width:.5rem;border-color:var(--bad)}
+.stopped:has(:checked) .verdict{visibility:hidden}
+.stopped:has(:checked) .without{visibility:visible}
+.legend{display:grid;grid-template-columns:repeat(3,1fr);max-width:26rem;margin:0 0 1.5rem;font-size:1rem;color:var(--soft);line-height:1.35}
+.legend .way{grid-column:1/-1;margin-bottom:.375rem}
+.legend span:nth-of-type(2){text-align:center}
+.legend span:nth-of-type(3){text-align:end}
+.checks{list-style:none;margin:0;padding:0;font-size:1rem;line-height:1.45;color:var(--soft)}
+.checks li{padding:.375rem 0;border-top:1px solid var(--line)}
+.checks .bad{color:var(--bad);font-weight:650}
+.wrong{background:var(--panel);border-left:3px solid var(--bad);padding:.75rem 1rem;max-width:none}
+.note{margin:2rem 0 0;color:var(--soft);font-size:1rem}
+footer{margin-top:4rem;color:var(--soft);font-size:1rem}
+@media (max-width:40rem){.counts{display:grid;grid-template-columns:1fr 1fr;gap:.75rem 1.25rem}.counts b{font-size:2rem}.card h3{min-height:0}}
+@media (prefers-reduced-motion:no-preference){.beam{transition:width .35s ease-in}.wall{transition:height .2s,margin-top .2s,opacity .2s}.goal{transition:border-width .15s .3s,border-color .15s .3s}input::before{transition:margin-left .15s}}
+"""
+WAY = '<i class="from"></i><i class="beam"></i><i class="rest"></i><i class="wall"></i><i class="goal"></i>'
+
+
+def way(more=""):
+    return f'<div class="way{more}" aria-hidden="true">{WAY}</div>'
+
+
+def card_html(card, number):
+    more = " open" if card.state == STILL_WORKS or card.held == show().THROUGH else ""
+    elif card.state in (NOT_SHOWN, NOT_AS_EXPECTED):
+        more = " unknown" if card.was_tried else " unknown untried"
+    switch = without = ""
+    if card.state == STOPPED:
+        switch = f'<label for="off-{number}"><input type="checkbox" id="off-{number}">Take the defence away</label>\n'
+        without = f'\n<p class="without" data-without><b>{escape(card.without)}</b> {TEST_PROGRAM}</p>'
+    return (f'<article class="card {card.state}" data-attack="{escape(card.attack)}" data-state="{card.state}">\n'
+            f'<h3>{escape(card.words)}</h3>\n{way(more)}\n'
+            f'{switch}<div class="says" aria-live="polite"><p class="verdict" data-with>{escape(card.held)}</p>{without}</div>\n</article>')
+
+
+def kill_html(kill):
+    state = "held" if kill.held else "failed"
+    checks = "\n".join(f"<li>{escape(text)}</li>" if ok else f'<li class="bad">FAILED: {escape(text)}</li>' for ok, text in kill.checks)
+    return (f'<article class="card {state}" data-kill data-state="{state}">\n<h3>{escape(kill.words)}</h3>\n'
+            f'<ul class="checks">\n{checks}\n</ul>\n</article>')
+
+
+def group_html(group, cards):
+    where, rest = group.recorded
+    html = [f'<div class="group" data-source="{escape(group.file)}">',
+            f'<p class="recorded" data-recorded><b>{escape(where)}</b> {escape(rest)}</p>']
+    html += [f'<p class="wrong"><b>NOT AS EXPECTED.</b> {escape(text)}</p>' for text in group.wrong]
+    if group.note:
+        html.append(f'<p class="wrong">The file says about itself: {escape(group.note)}</p>')
+    return "\n".join([*html, '<div class="cards">', *cards, "</div>", "</div>"])
+
+
+def page(attack_groups, kill_groups):
+    cards = [card for group in attack_groups for card in group.cards]
+    states = [card.state for card in cards]
+    dead = sum(len(group.cards) for group in kill_groups)
+
+    def count(name, number, text, look=""):
+        look = f' class="{look}"' if look else ""
+        return f'<li{look} data-count="{name}"><b>{number}</b> {text}</li>'
+
+    bad = states.count(NOT_AS_EXPECTED)
+    counts = [
+        count("scenes", len(cards), "attack scenes"),
+        count(STOPPED, states.count(STOPPED), "stopped, and we show by what", "stopped"),
+        count(STILL_WORKS, states.count(STILL_WORKS), "still works" if states.count(STILL_WORKS) == 1 else "still work", "bad"),
+        count(NOT_SHOWN, states.count(NOT_SHOWN), "not shown by what"),
+        count(NOT_AS_EXPECTED, bad, "not as expected", "bad" if bad else ""),
+        count("kills", dead, "kill of our controller" if dead == 1 else "kills of our controller"),
+    ]
+    numbers = iter(range(1, len(cards) + 1))
+    hostile = [group_html(group, [card_html(card, next(numbers)) for card in group.cards]) for group in attack_groups]
+    if any(group.has_x10 for group in attack_groups):
+        x10 = ("One person's page can be shown to the next one (X10 in our list of attacks) in a machine that several people "
+               "share, and that is why a version is shared only after a review.")
+        hostile.append(f'<p class="note" data-note="shared">{x10}</p>')
+    if kill_groups:
+        killed = ["<p>An update moves everybody to the new release at once. We killed our own controller with "
+                  "<code>kill -9</code> around that moment, started it again, and checked what people had saved.</p>"]
+        killed += [group_html(group, [kill_html(kill) for kill in group.cards]) for group in kill_groups]
+    else:
+        killed = ["<p>No run is stored in the repository yet.</p>"]
+    newline = "\n"
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try to break it · Wishtree</title>
+<meta name="description" content="What we tried against Wishtree, what stopped it, and what nothing stops.">
+<style>{STYLE}</style>
+</head>
+<body>
+<main>
+<header>
+<p class="whose">Wishtree</p>
+<h1>Try to break it</h1>
+<p class="lead">In Wishtree, an AI writes the code of every version, so we treat each one as hostile. We attacked our own system, and every card is a recording of that. Take a defence away to see the same attack work. This page runs nothing.</p>
+<ul class="counts">
+{newline.join(counts)}
+</ul>
+</header>
+<section data-part="attacks">
+<h2>A hostile version</h2>
+<div class="legend">{way()}<span>the attack</span> <span>the defence</span> <span>what it wants</span></div>
+{newline.join(hostile)}
+</section>
+<section data-part="kills">
+<h2>A dead controller</h2>
+{newline.join(killed)}
+</section>
+<section data-part="faults">
+<h2>A broken version</h2>
+<p>How many faults our own checks find, if we plant them in good versions, is not measured yet (#53).</p>
+</section>
+<footer><p>Made from result files that are stored in the project's repository, by <code>evidence/break-it/page</code>.</p></footer>
+</main>
+</body>
+</html>
+"""
+
+
+def write(path, text):
+    """All of it or nothing, so an older page stays as it is if this fails."""
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=f".{path.name}.", delete=False, encoding="utf-8") as file:
+        new = Path(file.name)
+        try:
+            file.write(text)
+            file.close()
+            new.chmod(0o644)
+            os.replace(new, path)
+        except BaseException:
+            new.unlink(missing_ok=True)
+            raise
+
+
+def main(arguments):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    parser.add_argument("--out", required=True, type=Path)
+    # Both into one list, because the groups come in the order of the command.
+    for name, read in (("--golden", golden), ("--attacks", attacks)):
+        parser.add_argument(name, dest="hostile", action="append", metavar="FILE", default=[], type=lambda file, read=read: (read, Path(file)))
+    parser.add_argument("--kills", action="append", metavar="FILE", default=[], type=Path)
+    wanted = parser.parse_args(arguments)
+    if not any(read is attacks for read, _ in wanted.hostile):
+        parser.error("there is no --attacks file")
+
+    refused, groups = [], []
+    for read, path in [*wanted.hostile, *((kills, path) for path in wanted.kills)]:
+        try:
+            groups.append(read(path))
+        except Refused as error:
+            refused.append("\n  ".join([f"ERROR: {path} can't be shown", *str(error).splitlines()]))
+    if refused:
+        print(*refused, "No page was written.", sep="\n", file=sys.stderr)
+        return 2
+    split = len(wanted.hostile)
+    attack_groups, kill_groups = groups[:split], groups[split:]
+    try:
+        write(wanted.out, page(attack_groups, kill_groups))
+    except OSError as error:
+        print(f"ERROR: {wanted.out} can't be written: {error}", file=sys.stderr)
+        return 2
+
+    wrong = [f"{group.file}: {text}" for group in groups for text in group.wrong]
+    wrong += [f"{group.file}: {card.words}: {card.held}" for group in attack_groups for card in group.cards if card.state == NOT_AS_EXPECTED]
+    wrong += [f"{group.file}: {kill.words}: FAILED" for group in kill_groups for kill in group.cards if not kill.held]
+    if wrong:
+        print("NOT AS EXPECTED, and the page says so. Read it before anybody publishes it:", *wrong, sep="\n  ", file=sys.stderr)
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    print("evidence/break-it/page is not built yet", file=sys.stderr)
-    sys.exit(3)
+    sys.exit(main(sys.argv[1:]))
