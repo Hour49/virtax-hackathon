@@ -2,13 +2,13 @@
 
 Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 21:45 EET)
+## NOW (2026-12-24, 21:50 EET)
 
 - **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
 - **Golden path 2, an update, passed twice (runs 8 and 10) and failed twice since the first pass (runs 9 and 12).** A run with two planted mistakes passed too and is counted apart.
-- **Batch 11 is on `next` and `main` (0ddb8694, 21:25):** 2,823 passed, 0 failed, 74 ignored, with real Postgres, a whole update in containers, 11 tests of the releases and a clean secret scan.
-  **Batch 12 was being checked when this was written:** the ledger repair (#319), #255, #291, #296, #306, #308, #312, #314, #315 and #316. The full check runs `whole-wish.sh` too from then on.
-  **Batch 13 (this file is in it)** gets the names rule (#286), #311, #317, #318, corrected sentences about virtax and about the ledger, and a wish that wrongly says "did not pass", each only when it is green and read.
+- **Batch 12 is on `next` and `main` (68637b94, 21:45):** the ledger repair (#319), #255, #291, #296, #306, #308, #312, #314, #315 and #316. Its full check: 2,885 passed, 0 failed, 74 ignored, with real Postgres,
+  a whole update in containers and, for the first time, a whole wish in containers, 11 tests of the releases, 451 script tests and a clean secret scan.
+- **Batch 13 (this file is in it)** gets the names rule (#286), #279, #320, #321, #323 and corrected words of #255, and #311, #317, #318 and #319's corrected words, each only when it is green and read.
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
 - **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December.
@@ -54,8 +54,8 @@ Two passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had p
 
 - **Why run 12 failed: data requests wait for the ledger.** That request may take 1.5 s, waited for the ledger all that time and never got to the database. Looks into the ledger wait behind its commits, and
   each commit waits for the disk, up to 0.8 s near that page. What kept the disk busy is not known. The run's ledger was on the main disk of the desktop; the next runs have it on the other one, and that is no repair.
-- **Next:** vx-speed read the code: the view of a running version writes nothing, its reads only stand in line behind the update's commits. The repair (#319, batch 12): the ledger keeps the rows
-  that are already on the disk in memory too and answers from there, unless a write of that row waits or runs. The first read after a start or after a write still waits. **One normal run on virtax comes next; until it has passed, nobody says that it is repaired there.** Run 11's slow pages (52 of 699 over 2 s) probably have the same cause; not proven.
+- **Next:** vx-speed read the code: the view of a running version writes nothing, its reads only stand in line behind the update's commits. The repair (#319) is on `next`: the ledger keeps the rows
+  that are already on the disk in memory too and answers from there, unless a write of that row waits or runs. The first read after a start or after a write still waits. **One normal run on virtax with it was started when this was written; until one has passed and is stored, nobody says that it is repaired there.** Run 11's slow pages (52 of 699 over 2 s) probably have the same cause; not proven.
 - Always say with it: a busy desktop, no times for publishing, and test programs in the place of the people.
 
 ### The switch with kills: two stored runs, both red
@@ -94,22 +94,22 @@ copy of the shared VM's disk, and the film takes with "this week" done. The shar
 |---|---|
 | vx-access, the only one on the virtax server | The live runs |
 | vx-ai | Why only 2 or 3 of ten wishes are right in every line: new rules in the prompts, tried on three wishes first. They reach `next` only by 26 December, 20:00, with a new live run of golden path 1, or not at all |
-| vx-core | A wish that wrongly says "did not pass" after a no and a later yes |
+| vx-core | #320 (a try that passed in the end no longer shows a reason), and one script for a recorded update run. It must be green without virtax by 26 December, 20:00, else the film uses the stored pages of run 10 |
 | vx-share | #297 (counts sleeps; waits for the measurement, batch 14 at the earliest), #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185) |
 | vx-join | #185 (approve and join; waits for #41, part B), #311 with #247 (`control` without the test kit; by 30 December or out) |
 | vx-data | #292 (whoever saves while an update is tested; by 29 December or a known limit) |
 | vq-engine | #318 (the switch script) |
-| vx-alarms | #286. After it: the names from the copy itself, so that the rule works in any school (red tests by vx-fix, by 28 December) |
+| vx-alarms | #286, #323 (/break-it says which faults only a later rule notices). After them: the names from the copy itself, so that the rule works in any school (red tests by vx-fix, by 28 December) |
 | vx-deep | #298, #249 (loud disk; not on virtax any more), #262, #277 (the forty lines in CI; waits for CI) |
 | vx-look | #279 |
 | vx-story | The page at the domain, #263 (the film), #209 (kills after a row of delays; read again before it runs), #226 (now in the README) |
-| vx-demo | "End our server" online at /end-it/ after batch 12; #248 with #244 (one checker for the history) |
-| vx-virtax | #159 (final measurements; they need a quiet computer), sentences about virtax, corrected from its source; a plain name for our machines, and one question less to virtax for each page (batch 14) |
+| vx-demo | "End our server" online at /end-it/ after batch 13, built only with the corrected words of #255 (71699a92); #248 with #244 (one checker for the history) |
+| vx-virtax | #159 (final measurements; they need a quiet computer), #321 (sentences about virtax, corrected from its source); a plain name for our machines, and one question less to virtax for each page (batch 14) |
 | vx-map | #317 (real limits in the fakes, two checks for virtax), second reader of #290 |
 | Tudor's agents | #290 (#41, part B; one must), #186 and #213 (`demo/start`), #221 (what the AI decided for you), #144 (second part) |
 | Resting until after the event | #266 and #272. #128 is on `next` in another form |
 
-**Next on virtax,** one user at a time: the normal update on the repaired ledger, two short checks of vx-map (#317), the switch with its repaired script (#318), the copy with its new control call, the doorman, one fork that sleeps 12 times. Then the power cuts, #209, two forks.
+**Next on virtax,** one user at a time: the normal update on the repaired ledger (started), two short checks of vx-map (#317), the switch with its repaired script (#318), the copy with its new control call, the doorman, one fork that sleeps 12 times. Then the power cuts, #209, two forks.
 
 ### Waiting for the owner of the project
 
