@@ -5,8 +5,9 @@ use super::{Builder, NewWish, NotYet, Ports, Role, Settings};
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
-use yours_core::formats::check::FailureReason::NotFound;
+use yours_core::formats::check::{Check, FailureReason::NotFound};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
@@ -14,6 +15,7 @@ use yours_core::operation::{
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::ModelError;
+use yours_core::ports::versions::{CheckError, CheckRun, StepRun};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::version::WishState;
@@ -45,6 +47,20 @@ struct Setup {
 }
 
 fn setup() -> Setup {
+    with_runs(&[("wish-check", 1, CHECK)], |_, check| {
+        without_the_wish(check)
+    })
+}
+
+fn without_the_wish(check: &Check) -> Result<CheckRun, CheckError> {
+    Ok(check_run(check, &[(1, 2, NotFound)]).unwrap())
+}
+
+/// `judge` gets the number of each run, from 1. The first two are the ones without the wish.
+fn with_runs(
+    answers: &[(&str, u8, &str)],
+    judge: impl Fn(u8, &Check) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
+) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -66,8 +82,13 @@ fn setup() -> Setup {
         let base = fleet.build_base(&release, &source, &school).await;
         base.unwrap();
     });
-    let model = Arc::new(FakeModel::new(vec![Recording::new("wish-check", CHECK)]));
-    let checks = FakeChecks::new(|check, _, _| Ok(check_run(check, &[(1, 2, NotFound)]).unwrap()));
+    let answers = answers.iter();
+    let answers =
+        answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
+    let model = Arc::new(FakeModel::new(answers.collect()));
+    let runs = AtomicU8::new(1);
+    let checks =
+        FakeChecks::new(move |check, _, _| judge(runs.fetch_add(1, Ordering::Relaxed), check));
     let ports = Ports {
         model: model.clone(),
         checks: Arc::new(checks),
@@ -195,4 +216,30 @@ fn a_wish_that_somebody_took_back_is_gone() {
     run(setup.ledger.add_operation(&other)).unwrap();
     let nobodys = run(setup.builder.go_on(&version("fleet-7")));
     assert_eq!(nobodys, Err(NotYet::NoSuchWish));
+}
+
+/// That is the runner's fault and not the wish's, so it costs no try.
+#[test]
+fn a_run_with_another_number_of_results_than_steps_counts_for_nothing() {
+    for (wrong, results) in [(1, 2), (1, 4), (2, 2), (2, 4)] {
+        let setup = with_runs(&[("wish-check", 1, CHECK)], move |number, check| {
+            let mut run = without_the_wish(check)?;
+            if number == wrong {
+                run.steps.resize(results, StepRun::Passed);
+            }
+            Ok(run)
+        });
+        let why = format!("check-1: a run has {results} results for 3 steps");
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(end, Err(NotYet::Later { why }), "run {wrong}");
+        assert_eq!(setup.platform.everything(), setup.before);
+
+        // The next runs are right. The same question gets the answer that was kept, and that one is good.
+        let why = setup.go_on();
+        assert!(why.starts_with("code-1: "), "{why}");
+        let mut asked = setup.model.asked();
+        asked.retain(|question| question.prompt == "wish-check");
+        asked.dedup();
+        assert_eq!(asked.len(), 1);
+    }
 }
