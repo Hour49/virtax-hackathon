@@ -6,10 +6,17 @@ Tools for recording the film of `docs/DEMO.md` ("Shots, 180 seconds"). Not part 
 Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
 first run of the tests: a program of the stage was started as the child of a shell, so the script held the wrong
 process number for its windows, for `shut` and for the end of the script. The three test files ran on stand-ins
-(9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have not run with
-real browsers yet:** the search for a browser's own window (`xdotool search --onlyvisible --pid`) is tried on a
-stand-in only.
-`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded.
+(9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have run once with
+real browsers** (`rehearse.sh` at f40b9dac, 24 December 2026, with class apps in containers): it got to its end,
+wrote the takes of the four people and of the kill and a picture of each layout, and left no container behind. The
+search for a browser's own window (`xdotool search --onlyvisible --pid`) did not stop the script, and its output says
+"windows with a name: 15"; one picture was looked at (the update: the stage, four windows, the strip with its clock and
+the yellow note of a rehearsal). **Against it:** right after the script had ended with 0, the stage's screen `:97` was
+still there, and so were 10 of its programs. They were gone when somebody looked later. `stage_down` sends the signal
+and does not wait, nobody has measured how long they take, and `stage_up` refuses while the screen is there: a second
+take right after the first can be refused. Once is once: no second run says that it does so every time.
+`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded
+on this stage.
 
 ## What it is
 

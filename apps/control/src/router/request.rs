@@ -109,6 +109,11 @@ impl Visit {
             .map_or_else(|| self.failed(), |typed| OurPage::SaveUnknown { typed })
     }
 
+    fn too_many_saves(&self) -> OurPage {
+        self.typed()
+            .map_or_else(|| self.failed(), |typed| OurPage::TooManySaves { typed })
+    }
+
     fn route_error(&self, error: ViewError) -> OurPage {
         match error {
             // The session has ended. The text goes back, and nothing else does.
@@ -490,8 +495,10 @@ impl Router {
         if answer.as_ref().is_some_and(Result::is_ok) {
             lease.finish();
         }
-        if ended.is_some_and(|ended| ended.saves == Saves::Uncertain) {
-            return self.our_page(visit.unknown());
+        match ended.map(|ended| ended.saves) {
+            Some(Saves::Uncertain) => return self.our_page(visit.unknown()),
+            Some(Saves::TooMany) => return self.our_page(visit.too_many_saves()),
+            Some(Saves::Known) | None => {}
         }
         // A save has its own pages, and is never sent again.
         let is_slow = visit.form.is_none() && ended.is_some_and(|ended| ended.data_took_too_long);

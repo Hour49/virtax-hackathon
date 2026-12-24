@@ -11,6 +11,7 @@
 #[path = "../frame/browser.rs"]
 mod browser;
 mod buttons;
+mod ended;
 mod look;
 mod office;
 mod proves;

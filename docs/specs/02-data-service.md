@@ -88,18 +88,20 @@ Only the store knows whether it waits for a connection or for a statement. `Acce
 
 ### Rows of the ledger from memory
 
-**Not built, and nobody builds it until a live run shows that reads wait for the ledger.** Each data request reads one machine and each version in the chain, and it waits in one queue with every write of the ledger. These two kinds of rows could come from memory. The rules:
+A data request reads one machine and each version in the chain. Every call to the ledger stands in one line, also behind the commits of others. In run 12 of golden path 2, on 24 December, a page got our error for it: a read had waited 1.5 seconds in that line. So the SQLite adapter answers these reads from memory (`crates/adapters/sqlite/src/memory.rs`). The rules:
 
-1. **Only `machine` and `version`.** Everything else is read from the file, as today.
-2. **The memory knows a row or says "not known".** Whoever finds "not known" goes the way of today: into the queue, and then to the file. It never means "there is no such row".
-3. **Before a commit begins, its rows become "not known".** Only after the commit has said yes do they get their new value, and only then does the writer hear its answer. So between the commit and the memory nobody gets the old row. In that moment they wait in the queue, behind the commit.
-4. **After a commit without a clear answer, the rows stay "not known"** until the file has been read again. If that fails, whoever asks hears that the ledger is unavailable, and is refused.
-5. **After a start the memory is empty,** and is filled from the file. A crash between the commit and the memory therefore leaves nothing old.
-6. **One thread writes,** the one that has the file. Nobody else changes the memory, and no other process writes to the file.
+1. **Only `machine`, `version`, `approval`, and the lists of all versions and all updates.** Everything else stands in the line, also the list of machines. A list is remembered only as the whole table that was read, and never put together from rows.
+2. **The memory knows an answer or says "not known".** Whoever finds "not known" stands in the line, and then reads the file. That a row does not exist is never remembered.
+3. **From the call of a write until its end, its row and the list of its table are "not known".** That holds for each write of its own when two of them wait, and also when nobody waits for the write any more. Whoever asks stands in the line, behind the commit.
+4. **A write never puts a row into the memory. It only makes it forget,** before its caller hears the answer, and also after an error or `Changed`. The next read brings the row from the file. If that fails, whoever asks hears that the ledger is unavailable, and is refused.
+5. **After a start the memory is empty.** A crash between the commit and the memory therefore leaves nothing old.
+6. **Only the thread that has the file fills the memory.** If it breaks, nothing is answered from memory any more. No file may have two open ledgers in one program: each would miss what the other one writes. `crates/layers/tests/one_ledger.rs` looks where we open it.
 
 What it must never do: let an old epoch or a machine that is gone pass, not for one moment.
 
-**The test that has to come with it:** a machine becomes `retiring`, and a version gets another build. The writer is stopped at each place: before the rows become "not known", after that, after the commit, and before the memory has the new value. At each place another caller reads the row, and it gets the old one only if the commit has not begun. Then the same with a commit whose answer is lost, with a file that can't be read afterwards, and with a new start at each place. It runs on the real file. If rule 3 is taken out, so that the memory changes only after the commit, the test must fail.
+**The tests:** `crates/adapters/sqlite/tests/same_program.rs` runs on a real file, with every write of the port except the journal of operations. The ledger's thread is stopped in the commit, after it, and in the middle of the answer, and each time another caller reads the row and its lists. The same with a write that nobody waits for any more, with an answer that is lost, and with a thread that breaks. `apps/control/tests/shell/held_commit.rs` asks for data through `control` while the commit of somebody else stands still. **Two things have no test:** a file that can't be read any more after a lost answer, and the time on a slow disk.
+
+**What still waits:** a page that wakes or starts a machine, because that writes, and the first read of a row after each write of it.
 
 ## One save, one transaction
 
@@ -119,7 +121,9 @@ One page can save several times, and a person can click twice. So a save is know
 - **action:** the router computes it from the form's random ID, the address and the content. **The router makes that ID** and hands it to the page. Forks of one point can repeat "random" numbers, and two equal IDs would swallow a real save. The same form sent twice is one action. Edited and sent again, it is a new one.
 - **step:** the app's data client numbers its saves 1, 2, 3 within a page request.
 
-We keep these records for 24 hours (starting value).
+We keep these records for 24 hours (starting value), and for the 60 seconds that a pass can live: a form that is sent in its last second can still save then. After that, each save deletes up to 20 old records of the same person. There is no job that goes through all of them.
+
+**One person saves at most 5,000 times in 24 hours through one version** (starting value), because each save leaves a record and a version decides how often it saves. The count is for the person *and* the version, so a hostile version can't use up what the person may save in the normal app. Saves in test worlds don't count, because their database goes with them. It is taken before the database is asked, and lives in memory: a restart begins again. A repeated save doesn't count and still gets its old answer at the limit. The machine hears the same refusal as always, and the person sees our page in place of the app's answer.
 
 ## Operations, not SQL
 
