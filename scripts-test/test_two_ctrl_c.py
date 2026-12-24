@@ -22,7 +22,9 @@ SCRIPTS = {
     "crates/adapters/postgres/tests/run-postgres.sh": ("cleanup", "docker rm -fv one"),
     "crates/adapters/postgres/tests/run-postgres.sh, one part": ("remove_container", "docker rm -fv one"),
     "demo/record/rehearse.sh": ("ends", "stage_down"),
+    "demo/record/update-take.sh": ("ends", "stage_down"),
     "evidence/faults/run.sh": ("clean", "remove mine"),
+    "evidence/golden-1/rehearse-update.sh": ("clean", "stop_both"),
     "experiments/pixelfed/vm/shared.sh": ("at_the_end", "remove_labelled mine"),
 }
 # Each writes down that it was called. The first one sends the signal in the middle of the cleanup.
@@ -30,12 +32,12 @@ FAKES = """
 folder=$1 signal=$2 work=$1/work
 mkdir "$work"
 RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=()
-machines=(one) remove_label=mine RAW=a-file
+machines=(one) remove_label=mine RAW=a-file KEEP='' film='' said='' step='a step' STAGE_RUN=$1
 called() {
     echo "$*" >>"$folder/calls"
     [ -e "$folder/middle" ] || { touch "$folder/middle"; kill "-$signal" $$; }
 }
-for name in clean_vm docker look_at_server look_into remove remove_images remove_labelled say stage_down; do
+for name in clean_vm docker look_at_server look_into remove remove_images remove_labelled say stage_down stop_both tells; do
     eval "$name() { called $name \\"\\$@\\"; }"
 done
 """
