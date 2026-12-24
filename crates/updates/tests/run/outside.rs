@@ -21,6 +21,7 @@ use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{
     Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
 };
+use yours_core::ports::kept_pages::{KeptPages, KeptPagesError, SideBySide};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -44,6 +45,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -193,6 +195,12 @@ through!(RecordsOfPeople for dyn RecordsOfPeople {
 
 through!(OldWithNew for dyn OldWithNew {
     test(update: &'a UpdateId, old: &'a VersionRecord, release: &'a NewRelease) -> Option<OldVersionSafety>, CheckError;
+});
+
+through!(KeptPages for FakeKeptPages {
+    keep(pages: &'a SideBySide) -> (), KeptPagesError;
+    #[plain] kept(update: &'a UpdateId, version: &'a VersionId) -> Option<SideBySide>, KeptPagesError;
+    remove(update: &'a UpdateId) -> (), KeptPagesError;
 });
 
 through!(OpenYeses for FakeOpenYeses {
