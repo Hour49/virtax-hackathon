@@ -20,7 +20,9 @@ pub(super) async fn list(ledger: &dyn Ledger) -> String {
         Err(error) => {
             let kind = NotYet::from(error).kind();
             tracing::warn!(kind, "nobody can read now which wishes need the owner");
-            return section("<p>We can't read now if there are any. Please look again in a moment.</p>");
+            return section(
+                "<p>We can't read now if there are any. Please look again in a moment.</p>",
+            );
         }
     };
     let not_built = rows.iter().rev();

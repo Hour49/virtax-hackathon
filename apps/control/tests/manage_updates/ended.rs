@@ -49,7 +49,10 @@ fn an_older_row_can_still_be_read() {
         ends(&office, "old-one", json!({ "owner": { "why": SECRET } })).await;
         let text = office.page().await.text();
         assert!(text.contains(HEADING) && text.contains("old-one"), "{text}");
-        assert!(text.contains("No reason was stored for this wish."), "{text}");
+        assert!(
+            text.contains("No reason was stored for this wish."),
+            "{text}"
+        );
         assert!(!text.contains(SECRET), "{text}");
     });
 }
@@ -76,7 +79,10 @@ fn every_reason_has_its_own_sentence() {
             assert!(text.contains(HEADING), "{reason}: {text}");
             assert!(!text.contains("We can't read"), "{reason}: {text}");
             assert!(!text.contains(SECRET), "{reason}: {text}");
-            assert!(sentences.insert(text), "{reason} says the same as another one");
+            assert!(
+                sentences.insert(text),
+                "{reason} says the same as another one"
+            );
         }
     });
 }
@@ -112,7 +118,10 @@ fn the_newest_five_are_there() {
         let places: Vec<_> = (1..=6).map(|n| text.find(&format!("wish-{n}"))).collect();
         assert_eq!(places[0], None, "{text}");
         assert!(places[1..].iter().all(Option::is_some), "{text}");
-        assert!(places[1..].is_sorted_by(|older, newer| older > newer), "{text}");
+        assert!(
+            places[1..].is_sorted_by(|older, newer| older > newer),
+            "{text}"
+        );
         assert!(!text.contains("other-"), "{text}");
     });
 }
@@ -125,7 +134,10 @@ fn what_cannot_be_read_is_never_left_out() {
         ends(&office, "good", for_the_owner("refused")).await;
         ends(&office, "strange", json!({ "owner": "in another form" })).await;
         let text = office.page().await.text();
-        assert!(text.contains("We can't read now why this wish has ended."), "{text}");
+        assert!(
+            text.contains("We can't read now why this wish has ended."),
+            "{text}"
+        );
         assert!(text.contains("strange") && text.contains("good"), "{text}");
     });
     play(async {
@@ -134,7 +146,10 @@ fn what_cannot_be_read_is_never_left_out() {
         let faults = &office.ours.stage.ledger.faults;
         faults.next(LedgerCall::ReadOperation, LedgerFault::Fails);
         let text = office.page().await.text();
-        assert!(text.contains("We can't read now why this wish has ended."), "{text}");
+        assert!(
+            text.contains("We can't read now why this wish has ended."),
+            "{text}"
+        );
         assert_eq!(faults.left(), 0);
     });
 }

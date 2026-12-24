@@ -395,10 +395,7 @@ impl Trials {
 
 /// Why a wish that passed its check has ended before anybody tried it, for whoever has only the ledger. The outer
 /// error: we can't know that now.
-pub async fn ended(
-    ledger: &dyn Ledger,
-    wish: &VersionId,
-) -> Result<Result<(), Problem>, Problem> {
+pub async fn ended(ledger: &dyn Ledger, wish: &VersionId) -> Result<Result<(), Problem>, Problem> {
     let operation = ledger.operation(&steps::id(wish)?).await.map_err(later)?;
     Ok(match operation.as_ref().map(Said::read).transpose()? {
         Some(Said::Ended(reason)) => Err(reason.into()),

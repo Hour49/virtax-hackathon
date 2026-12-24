@@ -166,9 +166,13 @@ fn the_log_and_the_owner_hear_why_a_wish_has_ended() {
     });
     let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
     for Ended { wish, says, why } in &ended {
-        let is_it = |line: &&str| line.contains(wish) && line.contains("the owner has to look at it");
+        let is_it =
+            |line: &&str| line.contains(wish) && line.contains("the owner has to look at it");
         let lines: Vec<_> = log.lines().filter(is_it).collect();
-        assert!(matches!(lines[..], [line] if line.contains(says)), "{says}\n{log}");
+        assert!(
+            matches!(lines[..], [line] if line.contains(says)),
+            "{says}\n{log}"
+        );
         assert!(page.contains(wish) && page.contains(says), "{says}\n{page}");
 
         assert!(why.len() >= 6, "{why:?} says nothing");
@@ -176,7 +180,10 @@ fn the_log_and_the_owner_hear_why_a_wish_has_ended() {
         assert!(!page.contains(why), "{why:?} is on the page:\n{page}");
     }
     let at = |ended: &Ended| page.find(&ended.wish).unwrap();
-    assert!(at(&ended[1]) < at(&ended[0]), "the newest is on top:\n{page}");
+    assert!(
+        at(&ended[1]) < at(&ended[0]),
+        "the newest is on top:\n{page}"
+    );
     for words in [STEPS, CLOCK] {
         assert!(!page.contains(words), "{words:?} is on the page:\n{page}");
     }
