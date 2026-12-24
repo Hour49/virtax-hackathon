@@ -11,26 +11,35 @@ pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, ManagePage, Pages, Says, TestPerson};
+use crate::frame::{self, Frame, Pages, TestPerson};
 use crate::manage::updates::shown::{self, ShownPages};
+use crate::manage::wishes::no_ai::NoAi;
+use crate::manage::wishes::work::{self, Settling, Wishing};
+use crate::manage::wishes::{self, Wishes};
 use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
-use crate::shell::site::{Answered, Site, Sites};
+use crate::shell::site::{Answered, NoAnswer, Site, Sites};
 use crate::shell::work::{Jobs, Work};
 use crate::visits::{self, Visits};
-use http::Request;
+use http::request::Parts as Head;
+use http::{Request, Response};
+use std::fmt::Display;
 use std::sync::Arc;
 use yours_access::Access;
+use yours_checks::run::Runner as CheckRunner;
 use yours_core::formats::change::FilePath;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::ReleaseId;
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::Fleet;
-use yours_core::ports::guest::Dialer;
+use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
+use yours_core::ports::model::Model;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::updates::OpenYeses;
 use yours_core::ports::versions::Observations;
 use yours_core::secret::Secret;
 use yours_core::time::Time;
@@ -44,6 +53,8 @@ use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
+use yours_wishes::accept::{self, Trials};
+use yours_wishes::build::{self, Builder};
 
 /// Everything outside of this program, real or fake.
 pub struct Ports {
@@ -51,11 +62,29 @@ pub struct Ports {
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
     pub fleet: Arc<dyn Fleet>,
+    pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     /// The same as the run of an update has.
     pub kept: Arc<dyn KeptPages>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
+    /// The one of the whole program, or two could work on the same operation.
+    pub runner: Arc<Runner>,
+    /// `None`: no AI is set up. Nobody can make a wish then, and everything else works.
+    pub ai: Option<Ai>,
+}
+
+/// What a wish needs of the AI.
+pub struct Ai {
+    pub model: Arc<dyn Model>,
+    pub settings: build::Settings,
+    /// So many wishes are worked on at the same time. Each needs two machines while it is tested.
+    pub at_once: usize,
+}
+
+impl Ai {
+    /// A starting value for `at_once`.
+    pub const AT_ONCE: usize = 2;
 }
 
 /// The parts that work on the ports, the same for real ones and fakes.
@@ -69,10 +98,18 @@ pub struct Mounted {
     pub observations: Arc<dyn Observations>,
     /// The kept pages in their closed frames. It gives the owner's page their addresses.
     pub shown: Arc<ShownPages>,
+    /// Makes wishes, and builds them again for an update.
+    pub builder: Arc<Builder>,
+    /// It also writes down each open yes, which an update asks for (`OpenYeses`).
+    pub trials: Arc<Trials>,
 }
 
 /// `pass_key` signs the passes. It is random and made at every start.
-pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -> Mounted {
+pub async fn mount(
+    ports: Ports,
+    router: router::Settings,
+    pass_key: [u8; 32],
+) -> Result<Mounted, WiringError> {
     mount_with(ports, router, pass_key, None).await
 }
 
@@ -82,7 +119,7 @@ pub async fn mount_with(
     router: router::Settings,
     pass_key: [u8; 32],
     sentence: Option<String>,
-) -> Mounted {
+) -> Result<Mounted, WiringError> {
     let access = Arc::new(Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
@@ -92,19 +129,10 @@ pub async fn mount_with(
     ));
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.sentence = sentence;
-    let visits = visits::Outside {
-        live: ports.live.clone(),
-        release: ports.release.clone(),
-        ledger: ports.ledger.clone(),
-        access: access.clone(),
-        dialer: ports.dialer.clone(),
-        clock: ports.clock.clone(),
-        ids: ports.ids.clone(),
-    };
-    // Every test world has the time of the invented school.
-    let fixed_time = School::invented().now.0;
-    let observations = Arc::new(Visits::new(visits, visits::Settings::new(fixed_time)));
+    let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
+    let made = Made::new(&ports, observations.clone())?;
+    made.write_down_yeses().await;
     let outside = router::Outside {
         live: ports.live,
         release: ports.release,
@@ -126,19 +154,129 @@ pub async fn mount_with(
         clock: outside.clock,
         ids: outside.ids,
     };
-    let frame = Arc::new(Frame::new(outside, pages));
-    Mounted {
+    let frame = Arc::new(Frame::new(outside.clone(), pages));
+    let manage = ManagePages {
+        wishes: made.pages(frame.clone(), &outside),
+        frame: frame.clone(),
+    };
+    Ok(Mounted {
         access,
         sites: Sites {
             app: frame.clone(),
-            trial: frame.clone(),
-            manage: Arc::new(NoPagesYet(frame)),
+            trial: frame,
+            manage: Arc::new(manage),
             views: shown.clone(),
         },
         gate: router,
-        work: vec![Arc::new(jobs)],
+        work: vec![
+            Arc::new(jobs),
+            made.wishing,
+            Arc::new(Settling(made.trials.clone())),
+        ],
         observations,
         shown,
+        builder: made.builder,
+        trials: made.trials,
+    })
+}
+
+/// `access` is the one of the data endpoint, or every page would be refused.
+fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
+    let outside = visits::Outside {
+        live: ports.live.clone(),
+        release: ports.release.clone(),
+        ledger: ports.ledger.clone(),
+        access,
+        dialer: ports.dialer.clone(),
+        clock: ports.clock.clone(),
+        ids: ports.ids.clone(),
+    };
+    // Every test world has the time of the invented school.
+    let fixed_time = School::invented().now.0;
+    Arc::new(Visits::new(outside, visits::Settings::new(fixed_time)))
+}
+
+/// What makes a wish and lets people try it.
+struct Made {
+    builder: Arc<Builder>,
+    trials: Arc<Trials>,
+    wishing: Arc<Wishing>,
+    has_ai: bool,
+}
+
+impl Made {
+    fn new(ports: &Ports, observations: Arc<dyn Observations>) -> Result<Self, WiringError> {
+        let checks = CheckRunner::new(observations);
+        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+        let (model, settings, at_once): (Arc<dyn Model>, _, _) = match &ports.ai {
+            Some(ai) => (ai.model.clone(), ai.settings.clone(), ai.at_once),
+            None => {
+                let settings = build::Settings {
+                    model: "none".to_owned(),
+                    max_answer_tokens: 0,
+                };
+                (Arc::new(NoAi), settings, Ai::AT_ONCE)
+            }
+        };
+        let of_builder = build::Ports {
+            model,
+            checks: Arc::new(checks),
+            fleet: ports.fleet.clone(),
+            workspace: ports.workspace.clone(),
+            dialer: ports.dialer.clone(),
+            store: ports.live.clone(),
+            release: ports.release.clone(),
+            ledger: ports.ledger.clone(),
+            clock: ports.clock.clone(),
+            runner: ports.runner.clone(),
+        };
+        let builder = Builder::new(of_builder, settings);
+        let builder = builder.map_err(|error| not_connected("the wish builder")(&error))?;
+        let builder = Arc::new(builder);
+        let of_trials = accept::Ports {
+            fleet: ports.fleet.clone(),
+            workspace: ports.workspace.clone(),
+            store: ports.live.clone(),
+            release: ports.release.clone(),
+            ledger: ports.ledger.clone(),
+            clock: ports.clock.clone(),
+            runner: ports.runner.clone(),
+        };
+        let trials = Arc::new(Trials::new(of_trials, builder.clone()));
+        let wishing = Wishing::new(work::Parts {
+            builder: builder.clone(),
+            trials: trials.clone(),
+            ledger: ports.ledger.clone(),
+            at_once,
+        });
+        Ok(Self {
+            builder,
+            trials,
+            wishing: Arc::new(wishing),
+            has_ai: ports.ai.is_some(),
+        })
+    }
+
+    /// An update can be the next thing that happens, and it goes by what the ledger says. This asks no machine.
+    /// The program starts also when it fails: `Settling` does it again right after that.
+    async fn write_down_yeses(&self) {
+        if self.trials.write_down().await.is_err() {
+            tracing::warn!("no answer from the stores, so an open yes may not be written down yet");
+        }
+    }
+
+    fn pages(&self, frame: Arc<Frame>, outside: &frame::Outside) -> Wishes {
+        Wishes::new(wishes::Parts {
+            frame,
+            live: outside.live.clone(),
+            ledger: outside.ledger.clone(),
+            clock: outside.clock.clone(),
+            ids: outside.ids.clone(),
+            builder: self.builder.clone(),
+            trials: self.trials.clone(),
+            wishing: self.wishing.clone(),
+            has_ai: self.has_ai,
+        })
     }
 }
 
@@ -187,6 +325,13 @@ pub struct Parts {
     pub doorman_key: Secret<String>,
 }
 
+fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
+    move |why| WiringError::NotConnected {
+        part,
+        why: why.to_string(),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WiringError {
     #[error("no connection to {part}: {why}")]
@@ -231,14 +376,17 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
     let ports = Ports {
         live: live.clone(),
         release: live,
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet,
+        workspace: platform.clone(),
         dialer: platform,
         kept: Arc::new(FakeKeptPages::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
+        ai: None,
     };
-    let mounted = mount(ports, router, random()?).await;
+    let mounted = mount(ports, router, random()?).await?;
     Ok(Parts {
         access: mounted.access,
         sites: mounted.sites,
@@ -275,19 +423,22 @@ fn random() -> Result<[u8; 32], WiringError> {
     system::random().map_err(|_| WiringError::Randomness)
 }
 
-/// Until the pages of `manage` are there.
-struct NoPagesYet(Arc<Frame>);
+/// Everything on `manage.<host>`. It asks once, for all of these pages, who is there.
+struct ManagePages {
+    frame: Arc<Frame>,
+    wishes: Wishes,
+}
 
-impl Site for NoPagesYet {
-    fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        let page = ManagePage {
-            says: Says::Fine,
-            title: "Control offline",
-            body: "<main><h1>Control is running offline</h1><p>The local services are ready.</p></main>"
-                .to_owned(),
-            again_after: None,
-        };
-        let answer = self.0.manage_page(&page);
-        Box::pin(async { answer })
+impl Site for ManagePages {
+    fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        Box::pin(async move {
+            let session = self.frame.session(&request).await;
+            // The owner's page `/updates` (#117) gets an arm of its own here, by the path.
+            self.wishes.answer(&request, session).await
+        })
+    }
+
+    fn in_place_of_an_answer(&self, head: &Head, why: NoAnswer) -> Response<Vec<u8>> {
+        self.frame.in_place_of_an_answer(head, why)
     }
 }
