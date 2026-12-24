@@ -36,6 +36,9 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      # `--all-targets` turns the feature `offline` on, so the program that people install is looked at by itself.
+      - name: Clippy for the program without the fakes
+        run: cargo clippy --locked -p control --bins -- -D warnings
       - name: Install cargo-deny
         run: |
           cd "$RUNNER_TEMP"
