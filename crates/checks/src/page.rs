@@ -1,14 +1,19 @@
 //! Reads a page that nobody trusts: its elements in document order, and the text that a person sees.
 //! It stops as soon as a page costs too much. Nothing here knows about checks.
 
-use html5ever::tendril::{ByteTendril, StrTendril, TendrilSink};
-use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
-use html5ever::{Attribute, LocalName, ParseOpts, QualName};
+use html5ever::tendril::StrTendril;
+use html5ever::tokenizer::{
+    BufferQueue, Tag, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+};
+use html5ever::tree_builder::{
+    ElementFlags, NodeOrText, QuirksMode, TreeBuilder, TreeBuilderOpts, TreeSink,
+};
+use html5ever::{Attribute, LocalName, QualName, TokenizerResult, ns};
 use scraper::{ElementRef, Html, HtmlTreeSink};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::iter::successors;
+use std::iter::{from_fn, successors};
 use std::ops::Range;
 
 /// The largest page. A table of 1,900 rows with a form in each fits.
@@ -37,9 +42,13 @@ const IN_A_LINE: [&str; 25] = [
     "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr",
 ];
 
-const UNSEEN: [&str; 7] = [
-    "head", "script", "style", "template", "noscript", "iframe", "datalist",
+/// No browser shows what stands in these.
+const UNSEEN: [&str; 16] = [
+    "audio", "canvas", "datalist", "head", "iframe", "meter", "noembed", "noframes", "noscript",
+    "progress", "rp", "script", "style", "template", "title", "video",
 ];
+/// The same for these, but only in an SVG.
+const UNSEEN_IN_SVG: [&str; 2] = ["desc", "metadata"];
 
 /// The page is over one of the limits.
 pub struct TooMuch;
@@ -49,13 +58,14 @@ pub struct TooMuch;
 pub struct Page {
     elements: Vec<Element>,
     seen: String,
-    /// The text of what nobody sees. Forms send some of it.
+    /// The text of what nobody sees, and what stands in fields. Forms send some of it.
     unseen: String,
     /// What a person sees outside of fields and buttons.
     labels: String,
 }
 
 pub struct Element {
+    /// Its name in HTML. What belongs to an SVG has none, except for a link.
     name: LocalName,
     attributes: Vec<(LocalName, String)>,
     /// Its place in the page, and the first place after everything inside it.
@@ -69,7 +79,9 @@ pub struct Element {
     pub form: Option<usize>,
     fieldset: Option<usize>,
     legend: Option<usize>,
-    /// Where its text stands in `Page::text`, if it is visible.
+    /// Its text is on the page: a person sees it, and it is not the value of a field.
+    shown: bool,
+    /// Where its text stands in `Page::text`, if it is shown.
     pub text: Range<usize>,
     label: Range<usize>,
 }
@@ -115,13 +127,13 @@ impl Page {
             .filter(|child| child.visible)
     }
 
-    /// All that a person sees.
+    /// All that a person sees, without what stands in text fields and lists. That is their value.
     pub fn text(&self) -> &str {
         &self.seen
     }
 
     pub fn text_of(&self, element: &Element) -> &str {
-        let text = if element.visible {
+        let text = if element.shown {
             &self.seen
         } else {
             &self.unseen
@@ -172,13 +184,20 @@ fn parse(html: &[u8]) -> Result<Counted, TooMuch> {
     }
     // The parser would drop this mark at the start of every piece, and not only at the start.
     let html = html.strip_prefix("\u{feff}".as_bytes()).unwrap_or(html);
-    let mut options = ParseOpts::default();
-    options.tokenizer.discard_bom = false;
-    let mut parser = html5ever::parse_document(Counted::new(), options).from_utf8();
+    let html = String::from_utf8_lossy(html);
+    let options = TokenizerOpts {
+        discard_bom: false,
+        ..TokenizerOpts::default()
+    };
+    let tree = TreeBuilder::new(Counted::new(), TreeBuilderOpts::default());
+    let parser = Tokenizer::new(Tags(tree), options);
+    let input = BufferQueue::default();
     let mut idle = 0;
-    for piece in html.chunks(PIECE) {
-        parser.process(ByteTendril::from(piece));
-        let counted = &parser.inner_sink.tokenizer.sink.sink;
+    for piece in pieces(&html) {
+        input.push_back(StrTendril::from(piece));
+        // It also stops after each script. We run none.
+        while !matches!(parser.feed(&input), TokenizerResult::Done) {}
+        let counted = &parser.sink.0.sink;
         idle = if counted.grew.take() {
             0
         } else {
@@ -188,10 +207,44 @@ fn parse(html: &[u8]) -> Result<Counted, TooMuch> {
             return Err(TooMuch);
         }
     }
-    Ok(parser.finish())
+    parser.end();
+    Ok(parser.sink.0.sink)
+}
+
+/// It never cuts a character.
+fn pieces(mut text: &str) -> impl Iterator<Item = &str> {
+    from_fn(move || {
+        let (piece, rest) = text.split_at_checked(text.floor_char_boundary(PIECE))?;
+        text = rest;
+        Some(piece).filter(|piece| !piece.is_empty())
+    })
 }
 
 type NodeId = <HtmlTreeSink as TreeSink>::Handle;
+
+/// Counts every tag before the parser uses it. An end tag can have attributes too, and some tags add
+/// nothing to the page.
+struct Tags(TreeBuilder<NodeId, Counted>);
+
+impl TokenSink for Tags {
+    type Handle = NodeId;
+
+    fn process_token(&self, token: Token, line: u64) -> TokenSinkResult<NodeId> {
+        if let Token::TagToken(tag) = &token {
+            self.0.sink.count_tag(tag);
+        }
+        self.0.process_token(token, line)
+    }
+
+    fn end(&self) {
+        self.0.end();
+    }
+
+    fn adjusted_current_node_present_but_not_in_html_namespace(&self) -> bool {
+        let tree = &self.0;
+        tree.adjusted_current_node_present_but_not_in_html_namespace()
+    }
+}
 
 /// scraper's tree, which counts what the parser does to it.
 struct Counted {
@@ -224,16 +277,17 @@ impl Counted {
         self.parts.set(self.parts.get().saturating_add(parts));
     }
 
-    fn count_name(&self, name: &LocalName) {
-        if name.len() > 7 {
-            self.names.borrow_mut().insert(name.clone());
-        }
+    /// The parser looks up each name, and it compares each attribute with all others of its tag.
+    fn count_tag(&self, tag: &Tag) {
+        let names = tag.attrs.iter().map(|attribute| &attribute.name.local);
+        let long = names.chain([&tag.name]).filter(|name| name.len() > 7);
+        self.names.borrow_mut().extend(long.cloned());
+        self.count(tag.attrs.len() * (tag.attrs.len() / 1000));
     }
 
     /// 64 bytes of an attribute count as one more, because the parser copies some elements.
     fn count_attributes(&self, attributes: &[Attribute], each: usize) {
         for attribute in attributes {
-            self.count_name(&attribute.name.local);
             self.count(each + (attribute.name.local.len() + attribute.value.len()) / 64);
         }
     }
@@ -306,9 +360,7 @@ impl TreeSink for Counted {
         flags: ElementFlags,
     ) -> NodeId {
         self.count(1);
-        self.count_name(&name.local);
-        // The parser compares each attribute with all others of its tag.
-        self.count_attributes(&attributes, 1 + attributes.len() / 1000);
+        self.count_attributes(&attributes, 1);
         self.tree.create_element(name, attributes, flags)
     }
 
@@ -393,6 +445,8 @@ struct Around {
     exact: bool,
     /// Inside of a field or a button.
     in_control: bool,
+    /// Inside of a text field or a list. Text is a value there.
+    in_field: bool,
     disabled: bool,
     /// The same outside of the nearest `fieldset`. It holds in its `legend`, too.
     disabled_outside: bool,
@@ -408,6 +462,7 @@ impl Default for Around {
             visible: true,
             exact: false,
             in_control: false,
+            in_field: false,
             disabled: false,
             disabled_outside: false,
             parent: None,
@@ -434,21 +489,24 @@ impl Reader<'_> {
         if around.depth == MAX_DEPTH {
             return Err(TooMuch);
         }
-        let element = self.start(node, around);
-        let (index, visible) = (element.index, element.visible);
+        let mut element = self.start(node, around);
         let inner = self.inner(&element, around);
+        // Of all that can stand in a list, a person sees only the options.
+        element.visible &= !around.in_field || matches!(element.name(), "option" | "optgroup");
+        element.shown = element.visible && !inner.in_field;
+        let (index, shown) = (element.index, element.shown);
         self.page.elements.push(element);
         if node.value().name() == "form" || self.forms.contains_key(&node.id()) {
             self.by_node.insert(node.id(), index);
         }
         let separates = !IN_A_LINE.contains(&node.value().name());
         self.separate(separates);
-        let start = self.words(visible).text.len();
+        let start = self.words(shown).text.len();
         let label = self.labels.text.len();
         for child in node.children() {
             if let Some(text) = child.value().as_text() {
-                self.words(visible).add(text, inner.exact);
-                if visible && !inner.in_control {
+                self.words(shown).add(text, inner.exact);
+                if shown && !inner.in_control {
                     self.labels.add(text, inner.exact);
                 }
             } else if let Some(child) = ElementRef::wrap(child) {
@@ -456,7 +514,7 @@ impl Reader<'_> {
             }
         }
         self.separate(separates);
-        let text = self.words(visible).since(start);
+        let text = self.words(shown).since(start);
         let label = self.labels.since(label);
         let end = self.page.elements.len();
         if let Some(element) = self.page.elements.get_mut(index) {
@@ -469,8 +527,15 @@ impl Reader<'_> {
         let element = node.value();
         let attributes = element.attrs.iter();
         let index = self.page.elements.len();
+        let in_html = element.name.ns == ns!(html);
+        let unseen =
+            UNSEEN.contains(&element.name()) || !in_html && UNSEEN_IN_SVG.contains(&element.name());
         let mut element = Element {
-            name: element.name.local.clone(),
+            name: if in_html || element.name() == "a" {
+                element.name.local.clone()
+            } else {
+                LocalName::default()
+            },
             attributes: attributes
                 .map(|(name, value)| (name.local.clone(), value.to_string()))
                 .collect(),
@@ -481,14 +546,17 @@ impl Reader<'_> {
             form: around.form,
             fieldset: around.fieldset,
             legend: None,
+            shown: false,
             text: 0..0,
             label: 0..0,
         };
         let has = |name| element.attribute(name).is_some();
         let kind = element.attribute("type").unwrap_or_default();
-        let hidden = has("hidden")
-            || UNSEEN.contains(&element.name())
-            || element.name() == "dialog" && !has("open")
+        let dialog = element.name() == "dialog";
+        let hidden = unseen
+            || has("hidden")
+            || dialog && !has("open")
+            || !dialog && has("popover")
             || element.name() == "input" && kind.eq_ignore_ascii_case("hidden");
         let disabled = has("disabled");
         element.visible &= !hidden;
@@ -506,10 +574,13 @@ impl Reader<'_> {
         };
         match element.name() {
             "pre" => inner.exact = true,
-            "textarea" => (inner.exact, inner.in_control) = (true, true),
+            "textarea" => (inner.exact, inner.in_control, inner.in_field) = (true, true, true),
             "button" => inner.in_control = true,
-            // Its options can be chosen or not by themselves.
-            "select" => (inner.in_control, inner.disabled) = (true, false),
+            "select" => {
+                (inner.in_control, inner.in_field) = (true, true);
+                // Its options can be chosen or not by themselves.
+                inner.disabled = false;
+            }
             "optgroup" => inner.disabled = element.disabled,
             "form" => inner.form = place,
             "fieldset" => {
@@ -531,8 +602,8 @@ impl Reader<'_> {
         inner
     }
 
-    fn words(&mut self, visible: bool) -> &mut Words {
-        if visible {
+    fn words(&mut self, shown: bool) -> &mut Words {
+        if shown {
             &mut self.seen
         } else {
             &mut self.unseen
@@ -592,6 +663,10 @@ mod tests {
         let names = |count| many(count, |n| format!("<p a-name-{n}>"));
         let one_tag = |count| format!("<p {}>", many(count, |n| format!("a{n} ")));
         let again = |count| "<body>".to_owned() + &many(count, |n| format!("<html a{n}>x"));
+        let at_the_end = |count| many(count, |n| format!("</p a-name-{n}>x"));
+        let ends = |count| many(count, |n| format!("</a-name-{n}>x"));
+        let left_out = |count| "<body>".to_owned() + &many(count, |n| format!("<td a-name-{n}>x"));
+        let one_end = |count| format!("</p {}>", many(count, |n| format!("a{n:x} ")));
         for (name, fine, too_much) in [
             (
                 "every <b> is compared with all open ones",
@@ -609,6 +684,15 @@ mod tests {
                 again(900),
                 again(1_100),
             ),
+            // The parser reads these tags like all others, and then leaves out all or a part of them.
+            ("names in end tags", at_the_end(400), at_the_end(600)),
+            ("names of end tags", ends(400), ends(600)),
+            (
+                "names in a cell without a table",
+                left_out(400),
+                left_out(600),
+            ),
+            ("attributes of one end tag", one_end(2_000), one_end(10_500)),
         ] {
             assert!(is_read(&fine), "{name}");
             assert!(!is_read(&too_much), "{name}");
@@ -625,6 +709,37 @@ mod tests {
             assert_eq!(parse(html.as_bytes()).is_ok(), fine, "{depth}");
             let html = Html::parse_document(&html);
             assert_eq!(collect(&html, &HashMap::new()).is_ok(), fine, "{depth}");
+        }
+    }
+
+    /// Asked of Chromium 147, as what follows.
+    #[test]
+    fn what_no_browser_shows_is_no_text() {
+        let text = |main: &str| {
+            let page = read(format!("<main>{main}</main>").as_bytes());
+            page.ok().unwrap().text().to_owned()
+        };
+        for element in [
+            "title", "canvas", "video", "audio", "progress", "meter", "noframes", "noembed", "rp",
+        ] {
+            let main = format!("<{element}>Ana</{element}>");
+            assert_eq!(text(&main), "", "{main}");
+        }
+        for element in ["title", "desc", "metadata"] {
+            let link = format!("<a href=\"/a\"><svg><{element}>Ana</{element}></svg> Open</a>");
+            assert_eq!(text(&link), "Open", "{link}");
+        }
+        for (main, seen) in [
+            ("<p popover>Ana</p>", false),
+            ("<p popover=\"manual\"><b>Ana</b></p>", false),
+            ("<dialog popover>Ana</dialog>", false),
+            ("<dialog open popover>Ana</dialog>", true),
+            // Only a drawing has these two.
+            ("<desc>Ana</desc>", true),
+            ("<metadata>Ana</metadata>", true),
+            ("<svg><text>Ana</text></svg>", true),
+        ] {
+            assert_eq!(text(main) == "Ana", seen, "{main}");
         }
     }
 

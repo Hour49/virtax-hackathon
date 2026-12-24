@@ -317,14 +317,8 @@ mod tests {
     use yours_testkit::answers::FakeObservations;
     use yours_testkit::build::{machine, person};
 
-    /// Without an address there is nowhere to send the form again, so nothing is refused.
-    #[test]
-    fn a_form_may_answer_with_307_that_leads_nowhere() {
-        let steps = json!([
-            {"open": "/"},
-            {"submit": {"form": {"label": "Send message"}, "fields": []}},
-            {"expect_text": {"target": {"page": true}, "contains": "Saved"}},
-        ]);
+    /// The home page, and what `/a` answers with. The steps use only names of the app.
+    fn run_on(home: &str, (status, answer): (u16, &str), steps: serde_json::Value) -> CheckRun {
         let check = json!({
             "version": 1,
             "names": {"links": [], "headings": [], "labels": [], "records": []},
@@ -336,9 +330,8 @@ mod tests {
             app: machine("app-1"),
             database: machine("database-1"),
         };
-        let form = "<form method=\"post\" action=\"/a\"><button>Send message</button></form>";
         let site = FakeObservations::default();
-        for (path, status, body) in [("/", 200, form), ("/a", 307, "<main>Saved</main>")] {
+        for (path, status, body) in [("/", 200, home), ("/a", status, answer)] {
             let page = guest::Page {
                 status,
                 headers: vec![],
@@ -349,8 +342,55 @@ mod tests {
             site.shows(&world.app, &person("pupil-1"), path, shown);
         }
         let runner = Runner::new(Arc::new(site)).unwrap();
-        let run = yours_testkit::run(runner.run(&check, None, &world));
-        assert!(run.unwrap().passed());
+        yours_testkit::run(runner.run(&check, None, &world)).unwrap()
+    }
+
+    /// Without an address there is nowhere to send the form again, so nothing is refused.
+    #[test]
+    fn a_form_may_answer_with_307_that_leads_nowhere() {
+        let steps = json!([
+            {"open": "/"},
+            {"submit": {"form": {"label": "Send message"}, "fields": []}},
+            {"expect_text": {"target": {"page": true}, "contains": "Saved"}},
+        ]);
+        let form = "<form method=\"post\" action=\"/a\"><button>Send message</button></form>";
+        assert!(run_on(form, (307, "<main>Saved</main>"), steps).passed());
+    }
+
+    /// The page that refuses a form shows it again, with all that was typed. That doesn't prove that
+    /// anything was saved, and no failure may repeat it.
+    #[test]
+    fn what_stands_in_a_field_is_no_page_text() {
+        let form = |typed: &str, chosen: &str| {
+            format!(
+                "<main><form method=\"post\" action=\"/a\">\
+                 <label>Message <textarea name=\"m\">{typed}</textarea></label>\
+                 <label>Recipient <select name=\"r\"><option>Nobody</option>\
+                 <option{chosen}>Mira</option></select></label>\
+                 <button>Send message</button></form></main>"
+            )
+        };
+        let fields = json!([
+            {"label": "Message", "value": "kestrel"}, {"label": "Recipient", "value": "Mira"},
+        ]);
+        let sees = |text| json!({"expect_text": {"target": {"page": true}, "contains": text}});
+        let steps = json!([
+            {"open": "/"},
+            {"submit": {"form": {"label": "Send message"}, "fields": fields}},
+            {"expect_field": fields[0]},
+            {"expect_field": fields[1]},
+            sees("kestrel"),
+            sees("Mira"),
+        ]);
+        let refused = form("kestrel", " selected");
+        let run = run_on(&form("", ""), (422, &refused), steps);
+        assert_eq!(run.steps[..4], [const { StepRun::Passed }; 4]);
+        for step in &run.steps[4..] {
+            let StepRun::Failed(failure) = step else {
+                panic!("a form that was refused proves something: {step:?}")
+            };
+            assert_eq!(failure.observed.text, "Message Recipient Send message");
+        }
     }
 
     /// A list that got longer than the failure document allows must not end in a wrong number.

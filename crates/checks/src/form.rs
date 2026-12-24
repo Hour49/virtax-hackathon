@@ -1,14 +1,16 @@
 //! What fields hold, and what a browser sends when somebody fills in a form.
 
 use crate::address::escape;
+use crate::cleaned::cleaned;
 use crate::document::{Problem, Stop};
 use crate::find::{self, Control, Found, Kind, kind, only};
 use crate::page::{Element, Page};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use yours_core::formats::check::{FailureReason, Field, Submit, Target, WholePage};
 
 /// The text of a target. For a field that is its value.
-pub fn text<'p>(page: &'p Page, target: &Target) -> Found<&'p str> {
+pub fn text<'p>(page: &'p Page, target: &Target) -> Found<Cow<'p, str>> {
     let element = match target {
         Target::Label { label, within } => {
             return value(page, &find::control(page, label, within.as_ref())?);
@@ -18,7 +20,7 @@ pub fn text<'p>(page: &'p Page, target: &Target) -> Found<&'p str> {
         Target::DataId { data_id } => find::by_id(page, data_id)?,
         Target::Page { page: WholePage } => find::main(page)?,
     };
-    Ok(page.text_of(element))
+    Ok(page.text_of(element).into())
 }
 
 /// Does the field hold what the check says?
@@ -31,27 +33,39 @@ pub fn holds(page: &Page, field: &Field) -> Found<bool> {
 }
 
 /// `on` or nothing for a box, the text of what is chosen, or else the exact text.
-fn value<'p>(page: &'p Page, control: &Control<'p>) -> Found<&'p str> {
+fn value<'p>(page: &'p Page, control: &Control<'p>) -> Found<Cow<'p, str>> {
     let field = control.first;
     let has = |name| field.attribute(name).is_some();
-    match kind(field) {
-        Some(Kind::Text) => Ok(field.attribute("value").unwrap_or_default()),
-        Some(Kind::Area) => Ok(page.text_of(field)),
-        Some(Kind::Box) => Ok(if has("checked") { "on" } else { "" }),
+    let value = match kind(field) {
+        Some(Kind::Text) => return Ok(written(field)),
+        Some(Kind::Area) => page.text_of(field),
+        Some(Kind::Box) => {
+            if has("checked") {
+                "on"
+            } else {
+                ""
+            }
+        }
         Some(Kind::Radio) => {
             // The same group can go on under another legend.
             let on = radio_on(page, field).filter(|on| control.holds(on));
-            Ok(on.map_or("", |on| find::label_of(page, on)))
+            on.map_or("", |on| find::label_of(page, on))
         }
         Some(Kind::List) if !has("multiple") => {
             let chosen = chosen(page, field);
-            Ok(chosen.first().map_or("", |option| page.text_of(option)))
+            chosen.first().map_or("", |option| page.text_of(option))
         }
-        Some(Kind::Submit) => Ok(find::caption(page, field)),
+        Some(Kind::Submit) => find::caption(page, field),
         Some(Kind::List | Kind::File | Kind::OtherButton) | None => {
-            Err(FailureReason::InvalidFieldValue)
+            return Err(FailureReason::InvalidFieldValue);
         }
-    }
+    };
+    Ok(value.into())
+}
+
+/// What the page writes into an `input` with a text.
+fn written(field: &Element) -> Cow<'_, str> {
+    cleaned(field, field.attribute("value").unwrap_or_default())
 }
 
 /// The value of a box in a check.
@@ -146,7 +160,7 @@ struct State<'s> {
     page: &'s Page,
     form: &'s Element,
     /// What the controls send that the check set. A box that is off sends nothing.
-    set: BTreeMap<usize, Option<&'s str>>,
+    set: BTreeMap<usize, Option<Cow<'s, str>>>,
     /// The radio button that the page has on, for each name.
     radios: BTreeMap<Option<&'s str>, usize>,
 }
@@ -182,18 +196,25 @@ impl<'s> State<'s> {
             Some(Kind::Radio) => {
                 let on = choose(find::options(self.page, control, value))?;
                 for radio in self.controls().filter(|radio| same_group(radio, on)) {
-                    let sent = (radio.index == on.index).then(|| of_box(radio));
+                    let sent = (radio.index == on.index).then(|| of_box(radio).into());
                     self.set.insert(radio.index, sent);
                 }
                 return Ok(());
             }
-            Some(Kind::Text | Kind::Area) if !field.disabled && !has("readonly") => Some(value),
-            Some(Kind::Box) if !field.disabled => is_on(value)?.then(|| of_box(field)),
+            Some(Kind::Text) if !field.disabled && !has("readonly") => {
+                let kept = cleaned(field, value);
+                if kept.is_empty() && !value.is_empty() {
+                    return Err(FailureReason::InvalidFieldValue);
+                }
+                Some(kept)
+            }
+            Some(Kind::Area) if !field.disabled && !has("readonly") => Some(value.into()),
+            Some(Kind::Box) if !field.disabled => is_on(value)?.then(|| of_box(field).into()),
             Some(Kind::List) if !field.disabled && !has("multiple") => {
                 let options = self.page.inside(field).iter();
                 let options = options.filter(|o| o.visible && o.name() == "option");
                 let option = choose(options.filter(|o| self.page.text_of(o) == value))?;
-                Some(self.of_option(option))
+                Some(self.of_option(option).into())
             }
             Some(
                 Kind::Text
@@ -222,7 +243,7 @@ impl<'s> State<'s> {
             let name = control.attribute("name").unwrap_or_default();
             if !name.is_empty() {
                 for value in self.sent(control, pressed) {
-                    pairs.push(format!("{}={}", encoded(name), encoded(value)));
+                    pairs.push(format!("{}={}", encoded(name), encoded(&value)));
                 }
             }
         }
@@ -230,25 +251,30 @@ impl<'s> State<'s> {
     }
 
     /// The values that one control sends.
-    fn sent(&self, control: &'s Element, pressed: &Element) -> Vec<&'s str> {
+    fn sent(&self, control: &'s Element, pressed: &Element) -> Vec<Cow<'s, str>> {
         if let Some(sent) = self.set.get(&control.index) {
-            return sent.iter().copied().collect();
+            return sent.iter().cloned().collect();
         }
-        let value = control.attribute("value").unwrap_or_default();
         match kind(control) {
-            Some(Kind::Text) => vec![value],
-            Some(Kind::Area) => vec![self.page.text_of(control)],
-            Some(Kind::Box) if control.attribute("checked").is_some() => vec![of_box(control)],
+            Some(Kind::Text) => vec![written(control)],
+            Some(Kind::Area) => vec![self.page.text_of(control).into()],
+            Some(Kind::Box) if control.attribute("checked").is_some() => {
+                vec![of_box(control).into()]
+            }
             Some(Kind::Radio) => {
                 let on = self.radios.get(&control.attribute("name")) == Some(&control.index);
-                on.then(|| of_box(control)).into_iter().collect()
+                on.then(|| of_box(control).into()).into_iter().collect()
             }
             Some(Kind::List) => {
                 let options = chosen(self.page, control).into_iter();
                 let options = options.filter(|option| !option.disabled);
-                options.map(|option| self.of_option(option)).collect()
+                options
+                    .map(|option| self.of_option(option).into())
+                    .collect()
             }
-            Some(Kind::Submit) if control.index == pressed.index => vec![value],
+            Some(Kind::Submit) if control.index == pressed.index => {
+                vec![control.attribute("value").unwrap_or_default().into()]
+            }
             // A browser sends the name of an empty file field, too. We don't, as there are no uploads.
             Some(Kind::Box | Kind::File | Kind::Submit | Kind::OtherButton) | None => vec![],
         }
@@ -348,6 +374,101 @@ mod tests {
         }
     }
 
+    /// The kind of an `input`, what the page writes into it, and what Chromium 147 shows and sends.
+    const CLEANED: &str = "
+date           | 2026-12-24                | 2026-12-24
+date           | 2024-02-29                | 2024-02-29
+date           | 2000-02-29                | 2000-02-29
+date           | 12026-01-01               | 12026-01-01
+date           | 2026-12-24T16:00          |
+date           | 2026-2-3                  |
+date           | 2023-02-29                |
+date           | 2100-02-29                |
+date           | 2026-04-31                |
+date           | 0000-01-01                |
+date           | 226-01-01                 |
+date           | 2026-13-01                |
+date           | 2026-12-00                |
+date           | +2026-12-24               |
+date           | 24.12.2026                |
+DATE           | 2026-2-3                  |
+month          | 2026-12                   | 2026-12
+month          | 2026-13                   |
+month          | 2026-12-01                |
+week           | 2026-W53                  | 2026-W53
+week           | 2004-W53                  | 2004-W53
+week           | 2020-W53                  | 2020-W53
+week           | 2027-W53                  |
+week           | 2021-W53                  |
+week           | 2026-W00                  |
+week           | 2026-W1                   |
+week           | 2026-w01                  |
+time           | 16:00                     | 16:00
+time           | 16:00:00                  | 16:00:00
+time           | 23:59:59.123              | 23:59:59.123
+time           | 16:00:00.1234             |
+time           | 16:00:00.                 |
+time           | 24:00                     |
+time           | 23:60                     |
+time           | 23:59:60                  |
+time           | 4:00                      |
+time           | 16:00Z                    |
+datetime-local | 2026-12-24T16:00          | 2026-12-24T16:00
+datetime-local | 2026-12-24T16:00:01       | 2026-12-24T16:00:01
+datetime-local | 2026-12-24 16:00          | 2026-12-24T16:00
+datetime-local | 2026-12-24T16:00:00       | 2026-12-24T16:00
+datetime-local | 2026-12-24T16:00:00.000   | 2026-12-24T16:00
+datetime-local | 2026-12-24T16:00:10.500   | 2026-12-24T16:00:10.5
+datetime-local | 2026-12-24T16:00:00Z      |
+datetime-local | 2026-12-24T16:00+01:00    |
+datetime-local | 2026-12-24                |
+datetime-local | 2026-02-30T16:00          |
+number         | 3                         | 3
+number         | -.5                       | -.5
+number         | 1.5e3                     | 1.5e3
+number         | +3                        |
+number         | 3.                        |
+number         | 3,5                       |
+number         | 0x10                      |
+number         | 1e400                     |
+number         | inf                       |
+text           | 2026-2-3                  | 2026-2-3
+text           | a&#10;b&#13;&#10;c        | abc
+unknown        | a&#10;b                   | ab
+hidden         | a&#10;b                   | a%0D%0Ab
+";
+
+    #[test]
+    fn a_browser_keeps_only_what_fits_the_field() {
+        for row in CLEANED.lines().filter(|row| !row.is_empty()) {
+            let cells: Vec<_> = row.split('|').map(str::trim).collect();
+            let [kind, written, kept] = cells.try_into().unwrap();
+            let field = format!("<input type=\"{kind}\" name=\"v\" value=\"{written}\">");
+            let body = format!("v={}", kept.replace(':', "%3A"));
+            assert_eq!(sent(&field, json!([])), body, "{row}");
+            if kind != "hidden" {
+                let main = format!("<label>Field {field}</label>");
+                let shown = from_value(json!({"label": "Field", "value": kept})).unwrap();
+                assert_eq!(holds(&page(&main), &shown), Ok(true), "{row}");
+            }
+        }
+    }
+
+    /// Nobody can type these, so nothing was saved.
+    #[test]
+    fn a_check_can_type_only_what_the_field_keeps() {
+        let set = |kind: &str, value: &str| {
+            let field = format!("<label>Field <input type=\"{kind}\" name=\"v\"></label>");
+            sent(&field, json!([{"label": "Field", "value": value}]))
+        };
+        let utc = "2026-12-24T16:00:00Z";
+        assert_eq!(set("datetime-local", utc), "InvalidFieldValue");
+        assert_eq!(set("number", "many"), "InvalidFieldValue");
+        assert_eq!(set("date", "2026-12-24"), "v=2026-12-24");
+        assert_eq!(set("date", ""), "v=");
+        assert_eq!(set("text", "one\ntwo"), "v=onetwo");
+    }
+
     /// For a browser this is one group, and only the last button is on.
     const TWO_LEGENDS: &str = r#"<fieldset><legend>Plant</legend>
 <input type="radio" name="x" value="f" id="f" checked> <label for="f">Fern</label></fieldset>
@@ -378,6 +499,30 @@ mod tests {
         let field = from_value(hint.clone()).unwrap();
         assert_eq!(holds(&page(list), &field), Ok(true));
         assert_eq!(sent(list, json!([hint])), "InvalidFieldValue");
+    }
+
+    /// Chromium 147 shows nothing else of a list. An option can stand deeper in it.
+    #[test]
+    fn a_person_sees_only_the_options_of_a_list() {
+        let list = "<label>Class <select name=\"c\"><a href=\"/a\">Open</a>\
+                    <div><option>7a</option><option>7b</option></div></select></label>";
+        let link = from_value(json!({"link": "Open"})).unwrap();
+        assert_eq!(text(&page(list), &link), Err(FailureReason::NotFound));
+        let class = json!({"label": "Class", "value": "7b"});
+        assert_eq!(sent(list, json!([class])), "c=7b");
+    }
+
+    /// Both labels belong to the first button, so the one that is on has no text.
+    #[test]
+    fn a_repeated_id_names_the_first_radio_button() {
+        let group = "<fieldset><legend>Colour</legend>\
+                     <label for=\"c\">Red</label> <input type=\"radio\" name=\"x\" value=\"r\" id=\"c\">\
+                     <label for=\"c\">Green</label> <input type=\"radio\" name=\"x\" value=\"g\" id=\"c\" checked>\
+                     </fieldset>";
+        let nothing = from_value(json!({"label": "Colour", "value": ""})).unwrap();
+        assert_eq!(holds(&page(group), &nothing), Ok(true));
+        let green = json!({"label": "Colour", "value": "Green"});
+        assert_eq!(sent(group, json!([green])), "x=r");
     }
 
     /// `disabled` on a fieldset closes the list, and its options stay as they are.

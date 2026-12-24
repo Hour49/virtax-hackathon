@@ -37,8 +37,9 @@ const TEXTS: [(&str, &str, bool); 18] = [
     ("<p>one <b> two</b></p>", "one two", true),
     ("<pre>a  b\n  c</pre>", "a  b\n  c", true),
     ("<pre>a  b</pre>", "a b", false),
-    ("<textarea>a  b\n  c</textarea>", "a  b\n  c", true),
-    ("<select><option>Ana</option></select>", "Ana", true),
+    // What stands in a field is its value.
+    ("<textarea>Ana</textarea>", "Ana", false),
+    ("<select><option>Ana</option></select>", "Ana", false),
     ("<dialog open><p>Ana</p></dialog>", "Ana", true),
     (
         "<details><summary>More</summary> <p>Ana</p></details>",
@@ -268,9 +269,9 @@ const LABELS: [(&str, &str, Result<&str, &str>); 21] = [
         Ok("x"),
     ),
     (
-        "<label for=\"t\">Title</label> <input id=\"t\"> <input id=\"t\">",
+        "<label for=\"t\">Title</label> <input id=\"t\" value=\"x\"> <input id=\"t\" value=\"y\">",
         "Title",
-        Err("ambiguous_target"),
+        Ok("x"),
     ),
     (
         "<label>Title <input> <input></label>",

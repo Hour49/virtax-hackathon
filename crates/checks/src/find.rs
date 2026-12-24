@@ -173,29 +173,34 @@ pub fn address<'p>(page: &'p Page, target: &LinkTarget) -> Found<&'p str> {
     link.attribute("href").ok_or(FailureReason::NotFound)
 }
 
-/// The elements with a label of this text: its `for` is their ID, or a label without `for` is around
-/// them.
+/// The elements with a label of this text. Its `for` means the first element with that ID, whatever it is.
+/// A label without `for` is around them.
 fn labelled<'p>(page: &'p Page, text: &str) -> impl Iterator<Item = &'p Element> {
     let is_label =
         move |element: &&Element| element.name() == "label" && page.label_text_of(element) == text;
     let labels = page.visible().filter(is_label);
-    let ids: BTreeSet<&str> = labels.filter_map(|label| label.attribute("for")).collect();
+    let mut ids: BTreeSet<&str> = labels.filter_map(|label| label.attribute("for")).collect();
     // Up to this place everything is inside of such a label.
     let mut end = 0;
-    page.visible().filter(move |element| {
+    page.elements().iter().filter(move |element| {
+        let is_first = element.attribute("id").is_some_and(|id| ids.remove(id));
         if is_label(element) && element.attribute("for").is_none() {
             end = end.max(element.end);
         }
-        element.index < end || element.attribute("id").is_some_and(|id| ids.contains(id))
+        element.visible && (element.index < end || is_first)
     })
 }
 
 /// The text of the label of a control.
 pub fn label_of<'p>(page: &'p Page, control: &Element) -> &'p str {
+    let own = control.attribute("id");
+    let mut before = page.elements().iter().take(control.index);
+    // The first one with an ID gets all of its labels.
+    let own = own.filter(|_| before.all(|element| element.attribute("id") != own));
     let is_its = |label: &&Element| {
         label.name() == "label"
             && match label.attribute("for") {
-                Some(id) => control.attribute("id") == Some(id),
+                Some(id) => own == Some(id),
                 None => label.holds(control),
             }
     };
@@ -340,5 +345,61 @@ mod tests {
         assert_eq!(by("Save"), Ok((Some("f"), true)));
         // The field and the button are both named so.
         assert_eq!(by("Search"), Err(FailureReason::AmbiguousTarget));
+    }
+
+    /// Asked of Chromium 147. With the same ID in each row, every label ticks the box of the first row.
+    #[test]
+    fn a_label_means_the_first_element_with_its_id() {
+        let find = |main: &str, item: &str| {
+            let within = from_value(json!({"item": item})).unwrap();
+            let label = from_value(json!("Done")).unwrap();
+            let page = page(main);
+            let field = field(&page, &label, Some(&within), None)?.first;
+            Ok(field.attribute("name").unwrap_or_default().to_owned())
+        };
+        let row = |text: &str, name: &str| {
+            format!(
+                "<li>{text} <label for=\"d\">Done</label> <input id=\"d\" name=\"{name}\"></li>"
+            )
+        };
+        let rows = row("Plant", "first") + &row("Map", "second");
+        assert_eq!(find(&rows, "Plant"), Ok("first".to_owned()));
+        assert_eq!(find(&rows, "Map"), Err(FailureReason::NotFound));
+        for first in [
+            "<p id=\"d\"></p>",
+            "<input type=\"hidden\" id=\"d\">",
+            "<input id=\"d\" hidden>",
+            "<svg><input id=\"d\"></svg>",
+        ] {
+            let rows = first.to_owned() + &row("Plant", "second");
+            let found = find(&rows, "Plant");
+            assert_eq!(found, Err(FailureReason::NotFound), "{first}");
+        }
+    }
+
+    /// A browser neither fills in nor sends them.
+    #[test]
+    fn a_form_in_a_drawing_is_none() {
+        let form = "<form method=\"post\"><label>Day <input></label> <button>Save</button></form>";
+        let by = |main: &str, target: serde_json::Value| {
+            let page = page(&format!("<section><h2>Plan</h2>{main}</section>"));
+            let (form, _) = super::form(&page, &from_value(target).unwrap())?;
+            Ok(form.attribute("id").map(str::to_owned))
+        };
+        let real = form.replace("<form", "<form id=\"real\"");
+        for target in [
+            json!({"heading": "Plan"}),
+            json!({"label": "Day"}),
+            json!({"label": "Save"}),
+        ] {
+            let drawn = by(&format!("<svg>{form}</svg>"), target.clone());
+            assert_eq!(drawn, Err(FailureReason::NotFound), "{target}");
+            let both = by(&format!("<svg>{form}</svg>{real}"), target.clone());
+            assert_eq!(both, Ok(Some("real".to_owned())), "{target}");
+        }
+        // A link in a drawing leads somewhere.
+        let page = page("<svg><a href=\"/a\"><text>Open</text></a></svg>");
+        let link: LinkTarget = from_value(json!({"link": "Open"})).unwrap();
+        assert_eq!(address(&page, &link), Ok("/a"));
     }
 }
