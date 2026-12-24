@@ -52,8 +52,9 @@ State them plainly. The README and the video script are written from this file.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
-  row, a person often decides. But if there is only one row of a kind and the new app shows another record in its place, we take
-  it for the same one. Then a mark of the wish can stand at another record, and nobody is asked.
+  row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: there is
+  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
+  or the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew.
 - The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
   up passes, and then nothing can be saved on that page.
 - If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
