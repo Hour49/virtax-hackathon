@@ -58,7 +58,8 @@ It was made for the video, with `FILM=yes` (below). Both wishes were ready at th
 - The two people got different code for the same words: one question to the AI for each, and one check for both.
 - **The film and the take:** [the film](results/golden-1-2026-12-24-185024.mp4) is 67 seconds of `parent-1`'s tab, uncut and nearly all of it waiting, and
   [the take](results/golden-1-2026-12-24-185024-take.mp4) is the 19 seconds of it that are made for the video; in both a test program types and clicks. In the take the waiting is cut, and
-  four pages are held for longer than they stood there, as the line under the picture says ([`cut.sh`](cut.sh) makes it from the film).
+  four pages are held for longer than they stood there, as the line under the picture says ([`cut.sh`](cut.sh) makes it from the film). Four pictures that are no waiting
+  are left out as well, about an eighth of a second: the app's start page with the school's clock, and then white. The line doesn't say that.
 - We looked at each of the film's 132 different pictures: our pages and the invented school, nothing else.
 
 The [kept files](results/golden-1-2026-12-24-185024) are the same as of the other two
