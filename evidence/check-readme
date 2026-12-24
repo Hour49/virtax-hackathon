@@ -30,6 +30,7 @@ ATTACK_PAGE = (
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
     ("attacks", "evidence/attacks/results/offline-2026-12-24-1507.json"),
 )
+GOLDEN_1 = "evidence/golden-1/results/golden-1-*.txt"
 GOLDEN_2 = "evidence/golden-2/results/golden-2-*.txt"
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # it is counted as planted, and never as one that passed or did not pass.
@@ -133,6 +134,34 @@ def an_update(root, row):
         Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
         Count("{} earlier runs did not pass", [(len(earlier), "stored runs without a planted mistake before the first that passed", GOLDEN_2)]),
         Count("{} run with mistakes that we planted", [(len(planted), "stored runs that say that a wish had a planted mistake", GOLDEN_2)]),
+    ]
+
+
+def ok_and_all(path):
+    """A run of golden path 1: the checks that are ok, and all of them. The people in the browser and the script have a sum each."""
+    said = text(path)
+    lines = re.findall(r"^(    ok|FAILED)  \S", said, re.M)
+    sums = re.findall(r"^(\d+) checks(?: in \w+)?, (\d+) failed\b", said, re.M)
+    found, counted = (len(lines), lines.count("FAILED")), tuple(sum(int(one[at]) for one in sums) for at in (0, 1))
+    if not sums or found != counted:
+        raise Wrong(f"{path.name} counts {counted[0]} checks and {counted[1]} failed, and has {found[0]} and {found[1]}")
+    return len(lines) - lines.count("FAILED"), len(lines)
+
+
+def a_sentence(root, row):
+    name = only(re.findall(r"\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-1/results")
+    run, its_wishes = f"{name}.txt", f"{name}-wishes.json"
+    right, checks = ok_and_all(root / run)
+    wishes = data(root / its_wishes)
+    states = [wish["state"] for wish in wishes]
+    passed = [path for path in files(root, GOLDEN_1) if text(path).endswith("\nended with: 0\n") and len(set(ok_and_all(path))) == 1]
+    return [
+        Count("Passed in {} run", [(len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1)]),
+        Count("{} of {} checks", [(right, "lines ok", run), (checks, "lines ok or FAILED", run)]),
+        Count("with {} sentence", [(len({wish["words"] for wish in wishes}), "different sentences", its_wishes)]),
+        Count("{} people asked for the same page", [(len({wish["author"] for wish in wishes}), "people who made a wish", its_wishes)]),
+        Count("{} kept it", [(states.count("accepted"), "wishes that are accepted", its_wishes)]),
+        Count("{} said no", [(states.count("refused"), "wishes that are refused", its_wishes)]),
     ]
 
 
@@ -271,6 +300,7 @@ def pixelfed(root, _):
 # How the first cell of a row begins, and who counts it.
 ROWS = {
     "An update from beginning to end": an_update,
+    "From a sentence to an app of your own": a_sentence,
     "A hostile version": a_hostile_version,
     "{} attack scenes": attack_scenes,
     "{} wishes through our own builder": ten_wishes,
