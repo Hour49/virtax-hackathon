@@ -1,0 +1,406 @@
+//! One round of tests of a new build: everything that has no answer yet, until something fails.
+
+use super::Updates;
+use super::asking::{Blame, Failed, Question, Says, blame};
+use super::new_app::owner_checks;
+use super::record::{Going, Halt, not_now};
+use super::tries::{build_of, made_by};
+use super::worlds::{App, NoWorld, Wanted, people_of};
+use crate::plan::{Event, VersionEvent, rounds};
+use std::collections::BTreeSet;
+use yours_core::formats::check::Check;
+use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
+use yours_core::ports::fleet::TestWorld;
+use yours_core::ports::updates::{NewRelease, OnePerson, Worlds};
+use yours_core::ports::versions::{CheckError, LastFailure};
+use yours_core::serves::{AppVersion, Serves};
+use yours_core::version::{Part, Verdict, VersionRecord};
+
+/// What `plan::work` asks for.
+pub(super) struct Round {
+    pub version: VersionId,
+    pub build: BuildHash,
+    pub parts: BTreeSet<Part>,
+    pub records_of: BTreeSet<PersonId>,
+}
+
+/// The versions that are compared, and what the new one has to pass.
+struct Sides {
+    release: NewRelease,
+    old: VersionRecord,
+    new: VersionRecord,
+    /// Of the versions that it is built on.
+    inherited: Vec<Question>,
+}
+
+/// A verdict, and why it is no pass.
+type Found = (Verdict, Option<LastFailure>);
+
+fn other_test(why: impl Into<String>) -> LastFailure {
+    let why = why.into();
+    LastFailure::OtherTest { why }
+}
+
+/// "We don't know", if the check can't be used, or if what runs there is a wish: it can keep its own
+/// machine from starting. The main app does not do that. A database change that fails here has worked for
+/// the plain new app, so it is not the fault of a version either.
+pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
+    match error {
+        NoWorld::NobodyThere
+        | NoWorld::CannotStart {
+            serves: Serves::Shared { .. } | Serves::Private { .. },
+            ..
+        }
+        | NoWorld::NotReady {
+            serves: Serves::Shared { .. } | Serves::Private { .. },
+        } => Ok((Verdict::Unsure, None)),
+        NoWorld::CannotStart { .. }
+        | NoWorld::NotReady { .. }
+        | NoWorld::DatabaseChange { .. }
+        | NoWorld::Ours { .. } => Err(not_now(error)),
+    }
+}
+
+fn found_by(error: CheckError) -> Result<Found, Halt> {
+    match blame(error) {
+        Blame::TheCode { why } => Ok((Verdict::Failed, Some(other_test(why)))),
+        Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
+        Blame::Us { why } => Err(Halt::NotNow(why)),
+    }
+}
+
+fn why_failed(part: Part, failed: Failed) -> LastFailure {
+    let what = match part {
+        Part::OwnCheck => "its own check",
+        Part::ParentChecks => "the check of a wish that it is built on",
+        Part::OwnerChecks | Part::Comparison => "the owner's check",
+    };
+    match failed {
+        Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
+        // What the page showed is only for the wish whose check it is.
+        Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
+        Failed::NotTyped { why } => other_test(format!("{what} failed: {why}")),
+    }
+}
+
+fn app_of(row: &VersionRecord) -> Result<App, Halt> {
+    Ok(App {
+        point: build_of(row)?.clean_point.clone(),
+        serves: Serves::Shared {
+            version: row.id.clone(),
+        },
+    })
+}
+
+impl Updates {
+    pub(super) async fn round(&self, going: &mut Going, round: &Round) -> Result<(), Halt> {
+        let number = rounds(&going.record, &round.version, &round.build) + 1;
+        let ended = self.tests(going, round, number).await;
+        if ended.is_err() {
+            self.give_back(going, &round.version, &round.build, number)
+                .await;
+        }
+        ended
+    }
+
+    /// The round ended because of us, so it does not count.
+    pub(super) async fn give_back(
+        &self,
+        going: &mut Going,
+        version: &VersionId,
+        build: &BuildHash,
+        round: u8,
+    ) {
+        // The failure can have been a save that was done, and nobody said so.
+        if let Ok(Some(record)) = self.going_on().await {
+            going.record = record;
+        }
+        let build = build.clone();
+        let given_back = VersionEvent::RoundGivenBack { build, round };
+        let event = Event::Version(version.clone(), given_back);
+        // If this fails too, the round stays used, as after a crash.
+        let _ = self.tell(going, &[event]).await;
+    }
+
+    async fn tests(&self, going: &mut Going, round: &Round, number: u8) -> Result<(), Halt> {
+        let begins = VersionEvent::TestsBegin {
+            build: round.build.clone(),
+            round: number,
+        };
+        let begins = Event::Version(round.version.clone(), begins);
+        self.tell(going, &[begins]).await.map_err(not_now)?;
+
+        let sides = self.sides(going, &round.version).await?;
+        let goes_on = self.checks(going, round, &sides).await?;
+        let goes_on = goes_on && self.comparison(going, round, &sides).await?;
+        if goes_on {
+            self.records(going, round, &sides).await?;
+        }
+        Ok(())
+    }
+
+    async fn sides(&self, going: &Going, id: &VersionId) -> Result<Sides, Halt> {
+        let new = going.record.versions.get(id);
+        let tries = new.and_then(|row| row.tries.as_ref());
+        let tries = tries.ok_or_else(|| Halt::NotNow("no try has begun".to_owned()))?;
+        let new = made_by(&going.record.id, id, tries).map_err(not_now)?;
+        let old = self.row(id).await?;
+        let (mut inherited, mut above) = (Vec::new(), old.parent.clone());
+        while let AppVersion::Wish(id) = above {
+            let row = self.row(&id).await?;
+            inherited.push(Question {
+                check: build_of(&row)?.check.clone(),
+                wish: Some(row.family),
+            });
+            above = row.parent;
+        }
+        Ok(Sides {
+            release: self.release(&going.record.to).await?,
+            new: self.row(&new).await?,
+            old,
+            inherited,
+        })
+    }
+
+    /// `false`: it failed, and nothing else is asked.
+    async fn note(
+        &self,
+        going: &mut Going,
+        round: &Round,
+        event: VersionEvent,
+        why: Option<LastFailure>,
+    ) -> Result<bool, Halt> {
+        let id = &round.version;
+        let mut events = vec![Event::Version(id.clone(), event)];
+        let tries = going.record.versions.get(id);
+        let number = tries.and_then(|row| Some(row.tries.as_ref()?.number));
+        let fails = why.is_some();
+        if let (Some(number), Some(why)) = (number, why) {
+            let failed = VersionEvent::TryFails { number, why };
+            events.push(Event::Version(id.clone(), failed));
+        }
+        self.tell(going, &events).await.map_err(not_now)?;
+        Ok(!fails)
+    }
+
+    async fn found(
+        &self,
+        going: &mut Going,
+        round: &Round,
+        part: Part,
+        (verdict, why): Found,
+    ) -> Result<bool, Halt> {
+        let build = round.build.clone();
+        let event = VersionEvent::Found {
+            build,
+            part,
+            verdict,
+        };
+        self.note(going, round, event, why).await
+    }
+
+    /// All in one world: its own check, those of the versions that it is built on, and the owner's.
+    async fn checks(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<bool, Halt> {
+        let own = vec![Question {
+            check: build_of(&sides.old)?.check.clone(),
+            wish: Some(sides.old.family.clone()),
+        }];
+        let owners = owner_checks(&sides.release);
+        let all = [
+            (Part::OwnCheck, &own),
+            (Part::ParentChecks, &sides.inherited),
+            (Part::OwnerChecks, &owners),
+        ];
+        let open: Vec<_> = all
+            .into_iter()
+            .filter(|(part, _)| round.parts.contains(part))
+            .collect();
+        if open.is_empty() {
+            return Ok(true);
+        }
+        let checks = open.iter().flat_map(|(_, all)| all.iter());
+        let wanted = Wanted {
+            app: app_of(&sides.new)?,
+            people: people_of(checks.map(|one| &one.check)),
+            new: Some(&sides.release),
+        };
+        let world = match self.world(&going.record, &wanted).await {
+            Ok(world) => world,
+            Err(error) => {
+                let unknown = unsure_without(error)?;
+                for (part, _) in open {
+                    self.found(going, round, part, unknown.clone()).await?;
+                }
+                return Ok(true);
+            }
+        };
+        let goes_on = self.ask_each(going, round, &world, &open).await;
+        self.drop_worlds(&[world]).await.map_err(not_now)?;
+        goes_on
+    }
+
+    /// Each answer is stored at once, so nothing is asked twice.
+    async fn ask_each(
+        &self,
+        going: &mut Going,
+        round: &Round,
+        world: &TestWorld,
+        all: &[(Part, &Vec<Question>)],
+    ) -> Result<bool, Halt> {
+        for (part, questions) in all {
+            let says = self.ask(world, questions).await.map_err(Halt::NotNow)?;
+            let found = match says {
+                Says::Passed => (Verdict::Passed, None),
+                Says::Unsure { .. } => (Verdict::Unsure, None),
+                Says::Failed(failed) => (Verdict::Failed, Some(why_failed(*part, failed))),
+            };
+            if !self.found(going, round, *part, found).await? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The app that a version is built on, before and after the update.
+    async fn without_the_wish(
+        &self,
+        row: &VersionRecord,
+        release: &ReleaseId,
+    ) -> Result<App, Halt> {
+        match &row.parent {
+            AppVersion::Wish(parent) => app_of(&self.row(parent).await?),
+            AppVersion::Main => {
+                let point = self.base(release).await?;
+                let missing = || Halt::NotNow(format!("the release {release} has no base"));
+                Ok(App {
+                    point: point.ok_or_else(missing)?,
+                    serves: Serves::Everyone {
+                        release: release.clone(),
+                    },
+                })
+            }
+        }
+    }
+
+    async fn comparison(
+        &self,
+        going: &mut Going,
+        round: &Round,
+        sides: &Sides,
+    ) -> Result<bool, Halt> {
+        if !round.parts.contains(&Part::Comparison) {
+            return Ok(true);
+        }
+        let check = &build_of(&sides.old)?.check;
+        let people = people_of([check]);
+        let wanted = |app, new| Wanted {
+            app,
+            people: people.clone(),
+            new,
+        };
+        let old = self.without_the_wish(&sides.old, &going.record.from);
+        let old = old.await?;
+        let new = self.without_the_wish(&sides.new, &going.record.to).await?;
+        let all = [
+            wanted(old.clone(), None),
+            wanted(old, None),
+            wanted(app_of(&sides.old)?, None),
+            wanted(new, Some(&sides.release)),
+            wanted(app_of(&sides.new)?, Some(&sides.release)),
+        ];
+        let worlds = match self.worlds(&going.record, &all).await {
+            Ok(worlds) => worlds,
+            Err(error) => {
+                let unknown = unsure_without(error)?;
+                return self.found(going, round, Part::Comparison, unknown).await;
+            }
+        };
+        let found = self.compare(check, &worlds).await;
+        let dropped = self.drop_worlds(&worlds).await;
+        let goes_on = self.found(going, round, Part::Comparison, found?).await?;
+        dropped.map_err(not_now)?;
+        Ok(goes_on)
+    }
+
+    async fn compare(&self, check: &Check, worlds: &[TestWorld]) -> Result<Found, Halt> {
+        let [old, old_again, old_with_wish, new, new_with_wish] = worlds else {
+            return Err(Halt::NotNow("the comparison needs five worlds".to_owned()));
+        };
+        let worlds = Worlds {
+            check,
+            old,
+            old_again,
+            old_with_wish,
+            new,
+            new_with_wish,
+        };
+        match self.parts.four_way.compare(&worlds).await {
+            Ok(compared) => {
+                let differs = || other_test("the pages differ from those of the old release");
+                let why = (compared.verdict == Verdict::Failed)
+                    .then(|| compared.failure.unwrap_or_else(differs));
+                Ok((compared.verdict, why))
+            }
+            Err(error) => found_by(error),
+        }
+    }
+
+    /// One person after the other, each in a copy of their own.
+    async fn records(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<(), Halt> {
+        for person in &round.records_of {
+            let wanted = |app, new| Wanted {
+                app,
+                people: vec![person.clone()],
+                new,
+            };
+            let all = [
+                wanted(app_of(&sides.old)?, None),
+                wanted(app_of(&sides.new)?, Some(&sides.release)),
+            ];
+            let (found, dropped) = match self.worlds(&going.record, &all).await {
+                Ok(worlds) => {
+                    let found = self.look_for(person, sides, &worlds).await;
+                    (found, self.drop_worlds(&worlds).await)
+                }
+                Err(error) => (unsure_without(error), Ok(())),
+            };
+            let (verdict, why) = found?;
+            let event = VersionEvent::RecordsOf {
+                build: round.build.clone(),
+                person: person.clone(),
+                verdict,
+            };
+            let goes_on = self.note(going, round, event, why).await?;
+            dropped.map_err(not_now)?;
+            if !goes_on {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    async fn look_for(
+        &self,
+        person: &PersonId,
+        sides: &Sides,
+        worlds: &[TestWorld],
+    ) -> Result<Found, Halt> {
+        let [old_with_wish, new_with_wish] = worlds else {
+            return Err(Halt::NotNow("this test needs two worlds".to_owned()));
+        };
+        let one = OnePerson {
+            person,
+            family: &sides.old.family,
+            old_with_wish,
+            new_with_wish,
+        };
+        match self.parts.records.are_found(&one).await {
+            Ok(verdict) => {
+                // It goes to the AI, so it says nothing about the person.
+                let lost = || other_test("small records that somebody has saved are not found");
+                Ok((verdict, (verdict == Verdict::Failed).then(lost)))
+            }
+            Err(error) => found_by(error),
+        }
+    }
+}

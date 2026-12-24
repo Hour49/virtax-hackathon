@@ -35,6 +35,15 @@ State them plainly. The README and the video script are written from this file.
   that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
+- What people save after an update has taken its copy is not in the tests of their new version.
+- The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
+  by making the wish again.
+- If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
+  report, such as a database that does not answer, costs the version nothing: the update waits.
+- While the live system is copied for an update, saves are refused for a moment (at most 5 seconds). Nothing of them is stored.
+  Making them wait instead is being built (#40).
+- After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.
@@ -61,7 +70,14 @@ State them plainly. The README and the video script are written from this file.
 - A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
   missing hand-in would look like "not handed in". A pupil hands in once for each task, so with the worst text one pupil
   needs more than 50 tasks for that, and several pupils together need fewer.
-- Two hostile versions together, each inside its limits, can hold all 16 connections to the database, so other people wait.
+- Two hostile versions together, each inside its limits, can hold all 16 connections to the database. Everybody else then waits
+  in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
+  (two runs, busy desktop, not for publishing). We did not try more.
+- In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
+  version is shared only after a review.
+- The attack on our own buttons was tried with "sign out" only. There is no "approve" button yet.
+- The attack on memory was stopped in all four runs on virtax. Without the defence it counted as working only in the last run,
+  and narrowly (`evidence/attacks/README.md`).
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

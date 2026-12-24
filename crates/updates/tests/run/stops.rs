@@ -1,0 +1,232 @@
+//! An update that ends before the switch: nobody is touched, and nothing is left over.
+
+use crate::stage::{
+    BREAKS_APP, GOOD, How, LOOKS_NEW, NEW, Now, Program, Stage, Wish, a_wish, migrations, not_typed,
+};
+use yours_core::formats::release::Migration;
+use yours_core::ids::ReleaseId;
+use yours_core::ports::live::{LiveStore, ReleaseState, Switch};
+use yours_core::serves::World;
+use yours_core::version::UpdateState;
+use yours_testkit::build::{operation, person, release};
+use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::live::{LiveCall, LiveFault};
+use yours_testkit::run;
+
+const SCHOOL: [Wish; 2] = [
+    a_wish("steps", &["pupil-1"], &[GOOD], None),
+    a_wish("notes", &["pupil-2"], &[LOOKS_NEW], None),
+];
+
+/// Everybody has what they had, with the same right to it, and their open pages go on.
+fn nobody_was_touched(
+    stage: &Stage,
+    program: &Program,
+    before: &[(yours_core::ids::PersonId, yours_core::access::PersonAccess)],
+) {
+    assert!(!stage.check(program), "the new release is live");
+    assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
+    let calls = program.places.calls();
+    assert!(!calls.contains(&"hold pages".to_owned()), "{calls:?}");
+    let versions = run(yours_core::ports::ledger::Ledger::versions(&*stage.ledger)).unwrap();
+    for version in versions {
+        let is_old = version.id.as_str() == version.family.as_str();
+        assert_eq!(version.build.is_some(), is_old, "{}", version.id);
+        assert!(!version.cannot_start, "{}", version.id);
+    }
+}
+
+/// Goes on after `trouble` was planned, and expects that the update stops by itself.
+fn stops_after(trouble: impl FnOnce(&Stage)) -> (Stage, String) {
+    let stage = Stage::new(&SCHOOL);
+    let before = run(stage.live.everyone(&World::Live)).unwrap();
+    let program = stage.program();
+    stage.begins(&program);
+    trouble(&stage);
+    let How::Stopped { why } = program.ends() else {
+        panic!("it was switched");
+    };
+    nobody_was_touched(&stage, &program, &before);
+    assert_eq!(stage.record().why_stopped, Some(why.clone()));
+    assert!(!why.is_empty());
+    (stage, why)
+}
+
+#[test]
+fn a_new_app_that_fails_the_owners_check_stops_the_update() {
+    let (stage, why) = stops_after(|stage| *stage.new_app.lock().unwrap() = BREAKS_APP);
+    assert!(why.contains("check"), "{why}");
+    assert_eq!(stage.builds.orders().len(), 0, "no version was built");
+    assert_eq!(stage.asked(), ["the owner's check on main"]);
+}
+
+/// The release made the field a list, so the check of the owner does not fit the new app.
+#[test]
+fn a_new_app_without_the_field_of_the_check_stops_the_update() {
+    let (_, why) = stops_after(|stage| stage.checks.faults.next((), not_typed()));
+    assert!(why.contains("the field is a list"), "{why}");
+}
+
+#[test]
+fn a_new_app_that_cannot_start_stops_the_update() {
+    stops_after(|stage| {
+        let faults = &stage.fleet.faults;
+        faults.next(FleetCall::BuildBase, FleetFault::CannotStart);
+    });
+    stops_after(|stage| {
+        let faults = &stage.fleet.faults;
+        faults.next(FleetCall::CopyWorld, FleetFault::CannotStart);
+    });
+}
+
+/// It leaves its first change in place, and only in a copy.
+#[test]
+fn a_database_change_that_fails_stops_the_update() {
+    stops_after(|stage| stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails));
+}
+
+/// Nobody knows if it is the fault of the release, so the same comes again.
+#[test]
+fn a_database_change_without_an_answer_is_no_verdict() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = stage.program();
+    stage.begins(&program);
+    stage
+        .live
+        .faults
+        .next(LiveCall::Migrate, LiveFault::LostButDone);
+    program.why_not_now();
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+}
+
+/// At every state before the switch. Then the next update can begin.
+#[test]
+fn the_owner_can_call_it_off_until_the_switch() {
+    let mut stopped = Vec::new();
+    for pieces in 0..100 {
+        let stage = Stage::new(&SCHOOL[..1]);
+        let before = run(stage.live.everyone(&World::Live)).unwrap();
+        let program = stage.program();
+        stage.begins(&program);
+        for _ in 0..pieces {
+            assert_eq!(run(program.updates.go_on()), Now::GoOn);
+        }
+        let state = stage.record().state;
+        if state == UpdateState::Done {
+            break;
+        }
+        assert_eq!(run(program.updates.stop("not this week")), Ok(()));
+        let why = "not this week".to_owned();
+        assert_eq!(program.ends(), How::Stopped { why });
+        nobody_was_touched(&stage, &program, &before);
+        stopped.push(state);
+
+        run(program.updates.begin(&release(NEW))).unwrap();
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert_eq!(stage.live_release(), release(NEW), "after {state:?}");
+        assert_eq!(stage.uses("pupil-1"), "steps, new");
+        stage.nothing_is_left();
+    }
+    stopped.dedup();
+    let all = [
+        UpdateState::Planned,
+        UpdateState::Copied,
+        UpdateState::Migrated,
+        UpdateState::VersionsTested,
+        UpdateState::Ready,
+    ];
+    assert_eq!(stopped, all);
+}
+
+/// Somebody made another release live past this program. The switch would notice it only after it has
+/// changed the live database, and then nobody could be let in again. So the run asks first.
+#[test]
+fn the_switch_does_not_begin_if_the_old_release_is_not_live() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().state != UpdateState::Ready {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    somebody_switches_to(&stage, &release("release-9"));
+    let before = program.places.calls().len();
+    assert!(matches!(program.ends(), How::Stopped { .. }));
+    let calls = program.places.calls().split_off(before);
+    for call in ["hold pages", "close_gate", "migrate", "switch", "go_back"] {
+        assert!(!calls.contains(&call.to_owned()), "{call} in {calls:?}");
+    }
+    assert_eq!(stage.live_release(), release("release-9"));
+    assert_eq!(stage.live.migrations(&World::Live).unwrap(), vec![]);
+    assert!(!program.pages.gate.is_closed());
+}
+
+/// The release that is live now is the one of this update, but not through it. Clearing up must not take
+/// the app away from everybody.
+#[test]
+fn a_release_that_is_live_is_never_cleared_up() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().state != UpdateState::Ready {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    somebody_switches_to(&stage, &release(NEW));
+    assert!(matches!(program.ends(), How::Stopped { .. }));
+    let main = yours_testkit::build::main_app(NEW);
+    let lease = yours_core::ports::fleet::Fleet::lease(&*stage.fleet, &World::Live, &main);
+    assert!(run(lease).is_ok());
+}
+
+fn somebody_switches_to(stage: &Stage, to: &ReleaseId) {
+    let (live, world) = (&stage.live, World::Live);
+    let everyone = run(live.everyone(&world)).unwrap().into_iter();
+    let switch = Switch {
+        operation: operation("somebody-elses"),
+        from: stage.live_release(),
+        to: to.clone(),
+        people: everyone
+            .map(|(id, access)| (id, access.version().clone()))
+            .collect(),
+    };
+    run(live.close_gate(&world)).unwrap();
+    run(live.switch(&world, &switch)).unwrap();
+    run(live.open_gate(&world)).unwrap();
+}
+
+/// The switch goes back: a database change that worked on the copy fails on the live database.
+#[test]
+fn a_switch_that_goes_back_leaves_everything_as_it_was() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let before = run(stage.live.everyone(&World::Live)).unwrap();
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().state != UpdateState::Ready {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    assert!(stage.saves("pupil-1", "steps", "late"));
+    stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    assert!(matches!(program.ends(), How::Stopped { .. }));
+    assert_eq!(stage.database.times_back(), 1);
+    assert!(!stage.check(&program));
+    assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
+    assert!(stage.has("pupil-1", "steps", "late"));
+    assert!(stage.saves("pupil-1", "steps", "after"));
+}
+
+/// The changes on the copy and on the live database are the same, in the same order.
+#[test]
+fn the_live_database_gets_every_change_once() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    stage.updates();
+    let ids = |all: Vec<Migration>| all.into_iter().map(|one| one.id).collect::<Vec<_>>();
+    let live = stage.live.migrations(&World::Live).unwrap();
+    assert_eq!(live, ids(migrations()));
+    assert!(stage.has("pupil-1", "steps", "kept"));
+    let who = person("pupil-1");
+    assert!(
+        run(stage.live.access(&World::Live, &who))
+            .unwrap()
+            .is_some()
+    );
+}

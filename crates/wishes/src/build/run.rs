@@ -77,8 +77,7 @@ impl Job {
             }
             run.as_mut().poll(context).map(Some)
         });
-        let scenes = check.scenes.as_slice().iter();
-        let steps: usize = scenes.map(|scene| scene.steps.as_slice().len()).sum();
+        let steps = check.count_steps();
         match ended.await {
             // Whoever reads a run takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
@@ -88,7 +87,9 @@ impl Job {
                 )))
             }
             Some(Ok(run)) => Ok(run),
-            Some(Err(CheckError::BadCheck { why })) => Err(NotUsable(why).into()),
+            Some(Err(CheckError::BadCheck { why } | CheckError::NotTyped { why })) => {
+                Err(NotUsable(why).into())
+            }
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
                 why: error.to_string(),
             }),
