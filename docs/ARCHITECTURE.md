@@ -71,7 +71,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 
 **Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.
 
-**The program that we ship has no fakes in it.** `cargo build -p control` makes one that knows only the `live` profile. The `offline` profile runs on the fakes and needs `--features offline`. Without the feature, `control` refuses that profile and says that it was built without it. The people on the sign-in page and the time in a test world come from `contracts/seed.json`, which also fills the live database.
+**The program that we ship has no fakes in it.** `cargo build -p control` makes one that knows only the `live` profile. The `offline` profile runs on the fakes and needs `--features offline`. Without the feature, `control` refuses that profile, ends with an error code and prints the whole command to copy, with the feature in it. The tests turn the feature on by themselves, so a plain `cargo test` still runs every test of the offline profile. The people on the sign-in page and the time in a test world come from `contracts/seed.json`, which also fills the live database.
 
 **Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. `pages` is no feature: `checks` and `updates` need the same reader for hostile pages, so it has a crate of its own. `steps` is there for the same reason: both do the same steps on a page. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
 

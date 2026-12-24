@@ -6,6 +6,7 @@ mod installation;
 pub mod kept_pages;
 pub mod live;
 mod offline;
+pub mod offline_command;
 mod passes;
 pub mod school;
 pub mod recovering;

@@ -232,6 +232,29 @@ mod tests {
         assert_eq!(violations(&metadata), Vec::<String>::new());
     }
 
+    /// Without the feature, cargo leaves such a target out of `cargo test` and says nothing. So a test turns on
+    /// what it needs in the dev-dependencies of its crate.
+    #[test]
+    fn cargo_leaves_out_no_test_quietly() {
+        let output = Command::new(env!("CARGO"))
+            .args(["metadata", "--no-deps", "--format-version=1", "--locked"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let packages = metadata["packages"].as_array().unwrap().iter();
+        let targets: Vec<_> = packages
+            .flat_map(|package| package["targets"].as_array().unwrap())
+            .collect();
+        let is_test = |target: &&&serde_json::Value| target["test"] == true;
+        assert!(targets.iter().filter(is_test).count() > 20);
+        let names = |target: &&serde_json::Value| target["name"].to_string();
+        let needs = targets
+            .iter()
+            .filter(|target| target.get("required-features").is_some());
+        assert_eq!(needs.map(names).collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
     /// `cargo metadata` would show the fakes of `control` also when they are behind a feature. The tree shows what is
     /// in the program that `cargo build` makes, through all crates.
     #[test]
