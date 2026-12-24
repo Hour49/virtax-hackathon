@@ -30,7 +30,7 @@ impl Item for Line<'_> {
         Err(0)
     }
 
-    fn last_wins(&self) -> bool {
+    fn last_wins(_: &[Self], _: &[Self]) -> bool {
         true
     }
 

@@ -161,20 +161,13 @@ impl<'a> Item for Node<'a> {
         lists::fits(inside, reading).map_err(|inside| 1 + inside)
     }
 
-    /// The last style wins, and a script can change all that stands before it.
-    fn last_wins(&self) -> bool {
-        match self {
-            Self::Element(element) => {
-                let [_, name] = element.name;
-                ["link", "script", "style"].contains(&name)
-                    || element.inside.iter().any(Self::last_wins)
-            }
-            Self::Text(_)
-            | Self::Comment(_)
-            | Self::Doctype(_)
-            | Self::Instruction(_)
-            | Self::Shared(_) => false,
-        }
+    /// The last style wins, a script can change all that stands before it, and of two fields with one name PHP takes
+    /// the last one.
+    fn last_wins(wish: &[Self], release: &[Self]) -> bool {
+        let has_style = |nodes: &[Self]| nodes.iter().any(Self::has_style);
+        has_style(wish)
+            || has_style(release)
+            || !Self::fields(wish).is_disjoint(&Self::fields(release))
     }
 
     /// A line beside a task can be about it.
@@ -203,7 +196,37 @@ impl<'a> Item for Node<'a> {
     }
 }
 
-impl Node<'_> {
+impl<'a> Node<'a> {
+    /// A style or a script, or something with one inside.
+    fn has_style(&self) -> bool {
+        match self {
+            Self::Element(element) => {
+                let [_, name] = element.name;
+                ["link", "script", "style"].contains(&name)
+                    || element.inside.iter().any(Self::has_style)
+            }
+            Self::Text(_)
+            | Self::Comment(_)
+            | Self::Doctype(_)
+            | Self::Instruction(_)
+            | Self::Shared(_) => false,
+        }
+    }
+
+    /// The names of the fields among these nodes and inside of them. A form of its own is another matter.
+    fn fields(nodes: &[Self]) -> BTreeSet<&'a str> {
+        let mut names = BTreeSet::new();
+        for node in nodes {
+            if let Self::Element(element) = node
+                && element.name != [HTML, "form"]
+            {
+                names.extend(element.attributes.get(&["", "name"]).copied().flatten());
+                names.extend(Self::fields(&element.inside));
+            }
+        }
+        names
+    }
+
     /// Each attribute, each word of its value, and each word of a text or a comment.
     fn add_words<'n>(&'n self, words: &mut Vec<(&'n str, &'n str)>) {
         let words_of = |text: &'n str| {

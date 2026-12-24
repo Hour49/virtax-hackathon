@@ -34,8 +34,11 @@ pub(super) trait Item: Eq + Hash {
     /// changes?
     fn has_both(four: [&Self; 4], reading: Reading) -> Result<(), usize>;
 
-    /// The last one of these wins, so the wish's has to come after the release's.
-    fn last_wins(&self) -> bool;
+    /// The wish and the release both added something at one place. Does the last one win there? Then the wish's has to
+    /// come after the release's.
+    fn last_wins(wish: &[Self], release: &[Self]) -> bool
+    where
+        Self: Sized;
 
     /// What stands beside an item can belong to it. So if the one adds something beside an item that the other one has
     /// moved, nobody knows where that has to be.
@@ -266,8 +269,10 @@ impl<'a, T: Item> Version<'a, T> {
         }
         let is_enough = self.is_cut_off || self.left.len() >= wish.len() + release.len();
         let mut wish_first = zip(self.left, wish.iter().chain(release));
-        let last_wins = wish.iter().chain(release).any(T::last_wins);
-        if !last_wins && is_enough && wish_first.all(|(found, item)| found == item) {
+        if !T::last_wins(wish, release)
+            && is_enough
+            && wish_first.all(|(found, item)| found == item)
+        {
             self.has(wish)?;
             self.has(release)
         } else {
@@ -481,7 +486,7 @@ mod tests {
             Err(0)
         }
 
-        fn last_wins(&self) -> bool {
+        fn last_wins(_: &[Self], _: &[Self]) -> bool {
             false
         }
 

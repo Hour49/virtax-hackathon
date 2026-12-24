@@ -403,6 +403,31 @@ fn a_shared_part_that_is_there_twice_now_is_for_a_person() {
     }
 }
 
+/// PHP takes the last one of two fields with the same name. Both add one here at the same place. In two forms they don't
+/// meet, and the router's field is in every form.
+#[test]
+fn of_two_fields_with_one_name_the_wishs_comes_last() {
+    let field = |name: &str| format!("<p><input type=hidden name={name} value=1></p>");
+    let id = "<input type=hidden name=_form_id value=0123456789abcdef0123456789abcdef>";
+    let one_form = |fields: &[&str]| format!("<form>{id}{}</form>", fields.concat());
+    let own_forms =
+        |fields: &[&str]| -> String { fields.iter().map(|field| one_form(&[field])).collect() };
+    let (class, sort) = (field("class"), field("sort"));
+    let wish = &*class.replace("value=1", "value=2");
+    type Around<'a> = &'a dyn Fn(&[&str]) -> String;
+    for (around, release, wish_first) in [
+        (&one_form as Around, &*class, DIFFERENT),
+        (&one_form, &sort, Same),
+        (&own_forms, &class, Same),
+    ] {
+        let [a, a_plus, b] = [&[][..], &[wish], &[release]].map(around);
+        for (both, verdict) in [([release, wish], Same), ([wish, release], wish_first)] {
+            let found = said(&mains(&a, &a_plus, &b, &around(&both)));
+            assert_eq!(found, verdict, "{both:?}");
+        }
+    }
+}
+
 /// A version can send millions of empty lines. We look for its changes only in lists of up to 100,000 lines, and
 /// only if the release changed the file too. The new app has three lines here, and the last one is empty.
 #[test]
