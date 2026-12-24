@@ -99,7 +99,7 @@ fn look(kind: Look) -> &'static str {
 }
 
 /// Testing again would not help, and no version is at fault.
-pub(super) fn ours(what: &str) -> CheckError {
+fn ours(what: &str) -> CheckError {
     let why = format!("{what} cannot be used");
     VisitError::Store(StoreError::Damaged { why }).into()
 }

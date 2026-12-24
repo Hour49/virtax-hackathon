@@ -8,6 +8,7 @@ use control::shell::serve::{Entrance, Shell, Waiting};
 use control::shell::settings::{Outside, Settings, SettingsError};
 use control::shell::site::{Public, Sites};
 use control::wiring::alone::Alone;
+use control::wiring::offline_command::offline_command;
 use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
 use std::io::{ErrorKind, Read, Write};
@@ -30,6 +31,12 @@ enum StartError {
     Settings(#[from] SettingsError),
     #[error(transparent)]
     Wiring(#[from] WiringError),
+    #[error(
+        "{}. This does it:\n{}",
+        WiringError::NoFakes,
+        offline_command(profile)
+    )]
+    NoFakes { profile: PathBuf },
     #[error("cannot bind {part}_address")]
     Listen { part: &'static str },
     /// With the `offline` profile, most often it is the same program, started twice. With `live`, the ledger is
@@ -79,6 +86,10 @@ async fn run() -> Result<(), StartError> {
         tracing::error!(place, "task panicked");
     }));
     let (settings, profile) = settings()?;
+    // Before the listeners: whoever has something else at these addresses needs the command too.
+    if matches!(settings.outside, Outside::Fakes) && !cfg!(feature = "offline") {
+        return Err(StartError::NoFakes { profile });
+    }
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
     // Before the addresses: whoever starts the same program twice should not go and change its address.

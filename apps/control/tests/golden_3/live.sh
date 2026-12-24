@@ -44,7 +44,7 @@ if [ -n "$live" ]; then
 fi
 
 say "== build"
-build -p control --bin load-school --example golden-3-live
+build_control golden-3-live
 folder=$(target_folder)
 
 say "== the database, with the invented school"
