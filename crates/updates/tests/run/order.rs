@@ -1,8 +1,8 @@
 //! Which version comes when, what each test is about, and what a try gets.
 
 use crate::stage::{
-    BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, GOOD, LOSES, NOT_USABLE, Now, Stage, Wish, a_wish,
-    another_page, id,
+    BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, DISTURBED, GOOD, HIDES, LOSES, NOT_USABLE, Now,
+    Stage, Wish, a_wish, another_page, id,
 };
 use std::collections::BTreeSet;
 use yours_core::ports::ledger::Ledger;
@@ -102,6 +102,7 @@ fn a_new_version_has_to_pass_every_test() {
     let asked: BTreeSet<_> = stage.asked().into_iter().collect();
     let expected = [
         "the owner's check on main",
+        "the new app with itself",
         "check of top on top",
         "the owner's check on top",
         "comparison of top with main",
@@ -133,6 +134,34 @@ fn each_test_alone_can_make_a_try_fail() {
         assert_eq!(stage.uses("pupil-1"), "child, old", "it {fault}");
         assert_eq!(stage.uses("pupil-2"), "top, new");
         assert_eq!(orders(&stage).len(), 4, "it {fault}");
+    }
+}
+
+/// A wish that puts a message away is a good one, although the owner's check looks for that message, and the
+/// check of its parent too. So no check of a wish shares its world with another check. Here a wish stands on
+/// two others, because the checks of these two can disturb each other as well.
+#[test]
+fn a_check_leaves_nothing_behind_for_the_next_one() {
+    let on = |id, parent, people, tries| Wish {
+        parent,
+        ..a_wish(id, people, tries, Some(Unsafe))
+    };
+    for tries in [&[HIDES; 3], &[DISTURBED; 3]] {
+        let stage = Stage::new(&[
+            on("first", "main", &["pupil-1"], tries),
+            on("second", "first", &["pupil-2"], tries),
+            on("third", "second", &["pupil-3"], tries),
+        ]);
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        for (name, id) in [
+            ("pupil-1", "first"),
+            ("pupil-2", "second"),
+            ("pupil-3", "third"),
+        ] {
+            assert_eq!(stage.uses(name), format!("{id}, new"), "it {}", tries[0]);
+        }
+        assert_eq!(orders(&stage).len(), 3, "one try for each");
     }
 }
 

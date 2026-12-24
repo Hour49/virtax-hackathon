@@ -113,7 +113,13 @@ impl Observations for Site {
             body: String::from_utf8(request.body.clone()).unwrap(),
         });
         let operations = Vec::new();
-        Box::pin(async { reply.map(|page| Observation { page, operations }) })
+        Box::pin(async {
+            reply.map(|page| Observation {
+                page,
+                operations,
+                form_id: None,
+            })
+        })
     }
 
     fn record<'a>(

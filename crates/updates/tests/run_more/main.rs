@@ -8,6 +8,7 @@
 )]
 
 mod failures;
+mod itself;
 #[path = "../run/outside.rs"]
 mod outside;
 mod page_text;
