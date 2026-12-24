@@ -76,7 +76,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 **Why.** Words never say everything, and a check covers only what its writer thought of. When the builder made nine of the ten frozen wishes, 7 of 40 lines of what we had asked for were wrong, and no check noticed one of them ([ten wishes](../../evidence/ten-wishes/README.md)). Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
 
-In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 5 named a wrong line, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene), and it has not been asked yet. [The plan](../../evidence/ten-wishes/cards/PLAN.md) says what we will count.
+In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 5 named a wrong line, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene). Asked once about the same nine wishes, it named the same four. Of its 24 cards, 4 named a wrong line, 15 were useful, 5 were noise and none was false. That is a second look at the same wishes and not a fresh test.
 
 ### The question
 
@@ -96,12 +96,15 @@ A version that an update has built again gets no cards. Nobody is asked for a ye
 
 Only the **first three** cards count. No fourth one steps in for one that is dropped, so there are at most three more test worlds. Each card is read alone, so a bad one doesn't take the others with it. It is dropped if
 
-- it has another field, a step that is none, or a sentence that is empty, too long, or has a line break or another control character
+- it has another field, a step that is none, or a sentence that is empty, too long, or has a line break (also U+2028 or U+2029) or another control character
+- its sentence has a mark that turns the direction of the text, so that it could read backwards. The rule is the one for the words of a wish in our bar: `turns_the_text` in `core`
 - its sentence has the name of a person or the title of an assignment from the test school. The person's own school has others. Real names can't be in it, because the AI never sees them
 - the **last scene** isn't by a test person with the role of whoever asked, or expects nothing there but an HTTP status. A version belongs to one person, so a card is about what this person sees. The false card of the first try, "This changes for every pupil, not only for you", ended with a parent. Everybody in our test worlds is on the version, so its steps passed, and it was wrong all the same
 - a step fails, or can't be played
 
 **It doesn't have to fail without the wish,** although that is the rule for a check. A decision can be to leave something as it is: "A task with only two short sentences is not split" named a wrong line, and it is true in the app without the wish, too.
+
+**A wish that is open while `control` is replaced** may have the plan from before this step. It goes on with the steps that it has, and ends without cards and without the question. Otherwise it would wait for ever, and its person could make no other wish. This holds only if `cards`, the last step, is all that is missing. A wish with any other plan waits, as today.
 
 Each card is played once, in a fresh test world with the test school, like a run of the check. The ledger keeps for the owner why a card is missing (`NoCard`), as a kind and a number, without a word of the AI.
 
@@ -159,7 +162,9 @@ After that button the person is at `/?again=ID&card=1`, the form for a wish. In 
 
 ### What it costs
 
-In the first try a question took 15 to 27 seconds and cost $0.15 to $0.18 at list price. The ten wishes cost $3.18 without it, so it makes a wish about half as expensive again.
+In the first try a question took 15 to 27 seconds and cost $0.15 to $0.18 at list price. The ten wishes cost $3.18 without it, so it makes a wish about half as expensive again. In the second round it cost $0.14 to $0.16.
+
+The question counts towards the common spend cap. So it can use up the money for somebody else's wish, which then waits. If the cap is reached before the question, this wish gets no cards and goes on.
 
 ### What it can't do
 

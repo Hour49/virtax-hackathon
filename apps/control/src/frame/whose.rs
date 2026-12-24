@@ -9,6 +9,7 @@ use crate::router::{Show, View};
 use yours_core::access::PersonAccess;
 use yours_core::ports::live::Session;
 use yours_core::serves::AppVersion;
+use yours_core::text::turns_the_text;
 use yours_core::version::WishWords;
 
 /// Only for the pages with this bar. On a phone everything but the label and "Open again" is behind "More".
@@ -84,9 +85,4 @@ fn short(words: &str) -> String {
         Some((end, _)) => format!("{}…", line[..end].trim_end()),
         None => line,
     }
-}
-
-/// Marks that nobody sees and that change the direction of everything after them.
-fn turns_the_text(c: char) -> bool {
-    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }

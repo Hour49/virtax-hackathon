@@ -11,6 +11,9 @@ use crate::change::parse;
 use serde_json::{Value, json};
 use yours_core::access::Role;
 use yours_core::formats::check::FailureReason;
+use yours_core::ids::OperationId;
+use yours_core::operation::{OperationState, StepState};
+use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::versions::CheckError;
 use yours_core::version::WishState;
@@ -143,6 +146,14 @@ fn a_card_that_breaks_a_rule_takes_no_other_with_it() {
         ),
         ("a return", says("It says Hello.\rNo.")),
         ("a control character", says("It says\u{1b}[8m Hello.")),
+        (
+            "turned around",
+            says("It says \u{202e}Hello\u{202c} to you."),
+        ),
+        (
+            "two lines in another way",
+            says("It says Hello.\u{2028}No."),
+        ),
         ("a name", says("Ana isn't on the list.")),
         ("a name in capitals", says("It says LUMEN.")),
         ("a title", says("It leaves out “Measure a shadow”.")),
@@ -486,6 +497,46 @@ fn a_crash_changes_no_card() {
         cards(&["It says Hello."], &[NotShown(2)])
     );
     crash_everywhere(story);
+}
+
+/// A wish as the program before this step left it, after so many done steps. `is_there` says which steps its plan has.
+fn left_after(so_far: usize, is_there: fn(&str) -> bool) -> Setup {
+    let one = || with_answer(&answer(&[card("It says Hello.", THERE)]));
+    let story = one();
+    checked(story.start());
+    let id = OperationId::new(wish().version.as_str()).unwrap();
+    let mut operation = run(story.fakes.ledger.operation(&id)).unwrap().unwrap();
+    operation.steps.retain(|step| is_there(&step.name));
+    for step in operation.steps.iter_mut().skip(so_far) {
+        step.state = StepState::Waiting;
+    }
+    operation.state = OperationState::Open;
+    let setup = one();
+    let ledger = &setup.fakes.ledger;
+    run(ledger.save_version(&story.record(&wish().version))).unwrap();
+    run(ledger.add_operation(&operation)).unwrap();
+    setup
+}
+
+/// A wish can be open while `control` is replaced. If it waited for ever, its person could make no other one.
+#[test]
+fn a_wish_from_before_this_step_ends_without_cards() {
+    for so_far in 0..=8 {
+        let setup = left_after(so_far, |name| name != "cards");
+        let made = checked(setup.go_on());
+        assert_eq!(made.cards, Cards::default(), "{so_far}");
+        assert_eq!(asked(&setup), [], "{so_far}");
+        assert_eq!(setup.go_on(), Ok(End::Checked(Box::new(made))), "{so_far}");
+    }
+}
+
+/// Only the step about cards may be missing. A plan without another one is not ours to guess at.
+#[test]
+fn a_wish_with_another_plan_waits() {
+    let setup = left_after(3, |name| name != "cards" && name != "code-3");
+    let end = setup.go_on();
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    assert_eq!(setup.questions(), []);
 }
 
 /// It would cost money, and nobody could say yes.
