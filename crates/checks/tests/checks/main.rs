@@ -11,6 +11,7 @@
 
 mod documents;
 mod forms;
+#[path = "../../../pages/tests/pages/hostile_pages.rs"]
 mod hostile_pages;
 mod page;
 mod requests;

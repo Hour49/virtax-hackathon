@@ -14,11 +14,12 @@ have only the literal parameter substitution described below.
 are lists of at most 32 distinct strings of 1–120 characters. They describe the
 visible names the new code needs to implement. [app-names.json](app-names.json)
 is the existing app's versioned visible vocabulary. Names used as selectors must
-appear in the matching list in `names` or in that vocabulary. Labels also include
-submit button captions and radio-group legends. Keep names free of leading or
-trailing whitespace and line breaks. Comparison is case-sensitive. A new release
-must preserve existing names or have the owner revise the locked check explicitly;
-the code writer cannot change it.
+appear in the matching list in `names` or in that vocabulary. Only a link can have
+another text: [one that the check typed](#a-link-by-a-text-that-the-check-typed).
+Labels also include submit button captions and radio-group legends. Keep names
+free of leading or trailing whitespace and line breaks. Comparison is
+case-sensitive. A new release must preserve existing names or have the owner
+revise the locked check explicitly; the code writer cannot change it.
 
 `records` is a list of at most 32 descriptions of this wish's small records:
 
@@ -50,7 +51,7 @@ them. Names describe interfaces, not expected people or answers. The check
 reviewer must keep that boundary too: a schema cannot decide whether arbitrary
 prose or a record example is an answer disguised as an interface description.
 
-Seven rules hold for every check, and the code-writing call is always told them:
+Nine rules hold for every check, and the code-writing call is always told them:
 
 - Show several things of one kind as table rows or as list items.
 - Use a declared heading once on a page, and a declared link or label once on a
@@ -61,6 +62,13 @@ Seven rules hold for every check, and the code-writing call is always told them:
 - Let a field for something that can be saved show what is saved now.
 - Give a new page a link in the menu, unless the person's own words say where to
   find it.
+- Let the text of a declared link, heading, label or button be exactly its name,
+  with nothing added, such as an arrow or a number.
+- When a page lists things that people make, the title of each is a link with exactly
+  that title.
+
+Release 1 breaks the rule about exact names with an arrow in a link on its start page.
+That link stays as it is, because the release is locked.
 
 Checks and code come from separate calls. Freeze the check after testing it on
 the base. Rebuilds and repairs follow the same projection rule, even though the
@@ -108,7 +116,8 @@ takes an optional `within`, which limits the search to one place on the page:
 
 The place itself must be found exactly once, by the same rules. Its text is data,
 like expected text: it does not belong in `names`, and the code writer never sees
-it. The link or label beside it is still a name and must be declared.
+it. The label beside it is still a name and must be declared, and so must a link,
+unless the check typed its text.
 
 Three rules for whoever writes a check:
 
@@ -121,6 +130,7 @@ Three rules for whoever writes a check:
   be a name that the code writer was never told.
 - Don't set one control twice in a `submit`. "Done" and "Done" within an item can
   be the same box. The schema can't see that, so the runner refuses such a check.
+  Two different labels for one control are the page's doing: see `submit` below.
 
 Exactly one match is required, except when an expectation explicitly counts
 items. Zero matches produces `not_found`. Several matching forms, links, headings,
@@ -135,6 +145,26 @@ still selects by visible label, not those IDs.
 
 The schema checks the spelling of data IDs. Names in expected text or record
 values are data, not selectors, and do not belong in `names`.
+
+### A link by a text that the check typed
+
+A check can make something, such as an assignment, and then open it by its title. That
+title is data too, so it does not belong in `names`. Therefore the text of a `link` may
+also be one that an earlier step of the same check typed into a text field: the whole
+`value`, exactly as the check has it.
+
+Earlier means earlier in the run, whoever did it: any step of a scene before, or a step
+further up in the same scene. So a teacher can set an assignment in scene 1, and a pupil
+opens it by its title in scene 2. Everything else is refused as a bad check: a part of a
+text, another spelling, a text that a later step types, and one that was only chosen from
+a list, a radio group or a checkbox. The document does not show which fields those are.
+`contracts/validate.py` lets them through, and the runner refuses the check at the step
+with the link, once a page has shown it.
+
+If the form was missing or its step was not reached, as on the base, nobody made the
+thing. Then the link is `not_found`, and the check is not at fault. The failure says that
+a link was missing, and never which text. Take a title that the test data doesn't have.
+Otherwise two links fit.
 
 ## Steps
 
@@ -179,6 +209,11 @@ router's `_form_id`; a check cannot replace them. Use the actual action and fiel
 names from the page. Only same-origin POST forms with the supported encoding may
 run. The runner sends the matching origin and keeps its router session outside the
 VM.
+
+Two entries of `fields` with different labels can end at the same control or radio
+group. Then the page gave one thing two names, and the step fails with
+`ambiguous_target`. Radio groups with the same HTML `name` in one form are one group,
+whatever their legends say. The same label twice at one control is a bad check.
 
 Paths and link/form/redirect destinations stay on the same origin. For targets
 found on a page (link destinations, form actions and redirect locations), cut off
@@ -259,11 +294,11 @@ the base has neither. No other reason for not reaching a step counts. Do not
 `open` a route that the wish adds: the code writer isn't told that route.
 
 `ambiguous_target` on the base is a bad check, and it is revised before freezing. If
-only the candidate has it, the change put something on the page twice. Then it goes
-back to the code writer like any other failure, and after the last try a person
-looks at it. Never rewrite a frozen check to make a patch pass. Remove one change
-block at a time to report untested blocks; that report does not automatically reject
-a visual-only change.
+only the candidate has it, the change put something on the page twice or gave one
+control two names. Then it goes back to the code writer like any other failure, and
+after the last try a person looks at it. Never rewrite a frozen check to make a patch
+pass. Remove one change block at a time to report untested blocks; that report does
+not automatically reject a visual-only change.
 
 An accepted check is evidence with limited reach. It does not establish that the
 implementation computes its answer correctly in every case.

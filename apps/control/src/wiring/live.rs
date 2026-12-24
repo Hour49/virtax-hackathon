@@ -5,7 +5,7 @@ use super::databases::{self, Databases, Streams};
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Parts, Ports, WiringError, mount, random};
+use super::{Parts, Ports, WiringError, installation, mount, random};
 use crate::router;
 use crate::shell::settings::{self, Real};
 use std::fmt::Display;
@@ -31,6 +31,7 @@ use yours_core::ports::router::PageGate;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
+use yours_fleet::recover::Recovery;
 use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
 use yours_updates::pause::OnePause;
 use yours_updates::switch::{self, Switcher};
@@ -67,7 +68,7 @@ fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
 }
 
 pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
-    let virtax = Arc::new(virtax(&real.virtax).await?);
+    let virtax = Arc::new(virtax(&marked(real).await?).await?);
     start(real, virtax.clone(), virtax, router).await
 }
 
@@ -104,7 +105,8 @@ pub async fn start<P: Platform>(
     if !is_over {
         mounted.work.push(Arc::new(recovering));
     }
-    mounted.work.push(Arc::new(Tidying(live.fleet)));
+    let recovery = Recovery::new((*live.fleet).clone(), updates.database);
+    mounted.work.push(Arc::new(Tidying(recovery)));
     Ok(Parts {
         access: mounted.access,
         sites: mounted.sites,
@@ -248,6 +250,17 @@ pub async fn virtax(settings: &settings::Virtax) -> Result<Virtax, WiringError> 
     let virtax = virtax.map_err(|error| failed(&error))?;
     virtax.room().await.map_err(|error| failed(&error))?;
     Ok(virtax)
+}
+
+/// The settings of virtax, with the mark of this ledger. Every program that makes something on virtax and
+/// writes it into this ledger has to begin with this.
+pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
+    let ledger = open_ledger(&real.ledger_file).await?;
+    let mark = installation::mark(&real.virtax.mark, ledger.as_ref(), &SystemIds).await;
+    Ok(settings::Virtax {
+        mark: mark.map_err(|error| not_connected("the ledger")(&error))?,
+        ..real.virtax.clone()
+    })
 }
 
 async fn open_ledger(file: &Path) -> Result<Arc<SqliteLedger>, WiringError> {
