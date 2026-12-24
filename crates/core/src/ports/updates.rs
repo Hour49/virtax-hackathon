@@ -2,7 +2,7 @@
 
 use crate::Answer;
 use crate::formats::check::Check;
-use crate::formats::release::{AppSource, Migration};
+use crate::formats::release::{AppSource, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::versions::{CheckError, LastFailure};
@@ -24,6 +24,8 @@ pub struct NewRelease {
     pub migrations: Vec<Migration>,
     /// The owner's checks of the plain new app, and never none.
     pub owner_checks: Vec<Check>,
+    /// What has another name than in the release before. A person has read each one.
+    pub renames: Vec<Rename>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -137,6 +139,8 @@ pub trait FourWay: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct Worlds<'a> {
     pub check: &'a Check,
+    /// What the two new worlds run. Its renames belong to the comparison.
+    pub release: &'a NewRelease,
     pub old: &'a TestWorld,
     pub old_again: &'a TestWorld,
     pub old_with_wish: &'a TestWorld,
@@ -147,7 +151,14 @@ pub struct Worlds<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Compared {
     pub verdict: Verdict,
-    /// For the next try. Only when it failed.
+    /// For the next try, when it failed.
+    ///
+    /// With `Unsure`: only the tested version gave no answer in time, here, and the same request was
+    /// answered in the other worlds. If another round ends in the same place, the run counts it as
+    /// failed. `None`: nobody knows whose fault it is.
+    ///
+    /// An answer that nobody would see (`VisitError::NotShown`) or that is too large is `Failed` at once,
+    /// if only the tested version gives it.
     pub failure: Option<LastFailure>,
 }
 

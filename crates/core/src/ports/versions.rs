@@ -104,7 +104,8 @@ pub enum CheckError {
     #[error("the check cannot be used: {why}")]
     BadCheck { why: String },
     /// A link has the text that an earlier step had to type, and on this page the field is a list or a
-    /// box, say.
+    /// box, say. Without the wish, the check is bad. With it, the change built the field so, and another
+    /// one can repair that.
     #[error("the check cannot be used on this page: {why}")]
     NotTyped { why: String },
     #[error(transparent)]
@@ -246,10 +247,14 @@ pub enum VisitError {
     #[error("the machine is not the app of a test world")]
     NotATest,
     /// `NotReached`: nothing was sent. `NoAnswer`: something was, and may have saved. It is also the
-    /// answer when the time was over, when we don't know whether a save was done, and when the router
-    /// would not show the app's answer. `TooLarge`: the page, or more than a thousand operations.
+    /// answer when the time was over, and when we don't know whether a save was done. `TooLarge`: the
+    /// page, or more than a thousand operations.
     #[error(transparent)]
     Dial(#[from] DialError),
+    /// The app answered, and the router would show it to nobody: a redirect to another site, say, or
+    /// headers that don't fit. That is the fault of the version. `why` has no text of the app.
+    #[error("nobody would see this answer: {why}")]
+    NotShown { why: String },
     /// The database or the ledger failed, before the visit or during it, or saving is paused in the test
     /// world. Also when this person does not use the machine's version there: then nothing was sent.
     #[error(transparent)]

@@ -81,6 +81,9 @@ State them plainly. The README and the video script are written from this file.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
+- A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
+  because that can be our own trouble. So a version that is silent now and then can still pass.
+- The wish builder has never asked a real AI by itself. Its tests use recorded answers.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
 
 ## Declare in the submission

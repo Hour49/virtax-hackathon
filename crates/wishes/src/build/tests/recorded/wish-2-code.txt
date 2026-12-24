@@ -1,0 +1,103 @@
+CHANGE 1
+FILE pages/assignment.php
+SEARCH
+$handler = static function (DataApi $api, array $me): string
+REPLACE
+// The short steps of a long task, in order. A short task has none.
+$split = static function (string $instructions): array
+{
+    // The teacher's own numbers count first: at the start of a line, or else inside one, as in "1. Draw a leaf. 2. Measure it."
+    foreach (['/\R/u', '/\R|(?<=[.:;!?])\h+(?=\(?\d{1,2}[.)]\s)/u'] as $border) {
+        $steps = [];
+        foreach (preg_split($border, $instructions) as $line) {
+            $line = trim($line);
+            if (preg_match('/\A(?:step \d{1,2}\b|\(?\d{1,2}[.:)](?!\d))/iu', $line)) {
+                $steps[] = $line;
+            } elseif ($steps && $line !== '') {
+                $steps[count($steps) - 1] .= "\n" . $line;
+            }
+        }
+        if (count($steps) > 1) { return $steps; }
+    }
+    // Without numbers, each line and each sentence is a step. "Mr." ends no sentence, nor does a stop before a small letter or a number.
+    $steps = [];
+    foreach (preg_split('/\R|(?<=[.!?…])(?<!\bMr\.|\bMs\.|\bDr\.|\bMrs\.)\s++(?![\p{Ll}\d])/u', $instructions) as $line) {
+        $line = preg_replace('/\A[-–•*]\s+/u', '', trim($line));
+        // An introduction such as "You need:" is nothing to tick off, and neither is a lone number or a smiley.
+        if (!str_ends_with($line, ':') && !preg_match('/\A\W*+\w{0,2}+\W*+\z/u', $line)) { $steps[] = $line; }
+    }
+    // Two short sentences are not a long task.
+    return count($steps) > 2 || (count($steps) === 2 && strlen($instructions) > 200) ? $steps : [];
+};
+
+$handler = static function (DataApi $api, array $me) use ($split): string
+END
+FILE pages/assignment.php
+SEARCH
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] !== 'pupil') { throw new DataFailure(true, true); }
+        check_text($errors, 'work', 'Work', 16384);
+        save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+    }
+REPLACE
+    $steps = $me['person']['role'] === 'pupil' ? $split($assignment['instructions']) : [];
+    $ticked = null;
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] !== 'pupil') { throw new DataFailure(true, true); }
+        if (posted('save') === 'ticks') {
+            $ticked = [];
+            foreach ($steps as $index => $step) {
+                if (posted('step-' . ($index + 1)) !== '') { $ticked[] = $index + 1; }
+            }
+            save_or_error(fn() => $api->saveExtra('7c1e4b90d2a64f3c8e5b17a9f0c3d682', 'assignment-' . $id, ['steps' => $ticked]), '/assignment?id=' . $id, $errors);
+        } else {
+            check_text($errors, 'work', 'Work', 16384);
+            save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+        }
+    }
+    if ($steps && $ticked === null) {
+        $saved = $api->extra('7c1e4b90d2a64f3c8e5b17a9f0c3d682', 'assignment-' . $id);
+        $ticked = $saved['value']['steps'] ?? [];
+    }
+END
+FILE pages/assignment.php
+SEARCH
+        . '</article>';
+REPLACE
+        . '</article>';
+    if ($steps) {
+        echo '<section class="panel section">'
+            . '<h2>Steps</h2>'
+            . '<p class="muted">Only you can see your ticks.'
+            . ($submissions ? '' : ' Save them before you write your answer below: saving clears text you have not handed in.')
+            . '</p>';
+        form_start('/assignment?id=' . $id);
+        echo '<input type="hidden" name="save" value="ticks">'
+            . '<ol class="class-list">';
+        foreach ($steps as $index => $step) {
+            $number = $index + 1;
+            echo '<li>'
+                . '<div class="prose" id="step-' . h($number) . '">' . h($step) . '</div>'
+                . '<label class="tick">'
+                . '<input type="checkbox" name="step-' . h($number) . '" value="1" aria-describedby="step-' . h($number) . '"'
+                . (in_array($number, $ticked, true) ? ' checked' : '') . '> Done'
+                . '</label>'
+                . '</li>';
+        }
+        echo '</ol>'
+            . '<button type="submit">Save ticks</button>'
+            . '</form>'
+            . '</section>';
+    }
+END
+FILE public/app.css
+SEARCH
+input[type=hidden] { display: none; }
+REPLACE
+input[type=hidden] { display: none; }
+.tick { display: flex; flex: none; align-items: center; gap: 10px; margin-bottom: 0; }
+.tick input { width: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--green); }
+END
+DONE

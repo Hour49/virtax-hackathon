@@ -490,6 +490,8 @@ fn what_a_step_chose_was_not_typed() {
         (vec![("Class", "7a")], "7a", false),
         (vec![("Size", "Small")], "Small", false),
         (vec![("Urgent", "on")], "on", false),
+        // The title of something new is no option, so nothing is sent.
+        (vec![("Class", "9z")], "9z", false),
         // The form is never sent, because a field is missing. The page still shows the list.
         (vec![("Class", "7a"), ("Missing", "")], "7a", false),
     ] {
@@ -514,7 +516,7 @@ fn what_a_step_chose_was_not_typed() {
         );
         match run {
             Ok(run) => assert!(typed && run.passed(&check), "{set:?}: {:?}", outcomes(&run)),
-            Err(CheckError::BadCheck { why }) => {
+            Err(CheckError::NotTyped { why }) => {
                 assert!(
                     !typed && why.starts_with("Scene 2, step 2:"),
                     "{set:?}: {why}"
@@ -530,6 +532,10 @@ fn what_a_step_chose_was_not_typed() {
 fn a_form_is_never_sent_again() {
     let seen = "<p>What you sent</p>";
     let too_large = || Err(DialError::TooLarge.into());
+    let not_shown = || {
+        let why = "a redirect leaves this view".to_owned();
+        Err(yours_core::ports::versions::VisitError::NotShown { why })
+    };
     for (answer, outcome) in [
         (page(200, format!("<main>{seen}</main>")), "ok"),
         (page(422, format!("<main>{seen}</main>")), "ok"),
@@ -538,6 +544,7 @@ fn a_form_is_never_sent_again() {
         (redirect(308, "/done"), "request_failed"),
         (lost(), "request_failed"),
         (too_large(), "request_failed"),
+        (not_shown(), "request_failed"),
     ] {
         let site = Site::new().page("/", &form("")).page("/done", seen);
         let submit = json!({"submit": {"form": {"heading": "Plan"}, "fields": []}});

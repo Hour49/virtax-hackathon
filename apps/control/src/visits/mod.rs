@@ -180,7 +180,7 @@ impl Visits {
         let page = answer.map_err(|_| no_answer(&"the app took too long"))??;
         // The app knows no other address of its own than the one that `with_errors` takes out.
         let page = headers::with_errors(page, &format!("http://{APP_HOST}"), &uri, limits.bytes);
-        let page = page.map_err(|error| no_answer(&error))?;
+        let page = page.map_err(|error| not_shown(&error))?;
         Ok(Observation {
             page: as_page(page)?,
             operations,
@@ -319,6 +319,13 @@ fn no_answer(why: &dyn Display) -> DialError {
     }
 }
 
+/// The errors name the rule, and never what the app said.
+fn not_shown(why: &dyn Display) -> VisitError {
+    VisitError::NotShown {
+        why: why.to_string(),
+    }
+}
+
 /// A page that a person would see from us. Only its status counts here.
 fn ours(page: &OurPage) -> Observation {
     Observation {
@@ -363,12 +370,12 @@ fn operations(watched: Watched) -> Result<Vec<DataOperation>, VisitError> {
 fn as_page(response: Response<Vec<u8>>) -> Result<Page, VisitError> {
     let (head, body) = response.into_parts();
     let headers = head.headers.iter().map(|(name, value)| {
-        let value = value.to_str().map_err(|error| no_answer(&error))?;
+        let value = value.to_str().map_err(|error| not_shown(&error))?;
         Ok((name.to_string(), value.to_owned()))
     });
     Ok(Page {
         status: head.status.as_u16(),
-        headers: headers.collect::<Result<_, DialError>>()?,
+        headers: headers.collect::<Result<_, VisitError>>()?,
         body,
     })
 }

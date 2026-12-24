@@ -2,6 +2,7 @@
 
 use super::Updates;
 use crate::copy::WorldFailed;
+use yours_core::access::PersonAccess;
 use yours_core::formats::check::Check;
 use yours_core::ids::{OperationId, PersonId, PointId, UpdateId};
 use yours_core::ports::fleet::{FleetError, MadeFor, Retire, TestWorld};
@@ -141,11 +142,14 @@ impl Updates {
         world: &World,
     ) -> Result<(), NoWorld> {
         if let Some(new) = wanted.new {
-            self.change_the_data(record, new, world).await?;
+            self.change_the_data(record, new, wanted, world).await?;
         }
-        // Nobody else can come in, and nobody can be moved while saving is paused.
         let opened = self.parts.release.open_gate(world).await;
         opened.map_err(ours)?;
+        if wanted.new.is_some() {
+            return Ok(());
+        }
+        // Without a switch. Nobody can be moved while the gate is closed.
         let to = AccessChange::MoveTo(wanted.app.serves.app_version());
         for person in &wanted.people {
             let now = self.parts.clock.now();
@@ -161,11 +165,13 @@ impl Updates {
         Ok(())
     }
 
-    /// As the switch does it in the live database, and everybody keeps the version that they have.
+    /// As the switch does it in the live database. The test people get the version that runs there, and
+    /// everybody else keeps theirs.
     async fn change_the_data(
         &self,
         record: &UpdateRecord,
         new: &NewRelease,
+        wanted: &Wanted<'_>,
         world: &World,
     ) -> Result<(), NoWorld> {
         let changed = self.parts.release.migrate(world, &new.migrations).await;
@@ -174,14 +180,23 @@ impl Updates {
             StoreError::Unknown { .. } | StoreError::Damaged { .. } => ours(error),
         })?;
         let everyone = self.parts.live.everyone(world).await.map_err(ours)?;
-        let everyone = everyone.into_iter();
+        let is_there = |person: &PersonId| everyone.iter().any(|(id, _)| id == person);
+        if !wanted.people.iter().all(is_there) {
+            return Err(NoWorld::NobodyThere);
+        }
+        let goes_to = |(person, access): (PersonId, PersonAccess)| {
+            let version = if wanted.people.contains(&person) {
+                wanted.app.serves.app_version()
+            } else {
+                access.version().clone()
+            };
+            (person, version)
+        };
         let switch = Switch {
             operation: OperationId::random(&*self.parts.ids),
             from: record.from.clone(),
             to: record.to.clone(),
-            people: everyone
-                .map(|(person, access)| (person, access.version().clone()))
-                .collect(),
+            people: everyone.into_iter().map(goes_to).collect(),
         };
         let switched = self.parts.release.switch(world, &switch).await;
         switched.map_err(ours)

@@ -349,6 +349,7 @@ fn outcome(result: &Result<Reply, ModelError>) -> &'static str {
         Ok(_) => "answer",
         Err(ModelError::CapReached) => "cap reached",
         Err(ModelError::CutOff) => "cut off",
+        Err(ModelError::NoText) => "no text",
         Err(ModelError::Busy) => "busy",
         Err(ModelError::TimedOut) => "timed out",
         Err(ModelError::Refused { .. }) => "refused",

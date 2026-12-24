@@ -1,9 +1,6 @@
 //! The only door into this crate.
 
-use crate::address::destination;
 use crate::document::{self, Known, Problem, Stop};
-use crate::find::{self, Found};
-use crate::form;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
@@ -19,6 +16,9 @@ use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observations, StepRun, VisitError,
 };
 use yours_pages::{Page, TooMuch};
+use yours_steps::address::destination;
+use yours_steps::find::{self, Found};
+use yours_steps::form;
 
 const MAX_REDIRECTS: usize = 5;
 /// The most characters of a page that a failure shows.
@@ -140,6 +140,12 @@ impl<'a> Play<'a> {
                     let failure = failure((number, step_number), kind(step), reason, &screen);
                     StepRun::Failed(failure.map_err(bad)?)
                 }
+                // Before the run, the link was fine: an earlier step sets its text. Only the page shows that
+                // the field takes none.
+                Err(Stop::BadCheck(problem @ Problem::NoSuchLink)) => {
+                    let why = problem.place(number, step_number);
+                    return Err(CheckError::NotTyped { why });
+                }
                 Err(Stop::BadCheck(problem)) => return Err(bad(problem)),
                 Err(Stop::Visit(error)) => return Err(error.into()),
             });
@@ -242,9 +248,10 @@ impl<'a> Play<'a> {
             .await
         {
             Ok(observation) => Ok((path, observation.page)),
-            Err(VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                Err(FailureReason::RequestFailed.into())
-            }
+            Err(
+                VisitError::NotShown { .. }
+                | VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
+            ) => Err(FailureReason::RequestFailed.into()),
             Err(
                 error @ (VisitError::NotATest
                 | VisitError::Dial(DialError::NotReached { .. })
