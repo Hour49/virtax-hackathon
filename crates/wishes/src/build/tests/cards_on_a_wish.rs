@@ -16,13 +16,14 @@ const BEFORE: usize = 6;
 
 /// A wish on the version `first`. The AI names three things that it decided, and the steps of each pass.
 fn on_a_wish() -> Setup {
-    let card = |says| {
+    let card = |says: &str| {
         json!({ "says": says, "scenes": [{ "as": "teacher-1", "steps": [
             { "open": "/" },
             { "expect_text": { "target": { "page": true }, "contains": "Hello" } },
         ] }] })
     };
-    let cards = json!({ "cards": ["One.", "Two.", "Three."].map(card) });
+    let cards = ["One.", "Two.", "Three."].map(card);
+    let cards = json!({ "cards": cards });
     let answers = vec![
         check_says(1, CHECK),
         code_says(1, CODE),
