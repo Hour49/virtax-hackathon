@@ -130,7 +130,7 @@ Plain pages built on the server. The map refreshes itself.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
 - **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
-- While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again".
+- While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 - The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.
 
 ## Done when
