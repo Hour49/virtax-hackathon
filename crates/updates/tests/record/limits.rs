@@ -103,3 +103,16 @@ fn a_version_that_sends_too_much_is_cut_off_alone() {
         }
     }
 }
+
+/// With a hole in the middle, its later pages would show saves that nobody has compared.
+#[test]
+fn a_version_that_was_cut_off_is_not_asked_again() {
+    let mut stage = stage(json!([{"open": "/"}, {"open": "/large"}, {"open": "/"}]));
+    stage.limits.bytes = 10_000;
+    stage.all("GET /", html(""));
+    stage.all("GET /large", html(""));
+    stage.at(B_PLUS, "GET /large", html(&"x".repeat(10_000)));
+    let input = stage.records();
+    assert_eq!(stage.asked(B_PLUS), ["GET /", "GET /large"]);
+    assert_eq!(input.b_plus.steps.len(), 1);
+}

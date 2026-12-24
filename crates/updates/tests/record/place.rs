@@ -186,7 +186,21 @@ fn the_same_silence_has_the_same_place_in_the_next_round() {
     assert_eq!(place, why(&second, &silent(2)));
     assert_ne!(place, why(&second, &silent(1)));
     let elsewhere = unsure(Gap::SilentVersion, Some(key("more", 2, "pupil-1")));
-    assert_ne!(place, why(&second, &elsewhere));
+    let elsewhere = why(&second, &elsewhere);
+    assert_ne!(place, elsewhere);
+    assert!(elsewhere.contains("more"), "{elsewhere}");
+}
+
+/// Otherwise the next try would look at the wrong page, and the tested version would choose which one.
+#[test]
+fn the_page_is_the_one_of_the_accepted_version() {
+    let stage = stage_with_pages();
+    stage.at(B_PLUS, "GET /", redirect(303, "/messages"));
+    stage.all("GET /messages", html(""));
+    let input = stage.records();
+    assert_eq!(step(&input.b_plus, 1).address, "/messages");
+    let place = why(&input, &failed(Fault::Content, at(1)));
+    assert!(!place.contains("/messages"), "{place}");
 }
 
 /// What a page or a person says goes to nobody. The address of a page that is not on our list is a text of
