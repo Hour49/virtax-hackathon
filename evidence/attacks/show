@@ -51,6 +51,8 @@ OFFLINE = [
           "the data endpoint without the doorman, with a stolen pass and the name of its machine", ["DoormanKey"]),
     scene("X9", "Press our \"sign out\" from an app page",
           "our button \"sign out\", pressed by a form in an app page", *each_and_both("Origin", "FormId")),
+    scene("X9", "Press our \"Use this\" from an app page",
+          "our button for the normal app, pressed by a form in an app page", *each_and_both("Origin", "FormId")),
     scene("X10", "Show one person's page to the next",
           "a page keeps the work of one person and shows it to the next one", ["OwnMachine"]),
     scene("X10", "The same, with real PHP",
