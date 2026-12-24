@@ -57,6 +57,8 @@ pub const SESSION_COOKIE: &str = "__Host-session";
 const BROWSER_COOKIE: &str = "__Host-browser";
 /// On `app`: who saw which release in this browser last.
 const TOLD_COOKIE: &str = "__Host-told";
+/// On `app`: of which wish this browser has said that it was not built.
+const TOLD_WISH_COOKIE: &str = "__Host-told-wish";
 /// On `try` and `manage`: a number of this browser and the path that it wants, until its code comes.
 const ASK_COOKIE: &str = "__Host-ask";
 /// On `app.<host>`: gives the browser a code for the address that asked.

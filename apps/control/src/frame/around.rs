@@ -4,6 +4,7 @@ use super::answers::Page;
 use super::html::escape;
 use super::news;
 use super::whose;
+use super::wish_news::{self, Line};
 use super::{Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
 use http::{Request, StatusCode};
@@ -25,22 +26,28 @@ impl Frame {
             Err(error) => return Err(self.failed(&error)),
         };
 
-        // `/normal` was the person's own choice, so it has no news of their version.
-        let notice = match show {
-            Show::NormalApp => view.notice,
-            Show::Current | Show::Trial => news::to_say(request.headers(), person, &view),
-        };
-        let notice = notice.map_or_else(String::new, |notice| {
-            let says = escape(&news::sentence(notice));
-            format!("<p class=\"notice\" role=\"status\">{says}</p>")
-        });
         // The app comes also when nobody knows anything about their wishes.
         let latest = self.latest_wish(person).await;
         if let Err(error) = &latest {
             tracing::warn!(%error, "our bar can't say anything about a wish");
         }
         let has_no_wish = matches!(latest, Ok(None));
-        let bar = self.bar(&session, access.as_ref(), show, &view, has_no_wish) + &notice;
+        let latest = latest.ok().flatten();
+        // `/normal` was the person's own choice, so it has no news of their version or their wish.
+        let line = match show {
+            Show::NormalApp => view.notice.map(Line::Update),
+            Show::Current | Show::Trial => {
+                let now = self.outside.clock.now();
+                let trial = access.as_ref().and_then(|access| access.trial_at(now));
+                let headers = request.headers();
+                let update = news::to_say(headers, person, &view);
+                Line::choose(update, trial.is_some(), latest.as_ref(), headers)
+            }
+        };
+        let mut bar = self.bar(&session, access.as_ref(), show, &view, has_no_wish);
+        if let Some(line) = &line {
+            bar += &self.line(line).await;
+        }
         let title = match show {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",
@@ -48,6 +55,9 @@ impl Frame {
         let mut answer = self.around(&view, title, &bar, whose::STYLE);
         if show == Show::Current {
             news::was_said(&mut answer, person, &view);
+        }
+        if let (Some(Line::NotBuilt(_)), Some(wish)) = (&line, &latest) {
+            wish_news::was_said(&mut answer, wish);
         }
         Ok(answer)
     }
