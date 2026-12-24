@@ -52,6 +52,8 @@ END
 DONE
 ```
 
+- `CHANGE 1` stands once, as the first line, however many blocks follow. The 1 is the version of the format and not the number of
+  a block, so it stays 1.
 - `FILE` changes a file. `SEARCH` holds whole lines of it, copied exactly. They must stand there exactly once, so take
   enough of them. `REPLACE` holds what comes in their place, or nothing.
 - `NEW` makes a file that isn't there yet, with everything that stands under `CONTENT`.
@@ -76,6 +78,10 @@ as it is.
 - Let a field for something that can be saved show what is saved now.
 - Give a new page a link in the menu, unless the person's own words say where to
   find it.
+- Let the text of a declared link, heading, label or button be exactly its name,
+  with nothing added, such as an arrow or a number.
+- When a page lists things that people make, the title of each is a link with
+  exactly that title.
 
 Also:
 
@@ -170,7 +176,7 @@ return [
             $id = $assignment['id'];
             $saved = $api->extra('f7c2', 'assignment-' . $id);
             $text = $id === $sent ? posted('note') : ($saved['value']['text'] ?? '');
-            echo '<li class="panel"><h2>' . h($assignment['title']) . '</h2>';
+            echo '<li class="panel"><h2><a href="/assignment?id=' . h($id) . '">' . h($assignment['title']) . '</a></h2>';
             form_start('/my-notes');
             echo '<input type="hidden" name="assignment" value="' . h($id) . '">'
                 . '<div class="field"><label for="note-' . h($id) . '">Note</label>'

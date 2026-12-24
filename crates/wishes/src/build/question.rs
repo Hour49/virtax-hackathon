@@ -18,8 +18,8 @@ struct Prompt {
 
 const CODE: Prompt = Prompt {
     name: "wish-code",
-    version: 1,
-    text: include_str!("prompts/wish-code-1.md"),
+    version: 2,
+    text: include_str!("prompts/wish-code-2.md"),
 };
 
 /// The name of a part and its text. Whatever is not ours goes into one, and never into the instructions.
@@ -100,5 +100,46 @@ impl AboutCode<'_> {
         parts.extend(self.earlier.map(|text| part("AN EARLIER CHANGE", text)));
         parts.extend(self.happened.map(|text| part("WHAT HAPPENED", text)));
         CODE.question(settings, &parts, try_number)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CODE, Prompt};
+    use crate::change::parse;
+
+    /// The sentences that the prompt doesn't have. Its lines may break anywhere.
+    fn missing<'a>(prompt: &Prompt, sentences: &[&'a str]) -> Vec<&'a str> {
+        let words: Vec<_> = prompt.text.split_whitespace().collect();
+        let text = words.join(" ");
+        let sentences = sentences.iter().copied();
+        sentences.filter(|it| !text.contains(it)).collect()
+    }
+
+    /// 2 of 22 real answers had `CHANGE 2` before their second block.
+    #[test]
+    fn the_code_prompt_says_that_change_1_stands_once() {
+        let with = |line: &str| {
+            let first = "CHANGE 1\nNEW pages/a.php\nCONTENT\nEND\n";
+            parse(&format!("{first}{line}NEW pages/b.php\nCONTENT\nEND\nDONE"))
+        };
+        assert!(with("CHANGE 2\n").is_err());
+        assert!(with("CHANGE 1\n").is_err());
+        assert!(with("").is_ok());
+        let sentences = [
+            "`CHANGE 1` stands once, as the first line, however many blocks follow.",
+            "The 1 is the version of the format and not the number of a block, so it stays 1.",
+        ];
+        assert_eq!(missing(&CODE, &sentences), [""; 0]);
+    }
+
+    /// A check finds a link by its exact text, also by a title that it typed in. The class app itself has an arrow behind one.
+    #[test]
+    fn the_code_prompt_has_the_rules_about_exact_names_and_titles() {
+        let sentences = [
+            "Let the text of a declared link, heading, label or button be exactly its name, with nothing added, such as an arrow or a number.",
+            "When a page lists things that people make, the title of each is a link with exactly that title.",
+        ];
+        assert_eq!(missing(&CODE, &sentences), [""; 0]);
     }
 }
