@@ -20,8 +20,7 @@ use stage::{Stage, Story};
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 use tracing_subscriber::filter::LevelFilter;
-use wrong::{WRONG, on_the_old_side};
-use yours_core::formats::change::FilePath;
+use wrong::{Breaks, WRONG, on_the_old_side};
 use yours_core::ports::updates::TryOrder;
 use yours_core::version::Build;
 
@@ -62,7 +61,7 @@ fn one_of(order: &mut TryOrder, place: usize) -> &mut Build {
     }
 }
 
-fn a_try(place: usize, breaks: fn(&mut Build) -> FilePath) -> (Stage, TryOrder, [String; 3]) {
+fn a_try(place: usize, breaks: Breaks) -> (Stage, TryOrder, [String; 3]) {
     let stage = Stage::new(&Story::fits().on_two_wishes());
     let mut order = stage.order(1);
     let build = one_of(&mut order, place);

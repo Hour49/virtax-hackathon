@@ -118,8 +118,11 @@ fn also(build: &mut Build, block: Block) {
     build.change = Few::new(blocks).unwrap();
 }
 
-/// What can be wrong with a build. Each one breaks it, and says what the error has to be.
-const WRONG: [(&str, fn(&mut Build) -> Differs); 4] = [
+/// Breaks a build, and says what the error has to be.
+type Breaks = fn(&mut Build) -> Differs;
+
+/// What can be wrong with a build.
+const WRONG: [(&str, Breaks); 4] = [
     ("a block does not fit", |build| {
         build.change = Few::new(vec![edit(HOME, &format!("{SECRET}\n"), "x\n")]).unwrap();
         Differs::Misfit(ApplyError {
@@ -267,10 +270,13 @@ fn the_way_leads_from_the_main_app_of_the_release_up_to_the_version() {
     }
 }
 
+/// Takes the version at this place away, or what is needed of it.
+type Goes = fn(&mut Vec<VersionRecord>, usize);
+
 /// A shorter chain would give an app that nobody has built.
 #[test]
 fn a_version_that_is_missing_on_the_way_is_named() {
-    let is_missing: [(&str, fn(&mut Vec<VersionRecord>, usize)); 3] = [
+    let is_missing: [(&str, Goes); 3] = [
         ("no row", |rows, place| {
             rows.remove(place);
         }),

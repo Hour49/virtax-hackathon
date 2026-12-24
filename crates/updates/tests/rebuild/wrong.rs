@@ -10,8 +10,11 @@ use yours_core::version::Build;
 /// A line of somebody's code. No reason and no log may repeat it.
 pub const SECRET: &str = "$secret = 'a line of the change';\n";
 
-/// What is wrong, and what does it. The answer is the file that it is about.
-pub const WRONG: [(&str, fn(&mut Build) -> FilePath); 2] = [
+/// Breaks a build. The answer is the file that it is about.
+pub type Breaks = fn(&mut Build) -> FilePath;
+
+/// What is wrong, and what does it.
+pub const WRONG: [(&str, Breaks); 2] = [
     ("a file has other bytes", |build| {
         let (file, hash) = build.files.iter_mut().next().unwrap();
         *hash = Hash::of(b"other bytes");
