@@ -1,5 +1,5 @@
-//! What `tests.rs` can't reach from outside: a disk that fails, a file that somebody changed, and an
-//! asker that gives up.
+//! What `tests.rs` leaves open: a disk that fails, a file that somebody changed, an asker that gives
+//! up, and one that comes after a failure.
 
 // The helpers of `tests.rs`, which keeps them private. Only a part of them is needed here.
 #[allow(dead_code, clippy::duplicate_mod)]
@@ -10,11 +10,12 @@ mod log;
 mod server;
 
 use self::log::Log;
-use self::server::{Act, Request, Server, WHOLE, send, whole};
+use self::server::{Act, Request, Server, WHOLE, busy, send, whole};
 use super::{Ledger, add_up};
-use crate::{Client, OpenError, Paid, Price, Settings, Sleep, anthropic, lock};
+use crate::{Client, OpenError, Paid, Price, Settings, Sleep, anthropic, lock, unless};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
+use std::future::ready;
 use std::path::PathBuf;
 use std::sync::{Arc, MutexGuard, OnceLock};
 use tracing::Level;
@@ -95,13 +96,18 @@ fn break_it(client: &Client) {
     ledger(client).file = Ok(File::open("Cargo.toml").unwrap());
 }
 
+async fn why(client: &Client, input: &str) -> String {
+    let answer = client.ask(&question(input)).await;
+    let Err(ModelError::Refused { why }) = answer else {
+        panic!("this should be refused: {answer:?}");
+    };
+    why
+}
+
 async fn assert_nothing_is_paid(client: &Client, world: &World) {
     let before = world.server.requests().len();
     for input in ["new", "new", "another"] {
-        let answer = client.ask(&question(input)).await;
-        let Err(ModelError::Refused { why }) = answer else {
-            panic!("this should be refused: {answer:?}");
-        };
+        let why = why(client, input).await;
         assert!(why.contains("until a restart"), "{why}");
     }
     // It isn't tried again, or a disk with room again would let the next one through.
@@ -142,6 +148,7 @@ async fn a_cost_that_cant_be_written_counts_in_full() {
     let answer = client.ask(&question("a")).await.unwrap();
     assert_eq!(answer.usage.cost_micro_dollars, COST);
     assert_nothing_is_paid(client, &world).await;
+    assert_eq!(ledger(client).spent(), most(&question("a")));
 
     let client = world.client();
     assert_eq!(ledger(&client).spent(), most(&question("a")));
@@ -225,7 +232,8 @@ async fn keeping_an_answer_makes_no_ledger_folder() {
 async fn an_asker_that_gives_up_is_in_the_log() {
     let (log, _guard) = Log::start();
     let world = World::new("given-up", |number, _| match number {
-        1 => Act::Hold(vec![]),
+        1 => busy(529, "retry-after: 0\r\n"),
+        2 => Act::Hold(vec![]),
         _ => whole(),
     })
     .await;
@@ -234,20 +242,56 @@ async fn an_asker_that_gives_up_is_in_the_log() {
     let mut ask = client.ask(&asked);
     tokio::select! {
         answer = &mut ask => panic!("nobody answered: {answer:?}"),
-        () = world.server.got(1) => {}
+        () = world.server.got(2) => {}
     }
     assert!(log.lines(Level::INFO).is_empty());
     drop(ask);
     let lines = log.lines(Level::INFO);
     assert_eq!(lines.len(), 1);
     let cost = format!("cost_micro_dollars={} ", most(&asked));
-    for words in ["given up", "requests=1 ", &cost] {
+    for words in ["given up", "requests=2 ", &cost] {
         assert!(lines[0].contains(words), "{words} is missing: {}", lines[0]);
+    }
+    // The line shows status and ID of the last request, and that one got no reply.
+    for words in ["529", "req_1"] {
+        assert!(!lines[0].contains(words), "{words} is left: {}", lines[0]);
     }
 
     // Nothing is left behind for each of them.
     client.ask(&question("b")).await.unwrap();
     assert!(lock(&client.turns).is_empty());
+    assert!(!log.lines(Level::INFO)[1].contains("given up"));
+}
+
+/// It is paid, so it isn't thrown away.
+#[tokio::test]
+async fn an_answer_at_the_last_moment_still_comes() {
+    let answer = unless(ready(()), ready("the code")).await;
+    assert_eq!(answer, Some("the code"));
+}
+
+/// One who waited for it can still be there. The old failure isn't for whoever asks after it.
+#[tokio::test]
+async fn after_a_failure_the_next_one_asks_anew() {
+    let cut_off = WHOLE.replace("end_turn", "max_tokens");
+    let world = World::new("anew", move |number, _| match number {
+        1 => send(200, "", &cut_off),
+        _ => whole(),
+    })
+    .await;
+    let client = world.client();
+    let asked = question("a");
+    let (mut first, mut second) = (client.ask(&asked), client.ask(&asked));
+    let failure = tokio::select! {
+        biased;
+        answer = &mut first => answer,
+        answer = &mut second => panic!("the first one asks: {answer:?}"),
+    };
+    assert_eq!(failure, Err(ModelError::CutOff));
+    let (third, second) = tokio::join!(biased; client.ask(&asked), second);
+    assert_eq!(second, Err(ModelError::CutOff));
+    assert_eq!(third.unwrap().text, "the code");
+    assert_eq!(world.server.requests().len(), 2);
 }
 
 /// Added up, such a number would start again at 0.
@@ -261,22 +305,27 @@ async fn the_highest_numbers_stay_the_highest() {
     assert_eq!(usage(most).usage(most, most).cost_micro_dollars, most);
 
     let reply = WHOLE.replace(":412,", &format!(":{most},"));
-    let world = World::new("highest", move |_, _| send(200, "", &reply)).await;
+    let world = World::new("highest", move |number, _| match number {
+        1 => whole(),
+        _ => send(200, "", &reply),
+    })
+    .await;
     let client = world.client();
-    let answer = client.ask(&question("a")).await.unwrap();
+    client.ask(&question("a")).await.unwrap();
+    let answer = client.ask(&question("b")).await.unwrap();
     assert_eq!(answer.usage.cost_micro_dollars, most);
-    let after = client.ask(&question("b")).await;
+    let after = client.ask(&question("c")).await;
     assert_eq!(after, Err(ModelError::CapReached));
     drop(client);
-    let after = world.client().ask(&question("b")).await;
+    let after = world.client().ask(&question("c")).await;
     assert_eq!(after, Err(ModelError::CapReached));
 }
 
 /// A line that is missing or there twice: with it, the amount would be another one.
 #[test]
 fn calls_count_without_a_gap() {
-    let ledger = |calls: &[u64]| {
-        let mut lines = "{\"spent_before_micro_dollars\":7}\n".to_owned();
+    let ledger = |before: u64, calls: &[u64]| {
+        let mut lines = format!("{{\"spent_before_micro_dollars\":{before}}}\n");
         for call in calls {
             let hash = "0".repeat(64);
             lines += &format!(
@@ -286,10 +335,26 @@ fn calls_count_without_a_gap() {
         }
         add_up(lines.as_bytes())
     };
-    assert_eq!(ledger(&[1, 2, 3]), Ok((37, 3)));
-    assert_eq!(ledger(&[2]), Err(OpenError::Damaged { line: 2 }));
-    assert_eq!(ledger(&[1, 1]), Err(OpenError::Damaged { line: 3 }));
-    assert_eq!(ledger(&[1, 3]), Err(OpenError::Damaged { line: 3 }));
+    assert_eq!(ledger(7, &[1, 2, 3]), Ok((37, 3)));
+    assert_eq!(ledger(7, &[2]), Err(OpenError::Damaged { line: 2 }));
+    assert_eq!(ledger(7, &[1, 1]), Err(OpenError::Damaged { line: 3 }));
+    assert_eq!(ledger(7, &[1, 3]), Err(OpenError::Damaged { line: 3 }));
+    // The highest number stays the highest here too.
+    assert_eq!(ledger(u64::MAX, &[1]), Ok((u64::MAX, 1)));
+}
+
+/// The first error of the HTTP library only says that a request to this address failed.
+#[tokio::test]
+async fn the_reason_says_what_broke() {
+    let mut world = World::new("reason", |_, _| Act::Send(vec![])).await;
+    let short = why(&world.client(), "a").await;
+    assert!(short.contains("closed"), "{short}");
+
+    // Its words are cut, and the key is hidden in them, like in those of the service.
+    world.server.address += &format!("/{KEY}/{}", "x".repeat(200));
+    let long = why(&world.client(), "a").await;
+    assert!(long.contains("[hidden]") && !long.contains(KEY), "{long}");
+    assert_eq!(long.chars().count(), 200);
 }
 
 /// Words of the service are also in the request ID, and that goes into the log and the ledger.
