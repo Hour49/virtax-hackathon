@@ -21,6 +21,7 @@ app=$(our_ids machine "$RUN" | grep -v "$database")
 before=$(things "$RUN")
 clients="SELECT pid, backend_start FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid() ORDER BY pid"
 # On a busy computer the point can take too long. Then nobody waits any more, and it is tried again.
+since=$(ms)
 for try in 1 2 3 4; do
     sql "$database" "$clients" >"$work/old"
     begun=$(ms)
@@ -30,7 +31,8 @@ for try in 1 2 3 4; do
 done
 expect "it is a point" yes "$([[ "$heard" == *"Ok(Point("* ]] && echo yes)"
 some_saves 6
-echo "            a save during the copy waited $(longest "$begun")"
+echo "            a save during the copy waited $(longest "$since")"
+expect "the router held the saves meanwhile: each one is saved, nobody was refused" 0 "$(not_saved "$since")"
 
 part "3. what a copy begins with, and what the data service makes of it"
 point=$(ours point "$RUN" | cut -d ' ' -f 1 | while read -r one; do
@@ -106,6 +108,8 @@ does take-slowly update-2 copy-2
 expect "it is given up after about 5 seconds" yes "$([[ "$heard" == *GivenUp* ]] && [ "${heard%% *}" -ge 5000 ] && [ "${heard%% *}" -lt 7000 ] && echo yes)"
 some_saves 6
 echo "            a save meanwhile waited $(longest "$begun")"
+expect "somebody waited for most of that time" yes "$([ "$(waited "$begun")" -ge 3000 ] && echo yes)"
+expect "each save is saved, nobody was refused" 0 "$(not_saved "$begun")"
 expect "nothing is left of it" "$before" "$(things "$RUN")"
 
 part "8. an address that belongs to another machine now"

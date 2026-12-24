@@ -73,6 +73,9 @@ stop_savers() { touch "$work/saves.stop"; wait "$savers"; savers=''; }
 # The longest time that one person waited for an answer to a save since then, and how it went.
 longest() { awk -v since="$1" '$2 >= since { t = $2 - $1; if (t > most) most = t; n[$4]++ }
     END { printf "%d ms at most, saved %d, given back %d, refused %d, unknown %d", most, n["saved"], n["nothing"], n["refused"], n["unknown"] }' "$work/saves"; } # SINCE
+# The same as two numbers for a check: the longest wait, and how many saves ended in anything but "saved".
+waited() { awk -v since="$1" '$2 >= since && $2 - $1 > most { most = $2 - $1 } END { print most + 0 }' "$work/saves"; } # SINCE
+not_saved() { awk -v since="$1" '$2 >= since && $4 != "saved" { n++ } END { print n + 0 }' "$work/saves"; }              # SINCE
 # Every save in the database, and how often.
 in_database() { sql "$1" "SELECT text, count(*) FROM messages WHERE text LIKE 'save-%' GROUP BY text" | sort; } # MACHINE
 nothing_lost() { # MACHINE TEXT
