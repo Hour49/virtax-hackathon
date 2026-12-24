@@ -252,7 +252,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 ### Two pages side by side
 
-`/updates/look?version=<ID>` on `manage`, for the owners, as long as the update waits for an answer about this version. Otherwise there is no such page. What is kept, and why, is in [05](05-update-tester.md), "Side by side".
+`/updates/look?version=<ID>` on `manage`, for the owners, as long as the update waits for an answer about this version. Otherwise there is no such page. What is kept, and why, is in [05](05-update-tester.md), "Side by side". If we can't read whether it waits, the page says that, and so does the answer to a button. Nothing is changed then.
 
 It shows the words of the wish, and for each pair its place, the page as people have it now, and the page with the new release. Next to each other if there is room, and otherwise the old one first. Under them are the two answers: "It is fine", and "Not like this", which builds the version again if a try is left.
 
