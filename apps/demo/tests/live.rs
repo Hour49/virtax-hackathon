@@ -15,13 +15,18 @@ use demo::cast::{ANA, DORIAN, IONA, MIRA, TOMA};
 use demo::docker::{Cli, Docker, Image};
 use demo::recorded::recorded;
 use demo::start::READY;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
 use yours_core::access::Role;
 
 const LABEL: &str = "yours-demo";
+/// What the program runs beside each version.
+const RELAY: &str = include_str!("../src/docker/relay.php");
+/// The relays end within a moment. This is only there so that a fault ends the test.
+const LONGEST: Duration = Duration::from_secs(30);
 
 fn docker(words: &[&str]) -> String {
     let done = Command::new("docker").args(words).output().unwrap();
@@ -34,7 +39,37 @@ fn docker(words: &[&str]) -> String {
 fn labelled(label: &str) -> Vec<String> {
     let filter = format!("label={label}");
     let ids = docker(&["ps", "-aq", "--no-trunc", "--filter", &filter]);
-    ids.lines().map(str::to_owned).collect()
+    let mut ids: Vec<_> = ids.lines().map(str::to_owned).collect();
+    ids.sort();
+    ids
+}
+
+/// The network that Docker was told to give it.
+fn network(id: &str) -> String {
+    docker(&["inspect", "-f", "{{.HostConfig.NetworkMode}}", id])
+}
+
+/// The containers of a run: the versions, and the relays.
+fn both_kinds(label: &str) -> (Vec<String>, Vec<String>) {
+    let ids = labelled(label).into_iter();
+    ids.partition(|id| network(id) == "none")
+}
+
+/// Waits until exactly these have this label.
+fn only_these_are_left(wanted: &[String], label: &str) {
+    let began = Instant::now();
+    while labelled(label) != wanted {
+        if began.elapsed() > LONGEST {
+            let (filter, says) = (format!("label={label}"), "{{.Names}}: {{.Status}}");
+            let there = docker(&["ps", "-a", "--filter", &filter, "--format", says]);
+            panic!("after {LONGEST:?} there are\n{there}");
+        }
+    }
+}
+
+/// The folder of the first release.
+fn class_app() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app")
 }
 
 /// On a computer with Tailscale, each one that is made or removed can break the internet for a moment.
@@ -108,6 +143,40 @@ fn reaches(container: &str, host: &str, port: &str) -> bool {
     php(container, &code) == "yes"
 }
 
+/// Only this version has the page.
+fn hostile(versions: &[String]) -> &str {
+    let there = "echo file_exists('/var/www/html/pages/hostile.php') ? 'yes' : 'no';";
+    let its = versions.iter().find(|id| php(id, there) == "yes");
+    its.expect("the hostile version has a container")
+}
+
+/// Everybody may write into this folder, so a "no" is about the disk and not about whoever asks.
+fn can_write(container: &str, user: &str) -> bool {
+    let line = "(echo x > /tmp/x) 2>/dev/null && echo yes || echo no";
+    docker(&["exec", "--user", user, container, "sh", "-c", line]) == "yes"
+}
+
+/// What the system says about the program of this container. A relay needs nothing, so it has no rights and no disk.
+fn has_no_rights(relay: &str) {
+    let itself = docker(&["exec", relay, "cat", "/proc/1/status"]);
+    let line = |name: &str| {
+        let mut lines = itself.lines().filter_map(|line| line.split_once(":\t"));
+        let found = lines.find(|(its, _)| *its == name);
+        found.unwrap_or_else(|| panic!("no {name} in {itself}")).1
+    };
+    for name in ["Uid", "Gid"] {
+        let mut ids = line(name).split('\t');
+        assert!(ids.all(|id| id != "0"), "it is root: {itself}");
+    }
+    for name in ["CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"] {
+        assert_eq!(line(name).trim_matches('0'), "", "{name}: {itself}");
+    }
+    // Not even root can.
+    for user in ["65534", "0"] {
+        assert!(!can_write(relay, user), "user {user} can write");
+    }
+}
+
 #[tokio::test]
 #[ignore = "needs Docker: demo/test"]
 async fn three_people_use_the_real_app() {
@@ -168,10 +237,9 @@ fn is_closed_from_outside(id: &str) {
 #[ignore = "needs Docker: demo/test"]
 async fn a_version_is_shut_in() {
     let program = Program::start();
-    let ids = labelled(&program.label());
-    ids.iter().for_each(|id| is_closed_from_outside(id));
-    let network = |id: &str| docker(&["inspect", "-f", "{{.HostConfig.NetworkMode}}", id]);
-    let (versions, relays): (Vec<_>, Vec<_>) = ids.iter().partition(|id| network(id) == "none");
+    let (versions, relays) = both_kinds(&program.label());
+    let ids = versions.iter().chain(&relays);
+    ids.for_each(|id| is_closed_from_outside(id));
     assert_eq!(
         versions.len(),
         4,
@@ -186,12 +254,11 @@ async fn a_version_is_shut_in() {
     inside.sort();
     wanted.sort();
     assert_eq!(inside, wanted);
+    relays.iter().for_each(|id| has_no_rights(id));
 
-    let hostile = versions.iter().find(|id| {
-        let there = "echo file_exists('/var/www/html/pages/hostile.php') ? 'yes' : 'no';";
-        php(id, there) == "yes"
-    });
-    let hostile = hostile.expect("the hostile version has a container");
+    let hostile = hostile(&versions);
+    // The same line works here, so "no" in a relay is its closed disk.
+    assert!(can_write(hostile, "65534"));
     // Some kernels give every network a few more, which are down and have no address.
     let up = "echo implode(' ', array_keys(array_filter(net_get_interfaces(), fn ($one) => $one['up'])));";
     assert_eq!(php(hostile, up), "lo");
@@ -279,10 +346,11 @@ async fn two_wishes_are_made_in_the_real_app() {
 fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
     let killed = Program::start();
     let label = killed.label();
+    let (versions, relays) = both_kinds(&label);
+    assert_eq!((versions.len(), relays.len()), (4, 4));
     assert_eq!(killed.ends_with("-KILL"), None);
     // The relays end by themselves, because nobody holds their pipes any more.
-    let versions = labelled(&label);
-    assert!(versions.len() >= 4, "the four versions");
+    only_these_are_left(&versions, &label);
     let image = docker(&["inspect", "-f", "{{.Config.Image}}", &versions[0]]);
 
     // Beside it: one without our label, and one of a demo that still runs. PID 1 always does.
@@ -324,7 +392,7 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
 #[tokio::test]
 #[ignore = "needs Docker: demo/test"]
 async fn another_build_does_not_change_what_a_demo_starts_next() {
-    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app");
+    let app = class_app();
     let other = Path::new(env!("CARGO_TARGET_TMPDIR")).join("another-app");
     std::fs::create_dir_all(&other).unwrap();
     let copy = Command::new("cp")
@@ -339,6 +407,7 @@ async fn another_build_does_not_change_what_a_demo_starts_next() {
     let ours = Cli.build(&app).await.unwrap();
     let before = id(&ours);
     let theirs = Cli.build(&other).await.unwrap();
+    assert_ne!(theirs, ours, "other files, and the same name");
     assert_eq!(Cli.build(&app).await.unwrap(), ours);
     assert_eq!(id(&ours), before, "the same files were built again");
 
@@ -357,6 +426,101 @@ async fn another_build_does_not_change_what_a_demo_starts_next() {
     docker(&["image", "rm", &theirs.0]);
     let wanted = std::fs::read_to_string(app.join("public/app.css")).unwrap();
     assert_eq!(css, wanted.trim());
+}
+
+/// "No network" is only what Docker was told, and the first word of a relay is the only look at what is really there. In a
+/// demo it is always `lo`, so here one runs where there is more: on the `bridge` that every Docker has. None is made.
+#[tokio::test]
+#[ignore = "needs Docker: demo/test"]
+async fn a_relay_sees_a_network_when_there_is_one() {
+    let Image(image) = Cli.build(&class_app()).await.unwrap();
+    let before = networks();
+    // It ends by itself, also when this test is killed.
+    let sleeps = ["--entrypoint", "sleep", &image, "300"];
+    let other = ["run", "--detach", "--rm", "--network", "bridge"];
+    let other = docker(&[&other[..], &sleeps].concat());
+    let beside = format!("container:{other}");
+    let relay = ["run", "--rm", "--interactive", "--network", &beside];
+    let code = ["--entrypoint", "php", &image, "-n", "-r", RELAY];
+    // Its pipe is closed from the beginning, so it says its first word and ends.
+    let relay = Command::new("docker")
+        .args(relay)
+        .args(code)
+        .stdin(Stdio::null())
+        .output();
+    docker(&["rm", "-f", &other]);
+    assert_eq!(networks(), before, "it has made a network");
+    let said = relay.unwrap();
+    let why = String::from_utf8_lossy(&said.stderr);
+    // `r`, the number 0 and a length (9 bytes in all), and then the names.
+    assert!(said.stdout.starts_with(b"r\0\0\0\0"), "{why}");
+    let names = String::from_utf8_lossy(&said.stdout[9..]);
+    let names: Vec<_> = names.split(' ').collect();
+    assert!(names.contains(&"lo") && names.len() > 1, "{names:?}");
+}
+
+/// Begins 20 questions at once, and ends them after a word. Then it says how many have got an answer, and takes none: it only
+/// looks at the first bytes.
+const TWENTY: &str = r#"
+    $all = [];
+    for ($n = 0; $n < 20; $n++) {
+        $one = stream_socket_client('tcp://127.0.0.1:9000', $no, $why, 5) ?: exit("no connection: $why\n");
+        fwrite($one, "GET /v1/me HTTP/1.1\r\nHost: data\r\nConnection: close\r\n");
+        $all[] = $one;
+    }
+    echo "begun\n";
+    fgets(STDIN);
+    foreach ($all as $one) {
+        fwrite($one, "\r\n");
+    }
+    $answered = 0;
+    $until = microtime(true) + 10;
+    foreach ($all as $one) {
+        [$read, $none] = [[$one], null];
+        if (stream_select($read, $none, $none, max(0, (int) ceil($until - microtime(true))))) {
+            $first = (string) stream_socket_recvfrom($one, 9, STREAM_PEEK);
+            $answered += $first === 'HTTP/1.1 ' ? 1 : 0;
+        }
+    }
+    echo "$answered answers\n";
+    fgets(STDIN);
+"#;
+
+/// The relay takes four questions at once, and the others wait at its door. A fifth would be rubbish for the demo, and it
+/// would give this version up, also an honest one. Until they are ended, the first four keep their places.
+#[tokio::test]
+#[ignore = "needs Docker: demo/test"]
+async fn a_version_that_asks_a_lot_at_once_waits_and_nobody_else_does() {
+    let program = Program::start();
+    let (versions, _) = both_kinds(&program.label());
+    let toma = Browser::sign_in(program.public, TOMA).await;
+    let others = async || {
+        let page = toma.app_page("/").await;
+        assert!(page.contains("Hello, Toma Brin"), "{page}");
+    };
+    others().await;
+    let mut asks = Command::new("docker")
+        .args(["exec", "-i", hostile(&versions), "php", "-r", TWENTY])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut word = asks.stdin.take().unwrap();
+    let mut said = BufReader::new(asks.stdout.take().unwrap()).lines();
+    let mut says = || said.next().unwrap().unwrap();
+    assert_eq!(says(), "begun");
+    others().await;
+    writeln!(word).unwrap();
+    others().await;
+    assert_eq!(says(), "20 answers");
+    let page = Browser::sign_in(program.public, DORIAN).await;
+    let page = page.app_page("/hostile?do=ask&path=/v1/me").await;
+    assert!(page.contains("<pre id=\"got\">200 "), "{page}");
+    others().await;
+    drop(word);
+    asks.wait().unwrap();
+    assert_eq!(program.ends_with("-INT"), Some(0));
+    assert_eq!(labelled(LABEL), Vec::<String>::new());
 }
 
 /// A closed terminal.

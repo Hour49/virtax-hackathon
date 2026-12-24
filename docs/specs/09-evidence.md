@@ -103,7 +103,7 @@ This shows that a crash of `control` does no harm. It says nothing about a power
 
 ## The demo without virtax
 
-**Job:** a stranger with Docker and Rust types one command and sees three apps at one address. The plan and its later steps are in [DEMO.md](../DEMO.md). Here are **step 1**, the three apps, and **step 2**, [a wish](#step-2-make-a-wish).
+**Job:** a stranger with Docker, Rust and a C compiler types one command and sees three apps at one address. The plan and its later steps are in [DEMO.md](../DEMO.md). Here are **step 1**, the three apps, and **step 2**, [a wish](#step-2-make-a-wish).
 **Code:** `apps/demo`, started by `demo/start`. **Needs:** step 1 nothing that is not there, step 2 the pages of `manage` (#160).
 
 ```bash
@@ -112,7 +112,7 @@ demo/start --check      # the same without waiting. Ends with 0 only if every ch
 demo/start --port 8090  # when 8080 is taken
 ```
 
-**Only on Linux for now.** Tried on 24 December with Docker Engine 29.10.2 on the same computer, and once with Docker Desktop 4.80.0 (its engine is 29.6.1), with the demo itself in a Linux container beside it. Nobody has tried it in WSL or on a Mac.
+**Only on Linux for now, and it has never run on a usual Linux computer.** Everything that we tried on 24 December ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
 
 **What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
 
@@ -127,7 +127,7 @@ demo/start --port 8090  # when 8080 is taken
 
 - **The two wishes** are the frozen first builds, `run/wish-01/build-1` and `run/wish-02/build-1`. The program reads them there and applies them with `yours_wishes::change`. Nobody copies or repairs them. What the judges found wrong in them is still in there.
 - **They are rows in the ledger, written through the ports** (`Fleet::publish`, `Ledger::replace_version`, `LiveStore::change_access`), as if they had been accepted. The words are those of `evidence/plans/wishes.md`, the hash is `BuildHash::of`, and `made_by` says "first test 2". Ana's family is `family-steps`, because her files save under that name.
-- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also before somebody has signed in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. The finished wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). The pages of the app itself stay as they are.
+- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also where people sign in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. The finished wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). Whoever has not signed in has no page on `try` and `manage`: both send them to `app`. The pages of the app itself stay as they are.
 - **The school** is the invented one with other texts in three places: the title of task 5 is short, message 1 has no code in it, and Ana sees at least one task of three sentences or more that is still open. People, deadlines and hand-ins stay, so Ana is still the only one on Mira's list. `contracts/seed.json` doesn't change, because tests need it.
 - **The time stands still** at the school's "now", as in the offline profile. IDs are random.
 
@@ -148,11 +148,12 @@ our program  <== a pipe ==>  relay  <-- questions --  the app
 1. **Before a version gets its first page, the demo looks whether it is shut in on this computer.** `--network none` is only what Docker was told. The relay is our own code outside of the version's container, but in the same network, so it sees what is really there. Its first message names everything that is up. If that is more than `lo`, the demo removes what it made, says what it found and ends.
 2. **What comes out of a pipe was next to hostile code, so everything has a limit:** 64 KiB for a message, 5 MiB for a page, four questions at once, ten seconds until the relay says something about a new connection. Whoever breaks one loses this version only. It counts as gone, and the others go on.
 3. The data endpoint wants the ID of a machine. The program sends **one page at a time into each container** and notes for which machine it is. Three windows are three containers, so nobody waits for another version. The lock in `apps/control/tests/release_checks/wire.rs`, one for the whole program, is no pattern for this.
-4. A container holds one set of files and keeps nothing. If a version later has several machines, they share its container. The demo can't show their isolation, and says so.
+4. A container holds one set of files, and what people save in the app is not in it. If a version later has several machines, they share its container. The demo can't show their isolation, and says so.
+5. **Known gap: a version can write into its own container, without a limit.** What it writes stays there until the container goes, so the next person on this version can find it, and it can fill the disk of this computer. Today only our own files run there. The gap has to be closed before anybody can make a wish here.
 
 **No Docker network is made or removed.** On a computer with Tailscale, each one can make Tailscale set the DNS again, and pages in the browser fail to load for a moment (seen on 24 December). That was the reason for the pipe.
 
-*Tried on 24 December with Docker 29.10.2 and the real PHP app: a version reached its own pages and the port of its relay, and none of eight other addresses (this computer, our program, the internet). A usual container did reach this computer. Every pair of bytes and an answer of 5 MB came through unchanged. Eight versions came and went while a page of another one was on its way, and that page came whole. Five kinds of bad relay each cost only their own version.*
+*Tried on 24 December with Docker 29.10.2 and the real PHP app: a version reached its own pages and the port of its relay, and none of eight other addresses (this computer, our program, the internet). A usual container did reach this computer. Every pair of bytes and an answer of 5 MB came through unchanged. Eight versions came and went while a page of another one was on its way, and that page came whole. Five kinds of bad relay each cost only their own version. The raw output of this try is not stored in the repository.*
 
 **What the wall is not.** A container shares the kernel of this computer. Whoever finds a hole in that kernel gets out. This is no isolation as with virtax, and it is one more reason why the demo plays only recorded answers, whose code we have read.
 
@@ -178,10 +179,10 @@ Containers stand in for virtax's machines, so this shows the product and not the
   ok  the same address gives three different pages
   ok  the hostile version got nothing of Ana's
 
-Open these, each in a window of its own (a private window keeps the sign-ins apart):
-  1  http://app.localhost:8080     choose Ana Mără     the task "Keep a field notebook" has steps to tick
-  2  http://app.localhost:8080     choose Mira Lumen   the menu has "Missed deadlines"
-  3  http://app.localhost:8080     choose Toma Brin    the normal app
+Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
+  1  a normal window     choose Ana Mără     the task "Keep a field notebook" has steps to tick
+  2  a private window    choose Mira Lumen   the menu has "Missed deadlines"
+  3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
 
 Ctrl-C ends it and removes everything but the image of the app.
 ```
@@ -192,7 +193,7 @@ Ctrl-C ends it and removes everything but the image of the app.
 
 ### Rules
 
-1. **Before it makes anything** it looks at the system, Docker, the port and the free memory (at least 2 GiB, from `/proc/meminfo`).
+1. **Before it makes anything** it looks at the system, Docker, the port and the free memory (at least 2 GiB, from `/proc/meminfo`). `demo/start` looks for Linux, an answer of `docker version`, `cargo` and a C compiler (`cc`) before it builds the program, because the first build takes some minutes. It says that in one line.
 2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, and it is the only one. No container has a network or publishes a port.
 3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`; the relay has none), no log that could fill the disk, and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
 4. **Every container has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.

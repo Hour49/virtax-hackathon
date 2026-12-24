@@ -351,10 +351,10 @@ impl Demo<'_> {
         let address = format!("http://app.{}", host(port));
         writeln!(
             self.says,
-            "\nOpen these, each in a window of its own (a private window keeps the sign-ins apart):\n\
-             \x20 1  {address}     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick\n\
-             \x20 2  {address}     choose Mira Lumen   the menu has \"Missed deadlines\"\n\
-             \x20 3  {address}     choose Toma Brin    the normal app\n\
+            "\nOpen {address} in three places. All private windows of one browser share their sign-in, so the third needs another browser:\n\
+             \x20 1  a normal window     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick\n\
+             \x20 2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"\n\
+             \x20 3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)\n\
              \n{READY}"
         )
         .and_then(|()| self.says.flush())

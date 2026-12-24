@@ -254,7 +254,9 @@ impl Shared {
         Ok(())
     }
 
-    /// A question has an odd number that is new, and there are only so many.
+    /// A question has an odd number that no open one has, and only so many are open. A number may come again after
+    /// its end. If its old `Stream` still lives then, dropping that one ends the new one too. Only a bad relay does
+    /// this, and only to its own version.
     fn is_allowed(&self, number: u32) -> Result<(), String> {
         let state = self.state();
         let State::Open { by_number, .. } = &*state else {

@@ -153,7 +153,7 @@ words a minute. The shots at 0:50, 2:24 and 2:38 are the fast ones, and lose a s
 Steps 1 and 2 have their exact text in [spec 09](specs/09-evidence.md#the-demo-without-virtax). Where the two differ, spec 09 is right.
 
 ```bash
-demo/start              # without virtax. Needs Docker and Rust
+demo/start              # without virtax. Needs Docker, Rust and a C compiler
 demo/start --virtax     # everything real. Needs the VM of infra/
 ```
 
@@ -186,10 +186,10 @@ Containers stand in for virtax's machines, so this shows the product and not the
   ok  the same address gives three different pages
   ok  the hostile version got nothing of Ana's
 
-Open these, each in a window of its own (a private window keeps the sign-ins apart):
-  1  http://app.localhost:8080     choose Ana Mără     her long task has steps to tick
-  2  http://app.localhost:8080     choose Mira Lumen   the menu has "Missed deadlines"
-  3  http://app.localhost:8080     choose Toma Brin    the normal app
+Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
+  1  a normal window     choose Ana Mără     the task "Keep a field notebook" has steps to tick
+  2  a private window    choose Mira Lumen   the menu has "Missed deadlines"
+  3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
 Then: http://manage.localhost:8080/updates as the owner (Mira), release-2
 
 Ctrl-C ends it and removes everything.
@@ -205,13 +205,15 @@ what to do, and nothing left behind.
 2. **It installs nothing and changes nothing outside its own things.** If the VM is not there, it prints the commands of
    [infra](../infra/README.md) and ends. It never makes the VM by itself.
 3. **It opens ports on 127.0.0.1 only.** No version has a network, and the hostile one runs like the others.
-4. **Everything it makes has the label `yours-demo=<run>`,** and it removes only that. It cleans up after Ctrl-C, after a closed terminal and
-   after a failure. After `kill -9`, four containers stay until the next start, which removes what belongs to runs whose program has ended.
-   By hand: `docker rm -f $(docker ps -aq --filter label=yours-demo)`. It never touches a run that is still going, or anything without the label.
+4. **Every container it makes has the label `yours-demo=<run>`,** and it removes only those. The image of the app has no label and stays, so
+   that the next start is quick. It cleans up after Ctrl-C, after a closed terminal and after a failure. After `kill -9`, four containers
+   stay until the next start, which removes what belongs to runs whose program has ended. By hand:
+   `docker rm -f $(docker ps -aq --filter label=yours-demo)`. It never touches a run that is still going, or anything without the label.
 5. **It asks no AI and spends nothing** without `--ai`.
 6. **What is recorded says so,** on the page where it is seen.
 7. **A second start is quick:** it uses the images again. Target, not measured: under 15 s to the last "ok".
-8. **`demo/start --check`** does all of it without waiting for anybody, ends, and looks whether anything is left. This is what CI runs.
+8. **`demo/start --check`** does all of it without waiting for anybody, ends, and looks whether anything is left. It needs
+   Docker, and CI doesn't run it: we run it by hand.
 
 ### In three steps
 

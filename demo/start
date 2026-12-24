@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 # The product in containers, without virtax: docs/specs/09-evidence.md, "The demo without virtax".
 #   demo/start [--check] [--port <number>]
-# Needs Linux, Docker on this computer, and Rust.
+# Needs Linux, Docker on this computer, Rust and a C compiler.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stop() { printf '%s\n' "$@" >&2; exit 1; }
-# The program looks at the computer itself. These two come before minutes of building.
+# The program looks at the computer itself. These come before minutes of building.
 [ "$(uname -s)" = Linux ] ||
     stop "The demo without virtax runs on Linux only for now, and this is $(uname -s)." "Use a computer with Linux."
+command -v docker >/dev/null ||
+    stop "There is no Docker here." \
+        "Install Docker Engine (https://docs.docker.com/engine/install), and check that \`docker version\` works without sudo."
+why=$(docker version --format '{{.Server.Version}}' 2>&1 >/dev/null) ||
+    stop "Docker does not answer: ${why##*$'\n'}" "Start Docker, and check that \`docker version\` works without sudo."
 command -v cargo >/dev/null || stop "There is no Rust here." "Install it from https://rustup.rs and start again."
+command -v cc >/dev/null ||
+    stop "There is no C compiler here (\`cc\`), and the build needs one." \
+        "Install one and start again. On Debian and Ubuntu: sudo apt install build-essential"
+echo "Building the demo. The first time, this takes some minutes." >&2
 cargo build --locked -p demo
 # It takes the place of this script, so that a signal for the script reaches the demo.
 exec cargo run --quiet --locked -p demo -- "$@"
