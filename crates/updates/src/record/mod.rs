@@ -249,9 +249,10 @@ impl Recorder {
     async fn people_of(&self, world: &TestWorld) -> Result<BTreeMap<PersonId, String>, CheckError> {
         let world = serves::World::Test(world.id.clone());
         let people = self.outside.names.names(&world).await;
-        let people = people.map_err(VisitError::from)?;
+        let people = people.map_err(CheckError::NotBegun)?;
         if people.is_empty() {
-            return Err(said::ours("a school with nobody in it"));
+            let why = "there is nobody in the school".to_owned();
+            return Err(CheckError::NotBegun(StoreError::Damaged { why }));
         }
         Ok(people)
     }
