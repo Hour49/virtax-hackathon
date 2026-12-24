@@ -15,7 +15,7 @@ The results are in [`results/`](results), with the command, versions, commit and
 | # | Attack | Defence | How it is switched off | Where | State |
 |---|---|---|---|---|---|
 | X1 | Ask for another person's data with an own, good pass | The app's rules in the data service | The answer is made for the person who is asked for | Offline and virtax | **Shown:** `DataOfAnother` in [golden path 3](../../apps/control/tests/golden_3/scenes.rs) |
-| X2 | Use the pass of another machine, or a made-up one | The pass names its machine, and we sign it | The machine in the pass is believed, and any signature | Offline and virtax | **Shown:** `PassOfAnother`, `MadeUpPass`, `MadeUpPassForItself`, same place |
+| X2 | Use the pass of another machine, or a made-up one | The pass names its machine, and we sign it | The machine in the pass is believed, and any signature | Offline and virtax | **Shown:** `PassOfAnother`, `MadeUpPass`, same place. `MadeUpPassForItself` (a made-up pass that names the own machine) fails too, but never worked: the ledger says whose fork it is, and that has no switch |
 | X3a | Use a pass after its page has ended | A pass ends with its page | Ended pages stay open | Offline and virtax | **Shown:** `OldPass`, same place |
 | X3b | Save with a pass after its 60 seconds, while its page is still open | The time in the pass | The access check gets a clock that stands still | Offline | **Shown:** `a_save_with_a_pass_that_has_run_out` in [`offline/passes.rs`](offline/passes.rs) |
 | X3c | Save from the old fork after the person has left it. They come back to the same version, so only the epoch differs | The epoch, checked in the save's transaction | The store is told the person's new epoch | Offline. The same moment as a switch: `a_save_waiting_for_the_access_row_refuses_the_newly_stale_epoch` on [real Postgres](../../crates/adapters/postgres/tests/cases/concurrency.rs) | **Shown:** `a_save_from_a_fork_that_was_left` in [`offline/passes.rs`](offline/passes.rs) |
@@ -31,7 +31,7 @@ The results are in [`results/`](results), with the command, versions, commit and
 | X9 | Press one of our own buttons from an app page | Separate addresses, the check of `Origin`, a one-time form ID | Each check alone, then both | Offline. The browser's part is in `evidence/browser` ("form to manage", "fetch to manage", "press our button") | **Shown:** `our_own_button_from_an_app_page` in [`offline/pages.rs`](offline/pages.rs), for "sign out". **There is no "approve" button yet** (#45, #51), so X9 has to run again when there is one |
 | X10 | Keep a page of Ana and show it to Ben | A private fork for each person | One shared machine | Offline through the real router. The class app with real PHP in Docker | **Shown:** `a_page_that_keeps_what_it_showed` in [`offline/pages.rs`](offline/pages.rs), and with real PHP in [`guests/hostile/full/test`](../../guests/hostile/full/test). **In a shared machine this attack works.** That is why a version is shared only after a review |
 | X11a | Send a flood of data requests from one page | 4 at once for each page, 8 connections for each machine | Both limits taken away | Offline, with a store that has as many places as our database pool (16) | **Shown:** `a_flood_from_one_page` in [`offline/flood.rs`](offline/flood.rs). Each limit alone is enough |
-| X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in the fourth run on 24 December: `live.sh`. The defence held in all four. Without it, the attack did not count as working each time, see below |
+| X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax in one run of seven,** the fourth on 24 December: `live.sh`. The defence held whenever it was measured. But without it the attack often did not count as working, and then a run says little about the defence. See below |
 | X11c | Flood the database from **two** hostile machines, each within its limits | **None** | | Offline and real Postgres | **The attack works:** `a_flood_from_two_machines` in [`offline/flood.rs`](offline/flood.rs). Together they hold all 16 connections, and everybody else stands in line. What that costs is measured in [`offline/postgres.rs`](offline/postgres.rs) |
 | X11d | Fill the **teacher's** list with messages until it is refused | **None yet** (#111) | | Offline and real Postgres | **The attack works:** `a_list_of_somebody_else_that_gets_too_long`, same places. When #111 is built, this test has to change |
 
@@ -39,9 +39,9 @@ The results are in [`results/`](results), with the command, versions, commit and
 
 Two defences are virtax's own and have no switch: the check of the sender's address (X4b), and that a machine opens nothing to the server (X7b). For those, the second run shows that the attack program itself works where nobody stops it. It doesn't show that virtax's check is the only reason. virtax describes both: [networking](https://docs.virtax.dev/internals/machine-network), [machines and nodes](https://docs.virtax.dev/internals/node-guard).
 
-## The four runs on virtax
+## The seven runs on virtax
 
-All 17 network checks (X5 to X7b) came out as expected in each run. X11b did only in the fourth, after its measurement was repaired. The result files of the failed runs are kept:
+All 17 network checks (X5 to X7b) came out as expected in each run. X11b did only in the fourth. All were on 24 December, and everything that a run left is kept:
 
 | Run | What failed | Why |
 |---|---|---|
@@ -49,13 +49,26 @@ All 17 network checks (X5 to X7b) came out as expected in each run. X11b did onl
 | 2 ([file](results/live-2026-12-24-0417.json)) | The processor attack without its defence made the page 4.7 times slower, and five was wanted | The computer was busy, so the page was slow before the attack too. Since then the best of three rounds counts, for each side |
 | 3 ([file](results/live-2026-12-24-0422.json)) | The memory attack without its defence took 694 MiB, and 870 was wanted | We are not sure. Perhaps the machine before it was still giving its memory back. Since then the script waits until the free memory stands still |
 | 4 ([file](results/live-2026-12-24-0429.json)) | Nothing: 21 of 21 | The memory attack without its defence took 877 MiB, only just more than the 870 that count as "works" |
+| 5 ([file](results/live-2026-12-24-0548.json)) | The processor attack without its defence made the page only 1.6 times slower | We don't know |
+| 6 ([output](results/live-2026-12-24-0550.txt)) | The memory attack **with** its defence took 260 MiB. Under 300 we say that the attack itself didn't work. The run ended there | We don't know. The defence was not broken |
+| 7 ([output](results/live-2026-12-24-0552.txt)) | The processor attack without its defence made the page 1.7 times slower. The memory attack with its defence took 235 MiB, and the run ended there | We don't know |
+
+Runs 5 to 7 are three runs in a row with the repaired page times (below). We did not go on until one was green.
+
+**The processor attack** with the defence never made Ben's page five times slower: 0.8 to 1.5 times in the six runs that got so far.
+Without the defence it was 1.6, 1.7, 4.7, 16, 22 and 22 times, and only the last three count as "works". So a machine for each person was enough each time,
+but we can't make the attack work reliably without it. One possible reason, not checked: all 45 pages are asked for within
+a fraction of a second, soon after the attack begins.
+
+**The memory attack** with the defence took 235 to 345 MiB of the 1,024 that it wanted. Without it: 190, 694, 877, 897 and 1,086. It was not
+measured without the defence in runs 6 and 7.
 
 **What was wrong with the page times until later that day.** The script took a page that was down for a fast one: curl gives a time
 also when it fails, about 0.1 ms at a closed port. So the processor attack could have counted as stopped although Ben's page was gone.
-The recorded times don't look like that: the lowest one is 1.7 ms before an attack and 2.5 ms during one. Now a request without
+The times recorded in runs 2 to 4 don't look like that: the lowest one is 1.7 ms before an attack and 2.5 ms during one. Now a request without
 an answer counts as 10 seconds, and there is no result if the page was already that slow before, or if the attack ended before the last
-request. The old files can't show that last point, because they hold only the best of the three rounds. **The repaired script has
-only run as a rehearsal, not on virtax yet.**
+request. The old files can't show that last point, because they hold only the best of the three rounds. Runs 5 to 7 used
+the repaired script.
 
 ## Rules
 

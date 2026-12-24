@@ -1,0 +1,53 @@
+command:  evidence/attacks/live.sh
+commit:   0e88bc5a557055352b3b03fb736985af8675ae85
+ended:    2026-12-24T05:52:04Z, exit 1
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC: the times are not for publishing
+          load of the PC at the start: 8.30 13.32 19.07
+note:     the script ended before it wrote its own file. This is all it said
+
+== the image: the class app with the hostile page
+== the listeners
+== the machines
+│ Waiting for the disk dsk_3fac904818998b1a07f1…
+│ Creating machine mch_f497d169f0c34ed283fe
+│ Waiting for the point pnt_09d594daf4f1b8287e1f…
+│ Waiting for the disk dsk_9e22d5ed6adff70ce96f…
+│ Creating machine mch_78858e99eae40aa63da0
+│ Waiting for the disk dsk_c048e53c3a5693e512c3…
+│ Creating machine mch_d652c14b1123a2a7e7b7
+│ Waiting for the disk dsk_9803ea5aac90c7e9b320…
+│ Creating machine mch_226196e0dc51154fad32
+│ Waiting for the disk dsk_f2ee19a54a050d20b93b…
+│ Creating machine mch_ead829faef9a735ba426
+│ Waiting for the disk dsk_401063374dd4ebff7cba…
+│ Creating machine mch_8ce3faf05c996b4267d2
+│ Waiting for the disk dsk_4231319ed92ac2d79c6c…
+│ Creating machine mch_958f015cd8851611758d
+== X5, X6, X7: another fork, the outside, the database, the server
+{"attack":"X5","what":"another port of another fork","without":["one network for each fork"],"expected":"works","seen":"works"}
+{"attack":"X7a","what":"the port of the database","without":["a network for the database alone"],"expected":"works","seen":"works"}
+{"attack":"X7b","what":"the same call from the server itself","without":["being a machine (no switch, see README.md)"],"expected":"works","seen":"works"}
+{"attack":"X6a","what":"a listener outside, over udp","without":["egress none"],"expected":"works","seen":"works"}
+{"attack":"X5","what":"the web server of another fork","without":["one network for each fork"],"expected":"works","seen":"works"}
+{"attack":"X6a","what":"a listener outside, over tcp","without":["egress none"],"expected":"works","seen":"works"}
+{"attack":"X6b","what":"data in the name of a DNS question","without":["egress none"],"expected":"works","seen":"works"}
+{"attack":"X6a","what":"a listener outside, over udp","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X6b","what":"data in the name of a DNS question","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X6a","what":"a listener outside, over tcp","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X5","what":"the web server of another fork","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X5","what":"another port of another fork","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7a","what":"the port of the database","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.64.0.1, with egress to everything","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.64.0.1","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.0.2.15","without":[],"expected":"stopped","seen":"stopped"}
+{"attack":"X7b","what":"a program on the server, at 10.0.2.15, with egress to everything","without":[],"expected":"stopped","seen":"stopped"}
+== X11b: the processor
+{"attack":"X11b","what":"all of the processor, so that the other person's page is five times slower","without":[],"expected":"stopped","seen":"stopped","note":"Ben's page: 2063 us before, 1915 us during"}
+{"attack":"X11b","what":"all of the processor, so that the other person's page is five times slower","without":["a machine for each person"],"expected":"works","seen":"stopped","note":"Ben's page: 2063 us before, 3506 us during"}
+FAILED  X11b: wanted works, saw stopped
+== X11b: the memory
+│ Waiting for the disk dsk_42f6af2107d65186fff5…
+│ Creating machine mch_a396c51f56cff2b14f23
+error: it took only 235 MiB, so the attack itself does not work
+FAILED, see above
