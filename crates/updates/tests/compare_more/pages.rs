@@ -20,6 +20,8 @@ the second line is gone | <hr><hr> | <hr> | <hr><p>Poem</p><hr> | <hr><p>Poem</p
 or the first one | <hr><hr> | <hr> | <hr><p>Poem</p><hr> | <p>Poem</p><hr>
 the same inside of an element | <div><hr><hr></div> | <div><hr></div> \
     | <div><hr><p>Poem</p><hr></div> | <div><hr><p>Poem</p></div>
+something else comes with it | <hr><hr> | <hr><b>7a</b> | <hr><p>Poem</p><hr> | <hr><p>Poem</p><b>7a</b>
+a new line where a text was, or at the end | <p>A</p><hr> | <p>A</p><b>Poem</b><hr> | <hr><hr> | <hr><b>Poem</b><hr>
 a new line above the new task | <hr> | <hr><hr> | <p>Poem</p><hr> | <hr><p>Poem</p><hr>
 two tasks with one title | <li>Map</li><li>Map</li> | <li>Map</li> \
     | <li>Map</li><li>Map, 7b</li> | <li>Map, 7b</li>

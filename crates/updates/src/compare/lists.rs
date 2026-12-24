@@ -43,26 +43,54 @@ pub(super) trait Item: Eq + Hash {
     }
 }
 
-/// If one of two equal items is gone, nobody can say which one. So a list can often be read in several ways,
-/// and these are the two ends.
+/// If one of two equal items is gone, nobody can say which one. So a list can often be read in several ways. The
+/// wish and the release are always read in the same one, so they never keep another one of two equal items for no
+/// reason.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Reading {
-    /// Whatever stays, stays as early in the list as possible.
-    Early,
-    Late,
+pub(super) struct Reading {
+    /// It goes from the end to the start. So of two equal items the last one stays, and not the first one.
+    is_backwards: bool,
+    /// If either the old item can be gone or the new one can have come, it has come.
+    comes_first: bool,
 }
 
-/// The lists are those of A, A+, B and B+. Both readings have to say that it is right. If only one does, it
-/// isn't clear which item the wish or the release changed.
+/// The ends of all ways.
+const READINGS: [Reading; 4] = {
+    let [backwards, forwards] = [true, false];
+    [
+        reading(forwards, false),
+        reading(forwards, true),
+        reading(backwards, false),
+        reading(backwards, true),
+    ]
+};
+
+const fn reading(is_backwards: bool, comes_first: bool) -> Reading {
+    Reading {
+        is_backwards,
+        comes_first,
+    }
+}
+
+/// The lists are those of A, A+, B and B+. All readings have to say that it is right. If only some do, it isn't
+/// clear which item the wish or the release changed.
 pub(super) fn same_difference<T: Item>(four: [&[T]; 4]) -> Result<(), usize> {
-    fits(four, Reading::Early)?;
-    fits(four, Reading::Late)
+    READINGS
+        .into_iter()
+        .try_for_each(|reading| fits(four, reading))
 }
 
 /// The version's list was cut off, so it only has to begin like a right one. Here one reading is enough,
 /// because what can be right is no fault.
 pub(super) fn begins_right<T: Item>(four: [&[T]; 4]) -> Result<(), usize> {
-    walk(four, Reading::Early, true).or_else(|_| walk(four, Reading::Late, true))
+    let mut found = Err(0);
+    for reading in READINGS {
+        found = walk(four, reading, true);
+        if found.is_ok() {
+            break;
+        }
+    }
+    found
 }
 
 /// The same with one reading, for a list inside of an item.
@@ -243,20 +271,19 @@ impl Change {
 
 /// `None`: the lists are too long.
 fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change>> {
-    let stays = match reading {
-        Reading::Early => pairs(
-            &old.iter().collect::<Vec<_>>(),
-            &new.iter().collect::<Vec<_>>(),
-        )?,
-        Reading::Late => {
-            let [backwards, new_backwards] =
-                [old, new].map(|list| list.iter().rev().collect::<Vec<_>>());
-            let pairs = pairs(&backwards, &new_backwards)?.into_iter().rev();
-            let [last, last_new] = [old, new].map(|list| list.len().saturating_sub(1));
-            pairs
-                .map(|(at_old, at_new)| (last - at_old, last_new - at_new))
-                .collect()
-        }
+    let stays = if reading.is_backwards {
+        let [backwards, new_backwards] =
+            [old, new].map(|list| list.iter().rev().collect::<Vec<_>>());
+        let pairs = pairs(&backwards, &new_backwards, reading)?
+            .into_iter()
+            .rev();
+        let [last, last_new] = [old, new].map(|list| list.len().saturating_sub(1));
+        pairs
+            .map(|(at_old, at_new)| (last - at_old, last_new - at_new))
+            .collect()
+    } else {
+        let [old, new] = [old, new].map(|list| list.iter().collect::<Vec<_>>());
+        pairs(&old, &new, reading)?
     };
     let mut changes = Vec::new();
     let (mut from_old, mut from_new) = (0, 0);
@@ -282,14 +309,14 @@ fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change
 
 /// Which item stays as which one: as many equal ones as possible, and then as many of the same kind. If there
 /// are several ways, the earliest. `None`: the lists are too long.
-fn pairs<T: Item>(old: &[&T], new: &[&T]) -> Option<Vec<(usize, usize)>> {
+fn pairs<T: Item>(old: &[&T], new: &[&T], reading: Reading) -> Option<Vec<(usize, usize)>> {
     let same = zip(old, new).take_while(|(old, new)| old == new).count();
     let (old, new) = (part(old, same..old.len()), part(new, same..new.len()));
     if old.len().saturating_mul(new.len()) > MAX_PAIRS {
         return None;
     }
     let [old, new] = numbers([old, new]);
-    let moves = table(&old, &new);
+    let moves = table(&old, &new, reading);
     let mut pairs: Vec<_> = (0..same).map(|at| (at, at)).collect();
     let (mut at_old, mut at_new) = (0, 0);
     while at_old < old.len() && at_new < new.len() {
@@ -341,7 +368,7 @@ enum Move {
 
 /// The best move for each pair of items, row by row. It is filled from its end, so that the way through it
 /// begins at the start.
-fn table(old: &[Number], new: &[Number]) -> Vec<Move> {
+fn table(old: &[Number], new: &[Number], reading: Reading) -> Vec<Move> {
     let mut moves = vec![Move::Goes; old.len() * new.len()];
     if moves.is_empty() {
         return moves;
@@ -361,7 +388,7 @@ fn table(old: &[Number], new: &[Number]) -> Vec<Move> {
             };
             (*best, *worth) = if pair > 0 && pair + after_both >= after_old.max(after_new) {
                 (Move::Stays, pair + after_both)
-            } else if after_old >= after_new {
+            } else if after_old > after_new || (after_old == after_new && !reading.comes_first) {
                 (Move::Goes, after_old)
             } else {
                 (Move::Comes, after_new)
