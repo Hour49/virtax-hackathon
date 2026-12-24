@@ -80,6 +80,11 @@ fn not_now(why: impl ToString) -> NoBuild {
     NoBuild::NotNow { why }
 }
 
+fn ours(why: impl ToString) -> NoBuild {
+    let why = why.to_string();
+    NoBuild::Ours { why }
+}
+
 impl From<FleetError> for Fault {
     fn from(error: FleetError) -> Self {
         match error {
@@ -116,8 +121,7 @@ impl Fault {
         self.no_build(parent, why)
     }
 
-    /// "Not now" comes again without a limit, so a hostile version must not be able to cause it. Nobody can
-    /// break the main app on purpose.
+    /// What another wish can cause on purpose costs a try. Nobody can break the main app on purpose, so that waits.
     fn no_build(self, parent: &AppVersion, why: &str) -> NoBuild {
         match (self, parent) {
             (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(why),
@@ -273,13 +277,12 @@ fn no_answer(error: RebuildError, parent: &AppVersion) -> NoBuild {
         RebuildError::Model(
             ModelError::NoText | ModelError::TimedOut | ModelError::Lost { .. },
         ) => not_usable("There was no answer."),
+        // Nobody can ask the AI now, whatever the question is. So it is not about this version.
         RebuildError::Model(
-            error @ (ModelError::Busy
-            | ModelError::CapReached
-            | ModelError::Refused { .. }
-            // Nobody can ask the AI now, so it is not about this version.
-            | ModelError::Unavailable { .. }),
-        ) => not_now(error),
+            error @ (ModelError::Busy | ModelError::CapReached | ModelError::Unavailable { .. }),
+        ) => ours(error),
+        // What is in the version can be why.
+        RebuildError::Model(error @ ModelError::Refused { .. }) => not_now(error),
         // It starts the new parent once more, and that one can have helped us and not `Rebuild`.
         RebuildError::Fleet(error) => Fault::from(error).of_the_new_parent(parent),
     }
