@@ -12,11 +12,12 @@ use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
-use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::ledger::{Change, Ledger, LedgerError, change_version};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
     Approval, Base, Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
-    Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
+    Sharing, Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict,
+    VersionRecord, WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -40,6 +41,8 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         what_is_not_there_is_none
         a_row_is_added_then_replaced
         machines_that_are_gone_are_left_out_where_nobody_wants_them
+        a_row_that_has_changed_since_it_was_read_is_not_replaced
+        a_yes_and_an_answer_about_sharing_are_not_lost_to_an_older_row
         all_rows_survive_a_restart
         a_row_from_before_we_wrote_down_how_is_still_read
         two_releases_have_a_base_each
@@ -230,6 +233,65 @@ async fn a_row_is_added_then_replaced(setup: Setup) {
     update.state = UpdateState::Switching;
     ledger.save_update(&update).await.unwrap();
     assert_eq!(ledger.updates().await, Ok(vec![update]));
+}
+
+async fn a_row_that_has_changed_since_it_was_read_is_not_replaced(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let changed = Err(LedgerError::Changed);
+    let first = asked("steps");
+    let second = built("steps");
+    // There is none to replace, and nothing is added.
+    let answer = ledger.replace_version(Some(&first), &second).await;
+    assert_eq!(answer, changed);
+    assert_eq!(ledger.versions().await, Ok(vec![]));
+    ledger.replace_version(None, &first).await.unwrap();
+    assert_eq!(ledger.replace_version(None, &second).await, changed);
+    assert_eq!(ledger.version(&first.id).await, Ok(Some(first.clone())));
+    let answer = ledger.replace_version(Some(&first), &second).await;
+    assert_eq!(answer, Ok(()));
+    let answer = ledger.replace_version(Some(&first), &first).await;
+    assert_eq!(answer, changed);
+    assert_eq!(ledger.versions().await, Ok(vec![second]));
+
+    let first = an_update();
+    let mut second = first.clone();
+    second.state = UpdateState::Stopped;
+    let answer = ledger.replace_update(Some(&first), &second).await;
+    assert_eq!(answer, changed);
+    ledger.replace_update(None, &first).await.unwrap();
+    assert_eq!(ledger.replace_update(None, &second).await, changed);
+    let answer = ledger.replace_update(Some(&first), &second).await;
+    assert_eq!(answer, Ok(()));
+    let answer = ledger.replace_update(Some(&first), &first).await;
+    assert_eq!(answer, changed);
+    assert_eq!(ledger.updates().await, Ok(vec![second]));
+}
+
+/// The rows are read, an answer is written, and then somebody has the older row in their hand.
+async fn a_yes_and_an_answer_about_sharing_are_not_lost_to_an_older_row(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let mut row = built("steps");
+    (row.state, row.sharing) = (WishState::Trying, Sharing::WaitingForOwner);
+    ledger.replace_version(None, &row).await.unwrap();
+    let read = ledger.versions().await.unwrap().remove(0);
+
+    (row.state, row.sharing) = (WishState::Accepted, Sharing::OwnerRefused);
+    ledger.replace_version(Some(&read), &row).await.unwrap();
+    let marked = |now: &VersionRecord| {
+        let mut now = now.clone();
+        now.cannot_start = true;
+        Some(now)
+    };
+    let old = marked(&read).unwrap();
+    let answer = ledger.replace_version(Some(&read), &old).await;
+    assert_eq!(answer, Err(LedgerError::Changed));
+
+    let changed = change_version(&*ledger, read, marked).await;
+    assert_eq!(changed, Ok(Change::Stored));
+    row.cannot_start = true;
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row)));
 }
 
 async fn all_rows_survive_a_restart(setup: Setup) {

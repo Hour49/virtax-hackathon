@@ -1,14 +1,31 @@
 //! Who somebody is: the sign-in page, the session and its end.
 
 use super::answers::{Page, hidden, see, set_cookie};
-use super::html::escape;
+use super::html::{escape, name};
 use super::{Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN};
 use crate::router::{cookie, field, single};
 use http::{Request, StatusCode};
-use yours_core::access::Role;
+use std::collections::BTreeMap;
+use std::time::Duration;
+use tokio::time::timeout;
+use yours_core::access::{PersonAccess, Role};
 use yours_core::ids::{Hash, PersonId};
 use yours_core::ports::live::Session;
 use yours_core::secret::Secret;
+use yours_core::serves::{AppVersion, World};
+
+/// The longest that a stranger waits until we know who has a version of their own. Starting value.
+const LONGEST: Duration = Duration::from_secs(1);
+
+/// What the sign-in page adds to the style of all our pages.
+const PEOPLE: &str = "\
+.people button{flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:.5rem 1rem}\
+.people b{font-weight:600}\
+.people small{font-size:.875rem;color:var(--quiet)}\
+.people .has{color:var(--strong);font-weight:600}";
+
+/// Who uses what now. `None`: the database doesn't say, which is not the same as "nobody has a version".
+type Everyone = Option<BTreeMap<PersonId, PersonAccess>>;
 
 impl Frame {
     /// The session of this key, if it still runs.
@@ -51,7 +68,7 @@ impl Frame {
     }
 
     /// It keeps nothing about a stranger: the ID in the form follows from the browser's own cookie.
-    pub(super) fn sign_in_page(&self, request: &Request<Vec<u8>>) -> Answer {
+    pub(super) async fn sign_in_page(&self, request: &Request<Vec<u8>>) -> Answer {
         let known = cookie(request.headers(), BROWSER_COOKIE).filter(|known| known.len() == 32);
         let browser = known.map_or_else(|| self.random(), str::to_owned);
         let groups = [
@@ -59,21 +76,28 @@ impl Frame {
             (Role::Teacher, "Teachers"),
             (Role::Parent, "Parents"),
         ];
-        let groups = groups.map(|(role, title)| self.group(role, title));
+        let everyone = self.everyone().await;
+        let groups = groups.map(|(role, title)| self.group(role, title, &everyone));
+        let unknown = match everyone {
+            Some(_) => "",
+            None => "<p class=\"quiet\">We can't say right now who has a version of their own.</p>",
+        };
         let body = format!(
-            "<main><h1>Who do you want to be?</h1>\
+            "<main>{}<h1>Who do you want to be?</h1>\
              <p>You are not signed in yet. This is a school app to try out. All people in it are invented, so there is no password. \
-             Everybody can choose the same person as you.</p>\
+             Everybody can choose the same person as you.</p>{unknown}\
              <form method=\"post\" action=\"{SIGN_IN}\" class=\"people\">{}{}</form></main>",
+            name(),
             hidden(&sign_in_form(&browser)),
             groups.concat()
         );
-        let mut answer = self.page(&Page {
+        let page = Page {
             status: StatusCode::OK,
             title: "Sign in",
             body,
             frames: None,
-        });
+        };
+        let mut answer = self.page_with(&page, PEOPLE);
         if known.is_none() {
             set_cookie(&mut answer, BROWSER_COOKIE, &browser, None);
         }
@@ -83,19 +107,53 @@ impl Frame {
         answer
     }
 
+    /// One question for everybody. The page has to come also without an answer.
+    async fn everyone(&self) -> Everyone {
+        let asked = timeout(LONGEST, self.outside.live.everyone(&World::Live));
+        let why = match asked.await {
+            Ok(Ok(everyone)) => return Some(everyone.into_iter().collect()),
+            Ok(Err(error)) => error.to_string(),
+            Err(late) => late.to_string(),
+        };
+        tracing::warn!(%why, "the sign-in page can't say who has a version of their own");
+        None
+    }
+
     /// Nothing, if there is nobody with this role.
-    fn group(&self, role: Role, title: &str) -> String {
+    fn group(&self, role: Role, title: &str, everyone: &Everyone) -> String {
         let people = self.settings.people.iter().filter(|one| one.role == role);
         let buttons: String = people
             .map(|one| {
                 let (id, name) = (escape(one.id.as_str()), escape(&one.name));
-                format!("<button name=\"person\" value=\"{id}\">{name}</button>")
+                let about = one.about.as_deref();
+                let about = about.map(|about| format!(" <small>{}</small>", escape(about)));
+                let access = everyone.as_ref().and_then(|everyone| everyone.get(&one.id));
+                format!(
+                    "<button name=\"person\" value=\"{id}\"><b>{name}</b>{}{}</button>",
+                    about.unwrap_or_default(),
+                    access.map_or_else(String::new, |access| self.has(access))
+                )
             })
             .collect();
         if buttons.is_empty() {
             return buttons;
         }
         format!("<fieldset><legend>{title}</legend>{buttons}</fieldset>")
+    }
+
+    /// Never what their wish is about: everybody can open this page.
+    fn has(&self, access: &PersonAccess) -> String {
+        let uses = matches!(access.version(), AppVersion::Wish(_));
+        let tries = access.trial_at(self.outside.clock.now()).is_some();
+        let words = [
+            (uses, " <small class=\"has\">Uses their own version</small>"),
+            (
+                tries,
+                " <small class=\"has\">Is trying a new version</small>",
+            ),
+        ];
+        let true_ones = words.into_iter().filter(|(is_true, _)| *is_true);
+        true_ones.map(|(_, words)| words).collect()
     }
 
     pub(super) async fn sign_in(&self, request: &Request<Vec<u8>>) -> Or<Answer> {

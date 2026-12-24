@@ -9,7 +9,8 @@
 # time, and at the end the database is compared with what they heard.
 #
 # Each part takes about a minute, and the start before it another one. However it ends, it removes
-# everything of its own. The times are of a nested VM and not for publishing.
+# everything of its own. Everything a run says goes into a file in evidence/copy-switch/results. The times
+# are of a nested VM and not for publishing.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -18,9 +19,11 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 what=${1:-}
 [ "$what" = copy ] || [ "$what" = switch ] || die "usage: $0 copy|switch"
 RUN=copy-$(random)
+RESULTS=evidence/copy-switch/results
 . "$HERE/in-the-vm.sh"
 . "$HERE/live-helpers.sh"
 . "$HERE/saves-helpers.sh"
+keep_output "live-$what" "$what"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 

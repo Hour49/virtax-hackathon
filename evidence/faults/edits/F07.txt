@@ -1,0 +1,11 @@
+CHANGE 1
+FILE pages/assignment.php
+SEARCH
+            save_or_error(fn() => $api->saveExtra('family-steps', 'assignment-' . $id, ['done' => $done]), '/assignment?id=' . $id, $errors);
+REPLACE
+            save_or_error(function () use ($api, $id, $done, $submissions): void {
+                $api->saveExtra('family-steps', 'assignment-' . $id, ['done' => $done]);
+                if (!$submissions) { $api->handIn(['assignment' => $id, 'work' => ' ']); }
+            }, '/assignment?id=' . $id, $errors);
+END
+DONE

@@ -159,10 +159,12 @@ impl Ledger for Held<FakeLedger> {
         fn base(release: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError>;
         fn remove_base(release: &'a ReleaseId) -> Answer<'a, (), LedgerError>;
         fn save_version(version: &'a VersionRecord) -> Answer<'a, (), LedgerError>;
+        fn replace_version(was: Option<&'a VersionRecord>, now: &'a VersionRecord) -> Answer<'a, (), LedgerError>;
         fn approve(approval: &'a Approval) -> Answer<'a, (), LedgerError>;
         fn take_back(build: &'a BuildHash, at: Time) -> Answer<'a, (), LedgerError>;
         fn approval(build: &'a BuildHash) -> Answer<'a, Option<Approval>, LedgerError>;
         fn save_update(update: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
+        fn replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
         fn update(id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError>;
     }
     fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
