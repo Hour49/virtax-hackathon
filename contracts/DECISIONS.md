@@ -103,6 +103,17 @@ they do not edit the roadmap or grant runtime permissions on their own.
 19. **The main app in a pass.** `app_version` is `main` for the main app. No
     version gets that ID.
 
+20. **Three rules from trying the check runner.** Labels of one submit that lead to
+    the same control or radio group are the page's fault: the step fails with
+    `ambiguous_target`. On the base that is still a bad check, as in decision 17, and
+    the same label twice at one control always is. The code writer is told that the text
+    of a declared link, heading, label or button is exactly its name. A link may also be
+    found by a text that an earlier step of the same check typed, because a check that
+    makes an assignment has to open it, and a title is data and no name. So the code
+    writer is also told that a list of things that people make links each by exactly
+    its title. The schema can't see which fields are lists, so only the runner refuses
+    a text that was chosen and not typed.
+
 ## Remaining work for the consuming packages
 
 - Access/router: authenticate passes, bind WhoIs and active requests, issue forms,

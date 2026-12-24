@@ -1,0 +1,371 @@
+  127378 ms  image built
+    1155 ms  image in the registry
+│ Waiting for the disk dsk_ce0330ac37ed01c62e8b…
+   58422 ms  disk made from the image
+=== vx disk get dsk_ce0330ac37ed01c62e8b
+          ID: dsk_ce0330ac37ed01c62e8b
+        Name: pixelfed-boot
+        Size: 10 GiB
+       State: ready
+       Image: 10.0.2.15:5000/pixelfed-vm:20261224-043135
+Architecture: x86-64
+     Command: pixelfed serve
+     Workdir: /var/www/html
+        User: root
+   Variables: APP_BASE_DIR
+              CADDY_ACME_PROFILE
+              CADDY_ADMIN
+              CADDY_AUTO_HTTPS
+              CADDY_GLOBAL_OPTIONS
+              CADDY_HTTPS_PORT
+              CADDY_HTTPS_SERVER_ADDRESS
+              CADDY_HTTP_PORT
+              CADDY_HTTP_SERVER_ADDRESS
+              CADDY_LOG_FORMAT
+              CADDY_LOG_OUTPUT
+              CADDY_PHP_SERVER_OPTIONS
+              CADDY_SERVER_EXTRA_DIRECTIVES
+              CADDY_SERVER_ROOT
+              COMPOSER_ALLOW_SUPERUSER
+              COMPOSER_HOME
+              COMPOSER_MAX_PARALLEL_HTTP
+              DISABLE_DEFAULT_CONFIG
+              FRANKENPHP_CONFIG
+              GODEBUG
+              GPG_KEYS
+              HEALTHCHECK_PATH
+              LOG_OUTPUT_LEVEL
+              PATH
+              PHPIZE_DEPS
+              PHP_ASC_URL
+              PHP_CFLAGS
+              PHP_CPPFLAGS
+              PHP_DATE_TIMEZONE
+              PHP_DISABLE_FUNCTIONS
+              PHP_DISPLAY_ERRORS
+              PHP_DISPLAY_STARTUP_ERRORS
+              PHP_ERROR_LOG
+              PHP_ERROR_REPORTING
+              PHP_FILE_UPLOADS
+              PHP_HTML_ERRORS
+              PHP_INI_DIR
+              PHP_LDFLAGS
+              PHP_MAX_EXECUTION_TIME
+              PHP_MAX_FILE_UPLOADS
+              PHP_MAX_INPUT_TIME
+              PHP_MAX_INPUT_VARS
+              PHP_MEMORY_LIMIT
+              PHP_OPCACHE_ENABLE
+              PHP_OPCACHE_ENABLE_CLI
+              PHP_OPCACHE_ENABLE_FILE_OVERRIDE
+              PHP_OPCACHE_FORCE_RESTART_TIMEOUT
+              PHP_OPCACHE_INTERNED_STRINGS_BUFFER
+              PHP_OPCACHE_JIT
+              PHP_OPCACHE_JIT_BUFFER_SIZE
+              PHP_OPCACHE_MAX_ACCELERATED_FILES
+              PHP_OPCACHE_MEMORY_CONSUMPTION
+              PHP_OPCACHE_PRELOAD
+              PHP_OPCACHE_PRELOAD_USER
+              PHP_OPCACHE_REVALIDATE_FREQ
+              PHP_OPCACHE_SAVE_COMMENTS
+              PHP_OPCACHE_VALIDATE_TIMESTAMPS
+              PHP_OPEN_BASEDIR
+              PHP_POST_MAX_SIZE
+              PHP_REALPATH_CACHE_SIZE
+              PHP_REALPATH_CACHE_TTL
+              PHP_SESSION_COOKIE_HTTPONLY
+              PHP_SESSION_COOKIE_SECURE
+              PHP_SESSION_UPLOAD_PROGRESS_ENABLED
+              PHP_SHA256
+              PHP_UPLOAD_MAX_FILE_SIZE
+              PHP_URL
+              PHP_VERSION
+              PHP_ZEND_DETECT_UNICODE
+              PHP_ZEND_MULTIBYTE
+              PKG_CONFIG_PATH
+              SHOW_WELCOME_MESSAGE
+              SSL_CERTIFICATE_FILE
+              SSL_MODE
+              SSL_PRIVATE_KEY_FILE
+              TRUSTED_PROXY
+              XDG_CONFIG_HOME
+              XDG_DATA_HOME
+      Labels: pixelfed=machine
+
+│ Creating machine mch_617689b45e462e89b74d
+2026-12-24 02:34:45,801 INFO Set uid to user 0 succeeded
+2026-12-24 02:34:45,825 INFO RPC interface 'supervisor' initialized
+2026-12-24 02:34:45,825 CRIT Server 'unix_http_server' running without any HTTP authentication checking
+2026-12-24 02:34:45,825 INFO supervisord started with pid 5
+2026-12-24 02:34:46,827 INFO spawned: 'watch' with pid 38
+2026-12-24 02:34:46,828 INFO spawned: 'mariadb' with pid 39
+2026-12-24 02:34:46,861 INFO spawned: 'redis' with pid 40
+2026-12-24 02:34:48,192 INFO success: watch entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:48,192 INFO success: mariadb entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:48,192 INFO success: redis entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:49,728 INFO spawned: 'web' with pid 102
+2026-12-24 02:34:50,765 INFO success: web entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:55,118 INFO spawned: 'worker' with pid 163
+2026-12-24 02:34:56,120 INFO success: worker entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:56,131 INFO spawned: 'scheduler' with pid 175
+2026-12-24 02:34:57,149 INFO success: scheduler entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+pixelfed: MariaDB and Redis after 4113 ms, web server after 8706 ms, first page after 9898 ms
+
+machine                            mch_617689b45e462e89b74d, 2 processors, 2G
+with the wish                      bakery
+running after                      2125 ms
+first page after                   12439 ms
+memory in use                      453 MiB
+raw output                         REPO/experiments/pixelfed/vm/results/start-20261224-043135.txt
+
+To look at it:  vx machine tunnel mch_617689b45e462e89b74d 8080 --listen 18081   and then http://pixelfed.localhost:18081 in a browser
+Its login:      vx machine exec mch_617689b45e462e89b74d -- pixelfed login
+Next: ./try.sh
+=== vx machine get mch_617689b45e462e89b74d
+          ID: mch_617689b45e462e89b74d
+        Name: pixelfed
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-0
+  Processors: 2 of at most 2
+      Memory: 2 GiB of at most 2 GiB
+     Devices: boot  block  dsk_ce0330ac37ed01c62e8b
+              eth0  net  net_3a40f8521a702ee44b17  10.64.0.2  out: nothing
+     Command: pixelfed serve
+     Workdir: /var/www/html
+        User: root
+   Variables: APP_BASE_DIR=/var/www/html
+              CADDY_ACME_PROFILE=off
+              CADDY_ADMIN=off
+              CADDY_AUTO_HTTPS=off
+              CADDY_GLOBAL_OPTIONS=
+              CADDY_HTTPS_PORT=8443
+              CADDY_HTTPS_SERVER_ADDRESS=https://
+              CADDY_HTTP_PORT=8080
+              CADDY_HTTP_SERVER_ADDRESS=http://
+              CADDY_LOG_FORMAT=auto
+              CADDY_LOG_OUTPUT=stderr
+              CADDY_PHP_SERVER_OPTIONS=
+              CADDY_SERVER_EXTRA_DIRECTIVES=
+              CADDY_SERVER_ROOT=/var/www/html/public
+              COMPOSER_ALLOW_SUPERUSER=1
+              COMPOSER_HOME=/composer
+              COMPOSER_MAX_PARALLEL_HTTP=24
+              DISABLE_DEFAULT_CONFIG=false
+              FRANKENPHP_CONFIG=
+              GODEBUG=cgocheck=0
+              GPG_KEYS=1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A80D6691719C8AA23F5BE9C7097D4 D95C03BC702BE9515344AE3374E44BC9067701A5
+              HEALTHCHECK_PATH=/healthcheck
+              LOG_OUTPUT_LEVEL=info
+              PATH=/usr/local/vips/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PHPIZE_DEPS=autoconf \x09\x09dpkg-dev \x09\x09file \x09\x09g++ \x09\x09gcc \x09\x09libc-dev \x09\x09make \x09\x09pkg-config \x09\x09re2c
+              PHP_ASC_URL=https://www.php.net/distributions/php-8.5.13.tar.xz.asc
+              PHP_CFLAGS=-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64
+              PHP_CPPFLAGS=-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64
+              PHP_DATE_TIMEZONE=UTC
+              PHP_DISABLE_FUNCTIONS=
+              PHP_DISPLAY_ERRORS=Off
+              PHP_DISPLAY_STARTUP_ERRORS=Off
+              PHP_ERROR_LOG=/dev/stderr
+              PHP_ERROR_REPORTING=22527
+              PHP_FILE_UPLOADS=On
+              PHP_HTML_ERRORS=On
+              PHP_INI_DIR=/usr/local/etc/php
+              PHP_LDFLAGS=-Wl,-O1 -pie
+              PHP_MAX_EXECUTION_TIME=99
+              PHP_MAX_FILE_UPLOADS=20
+              PHP_MAX_INPUT_TIME=-1
+              PHP_MAX_INPUT_VARS=1000
+              PHP_MEMORY_LIMIT=256M
+              PHP_OPCACHE_ENABLE=0
+              PHP_OPCACHE_ENABLE_CLI=1
+              PHP_OPCACHE_ENABLE_FILE_OVERRIDE=0
+              PHP_OPCACHE_FORCE_RESTART_TIMEOUT=180
+              PHP_OPCACHE_INTERNED_STRINGS_BUFFER=32
+              PHP_OPCACHE_JIT=off
+              PHP_OPCACHE_JIT_BUFFER_SIZE=0
+              PHP_OPCACHE_MAX_ACCELERATED_FILES=32531
+              PHP_OPCACHE_MEMORY_CONSUMPTION=256
+              PHP_OPCACHE_PRELOAD=
+              PHP_OPCACHE_PRELOAD_USER=
+              PHP_OPCACHE_REVALIDATE_FREQ=2
+              PHP_OPCACHE_SAVE_COMMENTS=1
+              PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
+              PHP_OPEN_BASEDIR=
+              PHP_POST_MAX_SIZE=100M
+              PHP_REALPATH_CACHE_SIZE=4096K
+              PHP_REALPATH_CACHE_TTL=600
+              PHP_SESSION_COOKIE_HTTPONLY=On
+              PHP_SESSION_COOKIE_SECURE=false
+              PHP_SESSION_UPLOAD_PROGRESS_ENABLED=0
+              PHP_SHA256=607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f
+              PHP_UPLOAD_MAX_FILE_SIZE=100M
+              PHP_URL=https://www.php.net/distributions/php-8.5.13.tar.xz
+              PHP_VERSION=8.5.13
+              PHP_ZEND_DETECT_UNICODE=
+              PHP_ZEND_MULTIBYTE=Off
+              PKG_CONFIG_PATH=/usr/local/vips/lib/pkgconfig
+              SHOW_WELCOME_MESSAGE=true
+              SSL_CERTIFICATE_FILE=/etc/ssl/private/self-signed-web.crt
+              SSL_MODE=off
+              SSL_PRIVATE_KEY_FILE=/etc/ssl/private/self-signed-web.key
+              TRUSTED_PROXY=cloudflare
+              XDG_CONFIG_HOME=/config
+              XDG_DATA_HOME=/data
+      Labels: pixelfed=machine
+
+=== inside mch_617689b45e462e89b74d state
+release 0.15.2
+address http://pixelfed.localhost:18081
+memory 476
+running 5
+deaths 0
+=== vx machine exec mch_617689b45e462e89b74d --no-terminal --timeout 20s -- sh -c uname -a; supervisorctl status; free -m; df -h / /run /tmp; ps -eo user,pid,ppid,rss,etimes,args --sort=-rss | cut -c1-150 | head -40
+Linux pixelfed 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 GNU/Linux
+mariadb                          RUNNING   pid 39, uptime 0:00:12
+redis                            RUNNING   pid 40, uptime 0:00:12
+scheduler                        RUNNING   pid 175, uptime 0:00:02
+watch                            RUNNING   pid 38, uptime 0:00:12
+web                              RUNNING   pid 102, uptime 0:00:09
+worker                           RUNNING   pid 163, uptime 0:00:03
+               total        used        free      shared  buff/cache   available
+Mem:            1970         490        1212         122         419        1479
+Swap:              0           0           0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        9.8G  2.3G  7.6G  24% /
+tmpfs           986M  8.0K  986M   1% /run
+tmpfs           986M  4.0K  986M   1% /tmp
+USER         PID    PPID   RSS ELAPSED COMMAND
+mysql         39       5 157464     11 mariadbd --no-defaults --datadir=/var/lib/pixelfed/mysql --socket=/run/mysqld/mysqld.sock --bind-address=127.0.
+www-data     102       5 153208      8 frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile
+www-data     163       5 106004      2 php artisan queue:work redis --tries=3 --timeout=300 --memory=400 --queue=high,inbox,pushnotify,follow,default,
+www-data     175       5 105396      1 php artisan schedule:work
+root           5       1 31272      13 /usr/bin/python3 /usr/bin/supervisord -c /etc/supervisor/supervisord.conf
+redis         40       5 15420      11 redis-server 127.0.0.1:6379
+root         220     215  4116       0 ps -eo user,pid,ppid,rss,etimes,args --sort=-rss
+root          38       5  3656      11 bash /usr/local/bin/pixelfed watch
+root           1       0  3480      13 bash /usr/local/bin/pixelfed serve
+root         222     215  2016       0 head -40
+root         215       0  1948       0 sh -c uname -a; supervisorctl status; free -m; df -h / /run /tmp; ps -eo user,pid,ppid,rss,etimes,args --sort=-
+root         221     215  1832       0 cut -c1-150
+=== inside mch_617689b45e462e89b74d logs 40
+==> /run/pixelfed/supervisord.log <==
+2026-12-24 02:34:45,801 INFO Set uid to user 0 succeeded
+2026-12-24 02:34:45,825 INFO RPC interface 'supervisor' initialized
+2026-12-24 02:34:45,825 CRIT Server 'unix_http_server' running without any HTTP authentication checking
+2026-12-24 02:34:45,825 INFO supervisord started with pid 5
+2026-12-24 02:34:46,827 INFO spawned: 'watch' with pid 38
+2026-12-24 02:34:46,828 INFO spawned: 'mariadb' with pid 39
+2026-12-24 02:34:46,861 INFO spawned: 'redis' with pid 40
+2026-12-24 02:34:48,192 INFO success: watch entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:48,192 INFO success: mariadb entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:48,192 INFO success: redis entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:49,728 INFO spawned: 'web' with pid 102
+2026-12-24 02:34:50,765 INFO success: web entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:55,118 INFO spawned: 'worker' with pid 163
+2026-12-24 02:34:56,120 INFO success: worker entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 02:34:56,131 INFO spawned: 'scheduler' with pid 175
+2026-12-24 02:34:57,149 INFO success: scheduler entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+
+==> /var/lib/pixelfed/log/mariadb.log <==
+2026-12-24  2:34:47 0 [Note] Starting MariaDB 11.8.9-MariaDB-0+deb13u1 from Debian source revision bf9193a939f515e95dd8def1a5468088c91cede6 server_uid HzjHzyT2PAkNy9IsC9D84d0xyrc= as process 39
+2026-12-24  2:34:48 0 [Note] InnoDB: Compressed tables use zlib 1.3.1
+2026-12-24  2:34:48 0 [Note] InnoDB: Number of transaction pools: 1
+2026-12-24  2:34:48 0 [Note] InnoDB: Using AVX512 instructions
+2026-12-24  2:34:48 0 [Note] InnoDB: Using io_uring
+2026-12-24  2:34:48 0 [Note] InnoDB: innodb_buffer_pool_size_max=8388608m, innodb_buffer_pool_size=128m
+2026-12-24  2:34:48 0 [Note] InnoDB: Completed initialization of buffer pool
+2026-12-24  2:34:48 0 [Note] InnoDB: File system buffers for log disabled (block size=512 bytes)
+2026-12-24  2:34:48 0 [Note] InnoDB: End of log at LSN=61738329
+2026-12-24  2:34:48 0 [Note] InnoDB: Opened 3 undo tablespaces
+2026-12-24  2:34:48 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-12-24  2:34:48 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-24  2:34:48 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-24  2:34:48 0 [Note] InnoDB: log sequence number 61738329; transaction id 7991
+2026-12-24  2:34:48 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-24  2:34:48 0 [Note] Plugin 'wsrep-provider' is disabled.
+2026-12-24  2:34:48 0 [Note] InnoDB: Loading buffer pool(s) from /var/lib/pixelfed/mysql/ib_buffer_pool
+2026-12-24  2:34:49 0 [Note] Server socket created on IP: '127.0.0.1', port: '3306'.
+2026-12-24  2:34:49 0 [Warning] 'proxies_priv' entry '@% mysql@buildkitsandbox' ignored in --skip-name-resolve mode.
+2026-12-24  2:34:49 0 [Note] mariadbd: Event Scheduler: Loaded 0 events
+2026-12-24  2:34:49 0 [Note] mariadbd: ready for connections.
+Version: '11.8.9-MariaDB-0+deb13u1 from Debian'  socket: '/run/mysqld/mysqld.sock'  port: 3306  -- Please help get to 10k stars at https://github.com/MariaDB/Server
+2026-12-24  2:34:49 0 [Note] InnoDB: Buffer pool(s) load completed at 261224  2:34:49
+
+==> /var/lib/pixelfed/log/php.log <==
+
+==> /var/lib/pixelfed/log/redis.log <==
+40:C 24 Dec 2026 02:34:46.941 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+40:C 24 Dec 2026 02:34:46.941 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+40:C 24 Dec 2026 02:34:46.941 * Redis version=8.0.2, bits=64, commit=00000000, modified=0, pid=40, just started
+40:C 24 Dec 2026 02:34:46.941 * Configuration loaded
+40:M 24 Dec 2026 02:34:46.945 * monotonic clock: POSIX clock_gettime
+40:M 24 Dec 2026 02:34:46.960 * Running mode=standalone, port=6379.
+40:M 24 Dec 2026 02:34:46.963 * Server initialized
+40:M 24 Dec 2026 02:34:46.965 * Reading RDB base file on AOF loading...
+40:M 24 Dec 2026 02:34:46.966 * Loading RDB produced by version 8.0.2
+40:M 24 Dec 2026 02:34:46.966 * RDB age 137 seconds
+40:M 24 Dec 2026 02:34:46.966 * RDB memory usage when created 0.64 Mb
+40:M 24 Dec 2026 02:34:46.966 * RDB is base AOF
+40:M 24 Dec 2026 02:34:46.966 * Done loading RDB, keys loaded: 0, keys expired: 0.
+40:M 24 Dec 2026 02:34:46.970 * DB loaded from base file appendonly.aof.1.base.rdb: 0.005 seconds
+40:M 24 Dec 2026 02:34:47.020 * DB loaded from incr file appendonly.aof.1.incr.aof: 0.050 seconds
+40:M 24 Dec 2026 02:34:47.020 * DB loaded from append only file: 0.056 seconds
+40:M 24 Dec 2026 02:34:47.026 * Opening AOF incr file appendonly.aof.1.incr.aof on server start
+40:M 24 Dec 2026 02:34:47.026 * Ready to accept connections tcp
+
+==> /var/lib/pixelfed/log/scheduler.log <==
+
+==> /var/lib/pixelfed/log/watch.log <==
+
+==> /var/lib/pixelfed/log/web.log <==
+🚀 Running optimize command: "php artisan optimize"...
+
+   INFO  Caching framework bootstrap, configuration, and metadata.  
+
+  config ........................................................ 53.66ms DONE
+  events ......................................................... 8.85ms DONE
+  routes ....................................................... 160.07ms DONE
+  views ........................................................ 367.55ms DONE
+
+
+==> /var/lib/pixelfed/log/worker.log <==
+tail: cannot open '/var/lib/pixelfed/storage/logs/laravel.log' for reading: No such file or directory
+=== vx version
+vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+=== vx cluster version
+The cluster runs build f4b34be023851dd2.
+It applies changes by rules 9.
+=== vx node get worker-0
+                Name: worker-0
+                Kind: worker
+        Architecture: x86-64
+             Address: 10.255.255.249
+          Membership: serving
+           Placement: included
+              Health: alive
+          Processors: 8
+              Memory: 7.7 GiB
+       Memory in use: 4 GiB
+  Memory reclaimable: 3.5 GiB
+        Memory given: 2 GiB
+                Pool: 32 GiB
+           Pool free: 29.7 GiB
+                Disk: 57 GiB
+           Disk used: 11.9 GiB
+ Not in the pool yet: 0 B
+Cached from the pool: 480.7 MiB
+          Overcommit: 1
+               Build: f4b34be023851dd2
+       Applies rules: 5-9
+
+=== vx cluster pool
+VOLUME  SIZE    USED     HANDED  FREE      WORKERS
+local   32 GiB  2.3 GiB  32 GiB  29.7 GiB  worker-0 2.3 GiB of 32 GiB
+Kept for new disks, points and memory: 16 GiB.
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine

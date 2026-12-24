@@ -1,0 +1,1131 @@
+      ok  the original runs v0.15.2
+      29 ms  point-taken
+│ Waiting for the point pnt_5a6dad801923e33664f7…
+    5831 ms  point-ready
+│ Waiting for the disk dsk_d909477dcaf69ffb0532…
+│ Creating machine mch_1c63d0fa1d3ca6604adb
+     278 ms  fork-running
+      ok  the fork starts as v0.15.2, with what the original had
+update: old release finished its jobs and stopped    3788 ms
+update: 65 database changes                         10078 ms
+update: new address                                  2300 ms
+update: new release started                          3825 ms
+update: no page for 19991 ms
+
+      ok  the fork runs v0.16.0-beta.1 under its own address
+      ok  the fork has the same people, posts and pictures
+      ok  the fork saves, and every picture loads from its own address
+      ok  the original still runs v0.15.2
+      ok  the original has the same people, posts and pictures
+      ok  the original still saves, and every picture loads
+      ok  the fork has the comment from before the point
+      ok  the fork has no comment from after the point
+      ok  the original has all three of its comments
+      ok  the original doesn't have the comment of the fork
+      ok  the original answered every time
+      ok  no way to the internet
+      ok  no way to the internet
+=== answers of the original
+1798075575091 page
+1798075575512 page
+1798075575655 page
+1798075575797 page
+1798075575955 page
+1798075576216 page
+1798075576430 page
+1798075576560 page
+1798075576704 page
+1798075576841 page
+1798075576973 page
+1798075577140 page
+1798075577279 page
+1798075577480 page
+1798075577648 page
+1798075577813 page
+1798075577988 page
+1798075578384 page
+1798075578576 page
+1798075578712 page
+1798075578846 page
+1798075578999 page
+1798075579133 page
+1798075579271 page
+1798075579473 page
+1798075579623 page
+1798075579756 page
+1798075579890 page
+1798075580028 page
+1798075580224 page
+1798075580365 page
+1798075580551 page
+1798075580775 page
+1798075581008 page
+1798075581207 page
+1798075581363 page
+1798075581511 page
+1798075581661 page
+1798075581805 page
+1798075581990 page
+1798075582135 page
+1798075582272 page
+1798075582424 page
+1798075582573 page
+1798075582698 page
+1798075582825 page
+1798075583002 page
+1798075583176 page
+1798075583395 page
+1798075583587 page
+1798075583781 page
+1798075583990 page
+1798075584212 page
+1798075584397 page
+1798075584579 page
+1798075584747 page
+1798075584917 page
+1798075585096 page
+1798075585263 page
+1798075585445 page
+1798075585691 page
+1798075585877 page
+1798075586022 page
+1798075586285 page
+1798075586446 page
+1798075586622 page
+1798075586771 page
+1798075586971 page
+1798075587136 page
+1798075587294 page
+1798075587470 page
+1798075587708 page
+1798075587848 page
+1798075587985 page
+1798075588122 page
+1798075588287 page
+1798075588441 page
+1798075588581 page
+1798075588720 page
+1798075588899 page
+1798075589080 page
+1798075589223 page
+1798075589365 page
+1798075589507 page
+1798075589655 page
+1798075589793 page
+1798075589930 page
+1798075590069 page
+1798075590211 page
+1798075590372 page
+1798075590514 page
+1798075590655 page
+1798075590791 page
+1798075590934 page
+1798075591074 page
+1798075591258 page
+1798075591412 page
+1798075591563 page
+1798075591755 page
+1798075591998 page
+1798075592215 page
+1798075592398 page
+1798075592598 page
+1798075592826 page
+1798075593086 page
+1798075593295 page
+1798075593514 page
+1798075593676 page
+1798075593889 page
+1798075594089 page
+1798075594261 page
+1798075594470 page
+1798075594628 page
+1798075594815 page
+1798075594990 page
+1798075595136 page
+1798075595293 page
+1798075595509 page
+1798075595731 page
+1798075595910 page
+1798075596096 page
+1798075596287 page
+1798075596510 page
+1798075596768 page
+1798075596995 page
+1798075597220 page
+1798075597490 page
+1798075597747 page
+1798075597929 page
+1798075598169 page
+1798075598345 page
+1798075598506 page
+1798075598652 page
+1798075598812 page
+1798075598950 page
+1798075599099 page
+1798075599250 page
+1798075599394 page
+1798075599580 page
+1798075599784 page
+1798075599929 page
+1798075600069 page
+1798075600219 page
+1798075600366 page
+1798075600527 page
+1798075600679 page
+1798075600815 page
+1798075600971 page
+1798075601153 page
+1798075601322 page
+1798075601498 page
+1798075601657 page
+1798075601881 page
+1798075602109 page
+1798075602284 page
+1798075602432 page
+1798075602624 page
+1798075602811 page
+1798075602953 page
+1798075603101 page
+1798075603238 page
+1798075603400 page
+1798075603590 page
+1798075603733 page
+1798075603888 page
+1798075604061 page
+1798075604215 page
+1798075604372 page
+1798075604522 page
+1798075604678 page
+1798075604841 page
+1798075605023 page
+1798075605181 page
+1798075605326 page
+1798075605494 page
+1798075605647 page
+1798075605785 page
+1798075605920 page
+1798075606055 page
+1798075606196 page
+1798075606354 page
+1798075606485 page
+1798075606618 page
+1798075606760 page
+1798075606913 page
+1798075607067 page
+1798075607203 page
+1798075607336 page
+1798075607466 page
+1798075607607 page
+1798075607739 page
+1798075607892 page
+1798075608035 page
+1798075608178 page
+1798075608351 page
+1798075608512 page
+1798075608661 page
+1798075608806 page
+1798075608952 page
+1798075609098 page
+1798075609235 page
+1798075609386 page
+1798075609533 page
+1798075609677 page
+1798075609851 page
+1798075610014 page
+1798075610148 page
+1798075610275 page
+1798075610409 page
+1798075610548 page
+1798075610686 page
+1798075610836 page
+1798075610978 page
+1798075611121 page
+1798075611322 page
+1798075611492 page
+1798075611642 page
+1798075611785 page
+1798075611935 page
+1798075612072 page
+1798075612208 page
+1798075612339 page
+1798075612493 page
+1798075612644 page
+1798075612797 page
+1798075612935 page
+1798075613074 page
+1798075613210 page
+1798075613349 page
+1798075613477 page
+1798075613602 page
+1798075613733 page
+1798075613864 page
+1798075613996 page
+1798075614134 page
+1798075614332 page
+1798075614460 page
+1798075614588 page
+1798075614723 page
+1798075614859 page
+1798075615018 page
+1798075615183 page
+1798075615321 page
+1798075615462 page
+1798075615599 page
+1798075615734 page
+1798075615864 page
+1798075615997 page
+1798075616129 page
+1798075616263 page
+1798075616395 page
+1798075616529 page
+1798075616659 page
+1798075616790 page
+1798075616919 page
+1798075617048 page
+1798075617178 page
+1798075617309 page
+1798075617443 page
+1798075617572 page
+1798075617701 page
+1798075617831 page
+1798075617962 page
+1798075618100 page
+1798075618230 page
+1798075618366 page
+1798075618496 page
+1798075618622 page
+1798075618746 page
+1798075618871 page
+1798075619009 page
+=== answers of the fork
+1798075582224 page
+1798075582433 page
+1798075582604 page
+1798075582764 page
+1798075583008 page
+1798075583259 page
+1798075583639 page
+1798075583922 none
+1798075584060 none
+1798075584231 none
+1798075584374 none
+1798075584533 none
+1798075584659 none
+1798075584789 none
+1798075584922 none
+1798075585108 none
+1798075585250 none
+1798075585386 none
+1798075585537 none
+1798075585701 none
+1798075585841 none
+1798075585968 none
+1798075586096 none
+1798075586223 none
+1798075586349 none
+1798075586474 none
+1798075586604 none
+1798075586727 none
+1798075586915 none
+1798075587102 none
+1798075587235 none
+1798075587376 none
+1798075587503 none
+1798075587634 none
+1798075587755 none
+1798075587872 none
+1798075587990 none
+1798075588108 none
+1798075588227 none
+1798075588347 none
+1798075588475 none
+1798075588595 none
+1798075588720 none
+1798075588850 none
+1798075588971 none
+1798075589092 none
+1798075589215 none
+1798075589334 none
+1798075589460 none
+1798075589582 none
+1798075589703 none
+1798075589837 none
+1798075589955 none
+1798075590077 none
+1798075590205 none
+1798075590346 none
+1798075590483 none
+1798075590602 none
+1798075590720 none
+1798075590844 none
+1798075590969 none
+1798075591088 none
+1798075591230 none
+1798075591360 none
+1798075591482 none
+1798075591606 none
+1798075591753 none
+1798075591921 none
+1798075592055 none
+1798075592194 none
+1798075592328 none
+1798075592474 none
+1798075592616 none
+1798075592775 none
+1798075592911 none
+1798075593042 none
+1798075593177 none
+1798075593328 none
+1798075593482 none
+1798075593608 none
+1798075593755 none
+1798075593894 none
+1798075594024 none
+1798075594159 none
+1798075594300 none
+1798075594455 none
+1798075594585 none
+1798075594731 none
+1798075594866 none
+1798075595005 none
+1798075595145 none
+1798075595275 none
+1798075595401 none
+1798075595532 none
+1798075595666 none
+1798075595802 none
+1798075595941 none
+1798075596088 none
+1798075596235 none
+1798075596381 none
+1798075596562 none
+1798075596727 none
+1798075596868 none
+1798075597011 none
+1798075597149 none
+1798075597289 none
+1798075597446 none
+1798075597610 none
+1798075597761 none
+1798075597935 none
+1798075598086 none
+1798075598222 none
+1798075598352 none
+1798075598486 none
+1798075598616 none
+1798075598742 none
+1798075598860 none
+1798075598980 none
+1798075599102 none
+1798075599234 none
+1798075599356 none
+1798075599478 none
+1798075599609 none
+1798075599767 none
+1798075599896 none
+1798075600016 none
+1798075600139 none
+1798075600263 none
+1798075600389 none
+1798075600519 none
+1798075600651 none
+1798075600771 none
+1798075600903 none
+1798075601054 none
+1798075601191 none
+1798075601318 none
+1798075601468 none
+1798075601603 none
+1798075601735 none
+1798075601901 none
+1798075602081 none
+1798075602215 none
+1798075602335 none
+1798075602874 none
+1798075603027 page
+1798075603200 page
+1798075603351 page
+1798075603505 page
+1798075603644 page
+1798075603816 page
+1798075603991 page
+1798075604197 page
+1798075604377 page
+1798075604535 page
+1798075604704 page
+1798075604873 page
+1798075605051 page
+1798075605227 page
+1798075605833 page
+1798075605967 page
+1798075606104 page
+1798075606244 page
+1798075606408 page
+1798075606547 page
+1798075606685 page
+1798075606837 page
+1798075606999 page
+1798075607136 page
+1798075607281 page
+1798075607424 page
+1798075607567 page
+1798075607714 page
+1798075607893 page
+1798075608030 page
+1798075608170 page
+1798075608330 page
+1798075608504 page
+1798075608640 page
+1798075608782 page
+1798075608930 page
+1798075609079 page
+1798075609223 page
+1798075609357 page
+1798075609509 page
+1798075609652 page
+1798075609846 page
+1798075610003 page
+1798075610143 page
+1798075610273 page
+1798075610408 page
+1798075610538 page
+1798075610673 page
+1798075610829 page
+1798075610964 page
+1798075611103 page
+1798075611283 page
+1798075611455 page
+1798075611601 page
+1798075611732 page
+1798075611871 page
+1798075612013 page
+1798075612148 page
+1798075612275 page
+1798075612407 page
+1798075612540 page
+1798075612700 page
+1798075612834 page
+1798075612969 page
+1798075613101 page
+1798075613230 page
+1798075613363 page
+1798075613489 page
+1798075613619 page
+1798075613764 page
+1798075613893 page
+1798075614025 page
+1798075614165 page
+1798075614369 page
+1798075614503 page
+1798075614634 page
+1798075614773 page
+1798075614910 page
+1798075615065 page
+1798075615214 page
+1798075615348 page
+1798075615485 page
+1798075615664 page
+1798075615803 page
+1798075615938 page
+1798075616075 page
+1798075616209 page
+1798075616341 page
+1798075616469 page
+1798075616597 page
+1798075616728 page
+1798075616857 page
+1798075616983 page
+1798075617109 page
+1798075617234 page
+1798075617359 page
+1798075617485 page
+1798075617610 page
+1798075617734 page
+1798075617869 page
+1798075617996 page
+1798075618126 page
+1798075618256 page
+1798075618386 page
+1798075618514 page
+1798075618645 page
+1798075618785 page
+1798075618914 page
+1798075619048 page
+
+machine running, first page after  3560 ms, 17713 ms (from start.sh)
+point taken, then ready after      29 ms, 5831 ms
+fork running, first page after     278 ms, 932 ms
+original meanwhile                 226 pages, 0 failures, at most 421 ms from one page to the next
+fork without a page                19388 ms, of which: old release finished its jobs and stopped 3788 ms, 65 database changes 10078 ms, new address 2300 ms, new release started 3825 ms
+in both, unchanged                 4 avatar, 32 file, 3 follow, 4 person, 14 post
+memory in use                      original 478 MiB, fork 534 MiB
+raw output                         REPO/experiments/pixelfed/vm/results/try-20261224-032612.txt
+all checks passed
+=== vx machine get mch_eecc69e6a3a706dc490b
+          ID: mch_eecc69e6a3a706dc490b
+        Name: pixelfed
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-0
+  Processors: 2 of at most 2
+      Memory: 2 GiB of at most 2 GiB
+     Devices: boot  block  dsk_5790a04166e3295a305f
+              eth0  net  net_f629a1be18d20e9eda20  10.64.0.2  out: nothing
+     Command: pixelfed serve
+     Workdir: /var/www/html
+        User: root
+   Variables: APP_BASE_DIR=/var/www/html
+              CADDY_ACME_PROFILE=off
+              CADDY_ADMIN=off
+              CADDY_AUTO_HTTPS=off
+              CADDY_GLOBAL_OPTIONS=
+              CADDY_HTTPS_PORT=8443
+              CADDY_HTTPS_SERVER_ADDRESS=https://
+              CADDY_HTTP_PORT=8080
+              CADDY_HTTP_SERVER_ADDRESS=http://
+              CADDY_LOG_FORMAT=auto
+              CADDY_LOG_OUTPUT=stderr
+              CADDY_PHP_SERVER_OPTIONS=
+              CADDY_SERVER_EXTRA_DIRECTIVES=
+              CADDY_SERVER_ROOT=/var/www/html/public
+              COMPOSER_ALLOW_SUPERUSER=1
+              COMPOSER_HOME=/composer
+              COMPOSER_MAX_PARALLEL_HTTP=24
+              DISABLE_DEFAULT_CONFIG=false
+              FRANKENPHP_CONFIG=
+              GODEBUG=cgocheck=0
+              GPG_KEYS=1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A80D6691719C8AA23F5BE9C7097D4 D95C03BC702BE9515344AE3374E44BC9067701A5
+              HEALTHCHECK_PATH=/healthcheck
+              LOG_OUTPUT_LEVEL=info
+              PATH=/usr/local/vips/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PHPIZE_DEPS=autoconf \x09\x09dpkg-dev \x09\x09file \x09\x09g++ \x09\x09gcc \x09\x09libc-dev \x09\x09make \x09\x09pkg-config \x09\x09re2c
+              PHP_ASC_URL=https://www.php.net/distributions/php-8.5.13.tar.xz.asc
+              PHP_CFLAGS=-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64
+              PHP_CPPFLAGS=-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64
+              PHP_DATE_TIMEZONE=UTC
+              PHP_DISABLE_FUNCTIONS=
+              PHP_DISPLAY_ERRORS=Off
+              PHP_DISPLAY_STARTUP_ERRORS=Off
+              PHP_ERROR_LOG=/dev/stderr
+              PHP_ERROR_REPORTING=22527
+              PHP_FILE_UPLOADS=On
+              PHP_HTML_ERRORS=On
+              PHP_INI_DIR=/usr/local/etc/php
+              PHP_LDFLAGS=-Wl,-O1 -pie
+              PHP_MAX_EXECUTION_TIME=99
+              PHP_MAX_FILE_UPLOADS=20
+              PHP_MAX_INPUT_TIME=-1
+              PHP_MAX_INPUT_VARS=1000
+              PHP_MEMORY_LIMIT=256M
+              PHP_OPCACHE_ENABLE=0
+              PHP_OPCACHE_ENABLE_CLI=1
+              PHP_OPCACHE_ENABLE_FILE_OVERRIDE=0
+              PHP_OPCACHE_FORCE_RESTART_TIMEOUT=180
+              PHP_OPCACHE_INTERNED_STRINGS_BUFFER=32
+              PHP_OPCACHE_JIT=off
+              PHP_OPCACHE_JIT_BUFFER_SIZE=0
+              PHP_OPCACHE_MAX_ACCELERATED_FILES=32531
+              PHP_OPCACHE_MEMORY_CONSUMPTION=256
+              PHP_OPCACHE_PRELOAD=
+              PHP_OPCACHE_PRELOAD_USER=
+              PHP_OPCACHE_REVALIDATE_FREQ=2
+              PHP_OPCACHE_SAVE_COMMENTS=1
+              PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
+              PHP_OPEN_BASEDIR=
+              PHP_POST_MAX_SIZE=100M
+              PHP_REALPATH_CACHE_SIZE=4096K
+              PHP_REALPATH_CACHE_TTL=600
+              PHP_SESSION_COOKIE_HTTPONLY=On
+              PHP_SESSION_COOKIE_SECURE=false
+              PHP_SESSION_UPLOAD_PROGRESS_ENABLED=0
+              PHP_SHA256=607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f
+              PHP_UPLOAD_MAX_FILE_SIZE=100M
+              PHP_URL=https://www.php.net/distributions/php-8.5.13.tar.xz
+              PHP_VERSION=8.5.13
+              PHP_ZEND_DETECT_UNICODE=
+              PHP_ZEND_MULTIBYTE=Off
+              PKG_CONFIG_PATH=/usr/local/vips/lib/pkgconfig
+              SHOW_WELCOME_MESSAGE=true
+              SSL_CERTIFICATE_FILE=/etc/ssl/private/self-signed-web.crt
+              SSL_MODE=off
+              SSL_PRIVATE_KEY_FILE=/etc/ssl/private/self-signed-web.key
+              TRUSTED_PROXY=cloudflare
+              XDG_CONFIG_HOME=/config
+              XDG_DATA_HOME=/data
+      Labels: pixelfed=machine
+
+=== inside mch_eecc69e6a3a706dc490b state
+release 0.15.2
+address http://pixelfed.localhost:18081
+memory 478
+running 5
+deaths 0
+=== vx machine exec mch_eecc69e6a3a706dc490b --no-terminal --timeout 20s -- sh -c uname -a; supervisorctl status; free -m; df -h / /run /tmp; ps -eo user,pid,ppid,rss,etimes,args --sort=-rss | cut -c1-150 | head -40
+Linux pixelfed 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 GNU/Linux
+mariadb                          RUNNING   pid 36, uptime 0:01:15
+redis                            RUNNING   pid 37, uptime 0:01:15
+scheduler                        RUNNING   pid 224, uptime 0:01:01
+watch                            RUNNING   pid 34, uptime 0:01:15
+web                              RUNNING   pid 106, uptime 0:01:10
+worker                           RUNNING   pid 212, uptime 0:01:02
+               total        used        free      shared  buff/cache   available
+Mem:            1970         477        1212         132         443        1493
+Swap:              0           0           0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        9.8G  2.3G  7.6G  23% /
+tmpfs           986M  8.0K  986M   1% /run
+tmpfs           986M  4.0K  986M   1% /tmp
+USER         PID    PPID   RSS ELAPSED COMMAND
+mysql         36       5 161768     74 mariadbd --no-defaults --datadir=/var/lib/pixelfed/mysql --socket=/run/mysqld/mysqld.sock --bind-address=127.0.
+www-data     106       5 154864     70 frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile
+www-data     212       5 111156     62 php artisan queue:work redis --tries=3 --timeout=300 --memory=400 --queue=high,inbox,pushnotify,follow,default,
+www-data     224       5 105776     61 php artisan schedule:work
+root           5       1 31132      76 /usr/bin/python3 /usr/bin/supervisord -c /etc/supervisor/supervisord.conf
+redis         37       5 15308      74 redis-server 127.0.0.1:6379
+root         348     343  4116       0 ps -eo user,pid,ppid,rss,etimes,args --sort=-rss
+root          34       5  3540      74 bash /usr/local/bin/pixelfed watch
+root           1       0  3448      77 bash /usr/local/bin/pixelfed serve
+root         350     343  1964       0 head -40
+root         349     343  1876       0 cut -c1-150
+root         343       0  1836       0 sh -c uname -a; supervisorctl status; free -m; df -h / /run /tmp; ps -eo user,pid,ppid,rss,etimes,args --sort=-
+=== inside mch_eecc69e6a3a706dc490b logs 40
+==> /run/pixelfed/supervisord.log <==
+2026-12-24 01:25:43,920 INFO Set uid to user 0 succeeded
+2026-12-24 01:25:43,950 INFO RPC interface 'supervisor' initialized
+2026-12-24 01:25:43,950 CRIT Server 'unix_http_server' running without any HTTP authentication checking
+2026-12-24 01:25:43,950 INFO supervisord started with pid 5
+2026-12-24 01:25:44,955 INFO spawned: 'watch' with pid 34
+2026-12-24 01:25:44,960 INFO spawned: 'mariadb' with pid 36
+2026-12-24 01:25:45,000 INFO spawned: 'redis' with pid 37
+2026-12-24 01:25:46,729 INFO success: watch entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:46,729 INFO success: mariadb entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:46,729 INFO success: redis entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:49,167 INFO spawned: 'web' with pid 106
+2026-12-24 01:25:50,220 INFO success: web entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:57,175 INFO spawned: 'worker' with pid 212
+2026-12-24 01:25:58,177 INFO success: worker entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:58,184 INFO spawned: 'scheduler' with pid 224
+2026-12-24 01:25:59,206 INFO success: scheduler entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+
+==> /var/lib/pixelfed/log/mariadb.log <==
+2026-12-24  1:25:45 0 [Note] Starting MariaDB 11.8.9-MariaDB-0+deb13u1 from Debian source revision bf9193a939f515e95dd8def1a5468088c91cede6 server_uid HzjHzyT2PAkNy9IsC9D84d0xyrc= as process 36
+2026-12-24  1:25:46 0 [Note] InnoDB: Compressed tables use zlib 1.3.1
+2026-12-24  1:25:46 0 [Note] InnoDB: Number of transaction pools: 1
+2026-12-24  1:25:46 0 [Note] InnoDB: Using AVX512 instructions
+2026-12-24  1:25:46 0 [Note] InnoDB: Using io_uring
+2026-12-24  1:25:46 0 [Note] InnoDB: innodb_buffer_pool_size_max=8388608m, innodb_buffer_pool_size=128m
+2026-12-24  1:25:46 0 [Note] InnoDB: Completed initialization of buffer pool
+2026-12-24  1:25:46 0 [Note] InnoDB: File system buffers for log disabled (block size=512 bytes)
+2026-12-24  1:25:47 0 [Note] InnoDB: End of log at LSN=61671318
+2026-12-24  1:25:47 0 [Note] InnoDB: Opened 3 undo tablespaces
+2026-12-24  1:25:47 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-12-24  1:25:47 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-24  1:25:47 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-24  1:25:47 0 [Note] InnoDB: log sequence number 61671318; transaction id 7987
+2026-12-24  1:25:47 0 [Note] InnoDB: Loading buffer pool(s) from /var/lib/pixelfed/mysql/ib_buffer_pool
+2026-12-24  1:25:47 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-24  1:25:47 0 [Note] Plugin 'wsrep-provider' is disabled.
+2026-12-24  1:25:48 0 [Note] Server socket created on IP: '127.0.0.1', port: '3306'.
+2026-12-24  1:25:48 0 [Warning] 'proxies_priv' entry '@% mysql@buildkitsandbox' ignored in --skip-name-resolve mode.
+2026-12-24  1:25:48 0 [Note] mariadbd: Event Scheduler: Loaded 0 events
+2026-12-24  1:25:48 0 [Note] mariadbd: ready for connections.
+Version: '11.8.9-MariaDB-0+deb13u1 from Debian'  socket: '/run/mysqld/mysqld.sock'  port: 3306  -- Please help get to 10k stars at https://github.com/MariaDB/Server
+2026-12-24  1:25:48 0 [Note] InnoDB: Buffer pool(s) load completed at 261224  1:25:48
+
+==> /var/lib/pixelfed/log/php.log <==
+
+==> /var/lib/pixelfed/log/redis.log <==
+37:C 24 Dec 2026 01:25:45.225 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+37:C 24 Dec 2026 01:25:45.226 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+37:C 24 Dec 2026 01:25:45.226 * Redis version=8.0.2, bits=64, commit=00000000, modified=0, pid=37, just started
+37:C 24 Dec 2026 01:25:45.226 * Configuration loaded
+37:M 24 Dec 2026 01:25:45.239 * monotonic clock: POSIX clock_gettime
+37:M 24 Dec 2026 01:25:45.284 * Running mode=standalone, port=6379.
+37:M 24 Dec 2026 01:25:45.302 * Server initialized
+37:M 24 Dec 2026 01:25:45.337 * Reading RDB base file on AOF loading...
+37:M 24 Dec 2026 01:25:45.337 * Loading RDB produced by version 8.0.2
+37:M 24 Dec 2026 01:25:45.337 * RDB age 253 seconds
+37:M 24 Dec 2026 01:25:45.337 * RDB memory usage when created 0.64 Mb
+37:M 24 Dec 2026 01:25:45.337 * RDB is base AOF
+37:M 24 Dec 2026 01:25:45.337 * Done loading RDB, keys loaded: 0, keys expired: 0.
+37:M 24 Dec 2026 01:25:45.338 * DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+37:M 24 Dec 2026 01:25:45.440 * DB loaded from incr file appendonly.aof.1.incr.aof: 0.102 seconds
+37:M 24 Dec 2026 01:25:45.440 * DB loaded from append only file: 0.104 seconds
+37:M 24 Dec 2026 01:25:45.450 * Opening AOF incr file appendonly.aof.1.incr.aof on server start
+37:M 24 Dec 2026 01:25:45.450 * Ready to accept connections tcp
+
+==> /var/lib/pixelfed/log/scheduler.log <==
+   INFO  No scheduled commands are ready to run.  
+
+
+==> /var/lib/pixelfed/log/watch.log <==
+
+==> /var/lib/pixelfed/log/web.log <==
+🚀 Running optimize command: "php artisan optimize"...
+
+   INFO  Caching framework bootstrap, configuration, and metadata.  
+
+  config ........................................................ 78.19ms DONE
+  events ........................................................ 13.22ms DONE
+  routes ....................................................... 241.48ms DONE
+  views ........................................................ 639.19ms DONE
+
+
+==> /var/lib/pixelfed/log/worker.log <==
+  2026-12-24 01:26:17 App\Jobs\StatusPipeline\NewStatusPipeline ...... RUNNING
+  2026-12-24 01:26:18 App\Jobs\StatusPipeline\NewStatusPipeline  525.08ms DONE
+  2026-12-24 01:26:18 App\Jobs\CommentPipeline\CommentPipeline ....... RUNNING
+  2026-12-24 01:26:18 App\Jobs\CommentPipeline\CommentPipeline . 534.80ms DONE
+  2026-12-24 01:26:18 App\Jobs\StatusPipeline\StatusEntityLexer ...... RUNNING
+  2026-12-24 01:26:18 App\Jobs\StatusPipeline\StatusEntityLexer . 16.65ms DONE
+  2026-12-24 01:26:27 App\Jobs\StatusPipeline\NewStatusPipeline ...... RUNNING
+  2026-12-24 01:26:27 App\Jobs\StatusPipeline\NewStatusPipeline .. 3.88ms DONE
+  2026-12-24 01:26:27 App\Jobs\CommentPipeline\CommentPipeline ....... RUNNING
+  2026-12-24 01:26:27 App\Jobs\CommentPipeline\CommentPipeline .. 16.89ms DONE
+  2026-12-24 01:26:27 App\Jobs\StatusPipeline\StatusEntityLexer ...... RUNNING
+  2026-12-24 01:26:27 App\Jobs\StatusPipeline\StatusEntityLexer . 24.90ms DONE
+  2026-12-24 01:26:54 App\Jobs\StatusPipeline\NewStatusPipeline ...... RUNNING
+  2026-12-24 01:26:54 App\Jobs\StatusPipeline\NewStatusPipeline .. 7.30ms DONE
+  2026-12-24 01:26:54 App\Jobs\CommentPipeline\CommentPipeline ....... RUNNING
+  2026-12-24 01:26:55 App\Jobs\CommentPipeline\CommentPipeline .. 46.47ms DONE
+  2026-12-24 01:26:55 App\Jobs\StatusPipeline\StatusEntityLexer ...... RUNNING
+  2026-12-24 01:26:55 App\Jobs\StatusPipeline\StatusEntityLexer . 30.38ms DONE
+tail: cannot open '/var/lib/pixelfed/storage/logs/laravel.log' for reading: No such file or directory
+=== vx machine get mch_1c63d0fa1d3ca6604adb
+          ID: mch_1c63d0fa1d3ca6604adb
+        Name: pixelfed-fork
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-0
+  Processors: 2 of at most 2
+      Memory: 2 GiB of at most 2 GiB
+     Devices: boot  block  dsk_d909477dcaf69ffb0532
+              eth0  net  net_f629a1be18d20e9eda20  10.64.0.3  out: nothing
+     Command: pixelfed serve
+     Workdir: /var/www/html
+        User: root
+   Variables: APP_BASE_DIR=/var/www/html
+              CADDY_ACME_PROFILE=off
+              CADDY_ADMIN=off
+              CADDY_AUTO_HTTPS=off
+              CADDY_GLOBAL_OPTIONS=
+              CADDY_HTTPS_PORT=8443
+              CADDY_HTTPS_SERVER_ADDRESS=https://
+              CADDY_HTTP_PORT=8080
+              CADDY_HTTP_SERVER_ADDRESS=http://
+              CADDY_LOG_FORMAT=auto
+              CADDY_LOG_OUTPUT=stderr
+              CADDY_PHP_SERVER_OPTIONS=
+              CADDY_SERVER_EXTRA_DIRECTIVES=
+              CADDY_SERVER_ROOT=/var/www/html/public
+              COMPOSER_ALLOW_SUPERUSER=1
+              COMPOSER_HOME=/composer
+              COMPOSER_MAX_PARALLEL_HTTP=24
+              DISABLE_DEFAULT_CONFIG=false
+              FRANKENPHP_CONFIG=
+              GODEBUG=cgocheck=0
+              GPG_KEYS=1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A80D6691719C8AA23F5BE9C7097D4 D95C03BC702BE9515344AE3374E44BC9067701A5
+              HEALTHCHECK_PATH=/healthcheck
+              LOG_OUTPUT_LEVEL=info
+              PATH=/usr/local/vips/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PHPIZE_DEPS=autoconf \x09\x09dpkg-dev \x09\x09file \x09\x09g++ \x09\x09gcc \x09\x09libc-dev \x09\x09make \x09\x09pkg-config \x09\x09re2c
+              PHP_ASC_URL=https://www.php.net/distributions/php-8.5.13.tar.xz.asc
+              PHP_CFLAGS=-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64
+              PHP_CPPFLAGS=-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64
+              PHP_DATE_TIMEZONE=UTC
+              PHP_DISABLE_FUNCTIONS=
+              PHP_DISPLAY_ERRORS=Off
+              PHP_DISPLAY_STARTUP_ERRORS=Off
+              PHP_ERROR_LOG=/dev/stderr
+              PHP_ERROR_REPORTING=22527
+              PHP_FILE_UPLOADS=On
+              PHP_HTML_ERRORS=On
+              PHP_INI_DIR=/usr/local/etc/php
+              PHP_LDFLAGS=-Wl,-O1 -pie
+              PHP_MAX_EXECUTION_TIME=99
+              PHP_MAX_FILE_UPLOADS=20
+              PHP_MAX_INPUT_TIME=-1
+              PHP_MAX_INPUT_VARS=1000
+              PHP_MEMORY_LIMIT=256M
+              PHP_OPCACHE_ENABLE=0
+              PHP_OPCACHE_ENABLE_CLI=1
+              PHP_OPCACHE_ENABLE_FILE_OVERRIDE=0
+              PHP_OPCACHE_FORCE_RESTART_TIMEOUT=180
+              PHP_OPCACHE_INTERNED_STRINGS_BUFFER=32
+              PHP_OPCACHE_JIT=off
+              PHP_OPCACHE_JIT_BUFFER_SIZE=0
+              PHP_OPCACHE_MAX_ACCELERATED_FILES=32531
+              PHP_OPCACHE_MEMORY_CONSUMPTION=256
+              PHP_OPCACHE_PRELOAD=
+              PHP_OPCACHE_PRELOAD_USER=
+              PHP_OPCACHE_REVALIDATE_FREQ=2
+              PHP_OPCACHE_SAVE_COMMENTS=1
+              PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
+              PHP_OPEN_BASEDIR=
+              PHP_POST_MAX_SIZE=100M
+              PHP_REALPATH_CACHE_SIZE=4096K
+              PHP_REALPATH_CACHE_TTL=600
+              PHP_SESSION_COOKIE_HTTPONLY=On
+              PHP_SESSION_COOKIE_SECURE=false
+              PHP_SESSION_UPLOAD_PROGRESS_ENABLED=0
+              PHP_SHA256=607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f
+              PHP_UPLOAD_MAX_FILE_SIZE=100M
+              PHP_URL=https://www.php.net/distributions/php-8.5.13.tar.xz
+              PHP_VERSION=8.5.13
+              PHP_ZEND_DETECT_UNICODE=
+              PHP_ZEND_MULTIBYTE=Off
+              PKG_CONFIG_PATH=/usr/local/vips/lib/pkgconfig
+              SHOW_WELCOME_MESSAGE=true
+              SSL_CERTIFICATE_FILE=/etc/ssl/private/self-signed-web.crt
+              SSL_MODE=off
+              SSL_PRIVATE_KEY_FILE=/etc/ssl/private/self-signed-web.key
+              TRUSTED_PROXY=cloudflare
+              XDG_CONFIG_HOME=/config
+              XDG_DATA_HOME=/data
+      Labels: pixelfed=try
+
+=== inside mch_1c63d0fa1d3ca6604adb state
+release 0.16.0-beta.1
+address http://fork.localhost:18082
+memory 554
+running 5
+deaths 0
+=== vx machine exec mch_1c63d0fa1d3ca6604adb --no-terminal --timeout 20s -- sh -c uname -a; supervisorctl status; free -m; df -h / /run /tmp; ps -eo user,pid,ppid,rss,etimes,args --sort=-rss | cut -c1-150 | head -40
+Linux pixelfed-fork 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 GNU/Linux
+mariadb                          RUNNING   pid 36, uptime 0:01:16
+redis                            RUNNING   pid 37, uptime 0:01:16
+scheduler                        RUNNING   pid 388, uptime 0:00:16
+watch                            RUNNING   pid 34, uptime 0:01:16
+web                              RUNNING   pid 323, uptime 0:00:21
+worker                           RUNNING   pid 386, uptime 0:00:17
+               total        used        free      shared  buff/cache   available
+Mem:            1970         553        1080         144         513        1416
+Swap:              0           0           0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        9.8G  2.3G  7.6G  23% /
+tmpfs           986M  8.0K  986M   1% /run
+tmpfs           986M  4.0K  986M   1% /tmp
+USER         PID    PPID   RSS ELAPSED COMMAND
+mysql         36       5 191032     69 mariadbd --no-defaults --datadir=/var/lib/pixelfed/mysql --socket=/run/mysqld/mysqld.sock --bind-address=127.0.
+www-data     323       5 156016     20 frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile
+www-data     386       5 118672     17 php artisan queue:work redis --tries=3 --timeout=300 --memory=400 --queue=high,inbox,pushnotify,follow,default,
+www-data     388       5 114636     16 php artisan schedule:work
+root           5       1 31208      71 /usr/bin/python3 /usr/bin/supervisord -c /etc/supervisor/supervisord.conf
+www-data     451     449 23804       0 /usr/local/bin/php artisan schedule:run
+redis         37       5 15728      69 redis-server 127.0.0.1:6379
+root         453     446  4184       0 ps -eo user,pid,ppid,rss,etimes,args --sort=-rss
+root          34       5  3540      69 bash /usr/local/bin/pixelfed watch
+root           1       0  3448      71 bash /usr/local/bin/pixelfed serve
+root         455     446  1896       0 head -40
+root         454     446  1884       0 cut -c1-150
+root         446       0  1808       0 sh -c uname -a; supervisorctl status; free -m; df -h / /run /tmp; ps -eo user,pid,ppid,rss,etimes,args --sort=-
+www-data     449     388  1744       0 sh -c '/usr/local/bin/php' 'artisan' schedule:run
+=== inside mch_1c63d0fa1d3ca6604adb logs 40
+==> /run/pixelfed/supervisord.log <==
+2026-12-24 01:25:43,920 INFO Set uid to user 0 succeeded
+2026-12-24 01:25:43,950 INFO RPC interface 'supervisor' initialized
+2026-12-24 01:25:43,950 CRIT Server 'unix_http_server' running without any HTTP authentication checking
+2026-12-24 01:25:43,950 INFO supervisord started with pid 5
+2026-12-24 01:25:44,955 INFO spawned: 'watch' with pid 34
+2026-12-24 01:25:44,960 INFO spawned: 'mariadb' with pid 36
+2026-12-24 01:25:45,000 INFO spawned: 'redis' with pid 37
+2026-12-24 01:25:46,729 INFO success: watch entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:46,729 INFO success: mariadb entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:46,729 INFO success: redis entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:49,167 INFO spawned: 'web' with pid 106
+2026-12-24 01:25:50,220 INFO success: web entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:57,175 INFO spawned: 'worker' with pid 212
+2026-12-24 01:25:58,177 INFO success: worker entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:25:58,184 INFO spawned: 'scheduler' with pid 224
+2026-12-24 01:25:59,206 INFO success: scheduler entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:26:23,782 INFO waiting for web to stop
+2026-12-24 01:26:25,038 INFO stopped: web (exit status 0)
+2026-12-24 01:26:25,044 INFO waiting for scheduler to stop
+2026-12-24 01:26:25,840 INFO stopped: scheduler (exit status 0)
+2026-12-24 01:26:26,293 INFO waiting for worker to stop
+2026-12-24 01:26:26,669 INFO stopped: worker (exit status 0)
+2026-12-24 01:26:39,250 INFO spawned: 'web' with pid 323
+2026-12-24 01:26:40,256 INFO success: web entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:26:43,001 INFO spawned: 'worker' with pid 386
+2026-12-24 01:26:44,003 INFO success: worker entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-24 01:26:44,030 INFO spawned: 'scheduler' with pid 388
+2026-12-24 01:26:45,063 INFO success: scheduler entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+
+==> /var/lib/pixelfed/log/mariadb.log <==
+2026-12-24  1:25:45 0 [Note] Starting MariaDB 11.8.9-MariaDB-0+deb13u1 from Debian source revision bf9193a939f515e95dd8def1a5468088c91cede6 server_uid HzjHzyT2PAkNy9IsC9D84d0xyrc= as process 36
+2026-12-24  1:25:46 0 [Note] InnoDB: Compressed tables use zlib 1.3.1
+2026-12-24  1:25:46 0 [Note] InnoDB: Number of transaction pools: 1
+2026-12-24  1:25:46 0 [Note] InnoDB: Using AVX512 instructions
+2026-12-24  1:25:46 0 [Note] InnoDB: Using io_uring
+2026-12-24  1:25:46 0 [Note] InnoDB: innodb_buffer_pool_size_max=8388608m, innodb_buffer_pool_size=128m
+2026-12-24  1:25:46 0 [Note] InnoDB: Completed initialization of buffer pool
+2026-12-24  1:25:46 0 [Note] InnoDB: File system buffers for log disabled (block size=512 bytes)
+2026-12-24  1:25:47 0 [Note] InnoDB: End of log at LSN=61671318
+2026-12-24  1:25:47 0 [Note] InnoDB: Opened 3 undo tablespaces
+2026-12-24  1:25:47 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-12-24  1:25:47 0 [Note] InnoDB: Setting file './ibtmp1' size to 12.000MiB. Physically writing the file full; Please wait ...
+2026-12-24  1:25:47 0 [Note] InnoDB: File './ibtmp1' size is now 12.000MiB.
+2026-12-24  1:25:47 0 [Note] InnoDB: log sequence number 61671318; transaction id 7987
+2026-12-24  1:25:47 0 [Note] InnoDB: Loading buffer pool(s) from /var/lib/pixelfed/mysql/ib_buffer_pool
+2026-12-24  1:25:47 0 [Note] Plugin 'FEEDBACK' is disabled.
+2026-12-24  1:25:47 0 [Note] Plugin 'wsrep-provider' is disabled.
+2026-12-24  1:25:48 0 [Note] Server socket created on IP: '127.0.0.1', port: '3306'.
+2026-12-24  1:25:48 0 [Warning] 'proxies_priv' entry '@% mysql@buildkitsandbox' ignored in --skip-name-resolve mode.
+2026-12-24  1:25:48 0 [Note] mariadbd: Event Scheduler: Loaded 0 events
+2026-12-24  1:25:48 0 [Note] mariadbd: ready for connections.
+Version: '11.8.9-MariaDB-0+deb13u1 from Debian'  socket: '/run/mysqld/mysqld.sock'  port: 3306  -- Please help get to 10k stars at https://github.com/MariaDB/Server
+2026-12-24  1:25:48 0 [Note] InnoDB: Buffer pool(s) load completed at 261224  1:25:48
+
+==> /var/lib/pixelfed/log/php.log <==
+
+==> /var/lib/pixelfed/log/redis.log <==
+37:C 24 Dec 2026 01:25:45.225 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+37:C 24 Dec 2026 01:25:45.226 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+37:C 24 Dec 2026 01:25:45.226 * Redis version=8.0.2, bits=64, commit=00000000, modified=0, pid=37, just started
+37:C 24 Dec 2026 01:25:45.226 * Configuration loaded
+37:M 24 Dec 2026 01:25:45.239 * monotonic clock: POSIX clock_gettime
+37:M 24 Dec 2026 01:25:45.284 * Running mode=standalone, port=6379.
+37:M 24 Dec 2026 01:25:45.302 * Server initialized
+37:M 24 Dec 2026 01:25:45.337 * Reading RDB base file on AOF loading...
+37:M 24 Dec 2026 01:25:45.337 * Loading RDB produced by version 8.0.2
+37:M 24 Dec 2026 01:25:45.337 * RDB age 253 seconds
+37:M 24 Dec 2026 01:25:45.337 * RDB memory usage when created 0.64 Mb
+37:M 24 Dec 2026 01:25:45.337 * RDB is base AOF
+37:M 24 Dec 2026 01:25:45.337 * Done loading RDB, keys loaded: 0, keys expired: 0.
+37:M 24 Dec 2026 01:25:45.338 * DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+37:M 24 Dec 2026 01:25:45.440 * DB loaded from incr file appendonly.aof.1.incr.aof: 0.102 seconds
+37:M 24 Dec 2026 01:25:45.440 * DB loaded from append only file: 0.104 seconds
+37:M 24 Dec 2026 01:25:45.450 * Opening AOF incr file appendonly.aof.1.incr.aof on server start
+37:M 24 Dec 2026 01:25:45.450 * Ready to accept connections tcp
+
+==> /var/lib/pixelfed/log/scheduler.log <==
+   INFO  No scheduled commands are ready to run.  
+
+
+==> /var/lib/pixelfed/log/update.log <==
+  2026_12_05_121728_create_discover_removals_table ............. 136.31ms DONE
+  2026_12_06_064428_add_focus_to_media_table .................... 37.04ms DONE
+  2026_12_06_100756_add_federation_to_groups_table ............. 242.64ms DONE
+  2026_12_06_110207_add_relay_fields_to_group_content ........... 97.42ms DONE
+  2026_12_06_114523_add_pinned_at_to_group_posts_table .......... 36.54ms DONE
+  2026_12_06_120953_add_remote_fields_to_groups_table .......... 192.99ms DONE
+  2026_12_07_012846_add_rendered_to_group_posts_and_comments .... 19.58ms DONE
+  2026_12_07_015933_add_actor_type_to_profiles_table ............ 15.84ms DONE
+  2026_12_07_024337_add_ap_type_to_dm_messages_table ............ 27.69ms DONE
+  2026_12_07_042638_add_notify_columns_to_group_members_table ... 21.49ms DONE
+  2026_12_07_042707_create_group_notification_mutes_table ....... 88.84ms DONE
+  2026_12_07_042736_create_group_like_digests_table ............. 53.18ms DONE
+  2026_12_07_063054_add_message_to_notifications_table .......... 17.80ms DONE
+  2026_12_07_064544_create_group_image_copies_table ............. 85.26ms DONE
+  2026_12_07_072958_create_story_shares_table .................. 136.08ms DONE
+  2026_12_07_084322_add_moderation_to_starter_kits ............. 112.41ms DONE
+  2026_12_07_092029_create_starter_kit_reports_table ........... 124.98ms DONE
+  2026_12_07_101710_add_remote_fields_to_starter_kits .......... 282.22ms DONE
+  2026_12_07_143552_add_storage_to_custom_emoji_table .......... 122.91ms DONE
+  2026_12_07_164312_add_is_gifv_to_media_table .................. 18.92ms DONE
+  2026_12_07_164321_add_autoplay_gifs_to_user_settings_table .... 27.06ms DONE
+  2026_12_08_141507_create_quote_posts_table ................... 303.96ms DONE
+  2026_12_08_214656_create_emoji_preferences_table .............. 72.99ms DONE
+  2026_12_09_052434_create_link_previews_table ................. 226.18ms DONE
+  2026_12_09_083701_create_group_discover_hides_table .......... 133.55ms DONE
+  2026_12_09_111612_add_provider_to_media_tables ............... 100.01ms DONE
+  2026_12_09_194432_create_account_suspensions_table ........... 150.33ms DONE
+  2026_12_10_013728_add_language_to_messages_and_group_content .. 50.33ms DONE
+  2026_12_10_090404_add_group_post_id_to_story_shares_table ..... 91.47ms DONE
+  2026_12_10_111238_add_created_at_indexes_to_group_content ..... 34.49ms DONE
+  2026_12_10_125024_add_last_seen_at_to_group_members_table ..... 38.92ms DONE
+  2026_12_14_072454_create_story_poll_votes_table ............... 77.64ms DONE
+  2026_12_14_113518_create_group_polls_tables .................. 272.08ms DONE
+  2026_12_15_165537_create_dm_message_likes_table .............. 157.63ms DONE
+  2026_12_15_182854_create_profile_fields_table ................. 88.84ms DONE
+  2026_12_15_204458_create_remote_videos_tables ................ 376.98ms DONE
+  2026_12_15_231328_create_status_fetchers_table ............... 104.49ms DONE
+  2026_12_16_060410_add_allowlist_to_instances_table ........... 135.96ms DONE
+  2026_12_16_065519_add_local_only_to_statuses_table ............ 34.88ms DONE
+
+
+==> /var/lib/pixelfed/log/watch.log <==
+
+==> /var/lib/pixelfed/log/web.log <==
+🚀 Running optimize command: "php artisan optimize"...
+
+   INFO  Caching framework bootstrap, configuration, and metadata.  
+
+  config ........................................................ 78.19ms DONE
+  events ........................................................ 13.22ms DONE
+  routes ....................................................... 241.48ms DONE
+  views ........................................................ 639.19ms DONE
+
+🔐 Running storage link: "php artisan storage:link"...
+
+   INFO  The [public/storage] link has been connected to [storage/app/public].  
+
+🚀 Running optimize command: "php artisan optimize"...
+
+   INFO  Caching framework bootstrap, configuration, and metadata.  
+
+  config ........................................................ 98.56ms DONE
+  events ......................................................... 1.45ms DONE
+  routes ....................................................... 570.78ms DONE
+  views ........................................................ 588.97ms DONE
+
+
+==> /var/lib/pixelfed/log/worker.log <==
+  2026-12-24 01:26:23 App\Jobs\StatusPipeline\NewStatusPipeline ...... RUNNING
+  2026-12-24 01:26:24 App\Jobs\StatusPipeline\NewStatusPipeline ...... 1s DONE
+  2026-12-24 01:26:24 App\Jobs\CommentPipeline\CommentPipeline ....... RUNNING
+  2026-12-24 01:26:25 App\Jobs\CommentPipeline\CommentPipeline . 415.25ms DONE
+  2026-12-24 01:26:25 App\Jobs\StatusPipeline\StatusEntityLexer ...... RUNNING
+  2026-12-24 01:26:25 App\Jobs\StatusPipeline\StatusEntityLexer . 37.50ms DONE
+  2026-12-24 01:26:26 Worker STOPPED Interrupted
+  2026-12-24 01:26:51 App\Jobs\StatusPipeline\NewStatusPipeline ...... RUNNING
+  2026-12-24 01:26:51 App\Jobs\StatusPipeline\NewStatusPipeline . 70.07ms DONE
+  2026-12-24 01:26:51 App\Jobs\CommentPipeline\CommentPipeline ....... RUNNING
+  2026-12-24 01:26:51 App\Jobs\CommentPipeline\CommentPipeline . 137.41ms DONE
+  2026-12-24 01:26:51 App\Jobs\StatusPipeline\StatusEntityLexer ...... RUNNING
+  2026-12-24 01:26:51 App\Jobs\StatusPipeline\StatusEntityLexer . 19.54ms DONE
+  2026-12-24 01:26:51 App\Jobs\FollowPipeline\FollowServiceWarmCache . RUNNING
+  2026-12-24 01:26:51 App\Jobs\FollowPipeline\FollowServiceWarmCache  120.64ms DONE
+  2026-12-24 01:26:51 App\Jobs\FollowPipeline\FollowServiceWarmCache . RUNNING
+  2026-12-24 01:26:51 App\Jobs\FollowPipeline\FollowServiceWarmCache  34.44ms DONE
+tail: cannot open '/var/lib/pixelfed/storage/logs/laravel.log' for reading: No such file or directory
+=== vx version
+vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+=== vx cluster version
+The cluster runs build f4b34be023851dd2.
+It applies changes by rules 9.
+=== vx node get worker-0
+                Name: worker-0
+                Kind: worker
+        Architecture: x86-64
+             Address: 10.255.255.249
+          Membership: serving
+           Placement: included
+              Health: alive
+          Processors: 8
+              Memory: 7.7 GiB
+       Memory in use: 4.8 GiB
+  Memory reclaimable: 2.7 GiB
+        Memory given: 4 GiB
+                Pool: 32 GiB
+           Pool free: 28.3 GiB
+                Disk: 57 GiB
+           Disk used: 12.4 GiB
+ Not in the pool yet: 0 B
+Cached from the pool: 1.3 GiB
+          Overcommit: 1
+               Build: f4b34be023851dd2
+       Applies rules: 5-9
+
+=== vx cluster pool
+VOLUME  SIZE    USED     HANDED  FREE      WORKERS
+local   32 GiB  3.7 GiB  32 GiB  28.3 GiB  worker-0 3.7 GiB of 32 GiB
+Kept for new disks, points and memory: 16 GiB.
+│ Listening on 127.0.0.1:18081 for the port 8080 of the machine mch_eecc69e6a3a706dc490b; Ctrl-C to stop
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
+warning: a tunnel failed: nothing listens there inside the machine
