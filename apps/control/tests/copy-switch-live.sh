@@ -65,7 +65,7 @@ start_savers() {
     "$program" saves "$PUBLIC" "$work/saves" 2>"$work/savers.said" &
     savers=$!
 }
-saved() { grep -c ' saved$' "$work/saves" 2>/dev/null || true; }
+saved() { cat "$work/saves" 2>/dev/null | grep -c ' saved$' || true; } # 0 while there is no file
 has_saved() { [ "$(saved)" -ge "$1" ]; }
 some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
 stop_savers() { touch "$work/saves.stop"; wait "$savers"; savers=''; }

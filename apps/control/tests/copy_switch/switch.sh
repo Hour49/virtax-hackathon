@@ -16,6 +16,8 @@ stands() { # TEXT "RELEASE OPEN COLUMNS" RELEASES
     done
     expect "$1: one database and one app, and nothing else is left" "2 2 2 $((2 * $3))" "$(things "$RUN")"
 }
+# A list that fails says nothing.
+is_there() { local all; all=$(our_ids machine "$RUN") || return 1; if [[ "$all" == *"$1"* ]]; then echo there; else echo gone; fi; } # MACHINE
 title() { "$program" looks "$PUBLIC"; }
 
 part "two later releases: the same app with another title, and one invented database change"
@@ -36,8 +38,13 @@ expect "the VM reaches the live database at its address" reached "$(vm_port "$at
 begun=$(ms)
 does switch update-1 switch-1 release-2 bad never
 expect "it stays the old release" yes "$([[ "$heard" == *"Ok(OldRelease"* ]] && echo yes)"
-expect "it is another machine now" yes "$([ "$(live_database)" != "$database" ] && echo yes)"
-expect "and nobody answers at the old address" blocked "$(vm_port "$at" 5432)"
+new=$(live_database)
+now=$(address "$new")
+expect "it is another machine now" yes "$([ -n "$new" ] && [ "$new" != "$database" ] && echo yes)"
+expect "and the old one does not exist any more" gone "$(is_there "$database")"
+# virtax gives addresses out again, so the new one may have it.
+echo "            the old address was $at, the new one is $now"
+if [ "$now" != "$at" ]; then expect "and nobody answers at the old address" blocked "$(vm_port "$at" 5432)"; fi
 stands "after the failure" "release-1 t 0" 3
 echo "            a save meanwhile waited $(longest "$begun")"
 
@@ -62,7 +69,7 @@ desk switch update-3 switch-3 release-2 good before
 hears "stands still"
 kill_desk
 start_control
-is_gone() { local all; all=$(our_ids machine "$RUN") && [[ "$all" != *"$database"* ]]; } # a failed list says nothing
+is_gone() { [ "$(is_there "$database")" = gone ]; }
 soon 30 is_gone
 kill_control
 echo "            there is no live database now (machines, disks, networks, points: $(things "$RUN"))"
