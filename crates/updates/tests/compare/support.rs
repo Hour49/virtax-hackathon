@@ -3,10 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::journey::JourneyId;
 pub use yours_core::formats::release::OperationKind::{self, Read, Write};
-use yours_core::formats::release::{ContractName, OperationName};
+use yours_core::formats::release::{ContractName, FieldName, OperationName, Rename};
 use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::guest::Page;
-use yours_core::ports::versions::DataOperation;
+pub use yours_core::ports::versions::DataOperation;
+use yours_core::time::TextTime;
 pub use yours_updates::compare::*;
 
 /// A verdict without its place, for tables.
@@ -85,11 +86,11 @@ pub fn worlds(a: &str, a_plus: &str, b: &str, b_plus: &str) -> CompareInput {
             RecordedStep {
                 possible: true,
                 address: "/assignments".into(),
-                page: Page {
+                page: Ok(Page {
                     status: 200,
                     headers: vec![],
                     body: html.into(),
-                },
+                }),
                 operations: vec![],
                 styles: BTreeMap::from([("/app.css".into(), CSS.into())]),
             },
@@ -148,6 +149,17 @@ pub fn first(run: &mut Run) -> &mut RecordedStep {
     run.steps.values_mut().next().unwrap()
 }
 
+/// The page of a step that has one.
+pub fn shown(step: &mut RecordedStep) -> &mut Page {
+    step.page.as_mut().unwrap()
+}
+
+/// The step ended without a page. What was recorded until then stays.
+pub fn without_page(step: &mut RecordedStep, why: NoPage) {
+    step.page = Err(why);
+    step.styles.clear();
+}
+
 /// Gives the four worlds these values in their first step. A2 gets the one of A.
 pub fn set<T: Clone>(
     mut input: CompareInput,
@@ -178,57 +190,99 @@ pub fn journey(steps: Vec<(&str, CompareInput)>) -> CompareInput {
     whole
 }
 
-pub fn operation(kind: OperationKind, name: &str, about: &[&str]) -> RecordedOperation {
-    let about = about.iter().map(|person| PersonId::new(*person).unwrap());
-    RecordedOperation {
-        data: DataOperation {
-            contract: ContractName::new("class-app-v1").unwrap(),
-            operation: OperationName::new(name).unwrap(),
-            kind,
-            about: about.collect(),
-            content: Hash::of(b""),
-            allowed: true,
-        },
+fn people(names: &[&str]) -> Vec<PersonId> {
+    let name = |name: &&str| PersonId::new(*name).unwrap();
+    names.iter().map(name).collect()
+}
+
+fn contract(number: u8) -> ContractName {
+    ContractName::new(format!("class-app-v{number}")).unwrap()
+}
+
+pub fn operation(kind: OperationKind, name: &str, about: &[&str]) -> DataOperation {
+    DataOperation {
+        contract: contract(1),
+        operation: OperationName::new(name).unwrap(),
+        kind,
+        about: people(about),
         classes: vec![],
+        content: BTreeMap::new(),
+        allowed: true,
     }
 }
 
 /// A save of the wish: one tick of this pupil.
-pub fn tick(step: &str) -> RecordedOperation {
-    with(operation(Write, "extras.put", &["pupil-1"]), step)
+pub fn tick(step: &str) -> DataOperation {
+    let put = operation(Write, "extras.put", &["pupil-1"]);
+    with(put, &format!("family=steps key={step} value=true"))
 }
 
-/// The same operation with other content.
-pub fn with(mut operation: RecordedOperation, content: &str) -> RecordedOperation {
-    operation.data.content = Hash::of(content.as_bytes());
+/// A task that the app itself saves. It belongs to a class and names nobody.
+pub fn task(title: &str) -> DataOperation {
+    let create = operation(Write, "assignments.create", &[]);
+    in_class(with(create, &format!("class=7a title={title}")), "class-7a")
+}
+
+/// The same operation with these fields, such as `title=Map urgent=false`. The values are JSON.
+pub fn with(mut operation: DataOperation, fields: &str) -> DataOperation {
+    let field = |field: &str| {
+        let (name, value) = field.split_once('=').unwrap();
+        (FieldName::new(name).unwrap(), Hash::of(value.as_bytes()))
+    };
+    operation.content = fields.split_whitespace().map(field).collect();
     operation
 }
 
-pub fn in_class(mut operation: RecordedOperation, class: &str) -> RecordedOperation {
+pub fn for_another(mut operation: DataOperation) -> DataOperation {
+    operation.about = people(&["pupil-2"]);
+    operation
+}
+
+pub fn in_class(mut operation: DataOperation, class: &str) -> DataOperation {
     operation.classes = vec![ClassId::new(class).unwrap()];
     operation
 }
 
-pub fn refused(mut operation: RecordedOperation) -> RecordedOperation {
-    operation.data.allowed = false;
+pub fn refused(mut operation: DataOperation) -> DataOperation {
+    operation.allowed = false;
     operation
 }
 
-/// The same operation through the contract of release 2, under this name.
-pub fn in_v2(mut operation: RecordedOperation, name: &str) -> RecordedOperation {
-    operation.data.contract = ContractName::new("class-app-v2").unwrap();
-    operation.data.operation = OperationName::new(name).unwrap();
+/// The same operation through the contract with this number, under this name.
+pub fn through(number: u8, name: &str, mut operation: DataOperation) -> DataOperation {
+    operation.contract = contract(number);
+    operation.operation = OperationName::new(name).unwrap();
     operation
 }
 
-/// The same operation through the contract of release 1.
-pub fn in_v1(mut operation: RecordedOperation) -> RecordedOperation {
-    operation.data.contract = ContractName::new("class-app-v1").unwrap();
-    operation
+/// A line of the reviewed list that only gives an operation another name.
+pub fn rename(kind: OperationKind, from: (u8, &str), to: (u8, &str)) -> Rename {
+    Rename {
+        from_contract: contract(from.0),
+        to_contract: contract(to.0),
+        from: OperationName::new(from.1).unwrap(),
+        to: OperationName::new(to.1).unwrap(),
+        kind,
+        renamed_fields: BTreeMap::new(),
+        new_fields: BTreeMap::new(),
+        reviewed_by: PersonId::new("owner-1").unwrap(),
+        reviewed_at: TextTime::try_from("2026-12-23T12:00:00Z".to_owned()).unwrap(),
+    }
+}
+
+/// The same line with fields: `old>new` for each renamed one, and the new ones as a JSON object.
+pub fn with_fields(mut line: Rename, renamed: &str, new: &str) -> Rename {
+    let pair = |pair: &str| {
+        let (old, new) = pair.split_once('>').unwrap();
+        (FieldName::new(old).unwrap(), FieldName::new(new).unwrap())
+    };
+    line.renamed_fields = renamed.split_whitespace().map(pair).collect();
+    line.new_fields = serde_json::from_str(new).unwrap();
+    line
 }
 
 /// The same page in all worlds, and these operations in A, A+, B and B+.
-pub fn operations(of: [Vec<RecordedOperation>; 4]) -> CompareInput {
+pub fn operations(of: [Vec<DataOperation>; 4]) -> CompareInput {
     set(untouched(), of, |step, operations| {
         step.operations = operations
     })

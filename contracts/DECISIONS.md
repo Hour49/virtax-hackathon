@@ -114,15 +114,18 @@ they do not edit the roadmap or grant runtime permissions on their own.
     its title. The schema can't see which fields are lists, so only the runner refuses
     a text that was chosen and not typed.
 
-21. **A step that can't be done.** In a journey it no longer stops the scene. The world
-    records it as not possible, opens the address where the step ended with the wish
-    (A+), and goes on. If the scene stopped, a wish with a page of its own could never
-    count as the same, because the worlds without it have no such page. The address
-    comes from A if the wish took the step away, and from A2, B or B+ if neither can do
-    it, for example when only the new app has that link. If no world can do the step,
-    each records its page once more: that says nothing against the version, and the
-    steps after it are still compared. Every other action failure, such as a request
-    without an answer, stops the scene as before, and the comparison is unsure.
+21. **A step of a journey that goes wrong.** It no longer stops the scene. If a step
+    can't be done, the world records that, opens the address where the step ended with
+    the wish (A+), and goes on. If the scene stopped, a wish with a page of its own
+    could never count as the same, because the worlds without it have no such page. The
+    address comes from A if the wish took the step away, and from A2, B or B+ if neither
+    can do it, for example when only the new app has that link. If no world can do the
+    step, each records its page once more: that says nothing against the version, and
+    the steps after it are still compared. An answer that the router does not show is
+    recorded as that, and the scene goes on. If only the tested version has one, it
+    failed. No answer in time ends the journey in that world, because nobody knows what
+    the request saved. If only the tested version was silent, the first time is unsure,
+    and the same step in a second round is failed.
 
 ## Remaining work for the consuming packages
 

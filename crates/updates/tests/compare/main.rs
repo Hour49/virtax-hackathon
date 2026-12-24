@@ -5,6 +5,7 @@ mod evidence;
 mod hostile;
 #[path = "../../../pages/tests/pages/hostile_pages.rs"]
 mod hostile_pages;
+mod no_page;
 mod operations;
 mod pages;
 mod results;

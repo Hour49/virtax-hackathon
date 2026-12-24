@@ -24,8 +24,13 @@ Run them with `cargo test -p yours-updates --test compare`. They need no keys an
 
 If A and A2 differ, nobody knows what is right there. In a page or a style file **a person decides**. In all else we are
 **unsure**, because nobody can see it on a page. We are also unsure if a run, a step or the answer of the check is missing,
-or if our own list of renames or shared parts is wrong. If a page is too much or not UTF-8, the version **failed** if it is
-the only one with such a page in this step. Otherwise we are **unsure**.
+or if our own list of renames or shared parts is wrong.
+
+**A step without a page that somebody can read:** the page is too much or not UTF-8, the router does not show the answer, or
+none came in time. If another world has such trouble in this step too, we are **unsure**. If only the version has it, it
+**failed**, because testing again would show the same without end, and the AI would never hear of it. Only a silence can be a
+hiccup, so then we are **unsure** too: the reason is `SilentVersion` with its step, and the whole update counts it. The same
+step in two rounds is a fault.
 
 The worst verdict counts: failed, then unsure, then a person, then the same. The owner's yes settles "a person decides" and
 nothing else.
@@ -45,14 +50,19 @@ nothing else.
 | Noise excuses only the part of the page that it is in | `an_app_that_differs_from_itself_is_for_a_person`, `noise_excuses_nothing_else` |
 | Style files are compared line by line. A file that only the version has is for a person, because a rebuilt wish may name its file in another way. If its page must not link to it, the page fails | `styles_are_compared_too`, `a_style_file_can_come_and_go` |
 | Saves are the same exactly: operation, person, class, content, order, how often, and if they were allowed | `saves_are_the_same_or_wrong`, `saves_of_the_app_stay_with_the_wish` |
-| Of reads we compare what kind, whose, and if they were allowed. How often, in which order and with which question doesn't matter | `reads_are_compared_by_kind_and_by_whose_data`, `reads_of_the_app_are_no_fault_of_the_wish` |
+| If the wish and the release change the same save, the version needs both changes, each in its own field. So a new value that the new app saves itself has to be there too | `a_save_that_the_release_changes_too_is_compared_by_field` |
+| Of reads we compare what kind, whose, and if they were allowed. How often, in which order and with which question doesn't matter. A list that names neither a person nor a class is another read than the one of a class, because there can be more in it | `reads_are_compared_by_kind_and_by_whose_data`, `reads_of_the_app_are_no_fault_of_the_wish` |
 | An operation gets another name only through the reviewed list, for its contract and its kind. A list that gives one name two meanings isn't used at all | `a_reviewed_rename_changes_the_name_and_nothing_else`, `a_rename_is_for_reads_too_and_for_the_app`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
+| **The fields of a save get other names only through the list, too,** all at once, also if the operation keeps its name. A new field is as before only with the value of the list. One that isn't sent counts as `null`, because the list doesn't say what the new app does without it. Two fields with one name are a bad list, because one would hide the other | `a_reviewed_rename_can_name_fields`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
 | Whether a step is possible, its status and its headers | `a_step_is_possible_or_not_as_before`, `a_status_is_as_before`, `headers_are_as_before` |
 | The old app does the same twice | `the_old_app_has_to_do_the_same_twice` |
 | Nothing hides behind something else: every step, every visit, every finding | `the_worst_step_counts`, `nothing_hides_behind_a_page_that_looks_different`, `every_visit_of_every_person_counts` |
 | What is missing is never the same. A fault that we saw still counts | `what_is_missing_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
 | The check of the wish counts for the whole version | `the_check_counts_for_the_whole_version` |
-| A page that is too much or not UTF-8 is never the same, in whichever world. **If only the version has one, it failed.** Testing again would show the same without end, and the AI would never hear of it. If another world has one too, or its page is missing, we are unsure | `a_page_that_is_too_much_is_never_the_same`, `a_page_that_nobody_can_read_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
+| A step without a page that somebody can read is never the same, in whichever world. It is the fault of the version only if all others have one | `a_page_that_is_too_much_is_never_the_same`, `a_page_that_nobody_can_read_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
+| **A silent step proves what was recorded and no more.** Its saves have to be the first ones of the right saves. What is missing could still have come. If another world has no page, its saves and reads are no measure | `a_silent_step_proves_only_what_was_recorded`, `a_world_without_a_page_is_no_measure_for_saves` |
+| After a silent step, the rest of the journey counts as missing in that world. Nobody knows what it saved, so later pages could differ for that reason alone | `nothing_counts_after_a_silent_step` |
+| The silence of the version is named, with its step, before all that testing again may settle. The whole update can't count what it doesn't see | `the_silence_of_the_version_is_named_with_its_step` |
 | Pages just under the limits are compared to their end, and long lists come to an end | `a_page_that_is_almost_too_much_is_compared`, `a_large_page_is_compared_to_its_end`, `long_lists_that_differ_everywhere_come_to_an_end` |
 | A reason names the cause and not what came of it. It says where, and nothing that a page chose | `the_reason_counts_more_than_what_came_of_it`, `a_reason_says_where_and_nothing_of_the_page` |
 | Pages that no step opened are listed and change no verdict | `pages_that_no_step_opened_are_listed` |
@@ -95,8 +105,11 @@ How many a real update shows is measured later (#53).
 - The style files of each page whole, also those that another one imports.
 - A page over the router's limit as one that is too much here too. `visit` gives none then (`TooLarge`), and a missing step
   would be unsure each time.
+- A step without a page as `NotShown` or `NoAnswer`, with the operations that are known. If there are none, that proves
+  nothing.
 - Only the headers that count, and the same fixed time for every world.
-- Every operation with its class, and a `content` that is made in the same way for both contracts.
+- Every operation as the data service wrote it down. A field with a default has to be in it with the value that was used,
+  also if nobody sent it: the comparison doesn't know defaults.
 
 ## Limits
 
@@ -108,6 +121,9 @@ How many a real update shows is measured later (#53).
   stands in or after a `frameset` isn't counted at all.
 - Scripts and images that a page loads are not compared, only that it loads them. The class app has no scripts, and a change
   can only bring `.php`, `.css` and `.html` files.
+- Of a read we only know whose data it was as far as the request says it. The list of handed-in work names its task and not
+  the class, so the work of another class shows only on the page.
+- The list of renames can't say that a field is gone. A wish that saved such a field fails.
 - The address where a step ended is not compared. It shows in its page, and a new number in it is harmless (H28).
 - Noise is excused in the whole part of the page that it is in, and not only at its place. A person sees that part.
 - A style file that gets another address with the release is another file. A wish that changed the old one then fails.

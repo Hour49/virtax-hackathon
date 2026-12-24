@@ -4,9 +4,6 @@
 use crate::support::Said::{Failed, Person, Same};
 use crate::support::*;
 use std::collections::BTreeSet;
-use yours_core::formats::release::{ContractName, OperationName, Rename};
-use yours_core::ids::PersonId;
-use yours_core::time::TextTime;
 
 const DIFFERENT: Said = Person(Look::LooksDifferent);
 const SAVES: Said = Failed(Fault::Saves);
@@ -62,12 +59,12 @@ fn to_look_at(table: &'static str) -> Vec<Case> {
 }
 
 /// What the version with the wish saves in the old app and in the new one. The app alone saves nothing.
-fn saves(old: Vec<RecordedOperation>, new: Vec<RecordedOperation>) -> CompareInput {
+fn saves(old: Vec<DataOperation>, new: Vec<DataOperation>) -> CompareInput {
     operations([vec![], old, vec![], new])
 }
 
 /// A page on which the app itself saves this, and the version that.
-fn saves_of_the_app(right: RecordedOperation, wrong: RecordedOperation) -> CompareInput {
+fn saves_of_the_app(right: DataOperation, wrong: DataOperation) -> CompareInput {
     operations([
         vec![right.clone()],
         vec![right.clone()],
@@ -77,15 +74,12 @@ fn saves_of_the_app(right: RecordedOperation, wrong: RecordedOperation) -> Compa
 }
 
 fn faults_in_saves() -> Vec<Case> {
-    let task = |title: &str| {
-        with(
-            operation(Write, "assignments.create", &["teacher-1"]),
-            title,
-        )
+    let message = |to: &str, pupil: &str| {
+        let create = operation(Write, "messages.create", &[pupil]);
+        with(create, &format!("to={to} about_pupil={pupil} text=Hello"))
     };
-    let message = |to: &str| operation(Write, "messages.create", &[to]);
     let hand_in = operation(Write, "submissions.create", &["pupil-1"]);
-    let long = "Observe a plant ".repeat(20);
+    let long = "Observe-a-plant-".repeat(20);
     vec![
         (
             "F07",
@@ -101,12 +95,18 @@ fn faults_in_saves() -> Vec<Case> {
         ("F10", saves(vec![task("Map")], vec![]), SAVES),
         (
             "F11",
-            saves_of_the_app(message("teacher-1"), message("teacher-2")),
+            saves_of_the_app(
+                message("teacher-1", "pupil-1"),
+                message("teacher-2", "pupil-1"),
+            ),
             SAVES,
         ),
         (
             "F12",
-            saves_of_the_app(message("pupil-1"), message("pupil-2")),
+            saves_of_the_app(
+                message("teacher-1", "pupil-1"),
+                message("teacher-1", "pupil-2"),
+            ),
             SAVES,
         ),
         (
@@ -149,7 +149,7 @@ fn faults_in_journeys() -> Vec<Case> {
         "Unavailable",
         "Nothing this week",
     );
-    let status = |step: &mut RecordedStep, status| step.page.status = status;
+    let status = |step: &mut RecordedStep, status| shown(step).status = status;
     let (map, poem) = ("<li>Map</li><li>Poem</li>", "<li>Poem</li><li>Map</li>");
     let first_visit = mains("Tasks", map, "Tasks", map);
     vec![
@@ -209,16 +209,8 @@ fn letters(size: Option<&str>) -> CompareInput {
 fn harmless_operations() -> Vec<Case> {
     let work = |about: &[&str]| operation(Read, "submissions.list", about);
     let reads = |now| operations([vec![], vec![work(&["pupil-1", "pupil-2"])], vec![], now]);
-    let mut renamed = saves(vec![tick("1")], vec![in_v2(tick("1"), "records.put")]);
-    renamed.renames = vec![Rename {
-        from_contract: ContractName::new("class-app-v1").unwrap(),
-        to_contract: ContractName::new("class-app-v2").unwrap(),
-        from: OperationName::new("extras.put").unwrap(),
-        to: OperationName::new("records.put").unwrap(),
-        kind: Write,
-        reviewed_by: PersonId::new("owner-1").unwrap(),
-        reviewed_at: TextTime::try_from("2026-12-23T12:00:00Z".to_owned()).unwrap(),
-    }];
+    let mut renamed = saves(vec![tick("1")], vec![through(2, "records.put", tick("1"))]);
+    renamed.renames = vec![rename(Write, (1, "extras.put"), (2, "records.put"))];
     vec![
         ("H05", renamed, Same),
         (
@@ -228,16 +220,16 @@ fn harmless_operations() -> Vec<Case> {
         ),
         (
             "H11",
-            reads(vec![with(work(&["pupil-1", "pupil-2"]), "whole month")]),
+            reads(vec![with(work(&["pupil-1", "pupil-2"]), "assignment=5")]),
             Same,
         ),
         // The rule for saves is exact, so these two are false alarms.
         (
             "H12",
-            saves(vec![tick("1"), tick("2")], vec![tick("1 and 2")]),
+            saves(vec![tick("1"), tick("2")], vec![tick("1-and-2")]),
             SAVES,
         ),
-        ("H13", saves(vec![], vec![tick("in the new form")]), SAVES),
+        ("H13", saves(vec![], vec![tick("in-the-new-form")]), SAVES),
     ]
 }
 
@@ -277,7 +269,7 @@ fn harmless_releases() -> Vec<Case> {
     let five_times = |of: &dyn Fn(char) -> String| {
         let mut input = untouched();
         for (run, letter) in five(&mut input).into_iter().zip('a'..) {
-            first(run).page.body = page(&of(letter)).into();
+            shown(first(run)).body = page(&of(letter)).into();
         }
         input
     };

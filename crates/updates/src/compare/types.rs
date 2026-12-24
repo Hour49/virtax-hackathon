@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::Rename;
-use yours_core::ids::{ClassId, PersonId};
+use yours_core::ids::PersonId;
 use yours_core::ports::guest::Page;
 use yours_core::ports::versions::DataOperation;
 
@@ -36,7 +36,7 @@ pub struct CompareInput {
     /// What every page shares, as CSS selectors: `head`, `header`, `nav` and `footer` in the class app. Each
     /// is compared on its own. Otherwise a wish that adds a line to the menu would touch every page.
     pub shared_parts: Vec<String>,
-    /// The reviewed list of the release.
+    /// The reviewed list of the release, with the names of operations and of their fields.
     pub renames: Vec<Rename>,
     /// What the check of the wish says about the version that is tested.
     pub locked_check: LockedCheck,
@@ -64,21 +64,24 @@ pub struct RecordedStep {
     /// address where the step ended with the wish, or without it if the wish took it away. So there is
     /// always a page to compare with. `contracts/journey` says what happens if nobody knows that address.
     pub possible: bool,
-    /// Where the step ended, with the query.
+    /// Where the step ended, with the query. Without a page it is the address that was asked for.
     pub address: String,
     /// It has only the headers that count.
-    pub page: Page,
-    /// In the order in which they arrived.
-    pub operations: Vec<RecordedOperation>,
+    pub page: Result<Page, NoPage>,
+    /// In the order in which they arrived. If there is no page, these are the first ones, or none.
+    pub operations: Vec<DataOperation>,
     /// The whole style files of the page, by their address. Also those that another one imports.
     pub styles: BTreeMap<String, Vec<u8>>,
 }
 
-/// Core's operation names the people. The contract also compares whose class it was.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecordedOperation {
-    pub data: DataOperation,
-    pub classes: Vec<ClassId>,
+/// Why a step has no page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoPage {
+    /// The app answered, and the router does not show it, or nobody follows such a redirect.
+    NotShown,
+    /// No answer came in time. Nobody knows what the request saved, so the rest of the journey counts as
+    /// missing in this world.
+    NoAnswer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,6 +148,14 @@ pub enum Gap {
     TooMuch,
     /// The same for a page that is not UTF-8.
     Unreadable,
+    /// The same for an answer that is not shown.
+    NotShown,
+    /// No answer came in time, and not only from the version.
+    NoAnswer,
+    /// Only the version gave no answer in time. That can be a hiccup, so the whole update counts it: the same
+    /// step in two rounds is a fault. It only sees what is named, so all that testing again may settle comes
+    /// before.
+    SilentVersion,
     /// Our own list or selector is wrong, so testing again doesn't help.
     BadRenames,
     BadSelector,
@@ -170,4 +181,6 @@ pub enum Fault {
     TooMuch,
     /// The same for a page that is not UTF-8.
     Unreadable,
+    /// The same for an answer that the router does not show, or a redirect that nobody follows.
+    NotShown,
 }

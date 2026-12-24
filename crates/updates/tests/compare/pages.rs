@@ -134,7 +134,7 @@ fn what_a_browser_drops_was_still_sent() {
         let input = worlds(&one, &wish(&one), &one, &wish(&other));
         assert_eq!(said(&input), DIFFERENT, "{name}");
         let mut input = worlds(&one, &one, &one, &one);
-        first(&mut input.a2).page.body = other.into();
+        shown(first(&mut input.a2)).body = other.into();
         assert_eq!(said(&input), Person(Look::Noise), "{name}");
     }
 }
@@ -331,7 +331,7 @@ fn only_the_form_id_is_ignored() {
     let in_every_world = |form: &str| {
         let mut input = untouched();
         for (run, id) in five(&mut input).into_iter().zip(&ids) {
-            first(run).page.body = page(&form.replace("ID", id)).into();
+            shown(first(run)).body = page(&form.replace("ID", id)).into();
         }
         input
     };
@@ -357,7 +357,7 @@ fn only_the_form_id_is_ignored() {
     ] {
         let mut input = input.clone();
         let wrong = swap(&right, from, to).replace("ID", &ids[4]);
-        first(&mut input.b_plus).page.body = page(&wrong).into();
+        shown(first(&mut input.b_plus)).body = page(&wrong).into();
         assert_eq!(said(&input), WRONG, "{name}");
     }
 }
@@ -373,7 +373,7 @@ fn an_app_that_differs_from_itself_is_for_a_person() {
     ] {
         for b_plus in [one, other] {
             let mut input = mains(one, one, one, b_plus);
-            first(&mut input.a2).page.body = page(other).into();
+            shown(first(&mut input.a2)).body = page(other).into();
             assert_eq!(said(&input), Person(Look::Noise), "{other}");
         }
     }
@@ -384,11 +384,11 @@ fn an_app_that_differs_from_itself_is_for_a_person() {
 fn noise_excuses_nothing_else() {
     let main = "<p>Handed in</p>";
     let mut input = mains(main, main, main, "<p>Late</p>");
-    first(&mut input.a2).page.body = swap(&page(main), "schoolwork", "12:01").into();
+    shown(first(&mut input.a2)).body = swap(&page(main), "schoolwork", "12:01").into();
     assert_eq!(said(&input), WRONG);
 
     let mut input = operations([vec![], vec![], vec![], vec![tick("1")]]);
-    first(&mut input.a2).page.body = page("12:01").into();
+    shown(first(&mut input.a2)).body = page("12:01").into();
     assert_eq!(said(&input), Failed(Fault::Saves));
 }
 

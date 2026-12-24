@@ -23,17 +23,30 @@ Start each run with a fresh test database and fresh app forks, the same clock,
 and the same seed or authorized person's checkpoint. Scenes run in order with
 shared database state within that run. Each scene gets its own authenticated
 router session for `as`; a scene may not change person halfway through. Failures
-are recorded, not silently skipped. An action failure stops that scene, unless it
-is a step that can't be done.
+are recorded, not silently skipped, and none of these stops the other worlds.
 
-A step can't be done if the page has no link, form, field or button that fits, or
-several. The scene goes on then, because otherwise the pages of a wish would have
-nothing to be compared with. The world records the step as not possible and opens,
-with a GET, the address where the step ended with the wish, in A+. If the wish
-took the step away, A+ can't do it either, and it is the address where the step
-ended in A. After A come A2, B and B+, in this order. If no world can do the step,
-nobody knows an address: each world records the page that it is on once more, as
-not possible, and goes on from there.
+**A step that can't be done:** the page has no link, form, field or button that
+fits, or several. The scene goes on, because otherwise the pages of a wish would
+have nothing to be compared with. The world records the step as not possible and
+opens, with a GET, the address where the step ended with the wish, in A+. If the
+wish took the step away, A+ can't do it either, and it is the address where the
+step ended in A. After A come A2, B and B+, in this order. If no world can do the
+step, nobody knows an address: each world records the page that it is on once
+more, as not possible, and goes on from there.
+
+**An answer that is not shown:** the router refuses to show it, or it is a redirect
+that the check contract refuses. The step is recorded as that, without a page. So
+the next step can't be done there, and the scene goes on as above. An answer over
+the router's size limit is not one of these: it is recorded as a page that is too
+large.
+
+**No answer in time:** the step is recorded as that, without a page, and with the
+operations that are known. The journey ends there in this world, because nobody
+knows what the request saved, and every later page could differ for that reason
+alone.
+
+Every other error is ours and not the app's, such as a machine that can't be
+reached. It cuts off the run of that world.
 
 For A, A2, A+, B and B+, each world has its own database. Use the same input
 journey in each. Start A/A2/A+ from old data; migrate B/B+ independently before

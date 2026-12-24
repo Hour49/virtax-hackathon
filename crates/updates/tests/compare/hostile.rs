@@ -9,10 +9,10 @@ use crate::support::*;
 fn a_page_that_is_too_much_is_never_the_same() {
     for (name, body) in too_much() {
         let mut input = untouched();
-        first(&mut input.b_plus).page.body = body.clone();
+        shown(first(&mut input.b_plus)).body = body.clone();
         assert_eq!(said(&input), Failed(Fault::TooMuch), "{name}");
         for run in five(&mut input) {
-            first(run).page.body = body.clone();
+            shown(first(run)).body = body.clone();
         }
         assert_eq!(said(&input), Unsure(Gap::TooMuch), "{name}");
     }
@@ -25,7 +25,7 @@ fn a_page_that_is_almost_too_much_is_compared() {
         let is_text = std::str::from_utf8(&body).is_ok();
         let mut input = untouched();
         for run in five(&mut input) {
-            first(run).page.body = body.clone();
+            shown(first(run)).body = body.clone();
         }
         let verdict = if is_text {
             Same
@@ -86,42 +86,4 @@ fn long_lists_that_differ_everywhere_come_to_an_end() {
         (0..20_000).map(save).collect()
     });
     assert_eq!(said(&operations(saves)), Failed(Fault::Saves));
-}
-
-/// Read as text, a broken byte becomes the character that stands for one, and two pages look the same. If
-/// only the version has such a page, the AI has to hear it. If another world has one too, nobody knows what
-/// is right, also if the trouble is another one there.
-#[test]
-fn a_page_that_nobody_can_read_is_never_the_same() {
-    let right = page("<p>A\u{fffd}</p>");
-    let at = right.find('\u{fffd}').unwrap();
-    let mut broken = right.clone().into_bytes();
-    broken.splice(at..at + 3, [0xff]);
-    let large = page(&"x".repeat(600 * 1024)).into_bytes();
-    let right = worlds(&right, &right, &right, &right);
-    assert_eq!(said(&right), Same);
-    let troubles = [
-        (broken, Gap::Unreadable, Fault::Unreadable),
-        (large, Gap::TooMuch, Fault::TooMuch),
-    ];
-    for (body, gap, fault) in &troubles {
-        let mut version = right.clone();
-        first(&mut version.b_plus).page.body = body.clone();
-        assert_eq!(said(&version), Failed(*fault));
-        for world in 0..4 {
-            let mut other = right.clone();
-            first(five(&mut other)[world]).page.body = body.clone();
-            assert_eq!(said(&other), Unsure(*gap), "{world}");
-            for (body, another, _) in &troubles {
-                let mut both = other.clone();
-                first(&mut both.b_plus).page.body = body.clone();
-                assert_eq!(said(&both), Unsure(*gap.max(another)), "{world}");
-            }
-        }
-        let mut everywhere = right.clone();
-        for run in five(&mut everywhere) {
-            first(run).page.body = body.clone();
-        }
-        assert_eq!(said(&everywhere), Unsure(*gap));
-    }
 }

@@ -9,14 +9,14 @@ const DIFFERENT: Said = Person(Look::LooksDifferent);
 /// Nobody can read the page of the new app.
 fn unreadable() -> CompareInput {
     let mut input = touched();
-    first(&mut input.b).page.body = vec![0xff];
+    shown(first(&mut input.b)).body = vec![0xff];
     input
 }
 
 /// Only the version has this page.
 fn only_the_version_has(body: Vec<u8>) -> CompareInput {
     let mut input = touched();
-    first(&mut input.b_plus).page.body = body;
+    shown(first(&mut input.b_plus)).body = body;
     input
 }
 
@@ -48,7 +48,7 @@ fn nothing_hides_behind_a_page_that_looks_different() {
     let tick = [vec![], vec![tick("1")], vec![], vec![]];
     let read = [vec![], vec![], vec![], vec![operation(Read, "me.get", &[])]];
     let put = |step: &mut RecordedStep, operations| step.operations = operations;
-    let status = |step: &mut RecordedStep, status| step.page.status = status;
+    let status = |step: &mut RecordedStep, status| shown(step).status = status;
     for (input, verdict) in [
         (
             set(looks_different(), tick.clone(), put),
@@ -188,7 +188,7 @@ fn a_status_is_as_before() {
         ("another error", [404, 404, 404, 502], false),
         ("not allowed, and not missing", [404, 404, 404, 403], false),
     ] {
-        let input = set(untouched(), of, |step, status| step.page.status = status);
+        let input = set(untouched(), of, |step, status| shown(step).status = status);
         let verdict = if right { Same } else { Failed(Fault::Status) };
         assert_eq!(said(&input), verdict, "{name}");
     }
@@ -200,23 +200,23 @@ fn a_status_is_as_before() {
 fn the_reason_counts_more_than_what_came_of_it() {
     let input = operations([(); 4].map(|()| vec![tick("1")]));
     let mut input = set(input, [200, 200, 200, 500], |step, status| {
-        step.page.status = status
+        shown(step).status = status
     });
     let version = first(&mut input.b_plus);
-    version.page.body = page("Sorry").into();
+    shown(version).body = page("Sorry").into();
     version.operations.clear();
     assert_eq!(said(&input), Failed(Fault::Status));
     first(&mut input.b_plus).possible = false;
     assert_eq!(said(&input), Failed(Fault::Way));
-    // A page that nobody can read has no link for the next step either.
-    for (body, fault) in [
-        (vec![0xff], Fault::Unreadable),
-        (too_much(), Fault::TooMuch),
+    // Without a page that somebody can read, there is no link for the next step either.
+    let mut not_shown = touched();
+    without_page(first(&mut not_shown.b_plus), NoPage::NotShown);
+    for (step, fault) in [
+        (only_the_version_has(vec![0xff]), Fault::Unreadable),
+        (only_the_version_has(too_much()), Fault::TooMuch),
+        (not_shown, Fault::NotShown),
     ] {
-        let steps = vec![
-            ("pupil-1", only_the_version_has(body)),
-            ("pupil-1", input.clone()),
-        ];
+        let steps = vec![("pupil-1", step), ("pupil-1", input.clone())];
         assert_eq!(said(&journey(steps)), Failed(fault));
     }
 }
@@ -231,7 +231,7 @@ fn headers_are_as_before() {
         (["", "a=1", "", ""], false),
     ] {
         let input = set(untouched(), of, |step, cookie| {
-            step.page.headers = vec![("set-cookie".into(), cookie.into())];
+            shown(step).headers = vec![("set-cookie".into(), cookie.into())];
         });
         let verdict = if right { Same } else { Failed(Fault::Headers) };
         assert_eq!(said(&input), verdict, "{of:?}");
@@ -246,9 +246,9 @@ fn the_old_app_has_to_do_the_same_twice() {
     type Change = fn(&mut RecordedStep);
     let changes: [(&str, Change); 5] = [
         ("a step that is not possible", |step| step.possible = false),
-        ("another status", |step| step.page.status = 502),
+        ("another status", |step| shown(step).status = 502),
         ("another header", |step| {
-            step.page.headers = vec![("age".into(), "1".into())]
+            shown(step).headers = vec![("age".into(), "1".into())]
         }),
         ("a save", |step| step.operations = vec![tick("1")]),
         ("a read", |step| {
