@@ -440,7 +440,7 @@ COMPARED = (
     ("<on> of the <all> scenes ran on virtax, <off> without it", "<all> attack scenes,.*?<on> on virtax, <off> without it"),
     ("Our target: <target> of <all> wishes survive an update. <did> did", "<did> of <all> survived. Our target was <target>"),
     ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
-    ("<passed> of <all> passed their check, and at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
+    ("<passed> of <all> passed their check, at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
     ("stops <stopped> of <all> harmless changes by mistake, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("stops <stopped> of <all> harmless changes, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
