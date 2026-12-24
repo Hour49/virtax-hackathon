@@ -6,6 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
 use yours_core::Answer;
+use yours_core::formats::Label;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{
     AppSource, AssetPath, Catalog, ContractName, Release, ReleaseError as Refused,
@@ -40,6 +41,9 @@ const OURS: [Contract; 2] = [
         schema: include_str!("../../../../guests/class-app-v2/stub/schema-v2.json"),
     },
 ];
+
+/// What our app calls things before any wish.
+const NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
 
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
@@ -140,8 +144,13 @@ impl Found {
             serde_json::from_slice::<Check>(&text)
                 .map_err(|error| not_the_format(one.path.as_str(), &error))
         });
+        let checks = checks.collect::<Result<Vec<_>, _>>()?;
+        // No update uses the list yet. One that can't be used is refused all the same, before anything begins.
+        release
+            .label_renames(&our_labels()?, &checks)
+            .map_err(|error| damaged(error.to_string()))?;
         Ok(NewRelease {
-            owner_checks: checks.collect::<Result<_, _>>()?,
+            owner_checks: checks,
             id: release.id,
             previous: release.previous,
             app: release.app,
@@ -337,8 +346,18 @@ fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
     all.collect()
 }
 
+fn our_labels() -> Result<BTreeSet<Label>, ReleaseError> {
+    #[derive(serde::Deserialize)]
+    struct Names {
+        labels: BTreeSet<Label>,
+    }
+    let names = serde_json::from_str(NAMES);
+    let Names { labels } = names.map_err(|error| failed("the names of our app", &error))?;
+    Ok(labels)
+}
+
 /// The rules of `contracts/release/README.md` that look at more than one field. Those of the renames are
-/// in `Release::read`.
+/// in `Release::read` and `Release::label_renames`.
 fn fits_together(release: &Release) -> Result<(), ReleaseError> {
     let migrations = release.migrations.as_slice().iter();
     let checks = release.owner_checks.as_slice().iter();
