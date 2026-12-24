@@ -1310,6 +1310,8 @@ dependencies = [
 name = "yours-updates"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+ "thiserror",
  "yours-core",
  "yours-testkit",
 ]

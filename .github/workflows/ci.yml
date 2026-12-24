@@ -71,3 +71,74 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The live database on real Postgres, in a container
         run: bash crates/adapters/postgres/tests/run-postgres.sh
+
+  # The three jobs below also read what their suite printed: a suite that found no
+  # tests, or skipped some, ends without an error and must not be green.
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash # with pipefail, so that tee doesn't hide a failure
+    env:
+      UV_VERSION: 0.12.6
+      UV_SHA256: 8681d8921e7d520fb368991dcf5f9c1905b80f5bf2a265a0ed085c8d8e342477
+      UV_PYTHON_DOWNLOADS: never # use the Python of the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${UV_SHA256}  uv.tar.gz" | sha256sum --check
+          mkdir uv
+          tar -xzf uv.tar.gz -C uv --strip-components=1
+          echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
+      - name: Schemas, examples and behavior tests
+        run: uv run --locked --script contracts/validate.py 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: Tests ran and none was skipped
+        run: |
+          grep -E '^PASS: .* [1-9][0-9]* tests;' "$RUNNER_TEMP/suite.log"
+          if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
+
+  infra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The scripts of the test VM, on fakes
+        run: infra/test.sh 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: Tests ran
+        run: grep -E '^([1-9][0-9]*) of \1 passed$' "$RUNNER_TEMP/suite.log"
+
+  class-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - class-app
+          - class-app-v2
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The app in containers, with a browser
+        run: guests/${{ matrix.app }}/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: Tests ran in all three groups and none was skipped
+        # The groups: source and stand-in, browser, disposable pages.
+        run: |
+          grep -E '^Ran [0-9]+ tests? in ' "$RUNNER_TEMP/suite.log"
+          test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
+          if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
