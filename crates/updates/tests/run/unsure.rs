@@ -2,11 +2,11 @@
 
 use crate::outside::until_it_ends;
 use crate::stage::{
-    BROKEN, GOOD, HANGS_UP, How, NOT_COMPARED, Now, Program, SILENT, Stage, Wish, a_wish, id,
-    no_answer, no_page, not_typed, our_failure,
+    BROKEN, GOOD, HANGS_UP, How, NOT_COMPARED, Now, Program, SILENT, Stage, TOO_LARGE, Wish,
+    a_wish, id, no_answer, no_page, not_typed, our_failure,
 };
 use std::sync::atomic::Ordering;
-use yours_core::formats::check::FailureReason;
+use yours_core::formats::check::FailureReason::{PageTooLarge, RequestFailed};
 use yours_core::ports::versions::{LastFailure, TEXT_FIELD, VisitError};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -49,9 +49,10 @@ fn a_version_that_never_answers_does_not_stop_the_update() {
 /// try hears of it, and a version that can be repaired is not left behind.
 #[test]
 fn a_version_that_stays_silent_gets_another_try() {
-    for (text, asked) in [
-        (HANGS_UP, "check of steps on steps"),
-        (SILENT, "comparison of steps with main"),
+    for (text, asked, reason) in [
+        (HANGS_UP, "check of steps on steps", Some(RequestFailed)),
+        (TOO_LARGE, "check of steps on steps", Some(PageTooLarge)),
+        (SILENT, "comparison of steps with main", None),
     ] {
         let tries: &'static [&'static str] = vec![text, GOOD].leak();
         let stage = Stage::new(&[steps(tries, None)]);
@@ -72,8 +73,8 @@ fn a_version_that_stays_silent_gets_another_try() {
         let orders = stage.builds.orders();
         assert_eq!(orders.len(), 2);
         match &orders[1].last_failure {
-            Some(LastFailure::CheckFailed(failure)) if text == HANGS_UP => {
-                assert_eq!(failure.reason, FailureReason::RequestFailed);
+            Some(LastFailure::CheckFailed(failure)) if reason.is_some() => {
+                assert_eq!(Some(failure.reason), reason);
             }
             other => assert_eq!(*other, Some(no_page()), "it {text}"),
         }
