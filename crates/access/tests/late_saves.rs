@@ -1,6 +1,6 @@
 //! A save is never given up, but the doorman hangs up on it. In a test world, what the app shows then must not
 //! count against its version (spec 02, "Never for a save").
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 #[path = "support/held.rs"]
 mod held;
 mod support;
