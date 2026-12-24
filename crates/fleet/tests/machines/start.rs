@@ -3,6 +3,7 @@
 use crate::stage::{Stage, fork_of, play, settle};
 use std::time::Duration;
 use tokio::time::Instant;
+use yours_core::ids::PointId;
 use yours_core::machine::Purpose;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, SecondApp, WorldCopy};
 use yours_core::ports::guest::Workspace;
@@ -276,7 +277,7 @@ fn a_machine_that_is_lost_while_it_starts_is_no_app_that_was_never_built() {
         World,
         Fork,
     }
-    async fn make(stage: &Stage, what: Makes) -> Result<(), FleetError> {
+    async fn make(stage: &Stage, what: Makes, database: &PointId) -> Result<(), FleetError> {
         match what {
             Makes::Version => {
                 let base = stage.base().await;
@@ -288,7 +289,7 @@ fn a_machine_that_is_lost_while_it_starts_is_no_app_that_was_never_built() {
                     made_for: MadeFor::Check(version("steps")),
                     app: stage.base().await,
                     serves: main_app("release-1"),
-                    database: stage.database().await,
+                    database: database.clone(),
                 };
                 stage.fleet.copy_world(&copy).await.map(drop)
             }
@@ -298,13 +299,13 @@ fn a_machine_that_is_lost_while_it_starts_is_no_app_that_was_never_built() {
     play(async {
         for what in [Makes::Version, Makes::World, Makes::Fork] {
             let stage = Stage::new().await;
-            // It is made once and stays.
-            stage.database().await;
+            // It stays.
+            let database = stage.database().await;
             let before = stage.platform.everything();
             stage.watch.hold(true);
             let makes = {
-                let stage = stage.clone();
-                tokio::spawn(async move { make(&stage, what).await })
+                let (stage, database) = (stage.clone(), database.clone());
+                tokio::spawn(async move { make(&stage, what, &database).await })
             };
             loop {
                 settle().await;
@@ -329,7 +330,7 @@ fn a_machine_that_is_lost_while_it_starts_is_no_app_that_was_never_built() {
             settle().await;
             assert_eq!(stage.platform.everything(), before, "{what:?}");
 
-            make(&stage, what).await.unwrap();
+            make(&stage, what, &database).await.unwrap();
         }
     });
 }
