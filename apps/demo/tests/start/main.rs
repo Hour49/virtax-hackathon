@@ -90,8 +90,8 @@ async fn it_says_what_to_open_after_every_check() {
     demo.stops().await.unwrap();
 }
 
-/// The good pass of a page that is open right now is worth nothing at another address, and nothing on the
-/// line of another version.
+/// The good pass of a page that is open right now is worth nothing on the line of another version, also when
+/// that version names the machine to which the pass belongs.
 #[tokio::test]
 async fn the_line_says_who_asks_and_nothing_else_counts() {
     let docker = StandIn::default();
@@ -100,9 +100,9 @@ async fn the_line_says_who_asks_and_nothing_else_counts() {
     let public = demo.is_ready().await;
     let browser = Browser::sign_in(public, ANA).await;
     shared.asked.lock().unwrap().clear();
-    browser.app_page("/").await;
+    browser.app_page("/named").await;
     let asked = shared.asked.lock().unwrap().clone();
-    for who in [Who::Itself, Who::Stranger, Who::OnAnotherLine] {
+    for who in [Who::Itself, Who::OnAnotherLine, Who::NamesTheMachine] {
         let answers: Vec<_> = asked.iter().filter(|one| one.who == who).collect();
         assert!(!answers.is_empty(), "{who:?} never asked");
         for answer in answers {
@@ -193,13 +193,6 @@ async fn it_looks_at_the_computer_before_it_makes_anything() {
         matches!(&why, Failed::NoDocker(why) if *why == no_answer),
         "{why:?}"
     );
-
-    let docker = StandIn {
-        no_version: Some(DockerError::Desktop),
-        ..StandIn::default()
-    };
-    let why = refuses(docker, |_| ()).await;
-    assert!(matches!(why, Failed::DockerElsewhere), "{why:?}");
 
     let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = taken.local_addr().unwrap().port();

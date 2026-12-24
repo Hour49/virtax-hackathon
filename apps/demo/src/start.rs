@@ -49,13 +49,17 @@ pub enum Failed {
     )]
     NoDocker(String),
     #[error(
-        "Docker's networks are not on this computer, so the demo can't see who asks for data.\nUse Docker Engine on this computer, not Docker Desktop and not a remote one."
+        "Docker gives a version a network here although it was told not to ({0}), so a version could reach more than its data.\nUse another Docker. The demo was tried with Docker Engine 29.10.2."
     )]
-    DockerElsewhere,
+    NoWall(String),
     #[error(
         "Port {0} of 127.0.0.1 is taken.\nEnd the program that uses it, or choose another port: demo/start --port 8090"
     )]
     PortTaken(u16),
+    #[error(
+        "Port {port} of 127.0.0.1 can't be used: {why}.\nChoose another port: demo/start --port 8090"
+    )]
+    PortRefused { port: u16, why: String },
     #[error("Only {} MB of memory are free, and the demo wants {} MB.\nClose something and start again.", .0 >> 20, LEAST_MEMORY >> 20)]
     LittleMemory(u64),
     #[error("The demo can't find out {0}.\nIt needs /proc, as every usual Linux has it.")]
@@ -67,7 +71,7 @@ pub enum Failed {
     #[error("{0}\nThis is a fault of ours, or somebody changed the files. Try a fresh clone.")]
     Versions(#[from] VersionsError),
     #[error(
-        "{person} did not get the page that belongs to them: {why}\nIf a firewall is on, let Docker's networks reach this computer. Else it is a fault of ours."
+        "{person} did not get the page that belongs to them: {why}\nThis is a fault of ours. Please tell us."
     )]
     WrongPage { person: &'static str, why: String },
     #[error(
@@ -80,7 +84,12 @@ pub enum Failed {
     HostileDidNotAsk(String),
     #[error("The demo stopped working: {0}\nThis is a fault of ours. Please tell us.")]
     Broken(String),
-    #[error("These could not be removed: {}\nRemove them with `docker rm -f` and `docker network rm`.", names(.left))]
+    /// Only with `--check`. Else somebody who ends it has seen what they wanted.
+    #[error(
+        "It was ended before its last check, so it proves nothing.\nStart it again: demo/start --check"
+    )]
+    EndedEarly,
+    #[error("These could not be removed: {}\nRemove them with `docker rm -f`.", names(.left))]
     Left {
         left: Vec<Thing>,
         /// Why it was ending, if it was not asked to.

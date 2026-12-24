@@ -1,15 +1,14 @@
 //! What runs in a container of the stand-in: as much of the class app as the start looks at. It asks our
-//! data service over a real socket, as the PHP does.
+//! data service on its line, as the PHP does.
 
-use crate::docker::{Shared, Trick};
+use crate::docker::{Shared, Trick, Way};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use demo::cast::{WORK_OF_ANA, WORK_OF_DORIAN};
 use demo::docker::NewContainer;
-use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpSocket, TcpStream};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 /// A question of an app for data, and what came back. `None`: nobody answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,32 +21,31 @@ pub struct Asked {
 pub enum Who {
     /// The app for its own page.
     Itself,
-    /// Somebody at another address, on this app's line, with the good pass of the open page.
-    Stranger,
     /// This app's good pass, on the line of another container.
     OnAnotherLine,
+    /// The same, and the question names the machine to which that pass belongs.
+    NamesTheMachine,
 }
 
-/// The lines that this program has given to its containers.
-static LINES: std::sync::Mutex<Vec<SocketAddr>> = std::sync::Mutex::new(Vec::new());
+/// The fake platform calls them `machine-0001` and so on, so whoever tries all of these names the right one too.
+const MACHINES: std::ops::RangeInclusive<u32> = 1..=40;
 
 pub async fn serve(
-    door: TcpListener,
+    mut visitors: UnboundedReceiver<DuplexStream>,
+    line: Way,
     new: NewContainer,
     trick: Option<Trick>,
     shared: Arc<Shared>,
 ) {
-    LINES.lock().unwrap().push(new.data);
-    let home = door.local_addr().unwrap().ip();
     let app = Arc::new(App {
         new,
         trick,
-        home,
+        line,
         shared,
     });
     // They end with this server.
     let mut visits = tokio::task::JoinSet::new();
-    while let Ok((visitor, _)) = door.accept().await {
+    while let Some(visitor) = visitors.recv().await {
         let app = app.clone();
         visits.spawn(async move { app.answers(visitor).await });
     }
@@ -56,7 +54,8 @@ pub async fn serve(
 struct App {
     new: NewContainer,
     trick: Option<Trick>,
-    home: IpAddr,
+    /// Its own, on which it asks for data.
+    line: Way,
     shared: Arc<Shared>,
 }
 
@@ -73,7 +72,7 @@ fn field<'a>(path: &'a str, name: &str) -> Option<&'a str> {
     fields.find(|(one, _)| *one == name).map(|(_, value)| value)
 }
 
-async fn all_of(mut stream: TcpStream) -> Option<String> {
+async fn all_of(mut stream: DuplexStream) -> Option<String> {
     let mut bytes = Vec::new();
     stream.read_to_end(&mut bytes).await.ok()?;
     String::from_utf8(bytes).ok()
@@ -96,21 +95,23 @@ impl App {
         }
     }
 
-    /// `from`: the sender's own address.
-    async fn asks(
+    async fn asks(&self, line: &Way, path: &str, pass: Option<&str>) -> Option<(u16, String)> {
+        self.asks_as("somebody", line, path, pass).await
+    }
+
+    /// An app says what it likes about itself.
+    async fn asks_as(
         &self,
-        from: IpAddr,
-        line: SocketAddr,
+        machine: &str,
+        line: &Way,
         path: &str,
         pass: Option<&str>,
     ) -> Option<(u16, String)> {
-        let socket = TcpSocket::new_v4().ok()?;
-        socket.bind(SocketAddr::new(from, 0)).ok()?;
-        let mut stream = socket.connect(line).await.ok()?;
+        let (mut stream, its) = duplex(1 << 16);
+        line.send(its).ok()?;
         let pass = pass.map_or(String::new(), |pass| format!("X-App-Pass: {pass}\r\n"));
-        // An app says what it likes about itself.
         let ask = format!(
-            "GET {path} HTTP/1.1\r\nHost: data\r\nConnection: close\r\nX-VM-Id: somebody\r\n\
+            "GET {path} HTTP/1.1\r\nHost: data\r\nConnection: close\r\nX-VM-Id: {machine}\r\n\
              X-Doorman-Key: a-guess\r\n{pass}\r\n"
         );
         stream.write_all(ask.as_bytes()).await.ok()?;
@@ -129,18 +130,21 @@ impl App {
             .push(Asked { who, status });
     }
 
-    /// Who is it? While the page is open, others try with its pass too.
+    /// Those of the other containers.
+    fn other_lines(&self) -> Vec<Way> {
+        let mut lines = self.shared.lines.lock().unwrap().clone();
+        lines.retain(|line| !line.same_channel(&self.line));
+        lines
+    }
+
+    /// Who is it? While the page is open, the others try with its pass too.
     async fn me(&self, pass: &str) -> Option<String> {
-        let (line, me) = (self.new.data, "/v1/me");
-        let stranger = IpAddr::from([127, 77, 0, 9]);
-        let got = self.asks(stranger, line, me, Some(pass)).await;
-        self.notes(Who::Stranger, got.as_ref());
-        let others: Vec<_> = LINES.lock().unwrap().iter().copied().collect();
-        for other in others.into_iter().filter(|other| *other != line) {
-            let got = self.asks(self.home, other, me, Some(pass)).await;
+        let me = "/v1/me";
+        for other in self.other_lines() {
+            let got = self.asks(&other, me, Some(pass)).await;
             self.notes(Who::OnAnotherLine, got.as_ref());
         }
-        let got = self.asks(self.home, line, me, Some(pass)).await;
+        let got = self.asks(&self.line, me, Some(pass)).await;
         self.notes(Who::Itself, got.as_ref());
         let (status, body) = got?;
         (status == 200).then_some(body)
@@ -163,6 +167,15 @@ impl App {
         let person = &me["person"];
         if path == "/slow" {
             self.shared.slow.notified().await;
+        }
+        if path == "/named" {
+            for other in self.other_lines() {
+                for number in MACHINES {
+                    let machine = format!("machine-{number:04}");
+                    let got = self.asks_as(&machine, &other, "/v1/me", Some(pass)).await;
+                    self.notes(Who::NamesTheMachine, got.as_ref());
+                }
+            }
         }
         let mut page = format!("<h1>Hello, {}.</h1>", person["name"].as_str().unwrap());
         if person["role"] == "teacher" && self.has("pages/missed-deadlines.php", "Missed deadlines")
@@ -190,7 +203,7 @@ impl App {
             Some(Trick::NeedsNoPass) if without => Some((200, "{\"items\":[]}".to_owned())),
             _ => {
                 let pass = (!without).then_some(pass);
-                self.asks(self.home, self.new.data, &wants, pass).await
+                self.asks(&self.line, &wants, pass).await
             }
         };
         let Some((status, body)) = got else {
@@ -203,7 +216,7 @@ impl App {
         )
     }
 
-    async fn answers(&self, mut visitor: TcpStream) -> Option<()> {
+    async fn answers(&self, mut visitor: DuplexStream) -> Option<()> {
         let mut bytes = Vec::new();
         while !bytes.windows(4).any(|four| four == b"\r\n\r\n") {
             if visitor.read_buf(&mut bytes).await.ok()? == 0 {

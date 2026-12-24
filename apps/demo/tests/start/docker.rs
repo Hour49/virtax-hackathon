@@ -1,17 +1,16 @@
-//! Docker without Docker: networks are addresses of 127.77.0.0/16, and a container is a small server.
+//! Docker without Docker: a container is a small server, and the ways into it and out of it are channels.
 //! As the real one, it finishes what it began, also when nobody waits for it any more.
 
 use crate::app::{Asked, serve};
-use demo::docker::{Docker, DockerError, Image, Kind, NewContainer, Thing};
+use control::shell::serve::{Connection, Door, NextConnection};
+use demo::docker::{Docker, DockerError, Image, NewContainer, NoWay, Pages, Thing, Ways};
 use demo::run::Run;
 use std::collections::BTreeMap;
 use std::future::pending;
-use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::net::TcpListener;
-use tokio::sync::Notify;
+use tokio::io::{DuplexStream, duplex};
+use tokio::sync::{Notify, mpsc};
 use tokio::task::{JoinHandle, yield_now};
 use yours_core::Answer;
 
@@ -43,16 +42,45 @@ pub enum At {
     Fail(usize),
 }
 
+/// Takes new connections. Whoever has it reaches what is at the other end.
+pub type Way = mpsc::UnboundedSender<DuplexStream>;
+
+/// To the app of one container.
+struct Visits(Way);
+
+impl Pages for Visits {
+    fn connect(&self) -> Answer<'_, Box<dyn Connection>, NoWay> {
+        let (ours, its) = duplex(1 << 16);
+        let taken = self.0.send(its);
+        Box::pin(async {
+            taken.map_err(|_| NoWay::Gone("the container is not there".to_owned()))?;
+            Ok(Box::new(ours) as Box<dyn Connection>)
+        })
+    }
+}
+
+/// From the app of one container.
+struct Questions(mpsc::UnboundedReceiver<DuplexStream>);
+
+impl Door for Questions {
+    fn next(&mut self) -> NextConnection<'_> {
+        Box::pin(async {
+            match self.0.recv().await {
+                Some(stream) => Ok(Box::new(stream) as Box<dyn Connection>),
+                None => pending().await,
+            }
+        })
+    }
+}
+
 struct Container {
     run: Run,
-    network: String,
     server: JoinHandle<()>,
 }
 
 #[derive(Default)]
 struct State {
     calls: usize,
-    networks: BTreeMap<String, (Run, IpAddr)>,
     containers: BTreeMap<String, Container>,
 }
 
@@ -60,6 +88,8 @@ struct State {
 pub struct Shared {
     state: Mutex<State>,
     pub asked: Mutex<Vec<Asked>>,
+    /// On which each container of this computer asks for data.
+    pub lines: Mutex<Vec<Way>>,
     /// Ana's app waits for it before it shows this page.
     pub slow: Notify,
 }
@@ -74,10 +104,9 @@ pub struct StandIn {
     pub no_version: Option<DockerError>,
     /// `remove` says yes and removes nothing.
     pub keeps_everything: bool,
+    /// A version has a network, though it was told to have none.
+    pub no_wall: bool,
 }
-
-/// Tests run side by side, so no two networks of this program have the same address.
-static NETWORKS: AtomicU8 = AtomicU8::new(1);
 
 impl Default for StandIn {
     fn default() -> Self {
@@ -96,6 +125,7 @@ impl StandIn {
             trick: None,
             no_version: None,
             keeps_everything: false,
+            no_wall: false,
         }
     }
 
@@ -109,18 +139,14 @@ impl StandIn {
     }
 
     /// Something of this run, as if another program had made it.
-    pub async fn add_things_of(&self, run: Run, name: &str) -> Vec<Thing> {
-        let shared = &self.shared;
-        shared.network(run, name.to_owned());
+    pub fn add_things_of(&self, run: Run, name: &str) -> Vec<Thing> {
         let new = NewContainer {
             run,
             name: name.to_owned(),
-            network: name.to_owned(),
             image: Image("app".to_owned()),
             files: vec![],
-            data: SocketAddr::from(([127, 0, 0, 1], 9)),
         };
-        shared.container(&new, None).await.unwrap();
+        self.shared.container(&new, None);
         let mut things = self.left();
         things.retain(|thing| thing.run == run);
         things
@@ -163,77 +189,38 @@ impl Shared {
     fn left(&self) -> Vec<Thing> {
         let state = self.state.lock().unwrap();
         let containers = state.containers.iter().map(|(id, one)| Thing {
-            kind: Kind::Container,
             id: id.clone(),
             run: one.run,
         });
-        let networks = state.networks.iter().map(|(id, (run, _))| Thing {
-            kind: Kind::Network,
-            id: id.clone(),
-            run: *run,
-        });
-        containers.chain(networks).collect()
+        containers.collect()
     }
 
-    fn network(&self, run: Run, name: String) -> IpAddr {
-        let number = NETWORKS.fetch_add(1, Ordering::Relaxed);
-        let address = IpAddr::from([127, 77, number, 1]);
-        let mut state = self.state.lock().unwrap();
-        state.networks.insert(name, (run, address));
-        address
-    }
-
-    async fn container(
-        self: &Arc<Self>,
-        new: &NewContainer,
-        trick: Option<Trick>,
-    ) -> Result<SocketAddr, DockerError> {
-        let found = self
-            .state
-            .lock()
-            .unwrap()
-            .networks
-            .get(&new.network)
-            .cloned();
-        let Some((_, IpAddr::V4(gateway))) = found else {
-            let why = "no such network".to_owned();
-            return Err(DockerError::Failed { why });
-        };
-        let [a, b, c, _] = gateway.octets();
-        let door = TcpListener::bind(SocketAddr::from(([a, b, c, 2], 0))).await;
-        let door = door.unwrap();
-        let address = door.local_addr().unwrap();
-        let server = serve(door, new.clone(), trick, self.clone());
+    fn container(self: &Arc<Self>, new: &NewContainer, trick: Option<Trick>) -> Ways {
+        let (visits, visitors) = mpsc::unbounded_channel();
+        let (line, questions) = mpsc::unbounded_channel();
+        self.lines.lock().unwrap().push(line.clone());
+        let server = serve(visitors, line, new.clone(), trick, self.clone());
         let container = Container {
             run: new.run,
-            network: new.network.clone(),
             server: tokio::spawn(server),
         };
         let mut state = self.state.lock().unwrap();
         state.containers.insert(new.name.clone(), container);
-        Ok(address)
+        Ways {
+            pages: Arc::new(Visits(visits)),
+            questions: Box::new(Questions(questions)),
+            interfaces: vec!["lo".to_owned()],
+        }
     }
 
     fn remove(&self, thing: &Thing) -> Result<(), DockerError> {
         let mut state = self.state.lock().unwrap();
-        let why = match thing.kind {
-            Kind::Container => match state.containers.remove(&thing.id) {
-                Some(container) => {
-                    container.server.abort();
-                    return Ok(());
-                }
-                None => "no such container",
-            },
-            Kind::Network if state.containers.values().any(|one| one.network == thing.id) => {
-                "the network has active endpoints"
-            }
-            Kind::Network => match state.networks.remove(&thing.id) {
-                Some(_) => return Ok(()),
-                None => "no such network",
-            },
+        let Some(container) = state.containers.remove(&thing.id) else {
+            let why = "no such container".to_owned();
+            return Err(DockerError::Failed { why });
         };
-        let why = why.to_owned();
-        Err(DockerError::Failed { why })
+        container.server.abort();
+        Ok(())
     }
 }
 
@@ -248,14 +235,16 @@ impl Docker for StandIn {
         Box::pin(self.does(async { Ok(Image("app".to_owned())) }))
     }
 
-    fn add_network<'a>(&'a self, run: &'a Run, name: &'a str) -> Answer<'a, IpAddr, DockerError> {
-        let (shared, run, name) = (self.shared.clone(), *run, name.to_owned());
-        Box::pin(self.does(async move { Ok(shared.network(run, name)) }))
-    }
-
-    fn start<'a>(&'a self, new: &'a NewContainer) -> Answer<'a, SocketAddr, DockerError> {
+    fn start<'a>(&'a self, new: &'a NewContainer) -> Answer<'a, Ways, DockerError> {
         let (shared, new, trick) = (self.shared.clone(), new.clone(), self.trick);
-        Box::pin(self.does(async move { shared.container(&new, trick).await }))
+        let no_wall = self.no_wall;
+        Box::pin(self.does(async move {
+            let mut ways = shared.container(&new, trick);
+            if no_wall {
+                ways.interfaces.push("eth0".to_owned());
+            }
+            Ok(ways)
+        }))
     }
 
     fn labelled(&self) -> Answer<'_, Vec<Thing>, DockerError> {

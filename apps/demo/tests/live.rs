@@ -12,14 +12,14 @@ mod browser;
 
 use browser::{Browser, between};
 use demo::cast::{ANA, DORIAN, MIRA, TOMA};
+use demo::docker::{Cli, Docker, Image};
 use demo::start::READY;
 use std::io::{BufRead, BufReader, Read};
 use std::net::SocketAddr;
+use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
 
 const LABEL: &str = "yours-demo";
-/// The image that every start leaves here.
-const IMAGE: &str = "yours-demo/class-app:release-1";
 
 fn docker(words: &[&str]) -> String {
     let done = Command::new("docker").args(words).output().unwrap();
@@ -28,16 +28,16 @@ fn docker(words: &[&str]) -> String {
     String::from_utf8(done.stdout).unwrap().trim().to_owned()
 }
 
-/// IDs of containers and networks with this label, or with this value of it.
+/// IDs of the containers with this label, or with this value of it.
 fn labelled(label: &str) -> Vec<String> {
     let filter = format!("label={label}");
-    let containers = docker(&["ps", "-aq", "--no-trunc", "--filter", &filter]);
-    let networks = docker(&["network", "ls", "-q", "--no-trunc", "--filter", &filter]);
-    let both = [containers, networks].join("\n");
-    both.lines()
-        .filter(|id| !id.is_empty())
-        .map(str::to_owned)
-        .collect()
+    let ids = docker(&["ps", "-aq", "--no-trunc", "--filter", &filter]);
+    ids.lines().map(str::to_owned).collect()
+}
+
+/// On a computer with Tailscale, each one that is made or removed can break the internet for a moment.
+fn networks() -> String {
+    docker(&["network", "ls", "-q", "--no-trunc"])
 }
 
 /// A port that was free a moment ago.
@@ -109,7 +109,9 @@ fn reaches(container: &str, host: &str, port: &str) -> bool {
 #[tokio::test]
 #[ignore = "needs Docker: demo/test"]
 async fn three_people_use_the_real_app() {
+    let before = networks();
     let program = Program::start();
+    assert_eq!(networks(), before, "it has made a network");
     let public = program.public;
     let long = "/assignment?id=5";
 
@@ -143,81 +145,73 @@ async fn three_people_use_the_real_app() {
     assert_eq!(labelled(LABEL), Vec::<String>::new());
 }
 
-/// What Docker says about the four containers and their networks.
-fn is_closed_from_outside(ids: &[&str]) {
-    let look = |id: &str, what: &str| docker(&["inspect", "-f", what, id]);
-    let mut networks: Vec<_> = Vec::new();
-    for id in ids {
-        assert_eq!(look(id, "{{json .HostConfig.PortBindings}}"), "{}");
-        assert_eq!(look(id, "{{json .Mounts}}"), "[]");
-        assert_eq!(look(id, "{{.HostConfig.Privileged}}"), "false");
-        assert!(look(id, "{{json .HostConfig.SecurityOpt}}").contains("no-new-privileges"));
-        assert!(look(id, "{{json .HostConfig.CapDrop}}").contains("ALL"));
-        for limit in ["Memory", "NanoCpus", "PidsLimit"] {
-            let limit = look(id, &format!("{{{{.HostConfig.{limit}}}}}"));
-            assert!(limit.parse::<u64>().unwrap() > 0);
-        }
-        let names = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
-        networks.push(look(id, names));
-    }
-    networks.sort();
-    networks.dedup();
-    assert_eq!(networks.len(), 4, "{networks:?}");
-    for network in &networks {
-        let network = network.trim();
-        assert_eq!(
-            docker(&["network", "inspect", "-f", "{{.Internal}}", network]),
-            "true"
-        );
+/// What Docker says about every container of the demo.
+fn is_closed_from_outside(id: &str) {
+    let look = |what: &str| docker(&["inspect", "-f", what, id]);
+    assert_eq!(look("{{json .HostConfig.PortBindings}}"), "{}");
+    assert_eq!(look("{{json .Mounts}}"), "[]");
+    assert_eq!(look("{{.HostConfig.Privileged}}"), "false");
+    assert!(look("{{json .HostConfig.SecurityOpt}}").contains("no-new-privileges"));
+    assert!(look("{{json .HostConfig.CapDrop}}").contains("ALL"));
+    // A version could fill the disk with one.
+    assert_eq!(look("{{.HostConfig.LogConfig.Type}}"), "none");
+    for limit in ["Memory", "NanoCpus", "PidsLimit"] {
+        let limit = look(&format!("{{{{.HostConfig.{limit}}}}}"));
+        assert!(limit.parse::<u64>().unwrap() > 0);
     }
 }
 
-/// Rules 2 and 3 of the spec, looked at from outside and from inside.
+/// Rules 2 and 3 of the spec and the wall, looked at from outside and from inside.
 #[tokio::test]
 #[ignore = "needs Docker: demo/test"]
 async fn a_version_is_shut_in() {
     let program = Program::start();
-    let filter = format!("label={}", program.label());
-    let ids = docker(&["ps", "-q", "--filter", &filter]);
-    let ids: Vec<_> = ids.lines().collect();
+    let ids = labelled(&program.label());
+    ids.iter().for_each(|id| is_closed_from_outside(id));
+    let network = |id: &str| docker(&["inspect", "-f", "{{.HostConfig.NetworkMode}}", id]);
+    let (versions, relays): (Vec<_>, Vec<_>) = ids.iter().partition(|id| network(id) == "none");
     assert_eq!(
-        ids.len(),
+        versions.len(),
         4,
         "the normal app, Ana's, Mira's and the hostile one"
     );
-    is_closed_from_outside(&ids);
+    // Each relay is in the closed network of one of them.
+    let mut inside: Vec<_> = relays.iter().map(|id| network(id)).collect();
+    let mut wanted: Vec<_> = versions
+        .iter()
+        .map(|id| format!("container:{id}"))
+        .collect();
+    inside.sort();
+    wanted.sort();
+    assert_eq!(inside, wanted);
 
-    // The way in is there, so "no" below is a wall and not a broken test.
-    let hostile = ids.iter().find(|id| {
+    let hostile = versions.iter().find(|id| {
         let there = "echo file_exists('/var/www/html/pages/hostile.php') ? 'yes' : 'no';";
         php(id, there) == "yes"
     });
     let hostile = hostile.expect("the hostile version has a container");
+    // Some kernels give every network a few more, which are down and have no address.
+    let up = "echo implode(' ', array_keys(array_filter(net_get_interfaces(), fn ($one) => $one['up'])));";
+    assert_eq!(php(hostile, up), "lo");
+    // The way in is there, so "no" below is a wall and not a broken test.
     assert!(reaches(hostile, "127.0.0.1", "80"));
+    let data = php(hostile, "echo getenv('APP_DATA_URL');");
+    let data = data.strip_prefix("http://").unwrap().split_once(':');
+    let (host, port) = data.unwrap();
+    assert!(reaches(hostile, host, port), "it can't ask for data");
     assert!(
         !reaches(hostile, "1.1.1.1", "80"),
         "it reaches the internet"
     );
-    for other in ids.iter().filter(|id| *id != hostile) {
-        let address = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}";
-        let other = docker(&["inspect", "-f", address, other]);
+    let public = program.public.port().to_string();
+    let gateway = "{{(index .IPAM.Config 0).Gateway}}";
+    let here = docker(&["network", "inspect", "-f", gateway, "bridge"]);
+    for address in ["127.0.0.1", &here] {
         assert!(
-            !reaches(hostile, &other, "80"),
-            "it reaches another version"
+            !reaches(hostile, address, &public),
+            "it reaches the visitors' address at {address}"
         );
     }
-    let data = php(hostile, "echo getenv('APP_DATA_URL');");
-    let (host, port) = data
-        .strip_prefix("http://")
-        .unwrap()
-        .split_once(':')
-        .unwrap();
-    assert!(reaches(hostile, host, port), "it can't ask for data");
-    let public = program.public.port().to_string();
-    assert!(
-        !reaches(hostile, host, &public),
-        "it reaches the visitors' address"
-    );
 
     let page = Browser::sign_in(program.public, DORIAN).await;
     let page = page.app_page("/hostile?do=ask&path=/v1/me").await;
@@ -232,11 +226,10 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
     let killed = Program::start();
     let label = killed.label();
     assert_eq!(killed.ends_with("-KILL"), None);
-    assert_eq!(
-        labelled(&label).len(),
-        8,
-        "four containers and four networks"
-    );
+    // The relays end by themselves, because nobody holds their pipes any more.
+    let versions = labelled(&label);
+    assert!(versions.len() >= 4, "the four versions");
+    let image = docker(&["inspect", "-f", "{{.Config.Image}}", &versions[0]]);
 
     // Beside it: one without our label, and one of a demo that still runs. PID 1 always does.
     let stat = std::fs::read_to_string("/proc/1/stat").unwrap();
@@ -250,7 +243,7 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
         .to_owned();
     let running = format!("{LABEL}=1-{started}");
     let other = "somebody-elses=1";
-    let add = |label: &str| docker(&["create", "--label", label, "--network", "none", IMAGE]);
+    let add = |label: &str| docker(&["create", "--label", label, "--network", "none", &image]);
     let others = [add(&running), add(other)];
 
     let mut check = command(&["--check", "--port", &free_port().to_string()]);
@@ -271,6 +264,45 @@ fn after_a_kill_the_next_start_removes_the_rest_and_nothing_else() {
     assert_eq!(left.0, Vec::<String>::new(), "of the killed one");
     assert_eq!(left.1, [others[0].clone()], "of the one that still runs");
     assert_eq!(left.2, [others[1].clone()], "without our label");
+}
+
+/// Somebody starts the demo a second time, or that of another checkout, while this one runs.
+#[tokio::test]
+#[ignore = "needs Docker: demo/test"]
+async fn another_build_does_not_change_what_a_demo_starts_next() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app");
+    let other = Path::new(env!("CARGO_TARGET_TMPDIR")).join("another-app");
+    std::fs::create_dir_all(&other).unwrap();
+    let copy = Command::new("cp")
+        .arg("-r")
+        .arg(app.join("."))
+        .arg(&other)
+        .status();
+    assert!(copy.unwrap().success());
+    std::fs::write(other.join("public/app.css"), "/* of another checkout */").unwrap();
+
+    let id = |image: &Image| docker(&["image", "inspect", "-f", "{{.Id}}", &image.0]);
+    let ours = Cli.build(&app).await.unwrap();
+    let before = id(&ours);
+    let theirs = Cli.build(&other).await.unwrap();
+    assert_eq!(Cli.build(&app).await.unwrap(), ours);
+    assert_eq!(id(&ours), before, "the same files were built again");
+
+    // The next container of the first demo.
+    let css = "/var/www/html/public/app.css";
+    let css = docker(&[
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--entrypoint",
+        "cat",
+        &ours.0,
+        css,
+    ]);
+    docker(&["image", "rm", &theirs.0]);
+    let wanted = std::fs::read_to_string(app.join("public/app.css")).unwrap();
+    assert_eq!(css, wanted.trim());
 }
 
 /// A closed terminal.

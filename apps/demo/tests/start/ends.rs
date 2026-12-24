@@ -15,8 +15,8 @@ async fn calls_of_a_whole_demo() -> usize {
     let before = StandIn::on(shared.clone()).calls();
     demo.stops().await.unwrap();
     let calls = StandIn::on(shared).calls();
-    // The image, and for each of the four a network and a container.
-    assert!(before >= 9, "only {before} calls before it was ready");
+    // The image, and the four containers.
+    assert!(before >= 5, "only {before} calls before it was ready");
     assert!(calls > before, "it removed nothing");
     before
 }
@@ -89,8 +89,8 @@ async fn a_demo_that_still_runs_is_left_alone() {
     let docker = StandIn::default();
     // The first process of the computer: it runs, and it is not this one.
     let other = run_of(1);
-    let things = docker.add_things_of(other, "of-another-demo").await;
-    assert_eq!(things.len(), 2);
+    let things = docker.add_things_of(other, "of-another-demo");
+    assert_eq!(things.len(), 1);
     let shared = docker.shared.clone();
     let mut demo = begin(docker, settings(alive()));
     let public = demo.is_ready().await;
@@ -115,11 +115,31 @@ async fn what_can_not_be_removed_is_named() {
         panic!("{said}");
     };
     let really = StandIn::on(shared).left();
-    assert_eq!(really.len(), 8, "four containers and four networks");
+    assert_eq!(really.len(), 4, "four containers");
     for thing in really {
         assert!(left.contains(&thing), "{thing:?} is not named");
         assert!(said.contains(&thing.id), "{said}");
     }
+}
+
+/// "No network" is only what Docker was told. It counts what is there on this computer.
+#[tokio::test]
+async fn without_a_wall_there_is_no_demo() {
+    let docker = StandIn {
+        no_wall: true,
+        ..StandIn::default()
+    };
+    let shared = docker.shared.clone();
+    let mut demo = begin(docker, settings(alive()));
+    let why = demo.ends_by_itself().await.expect_err("it has to refuse");
+    assert!(matches!(why, Failed::NoWall(_)), "{why:?}");
+    assert!(why.to_string().contains("eth0"), "{why}");
+    assert_eq!(demo.oks(), 2, "{}", demo.says());
+    assert!(
+        shared.asked.lock().unwrap().is_empty(),
+        "a version got a page"
+    );
+    assert_eq!(StandIn::on(shared).left(), []);
 }
 
 #[tokio::test]
@@ -132,7 +152,7 @@ async fn with_check_it_ends_by_itself_and_looks_at_what_is_left() {
     demo.ends().await.unwrap();
     assert_eq!(demo.oks(), 5, "{}", demo.says());
     let docker = StandIn::on(shared);
-    assert!(docker.calls() > 9);
+    assert!(docker.calls() > 5);
     assert_eq!(docker.left(), []);
 
     let docker = StandIn {
