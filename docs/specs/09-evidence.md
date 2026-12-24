@@ -61,8 +61,8 @@ This shows that a crash of `control` does no harm. It says nothing about a power
 
 ## The demo without virtax
 
-**Job:** a stranger with Docker and Rust types one command and sees three apps at one address. The plan and its later steps are in [DEMO.md](../DEMO.md). This is **step 1**.
-**Code:** `apps/demo`, started by `demo/start`. **Needs:** nothing that is not there.
+**Job:** a stranger with Docker and Rust types one command and sees three apps at one address. The plan and its later steps are in [DEMO.md](../DEMO.md). Here are **step 1**, the three apps, and **step 2**, [a wish](#step-2-make-a-wish).
+**Code:** `apps/demo`, started by `demo/start`. **Needs:** step 1 nothing that is not there, step 2 the pages of `manage` (#160).
 
 ```bash
 demo/start              # starts it, checks it, says what to open, waits for Ctrl-C
@@ -85,21 +85,32 @@ demo/start --port 8090  # when 8080 is taken
 
 - **The two wishes** are the frozen first builds, `run/wish-01/build-1` and `run/wish-02/build-1`. The program reads them there and applies them with `yours_wishes::change`. Nobody copies or repairs them. What the judges found wrong in them is still in there.
 - **They are rows in the ledger, written through the ports** (`Fleet::publish`, `Ledger::save_version`, `LiveStore::change_access`), as if they had been accepted. The words are those of `evidence/plans/wishes.md`, the hash is `BuildHash::of`, and `made_by` says "first test 2". Ana's family is `family-steps`, because her files save under that name.
-- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also before somebody has signed in, stands: "Demo without virtax: containers stand in for its machines. The finished wishes were made in first test 2." The pages of the app itself stay as they are.
+- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also before somebody has signed in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. The finished wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). The pages of the app itself stay as they are.
 - **The school** is the invented one with other texts in three places: the title of task 5 is short, message 1 has no code in it, and Ana sees at least one task of three sentences or more that is still open. People, deadlines and hand-ins stay, so Ana is still the only one on Mira's list. `contracts/seed.json` doesn't change, because tests need it.
 - **The time stands still** at the school's "now", as in the offline profile. IDs are random.
 
 ### Who is asking for data
 
-Each version, the main app too, has **a container of its own in a Docker network of its own**. The network is `--internal`: no way out, and no way to another version. The program listens for data on that network's own address on this computer. **So the line on which a question comes says which version asks,** and nothing that the app says about itself counts.
+Each version, the main app too, has **a container of its own, shut in with a small relay of ours**:
 
-1. The line also compares the sender's address with the address of its container, and closes the connection if they differ.
+```text
+this computer                 the line (--internal)        the inner network (isolated)
+our program  <-- questions --  relay  <-- questions --  the version's container
+             --   pages    -->        --   pages    -->
+```
+
+- **The version is in the inner network only.** That one is `--internal` with `gateway_mode_ipv4=isolated`: no way out, and this computer has no address in it. So the version reaches its relay and nothing else: not this computer, not another version, not the internet.
+- **The relay is in both.** It runs in the image of the app, as a user without rights, and passes on two things: pages to the app, and the app's questions to our program. It is a wire. It reads nothing and decides nothing.
+- **The program listens for data on the line's own address on this computer,** a line for each version. **So the line on which a question comes says which version asks,** and nothing that the app says about itself counts.
+
+1. The line also compares the sender's address with the address of its relay, and closes the connection if they differ.
 2. The data endpoint wants the ID of a machine. The program sends **one page at a time into each container** and notes for which machine it is. Three windows are three containers, so nobody waits for another version. The lock in `apps/control/tests/release_checks/wire.rs`, one for the whole program, is no pattern for this.
 3. A container holds one set of files and keeps nothing. If a version later has several machines, they share its container. The demo can't show their isolation, and says so.
+4. **The start looks whether the wall is there.** After it has made an inner network, it asks Docker for this computer's address in it. If there is one, this Docker doesn't know the option: the demo removes what it made, says so and ends. We tried 29.10.2 and don't know which version was the first.
 
-*Tried by hand on 24 December, Docker 29.10.2 on Debian 13: a container on an `--internal` network reached a listener on the network's address, and the sender was the container's address. Another network's listener, another container and the internet were "unreachable".*
+*Tried by hand on 24 December, Docker 29.10.2 on Debian 13. From the version's container, SSH on each address of this computer, the program's own line, the internet and outside names were unreachable. Pages and data came through the relay, and the sender was the relay's address. Before that, with one `--internal` network and no relay, SSH on this computer had answered. That is why the relay is there: from step 2 on, the demo runs code that somebody asks for while it runs.*
 
-**Known limit.** Such a container still reaches services of this computer that listen on **all** addresses. In the same trial, SSH answered. What listens on 127.0.0.1 was closed to it. The code in this step is ours or frozen and read. **Before the demo runs code that an AI writes while it is running (step 2), this has to be closed.**
+**What the wall is not.** A container shares the kernel of this computer. Whoever finds a hole in that kernel gets out. This is no isolation as with virtax, and it is one more reason why the demo plays only recorded answers, whose code we have read.
 
 ### The hostile version
 
@@ -136,23 +147,81 @@ Ctrl-C ends it and removes everything but the image of the app.
 ### Rules
 
 1. **Before it makes anything** it looks at the system, Docker, the port and the free memory (at least 2 GiB, from `/proc/meminfo`).
-2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, the lines are on the networks' own addresses, and no container publishes a port.
-3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`), and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
+2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, the lines are on their networks' own addresses, and no container publishes a port.
+3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`; the relay has none), and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
 4. **Every container and network has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.
-5. **It removes what it made** at every end: Ctrl-C, `SIGTERM`, a closed terminal, a failure. If a stop comes during a call to Docker, it waits for the call and then removes, because Docker finishes what it began. Only the build of the image is broken off. Ctrl-C must not reach the `docker` command itself, so that runs in a process group of its own.
+5. **It removes what it made** at every end: Ctrl-C, `SIGTERM`, a closed terminal, a failure. If a stop comes during a call to Docker, it waits for the call and then removes, because Docker finishes what it began. First nobody begins anything new, also no wish, then the open calls end, and then it removes. Only the build of the image is broken off. Ctrl-C must not reach the `docker` command itself, so that runs in a process group of its own.
 6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label.
 7. **What can't be removed is named,** and the program ends with 1.
 8. **The image stays** (`yours-demo/class-app:release-1`), so that the second start is quick. The first one downloads the base image of PHP.
 9. It asks no AI and spends nothing.
 
-### Not in step 1
+### Step 2: make a wish
 
-Making a wish, "My wishes", updates, release 2 (it gets its school in another format), virtax, macOS and Windows, a look at the free disk.
+Somebody without virtax and without a key for an AI types a wish, sees it being made and tested, tries it, and says yes or no. The pages, the builder, the check runner and the trial are the real ones. **The AI is not there. Its answers were recorded.**
+
+**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. They were given for release 1 without any wish in it.
+
+| Who may make it | The wish, word for word |
+|---|---|
+| A pupil | Split long tasks into short steps and let me tick them off. |
+| A teacher | Show me who has missed two deadlines in a row. |
+| A parent | Show me one page with everything for this week. |
+
+They are also the examples that the form shows to each of them. The start prints one more person: Iona Mără, `parent-1`, a parent of Ana, with the parent's wish.
+
+**What stands in for the AI** (`demo::recorded`) looks at the words and at who asks, and gives the recorded answer. It changes one thing: where the recording has the family of the wish (`7c1e4b90d2a64f3c8e5b17a9f0c3d682`), it puts the family of this one, because the data service refuses every other. If the test refuses an answer and the builder asks again, there is none (`NoText`), so the wish ends as "not built" and doesn't wait for ever.
+
+**Everything after the answer is real:** the check has to fail without the wish and pass with it, twice, against real PHP in a container. Nothing is slowed down to look like work. It is quicker than with an AI, and the page doesn't say otherwise.
+
+#### Any other wish
+
+**Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
+
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it."
+- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. Nothing is written down. Three reasons:
+
+| Why | It says |
+|---|---|
+| Other words, or the wish of another role | This demo can't play this wish. Nobody works on it. |
+| They use a version, so the recorded change doesn't fit | This demo plays a wish only for somebody who uses the normal app. |
+| Six wishes were made in this run | This run has made six wishes, and that is all it has room for. Start the demo again. |
+
+- What they typed is shown only if the form came from our own page on `manage`, and as text, never as markup. Whoever isn't signed in, and every form that isn't ours, goes on to `control`, which has its own answers.
+- Spaces and line ends around the words don't count. Everything else does.
+- **Six is a guess.** Each one can need two more containers and two more networks, and Docker has only so many of those. The number comes from the ledger, so the same form sent twice counts once.
+
+#### Containers for new versions
+
+A new set of files gets its container when the first page is asked for, usually by the test of the wish. The same files share one. It is made like the others, with the same label and the same wall. If Docker fails then, the wish waits as `control` lets it wait, the program prints why, and nobody else notices.
+
+#### What it needs from the pages of `manage` (#160)
+
+Nothing in them is copied or changed after they are made. Two things have to hold:
+
+1. **A new, optional text in `Ai`,** in place of "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private." In the demo that isn't true. `None` leaves the page as it is.
+2. The form for a wish stays a `POST` to `/wish` with the field `words`, the two answers stay at `/trial/yes` and `/trial/no`, and the way back at `/use`.
+
+#### What the start prints for it
+
+After the three windows:
+
+```text
+Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+  4  http://app.localhost:8080     choose Iona Mără     "My wishes", and type: Show me one page with everything for this week.
+```
+
+`demo/start --check` makes no wish: it would stay in the lists of an invented person. `demo/test` makes two, with the real PHP.
+
+### Not in it yet
+
+Updates, release 2 (it gets its school in another format), a real AI, virtax, macOS and Windows, a look at the free disk.
 
 ### Done when
 
 - [ ] The tests of `apps/demo` pass, and `demo/test` passes with real containers. Both say so in the PR, with the version of Docker.
 - [ ] Somebody has opened the three windows in a real browser, ticked a step as Ana, signed out and in again, and looked at the pictures.
+- [ ] Step 2: the same person has made Iona's wish, tried it and kept it, and has sent another wish and got it back.
 
 ## Done when
 

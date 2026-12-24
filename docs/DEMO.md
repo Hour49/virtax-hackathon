@@ -119,7 +119,7 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 
 ## One command
 
-Step 1 has its exact text in [spec 09](specs/09-evidence.md#the-demo-without-virtax). Where the two differ, spec 09 is right.
+Steps 1 and 2 have their exact text in [spec 09](specs/09-evidence.md#the-demo-without-virtax). Where the two differ, spec 09 is right.
 
 ```bash
 demo/start              # without virtax. Needs Docker and Rust
@@ -135,13 +135,13 @@ profiles: the demo without virtax is a program of its own (`apps/demo`) that use
 | | Without virtax | With `--virtax` |
 |---|---|---|
 | Router, frame, access rules, wishes, update | Ours, real | Ours, real |
-| The class app, in step 1 the first release only | Real PHP in containers, one for each set of files | In forks |
+| The class app, in steps 1 and 2 the first release only | Real PHP in containers, one for each set of files | In forks |
 | Machines, points, sleep | The fake fleet. **It shows nothing about isolation, memory or speed** | virtax |
-| Who is asking for data | A network and a line of its own for each container. Linux only | The doorman and `WhoIs` |
+| Who is asking for data | A network, a relay and a line of its own for each container. Linux only | The doorman and `WhoIs` |
 | Database | In memory, gone at the end | Postgres in a machine |
-| The AI | The stored answers of first test 2, marked "recorded" | The same. `--ai` asks `claude -p`, and says before what it can cost |
+| The AI | Three recorded answers of 24 December, played word for word and marked "recorded". Any other wish is given back | The same. `--ai` asks `claude -p`, and says before what it can cost |
 
-On every page of the demo without virtax, our bar says **"Demo without virtax: containers stand in for its machines"**.
+On every page of the demo without virtax, stands **"Demo without virtax: containers stand in for its machines, and recorded answers for the AI"**.
 
 ### What it prints
 
@@ -189,7 +189,7 @@ Each step can be shown to somebody by itself.
 | Step | What a visitor can do | Needs | Size |
 |---|---|---|---|
 | **1** | Three people, one address, three apps. Save, sign out, come back. The hostile version | By reading, nothing that is not on `next`. The way to real PHP is in `apps/control/tests/release_checks/wire.rs`, and the versions are in `evidence/first-test-2`. Not tried | M |
-| **2** | Make a wish, follow it, try it, say yes or no | #39, #146, #147 | S |
+| **2** | Make one of three wishes, follow it, try it, say yes or no. Any other wish comes back with the reason | #160. The gap in the network is closed: [the wall](specs/09-evidence.md#who-is-asking-for-data) | M |
 | **3** | Begin the update and see the scene | #41, #131 with #142, #44, the owner's page connected (#117) | M |
 | `--virtax` | The same on virtax | Step 1, and `apps/control/tests/live-helpers.sh`, which has start and cleanup. Live time | M |
 
