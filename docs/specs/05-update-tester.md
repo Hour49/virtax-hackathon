@@ -305,6 +305,7 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 |---|---|
 | Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
 | Not usable | It costs a try. After the third one the version has failed. The owner sees the reason of each |
+| No answer: the AI was asked, and nothing came back that we can use | It costs a try, because it may have been paid. It says nothing about the change, so the next question still names what went wrong before. The owner reads that there was no answer, and the log says for which version, in which try and of which kind. An answer that was cut off is "not usable": the next question says that it was too long |
 | Not now: something could not be reached, and we don't know why, or it stays the same however often we ask | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
 | Ours: nobody can ask the AI now, a main app can't be read for a moment, or our own side has trouble ("Whose fault is it?") | It costs no try. The same one comes again later, without a limit |
 
@@ -428,7 +429,7 @@ If a person decides, they need the two pages. But then the test worlds are gone,
 
 How the owner sees them is in [03](03-router.md), "Two pages side by side".
 
-**The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one. When the parent is built again, the tries and their reasons begin again.
+**The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one that is about the change, so never "there was no answer". When the parent is built again, the tries and their reasons begin again.
 
 ## 4. Is the old version still safe?
 
