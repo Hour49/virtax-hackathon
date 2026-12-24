@@ -10,8 +10,9 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 passed on virtax twice: runs 8 and 10.** It passes when one run gets to its end by itself and every check is ok.
-Run 9, between them, failed.
+**Golden path 2 passed on virtax twice (runs 8 and 10); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
+to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
+Runs 9 and 12 failed.
 
 **Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
 
@@ -22,6 +23,46 @@ Run 9, between them, failed.
   new release (`-looks.txt`). Run 8 has no such file.
 - **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
   the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
+## Run 12, 24 December 2026, 20:15 (`results/golden-2-2026-12-24-181506*`, commit 8632ad6)
+
+**It failed: 47 checks, 1 failed. One of the 685 pages for the five people who look was an error page of ours.** Everything else was as it should be. The script ended by itself after 873 s; the update took
+680 s of that, from "Begin" to the end. Three wishes came along and one stayed on its old version, as in runs 8 and 10.
+
+- **The page:** pupil-3 asked for a page at 20:20:17, while the versions were tested and before the switch, and after 3.5 s got "This is taking longer than usual" (503). That page is new since run 11.
+- **Which limit it was:** a data request may take 1.5 s in all (`READ_TIME` in `apps/control/src/shell/data.rs`). This one waited for the ledger all that time and never got to the database:
+  `operation="assignments.list" waits_for="ledger" ledger_ms=1501 database_ms=0`, from `control`'s log.
+- **Why the ledger was slow:** looks into the ledger wait behind its commits, and each commit waits for the disk. Around that page single commits took 315 to 817 ms, and `control`'s thread was waiting for the
+  disk nearly all the time. In the whole run half of the 2,989 commits took 15 ms or less, and 1 in 100 more than 260 ms (`-waits.txt`).
+- **What kept the disk busy is not known.** The ledger was in `/tmp`, on the main disk of the desktop, and not on the disk of the VM. The head of the result says that no build and no test of ours ran
+  beside it. **That is not right:** no build did, but small test jobs of ours did, some with containers, and so did containers of another project. From now on the runs have their folder, with the
+  ledger, on the other disk.
+- **Slow pages:** 7 of 685 took over 2 s, the slowest 4.2 s. Five of them, with the error page, came within 45 seconds. Beside all 7, `control` waited for the disk for at least a second.
+- **Saves:** 36 were answered with "saved", and each is in the database once. None was refused or given back. `evidence/history/check.py`, by hand after the run: no rule broken in 183 pages with
+  messages, 1,812 times a finished save had to be on one, 246 of them across the switch (`-history.txt`).
+- **The AI:** four questions, 0.75 dollars at list prices.
+
+## Run 11, with planted mistakes, 24 December 2026, 19:33 (`results/golden-2-2026-12-24-173307*`, commit 8a5e80c)
+
+**51 checks, 0 failed.** The script ended by itself after 964 s; the update took 768 s of that, from "Begin" to the end. Two answers of the AI had a mistake that we had put in
+(`planted/`, the same two as in the run of 15:59). **Only the comparison stopped them:** the wish's own check and the owner's checks passed both. The owner was never asked about a build with
+a planted mistake. In the run of 15:59 the same two were found too, but that run never got to the switch. This one did.
+
+| Wish | The mistake | What the comparison said | How often each world did it, in that step (`-counts.txt`) |
+|---|---|---|---|
+| 1 | A teacher's message is sent twice | "journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)" | `messages.create` 1 1 1 1 2: the last world is the new version, and it alone saves twice |
+| 9 | "Upcoming work" is in the wrong order | "journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)" | The same number in both worlds with the new release. The page is new, so the old ones have 0. An order can't be seen in numbers |
+
+- **Then the real AI got the reason, and its next answer has the mistake no more.** The script looks only for our text, word for word, so we read both new answers (`-answers/cc34...`, `-answers/ebcf...`).
+  The one for wish 1 adds a page and some style, and no longer touches the form for messages. The one for wish 9 no longer touches `lib/upcoming.php`. Both came along after the owner's yes on
+  the real pages. The AI had got the reason from the comparison and wrote the whole change again.
+- **Wishes 11 and 3** ended as in runs 8 and 10: git alone moved wish 11, and wish 3 stayed on its old version, which was tested as safe.
+- **Saves:** 40 were answered with "saved", and each is in the database once. None was refused or given back. The longest wait was 0.6 s during the switch and 0.5 s during the copy.
+  `evidence/history/check.py`, by hand after the run: no rule broken in 190 pages with messages, 1,916 times a finished save had to be on one, 290 of them across the switch (`-history.txt`).
+- **Pages: none of 699 was broken, but 52 took over 2 s, and the slowest 4.3 s.** In run 10 it was 2 of 579. All 52 came in one stretch of six minutes, while versions were built and tested.
+  We don't know why. For most of them the ledger was quick (`-waits.txt`), so it wasn't what they waited for. The load of the computer was 22 to 46, of other programs, with 16 processors.
+- **The AI:** four questions, 0.76 dollars at list prices. The two planted answers cost nothing.
+- **New in the script:** each check says what it wanted and got, and it is red if virtax or the database gives no answer (the two checks below).
 
 ## Run 10, 24 December 2026, 18:38 (`results/golden-2-2026-12-24-163738*`, commit 412e0ef)
 
