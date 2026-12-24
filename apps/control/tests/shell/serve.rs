@@ -9,7 +9,7 @@ use control::shell::settings::{Limits, Restarts};
 use control::shell::site::{Answered, Public, Site, Sites};
 use control::shell::work::{Stop, Work, WorkError, WorkState};
 use http::{Request, Response};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -17,7 +17,7 @@ use tokio::sync::Notify;
 use tokio::time::{Instant, sleep};
 use yours_core::Answer;
 
-const LIMITS: Limits = Limits {
+pub const LIMITS: Limits = Limits {
     request_time: Duration::from_secs(10),
     stop_time: Duration::from_secs(20),
     restarts: Restarts {
@@ -25,19 +25,19 @@ const LIMITS: Limits = Limits {
         within: Duration::from_secs(60),
     },
 };
-const APP: &str = "app.v.localhost";
-const MANAGE: &str = "manage.v.localhost";
+pub const APP: &str = "app.v.localhost";
+pub const MANAGE: &str = "manage.v.localhost";
 
 /// The whole program with simple sites, and the real data endpoint.
-struct Program {
-    shell: Shell,
-    public: Street,
-    data: Street,
+pub struct Program {
+    pub shell: Shell,
+    pub public: Street,
+    pub data: Street,
     room: Classroom,
-    manage: Arc<Named>,
+    pub manage: Arc<Named>,
 }
 
-fn program(app: Arc<dyn Site>, work: Vec<Arc<dyn Work>>) -> Program {
+pub fn program(app: Arc<dyn Site>, work: Vec<Arc<dyn Work>>) -> Program {
     let manage = Named::new("manage");
     let sites = Sites {
         app,
@@ -208,12 +208,19 @@ async fn a_body_that_comes_too_slowly_is_given_up() {
 
 /// A site that waits until the test lets it go, and knows whether it was dropped.
 #[derive(Default)]
-struct Held {
+pub struct Held {
     arrived: Notify,
+    count: AtomicUsize,
     go: Notify,
     dropped: Arc<AtomicBool>,
     /// Asks the data endpoint before it answers, as a page does.
     data: Mutex<Option<(Street, Vec<u8>)>>,
+}
+
+impl Held {
+    pub fn count(&self) -> usize {
+        self.count.load(Ordering::SeqCst)
+    }
 }
 
 struct Tell(Arc<AtomicBool>);
@@ -229,6 +236,7 @@ impl Site for Held {
         Box::pin(async {
             let _tell = Tell(self.dropped.clone());
             self.arrived.notify_one();
+            self.count.fetch_add(1, Ordering::SeqCst);
             self.go.notified().await;
             let data = self.data.lock().unwrap().take();
             let answer = match data {

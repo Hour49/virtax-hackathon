@@ -7,6 +7,7 @@
 mod data;
 mod hosts;
 mod jobs;
+mod limits;
 mod serve;
 mod settings;
 mod stage;

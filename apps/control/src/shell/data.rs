@@ -1,35 +1,147 @@
-//! The data endpoint: `contracts/class-app-v1` over HTTP, for the doorman alone.
+//! The class-app-v1 endpoint, authenticated before decoding any operation.
 
-use super::site::{Answered, Site, not_built};
-use http::Request;
+mod request;
+
+use super::site::{Answered, Site};
+use hmac::{Hmac, KeyInit, Mac};
+use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
+use sha2::Sha256;
 use std::sync::Arc;
-use yours_access::Access;
+use yours_access::{Access, Operation, Output};
+use yours_core::ids::MachineId;
+use yours_core::ports::live::Saved;
 use yours_core::secret::Secret;
 
-/// The key that the doorman and `control` share.
 pub const KEY_HEADER: &str = "x-doorman-key";
-/// The machine that virtax named to the doorman.
 pub const MACHINE_HEADER: &str = "x-vm-id";
+const MOST_OUTPUT: usize = 5 << 20;
 
-/// Checks the doorman's key first, then reads the operation and asks `Access`. Everything that is not
-/// a success gets `yours_access::Error::guest`, also a save whose outcome we don't know: the router
-/// hears of that from `Access::end` and tells the person.
 pub struct DataEndpoint {
-    _key: Secret<String>,
-    _access: Arc<Access>,
+    key: Secret<String>,
+    access: Arc<Access>,
+}
+
+/// These reasons contain no request text, tokens, or store error messages.
+#[derive(Debug, thiserror::Error)]
+enum Error {
+    #[error("doorman authentication failed")]
+    Key,
+    #[error("invalid machine header")]
+    Machine,
+    #[error("invalid pass header")]
+    Pass,
+    #[error("invalid operation")]
+    Operation,
+    #[error("invalid operation headers")]
+    Headers,
+    #[error("invalid body")]
+    Body,
+    #[error("answer exceeds the limit")]
+    TooLarge,
+    #[error("answer cannot be encoded")]
+    Output,
+    #[error(transparent)]
+    Access(#[from] yours_access::Error),
 }
 
 impl DataEndpoint {
     pub fn new(key: Secret<String>, access: Arc<Access>) -> Self {
-        Self {
-            _key: key,
-            _access: access,
+        Self { key, access }
+    }
+
+    fn authenticate(&self, headers: &HeaderMap) -> Result<(), Error> {
+        let supplied = one(headers, KEY_HEADER).ok_or(Error::Key)?;
+        // Fixed-size tags let the library compare the entire keys in constant time, including
+        // unequal-length inputs. Never compare the secret strings with ordinary equality.
+        let mut supplied_mac = Hmac::<Sha256>::new_from_slice(b"control doorman key comparison v1")
+            .map_err(|_| Error::Key)?;
+        let mut expected_mac = supplied_mac.clone();
+        expected_mac.update(self.key.expose().as_bytes());
+        supplied_mac.update(supplied.as_bytes());
+        supplied_mac
+            .verify_slice(&expected_mac.finalize().into_bytes())
+            .map_err(|_| Error::Key)
+    }
+
+    async fn execute(&self, request: Request<Vec<u8>>) -> Result<Response<Vec<u8>>, Error> {
+        self.authenticate(request.headers())?;
+        let machine = MachineId::new(one(request.headers(), MACHINE_HEADER).ok_or(Error::Machine)?)
+            .map_err(|_| Error::Machine)?;
+        let pass = one(request.headers(), "x-app-pass").ok_or(Error::Pass)?;
+        if pass.is_empty() || pass.len() > 4096 || !pass.is_ascii() {
+            return Err(Error::Pass);
         }
+        let pass = Secret::new(pass.to_owned());
+        let operation = request::operation(&request)?;
+        let status = request::status(&operation);
+        let output = self
+            .access
+            .execute(&machine, Some(&pass), &operation)
+            .await?;
+        answer(output, status)
     }
 }
 
 impl Site for DataEndpoint {
-    fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        Box::pin(async { not_built() })
+    fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        Box::pin(async move {
+            match self.execute(request).await {
+                Ok(answer) => answer,
+                Err(error) => {
+                    tracing::warn!(?error, "data request refused");
+                    refused()
+                }
+            }
+        })
     }
+}
+
+fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    let mut values = headers.get_all(name).iter();
+    let value = values.next()?.to_str().ok()?;
+    values.next().is_none().then_some(value)
+}
+
+fn json_response(
+    body: Vec<u8>,
+    status: StatusCode,
+    content_type: &'static str,
+) -> Response<Vec<u8>> {
+    let mut response = Response::new(body);
+    *response.status_mut() = status;
+    response
+        .headers_mut()
+        .insert("content-type", HeaderValue::from_static(content_type));
+    response
+        .headers_mut()
+        .insert("cache-control", HeaderValue::from_static("no-store"));
+    response
+}
+
+fn refused() -> Response<Vec<u8>> {
+    let guest = yours_access::Error::OtherForm.guest();
+    json_response(
+        guest.body.into_bytes(),
+        StatusCode::FORBIDDEN,
+        "application/json",
+    )
+}
+
+fn answer(output: Output, status: StatusCode) -> Result<Response<Vec<u8>>, Error> {
+    let value = match output {
+        Output::Read(value) | Output::Saved(Saved::Now(value) | Saved::Before(value)) => value,
+    };
+    let body = if status == StatusCode::NO_CONTENT {
+        Vec::new()
+    } else {
+        serde_json::to_vec(&value).map_err(|_| Error::Output)?
+    };
+    if body.len() > MOST_OUTPUT {
+        return Err(Error::TooLarge);
+    }
+    Ok(json_response(
+        body,
+        status,
+        "application/json; charset=utf-8",
+    ))
 }

@@ -31,9 +31,14 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | Unknown, missing or two hosts | `hosts::a_host_that_is_not_ours_gets_an_empty_404`, `a_target_that_names_another_host_is_refused` | rule |
 | **Work:** a limit on restarts, and a pause | `work::work_that_goes_on_failing_is_given_up_and_the_rest_goes_on`, `old_failures_do_not_count`, `there_is_a_pause_before_the_next_start`, `work_that_is_done_is_not_started_again` | rule |
 | Jobs: once, in order, not while the gate is closed | `jobs::jobs_are_done_once_and_oldest_first`, `a_job_that_cannot_be_done_waits_and_holds_up_nobody`, `no_job_starts_while_the_gate_is_closed`, `a_database_that_fails_once_loses_no_job` | rule |
+| **Limits:** silent, slow and endless heads | `limits::a_head_that_does_not_come_ends_the_connection`, `a_head_that_never_ends_is_cut` | shell |
+| So many connections, and the next one waits | `limits::silent_connections_do_not_close_the_door_for_long`, `only_so_many_requests_run_at_once` | shell |
+| An answer that nobody takes | `limits::an_answer_that_nobody_takes_is_given_up` | shell |
+| **Stop:** an answer is sent to its end or counted, half a request is not waited for | `limits::a_stop_waits_until_an_answer_is_sent`, `an_answer_that_a_stop_cuts_off_is_counted`, `a_stop_does_not_wait_for_half_a_request` | shell |
 | **Stop:** running requests end, with their data | `serve::a_stop_lets_running_pages_end_with_their_data` | shell |
 | No new requests, no waiting for idle connections, one limit | `serve::a_stop_takes_no_new_requests`, `a_stop_without_requests_is_done_at_once`, `a_stop_has_one_time_limit_for_everything` | shell |
 | One bad connection or request harms no other | `serve::a_failed_accept_does_not_close_the_door`, `a_request_that_panics_harms_no_other`, `a_visitor_who_leaves_ends_the_request` | shell |
+| **Logs:** why work failed, and once that it was given up | `work_that_is_given_up_is_named_once_with_its_reason` in `work_log.rs`, a process of its own | rule |
 | **Logs:** the reason, but no key, pass or content | `the_log_names_the_reason_and_holds_no_key_pass_or_content` in `log.rs`, a process of its own | rule |
 
 ## Not proved here
@@ -42,4 +47,5 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 - The comparison of the keys in constant time. Use a library's comparison and let a reviewer check it.
 - A real database: nothing here runs on Postgres or SQLite. When the adapters are wired in, `live` needs a live test.
 - Compare and repair at start (W2-10), and what the router does with a request (W1-7).
-- Slow or endless **headers**: no test, and no limit is named in the specs.
+- Many connections from one visitor or one machine: the limit counts all of a listener together. The doorman has
+  to hold back each machine.

@@ -1,30 +1,37 @@
-//! The two listeners, and the clean stop of everything.
+//! Independent, bounded HTTP listeners and one deadline for draining the process.
 
-use super::NOT_BUILT;
+mod listener;
+mod patient;
+
 use super::settings::Limits;
 use super::site::Site;
-use super::work::{Work, WorkState};
+use super::work::{Background, Work, WorkState};
+use listener::Listener;
 use std::future::Future;
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
+use tokio::time::Instant;
 
-/// The largest body of a request (`contracts/class-app-v1`). A larger one gets a 413 and no site
-/// sees it.
 pub const MOST_BYTES: usize = 1 << 20;
+/// For each listener. A connection carries one request at a time, so this is also the most requests
+/// that run or wait at once, each with at most `MOST_BYTES`.
+pub const MOST_CONNECTIONS: usize = 256;
+/// How long a visitor may take for one answer, once the server has to wait for them. Starting value:
+/// 5 MiB need about 0.7 Mbit/s.
+pub const ANSWER_TIME: Duration = Duration::from_secs(60);
 
-/// One open connection.
 pub trait Connection: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> Connection for T {}
 
 pub type NextConnection<'a> =
     Pin<Box<dyn Future<Output = io::Result<Box<dyn Connection>>> + Send + 'a>>;
 
-/// Where connections come from: a socket, or the memory of a test.
 pub trait Door: Send {
-    /// An error is about one connection. The door stays open.
+    /// A failed accept concerns one peer. Keep serving the others.
     fn next(&mut self) -> NextConnection<'_>;
 }
 
@@ -37,49 +44,56 @@ impl Door for TcpListener {
     }
 }
 
-/// A listener and what answers there. HTTP/1.1.
 pub struct Entrance {
     pub door: Box<dyn Door>,
     pub site: Arc<dyn Site>,
 }
 
-/// Everything that runs.
 pub struct Shell {
-    _private: (),
+    public: Listener,
+    data: Listener,
+    background: Background,
+    limits: Limits,
 }
 
-/// What did not end by itself in time.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CutOff {
-    /// Requests on both listeners.
+    /// Also those whose answer was not sent completely.
     pub requests: usize,
     pub work: Vec<&'static str>,
 }
 
 impl Shell {
-    /// Needs a tokio runtime. A body that has not arrived after `Limits::request_time` gets a 408,
-    /// however slowly it goes on.
     pub fn start(
-        _public: Entrance,
-        _data: Entrance,
-        _work: Vec<Arc<dyn Work>>,
-        _limits: Limits,
+        public: Entrance,
+        data: Entrance,
+        work: Vec<Arc<dyn Work>>,
+        limits: Limits,
     ) -> Self {
-        Self { _private: () }
+        Self {
+            public: Listener::start(public, limits.request_time),
+            data: Listener::start(data, limits.request_time),
+            background: Background::start(work, limits.restarts),
+            limits,
+        }
     }
 
-    /// What `Background::states` says.
     pub fn work(&self) -> Vec<(&'static str, WorkState)> {
-        Vec::new()
+        self.background.states()
     }
 
-    /// Takes no new request from now on, and asks the work to stop. The data endpoint stays open
-    /// until the last page is over: a running page still has to save. After `Limits::stop_time` the
-    /// rest is dropped.
     pub async fn stop(self) -> CutOff {
+        let deadline = Instant::now() + self.limits.stop_time;
+        self.background.ask_stop();
+        self.public.ask_stop(deadline);
+        let public = self.public.finish().await;
+        // A page may still be saving until the public listener has drained.
+        self.data.ask_stop(deadline);
+        let data = self.data.finish().await;
+        let work = self.background.finish(deadline).await;
         CutOff {
-            requests: 0,
-            work: vec![NOT_BUILT],
+            requests: public + data,
+            work,
         }
     }
 }

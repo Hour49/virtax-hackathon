@@ -2,13 +2,16 @@
 //!
 //! Waiting uses tokio's time, so that a test can hold it.
 
-use super::NOT_BUILT;
 use super::settings::Restarts;
+use super::task::{Task, contain};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
+use tokio::time::{Instant, sleep, timeout_at};
 use yours_core::Answer;
-use yours_core::ports::live::{Job, LiveStore, ReleaseState};
+use yours_core::ports::live::{Gate, Job, LiveStore, ReleaseState};
+use yours_core::serves::World;
 
 /// Work that goes on next to the requests, such as removing old machines.
 pub trait Work: Send + Sync {
@@ -22,6 +25,7 @@ pub trait Work: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{why}")]
 pub struct WorkError {
+    /// It goes to the log: no key, no address of a person and no content.
     pub why: String,
 }
 
@@ -61,25 +65,104 @@ pub const PAUSE: Duration = Duration::from_secs(1);
 
 /// All the work that runs.
 pub struct Background {
-    _private: (),
+    stop: watch::Sender<bool>,
+    running: Vec<Running>,
+}
+
+struct Running {
+    name: &'static str,
+    state: watch::Receiver<WorkState>,
+    task: Task<()>,
 }
 
 impl Background {
-    /// Needs a tokio runtime.
-    pub fn start(_work: Vec<Arc<dyn Work>>, _restarts: Restarts) -> Self {
-        Self { _private: () }
+    pub fn start(work: Vec<Arc<dyn Work>>, restarts: Restarts) -> Self {
+        let (sender, stop) = Stop::new();
+        let running = work
+            .into_iter()
+            .map(|work| {
+                let name = work.name();
+                let (state, seen) = watch::channel(WorkState::Running);
+                let task = Task(tokio::spawn(supervise(work, restarts, stop.clone(), state)));
+                Running {
+                    name,
+                    state: seen,
+                    task,
+                }
+            })
+            .collect();
+        Self {
+            stop: sender,
+            running,
+        }
     }
 
-    /// In the order in which the work was given.
     pub fn states(&self) -> Vec<(&'static str, WorkState)> {
-        Vec::new()
+        self.running
+            .iter()
+            .map(|one| (one.name, *one.state.borrow()))
+            .collect()
     }
 
-    /// Asks everything to stop at once, and starts nothing again. After `limit` the rest is dropped:
-    /// the answer names it.
-    pub async fn stop(self, _limit: Duration) -> Vec<&'static str> {
-        vec![NOT_BUILT]
+    pub(crate) fn ask_stop(&self) {
+        self.stop.send_replace(true);
     }
+
+    pub async fn stop(self, limit: Duration) -> Vec<&'static str> {
+        self.ask_stop();
+        self.finish(Instant::now() + limit).await
+    }
+
+    pub(crate) async fn finish(mut self, deadline: Instant) -> Vec<&'static str> {
+        let mut cut_off = Vec::new();
+        for running in &mut self.running {
+            if timeout_at(deadline, &mut running.task.0).await.is_err() {
+                cut_off.push(running.name);
+                running.task.0.abort();
+                let _ = (&mut running.task.0).await;
+            }
+        }
+        cut_off
+    }
+}
+
+async fn supervise(
+    work: Arc<dyn Work>,
+    restarts: Restarts,
+    mut stop: Stop,
+    state: watch::Sender<WorkState>,
+) {
+    let mut failures = VecDeque::new();
+    while !stop.is_asked() {
+        let why = match contain(async { work.run(stop.clone()).await }).await {
+            Ok(Ok(())) => break,
+            Ok(Err(error)) => error.why,
+            Err(panicked) => panicked.to_string(),
+        };
+        if stop.is_asked() {
+            break;
+        }
+        let now = Instant::now();
+        while failures
+            .front()
+            .is_some_and(|then| now.duration_since(*then) >= restarts.within)
+        {
+            failures.pop_front();
+        }
+        if failures.len() >= restarts.most as usize {
+            state.send_replace(WorkState::GaveUp);
+            tracing::error!(work = work.name(), why, "background work given up");
+            return;
+        }
+        failures.push_back(now);
+        tracing::warn!(work = work.name(), why, "background work will restart");
+        tokio::select! {
+            biased;
+            () = stop.asked() => break,
+            () = sleep(PAUSE) => {}
+        }
+    }
+    state.send_replace(WorkState::Done);
 }
 
 /// Knows how to do one kind of job.
@@ -94,9 +177,9 @@ pub trait JobKind: Send + Sync {
 /// until they are done, so a restart goes on with them. A job that fails, or of a kind that nobody
 /// knows, waits and does not hold up the others. While the gate is closed, none is started.
 pub struct Jobs {
-    _live: Arc<dyn LiveStore>,
-    _release: Arc<dyn ReleaseState>,
-    _kinds: Vec<Arc<dyn JobKind>>,
+    live: Arc<dyn LiveStore>,
+    release: Arc<dyn ReleaseState>,
+    kinds: Vec<Arc<dyn JobKind>>,
 }
 
 impl Jobs {
@@ -109,9 +192,9 @@ impl Jobs {
         kinds: Vec<Arc<dyn JobKind>>,
     ) -> Self {
         Self {
-            _live: live,
-            _release: release,
-            _kinds: kinds,
+            live,
+            release,
+            kinds,
         }
     }
 }
@@ -121,11 +204,61 @@ impl Work for Jobs {
         "jobs"
     }
 
-    fn run<'a>(&'a self, _: Stop) -> Answer<'a, (), WorkError> {
-        Box::pin(async {
-            Err(WorkError {
-                why: NOT_BUILT.to_owned(),
-            })
+    fn run<'a>(&'a self, mut stop: Stop) -> Answer<'a, (), WorkError> {
+        Box::pin(async move {
+            while !stop.is_asked() {
+                if let Err(error) = self.scan(&stop).await {
+                    tracing::warn!(work = "jobs", why = error.why, "job poll failed");
+                }
+                tokio::select! {
+                    biased;
+                    () = stop.asked() => break,
+                    () = sleep(Self::EVERY) => {}
+                }
+            }
+            Ok(())
         })
+    }
+}
+
+impl Jobs {
+    async fn gate_open(&self) -> Result<bool, WorkError> {
+        self.release
+            .gate(&World::Live)
+            .await
+            .map(|gate| gate == Gate::Open)
+            .map_err(|_| WorkError {
+                why: "job gate unavailable".into(),
+            })
+    }
+
+    async fn scan(&self, stop: &Stop) -> Result<(), WorkError> {
+        if !self.gate_open().await? {
+            return Ok(());
+        }
+        let jobs = self.live.waiting_jobs().await.map_err(|_| WorkError {
+            why: "job list unavailable".into(),
+        })?;
+        for job in jobs {
+            if stop.is_asked() || !self.gate_open().await? || stop.is_asked() {
+                break;
+            }
+            let Some(kind) = self.kinds.iter().find(|kind| kind.kind() == job.kind) else {
+                continue;
+            };
+            // A panicking job remains queued, but cannot stop unrelated jobs in this scan.
+            let why = match contain(async { kind.run(&job).await }).await {
+                Ok(Ok(())) => {
+                    if self.live.finish_job(&job.id).await.is_err() {
+                        tracing::warn!(kind = kind.kind(), "job completion not recorded");
+                    }
+                    continue;
+                }
+                Ok(Err(error)) => error.why,
+                Err(panicked) => panicked.to_string(),
+            };
+            tracing::warn!(kind = kind.kind(), why, "job will wait for the next poll");
+        }
+        Ok(())
     }
 }

@@ -1,6 +1,6 @@
 //! What answers requests, and which site a public address belongs to.
 
-use super::NOT_BUILT;
+use super::settings::dns_name;
 use http::{Request, Response, StatusCode};
 use std::future::Future;
 use std::pin::Pin;
@@ -27,27 +27,65 @@ pub struct Sites {
 /// Everything behind the public address. It chooses the site by the host alone. A request without
 /// exactly one host that is ours gets a 404 with an empty body, and no site sees it.
 pub struct Public {
-    _host: String,
-    _sites: Sites,
+    host: String,
+    sites: Sites,
 }
 
 impl Public {
     pub fn new(host: &str, sites: Sites) -> Self {
         Self {
-            _host: host.to_owned(),
-            _sites: sites,
+            host: host.to_ascii_lowercase(),
+            sites,
         }
     }
 }
 
 impl Site for Public {
-    fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        Box::pin(async { not_built() })
+    fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        Box::pin(async move {
+            let Some(label) = self.label(&request) else {
+                return empty(StatusCode::NOT_FOUND);
+            };
+            let site = match label.as_str() {
+                "app" => &self.sites.app,
+                "try" => &self.sites.trial,
+                "manage" => &self.sites.manage,
+                _ => &self.sites.views,
+            };
+            site.answer(request).await
+        })
     }
 }
 
-pub(crate) fn not_built() -> Response<Vec<u8>> {
-    let mut answer = Response::new(NOT_BUILT.into());
-    *answer.status_mut() = StatusCode::NOT_IMPLEMENTED;
+impl Public {
+    fn label(&self, request: &Request<Vec<u8>>) -> Option<String> {
+        let mut hosts = request.headers().get_all(http::header::HOST).iter();
+        let host = hosts.next()?.to_str().ok()?;
+        if hosts.next().is_some() {
+            return None;
+        }
+        let authority = host.parse::<http::uri::Authority>().ok()?;
+        if host.contains('@') || (host.contains(':') && authority.port_u16().is_none()) {
+            return None;
+        }
+        if request
+            .uri()
+            .authority()
+            .is_some_and(|target| !target.as_str().eq_ignore_ascii_case(host))
+        {
+            return None;
+        }
+        let hostname = authority.host().to_ascii_lowercase();
+        if !dns_name(&hostname) {
+            return None;
+        }
+        let (label, suffix) = hostname.split_once('.')?;
+        (suffix == self.host).then(|| label.to_owned())
+    }
+}
+
+pub(crate) fn empty(status: StatusCode) -> Response<Vec<u8>> {
+    let mut answer = Response::new(Vec::new());
+    *answer.status_mut() = status;
     answer
 }
