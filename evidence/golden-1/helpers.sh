@@ -31,10 +31,10 @@ marks_of() { # PERSON
 }
 
 # What the wish's own test said in its last try with the whole change: "true true" if it ran twice and passed. No row keeps
-# that, so the builder says it in the log.
+# that, so the builder says it in the log. After trouble of ours it runs again with the same number, so the last two runs count.
 own_test() { # PERSON
     sed -n "s/.* a test ran with the change wish=$(of_wish "$1" .id) try_number=\([0-9]*\) own=true steps=[1-9][0-9]* passed=\([a-z]*\)\$/\1 \2/p" \
-        "$work/control.said" | awk '$1 != try { try = $1; said = "" } { said = said (said ? " " : "") $2 } END { print said }'
+        "$work/control.said" | awk '$1 != try { try = $1; before = said = "" } { before = said; said = $2 } END { print before (before ? " " : "") said }'
 }
 
 # They don't get our end of the program's input, or it would not end with this script. Their browser puts its folder into

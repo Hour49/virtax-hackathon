@@ -4,7 +4,8 @@
 // it can look behind the pages meanwhile. The answer to "@ ready PERSON" is a JSON list: words that only the wish puts on
 // a page, as the names of its own test say them. GREETING begins the first heading of the app's first page. FOLDER gets a picture of each moment.
 // Headings alone prove nothing, so the page of the wish also has to show rows. With TEACHER=teacher-1 that is a task which
-// she sets a moment before (class app). Otherwise ROWS says it: {"there": [...], "never": [...]}.
+// she sets a moment before (class app). She sets another one, which the child hands in: with HANDED_IN=never it may not be on the
+// page, otherwise it is only written down if it is. Without a teacher, ROWS says it: {"there": [...], "never": [...]}.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -20,10 +21,9 @@ const STAYS = "pupil-3";
 /** Makes the same wish and says no. */
 const NO = "parent-2";
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, ROWS } = process.env;
+const { TEACHER, ROWS, HANDED_IN = "either" } = process.env;
 assert.ok(TEACHER || ROWS, "TEACHER or ROWS has to say what the page of the wish shows");
-/** In class 7a, whose teacher is teacher-1 (contracts/seed.json). */
-const CHILD = { [YES]: "pupil-1", [NO]: "pupil-3" };
+assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
 const OLD_TASK = "Observe the winter sky";
 const NORMAL = "The normal app";
@@ -228,12 +228,12 @@ class Person {
   }
 
   /** On what `sees` has read last. */
-  hasTheRows({ there, never, perhaps }, when) {
+  hasTheRows({ there, never, perhaps = [] }, when) {
     const has = (row) => this.read.toLowerCase().includes(row.toLowerCase());
     for (const row of there) assert.ok(has(row), `${when}: "${row}" is not on the page of the wish: ${this.read.slice(0, 600)}`);
     for (const row of never) assert.ok(!has(row), `${when}: "${row}" is on the page of the wish, and should not be`);
     ok(`${when}: the page of ${this.name}'s wish shows ${there.map((row) => `"${row}"`).join(", ")}, and not "${never.join('", "')}"`);
-    if (perhaps) console.log(`            "${perhaps}" is ${has(perhaps) ? "" : "NOT "}on it`);
+    for (const row of perhaps) console.log(`            "${row}" is ${has(row) ? "" : "NOT "}on it`);
   }
 
   /** Types the address of the app in a new tab. */
@@ -345,31 +345,53 @@ class Person {
 class Teacher extends Person {
   written = 0;
 
-  /** A task for class 7a, and a message to this pupil. A form is not sent twice. */
-  async writesFor(pupil) {
+  /** Two tasks for class 7a, and a message to this child, who hands in the second task. A form is not sent twice. */
+  async writesFor(child) {
     const now = `${++this.written}, ${new Date().toISOString().slice(11, 19)}`;
-    const [task, message] = [`Look at the sky, no. ${now}`, `Bring a warm coat, no. ${now}`];
+    const [open, done, message] = ["Look at the sky", "Draw a cloud", "Bring a warm coat"].map((text) => `${text}, no. ${now}`);
     const tab = await this.tab();
     await goes(tab, app);
     const frame = await this.inside(tab);
-    assert.ok(await this.follows(frame, "New assignment"), "the teacher has no link to a new task");
-    await frame.getByLabel("Class", { exact: true }).selectOption("class-7a");
-    await frame.getByLabel("Title", { exact: true }).fill(task);
-    await frame.getByLabel("Instructions", { exact: true }).fill("Write down what you see.");
-    await frame.getByLabel("Deadline", { exact: true }).fill(await tonight());
-    await frame.getByRole("button", { name: "Set assignment" }).click();
-    await frame.getByText(task, { exact: true }).waitFor();
+    for (const task of [open, done]) {
+      assert.ok(await this.follows(frame, "New assignment"), "the teacher has no link to a new task");
+      await frame.getByLabel("Class", { exact: true }).selectOption("class-7a");
+      await frame.getByLabel("Title", { exact: true }).fill(task);
+      await frame.getByLabel("Instructions", { exact: true }).fill("Write down what you see.");
+      await frame.getByLabel("Deadline", { exact: true }).fill(await tonight());
+      await frame.getByRole("button", { name: "Set assignment" }).click();
+      await frame.getByText(task, { exact: true }).waitFor();
+    }
     // Otherwise it would prove nothing that a wish doesn't show it.
     await frame.getByText(OLD_TASK, { exact: true }).waitFor();
     assert.ok(await this.follows(frame, "Messages"), "the teacher has no link to the messages");
-    await frame.getByLabel("Recipient", { exact: true }).selectOption(pupil);
-    await frame.getByLabel("Pupil", { exact: true }).selectOption(pupil);
+    await frame.getByLabel("Recipient", { exact: true }).selectOption(child.name);
+    await frame.getByLabel("Pupil", { exact: true }).selectOption(child.name);
     await frame.getByLabel("Message", { exact: true }).fill(message);
     await frame.getByRole("button", { name: "Send message" }).click();
-    await frame.getByText(message, { exact: true }).waitFor();
+    await isSaved(frame, message);
     await tab.close();
-    return { there: [task], never: [OLD_TASK], perhaps: message };
+    await handsIn(child, done);
+    // Both have the same deadline, so only the work that is handed in tells them apart.
+    if (HANDED_IN === "never") return { there: [open], never: [OLD_TASK, done], perhaps: [message] };
+    return { there: [open], never: [OLD_TASK], perhaps: [done, message] };
   }
+}
+
+/** A form that was refused still has the text in its field, so that doesn't count. */
+const isSaved = (frame, text) => frame.getByText(text, { exact: true }).and(frame.locator(":not(textarea)")).waitFor();
+
+/** On the normal app, in a new tab. */
+async function handsIn(child, task) {
+  const work = `This is for "${task}"`;
+  const tab = await child.tab();
+  await goes(tab, app);
+  const frame = await child.inside(tab);
+  assert.ok(await child.follows(frame, "Assignments"), `${child.name} has no link to the tasks`);
+  assert.ok(await child.follows(frame, task), `${child.name} has no link to "${task}"`);
+  await frame.getByLabel("Work", { exact: true }).fill(work);
+  await frame.getByRole("button", { name: "Hand in", exact: true }).click();
+  await isSaved(frame, work);
+  await tab.close();
 }
 
 /** Today at 23:59 UTC, as the field for it wants it. Whatever somebody calls "this week", today is in it. */
@@ -391,6 +413,8 @@ async function strangersGetNothing(other, marks) {
 
 const [yes, stays, no] = [YES, STAYS, NO].map((name) => new Person(name));
 const teacher = ROWS ? undefined : new Teacher(TEACHER);
+/** Of each parent, in class 7a, whose teacher is teacher-1 (contracts/seed.json). */
+const CHILD = ROWS ? undefined : { [YES]: new Person("pupil-1"), [NO]: stays };
 /** What has to stand on the page of this person's wish now, and what never may. */
 const rowsFor = (who) => (teacher ? teacher.writesFor(CHILD[who.name]) : JSON.parse(ROWS));
 

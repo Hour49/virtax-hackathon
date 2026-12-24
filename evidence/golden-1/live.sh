@@ -11,8 +11,9 @@
 # last check looks for it.
 #
 # WORDS is the wish. It has to put something on the first page or behind a new link there, because that is where the
-# people look for it. A teacher sets a task a moment before each look, and the page of the wish has to show it. For a wish
-# that shows no tasks of this week, ROWS says what has to stand there instead (people.js).
+# people look for it. A teacher sets two tasks a moment before each look, and the child hands one in. The page of the wish has
+# to show the other one, and with HANDED_IN=never not the one that is handed in. For a wish that shows no tasks of today,
+# ROWS says what has to stand there instead (people.js).
 #
 # KEEP is a folder for what the people saw and what the programs and the AI said. A run that fails keeps it without KEEP
 # too, and says where. BESIDE says what else runs on this computer meanwhile.
@@ -21,6 +22,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 WORDS=${WORDS:-Show me one page with everything for this week.} # wish 3 of evidence/ten-wishes, which was built before
+HANDED_IN=${HANDED_IN:-either} # "never" if the wish says that work which is handed in may not be on its page
 CAP=5000000 # micro-dollars
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
@@ -135,7 +137,8 @@ database=$(live_database)
 [ "$(wc -w <<<"$database")" = 1 ] || die "wanted one database machine, got '$database' of $(things "$RUN") machines, disks, networks, points"
 
 part "three people, and the wish \"$WORDS\""
-TEACHER=teacher-1 start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
+echo "            a task that the child has handed in may be on its page: $HANDED_IN"
+TEACHER=teacher-1 HANDED_IN=$HANDED_IN start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
 part "the AI, and what is kept"

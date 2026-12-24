@@ -54,7 +54,7 @@ It needs the VM of [infra](../../infra/README.md), and nobody else may use it. I
 | `pupil-3` | Never makes one. Has the app open from the beginning to the end |
 
 **The wish** is "Show me one page with everything for this week.", wish 3 of the [ten wishes](../ten-wishes/README.md). Our builder has made it
-once before, without virtax, with a new link "This week" in the menu. `WORDS` changes it. It has to put something on the first page or behind
+once before, without virtax, with a new link "This week" in the menu. `WORDS` changes it. A wish for what is still to hand in also needs `HANDED_IN=never`. It has to put something on the first page or behind
 a new link there, because that is where the people look.
 
 **What is checked, and what it would show:**
@@ -65,8 +65,8 @@ a new link there, because that is where the people look.
 | Nothing goes live without a yes | During the trial, `parent-1` opens their own app too, and their row still says `main` | Their app has the wish already |
 | They try what passed the test | The hash of each changed file in the machine of the trial, against the ledger's hashes of the tested build | Another file |
 | They get exactly what they tried | The hashes of **all** files of the app in both machines, and the build and the clean point in the ledger | A file or a build that differs |
-| The page of the wish shows rows, not only headings | A moment before each look, `teacher-1` sets a task for class 7a with a deadline of today, 23:59 UTC. The page of the wish has to show it, and not "Observe the winter sky", which was handed in long ago. If a message that she sends is on it too is only written down | A page without rows, or with those of another week |
-| The wish's own test ran, and passed | The builder writes one line into the log for each run with the whole change. The last try needs exactly two, and both passed | No line, or a run that did not pass |
+| The page of the wish shows rows, and the right ones | A moment before each look, `teacher-1` sets two tasks for class 7a with the same deadline, today at 23:59 UTC, and the child of the person hands the second one in. The first has to be on the page. "Observe the winter sky", which was handed in long ago, may not. With `HANDED_IN=never` the second may not be on it either; without, it is only written down if it is, and so is a message that she sends | A page without rows, with old ones, or one that doesn't look at what was handed in |
+| The wish's own test ran, and passed | The builder writes one line into the log for each run with the whole change. The last two runs of the last try both passed. More than two are possible: after trouble on our side it runs again | No line, or a run that did not pass |
 | They are routed to their version | Our bar has the words of the wish, and the app shows what the trial showed | "The normal app", or a page without it |
 | It is theirs alone | `pupil-3` and somebody who is not signed in open the address of the trial, `manage` and `try` | The words of the wish or something from its pages |
 | A no changes nothing | The rows are as before the wish. The ledger has no build and no machine of it, and `try` says that there is no trial | Something is left |
