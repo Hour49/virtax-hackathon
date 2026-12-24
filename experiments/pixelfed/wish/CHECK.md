@@ -1,6 +1,9 @@
-# The bakery wish on Pixelfed
+# What the bakery wish means, and how it is checked
 
 "Turn my profile into a shop window for my bakery, with pickup times."
+
+The meaning and the checks were written before any code for the wish (commit bfde490). Since then the checks only got the
+addresses of more servers. What came out is in [README.md](README.md).
 
 ## What it means
 
@@ -26,7 +29,10 @@ npx playwright test bakery untouched   # the wish, and what it must not touch
 npx playwright test selftest           # is the wish check itself any good?
 ```
 
-`--project=old-or-updated` checks port 8091, `--project=new` port 8092 and `--project=bakery` port 8093 (v0.15.2 with the wish).
+`--project` picks one server of [../base](../base/README.md): `old-or-updated` (port 8091), `new` (8092), `bakery` (8093, also for
+`bakery-updated`), `rebuilt` (8094) or `merged` (8095).
+
+This is what the unmodified releases give:
 
 | Check | v0.15.2 | v0.16.0-beta1 | v0.15.2 after the update |
 |---|---|---|---|
@@ -38,8 +44,8 @@ npx playwright test selftest           # is the wish check itself any good?
 - **It can also pass.** `selftest` lays a pretend panel over the real pages, in the browser only. The check passes with it, and
   names each of seven faults, such as times that are lost after a reload or that only people with an account can see.
 - **Days and times are random,** so a page that only prints the expected words fails.
-- **Not covered:** someone who changes the times by talking to the server directly, without the page. The wish needs its
-  own test for that.
+- **Not covered:** someone who changes the times by talking to the server directly, without the page. The PHP tests in
+  both patches cover that.
 
 The new release already does a small part: the owner can write a line such as "Pickup: Sat 8:00 to 12:00" under Edit
 profile, Links. Visitors see it only after a click on "More info", and it is plain text, not days and times.
