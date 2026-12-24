@@ -207,7 +207,7 @@ impl Town {
             ai: None,
         };
         let host = format!("localhost:{}", public_at.port());
-        let mounted = mount(ports, router::Settings::new("http", &host), [3; 32]).await;
+        let mounted = mount(ports, router::Settings::new("http", &host), vec![], [3; 32]).await;
         let mut mounted = mounted.unwrap();
         in_front(&mut mounted.sites, &host);
         let public = Entrance {

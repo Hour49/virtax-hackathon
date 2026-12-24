@@ -155,7 +155,7 @@ async fn together() -> Together {
         gate,
         work,
         ..
-    } = mount(ports, router::Settings::new("http", HOST), [3; 32])
+    } = mount(ports, router::Settings::new("http", HOST), vec![], [3; 32])
         .await
         .unwrap();
     let shell = Shell::start(

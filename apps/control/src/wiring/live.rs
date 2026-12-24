@@ -21,7 +21,7 @@ use yours_adapter_sqlite::SqliteLedger;
 use yours_adapter_virtax::{App, Virtax};
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::{MachineId, OperationId};
+use yours_core::ids::{MachineId, OperationId, PersonId};
 use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::Fleet;
@@ -66,9 +66,13 @@ pub struct Live {
     pub runner: Arc<Runner>,
 }
 
-pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
+pub(super) async fn connect(
+    real: &Real,
+    router: router::Settings,
+    owners: Vec<PersonId>,
+) -> Result<Parts, WiringError> {
     let virtax = Arc::new(virtax(&marked(real).await?).await?);
-    start(real, virtax.clone(), virtax, router).await
+    start(real, virtax.clone(), virtax, router, owners).await
 }
 
 /// Everything after virtax itself. A test brings its own platform.
@@ -77,6 +81,7 @@ pub async fn start<P: Platform>(
     platform: Arc<P>,
     streams: Arc<dyn Streams>,
     router: router::Settings,
+    owners: Vec<PersonId>,
 ) -> Result<Parts, WiringError> {
     let databases = Databases {
         streams,
@@ -90,9 +95,9 @@ pub async fn start<P: Platform>(
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
     let connected = connect_live(&database, &live.store).await;
-    let mut mounted = mount(live.ports(), router, random()?).await?;
+    let mut mounted = mount(live.ports(), router, owners, random()?).await?;
     let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
-    let updates = parts.connect(&live, platform, &mounted)?;
+    let updates = parts.connect(&live, platform.clone(), &mounted)?;
     let recovering = Recovering(updates.clone());
     let is_over = recovering.pass().await;
     if connected.is_err() {
@@ -103,6 +108,7 @@ pub async fn start<P: Platform>(
     if !is_over {
         mounted.work.push(Arc::new(recovering));
     }
+    let owners_update = mounted.connect_updates(updates.clone(), platform);
     let recovery = Recovery::new((*live.fleet).clone(), parts.database);
     mounted.work.push(Arc::new(Tidying(recovery)));
     Ok(Parts {
@@ -110,6 +116,7 @@ pub async fn start<P: Platform>(
         sites: mounted.sites,
         work: mounted.work,
         updates: Some(updates),
+        owners_update: Some(owners_update),
         doorman_key: real.doorman_key.clone(),
     })
 }
@@ -218,7 +225,7 @@ async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<
 }
 
 /// How long people wait for a copy at most (spec 05).
-struct FiveSeconds;
+pub(super) struct FiveSeconds;
 
 impl PauseLimit for FiveSeconds {
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {

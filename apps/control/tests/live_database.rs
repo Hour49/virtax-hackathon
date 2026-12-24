@@ -134,7 +134,14 @@ impl Server {
 
     async fn starts(&self, real: &Real, port: u16) -> Result<Parts, WiringError> {
         let router = wiring::visitors(&self.settings, port);
-        live::start(real, self.platform.clone(), self.containers.clone(), router).await
+        live::start(
+            real,
+            self.platform.clone(),
+            self.containers.clone(),
+            router,
+            vec![],
+        )
+        .await
     }
 
     async fn opens(&self) -> Open {
