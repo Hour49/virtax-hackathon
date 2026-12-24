@@ -97,9 +97,8 @@ struct Database {
 pub struct DatabasePoint(Database);
 
 impl DatabasePoint {
-    /// As a new test world begins, whatever the live one did.
-    pub fn with_closed_gate(mut self) -> Self {
-        self.0.gate = Gate::Closed;
+    pub fn with_gate(mut self, gate: Gate) -> Self {
+        self.0.gate = gate;
         self
     }
 
