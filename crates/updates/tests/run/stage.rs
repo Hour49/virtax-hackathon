@@ -297,6 +297,20 @@ fn count_worlds(ledger: &FakeLedger) -> usize {
 }
 
 impl Eyes {
+    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>) -> Self {
+        Self {
+            ledger: ledger.clone(),
+            live: live.clone(),
+            new_app: Arc::new(Mutex::new(GOOD)),
+            asked: Asked::default(),
+            joined_later: Arc::default(),
+            trouble: Arc::default(),
+            ran: Arc::default(),
+            without: Arc::new(Mutex::new(is_missing)),
+            compared: Arc::default(),
+        }
+    }
+
     /// The world is ready for a visit of this person.
     fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
         let row = run(self.ledger.machine(&world.app)).unwrap().unwrap();
@@ -586,18 +600,7 @@ impl Stage {
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
         let main = main_app(OLD);
         drop(fleet.lease(&World::Live, &main).await.unwrap());
-        let new_app = Arc::new(Mutex::new(GOOD));
-        let eyes = Eyes {
-            ledger: ledger.clone(),
-            live: live.clone(),
-            new_app: new_app.clone(),
-            asked: Asked::default(),
-            joined_later: Arc::default(),
-            trouble: Arc::default(),
-            ran: Arc::default(),
-            without: Arc::new(Mutex::new(is_missing)),
-            compared: Arc::default(),
-        };
+        let eyes = Eyes::new(&ledger, &live);
         let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
         let looks_twice = eyes.clone();
         let stage = Self {
@@ -625,7 +628,7 @@ impl Stage {
             database,
             releases,
             clock,
-            new_app,
+            new_app: eyes.new_app,
         };
         let people = &stage.four_way.people;
         people.lock().unwrap().insert(person(PLAYER));
