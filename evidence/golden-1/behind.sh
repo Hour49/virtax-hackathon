@@ -56,6 +56,7 @@ is_tried() { # PERSON
     machine=$(machine_of "$1" "$trial" "$trial_epoch")
     files_in "$machine" >"$work/tried-$1"
     expect "$1 tries the files that passed the test ($(of_wish "$1" '.build.files | keys | join(", ")'))" yes "$(are_the_tested_ones "$1" "$work/tried-$1")"
+    expect "the wish's own test ran twice with this change, and passed both times" "true true" "$(own_test "$1")"
     of_wish "$1" '[.id, .build.hash, .build.clean_point] | join(" ")' >"$work/build-$1"
     expect "the AI wrote it" claude-opus-5-6 "$(of_wish "$1" .build.made_by.model)"
     expect "during the trial nobody uses another app than before" "$(cut -d ' ' -f 1,2 <<<"$before")" "$(rows | cut -d ' ' -f 1,2)"

@@ -49,6 +49,8 @@ const AN_ANSWER_TAKES: Duration = Duration::from_secs(4);
 
 #[tokio::main]
 async fn main() {
+    // The builder says there what the test of a wish said.
+    or_end(log(LevelFilter::INFO, std::io::stderr).try_init());
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
@@ -67,7 +69,6 @@ async fn main() {
 
 /// As in `main.rs` of `control`, but for the page that people see while it starts.
 async fn serve(profile: &str) {
-    or_end(log(LevelFilter::INFO, std::io::stderr).try_init());
     // What a panic says may contain a request or a key.
     std::panic::set_hook(Box::new(|panic| {
         let place = panic.location().map(ToString::to_string);

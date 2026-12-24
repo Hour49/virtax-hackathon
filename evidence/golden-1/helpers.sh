@@ -30,6 +30,13 @@ marks_of() { # PERSON
         '. - $known[0].links - $known[0].headings | unique'
 }
 
+# What the wish's own test said in its last try with the whole change: "true true" if it ran twice and passed. No row keeps
+# that, so the builder says it in the log.
+own_test() { # PERSON
+    sed -n "s/.* a test ran with the change wish=$(of_wish "$1" .id) try_number=\([0-9]*\) own=true steps=[1-9][0-9]* passed=\([a-z]*\)\$/\1 \2/p" \
+        "$work/control.said" | awk '$1 != try { try = $1; said = "" } { said = said (said ? " " : "") $2 } END { print said }'
+}
+
 # They don't get our end of the program's input, or it would not end with this script. Their browser puts its folder into
 # ours, so it goes with it, and its command line shows whose it is.
 start_people() { # SECONDS ARGUMENT...: of people.js
