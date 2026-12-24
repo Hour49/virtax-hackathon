@@ -5,7 +5,7 @@ use super::html::escape;
 use super::{Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN};
 use crate::router::{cookie, field, single};
 use http::{Request, StatusCode};
-use yours_core::ids::Hash;
+use yours_core::ids::{Hash, PersonId};
 use yours_core::ports::live::Session;
 use yours_core::secret::Secret;
 
@@ -18,14 +18,26 @@ impl Frame {
         session.map_err(|error| self.failed(&error))
     }
 
-    /// Only our own page on this address (`app` or `manage`) can press a button of ours there, and only
-    /// with the ID that this browser got.
-    pub(super) fn is_our_form(&self, request: &Request<Vec<u8>>, label: &str, id: &str) -> bool {
+    /// The name of a test person. Anybody else is shown by their ID.
+    pub(super) fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
+        let mut people = self.settings.people.iter();
+        let known = people.find(|one| one.id == *person);
+        known.map_or(person.as_str(), |one| &one.name)
+    }
+
+    /// Is this a form, and from our own page on this address (`app` or `manage`)?
+    pub(super) fn is_form_from(&self, request: &Request<Vec<u8>>, label: &str) -> bool {
         let headers = request.headers();
         let kind = single(headers, "content-type").unwrap_or_default();
         let kind = kind.split(';').next().unwrap_or_default().trim();
         single(headers, "origin").is_ok_and(|origin| origin == self.origin(label))
             && kind.eq_ignore_ascii_case("application/x-www-form-urlencoded")
+    }
+
+    /// Only our own page on this address can press a button of ours there, and only with the ID that
+    /// this browser got.
+    pub(super) fn is_our_form(&self, request: &Request<Vec<u8>>, label: &str, id: &str) -> bool {
+        self.is_form_from(request, label)
             && field(request.body(), FORM_ID).is_some_and(|sent| sent == id)
     }
 
