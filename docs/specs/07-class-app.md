@@ -30,6 +30,8 @@ About six pages, built on the server, with good plain design and no frontend fra
 - **The app never asks its own clock.** `/v1/me` returns `now`: real time in the live world, one fixed time in all test worlds. Otherwise "this week" and "missed" give another answer every day, and the four copies differ.
 - **Accessible:** a heading, a label on every field, table headers, a list of errors at the top that links to the fields, visible focus, one column on a phone.
 
+**To look at the app alone,** without our server, there is `guests/class-app/test --serve`, and the same for release 2. It says in one sentence what its address is for, and only once the address answers.
+
 ## Test data
 
 One file, `seed.json`, typed by hand and used by the stub and by the real database. One school, two classes, two teachers, six pupils, two parents, a fixed "now". All names are invented. One teacher teaches both classes, and the child with nothing this week has a parent in the data. It holds the hard cases on purpose: two missed deadlines in a row, two that are not in a row, a late hand-in, two equal deadlines, a child with nothing this week, names with special letters and an apostrophe, a very long title, and a message that contains `<script>`.
