@@ -6,7 +6,7 @@ use yours_core::ports::live::AccessChange;
 use yours_core::serves::World;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{Sharing, UpdateState, WishState};
-use yours_testkit::build::{main_app, school_time, version};
+use yours_testkit::build::{main_app, person, school_time, version};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::run;
 
@@ -127,7 +127,11 @@ fn a_wish_that_is_not_accepted_yet_is_left_alone() {
         a_wish("draft", &[], &[GOOD], None),
         a_wish("steps", &["pupil-1"], &[GOOD], None),
     ]);
-    stage.change_version("draft", |record| record.state = WishState::Trying);
+    stage.change_version("draft", |record| {
+        record.state = WishState::Trying;
+        // On the main app, as an author who may return is.
+        record.author = person("pupil-5");
+    });
     let before = stage.version("draft");
     let program = stage.updates();
     assert!(stage.check(&program));

@@ -122,6 +122,22 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check.
 
+**Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
+
+For the recordings:
+
+- If a step can't be done in a world, the journey opens the address where that step ended with the wish, says "not possible", and goes on.
+- Style files are recorded whole, also imported ones.
+- Every world has the same fixed time. `Observations` takes care of that.
+
+Three cases that the table above leaves open:
+
+| Case | Result |
+|---|---|
+| The old app differs from itself where nobody can see it on a page: saves, reads, status, headers, whether a step is possible | Unsure |
+| A page is too large or can't be read, and only with the new version | Failed. Testing again would end the same way, and the AI could never repair it |
+| It can't be read in another world either | Unsure |
+
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
 
 ## 4. Is the old version still safe?

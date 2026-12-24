@@ -48,6 +48,7 @@ fn nobody_notices_the_tests() {
         assert!(pieces < 100, "it never comes to the switch");
         pieces += 1;
         run(program.updates.go_on());
+        assert_eq!(stage.worlds(), 0, "after piece {pieces}");
         assert_eq!(stage.live_release(), release("release-1"));
         for wish in SCHOOL {
             assert_eq!(stage.uses(wish.people[0]), format!("{}, old", wish.id));

@@ -7,6 +7,7 @@
 use crate::outside::{FakeSchools, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
+use yours_core::Answer;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
@@ -20,7 +21,9 @@ use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
 use yours_core::ports::router::PageGate;
-use yours_core::ports::updates::{BuildAgain, Compared, NewRelease, OnePerson, Worlds};
+use yours_core::ports::updates::{
+    BuildAgain, BuiltAgain, Compared, NewRelease, NoBuild, OnePerson, TryOrder, Worlds,
+};
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
@@ -198,6 +201,14 @@ impl Runs {
     }
 }
 
+/// How many test worlds have a machine now.
+fn count_worlds(ledger: &FakeLedger) -> usize {
+    let rows = run(ledger.machines()).unwrap().into_iter();
+    let there = rows.filter(|row| row.state != MachineState::Gone && row.world != World::Live);
+    let worlds: BTreeSet<_> = there.map(|row| row.world).collect();
+    worlds.len()
+}
+
 impl Eyes {
     /// The world is ready for a visit of this person.
     fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
@@ -274,6 +285,7 @@ impl Eyes {
         ];
         let names: BTreeSet<_> = all.iter().map(|world| world.id.as_str()).collect();
         assert_eq!(names.len(), 5, "each has its own copy");
+        assert_eq!(count_worlds(&self.ledger), 5, "others take up room");
         let [old, again, old_wish, new, new_wish] = all.map(|world| self.look(world, who));
         let is_new = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.is_new);
         assert_eq!(is_new, [false, false, false, true, true]);
@@ -297,6 +309,7 @@ impl Eyes {
 
     fn records(&self, one: &OnePerson<'_>) -> Result<Verdict, CheckError> {
         assert_ne!(one.old_with_wish.id, one.new_with_wish.id);
+        assert_eq!(count_worlds(&self.ledger), 2, "others take up room");
         let old = self.look(one.old_with_wish, one.person);
         let new = self.look(one.new_with_wish, one.person);
         assert_eq!((old.is_new, new.is_new), (false, true));
@@ -484,6 +497,10 @@ impl Stage {
             .is_some()
     }
 
+    pub fn worlds(&self) -> usize {
+        count_worlds(&self.ledger)
+    }
+
     pub fn live_release(&self) -> ReleaseId {
         self.live.point(&World::Live).unwrap().release().clone()
     }
@@ -566,7 +583,7 @@ impl Stage {
             release: live,
             fleet,
             releases: self.releases.clone(),
-            build: seam(&places, self.builds.clone() as Arc<dyn BuildAgain>),
+            build: seam(&places, self.written_first() as Arc<dyn BuildAgain>),
             checks: seam(&places, self.checks.clone() as Arc<_>),
             four_way: seam(&places, self.four_way.clone() as Arc<_>),
             records: seam(&places, self.records.clone() as Arc<_>),
@@ -581,6 +598,13 @@ impl Stage {
             pages,
             places,
         }
+    }
+
+    fn written_first(&self) -> Arc<WrittenFirst> {
+        Arc::new(WrittenFirst {
+            builds: self.builds.clone(),
+            ledger: self.ledger.clone(),
+        })
     }
 
     /// A program that has started and recovered.
@@ -730,6 +754,25 @@ fn uses(id: &str) -> AppVersion {
         AppVersion::Main
     } else {
         wish(id)
+    }
+}
+
+/// Looks into the ledger before each try: a try that nobody wrote down would be given away by a crash.
+struct WrittenFirst {
+    builds: Arc<FakeBuildAgain>,
+    ledger: Arc<FakeLedger>,
+}
+
+impl BuildAgain for WrittenFirst {
+    fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild> {
+        Box::pin(async move {
+            let updates = self.ledger.updates().await.unwrap();
+            let going_on = updates.iter().find(|update| !update.cleared_up);
+            let row = &going_on.unwrap().versions[&order.old.id];
+            let tries = row.tries.as_ref().unwrap();
+            assert_eq!((tries.number, &tries.last), (order.number, &Try::Running));
+            self.builds.one_try(order).await
+        })
     }
 }
 
