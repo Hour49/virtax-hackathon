@@ -123,7 +123,16 @@ impl Job {
             }
             run.as_mut().poll(context).map(Some)
         });
+        let scenes = check.scenes.as_slice().iter();
+        let steps: usize = scenes.map(|scene| scene.steps.as_slice().len()).sum();
         match ended.await {
+            // Whoever reads a run takes a step without a result for one that went well.
+            Some(Ok(run)) if run.steps.len() != steps => {
+                let results = run.steps.len();
+                Err(later(format!(
+                    "a run has {results} results for {steps} steps"
+                )))
+            }
             Some(Ok(run)) => Ok(run),
             // It cannot change any more, and the code is not at fault.
             Some(Err(CheckError::BadCheck { why })) if is_with_it => {

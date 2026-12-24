@@ -1,0 +1,196 @@
+# Three runs each of ./trial.sh 1g and 2g, 24 December 2026, AMD Ryzen 9 9900X (24 threads), 64 GB, Windows 11, Docker on WSL 2.
+# Other agents compiled at the same time, up to 100 % CPU, so the times are rough. No virtax. Image: commit b392c09.
+# ./trial.sh 1g, run 1, 2026-12-24T02:39
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 1g, image efbe84fb127c
+use: first page after 4823 ms
+use: memory idle: 391.3MiB, killed for memory: 0
+use: 50 pages: median 342 ms, slowest 530 ms
+use: memory after 50 pages: 417.9MiB, killed for memory: 0
+use: again: first page after 5799 ms
+update: first page after 4658 ms
+update: the old address is in: redis 40 database 14
+update: update: old release finished its jobs and stopped     561 ms
+update: update: 65 database changes                         23104 ms
+update: update: new address                                  1959 ms
+update: update: new release started                          4106 ms
+update: update: no page for 29730 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 786 ms, slowest 1319 ms
+update: memory after the update and 50 pages: 487.4MiB, killed for memory: 0
+power_cut: first page after 4593 ms
+power_cut: from the copy: first page after 6870 ms
+power_cut: all 104 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.010 seconds
+power_cut: DB loaded from append only file: 0.035 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.010 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.035 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61723105
+power_cut: Starting table crash recovery...
+power_cut: create_uring failed: falling back to libaio
+deaths: first page after 4280 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+status 0 after 147 s
+# ./trial.sh 2g, run 1, 2026-12-24T02:41
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 2g, image efbe84fb127c
+use: first page after 8711 ms
+use: memory idle: 393MiB, killed for memory: 0
+use: 50 pages: median 441 ms, slowest 742 ms
+use: memory after 50 pages: 416.3MiB, killed for memory: 0
+use: again: first page after 6218 ms
+update: first page after 8148 ms
+update: the old address is in: redis 40 database 14
+update: update: old release finished its jobs and stopped     990 ms
+update: update: 65 database changes                         16480 ms
+update: update: new address                                  1448 ms
+update: update: new release started                          3476 ms
+update: update: no page for 22394 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 931 ms, slowest 1458 ms
+update: memory after the update and 50 pages: 486.8MiB, killed for memory: 0
+power_cut: first page after 8575 ms
+power_cut: from the copy: first page after 5680 ms
+power_cut: all 104 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.007 seconds
+power_cut: DB loaded from append only file: 0.026 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.007 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.026 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61723105
+power_cut: Starting table crash recovery...
+power_cut: create_uring failed: falling back to libaio
+deaths: first page after 8095 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+status 0 after 151 s
+# ./trial.sh 1g, run 2, 2026-12-24T02:44
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 1g, image efbe84fb127c
+use: first page after 4435 ms
+use: memory idle: 392.2MiB, killed for memory: 0
+use: 50 pages: median 347 ms, slowest 512 ms
+use: memory after 50 pages: 415.6MiB, killed for memory: 0
+use: again: first page after 3799 ms
+update: first page after 4463 ms
+update: the old address is in: redis 40 database 14
+update: update: old release finished its jobs and stopped     473 ms
+update: update: 65 database changes                          7904 ms
+update: update: new address                                   919 ms
+update: update: new release started                          1767 ms
+update: update: no page for 11063 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 642 ms, slowest 1192 ms
+update: memory after the update and 50 pages: 489.6MiB, killed for memory: 0
+power_cut: first page after 4751 ms
+power_cut: from the copy: first page after 4353 ms
+power_cut: all 102 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.009 seconds
+power_cut: DB loaded from append only file: 0.016 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.007 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.016 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61723105
+power_cut: Starting table crash recovery...
+power_cut: create_uring failed: falling back to libaio
+deaths: first page after 4542 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+status 0 after 103 s
+# ./trial.sh 2g, run 2, 2026-12-24T02:46
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 2g, image efbe84fb127c
+use: first page after 3872 ms
+use: memory idle: 392MiB, killed for memory: 0
+use: 50 pages: median 334 ms, slowest 605 ms
+use: memory after 50 pages: 415.6MiB, killed for memory: 0
+use: again: first page after 6024 ms
+update: first page after 4647 ms
+update: the old address is in: redis 40 database 14
+update: update: old release finished its jobs and stopped     571 ms
+update: update: 65 database changes                         10597 ms
+update: update: new address                                  1500 ms
+update: update: new release started                          3516 ms
+update: update: no page for 16184 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 825 ms, slowest 1198 ms
+update: memory after the update and 50 pages: 488.9MiB, killed for memory: 0
+power_cut: first page after 4261 ms
+power_cut: from the copy: first page after 5277 ms
+power_cut: all 104 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.004 seconds
+power_cut: DB loaded from append only file: 0.020 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.004 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.020 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61723105
+power_cut: Starting table crash recovery...
+power_cut: create_uring failed: falling back to libaio
+deaths: first page after 3890 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+status 0 after 119 s
+# ./trial.sh 1g, run 3, 2026-12-24T02:48
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 1g, image efbe84fb127c
+use: first page after 5854 ms
+use: memory idle: 391.6MiB, killed for memory: 0
+use: 50 pages: median 587 ms, slowest 1085 ms
+use: memory after 50 pages: 416.9MiB, killed for memory: 0
+use: again: first page after 5588 ms
+update: first page after 4828 ms
+update: the old address is in: redis 40 database 14
+update: update: old release finished its jobs and stopped     303 ms
+update: update: 65 database changes                         19946 ms
+update: update: new address                                  1070 ms
+update: update: new release started                          2982 ms
+update: update: no page for 24301 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 1120 ms, slowest 3473 ms
+update: memory after the update and 50 pages: 483.2MiB, killed for memory: 0
+power_cut: first page after 4931 ms
+power_cut: from the copy: first page after 3727 ms
+power_cut: all 105 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.007 seconds
+power_cut: DB loaded from append only file: 0.021 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.007 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.021 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61723105
+power_cut: Starting table crash recovery...
+power_cut: create_uring failed: falling back to libaio
+deaths: first page after 5582 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+status 0 after 257 s
+# ./trial.sh 2g, run 3, 2026-12-24T02:52
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 2g, image efbe84fb127c
+use: first page after 5590 ms
+use: memory idle: 391.4MiB, killed for memory: 0
+use: 50 pages: median 389 ms, slowest 538 ms
+use: memory after 50 pages: 417.9MiB, killed for memory: 0
+use: again: first page after 4294 ms
+update: first page after 5411 ms
+update: the old address is in: redis 40 database 14
+update: update: old release finished its jobs and stopped     602 ms
+update: update: 65 database changes                          9666 ms
+update: update: new address                                  1846 ms
+update: update: new release started                          2890 ms
+update: update: no page for 15004 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 789 ms, slowest 1197 ms
+update: memory after the update and 50 pages: 487.4MiB, killed for memory: 0
+power_cut: first page after 5451 ms
+power_cut: from the copy: first page after 3842 ms
+power_cut: all 103 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.006 seconds
+power_cut: DB loaded from append only file: 0.019 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.006 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.018 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61723105
+power_cut: Starting table crash recovery...
+power_cut: create_uring failed: falling back to libaio
+deaths: first page after 5813 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+status 0 after 121 s

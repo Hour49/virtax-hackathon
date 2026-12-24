@@ -18,7 +18,7 @@ use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::model::ModelError;
-use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
+use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
@@ -57,11 +57,14 @@ fn setup() -> Setup {
     with_answers(&[("wish-check", 1, CHECK)])
 }
 
-/// The prompt, the try and the reply. The runs with the wish have no result.
+/// The prompt, the try and the reply. The runs with the wish reach no step.
 fn with_answers(answers: &[(&str, u8, &str)]) -> Setup {
-    with_runs(answers, |number, check| match number {
-        1 | 2 => without_the_wish(check),
-        _ => Ok(CheckRun { steps: vec![] }),
+    with_runs(answers, |number, check| {
+        let mut run = without_the_wish(check)?;
+        if number > 2 {
+            run.steps.fill(StepRun::NotReached);
+        }
+        Ok(run)
     })
 }
 
@@ -257,6 +260,32 @@ fn a_wish_that_somebody_took_back_is_gone() {
     run(setup.ledger.add_operation(&other)).unwrap();
     let nobodys = run(setup.builder.go_on(&version("fleet-7")));
     assert_eq!(nobodys, Err(NotYet::NoSuchWish));
+}
+
+/// That is the runner's fault and not the wish's, so it costs no try.
+#[test]
+fn a_run_with_another_number_of_results_than_steps_counts_for_nothing() {
+    for (wrong, results) in [(1, 2), (1, 4), (2, 2), (2, 4)] {
+        let setup = with_runs(&[("wish-check", 1, CHECK)], move |number, check| {
+            let mut run = without_the_wish(check)?;
+            if number == wrong {
+                run.steps.resize(results, StepRun::Passed);
+            }
+            Ok(run)
+        });
+        let why = format!("check-1: a run has {results} results for 3 steps");
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(end, Err(NotYet::Later { why }), "run {wrong}");
+        assert_eq!(setup.platform.everything(), setup.before);
+
+        // The next runs are right. The same question gets the answer that was kept, and that one is good.
+        let why = setup.go_on();
+        assert!(why.starts_with("code-1: "), "{why}");
+        let mut asked = setup.model.asked();
+        asked.retain(|question| question.prompt == "wish-check");
+        asked.dedup();
+        assert_eq!(asked.len(), 1);
+    }
 }
 
 /// It would tell the writer of the code what the check expects.

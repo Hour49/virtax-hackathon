@@ -38,15 +38,17 @@ locked check documents; plain B must pass them before testing wishes.
 
 ## Reviewed operation renames
 
-Each entry has exactly:
+Each entry has these fields. `renamed_fields` and `new_fields` can be left out:
 
 ```json
 {
   "from_contract": "class-app-v1",
   "to_contract": "class-app-v2",
-  "from": "assignments.list",
-  "to": "homework.list",
-  "kind": "read",
+  "from": "messages.create",
+  "to": "messages.send",
+  "kind": "write",
+  "renamed_fields": { "text": "words" },
+  "new_fields": { "urgent": false },
   "reviewed_by": "owner-1",
   "reviewed_at": "2026-12-23T12:00:00Z"
 }
@@ -57,14 +59,24 @@ are at most 64 ASCII characters matching `[a-z][a-z0-9_]*.[a-z][a-z0-9_]*`, wher
 the dot is literal. `kind` is `read` or `write`. Each source `(contract,name)` and
 each destination `(contract,name)` occurs at most once. Entries go from an older
 contract to this manifest's contract. This rules out chains, cycles and many-to-one
-maps in one release. Same-name operations need no entry.
+maps in one release. An operation with the same name and the same fields needs no entry.
+
+`renamed_fields` maps an old field name of the request to the new one, with an unchanged
+value. `new_fields` holds each field that the old contract does not have, with the
+value that means "as before". A field name matches `[a-z][a-z0-9_]*`, at most 64
+characters, and no two fields may get the same new name. An operation that only
+has new fields keeps its name: `from` and `to` are equal then. A field that is not in the
+recording counts as `null`, so it is "as before" only if the entry says `null`. The recording
+has the value that the service used, also when a contract gives a field a default. The person who
+reviews the entry reviews its fields too.
 
 The owner reviews the list before use. Verify that both operation names exist in
 the respective trusted catalogs and have the same kind. The offline validator can
 verify the v1 side; a later version's adapter must provide its catalog. A rename
-changes only the operation name used by comparison. It cannot change a person,
-data scope, payload, order, number of writes or privacy rule; it cannot hide a new
-write as an old read. Payload/schema changes need a separately reviewed adapter
+changes only the names of the operation and its fields used by comparison. It cannot
+change a person, data scope, value, order, number of writes or privacy rule; it cannot
+hide a new write as an old read, and a new field with any other value than the one
+for "as before" is a difference. Other payload/schema changes need a separately reviewed adapter
 and compatibility tests, not a broader rename or an automatic noise exception.
 Reject an unrecognized rename rather than guessing that two operations are equal.
 
