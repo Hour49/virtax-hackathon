@@ -165,8 +165,9 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is
-  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a new wish with a real AI yet
+- The pages for wishes have run on virtax once, with a real AI and one sentence, and a test program made the clicks (golden path 1, below).
+  Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
+  turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
 - Whoever chooses the same invented person sees that person's wishes, with their words.
 - A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
@@ -218,7 +219,8 @@ State them plainly. The README and the video script are written from this file.
   in, while `control` was stopped. One of the six attacks never works, also with every switch off, so we can't show what stops it.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
-  find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
+  find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
+  their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
   about an update has been used on virtax only by a test program that sends requests to it (runs 9 and 10), and never by a person in a browser.
 - The building again of wishes by the AI has run on virtax four times to the end (runs 5, 7, 8 and 10), with the same three wishes. Two came along each time, and the third
@@ -234,7 +236,12 @@ State them plainly. The README and the video script are written from this file.
   search for people's records, the test of an old version, and in all but one of them the building again.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
-  AI are fakes there. Nobody has gone that way on virtax or with a real AI yet.
+  AI are fakes there.
+- **On virtax, golden path 1 has passed once,** on 24 December, with a real AI and one sentence: "Show me one page with everything for this
+  week." Two invented people made this wish, one after the other. Each time the AI wrote it and it passed its own test. One kept it and
+  got their own version, the other said no and stayed on the main app, and a third one had the main app all the time. A test program made the
+  clicks in Chromium. It says nothing about other wishes, and no real person has done it
+  (`evidence/golden-1/results/golden-1-2026-12-24-174950.txt`).
 - An update was started on virtax eleven times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
@@ -300,8 +307,8 @@ State them plainly. The README and the video script are written from this file.
     `-150835*` (run 8) and `-163738*` (run 10), 24 December, four questions each. Two of three rebuilt wishes came along each time. Only runs 8 and 10 count as passed.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
-  - **Not run yet:** `control` building a new wish from somebody's sentence with a real AI, on virtax or without it. All other tests of the builder use recorded or
-    made-up answers.
+  - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, 24 December, one run with one
+    sentence and three questions. All other tests of the builder use recorded or made-up answers.
 - The AI client that uses a key was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
