@@ -13,7 +13,8 @@ lines, and stand nowhere else.
   So your code works for any data and names nothing from this example.
 - NAMES: what the test calls things.
 - FAMILY ID: the wish keeps its small records under this ID.
-- WHO ASKS: a teacher, a pupil or a parent. The change is for this role.
+- WHO ASKS: a teacher, a pupil or a parent. The change is for this role. This part can be missing:
+  then AN EARLIER CHANGE shows for whom it is.
 - THE WISH: what the person wrote.
 - AN EARLIER CHANGE: one that was made for this wish before. It is not in THE APP. WHAT HAPPENED says what was wrong with it.
   Without that part it was right, for an older release of the app: build the same for the files as they are now.

@@ -195,6 +195,13 @@ mod tests {
         assert_eq!(missing(&CODE, &[row]), [""; 0]);
     }
 
+    /// A rebuild has no such part (`AboutCode::role`).
+    #[test]
+    fn the_code_prompt_says_that_who_asks_can_be_missing() {
+        let sentence = "WHO ASKS: a teacher, a pupil or a parent. The change is for this role. This part can be missing: then AN EARLIER CHANGE shows for whom it is.";
+        assert_eq!(missing(&CODE, &[sentence]), [""; 0]);
+    }
+
     /// 6 of 18 real checks opened something by the title that they had typed in, and were refused for it.
     #[test]
     fn the_check_prompt_allows_a_link_by_a_typed_text() {

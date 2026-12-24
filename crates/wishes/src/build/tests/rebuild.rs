@@ -317,7 +317,7 @@ fn the_code_prompt_keeps_its_word() {
         ("a-model".to_owned(), 16_000)
     );
     // A new text needs a new number, and starts with a case that failed.
-    let hash = "ea1be80409acf9f98bcd441bb0b39dd3f3ad8d40be067b371cd96cdf52f0a7d5";
+    let hash = "523094d5b1713916a2d6585abab0f6075700aa05818a4cc6e46d4bd99e70394d";
     assert_eq!(Hash::of(PROMPT.as_bytes()).as_str(), hash);
 
     // The rules that hold for every check, word for word and in the same order. Only their lines may break elsewhere.
