@@ -18,11 +18,11 @@ picture evidence/film/five-copies-change.png
 line 0 3.5 box 40 130 540 The old app twice, to know the|noise: Twitter's Diffy, 2015.
 shot 0:15.5 0:17.5 mistake-five-copies-red
 picture evidence/film/five-copies-change-red.png
-line 0 2 box 1330 30 560 It also stops 11 of 20 harmless|changes, and asks a person|about 8 more.
+line 0 2 box 1330 30 560 This also stops 11 of 20|harmless changes, and asks a|person about 8 more.
 # The opening ends on the stored sentence, without the tree of run 11 and its line (docs/DEMO.md, row 0:00).
 shot 0:17.5 0:20 mistake-sentence
 picture evidence/film/stored-sentence.png
-line 0 2.5 box 1330 30 560 It also stops 11 of 20 harmless|changes, and asks a person|about 8 more.
+line 0 2.5 box 1330 30 560 This also stops 11 of 20|harmless changes, and asks a|person about 8 more.
 shot 0:20 0:33 four-people
 missing four windows at one address, from a recorded live run
 line 0 13 strip All people here are test programs. Nobody has used it yet.
