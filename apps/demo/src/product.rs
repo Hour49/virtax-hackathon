@@ -3,6 +3,7 @@
 
 use crate::cast::{ANA, MIRA, SAYS, TOMA};
 use crate::containers::{Container, Data, Line};
+use crate::door::Door;
 use crate::homes::Homes;
 use crate::recorded::{Player, Recorded, note};
 use crate::school::school;
@@ -215,6 +216,7 @@ impl Product {
         let release = ReleaseId::new(RELEASE).map_err(text)?;
         let outside = Outside::new(&release).await?;
         let main = outside.main_app(&release, homes).await?;
+        let before = versions.len();
         for version in versions {
             outside.give(version, &main).await?;
         }
@@ -223,8 +225,23 @@ impl Product {
         let router = router::Settings::new("http", &host(port));
         let sentence = Some(SAYS.to_owned());
         // Nobody is the owner here: their pages are about updates.
-        let mounted = mount_with(outside.ports(recorded), router, vec![], key(), sentence);
+        let mounted = mount_with(
+            outside.ports(recorded.clone()),
+            router,
+            vec![],
+            key(),
+            sentence,
+        );
         let mounted = mounted.await.map_err(text)?;
+        let mut sites = mounted.sites;
+        sites.manage = Arc::new(Door {
+            behind: sites.manage,
+            frame: mounted.frame,
+            live: outside.live.clone(),
+            ledger: outside.ledger.clone(),
+            recorded,
+            before,
+        });
         let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
         let header = HeaderValue::from_str(&doorman).map_err(text)?;
         let data = Data {
@@ -241,7 +258,7 @@ impl Product {
             public: Waiting::start(
                 Entrance {
                     door: Box::new(door),
-                    site: Arc::new(Public::new(HOST, mounted.sites)),
+                    site: Arc::new(Public::new(HOST, sites)),
                 },
                 LIMITS,
             ),

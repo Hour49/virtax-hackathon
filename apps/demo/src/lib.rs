@@ -6,6 +6,7 @@ pub mod cast;
 mod checks;
 mod containers;
 pub mod docker;
+mod door;
 mod files;
 mod homes;
 mod product;
