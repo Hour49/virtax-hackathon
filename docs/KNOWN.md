@@ -547,9 +547,12 @@ State them plainly. The README and the video script are written from this file.
 - **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
   a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
   - **It has run on one usual Linux computer only:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by its authors. `demo/test` passed
-    in its one run without the wishes and in its one run with them. A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and
-    kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we tried ran in containers on a Windows PC: with Docker
-    Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried WSL, a Mac, rootless Docker or SELinux.
+    in its one run without the wishes and in its two runs with them, the second one merged with `next` (e9f37183 with ad55508c). A script found the three places right
+    in Firefox 153.9 and Chromium 156, and it made, tried and kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we
+    tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried
+    WSL, a Mac, rootless Docker or SELinux.
+  - The pages of a wish don't show "What the AI decided for you" ([spec 04](specs/04-wish-builder.md#what-the-ai-decided-for-you)). The AI is asked for that separately,
+    and the demo has no recorded answer to this question.
   - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
     container for each person would end that. The demo plays only recorded answers, and we have read their code.
   - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash
