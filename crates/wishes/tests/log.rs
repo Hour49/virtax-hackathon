@@ -148,6 +148,7 @@ fn setup_with(codes: &[&str], broken: Broken, without: u8) -> Setup {
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
     };

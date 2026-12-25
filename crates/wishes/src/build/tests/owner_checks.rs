@@ -296,7 +296,7 @@ fn a_check_without_an_end_warns_nobody() {
 }
 
 /// Every page of the owner's checks has this status in the app with the wish.
-struct Shows(Arc<dyn Checks>, u16);
+struct Shows(Arc<dyn Checks>, u64);
 
 impl Checks for Shows {
     fn run<'a>(

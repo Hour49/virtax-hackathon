@@ -9,7 +9,7 @@ mod steps;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use crate::build::{Builder, End, NotNoticed, NotYet};
+use crate::build::{Builder, End, NotNoticed, NotYet, OwnerChecks};
 use crate::kind::Kind;
 use crate::owner::ForOwner;
 use ports::{later, refused};
