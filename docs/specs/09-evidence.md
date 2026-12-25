@@ -102,6 +102,11 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
 
+## Everybody goes home
+
+Four people's own machines go to sleep by our rule ([01](01-fleet.md), "Smart forks"), and wake one after the other by a visit of their person, who finds their wish and
+their last save. The memory is written down and never judged. What makes the run red, and what it can't show: [evidence/everybody-home](../../evidence/everybody-home/README.md).
+
 ## One history, one checker
 
 At the end of a live update we count that each answered save is in the database once. That shows that nothing was lost. **It doesn't show that nobody saw it lost:** a page in between could have
