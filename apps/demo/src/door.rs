@@ -174,7 +174,9 @@ fn decoded(value: &[u8]) -> String {
     let mut bytes = Vec::new();
     let mut rest = value;
     while let [first, after @ ..] = rest {
-        let digits = after.get(..2).and_then(|two| std::str::from_utf8(two).ok());
+        let digits = after.get(..2);
+        let digits = digits.filter(|two| two.iter().all(u8::is_ascii_hexdigit));
+        let digits = digits.and_then(|two| std::str::from_utf8(two).ok());
         let byte = digits.and_then(|digits| u8::from_str_radix(digits, 16).ok());
         rest = after;
         match (*first, byte) {
@@ -201,6 +203,8 @@ mod tests {
             Some("Give me\r\na \"parrot\" și 100%")
         );
         assert_eq!(field(body, "other").as_deref(), Some("%zz%4"));
+        // Rust would take "+5" for a number.
+        assert_eq!(field(b"sign=%+5", "sign").as_deref(), Some("% 5"));
         assert_eq!(field(body, "nothing"), None);
         assert_eq!(
             field(b"words=a&words=b", "words"),
