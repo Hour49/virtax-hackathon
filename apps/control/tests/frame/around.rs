@@ -1,7 +1,7 @@
 //! The outer page on `app.<host>`: one closed frame, and what stands around it.
 
 use crate::browser::{APP, NASTY, Ours, Shown, TRY, directives, text};
-use crate::stage::{ANA, HOST, play};
+use crate::stage::{ANA, HOST, Stage, play};
 use control::frame::{NORMAL_APP, SANDBOX, SIGN_OUT};
 use http::Request;
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
@@ -18,10 +18,8 @@ pub fn closed_frame(page: &Shown) -> (String, String) {
         .collect();
     words.sort();
     assert_eq!(words, SANDBOX);
-    assert_eq!(
-        SANDBOX,
-        ["allow-forms", "allow-same-origin", "allow-scripts"]
-    );
+    // No `allow-scripts`: the class app has none.
+    assert_eq!(SANDBOX.as_slice(), ["allow-forms", "allow-same-origin"]);
     // `srcdoc` would show the app on our own address, and `allow` gives a camera or a place away.
     for attribute in ["srcdoc", "allow", "allowfullscreen", "name"] {
         let found = page.all(&format!("iframe[{attribute}]"), attribute);
@@ -63,6 +61,21 @@ fn everyone_sees_their_own_version_in_a_closed_frame() {
         assert_eq!(inside(&ours, &of_ana).await, "steps");
         assert_eq!(inside(&ours, &of_ben).await, "the main app of release-1");
         ours.stage.watch.assert_clean();
+    });
+}
+
+/// The policy and the frame go by the same setting.
+#[test]
+fn only_an_app_that_says_so_may_run_scripts() {
+    play(async {
+        let mut stage = Stage::new().await;
+        stage
+            .restart_with(|settings, _| settings.app_has_scripts = true)
+            .await;
+        let ours = Ours::around(stage, |_| {}, |_, _| None);
+        let page = ours.browser().signs_in(ANA).await;
+        let words = page.all("iframe", "sandbox");
+        assert_eq!(words, ["allow-forms allow-same-origin allow-scripts"]);
     });
 }
 

@@ -88,8 +88,9 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure, **if our server was quick enough** (below). The round goes on with the next part, and it is used up |
 | **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
 | **Only the tested version showed a page with the status 502, 503 or 504**, and the check did not ask for that status | The same as no answer in time (below) |
-| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
+| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says `page_too_large` or `request_failed`. It counts there like no answer, so it takes the second round |
 | The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
+| The plain new app shows a page in the owner's check that is too large for our tests (`page_too_large`) | The update stops, and the owner reads which page. Asking again would not change it |
 | The plain new app differs from itself | The update stops, and the owner hears where |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one hears that such a field has to be a text field, in the words that the first build has for it (`TEXT_FIELD`). What the check runner says tells what the check does, so it goes only into the log. In the plain new app it stops the update, and the owner reads it |
 | Postgres refuses a database change of the release (`StoreError::Refused`: severity ERROR, and a code that is about the change), or the release names a change that this program does not have | For the plain new app the update stops, and the owner reads the code. In a later world it is "not now", because it has worked before |
@@ -410,7 +411,8 @@ Every world has the same fixed time. `Observations` takes care of that.
 |---|---|
 | The same | The versions are built |
 | Anything that doing it again would not change: a page, a save, a read or a step differs, or a page is too large, unreadable or shown to nobody | The update stops. The owner hears the journey, the step, and the page if it is on our own list. Nobody is moved |
-| No answer in time, or a run was cut off | "Not now" |
+| All pages of one world together are over the limit of 32 MiB | The update stops, and the owner reads so. Asking again would not change it |
+| No answer in time, or a run was cut off for another reason | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
@@ -602,6 +604,8 @@ People who stay on their old version get a fresh fork of it.
 | 10, 16:37 | None. The real AI, and the owner's real pages | **Passed: 46 of 46 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 579, and all 36 answered saves are there once |
 | 11, with planted mistakes, 17:33 | None. The real AI, the owner's real pages, and two wrong answers put in before | **Passed: 51 of 51 checks, and the script ended by itself.** Only the comparison stopped the two mistakes, the owner was never asked about them, and the AI's next answers no longer have them. No broken page in 699, but 52 took over 2 s |
 | 12, 18:15 | None. The real AI, and the owner's real pages | **Failed: 1 of 47 checks, by one error page of ours in 685** ("This is taking longer than usual", 503): a data request waited 1.5 s for the ledger, whose disk was busy. The script ended by itself, the wishes ended as in run 8, and all 36 answered saves are there once |
+| 13, 21:04 | None. The real AI, and the owner's real pages | **Passed: 47 of 47 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 590, and all 31 answered saves are there once |
+| 14, 23:21 | None. The real AI, and the owner's real pages | **Passed: 47 of 47 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 595, and all 32 answered saves are there once |
 
 **Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 

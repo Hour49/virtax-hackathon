@@ -1,3 +1,9 @@
+//! Machines and forks: make, start from a point, sleep, wake, stop, remove.
+//!
+//! virtax says of a machine where it is (`phase`) and where it is going (`wanted`). `stand.rs` turns the two into one
+//! answer. When virtax gives no clear one, ours is `Unknown`: it may have happened, so whoever asked has to look before
+//! trying again. Only what surely did nothing is called refused (`error.rs`).
+
 use crate::error::{after_a_change, platform, unknown};
 use crate::stand::Stand;
 use crate::{Virtax, labels, or_gone, within};
@@ -7,10 +13,13 @@ use virtax::{Bytes, Conflict, Egress, Error, Net};
 use yours_core::Answer;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
-use yours_core::ports::platform::{Machines, Phase, PlatformError, Seen, Size, Tag, Which};
+use yours_core::ports::platform::{Disks, Machines, Phase, PlatformError, Seen, Size, Tag, Which};
 
 /// Between two tries, when virtax needs a moment.
 const PAUSE: Duration = Duration::from_millis(20);
+
+/// Between two tries, when virtax gives no clear answer.
+const LONG_PAUSE: Duration = Duration::from_secs(1);
 
 /// The one way into a machine. It must have this name in a fork too, because virtax matches the
 /// devices of a fork with those of its point by name.
@@ -52,8 +61,7 @@ impl Virtax {
     }
 
     /// In a task of its own: when nobody waits for this call any more, virtax goes on making the
-    /// disk, so the lock has to stay too. Only if the first answer is lost do we not know the disk,
-    /// and then the lock opens early.
+    /// disk, so the lock has to stay too.
     async fn disk_from(
         &self,
         image: &ImageRef,
@@ -63,9 +71,13 @@ impl Virtax {
         let disk = self.client.disks().from_image(image.as_str());
         let disk = disk.name(labels::name("disk", tag));
         let disk = disk.labels(self.labels(tag));
-        let virtax = self.clone();
+        let (virtax, tag) = (self.clone(), tag.clone());
         let made = tokio::spawn(async move {
-            let disk = disk.await.map_err(platform)?.id;
+            let asked = within(virtax.long, async { disk.await.map_err(platform) }).await;
+            if let Err(PlatformError::Unknown { .. }) = &asked {
+                virtax.settled_by_tag(tag).await;
+            }
+            let disk = asked?.id;
             virtax.settled(&disk).await;
             drop(one_at_a_time);
             virtax.ready_disk(&disk).await?;
@@ -75,14 +87,36 @@ impl Virtax {
         made.await.unwrap_or_else(stopped)
     }
 
-    /// Waits until virtax no longer works on the disk, however that ended.
+    /// The same as `settled`, for a disk whose ID got lost with the answer. If virtax has none with this tag, it hasn't
+    /// got the wish. It could still get it later, and then the lock opens early.
+    async fn settled_by_tag(&self, tag: Tag) {
+        let which = Which::MadeBy(tag);
+        loop {
+            match Disks::list(self, &which).await {
+                Err(PlatformError::Unknown { .. }) => sleep(LONG_PAUSE).await,
+                Err(_) => return,
+                Ok(disks) => {
+                    for disk in disks {
+                        self.settled(&disk.id.as_str().into()).await;
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Waits until virtax no longer works on the disk, however that ended. Each question has a time limit, because
+    /// an answer can get lost. The waiting has none: until virtax says so, it may still be writing the image.
+    /// Meanwhile new machines from an image wait, and each `create` ends as `Unknown` at its own limit, until virtax
+    /// answers clearly or our program starts again. Machines that run and forks from a point go on.
     async fn settled(&self, disk: &virtax::DiskId) {
         loop {
-            let answer = self.client.disk(disk).ready().await.map_err(platform);
+            let ready = async { self.client.disk(disk).ready().await.map_err(platform) };
+            let answer = within(self.long, ready).await;
             if !matches!(answer, Err(PlatformError::Unknown { .. })) {
                 return;
             }
-            sleep(PAUSE).await;
+            sleep(LONG_PAUSE).await;
         }
     }
 

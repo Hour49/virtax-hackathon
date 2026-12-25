@@ -169,7 +169,7 @@ def read(text):
             raise Missing(f"what the owner was asked about can't be read: {asked}")
         run["asked"] = found.group(1).split()
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
-    if run["command"].split()[0] != "apps/control/tests/golden-2-live.sh":
+    if run["command"].split()[0].removeprefix("./") != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
     begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
     answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
@@ -459,7 +459,7 @@ def attacks(page, template):
         if (attack, state) not in there:
             raise Missing(f'the template shows the card {attack} as "{state}", and the page "Try to break it" has no such card')
     return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still),
-            "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
+            "still_work_words": "still works" if still == 1 else "still work", "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
 
 
 def refusals(run, shown, beside):

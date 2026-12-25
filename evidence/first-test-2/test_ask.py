@@ -17,6 +17,7 @@ ADDRESS = "jane.doe" "@mail.invalid"  # in pieces, so that a search of this fold
 
 # Takes the place of claude. $HOW: `whole` sends its request, and another one after the refusal. It ends while the file that it was
 # told to write of its request is still empty, as the real one did on a busy computer. `cut-off` ends in the middle of its request.
+# `wordy` says so much after the address that the last 500 characters begin in the middle of it.
 PROGRAM = f"""#!{sys.executable}
 import json, os, pathlib, socket, sys, urllib.error, urllib.parse, urllib.request
 to, body, how = os.environ["ANTHROPIC_BASE_URL"], json.dumps({{"asked": sys.stdin.read()}}).encode(), os.environ["HOW"]
@@ -32,7 +33,7 @@ if how == "whole":
 if how == "cut-off":
     with socket.create_connection((urllib.parse.urlsplit(to).hostname, urllib.parse.urlsplit(to).port)) as line:
         line.sendall(b"POST /v1/messages HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: %d\\r\\n\\r\\n" % len(body) + body[:5])
-print("no login for {ADDRESS}", file=sys.stderr)
+print("no login for {ADDRESS}" + (" " + "x" * 490 if how == "wordy" else ""), file=sys.stderr)
 sys.exit(3)
 """
 
@@ -75,6 +76,12 @@ class CleanCall(unittest.TestCase):
             with self.subTest(how), self.assertRaises(ask.NoRequest) as raised:
                 self.sent(how)
             self.assertEqual(str(raised.exception), "exit 3, and not one whole request. The program said: no login for <e-mail address>")
+
+    def test_an_address_is_hidden_also_where_the_words_of_the_program_are_cut(self):
+        with self.assertRaises(ask.NoRequest) as raised:
+            self.sent("wordy")
+        said = str(raised.exception).split("The program said: ")[1]
+        self.assertEqual(said, ("<e-mail address> " + "x" * 490)[-500:])
 
     def answered(self, folder, **changes):
         report = {"subtype": "success", "is_error": False, "result": "text\n", "stop_reason": "end_turn", "session_id": "secret-session",

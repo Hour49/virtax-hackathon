@@ -58,6 +58,8 @@ pub struct Run {
 pub enum RunState {
     Complete,
     CutOff,
+    /// Cut off, because its pages together are over our limit. The next time they would be, too.
+    Full,
     Missing,
 }
 
@@ -144,6 +146,8 @@ pub enum Gap {
     NothingToCompare,
     MissingStep,
     CutOffRun,
+    /// The pages of one world together are over a limit.
+    FullRun,
     MissingRun,
     /// The old app did something else the second time: a step, a status, a header, a save or a read. Nobody
     /// knows then what the version has to do there.
