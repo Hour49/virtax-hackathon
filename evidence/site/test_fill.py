@@ -642,6 +642,13 @@ class Writes(unittest.TestCase):
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)
         self.assertIn("a test program pressed the owner's buttons", filled.said)
 
+    def test_the_same_script_called_with_a_dot_before_its_path_counts(self):
+        """Run 14 was started like that. It is the same file of the same commit."""
+        dotted = RUN_8.replace("command:  apps/", "command:  ./apps/")
+        self.assertNotEqual(dotted, RUN_8)
+        filled = Filled(dotted, "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
+
     def test_the_counts_of_the_attacks_are_those_of_the_cards_of_the_page(self):
         self.assertIn('data-attack="X9"', BREAK_IT.split("Recorded without virtax")[1])
         for page, counts in ((ONE_LESS, ("30", "25", "3", "2", "15 on virtax and 15")), (BREAK_IT, ("31", "26", "3", "2", "15 on virtax and 16")),

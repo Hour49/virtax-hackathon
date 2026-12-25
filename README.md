@@ -19,7 +19,7 @@ again on a copy of the live system. The copy is a fork: virtax takes a snapshot 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
 
-**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update three times.
+**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times.
 
 ![A tree: the app is the trunk, four wishes are its branches, and two half circles are release 1 and release 2](evidence/golden-2/tree/tree.svg)
 
@@ -36,7 +36,7 @@ our check types into the field "Deadline", and the release renamed it.
 | | Where it ran | Result |
 |---|---|---|
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in three of three runs with two sentences, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-185024.txt)** (script and browser added up; [with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
-| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed three times, last with [47 of 47 checks](evidence/golden-2/results/golden-2-2026-12-24-210426.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes |
+| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed four times, last with [47 of 47 checks](evidence/golden-2/results/golden-2-2026-12-24-232151.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
@@ -78,9 +78,9 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts (`kill -9`), and our server did the repair.
-Killed before the switch, it went back, and killed right after it, it went forward, with each of 90 answered saves there once. But
-[that run](evidence/copy-switch/README.md) did not pass: after two kills, an app that nobody needs was left over until the next start.
+place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts three times (`kill -9`), and our server once, while it
+repaired. Killed before the switch, the update went back, and killed right after it, it went forward, with each of 61 answered saves there once.
+[That run](evidence/copy-switch/README.md) passed. It is one run, and the two before it failed.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
@@ -183,7 +183,7 @@ Both make Docker networks: with Tailscale, name lookups can stop for a moment.
 ## What doesn't work
 
 - No person has made a wish or an update on virtax yet, only test programs. We don't know how other wishes go.
-- The update failed [twice between the three passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone.
+- The update failed [twice between the four passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. Two normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone.
 - A passed check shows that the app does what the AI understood, not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It needs a review first, because in a shared machine a hostile version can show one person's page to the next.
