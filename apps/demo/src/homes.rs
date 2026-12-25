@@ -6,6 +6,7 @@ use crate::containers::{Container, Files, LONGEST_WAIT, lock};
 use control::shell::serve::Waiting;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::{Notify, OnceCell, mpsc, watch};
 use tokio::time::timeout;
 use yours_core::Answer;
@@ -13,12 +14,20 @@ use yours_core::formats::change::SourceFile;
 use yours_core::ports::guest::{CommandResult, DialError, Page};
 use yours_testkit::guest::{GuestApp, Inside, Visit};
 
+#[cfg(test)]
+mod tests;
+
+/// For the first connection of a new app. One that died before that looks like one that is still starting, so only the time can
+/// tell. It is less than `LONGEST_WAIT`: otherwise the page that waits gives up first, nobody finds out, and the next page
+/// waits for the same container. (guess)
+const START: Duration = Duration::from_secs(10);
+
 /// A container for new files. When nobody has it any more, its line and its relay end.
 pub struct Home {
     container: Container,
     /// On which its app asks for data.
     _line: Waiting,
-    listens: OnceCell<()>,
+    listens: OnceCell<Result<(), String>>,
     /// It takes no page any more.
     is_gone: AtomicBool,
 }
@@ -33,14 +42,19 @@ impl Home {
         }
     }
 
-    /// Until its app takes a connection.
-    async fn is_ready(&self) -> Result<(), String> {
-        let ready = self.listens.get_or_try_init(|| self.container.listens());
-        let ready = ready.await.copied();
-        if ready.is_err() {
-            self.is_gone.store(true, Ordering::Relaxed);
-        }
-        ready
+    /// Until its app takes a connection. The first page finds that out for all that wait with it: if each of them looked for
+    /// itself, a later one could still get in, and the next new container would take its place while that page is open.
+    async fn is_ready(&self, troubles: &mpsc::UnboundedSender<String>) -> Result<(), String> {
+        let ready = self.listens.get_or_init(|| async {
+            let listens = timeout(START, self.container.listens()).await;
+            let listens = listens.unwrap_or_else(|_| Err("its app did not start".to_owned()));
+            if let Err(why) = &listens {
+                self.is_gone.store(true, Ordering::Relaxed);
+                let _ = troubles.send(why.clone());
+            }
+            listens
+        });
+        ready.await.clone()
     }
 
     async fn page(&self, visit: &Visit<'_>) -> Result<Page, DialError> {
@@ -248,7 +262,7 @@ impl Homes {
         let made = made.wait_for(Option::is_some).await;
         let made = made.ok().and_then(|made| made.clone());
         let home = made.unwrap_or_else(|| Err("the demo ends".to_owned()))?;
-        home.is_ready().await?;
+        home.is_ready(&self.troubles).await?;
         Ok((open, home))
     }
 }
