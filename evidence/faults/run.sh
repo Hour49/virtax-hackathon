@@ -102,7 +102,9 @@ jq -r 'map(.wish) | unique[]' "$work/plan.json" | xargs -P "${AT_ONCE:-3}" -I{} 
 mkdir -p "$HERE/results"
 file=$HERE/results/$(date -u +%F-%H%M%S).json
 changed=$(git status --porcelain -- apps crates contracts guests releases evidence/faults ':!evidence/faults/results' | head -1)
+# Release 2 has no list of new labels yet. The one of this run is from versions.py, and run/stage.rs makes an entry of it.
+labels=$(jq -r '.[0].renamed_labels | to_entries | map("\(.key) -> \(.value)") | join(", ") | if . == "" then "none" else . + ". Made up for this run, nobody has signed it" end' "$work/plan.json")
 cat "$work"/said-*/lines | jq -s --arg command "${OLD_LABEL:+OLD_LABEL=$OLD_LABEL }evidence/faults/run.sh${*:+ $*}" --arg date "$(date -u +%FT%TZ)" \
-    --arg commit "$(git rev-parse HEAD)${changed:+ with changes that are not committed}" \
-    '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", lines: sort_by(.id)}' >"$file"
+    --arg commit "$(git rev-parse HEAD)${changed:+ with changes that are not committed}" --arg labels "$labels" \
+    '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", new_labels: $labels, lines: sort_by(.id)}' >"$file"
 echo "${file#"$ROOT"/}, after $SECONDS s"

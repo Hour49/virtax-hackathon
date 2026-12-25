@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::formats::Route;
 use yours_core::formats::change::Block;
-use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::check::{Check, FailureReason, SavedCheck};
 use yours_core::formats::class_app_v1::Write;
 use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
@@ -44,8 +44,8 @@ use yours_core::version::{
 };
 use yours_testkit::answers::{Asked as Asking, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    Visitor, built, contract_2, extra, file, main_app, person, put, release, school_time, step,
-    version, wish,
+    Visitor, built, contract_2, extra, family, file, label_rename, main_app, person, put, release,
+    school_time, step, version, wish,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
@@ -222,6 +222,8 @@ pub struct Stage {
     pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
     pub owner_fails: Arc<Mutex<Option<OwnerFails>>>,
     pub slow: Arc<Mutex<Option<Slow>>>,
+    /// So does the check of `steps` in an app that its wish is not in.
+    pub slow_without: Arc<Mutex<Option<u64>>>,
     pub opened: Arc<Mutex<Vec<u64>>>,
     /// Who began to use a version after the first copy was taken, so their records are not in that one.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
@@ -259,6 +261,14 @@ pub fn migrations() -> Vec<Migration> {
         serde_json::from_value(serde_json::json!({ "id": id, "path": path, "sha256": sha256 }))
     });
     all.into_iter().map(Result::unwrap).collect()
+}
+
+/// The old release has its base, and its app runs in the live system.
+async fn goes_live(fleet: &FakeFleet) {
+    let first = release(OLD);
+    let school = fleet.capture_school(&first).await.unwrap();
+    fleet.build_base(&first, &app("a"), &school).await.unwrap();
+    drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
 }
 
 /// Both releases, and what runs in them.
@@ -340,6 +350,14 @@ pub fn our_failure() -> CheckError {
     VisitError::Store(yours_core::ports::live::StoreError::Failed { why }).into()
 }
 
+/// What each side of the comparison looks for, if one of them has a label.
+fn both_look_for(worlds: &Worlds<'_>) -> String {
+    match [worlds.old_check, worlds.new_check].map(looked_for) {
+        [old, new] if old.is_empty() && new.is_empty() => String::new(),
+        [old, new] => format!(": old{old}, new{new}"),
+    }
+}
+
 fn text_of(record: &VersionRecord) -> String {
     let change = &record.build.as_ref().unwrap().change;
     match &change.as_slice()[0] {
@@ -369,6 +387,8 @@ pub struct Trouble {
     pub removals_wait: AtomicBool,
     /// The ledger can't save the first thing after a build is removed. Only with `removals_wait`.
     pub after_a_removal: AtomicBool,
+    /// While this is `true`, each build comes back with the check of the old one, whatever was ordered.
+    pub another_check: AtomicBool,
 }
 
 type Meanwhile = Box<dyn FnOnce() + Send>;
@@ -411,6 +431,17 @@ impl Runs {
         let version = self.version.as_ref();
         version.map_or("main", |version| version.family.as_str())
     }
+}
+
+/// Invented labels. In the tests about them, a release calls the first one the second, or the third one the last.
+const LABELS: [&str; 4] = ["Colour", "Shade", "Size", "Width"];
+
+/// Which of them the steps of this check look for, such as " for Colour". Most checks here look for none.
+fn looked_for(check: &Check) -> String {
+    let steps = serde_json::to_string(&check.scenes).unwrap();
+    let is_there = |label: &&str| steps.contains(&format!("\"label\":\"{label}\""));
+    let found = LABELS.into_iter().filter(is_there);
+    found.map(|label| format!(" for {label}")).collect()
 }
 
 /// How many test worlds have a machine now.
@@ -535,12 +566,12 @@ impl Eyes {
             }
             return Err(our_failure());
         }
-        let own = runs.name();
+        let (own, label) = (runs.name(), looked_for(check));
         let is_compared = self.compared.lock().unwrap().contains(&world.id);
         assert!(!is_compared, "the comparison has left something there");
         if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
             assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
-            let what = format!("check of {wish} without it, in {own}");
+            let what = format!("check of {wish}{label} without it, in {own}");
             self.note(what, runs.data);
             self.ran
                 .lock()
@@ -561,7 +592,7 @@ impl Eyes {
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
         };
         let owner_fails = *self.owner_fails.lock().unwrap() == Some((&*what, runs.data, own));
-        self.note(format!("{what} on {own}"), runs.data);
+        self.note(format!("{what}{label} on {own}"), runs.data);
         let mut ran = self.ran.lock().unwrap();
         let before = ran.iter().filter(|(id, _)| *id == world.id);
         let mut others = before.map(|(_, of)| of.as_ref()).filter(|of| *of != wish);
@@ -587,7 +618,7 @@ impl Eyes {
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
-        let who = &worlds.check.scenes.as_slice()[0].person;
+        let who = &worlds.new_check.scenes.as_slice()[0].person;
         let all = [
             worlds.old,
             worlds.old_again,
@@ -615,7 +646,8 @@ impl Eyes {
         assert_eq!(old_wish.name(), new_wish.name());
         assert_eq!([old.name(), again.name()], [new.name(); 2]);
         assert_ne!(new.name(), new_wish.name());
-        let what = format!("comparison of {} with {}", new_wish.name(), new.name());
+        let sides = [new_wish.name(), new.name()].join(" with ");
+        let what = format!("comparison of {sides}{}", both_look_for(worlds));
         let all_data = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.data);
         assert_eq!(all_data, [new_wish.data; 5]);
         self.note(what, new_wish.data);
@@ -828,10 +860,7 @@ impl Stage {
             .with_database(database.clone());
         let fleet = Arc::new(fleet);
         let releases = releases(&fleet);
-        let first = release(OLD);
-        let school = fleet.capture_school(&first).await.unwrap();
-        fleet.build_base(&first, &app("a"), &school).await.unwrap();
-        drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
+        goes_live(&fleet).await;
         let eyes = Eyes::new(&ledger, &live, &fleet);
         let [checks, compares, records, looks_twice] = std::array::from_fn(|_| eyes.clone());
         let speed = Arc::<Mutex<Speed>>::default();
@@ -856,6 +885,7 @@ impl Stage {
             counts: eyes.counts,
             owner_fails: eyes.owner_fails,
             slow: Arc::default(),
+            slow_without: Arc::default(),
             opened: Arc::default(),
             joined_later: eyes.joined_later,
             taken_away: eyes.taken_away,
@@ -940,6 +970,22 @@ impl Stage {
         let mut record = self.version(id);
         change(&mut record);
         run(self.ledger.save_version(&record)).unwrap();
+    }
+
+    pub fn has_check(&self, id: &str, check: SavedCheck) {
+        self.change_version(id, |record| record.build.as_mut().unwrap().check = check);
+    }
+
+    pub fn change_release(&self, change: impl FnOnce(&mut NewRelease)) {
+        let mut new = run(self.releases.release(&release(NEW))).unwrap();
+        change(&mut new);
+        self.releases.add(new);
+    }
+
+    /// The new release calls these labels something else.
+    pub fn renames(&self, entries: &[(&str, &str)]) {
+        let entries = entries.iter().map(|(from, to)| label_rename(from, to));
+        self.change_release(|new| new.label_renames = entries.collect());
     }
 
     /// The person chooses this version, and opens a page of it.
@@ -1206,18 +1252,24 @@ impl Stage {
 
     fn slow_checks(&self) -> Arc<dyn Checks> {
         let (slow, ledger) = (self.slow.clone(), self.ledger.clone());
+        let slow_without = self.slow_without.clone();
         Arc::new(SlowChecks {
             inner: self.checks.clone(),
             clock: self.clock.clone(),
             slowness: Box::new(move |wish, world| {
-                let (which, pages) = slow.lock().unwrap().clone()?;
-                let row = run(ledger.machine(&world.app)).unwrap().unwrap();
-                let Purpose::App(Serves::Shared { version }) = row.purpose else {
-                    return None;
+                let steps = Some(family("steps"));
+                let app = run(ledger.machine(&world.app)).unwrap().unwrap().purpose;
+                let runs = if let Purpose::App(Serves::Shared { version }) = app {
+                    run(ledger.version(&version)).unwrap().map(|row| row.family)
+                } else {
+                    None
                 };
-                let runs = run(ledger.version(&version)).unwrap().unwrap();
-                let is_slow = runs.family.as_str() == "steps" && which.as_ref() == wish;
-                is_slow.then_some(pages)
+                if runs != steps {
+                    let pages = *slow_without.lock().unwrap();
+                    return pages.filter(|_| wish == steps.as_ref());
+                }
+                let (which, pages) = slow.lock().unwrap().clone()?;
+                (which.as_ref() == wish).then_some(pages)
             }),
             opened: self.opened.clone(),
         })
@@ -1445,7 +1497,13 @@ impl BuildAgain for WrittenFirst {
             let row = &going_on.unwrap().versions[&order.old.id];
             let tries = row.tries.as_ref().unwrap();
             assert_eq!((tries.number, &tries.last), (order.number, &Try::Running));
-            let built = self.builds.one_try(order).await;
+            assert_eq!(count_worlds(&self.ledger), 0, "others take up room");
+            let mut built = self.builds.one_try(order).await;
+            if let Ok(built) = &mut built
+                && self.trouble.another_check.load(Ordering::SeqCst)
+            {
+                built.build.check = order.old.build.as_ref().unwrap().check.clone();
+            }
             if self.trouble.after_a_build.swap(false, Ordering::SeqCst) {
                 let faults = &self.ledger.faults;
                 faults.next(LedgerCall::Save, LedgerFault::Fails);

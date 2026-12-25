@@ -509,7 +509,8 @@ impl Stage {
         let scenes = check.scenes.as_slice().iter();
         let people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
         let five = Worlds {
-            check,
+            old_check: check,
+            new_check: check,
             people: &people,
             release: &self.new,
             old,

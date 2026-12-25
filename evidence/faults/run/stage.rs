@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex};
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
-use yours_core::formats::check::{Check, Step};
+use yours_core::formats::check::{Check, SavedCheck, Step};
 use yours_core::formats::journey::Journey;
-use yours_core::formats::release::{AppSource, ImageRef, Migration};
+use yours_core::formats::release::{AppSource, ImageRef, LabelRename, Migration};
 use yours_core::ids::{FamilyId, MachineId, OperationId, PersonId, PointId, VersionId};
 use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
@@ -136,6 +136,19 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
     }
 }
 
+/// Nobody has signed an entry of release 2 yet. This one is made up in memory for this run, and no file has it.
+fn not_signed((from, to): (&String, &String)) -> LabelRename {
+    read(&json!({
+        "from": from, "to": to, "reviewed_by": "nobody", "reviewed_at": "2026-12-25T00:00:00Z",
+    }))
+}
+
+/// As an update puts it into the build on this release.
+fn check_on(release: &NewRelease, frozen: &Check) -> SavedCheck {
+    let saved = SavedCheck::from(frozen.clone());
+    saved.for_release(&release.label_renames).unwrap()
+}
+
 fn facts() -> Facts {
     let file = json_in(&repo().join("evidence/faults/owners-journeys.json"));
     Facts {
@@ -242,7 +255,8 @@ impl Stage {
         let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
         let data = DataLine::to(endpoint);
         let hosts = Arc::<Hosts>::default();
-        let (old, new) = (release_of(OLD, "a"), release_of(NEW, "b"));
+        let (old, mut new) = (release_of(OLD, "a"), release_of(NEW, "b"));
+        new.label_renames = line.renamed_labels.iter().map(not_signed).collect();
         for (one, plain) in [(&old, "old"), (&new, "new")] {
             let app = App {
                 hosts: hosts.clone(),
@@ -293,7 +307,7 @@ impl Stage {
         its.clean_point = self.fleet.publish(&build).await.unwrap();
         its.release = release.id.clone();
         if let Some(check) = &line.check {
-            its.check = check.clone().into();
+            its.check = check_on(release, check);
         }
         self.ledger.save_version(&row).await.unwrap();
     }
@@ -425,9 +439,14 @@ impl Stage {
     }
 
     /// The real recorder and the real comparison, with or without the owner's journeys.
-    async fn compares(&self, check: &Check, line: &Line, journeys: bool) -> Value {
+    async fn compares(
+        &self,
+        [old_check, new_check]: [&Check; 2],
+        line: &Line,
+        journeys: bool,
+    ) -> Value {
         let (on_old, on_new) = (version_on(&self.old), version_on(&self.new));
-        let mut players = people_of([check]);
+        let mut players = people_of([old_check, new_check]);
         players.insert(line.author.clone());
         let players: Vec<_> = players.into_iter().collect();
         let mut worlds = Vec::new();
@@ -463,7 +482,8 @@ impl Stage {
             panic!("five worlds");
         };
         let five = Worlds {
-            check,
+            old_check,
+            new_check,
             people: &players,
             release: &self.new,
             old,
@@ -480,21 +500,23 @@ impl Stage {
     }
 
     pub async fn all_detectors(&self, line: &Line) -> Value {
+        let steps = line.check.clone().unwrap_or_else(only_opens);
+        let [on_old, on_new] = [&self.old, &self.new].map(|release| check_on(release, &steps));
+        let both = [on_old.to_run(), on_new.to_run()];
         let mut wish = Vec::new();
-        if let Some(check) = &line.check {
+        if line.check.is_some() {
             for _ in 0..2 {
-                let one = std::slice::from_ref(check);
+                let one = std::slice::from_ref(on_new.to_run());
                 wish.extend(self.checks(line, one, Some(&family(FAMILY))).await);
             }
         }
-        let steps = line.check.clone().unwrap_or_else(only_opens);
         json!({
             "id": line.id,
             "wish": line.wish,
             "checks_of_the_app": self.checks(line, &self.new.owner_checks, None).await,
             "check_of_the_wish": wish,
-            "comparison": self.compares(&steps, line, false).await,
-            "comparison_with_the_owners_journeys": self.compares(&steps, line, true).await,
+            "comparison": self.compares(both, line, false).await,
+            "comparison_with_the_owners_journeys": self.compares(both, line, true).await,
         })
     }
 }
