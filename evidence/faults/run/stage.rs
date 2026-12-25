@@ -117,7 +117,8 @@ fn read<T: serde::de::DeserializeOwned>(value: &Value) -> T {
     serde_json::from_value(value.clone()).unwrap()
 }
 
-fn release_of(id: &str, letter: &str) -> NewRelease {
+/// The list of new labels comes from the plan and not from this manifest: it is made up if its owner has signed none.
+fn release_of(id: &str, letter: &str, label_renames: &[LabelRename]) -> NewRelease {
     let folder = repo().join("releases").join(id);
     let manifest = json_in(&folder.join("release.json"));
     let checks = manifest["owner_checks"].as_array().unwrap().iter();
@@ -132,15 +133,8 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         contract: read(&manifest["data_contract"]["version"]),
         keeps: read(&manifest["data_contract"]["keeps"]),
         renames: read(&manifest["operation_renames"]),
-        label_renames: vec![],
+        label_renames: label_renames.to_vec(),
     }
-}
-
-/// Nobody has signed an entry of release 2 yet. This one is made up in memory for this run, and no file has it.
-fn not_signed((from, to): (&String, &String)) -> LabelRename {
-    read(&json!({
-        "from": from, "to": to, "reviewed_by": "nobody", "reviewed_at": "2026-12-25T00:00:00Z",
-    }))
 }
 
 /// As an update puts it into the build on this release.
@@ -255,8 +249,8 @@ impl Stage {
         let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
         let data = DataLine::to(endpoint);
         let hosts = Arc::<Hosts>::default();
-        let (old, mut new) = (release_of(OLD, "a"), release_of(NEW, "b"));
-        new.label_renames = line.renamed_labels.iter().map(not_signed).collect();
+        let old = release_of(OLD, "a", &[]);
+        let new = release_of(NEW, "b", &line.label_renames);
         for (one, plain) in [(&old, "old"), (&new, "new")] {
             let app = App {
                 hosts: hosts.clone(),

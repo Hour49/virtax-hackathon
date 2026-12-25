@@ -1,7 +1,9 @@
-"""The clearing up of run.sh, with a docker that is not there. Needs no Docker."""
+"""The clearing up of run.sh, and what it says about the new labels, with a docker that is not there. Needs no Docker."""
+import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +18,57 @@ case "$1 $2" in
 "ps "* | "images "* | "network ls") echo one; echo two ;;
 esac
 """
+
+# What run.sh starts, for a plan with one line. `uv` stands for versions.py, and `docker run` for the test program.
+PROGRAMS = {
+    "uv": """#!/usr/bin/env bash
+[ -n "$SAYS" ] || { echo "the texts don't fit" >&2; exit 1; }
+echo '[{"id": "W01", "wish": 1, "old_with_wish": "old-01", "new": "new", "new_with_wish": "w01"}]' >"$4/plan.json"
+echo "$SAYS"
+""",
+    "cargo": """#!/usr/bin/env bash
+touch "$BUILT"
+echo '{"reason": "compiler-artifact", "target": {"name": "faults"}, "executable": "/bin/sh"}'
+""",
+    "docker": """#!/usr/bin/env bash
+for one in "$@"; do case $one in *:/said) echo '{"id": "W01"}' >"${one%:/said}/lines" ;; esac; done
+""",
+}
+
+
+def whole_run(says):
+    """All of run.sh in a repository of its own. versions.py says this, or ends with an error if it is empty. What run.sh did, its results,
+    and if it has built anything."""
+    with tempfile.TemporaryDirectory(prefix="faults-") as name:
+        folder = pathlib.Path(name)
+        repo, programs = folder / "repo", folder / "bin"
+        here = repo / "evidence/faults"
+        here.mkdir(parents=True)
+        shutil.copy(pathlib.Path(__file__).with_name("run.sh"), here)
+        programs.mkdir()
+        for program, text in PROGRAMS.items():
+            (programs / program).write_text(text, encoding="utf-8")
+            (programs / program).chmod(0o755)
+        git = ["git", "-C", str(repo), "-c", "user.name=a test", "-c", "user.email=test@example.invalid"]
+        for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "all"]):
+            subprocess.run(git + command, check=True, env=os.environ | {"GIT_CONFIG_GLOBAL": "/dev/null"})
+        env = os.environ | {"PATH": f"{programs}:{os.environ['PATH']}", "TMPDIR": name, "SAYS": says, "BUILT": str(folder / "built")}
+        done = subprocess.run(["bash", here / "run.sh"], env=env, capture_output=True, text=True, timeout=60)
+        results = [json.loads(file.read_text(encoding="utf-8")) for file in here.glob("results/*.json")]
+        return done, results, (folder / "built").exists()
+
+
+class NewLabels(unittest.TestCase):
+    def test_the_run_says_whose_entry_it_has_and_so_does_its_result(self):
+        said = "Deadline -> Due date and time. Signed by owner-1 at 2026-12-26T09:30:00Z"
+        done, results, _ = whole_run(said)
+        self.assertIn(said, done.stdout, done.stderr)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([result["new_labels"] for result in results], [said])
+
+    def test_if_the_release_and_the_run_do_not_fit_nothing_is_built_and_there_is_no_result(self):
+        done, results, built = whole_run("")
+        self.assertEqual((done.returncode, done.stderr, results, built), (1, "the texts don't fit\n", [], False))
 
 
 class ClearingUp(unittest.TestCase):

@@ -59,7 +59,9 @@ trap 'clean 143' TERM
 trap 'clean 129' HUP
 
 echo "== build. Raw output: $work"
-uv run -q "$HERE/versions.py" "$work" "$@"
+# Whose entry the checks get their new label from: the one of release 2 if its owner has signed it, else one that versions.py makes up.
+labels=$(uv run -q "$HERE/versions.py" "$work" "$@")
+echo "== new labels: $labels"
 program=$(cargo test --locked -q -p control --test faults --no-run --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "faults") | .executable // empty')
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
@@ -114,8 +116,6 @@ file=$HERE/results/$(date -u +%F-%H%M%S).json
 changed=$(not_committed)
 command="${OLD_LABEL:+OLD_LABEL=$OLD_LABEL }${ASK_ABOUT_NAMES:+ASK_ABOUT_NAMES=$ASK_ABOUT_NAMES }evidence/faults/run.sh${*:+ $*}" date=$(date -u +%FT%TZ)
 commit="$(git rev-parse HEAD)${changed:+ with changes that are not committed}"
-# Release 2 has no list of new labels yet. The one of this run is from versions.py, and run/stage.rs makes an entry of it.
-labels=$(jq -r '.[0].renamed_labels | to_entries | map("\(.key) -> \(.value)") | join(", ") | if . == "" then "none" else . + ". Made up for this run, nobody has signed it" end' "$work/plan.json")
 cat "$work"/said-*/lines | jq -s --arg command "$command" --arg date "$date" --arg commit "$commit" --arg labels "$labels" \
     '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", new_labels: $labels, lines: sort_by(.id)}' >"$file"
 echo "${file#"$ROOT"/}, after $SECONDS s"

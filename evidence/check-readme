@@ -71,6 +71,7 @@ COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
+HOME = "evidence/everybody-home/results/everybody-home-*[0-9].txt"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
 
@@ -672,7 +673,41 @@ def our_memory(root):
     ]
 
 
-OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
+def went_home(root):
+    """The stored runs in which people's own machines slept by our rule. The texts are about one run and say what it did, so
+    another one, or one that did not pass, turns them red."""
+    run = only(files(root, HOME), "a stored run of everybody-home")
+    said, name = text(run), str(run.relative_to(root))
+    if re.search(r"^FAILED", said, re.M) or not said.endswith("\nended with: 0\n"):
+        raise Wrong(f"{name} did not pass")
+    slept = only(re.findall(r"^    ok  virtax's list: wanted and got '(.+)'$", said, re.M), "virtax's list while they slept").split()
+    back = re.findall(r"^    ok  (\S+) finds their wish and their save, back again: wanted and got 'wish and save'$", said, re.M)
+    if sorted(slept) != sorted(f"{person}=hibernated" for person in back):
+        raise Wrong(f"{name}: these machines slept: {', '.join(slept)}, and these people came back: {', '.join(back)}")
+
+    def middle(when, what):
+        looks = [int(number) for number in re.findall(rf"^ +memory, {when}, look \d+: .*\b{what} (\d+)", said, re.M)]
+        if len(looks) != 5:
+            raise Wrong(f"{name} has {len(looks)} looks at the memory while {when}, and five were wanted")
+        return memory.statistics.median(looks) // 2**20, f"whole MiB {what}, {when}, the middle of five looks", name
+
+    times = ("all four are awake", "all four sleep", "all four are back")
+    held, stored = ([middle(when, what) for when in times] for what in ("held", "stored"))
+    if stored[2][0] < stored[1][0]:
+        raise Wrong(f"{name}: some of the storage came back, and the texts say that it stayed taken until the end")
+    return {"runs": (1, "stored runs", HOME), "people": (len(back), "people whose machine slept and who came back", name), "held": held, "stored": stored[:2]}
+
+
+def our_sleeps(root):
+    home = went_home(root)
+    return [
+        Count("In {} run the machines of {} people", [home["runs"], home["people"]]),
+        Count("{} MiB held awake, {} asleep, {} when all were back", home["held"]),
+        Count("took storage: {} MiB, then {}", home["stored"]),
+    ]
+
+
+OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory, our_sleeps)
 
 
 def the_pages_memory(root):
@@ -713,6 +748,15 @@ def the_pages_sleeps(root):
     ])]
 
 
+def the_pages_night(root):
+    home = went_home(root)
+    return [
+        Count("In {} run the machines of {} people", [home["runs"], home["people"]]),
+        Count("held {} MiB for machines and points while they were awake, {} asleep and {} when all were back", home["held"]),
+        Count("storage rose from {} to {} MiB", home["stored"]),
+    ]
+
+
 def the_pages_wishes(root):
     moved, built = ten_moved(root), ten_built(root)
     return [
@@ -739,7 +783,7 @@ def the_pages_kills(root):
     ]
 
 
-SITE = (the_pages_memory, the_pages_idle_forks, the_pages_sleeps, the_pages_wishes, the_pages_merges, the_pages_kills)
+SITE = (the_pages_memory, the_pages_idle_forks, the_pages_sleeps, the_pages_night, the_pages_wishes, the_pages_merges, the_pages_kills)
 
 
 # Comparing

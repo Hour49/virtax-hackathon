@@ -32,8 +32,8 @@ fn damaged(release: Result<NewRelease, ReleaseError>) -> String {
 }
 
 /// Without the reasons, which are no part of the format.
-fn proposed(tree: &Tree) -> Vec<Value> {
-    let mut all: Vec<Value> = serde_json::from_slice(&tree.read(PROPOSED)).unwrap();
+fn proposed(tree: &Tree, path: &str) -> Vec<Value> {
+    let mut all: Vec<Value> = serde_json::from_slice(&tree.read(path)).unwrap();
     for one in &mut all {
         one.as_object_mut().unwrap().remove("why").unwrap();
     }
@@ -185,31 +185,41 @@ async fn the_first_release_can_be_used() {
     assert_eq!(first.previous, None);
 }
 
-/// The owner of this project has read both renames on 24 December 2026, so an update can start (#124).
+/// The owner of this project has read both renames of operations (#124) and the new label (#144) on 24 December 2026,
+/// so an update can start.
 #[tokio::test]
 async fn the_second_release_can_be_used_as_it_is_here() {
     let second = read(&Tree::copy().fill(&[]), "release-2").await.unwrap();
     assert_eq!(second.renames.len(), 2);
-    // Until its owner has signed one.
-    assert_eq!(second.label_renames, []);
+    // A wrong new text could belong to another field, and then a check of a wish would type into that one.
+    let labels = second.label_renames.iter();
+    let labels: Vec<_> = labels.map(|one| json!([one.from, one.to])).collect();
+    assert_eq!(labels, [json!(["Deadline", "Due date and time"])]);
     assert_eq!(second.previous, Some(ReleaseId::new("release-1").unwrap()));
 }
 
-/// Nobody has read the renames, and nothing else is missing.
+/// Nobody has read the two renames of operations and the new label, and nothing else is missing.
 #[tokio::test]
-async fn the_second_release_is_refused_until_a_person_has_read_both_renames() {
+async fn the_second_release_is_refused_until_a_person_has_read_every_rename() {
     let tree = Tree::copy();
     tree.nobody_has_read();
     let manifest =
         |tree: &Tree| -> Value { serde_json::from_slice(&tree.read(MANIFESTS[1])).unwrap() };
-    assert_eq!(manifest(&tree)["operation_renames"], json!(proposed(&tree)));
+    for (list, path) in [
+        ("operation_renames", PROPOSED),
+        ("label_renames", labels::PROPOSED),
+    ] {
+        assert_eq!(manifest(&tree)[list], json!(proposed(&tree, path)));
+    }
     damaged(read(&tree.fill(&[]), "release-2").await);
 
     tree.reads_rename(0);
     damaged(read(&tree.fill(&[]), "release-2").await);
     tree.reads_rename(1);
+    damaged(read(&tree.fill(&[]), "release-2").await);
+    labels::reads_label(&tree, 0);
     let second = read(&tree.fill(&[]), "release-2").await.unwrap();
-    assert_eq!(second.renames.len(), 2);
+    assert_eq!((second.renames.len(), second.label_renames.len()), (2, 1));
     assert_eq!(manifest(&tree)["previous"], json!("release-1"));
     assert_eq!(
         (json!(second.contract), json!(second.keeps)),
@@ -241,7 +251,11 @@ fn a_review_counts_only_for_what_was_read() {
     let manifest: Value = serde_json::from_slice(&tree.read(MANIFESTS[1])).unwrap();
     let renames = &manifest["operation_renames"];
     assert_eq!(renames[0]["reviewed_by"], json!("owner-1"));
-    assert_eq!(renames[1], proposed(&tree)[1], "nobody has read this one");
+    assert_eq!(
+        renames[1],
+        proposed(&tree, PROPOSED)[1],
+        "nobody has read this one"
+    );
 }
 
 /// What `tar` finds in the app of this release, and its bytes.

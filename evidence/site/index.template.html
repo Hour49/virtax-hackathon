@@ -215,10 +215,10 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
       <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
       <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
       <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
-      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps once a sleep would have saved as much as the wake costs: after 379 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: each sleep took more room there. In one run of 12 sleeps virtax gave a part back twice, both times while the fork was awake; removing the fork gave back all. So the more often a fork has slept, the sooner it is removed. How much room a sleep takes is an estimate.</td></tr>
+      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps once a sleep would have saved as much as the wake costs: after 379 seconds, with the numbers that we have. In one run the machines of four people, who were test programs, slept by this rule, and each person came back to their wish and the last save. It saved little memory: virtax held 365 MiB for machines and points while they were awake, 322 asleep and 402 when all were back. What a fork holds lies on the disk then: virtax's storage rose from 3,264 to 4,032 MiB and stayed so until the end of the run. In one run of 12 sleeps virtax gave a part back twice, both times while the fork was awake; removing the fork gave back all. So the more often a fork has slept, the sooner it is removed. How much room a sleep takes is an estimate.</td></tr>
     </tbody>
   </table>
-  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
+  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC: what one more fork or machine adds with a stand-in app, three runs, the fork that slept often with that app too, one run, and the run with four people with our school app. We publish no speed from it.</p>
 </section>
 
 <section data-block="history">
@@ -264,7 +264,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
         <li class="against"><b>3 of these 4</b> then had a page that was unavailable (502)</li>
       </ul>
       <p>This was one release, written by us, and one renamed field broke all three. The other one changes only the looks. The AI had to write all three
-      again. Two of them passed then. The third, Cai's, did not: our own check still looks for a label that the release renamed.</p>
+      again. Two of them passed then. The third, Cai's, did not: our own check still looked for a label that the release had renamed.</p>
       <p class="soft">An earlier test, in containers and without virtax. Its files: <code>evidence/first-test-2/RESULT.md</code> and <code>evidence/site/no-conflict/said.txt</code></p>
     </div>
     <figure><img src="no-conflict.png" width="1600" height="952" alt="Mira's page Missed deadlines after git had merged her wish into the new release: Page unavailable."><figcaption>Mira's page after such a merge, as a container answered. Nobody was moved to it.</figcaption></figure>

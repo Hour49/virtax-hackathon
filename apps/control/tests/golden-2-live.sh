@@ -13,8 +13,8 @@
 # AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
 # their own computer only, and it uses their plan. Its ledger allows 3 dollars at list prices.
 #
-# COMES has the wishes that have to come along ("missed-deadlines put-away"). Git alone
-# can move only handed-in.
+# COMES has the wishes that have to come along: with an AI "missed-deadlines put-away this-week handed-in". this-week is in it
+# since release 2 names its renamed label (#144), and no run had shown that before it was written here. Git alone can move only handed-in.
 #
 # PLANTED has the wishes whose first answer of the AI is one that we made wrong on purpose (evidence/golden-2/planted,
 # with one mistake that only the comparison can see). It needs AI=claude: the AI gets the reason and one more try.
@@ -298,7 +298,7 @@ jq -c . "$work/found"
 echo "            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed"
 jq -R -r 'capture("^(?<at>[0-9]+) (?<version>[^ ]+) (?<row>.*)$") | (.row | fromjson) as $row
     | "            \(.at) \(.version): try \($row.tries.number // 0), \($row.tries.last | if type == "object" then .built.found else . end | tojson), old one \($row.old_version.safety // "not tested"), last failure \($row.last_failure | tojson)"' "$work/steps"
-# The page of the planted mistake. A renamed label also makes the comparison stop a version, so "failed" is not enough.
+# The page of the planted mistake. The comparison can stop a version for something else too, so "failed" is not enough.
 declare -A mistake_on=([missed-deadlines]=/messages [put-away]=/upcoming)
 # The reasons for each try that every other test let through and that the comparison refused.
 only_the_comparison_saw() { # WISH
