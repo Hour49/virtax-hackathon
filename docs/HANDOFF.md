@@ -10,7 +10,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.
 - **Batch 15, wanted on `next` by the evening of 25 December:** #290 and after it #345, #346, #348, #349, #350. Each only when it is green and read.
-- **The website is online from 28955c4a since 22:34,** with "Try to break it" and "End our server". The next deployment comes after batch 14, all three pages together, with the count of run 13.
+- **The website is online from d190044a since 25 December, 02:40,** all three pages together: the front page from run 14, "Try to break it" with 31 scenes and the switch with kills that passed, and "End our server".
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
 - **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December.
@@ -27,7 +27,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 | Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of two runs. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
 | Copy of the live system | **Passed on virtax** in its first stored run (28955c4a, 22:33): 35 checks, and each of 179 answered saves was there once. The first try of the copy was given up after 5.7 s, the second one worked. `evidence/copy-switch/README.md` |
 | Switch, way back, kills with -9 | **Passed on virtax** in one run (4100bce4, 25 December, 01:12), after two red ones: see below |
-| The doorman: who is calling? | **Its stored run on virtax is red** (28955c4a, 22:26): 61 ok, 2 failed, at a load of 86 to 121. In one, 4 of 20 answers are missing, and nobody knows what they were. The other rule, an address that changes its machine during a request, was **not tested** in this run. `evidence/doorman/README.md` |
+| The doorman: who is calling? | **Two stored runs on virtax,** at 28955c4a with the same script: red on 24 December, 22:26 (61 ok, 2 failed, load 86 to 121), green in its one repeat on 25 December, 02:41 (61 ok, 0 failed, load 16 to 22). An address that changes its machine during a request was tested once, in the second. What 4 of 20 requests got in the first is still not known. `evidence/doorman/README.md` |
 | Power cuts of a machine | 8 of 8 on virtax, one run: every answered save was there. **That is not the server's power:** see below. `evidence/power-cuts/` |
 | Attacks (#37) | 31 scenes, 15 of them on virtax: 26 are stopped and we show by what, 3 don't show what stops them, 2 still work. `evidence/attacks/README.md` |
 | First tests 1 and 3 (G1, G2, G4) | Yes. In test 3 one wish survived the real Pixelfed update in a fork on virtax. Scripts did it, not our product. `spikes/live/README.md` |
@@ -74,13 +74,13 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 
 ### Next on virtax, one user at a time (vx-access)
 
-1. The doorman once more, at 28955c4a with the old script. 2. The two short checks of #317. 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328, by 29 December), once its second rehearsal has passed.
+1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317. 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328, by 29 December), once its second rehearsal has passed.
 6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. **The filmed update, Sunday, 27 December,** at 4100bce4 (run 14 passed there, #290 is in it), if the rehearsal of the take is green by 26 December, 20:00.
    Without a filmed run, the film uses the stored pages of run 10. A real kill of `control` on camera (#387) comes only after it and by Sunday, 18:00, else it is not in the opening.
 9. What the memory in the database's point buys (#327). 10. Golden path 3 and the live attacks again, 30 December. No day yet: #209, and two forks. #334 needs one more normal update run.
 - **After each update run somebody runs `evidence/history/check.py` by hand** and stores its output. The script does it itself only after the film (#344).
 - **Don't press Ctrl-C twice in a live script:** a second one shortly after the first ends it without cleaning up. The repair for all of them comes after the filmed run.
-- The update runs and the doorman's repeat start only with a load under 40 (one minute). No second try after a red run before its cause is known. No live run starts on the ledger of an older program, and no script opens the ledger of a running `control`.
+- The update runs start only with a load under 40 (one minute). No second try after a red run before its cause is known. No live run starts on the ledger of an older program, and no script opens the ledger of a running `control`.
 
 ### Decided, and still in force
 
@@ -104,7 +104,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 | vx-data | #292 with #262 (whoever saves while an update is tested; one must is open; by 29 December or a known limit) |
 | vx-deep, vx-speed | #334 (the owner sees one pair for each difference; after the filmed run, by 28 December), #298, #249 (loud disk; not on virtax any more), #277 (the forty lines in CI; waits for CI) |
 | vx-virtax | #346 (a quicker test of the live scripts), #348 (which numbers of `spikes/live` may be published), #327, #159 (final measurements; they need a quiet computer) |
-| vx-alarms, vx-ai, vx-fix | #350 (facts of the owner that can't be read are our failure), #349 (a sentence of the third drawing), #347 (the doorman's script says "not tested"; after the repeat with the old one) |
+| vx-alarms, vx-ai, vx-fix | #347 (the doorman's script says "not tested"; the repeat with the old one is done, so it waits for nothing any more) |
 | Tudor's agents | #290 (#41, part B; read, no must; they merge `next` in after batch 14), #345 (a check that fits its release; after #290), #338 (`demo/start`, step 1; two musts are open; by 30 December) in place of #186, #213 (step 2), #336 (a mark at the wrong place; being read), #221 (what the AI decided for you) |
 | Resting until after the event | #266, #272. #128 is on `next` in another form |
 
