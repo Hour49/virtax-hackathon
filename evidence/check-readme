@@ -510,7 +510,7 @@ def our_updates(root):
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
         Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the last run that did not pass", pages), (len(looks), "pages of the last run that did not pass", pages)]),
-        Count("{} normal run with the repair, and the ledger on another disk, has passed", [
+        Count("{} normal runs with the repair, and the ledger on another disk, have passed", [
             (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one that did not, with the ledger on another disk", GOLDEN_2),
         ]),
     ]
@@ -753,7 +753,7 @@ def page_of_today(root):
         raise Wrong("; ".join(why))
     cards = page.page([getattr(page, kind)(root / name) for kind, name in ATTACK_PAGE], [])
     empty = text(root / TEMPLATE)
-    values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | fill.attacks(cards, empty)
+    values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | {"wish_update_words": fill.wish_update_words(wish)} | fill.machines(wish) | fill.attacks(cards, empty)
     return fill.fill(empty, values, False)[0], f"{run.relative_to(root)}, {GOLDEN_1}, {TEMPLATE}"
 
 
