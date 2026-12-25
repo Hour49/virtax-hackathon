@@ -39,9 +39,9 @@ iframe{display:block;border:0;background:#fff}
 .version h2{margin-top:1.75rem}
 textarea{display:block;width:100%;font:.875rem/1.5 ui-monospace,monospace;color:var(--text);background:var(--panel);border:1px solid var(--off);border-radius:.25rem;padding:.75rem;resize:vertical}
 .operations{list-style:none;margin:0;padding:0;font-size:1rem}
-.operations li{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:.5rem 0;border-top:1px solid var(--line)}
-.operations .what{flex:1 1 14rem}
-.operations label{display:flex;flex:1 1 16rem;align-items:center;gap:.5rem;color:var(--soft)}
+.operations li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:.5rem .75rem;padding:.5rem 0;border-top:1px solid var(--line)}
+.operations .fields{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.5rem .75rem}
+.operations label{display:flex;flex:1 1 14rem;align-items:center;gap:.5rem;color:var(--soft)}
 .small-button{font-size:.9375rem;font-weight:400;padding:.125rem .75rem;border-width:1px}
 input{flex:1;min-width:0;font:inherit;color:var(--text);background:var(--back);border:1px solid var(--off);border-radius:.25rem;padding:.25rem .5rem}
 input::placeholder{color:var(--soft);opacity:1}
@@ -69,4 +69,8 @@ footer{margin-top:3rem;border-top:1px solid var(--line);padding-top:1.5rem;color
 .desk{grid-template-columns:minmax(0,1fr)}
 .version iframe{height:26rem}
 .pick button{flex:1 1 16rem}
+}
+@media (max-width:32rem){
+.operations li{grid-template-columns:auto auto 1fr}
+.operations .what{grid-column:1/-1}
 }

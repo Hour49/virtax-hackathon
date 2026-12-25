@@ -284,7 +284,7 @@ function line(one, at) {
     element("span", { class: "what" }, element("b", {}, kind === "write" ? "Saves" : "Reads"), " ", element("code", {}, operation)),
     button("data-again", "Once more", (all) => all.splice(at + 1, 0, { ...one, set: { ...one.set } })),
     button("data-leave-out", "Leave it out", (all) => all.splice(at, 1)),
-    ...inputs);
+    ...(inputs.length ? [element("div", { class: "fields" }, ...inputs)] : []));
 }
 
 // The page itself
