@@ -118,6 +118,8 @@ impl UpdatePages {
                 build: question.build,
                 by: session.person.clone(),
                 is_fine: true,
+                // They were asked about no page, so about none that could not be shown.
+                also_unseen: false,
             };
             if let Err(error) = self.outside.work.owner_says(&answer).await {
                 if number == 0 {

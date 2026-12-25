@@ -4,7 +4,7 @@
 use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
 use control::manage::updates::{
-    BEGIN, FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES, VERSION,
+    BEGIN, FINE, FINE_UNSEEN, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES, VERSION,
 };
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -260,6 +260,8 @@ pub async fn answers(
                 NOT_FINE,
                 "NO, because this build has the mistake that we planted",
             )
+        } else if look.field(FINE_UNSEEN).is_ok() {
+            (FINE_UNSEEN, "yes, also to what was not shown")
         } else {
             (FINE, "yes")
         };

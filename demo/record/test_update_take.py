@@ -285,7 +285,7 @@ class TheTake(unittest.TestCase):
         take = Take(whole, QUESTION_SECONDS="31", READ_SECONDS="51")
         self.assertEqual(take.code, 0, take.said)
         what = [line for line in take.does if line.startswith(("size ", "scroll ", "sleep 31", "sleep 51")) or "/updates/fine" in line]
-        fine = 'form[action="/updates/fine"]'
+        fine = 'form[action^="/updates/fine"]'
         # What is asked is above the pages, so it stays a moment before they are scrolled to.
         one = ["sleep 31", "scroll owner .pair", "sleep 51", f"scroll owner {fine}", f"press owner {fine} button"]
         # And low again before the switch, which belongs to the four windows below.

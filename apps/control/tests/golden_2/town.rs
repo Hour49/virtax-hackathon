@@ -19,6 +19,7 @@ use std::time::Duration;
 use tokio::time::sleep;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
+use yours_core::formats::Route;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
@@ -28,6 +29,7 @@ use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{
     Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
 };
+use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{
     AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, Session, StoreError, Switch,
@@ -224,6 +226,8 @@ struct Outside {
     fleet: Arc<FakeFleet>,
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
+    /// The run keeps them, and the owner's page shows them.
+    kept: Arc<FakeKeptPages>,
     gives_up: Arc<AtomicU8>,
 }
 
@@ -241,6 +245,7 @@ impl Outside {
         Self {
             fleet: Arc::new(fleet),
             ids: Arc::default(),
+            kept: Arc::default(),
             gives_up: Arc::default(),
             platform,
             ledger,
@@ -353,7 +358,7 @@ impl Outside {
             connections: Arc::new(self.connections()),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
-            kept: Arc::new(FakeKeptPages::default()),
+            kept: self.kept.clone(),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             runner: Arc::new(Runner::new(self.ledger.clone(), Arc::new(NoHook))),
@@ -421,7 +426,7 @@ impl Outside {
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(old_versions()),
             observations: mounted.observations.clone(),
-            kept: Arc::new(FakeKeptPages::default()),
+            kept: self.kept.clone(),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
@@ -467,6 +472,24 @@ fn old_versions() -> FakeOldWithNew {
     tests
 }
 
+/// All that looks different, so nothing is unseen.
+fn one_pair() -> Differs {
+    let page = |says: &str| KeptPage {
+        address: Route::new("/steps").unwrap(),
+        html: format!("<title>app</title><p>{says}</p>"),
+        styles: [].into(),
+    };
+    let pair = PagePair {
+        place: "journey check, step 1, on /steps".to_owned(),
+        old: page("Late: two"),
+        new: page("Two are late"),
+    };
+    Differs {
+        pairs: vec![pair],
+        left_out: vec![],
+    }
+}
+
 pub fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
     let (_, rest) = text.split_once(before).unwrap_or_else(|| panic!("{text}"));
     rest.split_once(after).unwrap_or_else(|| panic!("{text}")).0
@@ -500,7 +523,7 @@ impl Town {
         let pages = FakeFourWay::new(|_| Compared {
             verdict: Verdict::LooksDifferent,
             failure: None,
-            differs: None,
+            differs: Some(one_pair()),
             not_seen: NotSeen::default(),
         });
         Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await

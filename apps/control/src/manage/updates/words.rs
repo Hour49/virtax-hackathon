@@ -1,7 +1,7 @@
 //! What the owner reads. Every text that is not ours goes through `escape`.
 
 use super::look::link;
-use super::{RELEASE, UPDATES};
+use super::{RELEASE, SAID_YES_UNSEEN, UPDATES};
 use crate::frame::{Says, escape};
 use crate::updates::{NotStopped, Standing};
 use std::collections::BTreeMap;
@@ -10,7 +10,7 @@ use yours_core::ids::VersionId;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
-use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
+use yours_core::version::{NotSeen, Try, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_updates::plan::{Doubt, MOST_TRIES, Refused, doubt};
 use yours_updates::run::{AfterFailure, Asks, NotBegun, NotDone, OldVersionCan, Question, Stands};
 
@@ -449,10 +449,28 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
             "The tests did not say whether it works, so it counts as not working."
         }
     };
+    let is_passed = one.result == Some(VersionResult::Passed);
+    let result = if is_passed && yes_was_also_to_unseen(update, &one.version) {
+        format!("{result} {SAID_YES_UNSEEN}")
+    } else {
+        result.to_owned()
+    };
     match one.tries {
-        0 => result.to_owned(),
+        0 => result,
         tries => format!("{result} Try {tries} of {MOST_TRIES}."),
     }
+}
+
+fn yes_was_also_to_unseen(update: &UpdateRecord, version: &VersionId) -> bool {
+    let tries = update
+        .versions
+        .get(version)
+        .and_then(|row| row.tries.as_ref());
+    let owner = tries.and_then(|tries| match &tries.last {
+        Try::Built(new) => new.owner.as_ref(),
+        Try::Running | Try::NotUsable => None,
+    });
+    owner.is_some_and(|answer| answer.also_unseen)
 }
 
 /// After three tries, the first reason can be the one that helps.

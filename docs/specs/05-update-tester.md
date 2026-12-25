@@ -500,6 +500,8 @@ If a person decides, they need the two pages. But then the test worlds are gone,
 - **Whose:** one update, one version and one build. The pages of an earlier try are never shown for the next one.
 - **How long:** until the update is cleared up, also if it was stopped. `cleared_up` comes after they are gone.
 
+**A yes to something unseen is another yes.** If something was left out, or there is no pair at all, the owner's only yes is one that says so. It is written into the row of the update (`OwnerAnswer::also_unseen`). A row of an older program doesn't have it, and nobody knows then.
+
 How the owner sees them is in [03](03-router.md), "Two pages side by side".
 
 **The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one. When the parent is built again, the tries and their reasons begin again.
