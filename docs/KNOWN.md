@@ -97,6 +97,10 @@ State them plainly. The README and the video script are written from this file.
   later release uses the old text for something else, the check finds the wrong thing.
 - If the owner confirms a wrong pair of labels, where the old text is gone and the new one belongs to another field, a check types into the
   wrong field. An update notices that only if a page or a save then differs. Whether an entry is right, only the person who reads it can say.
+- If two labels in one form get a new text, an update asks the new app only whether the first of them is gone. If the second one is still there,
+  the wish is built all the same, fails its own check and is left behind. The tries are paid then, and the owner doesn't read which label it was.
+- If a wish has a field on a page of its own that is called like one of the app, and a release renames the app's field, the check of the wish
+  looks for the new text there too. The page of the wish still has the old one, so the wish is left behind.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
 - The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
