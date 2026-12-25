@@ -473,16 +473,20 @@ def wish_update_words(file):
     one(text, r"^\s+(We chose the sentence ourselves, and we knew release 2 when we chose it\.)", "who chose the sentence, and what they knew")
     one(text, r"^\s+(The owner is a program\.) .* The people are programs too\.$", "who the owner and the people were")
     one(text, r"^    ok  (rule 3: \S+ opens their version, with all that was in the trial)" + GOT, "the version of its person after the update")
-    # Its old code, moved by git, got an error in the place of a page. Then the AI wrote it again, at its first try.
+    # Its old code, moved by git, got an error in the place of a page. Then the AI wrote it again, at its first try. A page
+    # looked different after it, so it needed the owner's yes.
     try:
         wish = json.loads(one(text, r"^\s+the wish in it: (\{.*\})$", "the wish in the update's record"))
-        broke, tries, how = wish["last_failure"]["check_failed"]["observed"]["status"], wish["tries"]["number"], wish["tries"]["last"]["built"]["how"]
+        broke, tries, built = wish["last_failure"]["check_failed"]["observed"]["status"], wish["tries"]["number"], wish["tries"]["last"]["built"]
+        how, looks, fine = built["how"], built["found"]["comparison"], built["owner"]["is_fine"]
     except (ValueError, KeyError, TypeError) as error:
         raise Missing(f"the wish in the update's record can't be read: {error!r}") from error
     if (broke, tries, how) != (502, 2, "rebuilt"):
         raise Missing(f"the page says that the code of the wish no longer worked and the AI wrote it again, and the record says: status {broke}, try {tries}, {how}")
+    if looks != "looks_different" or fine is not True:
+        raise Missing(f"the page says that the wish needed the owner's yes and got it, and the record says: {looks}, {fine}")
     return (f"Once, on {on(day)}, a wish that our server had built went on through an update in the same installation on virtax: “{sentence}” "
-            "Its code no longer worked on the new release, so the AI wrote it again, and it came along. "
+            "Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
             "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.")
 
 
