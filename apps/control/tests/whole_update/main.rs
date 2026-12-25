@@ -222,6 +222,8 @@ impl Open {
             assert!(page.starts_with("HTTP/1.1 200"), "{who}: {page}");
             assert!(page.contains(reads), "{who}: {page}");
             if let Some(wish) = wish {
+                let is_whole = wish.id != ON_TOP.id || page.contains(BELOW_SAYS);
+                assert!(is_whole, "the wish below is missing on release 1: {page}");
                 assert!(
                     check_passes(wish, &page).await,
                     "the test is wrong, not the update: {:?} fails its own check on release 1: {page}",
