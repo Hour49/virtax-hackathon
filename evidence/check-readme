@@ -66,9 +66,11 @@ FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 FAULT_LINES = "evidence/faults/lines.json"
 KILLS = "evidence/copy-switch/results/live-switch-*-saves.txt"
+OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/src/policy/tests.rs"
+SLEEPS = "evidence/machines/tries/often-*.json"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
 
@@ -178,19 +180,24 @@ def seen_once(root, saves, looks):
     return saved & {save for its in pages if its["release"] == "new" for save in its["saves"]} - twice
 
 
+def moved_of(run):
+    """The wishes of an update, from its run's file: all of them, and what was built of those whose new version runs at the end."""
+    lines = text(run).splitlines()
+    versions = json.loads(only([line for line in lines if line.startswith('{"id":')], "the ledger's row of the update"))["versions"]
+    at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
+    built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
+    return versions, [one for one in built if one.get("version") in at_the_end]
+
+
 def an_update(root, row):
     name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
     run, saves, looks = f"{name}.txt", f"{name}-saves.txt", f"{name}-looks.txt"
     log = page.log(root / run)
-    lines = text(root / run).splitlines()
-    versions = json.loads(only([line for line in lines if line.startswith('{"id":')], "the ledger's row of the update"))["versions"]
-    at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
-    built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
-    moved = [one for one in built if one.get("version") in at_the_end]
+    versions, moved = moved_of(root / run)
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
     # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
-    looked = re.findall(r"^ +(\S+): (?:asked \"[^\"]*\", )?(\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
+    looked = re.findall(r"^ +(\S+): (?:asked \"[^\"]*\", )?(\d+) pairs of pages with content, (?:said yes|left the button to the pointer), .*? counts without being shown for (.+)$", text(root / run), re.M)
     named = only([steps for wish, _, steps in looked if wish == "missed-deadlines"], "what the owner did not see of missed-deadlines")
     pages = {step.rsplit(" on ", 1)[1] for step in named.split("; ")}
     runs = updates(root)
@@ -232,6 +239,37 @@ def planted_mistakes(root, row):
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("in {} run", [(len(passed), "runs with a planted mistake that ended with 0 and have no FAILED", GOLDEN_2)]),
         Count("{} earlier run", [(len(earlier), "stored runs with a planted mistake before it that did not pass", GOLDEN_2)]),
+    ]
+
+
+def kills_in_the_switch(root, name):
+    """A run in which the real server was killed in its own switch, for the row and for the front page."""
+    run, said = f"{name}.txt", text(root / f"{name}.txt")
+    log = page.log(root / run)
+    if log.failed or not said.endswith("\nended with: 0\n"):
+        raise Wrong(f"{run} did not pass")
+    ended = re.findall(r"^    ok  control ended by kill -9: wanted and got '137'$", said, re.M)
+    steps = set(re.findall(r'THE SCRIPT HOLDS THE DATABASE at the step "([^"]+)"', said))
+    back, forward = (int(only(re.findall(rf"^    ok  after going {way}: each of (\d+) answered saves is there once\b", said, re.M), f"the saves after going {way}")) for way in ("back", "forward"))
+    saved = sum(line.split()[-1] == "saved" for line in text(root / f"{name}-saves.txt").splitlines())
+    if saved != forward:
+        raise Wrong(f"{run} speaks of {forward} answered saves at its end, and {name}-saves.txt has {saved}")
+    return {
+        "kills": (len(ended), "times that control ended by kill -9", run),
+        "checks": [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)],
+        "saves": [(back, "answered saves after going back, each there once", run), (forward, "answered saves after going forward, each there once", f"{run}, {name}-saves.txt")],
+        "runs": (len(files(root, OWN_KILLS)), "stored runs", OWN_KILLS),
+        "steps": (len(steps), "steps at which the script held the database", run),
+    }
+
+
+def our_own_server(root, row):
+    seen_ = kills_in_the_switch(root, only(re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row), "a link to a run in evidence/kill-switch/results"))
+    return [
+        Count("killed {} in its switch", [seen_["kills"]]),
+        Count("{} of {} checks", seen_["checks"]),
+        Count("({} after the first kill, {} in all)", seen_["saves"]),
+        Count("{} run, at {} chosen steps", [seen_["runs"], seen_["steps"]]),
     ]
 
 
@@ -463,6 +501,7 @@ ROWS = {
     "An update from beginning to end": an_update,
     "The same update with {} mistakes that we planted": planted_mistakes,
     "From a sentence to an app of your own": a_sentence,
+    "Our own server, killed {} in its switch": our_own_server,
     "A hostile version": a_hostile_version,
     "{} attack scenes": attack_scenes,
     "{} wishes through our own builder": ten_wishes,
@@ -496,6 +535,20 @@ def one_more_machine(root):
     return one_more(root, "machines-256M-{}", 1, 5, (1, 5), "machine")
 
 
+def our_last_update(root):
+    """The result at the top of the README: of the newest run that passed."""
+    run = str(max(updates(root).passed).relative_to(root)).removesuffix(".txt")
+    linked = only(re.findall(r"came along\]\(([^)]+)\)", text(root / "README.md")), "a link at the result at the top")
+    if linked != f"{run}.txt":
+        raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
+    versions, moved = moved_of(root / f"{run}.txt")
+    wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
+    return [Count("In the last run on virtax, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
+        wishes, (len(moved), "wishes whose new version runs at the end", f"{run}.txt"), wishes,
+        (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
+    ])]
+
+
 def our_updates(root):
     runs = updates(root)
     failed = max(path for path in runs.normal if path not in runs.passed)
@@ -510,7 +563,7 @@ def our_updates(root):
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
         Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the last run that did not pass", pages), (len(looks), "pages of the last run that did not pass", pages)]),
-        Count("{} normal run with the repair, and the ledger on another disk, has passed", [
+        Count("{} normal runs with the repair, and the ledger on another disk, have passed", [
             (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one that did not, with the ledger on another disk", GOLDEN_2),
         ]),
     ]
@@ -520,9 +573,6 @@ def our_ways(root):
     _, passed = ways(root)
     sentences = len({wish["words"] for run in passed for wish in wishes_of(run)})
     return [
-        Count("from a sentence to a yes {} times, and the update {} times.", [
-            (len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1), updates(root).that_passed(),
-        ]),
         Count("Only these {} sentences have gone the whole way", [(sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json")]),
     ]
 
@@ -602,13 +652,12 @@ def our_copies(root):
 def our_memory(root):
     fork = one_more_fork(root)
     return [
-        Count("one more person added {} MiB against {}", [one_more_container(root), fork]),
         Count("each further one {} MiB and not {}, measured with a stand-in app", [fork, one_more_machine(root)]),
         Count("A container needs less ({} MiB)", [one_more_container(root)]),
     ]
 
 
-OUTSIDE = (our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
+OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
 
 
 def the_pages_memory(root):
@@ -624,6 +673,28 @@ def the_pages_memory(root):
 def the_pages_idle_forks(root):
     times = re.findall(r"^ +\(22, 256, \((\d+), [\d_]+\)\),$", text(root / IDLE), re.M)
     return [Count("after {} seconds", [(int(only(times, "the times for 22 and 256 MiB")), "set, seconds until an idle fork sleeps, in the test of the rule", IDLE)])]
+
+
+def the_pages_sleeps(root):
+    """What the storage held before the fork, after each sleep and each wake, and when the fork was removed."""
+    tries = files(root, SLEEPS)
+    slept, back = [], []
+    for file in tries:
+        run = only([run["outcome"]["worked"] for run in json.loads(text(file))["runs"]], f"a run that worked in {file.name}")
+        held = lambda look: look["stored"]["used"]
+        asleep = [*(held(cycle["asleep"]) for cycle in run["cycles"]), held(run["asleep"])]
+        awake = [held(run["awake"]), *(held(cycle["awake"]) for cycle in run["cycles"])]
+        if not all(after > before for before, after in zip(awake, asleep)) or held(run["later"]) < asleep[-1]:
+            raise Wrong(f"not each sleep took more room, or some came back while the fork slept: {file.name}")
+        if held(run["removed"]) != held(run["before"]):
+            raise Wrong(f"removing the fork did not give back all: {file.name}")
+        slept.append(len(asleep))
+        back.append(sum(after < before for before, after in zip([*asleep[:-1], held(run["later"])], [*awake[1:], held(run["awake_later"])])))
+    return [Count("In {} run of {} sleeps virtax gave a part back {}, both times while the fork was awake; removing the fork gave back all", [
+        (len(tries), "runs with one fork that slept often", SLEEPS),
+        (only(slept, "a number of sleeps"), "sleeps of the fork", SLEEPS),
+        (only(back, "a number of times"), "times that the storage held less after a wake", SLEEPS),
+    ])]
 
 
 def the_pages_wishes(root):
@@ -643,7 +714,16 @@ def the_pages_merges(root):
     ]
 
 
-SITE = (the_pages_memory, the_pages_idle_forks, the_pages_wishes, the_pages_merges)
+def the_pages_kills(root):
+    own = kills_in_the_switch(root, str(max(files(root, OWN_KILLS)).relative_to(root)).removesuffix(".txt"))
+    return [
+        Count("our server was killed {} in the middle of its own switch", [own["kills"]]),
+        Count("{} after the first kill, {} in all", own["saves"]),
+        Count("Our script chose the {} steps", [own["steps"]]),
+    ]
+
+
+SITE = (the_pages_memory, the_pages_idle_forks, the_pages_sleeps, the_pages_wishes, the_pages_merges, the_pages_kills)
 
 
 # Comparing
@@ -753,7 +833,7 @@ def page_of_today(root):
         raise Wrong("; ".join(why))
     cards = page.page([getattr(page, kind)(root / name) for kind, name in ATTACK_PAGE], [])
     empty = text(root / TEMPLATE)
-    values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | fill.attacks(cards, empty)
+    values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | {"wish_update_words": fill.wish_update_words(wish)} | fill.machines(wish) | fill.attacks(cards, empty)
     return fill.fill(empty, values, False)[0], f"{run.relative_to(root)}, {GOLDEN_1}, {TEMPLATE}"
 
 

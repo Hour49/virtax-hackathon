@@ -91,7 +91,7 @@ struct State {
     /// The machines of the live world.
     machines: BTreeMap<Serves, MachineId>,
     /// Each with what its app machine runs.
-    worlds: BTreeMap<TestWorldId, (TestWorld, Serves)>,
+    worlds: BTreeMap<TestWorldId, (TestWorld, WorldCopy)>,
     open: BTreeMap<MachineId, u32>,
     last_lease: BTreeMap<MachineId, u64>,
     given_back: Vec<(MachineId, GivenBack)>,
@@ -236,6 +236,12 @@ impl FakeFleet {
     pub fn open_leases(&self, machine: &MachineId) -> u32 {
         let state = lock(&self.state);
         state.open.get(machine).copied().unwrap_or_default()
+    }
+
+    /// What this test world was made of. `None`: there is no such world, or not any more.
+    pub fn copy_of(&self, world: &TestWorldId) -> Option<WorldCopy> {
+        let state = lock(&self.state);
+        state.worlds.get(world).map(|(_, copy)| copy.clone())
     }
 
     /// How every lease ended, in order.
@@ -532,9 +538,9 @@ impl FakeFleet {
         serves: &Serves,
     ) -> Result<MachineId, FleetError> {
         let known = lock(&self.state).worlds.get(id).cloned();
-        let (world, runs) = known.ok_or(FleetError::NotBuilt)?;
+        let (world, copy) = known.ok_or(FleetError::NotBuilt)?;
         let second = world.beside.filter(|second| second.serves == *serves);
-        let first = (runs == *serves).then_some(world.app);
+        let first = (copy.serves == *serves).then_some(world.app);
         let machine = first.or(second.map(|second| second.app));
         let machine = machine.ok_or(FleetError::NotBuilt)?;
         if self.is_usable(&machine).await? {
@@ -888,7 +894,7 @@ impl Fleet for FakeFleet {
             let world = world.inspect_err(|_| self.platform.discard(&operation))?;
             let done = OperationState::Done;
             self.ledger.set_state(&operation, done).await?;
-            let known = (world.clone(), copy.serves.clone());
+            let known = (world.clone(), copy.clone());
             lock(&self.state).worlds.insert(id, known);
             Ok(world)
         }))

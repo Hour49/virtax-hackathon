@@ -1,6 +1,7 @@
 //! Tests of the builder, next to those in `tests/plan`, on the same stage.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod since;
 #[allow(dead_code)]
 #[path = "../plan/stage.rs"]
 mod stage;

@@ -34,6 +34,7 @@
 "apps/control/tests/load-school.sh" = "needs Docker: run by the CI job live-profile"
 "apps/control/tests/recovery/live.sh" = "needs virtax: by hand"
 "apps/control/tests/saves-helpers.sh" = "functions for the scripts that need virtax; test_missing_answers.py runs those that a missing answer could fool, on a fake vx"
+"apps/control/tests/stands-still.sh" = "needs Docker: by hand"
 "apps/control/tests/take-hooks.sh" = "functions for golden-2-live.sh when it is filmed; test_take_hooks.py runs them on stand-ins"
 "apps/control/tests/whole-update.sh" = "needs Docker: run by the CI job live-profile"
 "apps/control/tests/whole-wish.sh" = "needs Docker: run by the CI job live-profile"

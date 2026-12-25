@@ -2,8 +2,10 @@
 
 use crate::shell::task::contain;
 use crate::shell::work::{Stop, Work, WorkError};
+use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::Poll;
 use std::time::Duration;
 use tokio::sync::{Notify, oneshot};
 use tokio::time::sleep;
@@ -30,6 +32,8 @@ pub trait Run: Send + Sync {
     fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError>;
     fn begin<'a>(&'a self, to: &'a ReleaseId) -> Answer<'a, UpdateId, NotBegun>;
     fn go_on(&self) -> Pin<Box<dyn Future<Output = Now> + Send + '_>>;
+    /// `Updates::is_pausing`.
+    fn is_pausing(&self) -> bool;
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone>;
     fn go_without_the_owner(&self) -> Answer<'_, (), NotDone>;
     fn stop<'a>(&'a self, why: &'a str) -> Answer<'a, (), NotDone>;
@@ -55,6 +59,10 @@ impl Run for Connected {
 
     fn go_on(&self) -> Pin<Box<dyn Future<Output = Now> + Send + '_>> {
         Box::pin(self.updates.go_on())
+    }
+
+    fn is_pausing(&self) -> bool {
+        self.updates.is_pausing()
     }
 
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
@@ -202,7 +210,15 @@ impl OwnersUpdate {
             going = contain(self.run.going()) => going,
         };
         match going {
-            Ok(Ok(Some((_, UpdateState::Copied | UpdateState::Migrated)))) => None,
+            Ok(Ok(Some((_, UpdateState::Copied | UpdateState::Migrated)))) => {
+                // While versions are tested, a new copy may be taken, and people wait for that too.
+                let until_nobody_waits = poll_fn(|context| match piece.as_mut().poll(context) {
+                    Poll::Ready(now) => Poll::Ready(Some(now)),
+                    Poll::Pending if self.run.is_pausing() => Poll::Pending,
+                    Poll::Pending => Poll::Ready(None),
+                });
+                until_nobody_waits.await
+            }
             _ => Some(piece.await),
         }
     }

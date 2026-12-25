@@ -119,6 +119,8 @@ through!(ReleaseState for FakeLive {
 
 through!(LiveDatabase for FakeDatabase {
     #[plain] machine() -> MachineId, PlatformError;
+    stand_still() -> (), PlatformError;
+    go_on() -> (), PlatformError;
     go_back(point: &'a PointId, tag: &'a Tag) -> (), StepError;
 });
 

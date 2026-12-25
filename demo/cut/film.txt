@@ -1,0 +1,67 @@
+# The film as docs/DEMO.md has it on 25 December 2026, with the planted mistake first (its table "Shots, 180 seconds").
+# A first rough list: where one row of the plan is several rows here, the seconds between them are a guess.
+# Takes are not in the repository: `takes/` is the folder given with --takes.
+# The mistake's line for the whole shot (167 signs) stands in a box at the upper right, where the drawing is empty. The
+# line about Diffy stands in a box at the upper left, from 0:12 to 0:20 only (the orchestrator, 25 December 2026), and
+# never in the strip: this shot's subtitles are there (vx-read on #422).
+shot 0:00 0:01 title
+picture evidence/film/title.png
+shot 0:01 0:05 mistake-code
+picture evidence/film/code-line.png
+line 0 4 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+shot 0:05 0:07 mistake-code-checks
+picture evidence/film/code-line-checks.png
+line 0 2 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+shot 0:07 0:12 mistake-five-copies
+picture evidence/film/five-copies-change.png
+line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+shot 0:12 0:17 mistake-five-copies-red
+picture evidence/film/five-copies-change-red.png
+line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+# The opening ends on the stored sentence, without the tree of run 11 and its line (docs/DEMO.md, row 0:00).
+shot 0:17 0:20 mistake-sentence
+picture evidence/film/stored-sentence.png
+line 0 3 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 3 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+shot 0:20 0:33 four-people
+missing four windows at one address, from a recorded live run
+line 0 13 strip All people here are test programs. Nobody has used it yet.
+shot 0:33 0:52 wish
+take evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4
+shot 0:52 1:02 tree
+missing the owner's tree with a leaf that wakes, from a live run
+shot 1:02 1:07 update-first-test
+picture evidence/site/no-conflict/film.png
+line 0 5 strip Git merged 4 of our 10 wishes without a conflict. In 3, a page was unavailable (502).
+shot 1:07 1:45 update
+missing the update's take: the owner's page above, four people below, from the recorded run
+shot 1:45 2:02 switch-terminal
+take takes/run.3A4yYC/takes/switch-terminal.mp4
+shot 2:02 2:23 try-to-break-it
+take takes/run.zmDTYG/takes/try-to-break-it.mp4
+line 0 21 strip 15 of the 31 scenes ran on virtax, 16 without it. A script moves the pointer.
+line 17 21 box 667 606 564 This scene ran without virtax,|on a fake.
+shot 2:23 2:24.5 virtax-snapshot-1
+picture demo/drawings/1-snapshot-1.png
+shot 2:24.5 2:26 virtax-snapshot-2
+picture demo/drawings/1-snapshot-2.png
+shot 2:26 2:28 virtax-snapshot-3
+picture demo/drawings/1-snapshot-3.png
+shot 2:28 2:31 virtax-lock
+picture demo/drawings/2-lock-3.png
+shot 2:31 2:34 virtax-address
+picture demo/drawings/3-address-3.png
+# The four lines' seconds follow the count of the words that are spoken over each (8, 9, 17 and 19 of 53).
+shot 2:34 2:37 four-lines-1
+picture evidence/film/four-lines-1.png
+shot 2:37 2:40.5 four-lines-2
+picture evidence/film/four-lines-2.png
+shot 2:40.5 2:47 four-lines-3
+picture evidence/film/four-lines-3.png
+shot 2:47 2:54 four-lines-4
+picture evidence/film/four-lines-4.png
+# The film ends at 2:58: the entry may have three minutes, and an upload can round a film up (the orchestrator,
+# 25 December 2026). The two seconds are the end card's, which has 6 in the plan.
+shot 2:54 2:58 end
+missing the end: "Wishtree", the address of the page and of the repository, one command, "Built on virtax 0.1.19", "Written by AI agents. What a person read is in the README"

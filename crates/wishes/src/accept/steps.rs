@@ -3,14 +3,14 @@
 use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
-use crate::build::{Checked, NotNoticed};
+use crate::build::{Card, Checked, NotNoticed};
 use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use yours_core::Answer;
 use yours_core::access::PersonAccess;
-use yours_core::files::{MadeOf, NoWay, changed_by, files_of, made_of};
+use yours_core::files::{MadeOf, NoWay, changed_by, files_of, made_of, on_the_main_app};
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::formats::check::{Check, SavedCheck};
 use yours_core::ids::{
@@ -49,7 +49,7 @@ pub(super) struct Asked {
     pub wish: VersionId,
     /// What the person used when they made the wish.
     parent: AppVersion,
-    /// The clean point of the parent.
+    /// The clean point of the parent. It only says which build of that one the wish was checked on.
     point: PointId,
     release: ReleaseId,
     change: Change,
@@ -59,6 +59,9 @@ pub(super) struct Asked {
     says: String,
     not_noticed: Vec<NotNoticed>,
     not_looked_at: Vec<u8>,
+    /// An older start doesn't have them.
+    #[serde(default)]
+    cards: Vec<Card>,
 }
 
 impl Asked {
@@ -76,6 +79,7 @@ impl Asked {
             says: checked.says,
             not_noticed: checked.not_noticed,
             not_looked_at: checked.not_looked_at,
+            cards: checked.cards.shown,
         }
     }
 
@@ -90,6 +94,7 @@ impl Asked {
             says: self.says.clone(),
             not_noticed: self.not_noticed.clone(),
             not_looked_at: self.not_looked_at.clone(),
+            cards: self.cards.clone(),
         }
     }
 }
@@ -177,7 +182,7 @@ impl From<PlatformError> for Stop {
 impl From<FleetError> for Stop {
     fn from(error: FleetError) -> Self {
         match error {
-            // The clean point of the main app or of the parent is gone.
+            // The clean point of the main app is gone.
             FleetError::NotBuilt => Self::Ends(Reason::Changed),
             FleetError::Platform(error) => error.into(),
             // This is about the main app or about us. It says nothing about the wish.
@@ -315,12 +320,12 @@ impl Job {
         };
         let check = SavedCheck::from(asked.check.clone());
         let hash = BuildHash::of(&on, &asked.files, &check).map_err(later)?;
-        let files = self.files(made_of).await?;
+        let files = self.files(&made_of).await?;
         // An earlier run can have made a point that nobody knows.
         ports.retire(asked).await?;
         let new = NewBuild {
             version: asked.wish.clone(),
-            parent: asked.point.clone(),
+            parent: made_of.main,
             files,
         };
         let clean_point = match ports.fleet.publish(&new).await {
@@ -371,17 +376,17 @@ impl Job {
                 Stop::Ends(Reason::Owner { reason, why })
             }
         })?;
-        // The wish is published from `point`. With another build in the row, the new version would say that it is built
-        // on the one, and stand on the other.
+        // With another build in the row, people would get files that nobody has tested together.
         if made_of.point() != point {
             return Err(Stop::Ends(Reason::Changed));
         }
         Ok(made_of)
     }
 
-    /// The changed files, made again from the main app and the ledger. The machine of another wish could say anything
-    /// about its files. They have to be the ones that passed the check.
-    async fn files(&self, made_of: MadeOf) -> Result<Vec<SourceFile>, Stop> {
+    /// All that a fresh machine of the main app has to get. The files are made again from the main app and the ledger,
+    /// because the machine of another wish could say anything about its own. Those of the change have to be the ones that
+    /// passed the check.
+    async fn files(&self, made_of: &MadeOf) -> Result<Vec<SourceFile>, Stop> {
         let owner = |reason, why: String| Stop::Ends(Reason::Owner { reason, why });
         let lease = self.ports.fleet.workspace(&made_of.main).await;
         let lease = lease.map_err(Stop::without_the_main_app)?;
@@ -389,12 +394,13 @@ impl Job {
         lease.finish();
         let app = files_of(main, &made_of.builds)
             .map_err(|error| owner(ForOwner::BelowHasOtherFiles, error.to_string()))?;
-        let files = changed_by(&app, &self.asked.change, &self.asked.files);
+        let changed = changed_by(&app, &self.asked.change, &self.asked.files);
         // Its text repeats no line of the code.
-        files.map_err(|why| {
+        let changed = changed.map_err(|why| {
             let why = format!("The change does not make the files that passed the check: {why}.");
             owner(ForOwner::OtherFiles, why)
-        })
+        })?;
+        Ok(on_the_main_app(&app, &made_of.named(), &changed))
     }
 
     /// The epoch of the trial. An earlier run can have begun it, and the person can have saved something in

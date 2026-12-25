@@ -1,8 +1,9 @@
 //! The plan of a wish, and what its steps do. All that a step knows is the input and what the done steps
 //! say.
 
-use super::app::{App, as_text, read};
+use super::app::{App, Start, as_text, read};
 use super::blocks::Missed;
+use super::cards::Cards;
 use super::code::Built;
 use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
@@ -61,6 +62,7 @@ enum Does {
     Check(u8),
     Code(u8),
     Blocks,
+    Cards,
 }
 
 /// The check and the code have as many tries each.
@@ -71,7 +73,7 @@ pub const LAST_TRY: u8 = 3;
 /// an update it would leave people behind. A starting value.
 const MOST_ON_EACH_OTHER: usize = 32;
 
-const PLAN: [(&str, Does); 8] = [
+const PLAN: [(&str, Does); 9] = [
     ("app", Does::App),
     ("check-1", Does::Check(1)),
     ("check-2", Does::Check(2)),
@@ -80,6 +82,8 @@ const PLAN: [(&str, Does); 8] = [
     ("code-2", Does::Code(2)),
     ("code-3", Does::Code(LAST_TRY)),
     ("blocks", Does::Blocks),
+    // It has to stay the last one (`Builder::go_on`).
+    ("cards", Does::Cards),
 ];
 
 /// What a done step says, as the ledger keeps it.
@@ -93,6 +97,7 @@ pub(super) enum Done {
     Unusable(Unusable),
     Built(Built),
     Missed(Missed),
+    Cards(Cards),
     No(No),
 }
 
@@ -118,10 +123,6 @@ pub(super) enum Stop {
     Visit { kind: Kind, why: String },
     /// The same again, but a version can cause it on purpose.
     NoAnswer { kind: Kind, why: String },
-    /// The same, but whoever made the version below can cause it on purpose: no test world started with that one.
-    NoStart { kind: Kind, why: String },
-    /// The wish has ended, because none ever starts with the version below. That says nothing about its own code.
-    Below(No),
     /// A test world can still be there. No wish ends before it is gone.
     Left { kind: Kind, why: String },
 }
@@ -129,6 +130,11 @@ pub(super) enum Stop {
 pub(super) fn later(error: impl HasKind + ToString) -> Stop {
     let (kind, why) = (error.kind(), error.to_string());
     Stop::Later { kind, why }
+}
+
+pub(super) fn no_answer(error: impl HasKind + ToString) -> Stop {
+    let (kind, why) = (error.kind(), error.to_string());
+    Stop::NoAnswer { kind, why }
 }
 
 pub(super) fn left(error: impl HasKind + ToString) -> Stop {
@@ -144,9 +150,8 @@ impl Stop {
             | Self::Later { why, .. }
             | Self::Visit { why, .. }
             | Self::NoAnswer { why, .. }
-            | Self::NoStart { why, .. }
             | Self::Left { why, .. } => why,
-            Self::No(no) | Self::Below(no) => no.to_string(),
+            Self::No(no) => no.to_string(),
         }
     }
 
@@ -155,9 +160,7 @@ impl Stop {
             Self::Later { kind, .. }
             | Self::Visit { kind, .. }
             | Self::NoAnswer { kind, .. }
-            | Self::NoStart { kind, .. }
             | Self::Left { kind, .. } => kind,
-            Self::Below(_) => "fleet: the version below never starts",
             // These end a try or the wish, so none of them gets here.
             Self::Unusable(_) | Self::No(_) | Self::NotTyped { .. } => "builder: no end for a try",
         }
@@ -204,6 +207,7 @@ enum Stand {
         check: FrozenCheck,
         built: Built,
         missed: Missed,
+        cards: Cards,
     },
     Ended(No),
 }
@@ -259,10 +263,15 @@ impl Stand {
                 check,
                 built,
                 missed: Missed::default(),
+                cards: Cards::default(),
             },
             (
                 Self::Built {
-                    app, check, built, ..
+                    app,
+                    check,
+                    built,
+                    cards,
+                    ..
                 },
                 Done::Missed(missed),
             ) => Self::Built {
@@ -270,6 +279,23 @@ impl Stand {
                 check,
                 built,
                 missed,
+                cards,
+            },
+            (
+                Self::Built {
+                    app,
+                    check,
+                    built,
+                    missed,
+                    ..
+                },
+                Done::Cards(cards),
+            ) => Self::Built {
+                app,
+                check,
+                built,
+                missed,
+                cards,
             },
             _ => return None,
         })
@@ -312,7 +338,7 @@ impl Step for WishStep {
             let stand = stand.map_err(|error| self.waits(later(error)))?;
             let done = match self.job.work(self.does, stand).await {
                 Ok(done) => done,
-                Err(Stop::No(no) | Stop::Below(no)) => Done::No(no),
+                Err(Stop::No(no)) => Done::No(no),
                 Err(stop) => return Err(self.waits(stop)),
             };
             serde_json::to_value(&done).map_err(|error| self.waits(later(error)))
@@ -369,7 +395,17 @@ impl Job {
                 self.save(WishState::NotBuilt).await?;
                 Ok(Done::Skipped)
             }
-            (Does::Check(_) | Does::Code(_), _) => Ok(Done::Skipped),
+            (
+                Does::Cards,
+                Stand::Built {
+                    app, check, built, ..
+                },
+            ) => {
+                let records = &check.names().records;
+                let cards = self.cards(&app, records, &built.change).await;
+                cards.map(Done::Cards)
+            }
+            (Does::Check(_) | Does::Code(_) | Does::Cards, _) => Ok(Done::Skipped),
         }
     }
 
@@ -430,6 +466,7 @@ impl Job {
             parent: made_of.point().clone(),
             school,
             files,
+            start: Some(made_of.into()),
         })
     }
 
@@ -459,12 +496,29 @@ impl Job {
         Ok(made_of)
     }
 
+    /// What the test worlds start from. A row of an older program doesn't say that. Then the ledger has to, and only if
+    /// the parent still has the build that the files are from: another one can name other files. These have to be the ones
+    /// of the ledger, too, or the tests would run with other files than people get.
+    pub(super) async fn start_of(&self, app: &App) -> Result<Start, Stop> {
+        if let Some(start) = &app.start {
+            return Ok(start.clone());
+        }
+        let made_of = self.made_of(&app.release).await?;
+        if *made_of.point() != app.parent || !app.has_all_of(&made_of) {
+            return Err(Stop::No(No::Updated));
+        }
+        Ok(made_of.into())
+    }
+
     /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.
     pub(super) async fn ask(
         &self,
+        app: &App,
         question: &Question,
         advice: &str,
     ) -> Result<Result<String, Done>, Stop> {
+        // If that ends the wish, nobody has to pay for the answer first.
+        self.start_of(app).await?;
         let why = match self.tools.ports.model.ask(question).await {
             Ok(reply) => return Ok(Ok(reply.text)),
             Err(ModelError::CutOff) => {
@@ -495,7 +549,7 @@ impl Job {
             last,
         };
         let question = about.question(settings, try_number);
-        let answer = match self.ask(&question, "Write a shorter test.").await? {
+        let answer = match self.ask(app, &question, "Write a shorter test.").await? {
             Ok(answer) => answer,
             Err(done) => return Ok(done),
         };
@@ -572,6 +626,7 @@ pub(super) fn ended<'a>(
             check,
             built,
             missed,
+            cards,
         } => End::Checked(Box::new(Checked {
             check: check.check().clone(),
             says: check.says().to_owned(),
@@ -583,6 +638,7 @@ pub(super) fn ended<'a>(
             release: app.release,
             not_noticed: missed.not_noticed,
             not_looked_at: missed.not_looked_at,
+            cards,
             _made_here: (),
         })),
         Stand::Ended(no) => End::No(no),

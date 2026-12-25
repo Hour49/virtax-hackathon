@@ -1,0 +1,112 @@
+{
+  "asked": "reader",
+  "cards": [
+    {
+      "says": "Your ticks are only kept once you press \"Save steps\", one button for all the steps of a task.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "Only you see the steps and your ticks on the task's page. Your teacher and your parents don't see them there.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "submit",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The steps are the teacher's own words, split up but not made shorter, and you can't write steps of your own.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_order",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The full instructions stay on the page as well, so you see the text of each step twice.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 3,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "A task with only two short sentences counts as short and gets no steps to tick off.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "expectation_failed",
+          "scene": 1,
+          "step": 5,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 7961,
+      "list_price_micro_dollars": 96824,
+      "output_tokens": 3249,
+      "prompt": "cards-reader-1",
+      "seconds": 27,
+      "try": 1
+    }
+  ],
+  "wish": "2"
+}
