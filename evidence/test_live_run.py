@@ -346,18 +346,23 @@ class Scripts(unittest.TestCase):
         self.assertIn("NOBODY KNOWS if there are still containers", run.said)
 
     def test_what_the_cleanup_says_is_seen_also_if_the_cut_comes_while_a_job_begins(self):
-        """`in_background ... >FILE` sends the output of the whole script to FILE for this moment."""
+        """`in_background ... >FILE` sends the output of the whole script to FILE for this moment, and job control is on.
+
+        Before 5.2.30, a bash with job control says "[1]+  Terminated" about a job that the cleanup ends. Later ones don't,
+        so the script here says itself if job control is still on.
+        """
         run = Run("cut-inside", text="""#!/usr/bin/env bash
 set -euo pipefail
 . "$(dirname "$0")/../live-run.sh"
 begin cut-inside
-set -T
-trap '[ "$BASH_COMMAND" != "set +m" ] || kill -INT $$' DEBUG # inside of in_background
-in_background sleep 1 >"$WORK/job" 2>&1
+set() { [ "$*" != +m ] || kill -INT $$; builtin set "$@"; } # inside of in_background
+jobs() { [[ $- != *m* ]] || echo "job control is on in the cleanup" >&2; builtin jobs "$@"; }
+in_background tail -f /dev/null >"$WORK/job" 2>&1
 echo "it was not cut off"
 """)
         self.assertNotIn("it was not cut off", run.said)
         self.assertTrue(run.said.endswith("== cleanup\nNOT as expected, see above\n\nended with: 130\n"), run.said)
+        self.assertEqual(run.left, [])
 
     def test_a_ctrl_c_before_the_cleanup_ignores_it_does_not_stop_the_cleanup(self):
         """The signal comes when `the_end` has begun, just before it ignores signals, however it was begun."""

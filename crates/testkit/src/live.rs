@@ -101,6 +101,29 @@ struct Database {
 pub struct DatabasePoint(Database);
 
 impl DatabasePoint {
+    /// The database of this release's test school, as the real one is made: the school of release 1 with the
+    /// change of release 2, if it is that one. Nobody has closed its gate, and nothing was switched.
+    pub fn of_the_school(release: &ReleaseId) -> Result<Self, StoreError> {
+        let made = FakeLive::new(School::invented(), release.clone());
+        let mut point = made.point(&World::Live)?;
+        match release.as_str() {
+            "release-1" => {}
+            "release-2" => {
+                point.0.migrations.push(contract_2().id);
+                point.0.is_changed = true;
+            }
+            _ => {
+                let why = format!("we have no tables of {release}");
+                return Err(StoreError::Refused { why });
+            }
+        }
+        Ok(point)
+    }
+
+    pub fn school(&self) -> &School {
+        &self.0.school
+    }
+
     pub fn with_gate(mut self, gate: Gate) -> Self {
         self.0.gate = gate;
         self

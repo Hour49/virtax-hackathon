@@ -102,6 +102,8 @@ fn update(state: UpdateState, to: &str) -> UpdateRecord {
         why_stopped: None,
         cleared_up: false,
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
     }
 }
 

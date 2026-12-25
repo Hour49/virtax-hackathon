@@ -97,7 +97,7 @@ fn after_the_switch_nobody_waits_for_an_app() {
 /// Whichever call it is that does not answer. The live system is as it was, and nothing had to go back.
 #[test]
 fn a_point_that_takes_too_long_is_given_up() {
-    for name in ["take a point", "point is ready"] {
+    for name in ["stand still", "take a point", "point is ready"] {
         for when in [Hangs::Before, Hangs::After] {
             let stage = Stage::new();
             let program = stage.program(Places::hanging_at(name, when));

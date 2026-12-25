@@ -73,7 +73,7 @@ pub(super) fn made_by(question: &Question) -> MadeBy {
 }
 
 /// A change as the AI writes it: the way back from `parse`.
-fn as_reply(change: &Change) -> String {
+pub(super) fn as_reply(change: &Change) -> String {
     let blocks = change.as_slice().iter().map(|block| match block {
         Block::Edit {
             file,

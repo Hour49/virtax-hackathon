@@ -143,6 +143,7 @@ fn the_database_of_a_test_world_is_no_reason_to_refuse() {
         disk: yours_core::ids::DiskId::new("disk").unwrap(),
         network: yours_core::ids::NetworkId::new("network").unwrap(),
         last_used: school_time(),
+        sleeps: 0,
     };
     run(stage.ledger.save_machine(&row)).unwrap();
     // Its disk and its network are not taken for ours.

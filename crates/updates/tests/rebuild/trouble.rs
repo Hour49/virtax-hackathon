@@ -1,6 +1,7 @@
-//! What goes wrong, and what the run of the update hears. `NotUsable` uses up one of three tries. `NotNow` comes
-//! again, and counts against the version if the plain new app works. `Ours` comes again without a limit. So nothing
-//! may end in it that a hostile version can cause, and nothing that stays the same however often we ask.
+//! What goes wrong, and what the run of the update hears. `NotUsable` uses up one of three tries, and so does
+//! `NoAnswer`, but the next try hears nothing of that one. `NotNow` comes again, and counts against the version if the
+//! plain new app works. `Ours` comes again without a limit. So nothing may end in it that a hostile version can cause,
+//! and nothing that stays the same however often we ask.
 
 use crate::outside::{App, Broken};
 use crate::stage::{NOTHING, Stage, Story, same};
@@ -22,6 +23,7 @@ enum Ends {
     /// The same try asks the AI, and builds what it says.
     AsksTheAi,
     NotUsable,
+    NoAnswer,
     NotNow,
     Ours,
 }
@@ -142,34 +144,22 @@ fn by_a_main_app() -> Vec<Case> {
     all
 }
 
-/// Whoever made a wish can let its machine hide its files, or not start. Nobody needs that machine for its files, so
-/// nothing happens, whatever is said about it, until the new version is published from the new parent.
+/// Whoever made a wish can let its machine hide its files, or not start. Nobody needs that machine, neither for its files
+/// nor to publish the new version from it. So nothing happens, whatever is said about it.
 fn by_a_wish() -> Vec<Case> {
     let mut all = vec![];
-    let wish = || Story::fits().on_a_wish();
+    let on_a_wish = || Story::fits().on_a_wish();
     for (number, questions) in TRIES {
         for (error, _) in about_a_main_app() {
-            for broken in while_it_is_read(App::OldParent, &error) {
-                all.push(case(wish(), number, broken, Ends::Well, questions));
-            }
-            for broken in while_it_is_read(App::WithWish, &error) {
-                all.push(case(
-                    Story::fits(),
-                    number,
-                    broken.clone(),
-                    Ends::Well,
-                    questions,
-                ));
-                all.push(case(wish(), number, broken, Ends::Well, questions));
-            }
-        }
-        for (error, _, on_a_wish) in about_the_new_version() {
-            for broken in while_it_is_read(App::NewParent, &error) {
-                let ends = match broken.start {
-                    Some(_) => on_a_wish,
-                    None => Ends::Well,
-                };
-                all.push(case(wish(), number, broken, ends, questions));
+            for (story, app) in [
+                (on_a_wish(), App::OldParent),
+                (on_a_wish(), App::WithWish),
+                (on_a_wish(), App::NewParent),
+                (Story::fits(), App::WithWish),
+            ] {
+                for broken in while_it_is_read(app, &error) {
+                    all.push(case(story.clone(), number, broken, Ends::Well, questions));
+                }
             }
         }
     }
@@ -185,13 +175,14 @@ fn by_rebuild() -> Vec<Case> {
             all.push(case(story, 2, broken, ends, 1));
         }
     }
-    // What may have been paid uses up a try, and what cost nothing waits. What is in the version can be why the AI
-    // refuses, and never why nobody can ask it.
+    // What may have been paid uses up a try, and what cost nothing waits. An answer that was cut off was too long, and
+    // the next try has to hear that. The other three say nothing about the change. What is in the version can be why
+    // the AI refuses, and never why nobody can ask it.
     for (error, ends) in [
         (ModelError::CutOff, Ends::NotUsable),
-        (ModelError::NoText, Ends::NotUsable),
-        (ModelError::TimedOut, Ends::NotUsable),
-        (ModelError::Lost { why: why() }, Ends::NotUsable),
+        (ModelError::NoText, Ends::NoAnswer),
+        (ModelError::TimedOut, Ends::NoAnswer),
+        (ModelError::Lost { why: why() }, Ends::NoAnswer),
         (ModelError::Busy, Ends::Ours),
         (ModelError::CapReached, Ends::Ours),
         (ModelError::Unavailable { why: why() }, Ends::Ours),
@@ -260,6 +251,7 @@ fn play(case: &Case, looks: impl FnOnce(&Stage)) {
         (Ends::NotUsable, Err(NoBuild::NotUsable { why })) => {
             assert!(!why.is_empty() && !why.contains(WORDS), "{what}: {why}");
         }
+        (Ends::NoAnswer, Err(NoBuild::NoAnswer)) => {}
         (Ends::NotNow, Err(NoBuild::NotNow { .. })) => {}
         (Ends::Ours, Err(NoBuild::Ours { .. })) => {}
         (ends, _) => panic!("{what}: {ends:?}, and not {answer:?}"),
@@ -279,6 +271,18 @@ fn every_error_has_its_answer() {
     }
 }
 
+/// Only this reason keeps the AI from writing too much once more.
+#[test]
+fn after_an_answer_that_was_cut_off_the_next_try_hears_that_it_was_too_long() {
+    let stage = Stage::new(&Story::does_not_fit());
+    stage.breaks(answer(ModelError::CutOff.into()));
+    let ends = stage.tries(&stage.order(1));
+    let Err(NoBuild::NotUsable { why }) = ends else {
+        panic!("{ends:?}");
+    };
+    assert_eq!(why, "The answer was cut off. Make a smaller change.");
+}
+
 #[test]
 fn trouble_with_a_main_app_waits_and_pays_for_nothing() {
     for case in &by_a_main_app() {
@@ -288,7 +292,7 @@ fn trouble_with_a_main_app_waits_and_pays_for_nothing() {
 
 /// It does not start, or it runs and hides its files. That holds up nobody.
 #[test]
-fn a_hostile_machine_can_only_spoil_the_try_that_is_published_from_it() {
+fn a_hostile_machine_holds_up_nobody() {
     for case in &by_a_wish() {
         play(case, |_| {});
     }
@@ -297,12 +301,7 @@ fn a_hostile_machine_can_only_spoil_the_try_that_is_published_from_it() {
 /// Only a removal that failed leaves something, and then the run comes again.
 #[test]
 fn nothing_is_left_after_an_error() {
-    let all = [
-        by_a_main_app(),
-        by_a_wish(),
-        by_rebuild(),
-        while_it_is_published(),
-    ];
+    let all = [by_a_main_app(), by_rebuild(), while_it_is_published()];
     for case in all.iter().flatten() {
         let removes = case.broken.retire.is_none();
         if removes && !matches!(case.ends, Ends::Well | Ends::AsksTheAi) {

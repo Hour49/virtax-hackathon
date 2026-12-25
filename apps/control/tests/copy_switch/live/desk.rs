@@ -67,9 +67,16 @@ pub async fn serve(settings: &Settings, real: &Real, saves: &str) {
         gate,
         work,
         ..
-    } = mount(stage.live.ports(), router, vec![], key())
-        .await
-        .unwrap();
+    } = mount(
+        stage
+            .live
+            .ports(Arc::new(yours_testkit::updates::FakeReleases::default())),
+        router,
+        vec![],
+        key(),
+    )
+    .await
+    .unwrap();
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),

@@ -21,7 +21,7 @@ use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
-use yours_core::ports::model::ModelError;
+use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
@@ -124,6 +124,7 @@ fn with_runs(
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
     };
@@ -162,9 +163,16 @@ impl Setup {
         row.unwrap().unwrap().state
     }
 
-    /// The input of the last question.
+    /// The questions that built the wish, without the one about cards after them.
+    fn asked(&self) -> Vec<Question> {
+        let mut asked = self.model.asked();
+        asked.retain(|question| question.prompt != "wish-cards");
+        asked
+    }
+
+    /// The input of the last one of these.
     fn last_input(&self) -> String {
-        self.model.asked().pop().unwrap().input
+        self.asked().pop().unwrap().input
     }
 
     /// A version on top of another one, as it is after its wish was accepted.
@@ -404,7 +412,7 @@ fn a_field_that_takes_no_text_uses_up_the_try() {
         });
         let end = run(setup.builder.start(wish()));
         assert_eq!(setup.platform.everything(), setup.before);
-        assert_eq!(setup.model.asked().len(), 4);
+        assert_eq!(setup.asked().len(), 4);
         (end, setup)
     };
     let (end, setup) = refused_until(4);
@@ -463,7 +471,7 @@ fn a_change_that_gives_no_answer_uses_its_try() {
         });
         let end = run(setup.builder.start(wish()));
         assert_eq!(setup.platform.everything(), setup.before);
-        (end, setup.model.asked().len(), setup)
+        (end, setup.asked().len(), setup)
     };
     let hung_up = DialError::NoAnswer {
         why: "it hung up at Dorian".to_owned(),
@@ -538,7 +546,7 @@ fn a_change_whose_answer_nobody_would_see_uses_its_try() {
     };
     let (end, setup) = not_shown_in(3..=3);
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
-    assert_eq!(setup.model.asked().len(), 3);
+    assert_eq!(setup.asked().len(), 3);
     let input = setup.last_input();
     let what = "WHAT HAPPENED ===\nWith this change, nobody would see this answer: a redirect leaves this view\n";
     assert!(input.ends_with(what), "{input}");

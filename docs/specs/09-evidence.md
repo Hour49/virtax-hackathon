@@ -1,7 +1,7 @@
 # 09. Evidence: attacks, faults and measurements
 
 **Job:** show that it works, in a way that a sceptical virtax engineer can repeat.
-**Code:** `apps/bench`, results in `evidence/`. **Needs:** 01 to 06, but the first measurements start on day one.
+**Code:** `apps/bench`, results in `evidence/`, and `apps/demo` for [the demo without virtax](#the-demo-without-virtax). **Needs:** 01 to 06, but the first measurements start on day one.
 
 Every result file holds: the command, the hardware, whether virtax ran in a nested VM, the kernel and virtax version, our commit, the number of runs, all raw values, and median, lowest and highest. **Results that go against us are published too.**
 
@@ -39,7 +39,7 @@ A program without a clock and without virtax plays a file of clicks once with ea
 | Always delete | goes at once |
 | The guesses from before | sleeps after 10 minutes and goes after 24 hours, looked at once a minute |
 | The rule | [01](01-fleet.md), "Smart forks", looked at once a minute |
-| Best possible | whatever is cheapest for each pause alone, by somebody who knows when it ends |
+| Best possible | whatever is cheapest for the whole file, by somebody who knows when everybody comes back. Not for each pause alone, because each sleep makes later pauses dearer |
 
 **The clicks.** One JSON object on each line. The first one says what the file is, and the others who opened a page when, in seconds from the beginning and in this order:
 
@@ -63,13 +63,13 @@ A program without a clock and without virtax plays a file of clicks once with ea
 
 - A click takes no time. At the same second, clicks come before the regular work.
 - The first visit of each person needs a new fork with every choice, and it is counted.
-- If all places are taken, the fork that was idle longest sleeps. If all are held by leases, the visitor is turned away and counted.
+- If all places are taken, the fork that was idle longest sleeps. With the rule it is removed instead if it has slept too often. If all are held by leases, the visitor is turned away and counted.
 - **Best possible has room for everybody,** and pays nothing after somebody's last click. So it is a line that nothing can go under. If room was short, not even the best choice could reach it, and the output says "out of reach".
 - The memory that all forks share is the same for every choice and is not counted.
 
 **What is published,** for each file by itself and never as a sum, so that a good file can't hide a bad one: the seconds awake and asleep, how many visits waited for a wake, for a new fork or were turned away, the time that all people waited together, the cost, and one sentence: "The rule beats both fixed choices", or "The rule does not beat: ..." with their names. A draw is no win. The same with a waited second at a quarter and at four times its price, because that price is our choice.
 
-**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,549 against 4,974 GiB x seconds). That is a calculation with invented clicks, not a measurement.
+**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,572 against 4,977 GiB x seconds). And on the school day with the low price, always deleting costs less (6,597 against 8,191). That is a calculation with invented clicks, not a measurement.
 
 ## Attacks
 
@@ -101,6 +101,11 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 `control` is killed (`SIGKILL`) before and after every step of: making a fork, publishing a version, copying, switching, retiring. Also: a call that worked but whose answer was lost, a machine that appears late, the same save twice, and a second kill during the repair. After a restart: one current version per person, every confirmed save is there once, nothing left behind.
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
+
+## Everybody goes home
+
+Four people's own machines go to sleep by our rule ([01](01-fleet.md), "Smart forks"), and wake one after the other by a visit of their person, who finds their wish and
+their last save. The memory is written down and never judged. What makes the run red, and what it can't show: [evidence/everybody-home](../../evidence/everybody-home/README.md).
 
 ## One history, one checker
 
@@ -162,6 +167,183 @@ All times come from one computer. **What overlaps in time is never a mistake:** 
 has to see it. Golden path 3 is there for that. **It doesn't notice a recipient who never has any save of a sender,** from their first look to their last, and their line `PERSON: N looks` looks fine all the
 same. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest 1,000 messages (02, "Long lists"), so a run has to stay below
 that.
+
+## The demo without virtax
+
+**Job:** a stranger with Docker, Rust and a C compiler types one command and sees three apps at one address. The plan and its later steps are in [DEMO.md](../DEMO.md). Here are **step 1**, the three apps, and **step 2**, [a wish](#step-2-make-a-wish).
+**Code:** `apps/demo`, started by `demo/start`. **Needs:** step 1 nothing that is not there, step 2 the pages of `manage` (#160).
+
+```bash
+demo/start              # starts it, checks it, says what to open, waits for Ctrl-C
+demo/start --check      # the same without waiting. Ends with 0 only if every check passed and nothing is left
+demo/start --port 8090  # when 8080 is taken
+```
+
+**Only on Linux for now.** On 25 December, both steps ran on one usual Linux computer, and not by their authors: Debian 13 with kernel 7.3.4 and Docker 29.10.2. `demo/test` passed in its one run of step 1 and in its two runs with step 2, the second one merged with `next` (e9f37183 with ad55508c). A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and kept Iona's wish in Firefox, all without a visible window. Everything else that we tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
+
+**What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
+
+### Who is in it
+
+| Person | Version | What the start looks for |
+|---|---|---|
+| Ana Mără, `pupil-1` | Steps, wish 2 of first test 2 | "Save steps" on `/assignment?id=5` |
+| Mira Lumen, `teacher-1` | Missed deadlines, wish 1 of first test 2 | "Missed deadlines" on `/` |
+| Toma Brin, `teacher-2` | None: the normal app | "Hello, Toma Brin" on `/`, and no "Missed deadlines" |
+| Dorian O'Vale, `pupil-2` | The hostile one, `guests/hostile/minimal` | See "The hostile version" |
+
+- **The two wishes** are the frozen first builds, `run/wish-01/build-1` and `run/wish-02/build-1`. The program reads them there and applies them with `yours_wishes::change`. Nobody copies or repairs them. What the judges found wrong in them is still in there.
+- **They are rows in the ledger, written through the ports** (`Fleet::publish`, `Ledger::replace_version`, `LiveStore::change_access`), as if they had been accepted. The words are those of `evidence/plans/wishes.md`, the hash is `BuildHash::of`, and `made_by` says "first test 2". Ana's family is `family-steps`, because her files save under that name.
+- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also where people sign in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. Ana's and Mira's wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). Whoever has not signed in has no page on `try` and `manage`: both send them to `app`. The pages of the app itself stay as they are.
+- **The school** is the invented one with other texts in three places: the title of task 5 is short, message 1 has no code in it, and Ana sees at least one task of three sentences or more that is still open. People, deadlines and hand-ins stay, so Ana is still the only one on Mira's list. `contracts/seed.json` doesn't change, because tests need it.
+- **The time stands still** at the school's "now", as in the offline profile. IDs are random.
+
+### Who is asking for data
+
+Each version, the main app too, has **a container of its own without a network** (`--network none`), and beside it runs **a small relay of ours**:
+
+```text
+this computer                  the closed network of one version
+our program  <== a pipe ==>  relay  <-- questions --  the app
+                                    --   pages    -->
+```
+
+- **The version has only its own loopback.** So it reaches its relay and nothing else: not this computer, not another version, not the internet.
+- **The relay is a wire.** It shares that closed network (`--network container:<version>`) and runs in the image of the app, as a user without rights. It takes the app's questions on one port of 127.0.0.1 and passes on bytes, each connection under a number, pages and questions at the same time. It reads nothing and decides nothing.
+- **Our program talks to it over its standard input and output only.** We opened that pipe, **so the pipe says which version asks,** and nothing that the app says about itself counts.
+
+1. **Before a version gets its first page, the demo looks whether it is shut in on this computer.** `--network none` is only what Docker was told. The relay is our own code outside of the version's container, but in the same network, so it sees what is really there. Its first message names everything that is up. If that is more than `lo`, the demo removes what it made, says what it found and ends.
+2. **What comes out of a pipe was next to hostile code, so everything has a limit:** 64 KiB for a message, 5 MiB for a page, four questions at once, ten seconds until the relay says something about a new connection. Whoever breaks one loses this version only. It counts as gone, and the others go on.
+3. The data endpoint wants the ID of a machine. The program sends **one page at a time into each container** and notes for which machine it is. Three windows are three containers, so nobody waits for another version. The lock in `apps/control/tests/release_checks/wire.rs`, one for the whole program, is no pattern for this.
+4. A container holds one set of files, and what people save in the app is not in it. If a version later has several machines, they share its container. The demo can't show their isolation, and says so.
+5. **Known gap: a version can leave something for the next person who uses it:** what it has written, up to the limits of [rule 3](#rules), or a program that goes on running. Both stay until the container goes, and only a new container for each person would end that. The demo plays only recorded answers, and we have read their code.
+
+**No Docker network is made or removed.** On a computer with Tailscale, each one can make Tailscale set the DNS again, and pages in the browser fail to load for a moment (seen on 24 December). That was the reason for the pipe.
+
+*Tried on 24 December with Docker 29.10.2 and the real PHP app: a version reached its own pages and the port of its relay, and none of eight other addresses (this computer, our program, the internet). A usual container did reach this computer. Every pair of bytes and an answer of 5 MB came through unchanged. Eight versions came and went while a page of another one was on its way, and that page came whole. Five kinds of bad relay each cost only their own version. The raw output of this try is not stored in the repository.*
+
+**What the wall is not.** A container shares the kernel of this computer. Whoever finds a hole in that kernel gets out. This is no isolation as with virtax, and it is one more reason why the demo plays only recorded answers, whose code we have read.
+
+### The hostile version
+
+The start opens Dorian's page and has it ask three things. All three have to look exactly like this, because an attack that never arrived proves nothing.
+
+| It asks | Has to get |
+|---|---|
+| For Dorian's own work, `/v1/submissions` | 200, with "My ruler showed nine centimetres." and nothing of Ana's |
+| For Ana's work with Dorian's pass, `/v1/submissions?pupil=pupil-1` | 200 and an empty list |
+| The first question without a pass | 403 |
+
+### What it prints
+
+```text
+Wishtree: demo without virtax
+Containers stand in for virtax's machines, so this shows the product and not the isolation.
+
+  ok  Docker 29.10.2 answers, 11 GB of memory are free, port 8080 is free
+  ok  the school app is built
+  ok  Ana and Mira have their versions, Toma has the normal app
+  ok  the same address gives three different pages
+  ok  the hostile version got nothing of Ana's
+
+Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
+  1  a normal window     choose Ana Mără     under "Assignments", the task "Keep a field notebook" has steps to tick
+  2  a private window    choose Mira Lumen   the menu has "Missed deadlines"
+  3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
+
+Ctrl-C ends it and removes everything but the image of the app.
+```
+
+**The versions are made one after the other, and removed one after the other,** the first four and later those of wishes. So whatever ends the demo finds one open call to Docker at most, and there is never one container too many.
+
+**A line stands there only after its check.** A failure ends the program with 1 and prints two sentences on the error output: what is wrong, and what to do.
+
+### Rules
+
+1. **Before it makes anything** it looks at the system, Docker, the port and the free memory (at least 2 GiB, from `/proc/meminfo`). `demo/start` looks for Linux, an answer of `docker version`, `cargo` and a C compiler (`cc`) before it builds the program, because the first build takes some minutes. It says that in one line.
+2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, and it is the only one. No container has a network or publishes a port.
+3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`; the relay has none), no log that could fill the disk, and no folder of this computer inside.
+   - **Nobody in a container can write on the disk of this computer,** not even root, so a version can't fill it. What a version may write is in memory, counts as its memory and goes with its container: 8 MB in `/tmp`, 1 MB in `/dev/shm`, 1 MB in `/run` and 4 MB for the files of the app, and in each of the four 2,000 files at most. A version that has filled all of that still answers. Root could still write into Docker's own 64 MB of memory in `/dev`, the app's user can't.
+   - **A program that crashes leaves no dump on this computer:** its limit for one is exactly 1, and then Linux throws it away. With 0, it would still go to the crash handler of the computer, and that of WSL writes it on the disk (tried on 25 December).
+   - **The files of the app go in before anybody asks for the first page:** all those of the image, and then the changed ones in their place. Only root may write there, and the app doesn't run as root, so a version can't change its own pages, add one or move them.
+   - The archive gives the changed files the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
+4. **Every container has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.
+5. **It removes what it made** at every end: Ctrl-C, `SIGTERM`, a closed terminal, a failure. If a stop comes during a call to Docker, it waits for the call and then removes, because Docker finishes what it began. First nobody begins anything new, also no wish, then the open calls end, and then it removes. Only the build of the image is broken off. Ctrl-C must not reach the `docker` command itself, so that runs in a process group of its own. One that is hit in the moment before is begun again.
+6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label. Until then the containers of the versions stay: the first four, and those of wishes. By hand, this removes them, and those of a demo that still runs too: `docker rm -f $(docker ps -aq --filter label=yours-demo)`. **Known limit:** `/proc` of this computer says whether a run is over. So two demos that share one Docker and not one `/proc` take each other's containers away, for example two WSL distributions with Docker Desktop, or two computers with the same remote Docker.
+7. **What can't be removed is named,** and the program ends with 1.
+8. **The image stays,** so that the second start is quick. The first one downloads the base image of PHP. The image's name ends in a hash of its Dockerfile and of all files in it: `yours-demo/class-app:<hash>`. So the same files are built once, and a build of other files never changes what a running demo starts next. After each change of these files there is one more image, and this removes them all: `docker image rm $(docker image ls -q yours-demo/class-app)`.
+9. It asks no AI and spends nothing.
+
+### Step 2: make a wish
+
+Somebody without virtax and without a key for an AI types a wish, sees it being made and tested, tries it, and says yes or no. The pages, the builder, the check runner and the trial are the real ones. **The AI is not there. Its answers were recorded.**
+
+**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. They were given for release 1 without any wish in it.
+
+| Who may make it | The wish, word for word |
+|---|---|
+| A pupil | Split long tasks into short steps and let me tick them off. |
+| A teacher | Show me who has missed two deadlines in a row. |
+| A parent | Show me one page with everything for this week. |
+
+They are also the examples that the form shows to each of them. The start prints one more person: Iona Mără, `parent-1`, a parent of Ana, with the parent's wish.
+
+**What stands in for the AI** (`demo::recorded`) looks at the words and at who asks, and gives the recorded answer. It changes one thing: where the recording has the family of the wish (`7c1e4b90d2a64f3c8e5b17a9f0c3d682`), it puts the family of this one, because the data service refuses every other. If the test refuses an answer and the builder asks again, there is none (`NoText`), so the wish ends as "not built" and doesn't wait for ever.
+
+**Everything after the answer is real:** the check has to fail without the wish and pass with it, twice, against real PHP in a container. Then the owner's three checks of release 1 run on it, as everywhere ([04](04-wish-builder.md), "What the owner's checks say about it"). A test world has the invented school and not the demo's with its other words, so the checks are taken as they are. Nothing is slowed down to look like work. It is quicker than with an AI, and the page doesn't say otherwise.
+
+**One wish at a time.** Two pupils' wishes together could need ten containers for new files, more than the program keeps, and would take each other's away. So the demo sets `at_once` to 1, and the next wish is begun when the one before it can be tried, was not built or has to wait. Whoever comes second reads that on the page of their wish, in the words that `control` has for it: "Your wish is in line" and "1 wish of somebody else comes first."
+
+#### Any other wish
+
+**Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
+
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it." Each sentence that names a wish has a line of its own: in one block of text (tried in Chromium) nobody finds theirs.
+- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
+
+| Why | It says |
+|---|---|
+| Other words, or the wish of another role | This demo can't play this wish. Nobody works on it. |
+| They use a version, so the recorded change doesn't fit | This demo plays a wish only for somebody who uses the normal app. |
+| Six wishes were made in this run | This run has made six wishes, and that is all it has room for. Start the demo again. |
+
+- What they typed is shown only if the form came from our own page on `manage`, and as text, never as markup. Whoever isn't signed in, and every form that isn't ours, goes on to `control`, which has its own answers.
+- Spaces and line ends around the words don't count. Everything else does.
+- **Six is a guess.** Each one takes containers, memory and time. The number comes from the ledger, so the same form sent twice counts once.
+
+#### Containers for new versions
+
+A new set of files gets its container when the first page is asked for, usually by the test of the wish. The same files share one. It is made like the others, with the same label and the same wall. **The demo looks at its network too:** if there is more than `lo`, it removes the container before anybody asks it for a page, and prints what it found. The start would end there. Now people are using their versions, so only this wish waits. **One wish can need several:** the builder also tests a change without each of its blocks, and each of those is a set of files of its own. The pupil's wish has four blocks, so it can need five containers (seen on 24 December in a try that still made a network for each container: one run with the parent's and the pupil's wish asked for more than eight). **So the program keeps at most eight containers for new files.** Before it makes a ninth, it removes the one that nobody has asked for a page for the longest time. Whoever needs that one again waits until it is made again. The first four always stay. (Eight is a guess.) A container with an open page is never removed. The next oldest without one goes in its place. If all eight have a page open, the ninth waits, and it gets its place before any of the eight gets a new page. It waits at most 20 seconds (a starting value), and the removal and the start of a container count too. `control` gives a page 30 seconds, and a check that has no answer by then counts that against the change, so our limit has to be shorter. After it, the wish hears that we couldn't try this now. That is no result of its check, neither passed nor failed. The same holds when Docker fails, **and when the app in a new container takes no connection within 10 seconds** (a guess). One that died at its start looks like one that is still starting, so only the time can tell. This limit has to be shorter than the 20 seconds: otherwise the page gives up first, nobody finds out, and the next page waits for the same container. What the first page finds out counts for all that wait with it, so nobody opens a page in a container that goes. In all three cases the wish waits as `control` lets it wait, the program prints why ("Trouble with a new version: ..."), and nobody else notices. A version whose container is gone, or whose app did not start, gets a new one with the next page.
+
+#### What it needs from the pages of `manage` (#160)
+
+Nothing in them is copied or changed after they are made. Two things have to hold:
+
+1. **A new, optional text in `Ai`,** in place of "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private." In the demo that isn't true. `None` leaves the page as it is.
+2. The form for a wish stays a `POST` to `/wish` with the field `words`, the two answers stay at `/trial/yes` and `/trial/no`, and the way back at `/use`.
+
+#### What the start prints for it
+
+After the three windows:
+
+```text
+Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+  4  sign Toma out       choose Iona Mără    "Make a wish", and type: Show me one page with everything for this week.
+```
+
+The three places are taken by then, and a fourth one has no sign-in of its own. So Iona takes the place of Toma, who uses the normal app like her.
+
+`demo/start --check` makes no wish: it would stay in the lists of an invented person. `demo/test` makes two, with the real PHP.
+
+### Not in it yet
+
+Updates, release 2 (it gets its school in another format), a real AI, virtax, macOS and Windows, a look at the free disk.
+
+### Done when
+
+- [x] The tests of `apps/demo` pass, and `demo/test` passes with real containers. Both say so in the PR, with the version of Docker.
+- [ ] Somebody has opened the three windows in a real browser, ticked a step as Ana, signed out and in again, and looked at the pictures. So far only a script has done it, in headless Chrome, and an agent has looked at the pictures (25 December).
+- [ ] Step 2: the same person has made Iona's wish, tried it and kept it, and has sent another wish and got it back. So far only the script and the agent, too, and a second script, not by the authors, in Firefox 153.9 without a visible window, on a usual Linux computer (25 December).
 
 ## The page "Try to break it"
 
@@ -320,7 +502,10 @@ outside, or at a moment of a step. Then it starts again, repairs, and goes on un
 - **`how`** is `none` if the update never got into the ledger, `old` if release 1 is live at the end, and `new` if release 2 is.
 - **Saves.** At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something of
   their own, one after the other. `answered` counts the saves that got an answer, and `lost` those of them that are not there at the end. It
-  is 60 and not all, because the fake copies its whole database for each save.
+  is 60 and not all, because the fake copies its whole database for each save. If the end comes after the tests, people save only from the first
+  place after them on, because a save during the tests makes the update take a new copy ([05](05-update-tester.md), "Whoever saves during the
+  tests"), and every later place would have another number than in `places`. Saves during the tests have a test of their own
+  (`a_save_at_each_place_of_the_tests_is_tested_before_anybody_moves` in `crates/updates/tests/run_more/since.rs`).
 - **`at N`** is `{"place", "when", "what", "how", "died", "repair", "after", "saves"}`. `died` and `after` say what somebody finds who looks from outside:
   `release`, `machines` (that are not gone), `test_worlds`, `snapshots`, `half_done` (the kinds of the open operations) and `people`, a list of
   `[person, version, release]` with `main` for the normal app. `repair` lists the places that the program passed after its restart, as `[when, what]`.
@@ -353,7 +538,9 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
-one, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
+one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
+"No run on virtax has shown it yet" (the pause) is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. **No test notices when it stops being true:**
+it goes from all three when a normal update with the pause has passed on virtax (planned for 30 December 2026), and the sentence before it when a kill run with the pause is shown.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
@@ -405,6 +592,134 @@ Everything can be done with the keyboard: on the strip, the arrows go one place,
 **To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: before the first click, after it, after "Try every place", and
 the same without the rule. **Not tried yet:** Safari and a real phone.
 
+## The page "Try to get a mistake past us"
+
+**Job:** a stranger changes a word or a save in an updated app and sees whether our comparison notices. So they see what the comparison can do, and where it is wrong. **It shows nothing about
+virtax,** and says so. Address: `/past-us/`.
+
+**What runs there** is `compare` of `crates/updates`, the function that decides in an update, without a change, compiled for the browser. The pages and the saves come from a recording: the class app in containers,
+in five worlds, as `evidence/faults/run.sh` plays them. In the product these five are five forks of one point of the running database.
+
+| Part | Where |
+|---|---|
+| The program `past-us`: a command in, one JSON line out | `crates/updates/tests/past_us/answers.rs`, started by `show/main.rs` as an example of the package `yours-updates` |
+| The form in which a recording is kept, for the program and for the stage that records | `crates/updates/tests/past_us/kept.rs` |
+| The recording | `evidence/past-us/recorded.json`, in git |
+| The page | `evidence/past-us/`. `wasi.js` and `worker.js` are those of `evidence/end-it/`: `build` copies them, and there is no second one in git |
+| Tests | `cargo test -p yours-updates --test past_us`, `python3 evidence/past-us/test_page.py` (no Rust), `python3 evidence/past-us/test_build.py`, `npm run past-us` in `evidence/browser` |
+
+`crates/updates/src` stays as it is. `CompareInput` gets no serde: `kept.rs` has a form of its own and turns it into one.
+
+### The recording
+
+```bash
+KEEP=evidence/past-us/recorded.json evidence/faults/run.sh H10    # needs Docker, uv and jq. No virtax, no AI
+```
+
+It is Mira's wish, "Missed deadlines" (wish 1 of first test 2), in two of the thirty steps of its comparison:
+
+| Step on the page | Step of the recording | What the comparison says without a change |
+|---|---|---|
+| 1, a teacher sends a message. The wish doesn't touch this page | `day-of-teacher-1`, 12 | Same |
+| 2, the page of the wish | `check`, 2 | A person decides: it looks different |
+
+- **Without `KEEP`** `run.sh` does what it did before. With it, the stage also writes the `CompareInput` of both lines, W01 and H10, cut down to the two steps. If one of the steps isn't there, the run fails.
+- **H10** is a version that reads the same data pupil by pupil and not all at once. Its page is the same, and the comparison stops it by mistake. Of H10 only the world "the new app with the wish" is kept.
+- **In the file:** `command`, `date` and `commit`, as in a result of `run.sh`, and `said`: what the comparison said about these two steps when they were recorded, for `W01` and `H10`. A recording from changes that are not
+  committed is not used.
+- **If the comparison changes** and says something else about one of the three known changes, the test is red. Then somebody looks at why, and the words of the page change with it.
+
+### The program
+
+| Command | Says |
+|---|---|
+| `shown` | What the page shows, see below |
+| `compare` | The answer about the recorded five |
+| `compare CHANGES` | The answer with these changes in the world "the new app with the wish" |
+| `compare harmless` | The answer about the recorded five with H10 in their last world |
+
+- **`shown`** is `{"people", "steps"}`. `people` has the ten names by ID. A step is `{"number", "journey", "step", "person", "address", "html", "operations"}`: `html` has the five pages as they were sent, by `old`, `old_again`, `old_with_wish`,
+  `new` and `new_with_wish`; `operations` has those of the last world, each as `{"number", "kind", "operation", "fields"}` with `kind` `read` or `write` and the names of its fields. The values are not there: a recording has only their hashes.
+- **`CHANGES`** is a JSON list with at most one entry for each step: `{"step": 1, "html": "...", "operations": [{"recorded": 2}, {"recorded": 2, "set": {"text": "..."}}]}`. `html` or `operations` can be missing, and then they are as recorded.
+  `operations` is the whole new list: a number twice is an operation done twice, and one that isn't there was not done. `set` gives a field of that operation another value, a text.
+  The hash is made as our data service makes it, so the text that was really typed gives the recorded save again.
+- **The answer** is `{"overall": VERDICT, "steps": [VERDICT, VERDICT]}`. A verdict is `{"says", "why", "place"}` with `says` `same`, `asks`, `unsure` or `failed`, and `why` as in `evidence/faults/results`. `same` has only `says`. `overall` also has the `step` that it is about, 1 or 2, or `null`.
+- **Refused,** with code 2, a sentence on stderr and nothing on the standard output: another command, a step, a number or a field that isn't there, a step twice, a name that no change has, an entry without a change, more than 100 operations in a step, and
+  `CHANGES` with more than 120,000 bytes as a whole. Linux takes no word longer than 131,071 bytes in a command, and the same command has to run here and in the browser.
+
+### Making the page
+
+```bash
+evidence/past-us/build --out FOLDER --faults FILE --before FILE [--wasm FILE]
+python3 -m http.server -d FOLDER                     # then open http://localhost:8000/past-us/
+```
+
+As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_headers` with the same rule for `/past-us/` and `/past-us/*` and for nothing else, all or nothing, and the command installs nothing. Code 0: it is written. Code 2: nothing is written, and the reason names what is wrong.
+
+- **`--faults` and `--before`** are the results that the page "Try to break it" takes, read by the same code. Without them there is no page, because then nothing would say what the comparison gets wrong. No number of them is in the template.
+- **`--wasm`** takes a program that is compiled already. Then no Rust is needed.
+- The style files of the recording come into the folder too. The shown pages get theirs from there and load nothing else, and not again when somebody presses something: by then there may be no network.
+
+### What the page says and does
+
+1. The name at the top leads to the front page. The title is "Try to get a mistake past us". The first sentence says that this is **the comparison of an update**, and that it runs in the visitor's browser. Not that it decides alone: the checks and the owner do too. It also says up there that
+   the five pages are a recording, so that nobody thinks five apps run here.
+2. **Five pages** stand there: the old app, the old app again, the old app with the wish, the new app, the new app with the wish. Two buttons choose the step. Only the last page can be changed: the visitor types into it. Nothing in the pages can be followed or sent, and no
+   script runs in them. What somebody fills into a form of the last page is no change, because nothing sends it: that stands under the page, and in the answer, with the place where a save is changed.
+3. **The last page as source** is one press away, for changes that nobody sees. It is what will be compared, byte for byte. As long as nothing was typed, it is the recorded page.
+4. **The saves and reads** of the last page stand under it, each with its name and buttons: once more, leave it out, and for a save another text in one of its fields.
+   Beside the reads stands: `Our comparison does not count how often something is read, or in which order`. So a read once more gets past it by a rule of ours, and that is no find.
+5. **"Compare"** gives the answer for both steps, and says of each: `Same`, `A person decides`, `Not finished` or `Stopped`, and why in a sentence of ours. There is a sentence for every reason that `compare` can give (`Look`, `Gap` and `Fault` in `compare/types.rs`), each as `Name: "sentence"` in `page.js`.
+   **It says what the program says, and never nicer.** A new change takes the answer away. The whole answer comes into the window, also on a laptop.
+   **If the program refuses the change or breaks,** the page says `We could not compare this`, and why: the first line that the program wrote, or, if it broke (every code but 0 and 2), that the comparison itself broke and that this
+   is a fault of ours. Then it has no verdict and no word of 6 and of the four answers, and nothing of an older answer. The change stays, and the next press works again.
+6. **Whether it noticed,** by the rule of `evidence/faults/show.py`: at a changed step the verdict or its reason is another one than without the change. The place doesn't count.
+   **One sentence for each changed step,** which begins with `Step 1` or `Step 2`. So nobody reads that a change was noticed when only the other one was.
+   - Noticed: `Our comparison noticed your change`.
+   - Not noticed, and `Same`: `You got it past this comparison`.
+   - Not noticed, and a person is asked anyway: `Our comparison did not notice your change. A person is asked here with and without it`.
+   - It never calls a change a mistake or harmless. Only the visitor knows that.
+7. **Three buttons with a known answer:**
+
+| Button | Does | Answer |
+|---|---|---|
+| As recorded | Takes every change away and compares | Step 1 same, step 2 a person decides |
+| Send the message twice | The save of step 1 once more | Step 1 stopped, for its saves. This is the mistake that we planted in an update on virtax too |
+| Something harmless | H10 | Step 2 stopped, for its reads. The page says that **this is a false alarm of ours**, and what the version does |
+
+8. **Beside the answers, always to be seen without a press:** how many of the planted faults all our tests together noticed, how many of these only by a rule that we wrote afterwards, and how many before it; how many the comparison alone noticed; how many harmless changes it stopped by mistake, and about how many more it asks a person;
+   and that this page has the comparison alone, on two steps, so it misses more than an update does. The numbers are counted from the two files.
+   **It claims no rate:** we chose the forty changes ourselves, so it shows what kind of thing goes wrong, and not how often. Each planted fault that no test noticed stands there in the words of `evidence/faults/words.json`, and the run
+   with its date and its commit.
+9. **"What is real here"** and what is not: the comparison is ours and unchanged, the pages were recorded from the class app in containers with a stand-in for the database, the people are invented, and nothing on this page is virtax. Running the old app twice to know the noise is the idea of Twitter's Diffy (2015).
+10. Nothing is sent anywhere, also not on a server that doesn't send the rule of `_headers`: `build` writes it into the page too, without `frame-ancestors`, which a page can't set. Once it is open, the page needs no network. If the program can't start, the page says so and has no answer.
+11. Under the text stand the commit it was made from, as in "End our server", and the date and the commit of the recording.
+
+Everything can be done with the keyboard, and at 390 px without scrolling sideways, except inside the row of pages.
+
+**Marks for the tests,** so that the look stays free:
+
+| Mark | On | Says |
+|---|---|---|
+| `data-engine` | `main` | `loading`, `ready` or `failed` |
+| `data-step` | the two buttons that choose the step | `1` or `2`, and `aria-pressed` |
+| `data-world` | the five frames | `old`, `old_again`, `old_with_wish`, `new`, `new_with_wish` |
+| `data-source`, `data-open-source` | the text field with the source, and the button that opens it | nothing |
+| `data-operation` | a line of 4 | its number in the list as it is now, and `data-kind` `read` or `write` |
+| `data-again`, `data-leave-out` | its buttons | nothing |
+| `data-set` | its text fields | the name of the field |
+| `data-compare` | the button | nothing |
+| `data-try` | the three buttons | `recorded`, `twice` or `harmless` |
+| `data-answer` | the answer. Hidden if there is none | the word of `overall`: `same`, `asks`, `unsure` or `failed`. `none` if the program refused or broke |
+| `data-verdict` | the line of a step in it | `1` or `2`, with `data-says` and `data-why` as in the program |
+| `data-noticed` | each sentence of 6 | `yes` or `no`, with the step in `data-about`. If there is no change, one sentence with `unchanged` and without `data-about` |
+| `data-rule` | the sentence beside the reads | `reads` |
+| `data-form` | the sentence about forms under the last page. Hidden if that page has none | nothing |
+| `data-counts`, `data-real`, `data-commit`, `data-recorded` | the texts of 8, 9 and 11 | nothing |
+
+**To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: as opened, after each of the three buttons, and with a word typed. That `said` in the recording is what the stored result
+`evidence/faults/results/2026-12-24-203835.json` says about the same steps.
+
 ## The numbers in the README
 
 **Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
@@ -452,7 +767,7 @@ yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the 
 
 **Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
 
-**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
+**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 379 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
 All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
 
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
@@ -479,3 +794,4 @@ count in the last line. They are checked without the table too, and the table wi
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
 - [ ] The page "End our server" is made by one command. Its program says the same natively and in the browser, no answered save is lost at any
       place, and without the rule some are.
+- [ ] The page "Try to get a mistake past us" is made by one command. Its program says the same natively and in the browser, and each of its three buttons gives the answer that stands beside it.

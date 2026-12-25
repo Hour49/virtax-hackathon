@@ -299,6 +299,7 @@ class Around(unittest.TestCase):
         self.assertEqual((facts["public"], facts["owner"], facts["release"], facts["mark"]), ("127.0.0.1:18180", "teacher-2", "release-2", "golden2-x"))
         self.assertEqual(facts["work"], str(run.work))
         self.assertEqual([one["person"] for one in facts["people"]], ["pupil-3", "teacher-1", "parent-2", "teacher-2"])
+        self.assertEqual([one.get("opens") for one in facts["people"]], [None, "Missed deadlines", "This week", None])
 
     def test_the_end_waits_for_the_film_and_a_film_that_is_not_complete_is_red(self):
         for text, failed in (("complete", 0), ("the window mira has no button", 1)):

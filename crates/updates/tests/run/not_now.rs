@@ -209,6 +209,8 @@ const NEW_APP_FAILS: [(&str, Fails); 12] = [
 fn while_the_plain_new_app_has_trouble_too_nobody_loses_a_go() {
     for (name, fails) in NEW_APP_FAILS {
         let stage = Stage::new(&[steps(&[NOT_NOW], None)]);
+        // So the look needs the new data too, and not only the invented school.
+        stage.owner_also_reads();
         let program = before_the_versions(&stage);
         for _ in 0..2 * MOST_GOES {
             fails(&stage);

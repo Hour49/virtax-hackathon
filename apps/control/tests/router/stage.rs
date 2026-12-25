@@ -391,6 +391,7 @@ fn passed(id: &str, person: &PersonId) -> Candidate {
         how: None,
         found: parts.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person.clone(), Verdict::Passed)].into(),
+        had_in_the_copy: [].into(),
         owner: None,
         not_seen: Default::default(),
     }

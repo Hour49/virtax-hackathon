@@ -1,0 +1,105 @@
+# The film as docs/DEMO.md has it on 25 December 2026 (its table "Shots, 178 seconds"): its name, and then the real kill.
+# Where one row of the plan is several rows here, the seconds between them follow the letters of what is said over them,
+# and are set once more when the voice is recorded.
+# Takes are not in the repository: `takes/` is the folder given with --takes.
+shot 0:00 0:05 title
+picture evidence/film/title.png
+# The real kill is one piece of the filmed kill run's take (kill-switch-2026-12-25-051828.txt), without a cut, and
+# nothing of ours stands on it: the take has its own line at the top and its own strip with a clock. Seconds of the
+# take: Enter at 126.95, the browser's own error page from 128.6, the app back at 131.9, the message there again from
+# 134.9, the take's end at 140.1. The piece begins at 124.5, so that the voice has said "We kill it." when the page goes.
+# The pause for the subtitles: --pause page-back=4.1,3.3 (the error page, from 0:09.1 to 0:12.4).
+shot 0:05 0:20 kill
+take takes/run.oSve7Y/takes/kill.mp4 124.5
+shot 0:20 0:31 four-people
+missing four windows at one address, from a recorded live run
+line 0 11 strip All people here are test programs. Nobody has used it yet.
+# The take begins at its first picture: 3.3 s into it "Send my wish" is pressed, and until then the subtitle stands
+# right of the button (BESIDE in demo/subtitles/subtitles.py).
+shot 0:31 0:50 wish
+take evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4
+shot 0:50 1:00 tree
+missing the owner's tree with a leaf that wakes, from a live run
+shot 1:00 1:05 update-first-test
+picture evidence/site/no-conflict/film.png
+line 0 5 strip Git merged 4 of our 10 wishes without a conflict. In 3, a page was unavailable (502).
+# The update's take is the filmed run of 25 December 2026 (golden-2-2026-12-25-041815.txt). It is many times longer
+# than the 38 seconds that the film has for it. So it is shown in six pieces, and the clock in the take's own strip shows every jump: nothing of
+# ours ever covers that strip. Each piece begins later in the take than the one before it. The take's top line, "the
+# owner and four people", counted Toma twice, so its 96 lines are left out, and our line stands in their band.
+# Seconds of the take: 6 the owner types and begins, 15.5 the copy is tested, 130 the versions are built (the long part,
+# in which nothing else moves), 277 the first of the owner's two questions, 285.8 the yes to it. The second question,
+# 289 to 297, is about a wish of a person who is not in the film. 297 the switch: the strip says release-2 at 300.1,
+# and the people open the app again. The take ends at 316.1, so its last picture stands for 2.5 s.
+# The switch's pause for the subtitles: --pause switch=21.4,3.1 (from 1:21.4 to 1:24.5).
+shot 1:05 1:11 update-begin
+take takes/run.9O1n77/takes/update.mp4 6 top=96
+line 0 6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.
+shot 1:11 1:12.5 update-copy-tested
+take takes/run.9O1n77/takes/update.mp4 15.5 top=96
+line 0 1.5 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.
+shot 1:12.5 1:14 update-versions-built
+take takes/run.9O1n77/takes/update.mp4 130 top=96
+line 0 1.5 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.
+shot 1:14 1:19 update-question
+take takes/run.9O1n77/takes/update.mp4 277 top=96
+line 0 5 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|The owner was asked twice. This is one of the two.
+shot 1:19 1:21.4 update-yes
+take takes/run.9O1n77/takes/update.mp4 285.8 top=96
+line 0 2.4 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|The owner was asked twice. This is one of the two.
+shot 1:21.4 1:43 update-switch
+take takes/run.9O1n77/takes/update.mp4 297 top=96
+line 0 11 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|These wishes had met this release before, and ended the same way. Élia's was chosen so that one comes along.
+line 11 21.6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|Our check stopped all three tries of Cai's wish: it types into “Deadline”, a field that the release renamed.
+# The planted mistake at its own place, with the words of its row (docs/DEMO.md, 1:43): the windows read "+ WISH" here.
+# The line for the shot (195 signs, with the day of its numbers) stands in a box at the upper right until the tree, and the line about Diffy at the
+# upper left from the five copies on. Neither is ever in the strip: this shot's subtitles are there. The last three
+# seconds are the owner's tree of run 11, with its own line where the drawing is empty.
+shot 1:43 1:47 mistake-code
+picture evidence/film/code-line.png
+line 0 4 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
+shot 1:47 1:49 mistake-code-checks
+picture evidence/film/code-line-checks.png
+line 0 2 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
+shot 1:49 1:53.5 mistake-five-copies
+picture evidence/film/five-copies.png
+line 0 4.5 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
+line 0 4.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+shot 1:53.5 1:56.5 mistake-five-copies-red
+picture evidence/film/five-copies-red.png
+line 0 3 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
+line 0 3 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+shot 1:56.5 1:59 mistake-sentence
+picture evidence/film/stored-sentence.png
+line 0 2.5 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
+line 0 2.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+shot 1:59 2:02 mistake-tree
+picture evidence/film/run-11-tree.png
+line 0 3 box 30 180 380 Did not pass:|2 planted, 2 merges,|2 our old check
+shot 2:02 2:23 try-to-break-it
+take takes/run.zmDTYG/takes/try-to-break-it.mp4
+line 0 21 strip 15 of the 31 scenes ran on virtax, 16 without it. A script moves the pointer.
+line 17 21 box 667 606 564 This scene ran without virtax,|on a fake.
+shot 2:23 2:24.5 virtax-snapshot-1
+picture demo/drawings/1-snapshot-1.png
+shot 2:24.5 2:26 virtax-snapshot-2
+picture demo/drawings/1-snapshot-2.png
+shot 2:26 2:28 virtax-snapshot-3
+picture demo/drawings/1-snapshot-3.png
+shot 2:28 2:31 virtax-lock
+picture demo/drawings/2-lock-3.png
+shot 2:31 2:34 virtax-address
+picture demo/drawings/3-address-3.png
+# The four lines' seconds follow the count of the words that are spoken over each (8, 9, 17 and 19 of 53).
+shot 2:34 2:37 four-lines-1
+picture evidence/film/four-lines-1.png
+shot 2:37 2:40.5 four-lines-2
+picture evidence/film/four-lines-2.png
+shot 2:40.5 2:47 four-lines-3
+picture evidence/film/four-lines-3.png
+shot 2:47 2:54 four-lines-4
+picture evidence/film/four-lines-4.png
+# The film ends at 2:58: the entry may have three minutes, and an upload can round a film up (the orchestrator,
+# 25 December 2026). The two seconds are the end card's, which has 6 in the plan.
+shot 2:54 2:58 end
+missing the end: "Wishtree", the address of the page and of the repository, one command, "Built on virtax 0.1.19", "Written by AI agents. What a person read is in the README"

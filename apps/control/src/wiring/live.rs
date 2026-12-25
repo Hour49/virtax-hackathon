@@ -33,10 +33,12 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
+use yours_core::ports::updates::Releases;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
+use yours_updates::compare::compare;
 use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
 use yours_updates::old_version::{self, Mixed};
 use yours_updates::pause::OnePause;
@@ -110,10 +112,13 @@ pub async fn start<P: Platform>(
     // there is no live one, and the way back connects the new one itself.
     steps.begins(StartStep::Database);
     let connected = connect_live(&database, &live.store).await;
-    let ports = Ports { ai, ..live.ports() };
+    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
+    let ports = Ports {
+        ai,
+        ..live.ports(releases.clone())
+    };
     let mut mounted = mount(ports, router, owners, random()?).await?;
     let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
-    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
     steps.begins(StartStep::Unfinished);
@@ -273,6 +278,7 @@ impl UpdateParts {
             observations: mounted.observations.clone(),
             names: live.store.clone(),
             clock: clock.clone(),
+            compare,
         };
         let records = Records {
             live: live.store.clone(),
@@ -324,9 +330,13 @@ impl UpdateParts {
     }
 }
 
+/// The last program may have ended while the machine stood still for the point of a switch. Then nobody else
+/// lets it go on, and it would not answer.
 async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<(), WiringError> {
     let failed = not_connected("the live database (`first-database` makes it)");
     let machine = database.machine().await.map_err(|error| failed(&error))?;
+    let goes_on = database.go_on().await;
+    goes_on.map_err(|error| failed(&error))?;
     let connected = Connections::connect(connections, &World::Live, &machine).await;
     connected.map_err(|error| failed(&error))
 }
@@ -456,7 +466,7 @@ impl Live {
         })
     }
 
-    pub fn ports(&self) -> Ports {
+    pub fn ports(&self, releases: Arc<dyn Releases>) -> Ports {
         Ports {
             live: self.store.clone(),
             release: self.store.clone(),
@@ -466,6 +476,7 @@ impl Live {
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             kept: self.kept.clone(),
+            releases,
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
             runner: self.runner.clone(),

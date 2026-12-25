@@ -202,6 +202,7 @@ fn ports(
         fleet: Arc::new(fleet),
         workspace: platform.clone(),
         dialer: platform,
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,

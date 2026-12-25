@@ -2,7 +2,7 @@
 //! our own button, pressed in this session, for exactly this deed.**
 
 use super::stands::{Facts, Now, Unclear};
-use super::words::{NUMBER, NotSent, Shows, VERSION, WORDS};
+use super::words::{CARD, NUMBER, NotSent, Shows, VERSION, WORDS};
 use super::{Answer, Asks, THE_APP, Wishes};
 use crate::router::field;
 use http::{Request, StatusCode};
@@ -10,7 +10,7 @@ use std::fmt;
 use yours_core::ids::{FamilyId, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{VersionRecord, WishWords};
-use yours_wishes::accept::Problem;
+use yours_wishes::accept::{Problem, Stands};
 use yours_wishes::build::NewWish;
 
 /// What a button does, and to what. The page puts it into the form, and whoever answers the form asks for the same
@@ -181,7 +181,7 @@ impl Wishes {
     }
 
     /// "Keep it" and "Remove it", for exactly the wish that the page showed. If that one was decided before, the
-    /// first answer counts, and `/` shows what is true.
+    /// first answer counts, and `/` shows what is true. After a "no" to a card comes the form for a wish.
     pub(super) async fn decide(&self, asks: &Asks<'_>, decision: Decision) -> Answer {
         let (frame, trials) = (&self.parts.frame, &self.parts.trials);
         let Ok(wish) = VersionId::new(asks.sent(VERSION)) else {
@@ -194,6 +194,14 @@ impl Wishes {
             Decision::Yes => trials.yes(asks.person(), &wish).await,
             Decision::No => trials.no(asks.person(), &wish).await,
         };
+        let card = match decision {
+            Decision::Yes => None,
+            Decision::No => asks.sent(CARD).parse::<u8>().ok(),
+        };
+        // After a yes in another tab there is nothing to write again.
+        if let (Ok(Stands::Ended), Some(number)) = (&said, card) {
+            return frame.manage_goes_to(&format!("/?again={wish}&{CARD}={number}"));
+        }
         let problem = match said {
             // With one of these it ended before anybody could try it, and `/` says so.
             Ok(_) | Err(Problem::Changed | Problem::Owner { .. } | Problem::OtherTrial) => {
@@ -210,7 +218,7 @@ impl Wishes {
         match self.stands(asks.person()).await {
             // The question stays, with what went wrong above it.
             Ok(page) if is_trying(&page.now, &wish) => {
-                self.question(asks, decision, &page, Some(&problem))
+                self.question(asks, decision, &page, card, Some(&problem))
             }
             Ok(_) => frame.manage_goes_to("/"),
             Err(unclear) => frame.manage_failed(&unclear),

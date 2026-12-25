@@ -457,6 +457,8 @@ watched! { Machines on platform;
     arrived(machine: &'a MachineId) -> (), PlatformError = Call::asks("arrived").on(machine);
     sleep(machine: &'a MachineId) -> (), PlatformError = Call::does("sleep").on(machine);
     wake(machine: &'a MachineId) -> (), PlatformError = Call::does("wake").on(machine);
+    pause(machine: &'a MachineId) -> (), PlatformError = Call::does("pause").on(machine);
+    resume(machine: &'a MachineId) -> (), PlatformError = Call::does("resume").on(machine);
     remove(machine: &'a MachineId) -> (), PlatformError
         = Call::does("remove a machine").on(machine);
     list(which: &'a Which) -> Vec<Seen<MachineId>>, PlatformError = Call::asks("list machines");

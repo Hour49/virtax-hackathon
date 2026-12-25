@@ -47,6 +47,13 @@ impl Virtax {
         let mut all = self.databases.lock().unwrap();
         all.insert(machine.clone(), container);
     }
+
+    async fn holds(&self, machine: &MachineId, how: &str) {
+        let container = self.databases.lock().unwrap().get(machine).cloned();
+        if let Some(container) = container {
+            self.docker.holds(&container, how).await;
+        }
+    }
 }
 
 /// The calls that go to the fake as they are.
@@ -97,6 +104,29 @@ impl Machines for Virtax {
                 self.starts(&machine, disk).await;
             }
             Ok(machine)
+        })
+    }
+
+    /// Its Postgres stands still too.
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async move {
+            let ran = self.fake.stands_still(machine) == Ok(false);
+            self.fake.pause(machine).await?;
+            if ran {
+                self.holds(machine, "pause").await;
+            }
+            Ok(())
+        })
+    }
+
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async move {
+            let stood = self.fake.stands_still(machine) == Ok(true);
+            self.fake.resume(machine).await?;
+            if stood {
+                self.holds(machine, "unpause").await;
+            }
+            Ok(())
         })
     }
 

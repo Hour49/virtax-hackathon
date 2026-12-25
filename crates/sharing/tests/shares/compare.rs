@@ -316,6 +316,8 @@ fn nothing_is_compared_during_an_update() {
             why_stopped: None,
             cleared_up,
             lost_switches: 0,
+            later_copies: 0,
+            without_the_owner: false,
         };
         run(stage.ledger.save_update(&update)).unwrap();
         assert_eq!(stage.compare(&ALL).err(), expected, "{state:?}");

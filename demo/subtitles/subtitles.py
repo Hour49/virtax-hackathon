@@ -6,14 +6,14 @@
   subtitles.py burn CUT FILE.srt FILM.mp4 OUT.mp4 [--from SECOND]
                                                    the film with them in the picture. SECOND: where FILM begins in the cut
 
-CUT is "film" (the plan of 180 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
+CUT is "film" (the plan of 178 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
 on the screen itself (who clicks, where it ran) belongs to the picture. The README beside this file has the limits and their sources.
 
 FORMS: some sentences may be said only under a condition of the plan. If you don't say that it is met, the plan's other words are taken.
   --with NAME            it is met. Names: kill, mark, red-check, leaf, all-stored, run-stored (the README says what each one asks for)
   --lost N M             the run that we recorded lost N of M answered saves (cut of 165 seconds)
   --not-ended            or: it lost none, but did not get to its end
-  --pause NAME=AT,LONG   a pause of the take: page-back (in the shot at 0:00) or switch (at 1:00). AT is the second of its shot in which it
+  --pause NAME=AT,LONG   a pause of the take: page-back (in the shot at 0:05) or switch (at 1:00). AT is the second of its shot in which it
                          begins, LONG how many seconds it lasts. No shot gets longer or shorter by it: the plan's table cuts the film
 `make` writes them into forms.json beside the files, and `check` and `burn` read them there.
 
@@ -35,14 +35,19 @@ ROOT = Path(__file__).resolve().parents[2]
 LINE, LINES, FASTEST = 42, 2, 17.0
 # Netflix, General Requirements: 5/6 of a second to 7 seconds. Its timing guide: at least 2 frames between two of them.
 SHORTEST, LONGEST, GAP = 5 / 6, 7.0, 0.1
-FILM = 180
+FILM = 178  # The entry may have 180, and an upload can round a film up
 # How fast the words stand there in a shot that has a pause: about as fast as in the fastest shots without one.
 PACE = 14.5
 # A shot with few words doesn't stretch them: they come at least as fast as this, and then nobody speaks.
 SLOWEST = 10.0
 # The shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover. A shot's name is its beginning in the plan.
-STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
-CUTS = {"film": ("### Shots, 180 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
+STRIPS = {"film": ("0:05", "0:20", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
+# "Send my wish" is pressed 3.3 s into the wish's take (docs/DEMO.md, row 0:31: the form is held for 3.3 s), and the button
+# stands in the lines above the strip, from the left to x=617. A subtitle that begins before the press stands right of it.
+# The cut of 165 seconds shows the same take from its first picture, at 0:35 (vx-ai). The 3.3 s belong to this take:
+# another take, or another beginning of this one, needs another number.
+BESIDE = {("film", "0:31"): 3.3, ("165", "0:35"): 3.3}
+CUTS = {"film": ("### Shots, 178 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
 
 # The conditions of the plan, each with what has to be true before somebody names it.
 SWITCHES = {
@@ -58,16 +63,16 @@ SENTENCES = (
     ("mark", "film", "1:00", "Killed before this mark, it goes back. After it, forward.", ""),
     ("red-check", "film", "0:31", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
     ("red-check", "165", "0:35", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
-    ("leaf", "film", "0:50", "It can sleep until they come back.", ""),
+    ("leaf", "film", "0:50", "It can sleep while nobody uses it.", ""),
     ("all-stored", "film", "2:54", "What we showed is in the repository.", "The raw output is in the repository."),
     ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
 )
 LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we recorded did not get to its end."
-# Without the kill the film opens with its name and the planted mistake, which then has other words, and the four windows don't say the
-# name any more. OTHER_KILL stands at the mistake's old place.
-KILL, WINDOWS, MISTAKE = "0:00", "0:17", "1:43"
-NAME, NAME_SECONDS = "Wishtree.", 1
-OPENING = "We planted a mistake in a change that an AI wrote: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. The old app twice: what differs there is noise. In one, a message was saved twice. That stopped it."
+# The film opens with its name and what it is, and then the real kill. Without the kill the planted mistake stands at the kill's place,
+# in the kill's seconds and with other words, which need no shot before them, and OTHER_KILL stands at the mistake's place.
+KILL, MISTAKE = "0:05", "1:43"
+TITLE = "Wishtree. You ask, and an AI writes your own version of the app."
+OPENING = "We planted a mistake in one: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. In one, a message was saved twice. That stopped it."
 OTHER_KILL = "A test program made of our server's parts updates a running app. We kill it. The real server repairs. We kill that too. Its second try works. At the end, each answered save was there once."
 # The name of each pause, and the plan's note where it is.
 PAUSES = {"page-back": "silence until the page is back", "switch": "the switch"}
@@ -159,7 +164,7 @@ def instead(shot, old, new):
 
 def shots(plan, cut, forms):
     """The shots of this film: with the sentences that it may say, at the times of the plan's table."""
-    for words in (NOT_ENDED, NAME, OPENING, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
+    for words in (NOT_ENDED, TITLE, OPENING, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
         if f'"{words}"' not in plan:
             raise Wrong(f"the plan no longer has these words in quotes: {words}")
     found = {shot.name: shot for shot in rows(plan, cut)}
@@ -170,12 +175,11 @@ def shots(plan, cut, forms):
         last = [*found][-1]
         found[last] = instead(found[last], LOST, NOT_ENDED if forms.not_ended else lost(forms))
     elif "kill" not in forms.on:
-        kill, mistake, windows = (found.pop(name) for name in (KILL, MISTAKE, WINDOWS))
-        name = kill._replace(name="the title", end=kill.start + NAME_SECONDS, said=f'"{NAME}"', screen="", place="low")
-        windows = instead(windows, f'"{NAME} ', '"')._replace(end=windows.end - NAME_SECONDS)
-        first = [name, mistake._replace(said=f'"{OPENING}"'), windows]
-        found[MISTAKE] = kill._replace(said=f'"{OTHER_KILL}"', screen="")  # A take too, with its line in the strip.
-        found = dict(enumerate([*first, *(found[name] for name in sorted(found))]))
+        kill, mistake = found[KILL], found[MISTAKE]
+        other = {KILL: mistake._replace(said=f'"{OPENING}"', end=mistake.start + kill.end - kill.start),
+                 # A take too, with its line in the strip.
+                 MISTAKE: kill._replace(said=f'"{OTHER_KILL}"', screen="", end=kill.start + mistake.end - mistake.start)}
+        found = dict(enumerate(other.get(name, shot) for name, shot in found.items()))
     now, placed = 0.0, []
     for shot in found.values():
         length = shot.end - shot.start
@@ -453,7 +457,7 @@ COMPARED = (
     ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
     ("<passed> of <all> passed their check, at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
     ("stops <stopped> of <all> harmless changes by mistake, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
-    ("stops <stopped> of <all> harmless changes, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    ("stopped <stopped> of <all> harmless changes, and asked a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> stopped, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("Saves sent up to <late> milliseconds", "saves sent up to <late> ms after the answer"),
@@ -580,6 +584,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: low,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00141210,&H00141210,0,0,0,0,100,100,0,0,4,6,0,2,60,60,10,1
 Style: above,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00141210,&H00141210,0,0,0,0,100,100,0,0,4,6,0,2,60,60,70,1
+Style: beside,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00141210,&H00141210,0,0,0,0,100,100,0,0,4,6,0,2,450,60,70,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -587,7 +592,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def as_ass(all_cues, plan, cut, forms, begin=0.0):
-    """For ffmpeg: white on a dark box, in the lowest 130 lines or right above the strip. `begin` is where the film starts in the cut."""
+    """For ffmpeg: white on a dark box, in the lowest 130 lines or right above the strip, and there right of a button while it is
+    pressed (`beside`: its middle is at x=1155, so the longest line that a subtitle may have begins at about x=640).
+    `begin` is where the film starts in the cut."""
     def time(seconds):
         parts = round(seconds * 100)
         return f"{parts // 360000}:{parts // 6000 % 60:02}:{parts // 100 % 60:02}.{parts % 100:02}"
@@ -598,7 +605,10 @@ def as_ass(all_cues, plan, cut, forms, begin=0.0):
         if cue.end <= begin:
             continue
         middle = (cue.start + cue.end) / 2
-        place = next((shot.place for shot in places if shot.start <= middle < shot.end), "low")
+        shot = next((shot for shot in places if shot.start <= middle < shot.end), None)
+        place = shot.place if shot else "low"
+        if shot and cue.start < shot.start + BESIDE.get((cut, shot.name), 0):
+            place = "beside"
         text = cue.text.replace("\n", "\\N")
         lines.append(f"Dialogue: 0,{time(max(0, cue.start - begin))},{time(cue.end - begin)},{place},,0,0,0,,{text}\n")
     if not lines:

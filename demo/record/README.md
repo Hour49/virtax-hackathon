@@ -1,6 +1,6 @@
 # The recording stage
 
-Tools for recording the film of `docs/DEMO.md` ("Shots, 180 seconds"). Not part of the product and not of the public page.
+Tools for recording the film of `docs/DEMO.md` ("Shots, 178 seconds"). Not part of the product and not of the public page.
 
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
 Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
@@ -26,8 +26,10 @@ sign came after 6; a take whose ffmpeg was killed with `-9` after 7 s could be r
 in the same way not at all; the early sign was refused. **Against it:** in that try a take of 3 s had 47 pictures
 where 60 were asked, so on a busy computer pictures are missing. No program has refused its TERM on the real stage, so
 the kill after the limit has run on stand-ins only, and no real take here was longer than 7 s.
-`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded
-on this stage.
+`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax.
+**25 December 2026:** one shot of the film is recorded on this stage, the page "Try to break it" (below). It needs no
+virtax. The terminal with the stored switch run is recorded here too (below): it shows a file, and no run. No other second of
+the film is recorded here.
 
 ## What it is
 
@@ -50,7 +52,8 @@ one take, without a cut, and it can be made again from a commit.
   left alone. What has not ended 10 seconds after its TERM (`STAGE_PATIENCE`, for all of them together) is killed,
   and a line says which. A browser that hangs can't hold the script, or its end.
 - Nothing is ever replaced. A take or a picture refuses a name that is there, has its name only when it is complete,
-  and ends the script when it fails. Each run has a folder of its own for its takes, and beside each take a small
+  and ends the script when it fails (a take that was started with `&` ends only its own shell: wait for it by its
+  number). The seconds of a take are a whole number. Each run has a folder of its own for its takes, and beside each take a small
   file says the commit, the command and the length.
 - A take ends after its seconds, or at a sign: `take NAME SECONDS SIGN` ends as soon as the file SIGN is there, and
   SECONDS is then the most that it waits. Without its sign it fails, and what there is stays `NAME.part.mp4`. A sign
@@ -68,6 +71,14 @@ one take, without a cut, and it can be made again from a commit.
 | `rehearse.sh` | The four layouts of the film (four people, the kill, the update, one page), a picture and a short take of each, with apps that already run |
 | `strip-live.sh` | The strip on virtax: the release and the gate by `psql` inside the database's machine, machines and points by `vx`, "answered N, found once N" from the file of the people who save and from the database. It only reads, and never asks our own program. **Never run on virtax** |
 | `test_stage.py`, `test_rehearse.py`, `test_strip.py` | The three above on stand-ins: no screen, no browser, no virtax |
+| `break-it-take.sh` | Films the page "Try to break it" as it is online, for the shot at 2:02: one browser with its address bar, a script that turns the wheel and presses one switch, each move at its own second of the film. It can't see the page, so every take is looked at |
+| `test_break_it_take.py` | It on stand-ins: no screen, no browser, no network |
+| `switch-lines` | Prints seven lines of the stored switch run that passed, as the file has them, without their times. It prints nothing for a run that failed a check |
+| `switch-take.sh` | Films a terminal that runs `switch-lines`, under the limits of that run, for the film's 17 seconds about the kill. No browser, no virtax |
+| `test_switch_lines.py`, `test_switch_take.py` | The two above: the first on the real stored file, the second on stand-ins for the stage |
+| `pointer.sh` | Source it after `lib.sh`: what the takes with a pointer share (`update-take.sh`, `kill-take.sh`). It moves the pointer to a place that the page itself names and presses there, signs a person in, opens a page of the app by its menu, and waits for what a window shows. A wait that runs out, a run that has ended or a film that has stopped is a failed take, and the stage comes down |
+| `kill-take.sh` | Films the second kill of `apps/control/tests/kill-switch-live.sh`, for the film's opening: Cai's browser on the left, a terminal on the right, the strip of `strip-live.sh` under both. It is started beside the run, and the two tell each other in a folder that both have (`TAKE_FACTS`) when the run holds the database, when `control` is dead and when it is back. Before the film a teacher writes Cai a message in the app. Enter after the typed `kill -9` comes only at the run's sign. Then the pointer reloads: the browser's own error page, and after the run has started `control` again the app, where the message has to be there once. The line at the top says all the time that our script holds the database, types the kill, moves the pointer and starts the server again. The film counts only if the run ends with "all checks passed" |
+| `test_kill_take.py` | It and `pointer.sh` on stand-ins for the stage, the browsers, the terminal and the run: nothing about what a real browser shows, and nothing about virtax |
 
 ## What it needs
 
@@ -85,11 +96,17 @@ one take, without a cut, and it can be made again from a commit.
 Beside a live run, so that the stage stays out of its way:
 
 - `STAGE_PROFILES`: a folder on another disk than the run's ledger. The browsers write to their profiles all the
-  time. Each run gets a folder of its own there, under the name of its `run.*`.
+  time. Each run gets a folder of its own there, under the name of its `run.*`, closed to others (mode 700), as the run's
+  own folder is.
 - `STAGE_RATE` and `STAGE_PRESET`: pictures a second of a take (20) and x264's preset (`ultrafast`). 15 to 20 and
-  `ultrafast` leave the processors to the run.
+  `ultrafast` take less from the run. Nobody has measured how much.
+- `stage_down` and `shut` work only in the shell that called `stage_up`. In a pipe or in `( )` they end nothing, say
+  so and fail: bash's list of the programs that a shell started is empty there.
 - `STAGE_BROWSER_WORDS`: more words for every browser, split at spaces. With a debugging port among them, any program
   of this computer can drive that browser and read its cookies.
+
+For a take that is only read: `STAGE_TERM_POINTS`, the size of a terminal's letters (18 points, never fewer), and
+`STAGE_POINTER=0`, which keeps the pointer out of takes and pictures.
 
 **What it leaves:** a folder `run.*` in `STAGE` for each start, with the takes of that run and one browser profile
 for each window (in `STAGE_PROFILES`, if that is set). The profiles hold the cookies of the people who were signed in.
@@ -148,6 +165,76 @@ from a film of the offline rehearsal, and from the film of the third run of gold
 how that one was cut before it came here). The second one is in the repository, with its film and the script that cut it
 (`evidence/golden-1/cut.sh`). The first is not.
 
+## The take of "Try to break it"
+
+```bash
+STAGE=/somewhere/outside demo/record/break-it-take.sh [ADDRESS]
+```
+
+One browser at 150 % shows the page that is online. Nothing is typed. The script turns the wheel 7 times, presses the
+switch of the card "Use a pass after its page has ended", and turns the wheel 17 times more, to the red card "Flood it
+from two hostile machines". Its head has the seven moments. Each move waits for its own second of the film, counted
+from the film's begin, and not for the move before it. Without the page nothing starts. The take's `.txt` names the
+script, its sha256, the address, and the sha256 of the page as curl got it right before the take.
+
+The script can't see the page. The turns and the place of the switch were measured on the page of 25 December 2026
+(31 scenes), with pictures of each step. On a page with other cards they are wrong, and only a look at the take shows it.
+
+**What ran, 25 December 2026,** on a desktop PC with 16 cores that other jobs kept busy, real Xvfb, browser and ffmpeg,
+the page at https://wishtree.bogdantruta.com/break-it (sha256 `25fb7b76cde62494`, with 31, 26, 2 and 3 at its top):
+
+- **One take with this script** at 853c59bc (load 19 before it, 15 after): 23.05 s, 461 pictures where 461 fit at 20 a second. Measured
+  with `ffmpeg -i TAKE -vf "select='gt(scene,0.003)',showinfo" -f null -`: the counts stand until 7.1 s, the page moves
+  until 8.75 s, the switch changes at 10.6 s, the page moves from 12.8 to 17.0 s, and the red card stands from there to
+  the end. The script asks for 7, 10.5 and a last turn at 16.75 s. Three pictures of it were looked at. One take is one
+  take: nothing here says how far the moments move on another day.
+- **Before it, one take with pauses between the moves** (a script that is not here, load 32 to 39): 29.6 s, 584
+  pictures where 592 fit. The 7 turns took about 1.8 s and the 17 turns 4.45 s where 1.05 and 2.55 were planned, so every
+  later move was late by that much. That is why each move has its own moment now.
+- The films are not in the repository. The second take is the one for the film (`docs/DEMO.md`, row 2:02).
+
+`python3 demo/record/test_break_it_take.py` ran 150 times in a row without a failure, and each of nine rules, taken
+out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
+script is killed before the film; they begin only when the film's file is there; without the page nothing starts; the
+press and each turn have their own moments; the notes name the script and the page; only the script's own shell takes
+the stage down; and a second ctrl+c does not end the clean-up in its middle (vx-read). The one about the script's own
+shell was found by the tests: a shell that bash has just forked still has the script's
+traps for a moment, and one that was ended in that moment took the stage down a second time.
+
+## The terminal with the switch run
+
+```bash
+STAGE=/somewhere/outside demo/record/switch-take.sh
+```
+
+The film's 17 seconds about the kill show the one stored run of `copy-switch-live.sh switch` that passed
+(`evidence/copy-switch/results/live-switch-2026-12-24-231213.txt`). Nothing runs again for them. A terminal shows the
+command `demo/record/switch-lines FILE` and the seven lines that it prints, each at its second of the film. Above the
+terminal stands the plan's line about that run, in two halves: that it is one run, who was killed, and what nobody
+learned about 9 saves. The strip says that the lines come from a stored file at the film's pace, without their times.
+
+This take has no clock and no pointer, and its letters are 24 points. The script sets all three itself, and no word
+from outside changes them. The lines come at our pace, so a running clock beside them would let a viewer read how long
+the server took to be ready again, and nobody measured that. `MOMENTS` (seven seconds, one for each line) and
+`SECONDS_OF_IT` (the take's length) are for the day the voice is recorded. Before the stage comes up the script refuses
+moments that are not one for each line, that are no numbers, or that would come after the take's end.
+
+`switch-lines` prints a line only as the file has it. It leaves the time out, with blanks where a time stood in front,
+and refuses a file in which one of the seven lines is missing or there twice, or whose last count is not "0 failed".
+
+**What ran, 25 December 2026,** on a desktop PC with 16 cores (load 20 before, 28 after), real Xvfb, xterm and ffmpeg:
+one take at 3023e104, 18.65 s, 371 pictures where 373 fit. ffmpeg's scene filter saw the picture change 0.2 s after
+the film's begin (the command) and at 6.0, 9.3, 10.3, 11.2, 12.6 and 13.8 s, where the script asks for lines at 5.7,
+9, 10, 10.9, 12.3 and 13.5: each about 0.3 s late. The last line, at 15 s, changes too little for that filter. One
+picture, at second 16, was looked at and measured: all seven lines, the command and both halves of the line above, no
+clock and no pointer. The command, the longest line, is 1,774 px wide (1,335 at 18 points), the rows are 39 px apart,
+and the terminal ends at line 866, above the subtitles' line 896.
+
+Two takes before it, at d375f9ca and 0fab2536, **are not for the film:** both show the stage's clock, and their letters
+are 18 points. The films are not in the repository.
+
+`python3 demo/record/test_switch_lines.py` (6 tests) and `python3 demo/record/test_switch_take.py` (6 tests) ran green.
+
 ## Rules for a take
 
 They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
@@ -156,6 +243,8 @@ They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
 - What stands in for virtax says so in the strip's yellow note for the whole take (`back "...&note=..."`).
 - The strip and the clock are on the screen from the first frame of a take to the last, and the strip's line ends with
   the time at which it asked. With the yellow note of a rehearsal beside it, the end of a long line is cut off.
-- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points), and each
-  person's browser at 150 %.
+  One take has no clock: the terminal with the switch run (`back "...&clock=no"`). It plays a stored file at the film's
+  pace, so a clock in it would show no time of the run.
+- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points, and `stage_up`
+  refuses fewer), and each person's browser at 150 %.
 - No take is sped up. A cut is shown by the clock.

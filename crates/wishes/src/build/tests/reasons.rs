@@ -6,8 +6,7 @@ use super::runs::Setup;
 use crate::build::{End, NewWish, No};
 use crate::owner::ForOwner;
 use crate::versions::{GONE, WRONG};
-use yours_core::ports::fleet::FleetError;
-use yours_testkit::build::{version, wish as version_of};
+use yours_testkit::build::wish as version_of;
 
 fn reason(setup: &Setup, new: NewWish) -> ForOwner {
     match setup.start_with(new) {
@@ -35,12 +34,9 @@ fn each_end_because_of_what_is_below_has_its_reason() {
         }
     }
 
-    // No test world starts with the parent.
+    // The main app starts in each of the three worlds, and never works with the files of the two.
     let setup = on_two_wishes();
-    let parent = setup.record(&version("second")).build.unwrap();
-    let why = "planned".to_owned();
-    let fails = vec![Err(FleetError::CannotStart { why }); 3];
-    setup.fakes.machines.next_starts(&parent.clean_point, fails);
+    setup.next_health([Ok(500), Ok(500), Ok(500)]);
     assert_eq!(reason(&setup, third()), ForOwner::BelowDoesNotWork);
 
     // One too many.

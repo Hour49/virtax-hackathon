@@ -22,7 +22,7 @@ struct State {
     planned: u64,
     /// The call is on its way: the platform counts it, or not yet.
     sent: u64,
-    /// The call that puts it to sleep is on its way: the platform counts it still, or not any more.
+    /// The call that puts it to sleep or removes it is on its way: the platform counts it still, or not any more.
     leaving: u64,
     /// What everything else takes, with all of `leaving`.
     others: Option<Taken>,
@@ -114,7 +114,7 @@ impl Book {
         self.look(capacity, reserve).await
     }
 
-    /// Call this right before the call that puts a machine of this size to sleep. It asks the
+    /// Call this right before the call that puts a machine of this size to sleep or removes it. It asks the
     /// platform, because what we remember of the others can be old when nothing was on its way.
     pub async fn leave(
         self: &Arc<Self>,
@@ -126,7 +126,7 @@ impl Book {
         Ok(Leaving {
             book: self.clone(),
             bytes,
-            slept: false,
+            left: false,
         })
     }
 }
@@ -151,12 +151,18 @@ impl NoRoom {
 pub(super) struct Leaving {
     book: Arc<Book>,
     bytes: u64,
-    slept: bool,
+    left: bool,
 }
 
 impl Leaving {
-    pub fn settle(mut self, answer: &Result<(), PlatformError>) {
-        self.slept = answer.is_ok();
+    pub fn settle(self, answer: &Result<(), PlatformError>) {
+        if answer.is_ok() {
+            self.has_left();
+        }
+    }
+
+    pub fn has_left(mut self) {
+        self.left = true;
     }
 }
 
@@ -164,7 +170,7 @@ impl Drop for Leaving {
     fn drop(&mut self) {
         let mut state = lock(&self.book.state);
         state.leaving -= self.bytes;
-        if self.slept {
+        if self.left {
             state.change_others(|taken| taken.saturating_sub(self.bytes));
         }
     }

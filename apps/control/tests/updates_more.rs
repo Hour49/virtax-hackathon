@@ -63,6 +63,10 @@ impl Run for Held {
         self.script.go_on()
     }
 
+    fn is_pausing(&self) -> bool {
+        self.script.is_pausing()
+    }
+
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
         Box::pin(async {
             let done = self.script.owner_says(answer).await;

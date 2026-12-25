@@ -31,8 +31,9 @@ live_database() { asks databases | tr ' ' '\n'; }
 files_in() { asks files "$1" | jq -r '.[]'; } # MACHINE
 sql() { docker exec "$1" psql -U postgres -qAtc "${2//\\\"/\"}" 2>>"$work/sql.said"; } # CONTAINER SQL
 
-clean() {
-    local code=$?
+clean() { # [CODE]
+    local code=${1:-$?}
+    trap '' HUP INT TERM
     trap - EXIT
     [ -z "${ask:-}" ] || exec {ask}>&-
     stop_both
@@ -41,7 +42,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 143' TERM
+trap 'clean 129' HUP
+trap 'clean 130' INT
+trap 'clean 143' TERM
 
 part "$case: the stage"
 export VX_WISH_ANSWERS=$work/answer CARGO_MANIFEST_DIR=$ROOT/apps/control
@@ -58,6 +61,9 @@ TEACHER=teacher-1 HANDED_IN=never UPDATE=$UPDATE start_people 2000 "$address" "$
 hear_the_people
 part "$case: at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
+# Not the same as a card that failed: nobody had an answer to give. Each of the two wishes asks once.
+expect "neither of the two wishes has cards, because their stored run was before them" 2 \
+    "$(grep -c '^REFUSED wish-cards-1: the stored run of this sentence was before the cards' "$its/ai/config/asked")"
 case $case in comes) wanted='rebuilt by the AI' ;; *) wanted='the old version is kept' ;; esac
 expect "the wish ended as it has to with these answers" "$wanted" "$became"
 exec {ask}>&-

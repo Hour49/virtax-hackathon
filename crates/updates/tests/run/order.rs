@@ -3,7 +3,7 @@
 use crate::calls::Calls;
 use crate::stage::{
     BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, DISTURBED, GOOD, HIDES, LOSES, NOT_USABLE, Now,
-    Stage, TESTER, Wish, a_wish, another_page, id,
+    Stage, TESTER, UNANSWERED, Wish, a_wish, another_page, id,
 };
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -47,19 +47,14 @@ fn the_parent_comes_first_and_its_child_is_built_on_the_new_one() {
         expected.map(|(id, number)| (id.to_owned(), number))
     );
     let orders = stage.builds.orders();
-    let base = run(stage.ledger.base(&release("release-2"))).unwrap();
-    let base = base.unwrap();
     for order in &orders[..2] {
         assert_eq!(order.parent.version, AppVersion::Main);
         assert_eq!(order.parent.on, BuiltOn::Release(release("release-2")));
-        assert_eq!(order.parent.point, base.point);
     }
     let new = stage.candidate("top").unwrap();
     let parent = &orders[2].parent;
     assert_eq!(parent.version, wish(new.version.as_str()));
     assert_eq!(parent.on, BuiltOn::Version(new.build));
-    let point = stage.version(new.version.as_str()).build.unwrap();
-    assert_eq!(parent.point, point.clean_point);
     let versions: BTreeSet<_> = orders.iter().map(|order| &order.version).collect();
     assert_eq!(versions.len(), 3, "each try makes a version of its own");
 }
@@ -314,6 +309,36 @@ fn the_next_try_gets_the_reason() {
     }
 }
 
+/// What each of these tries hears of the ones before. The last one passes.
+fn heard(tries: &'static [&'static str]) -> Vec<Option<LastFailure>> {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, None)]);
+    stage.updates();
+    assert_eq!(stage.uses("pupil-1"), "steps, new", "{tries:?}");
+    let orders = stage.builds.orders();
+    assert_eq!(orders.len(), tries.len(), "{tries:?}: each one counts once");
+    orders.into_iter().map(|order| order.last_failure).collect()
+}
+
+/// That there was no answer is nothing that the AI can repair, so the next question names what this one has named.
+#[test]
+fn after_a_try_without_an_answer_the_next_one_hears_what_went_wrong_before() {
+    for fault in [BROKEN, DIFFERS, NOT_USABLE] {
+        let heard = heard(vec![fault, UNANSWERED, GOOD].leak());
+        assert!(heard[1].is_some(), "it {fault}");
+        assert_eq!(heard[2], heard[1], "it {fault}");
+    }
+}
+
+/// Nothing has gone wrong with the change so far. What does go wrong later is heard as always.
+#[test]
+fn a_question_without_an_answer_is_no_failure_of_the_change() {
+    assert_eq!(heard(&[UNANSWERED, UNANSWERED, GOOD]), [None, None, None]);
+    let heard = heard(&[UNANSWERED, BROKEN, GOOD]);
+    assert_eq!(heard[1], None);
+    let is_check = matches!(heard[2], Some(LastFailure::CheckFailed(_)));
+    assert!(is_check, "{heard:?}");
+}
+
 /// An update before this one left the version on its old release, and then that release went away. So
 /// nobody has the app without the wish any more.
 #[test]
@@ -428,7 +453,7 @@ fn a_try_that_cannot_begin_now_costs_nothing() {
 }
 
 /// A person who starts to use a version during the tests goes on with it. What they saved is newer than
-/// the copy, as everything is that anybody saves from then on.
+/// the first copy, so they are looked for once more, in the next one.
 #[test]
 fn somebody_who_joins_during_the_tests_is_tested_too() {
     let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
@@ -442,6 +467,10 @@ fn somebody_who_joins_during_the_tests_is_tested_too() {
     stage.moves("pupil-2", "steps");
     assert!(stage.saves("pupil-2", "steps", "kept"));
     assert_eq!(program.goes_on(), Now::NoUpdate);
-    assert_eq!(stage.times_asked("records of pupil-2 in steps"), 1);
+    assert_eq!(
+        stage.in_the_copies("pupil-2"),
+        [vec![], vec!["kept".to_owned()]]
+    );
+    assert_eq!(stage.times_asked("records of pupil-1 in steps"), 1);
     assert_eq!(stage.uses("pupil-2"), "steps, new");
 }

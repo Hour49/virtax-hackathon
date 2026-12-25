@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Prints seven lines of a stored run of `apps/control/tests/copy-switch-live.sh switch`, for the film's terminal:
+#
+#     demo/record/switch-lines FILE
+#
+# The heads of the two kills before the switch, what the real control did after the second one, the two counts of
+# answered saves, and the run's count of checks. Each line is printed as the file has it, with its time left out: the
+# times are of one run in a nested VM, and the film shows none. Nothing else is changed.
+#
+# It prints nothing if one of the lines is missing or is there twice, or if the run did not end with "N checks,
+# 0 failed": a run that failed is not shown as one that passed.
+#
+# MOMENTS="S S S S S S S", for the film: each line waits for its second, counted from the start. Without it they come
+# at once.
+set -uo pipefail
+die() { echo "switch-lines: $*" >&2; exit 2; }
+[ $# = 1 ] && [ -f "$1" ] || die "usage: switch-lines FILE, a stored run of copy-switch-live.sh switch"
+file=$1
+# The line as the file has it, and what is taken out of it.
+LINES_OF_THE_RUN=(
+    '^== kill -9 before the switch, with the database changed already \(after [0-9]+ s\)$'
+    '^== the same, and kill -9 again in the middle of going back \(after [0-9]+ s\)$'
+    "^    ok  control had not got ready: wanted and got '0'\$"
+    '^ *[0-9]+ ms  control has gone back at the second try$'
+    "^    ok  after two kills: each of [0-9]+ answered saves is there once: wanted and got '0'\$"
+    "^    ok  at the end: each of [0-9]+ answered saves is there once: wanted and got '0'\$"
+    '^[0-9]+ checks, 0 failed, [0-9]+ s$'
+)
+without_its_time() { # LINE: a time in front of a line becomes blanks of its length, so the columns stay
+    local line=$1
+    if [[ $line =~ ^(.*)\ \(after\ [0-9]+\ s\)$ ]]; then line=${BASH_REMATCH[1]}
+    elif [[ $line =~ ^(\ *[0-9]+\ ms)(\ .*)$ ]]; then printf -v line '%*s%s' "${#BASH_REMATCH[1]}" '' "${BASH_REMATCH[2]}"
+    elif [[ $line =~ ^([0-9]+\ checks,\ 0\ failed),\ [0-9]+\ s$ ]]; then line=${BASH_REMATCH[1]}
+    fi
+    printf '%s' "$line"
+}
+read -r -a moments <<<"${MOMENTS:-}"
+[ ${#moments[@]} = 0 ] || [ ${#moments[@]} = ${#LINES_OF_THE_RUN[@]} ] || die "MOMENTS has ${#moments[@]} numbers, and there are ${#LINES_OF_THE_RUN[@]} lines"
+for one in "${moments[@]}"; do [[ $one =~ ^[0-9]+(\.[0-9]{1,3})?$ ]] || die "a moment is a number of seconds like 12 or 12.5, not $one"; done
+found=()
+for pattern in "${LINES_OF_THE_RUN[@]}"; do
+    times=$(grep -cE -- "$pattern" "$file")
+    [ "$times" = 1 ] || die "$file has this line $times times, and it has to be there once: $pattern"
+    found+=("$(without_its_time "$(grep -E -- "$pattern" "$file")")")
+done
+clock() { NOW=$((${EPOCHREALTIME/[.,]/} / 1000)); } # in thousandths of a second
+clock
+began=$NOW
+for n in "${!found[@]}"; do
+    if [ ${#moments[@]} != 0 ]; then
+        whole=${moments[n]%.*} part=0
+        [[ ${moments[n]} != *.* ]] || { part=${moments[n]#*.}000; part=$((10#${part:0:3})); }
+        clock
+        left=$((began + 10#$whole * 1000 + part - NOW))
+        if [ "$left" -gt 0 ]; then printf -v rest '%d.%03d' "$((left / 1000))" "$((left % 1000))"; sleep "$rest"; fi
+    fi
+    printf '%s\n' "${found[n]}"
+done

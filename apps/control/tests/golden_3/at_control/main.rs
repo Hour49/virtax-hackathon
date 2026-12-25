@@ -71,7 +71,14 @@ async fn plays(settings: &Settings, real: &Real) -> bool {
     pass_key[..16].copy_from_slice(&SystemIds.random());
     pass_key[16..].copy_from_slice(&SystemIds.random());
     let (key, release) = (real.doorman_key.clone(), real.release.clone());
-    let (town, switches, shell) = town::open(live.ports(), doors, key, pass_key, release).await;
+    let (town, switches, shell) = town::open(
+        live.ports(Arc::new(yours_testkit::updates::FakeReleases::default())),
+        doors,
+        key,
+        pass_key,
+        release,
+    )
+    .await;
     let is_good = scenes::prints(&town.plays_every_scene(&switches).await);
     shell.stop().await;
     is_good

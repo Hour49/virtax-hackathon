@@ -195,6 +195,25 @@ impl Virtax {
         self.follow(machine, goal, self.long).await
     }
 
+    /// Lets a machine that stands still go on, and starts one that is stopped. virtax refuses both while
+    /// the machine is on its way, such as into a pause whose answer got lost.
+    async fn go_on(&self, machine: &MachineId) -> Result<(), PlatformError> {
+        let running = virtax::Phase::Running;
+        let mut stand = self.stand(machine).await?;
+        if stand.phase != stand.wanted {
+            // Also when it got somewhere else or takes too long: what counts is where it is then.
+            let _ = self.follow(machine, stand.wanted, self.long).await;
+            stand = self.stand(machine).await?;
+        }
+        let handle = self.client.machine(machine.as_str());
+        let ask = if stand.phase == virtax::Phase::Stopped {
+            handle.start()
+        } else {
+            handle.resume()
+        };
+        self.bring_to(machine, running, ask).await
+    }
+
     /// Stops the machine if it holds memory, and says whether it had to.
     async fn stop(&self, machine: &MachineId) -> Result<bool, PlatformError> {
         let mut stand = self.stand(machine).await?;
@@ -288,6 +307,15 @@ impl Machines for Virtax {
     fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         let ask = self.client.machine(machine.as_str()).wake();
         Box::pin(self.bring_to(machine, virtax::Phase::Running, ask))
+    }
+
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        let ask = self.client.machine(machine.as_str()).pause();
+        Box::pin(self.bring_to(machine, virtax::Phase::Paused, ask))
+    }
+
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(self.go_on(machine))
     }
 
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {

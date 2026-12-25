@@ -1,5 +1,5 @@
-// The small part of WASI that the program end-it needs: its words, and two places to write to. No files, no network
-// and no clock. The page and run.js use the same.
+// The small part of WASI that the programs of the pages need: their words, two places to write to, and random numbers,
+// which Rust wants for its hash maps. No files, no network and no clock. Both pages and run.js use the same.
 
 class Exit extends Error {
   constructor(code) {
@@ -33,6 +33,10 @@ export function run(module, words, write) {
     environ_sizes_get: (count, size) => sizes(count, size, []),
     environ_get: () => 0,
     sched_yield: () => 0,
+    random_get(at, size) {
+      crypto.getRandomValues(bytes(at, size));
+      return 0;
+    },
     fd_write(file, list, count, written) {
       let sum = 0;
       for (let i = 0; i < count; i++) {

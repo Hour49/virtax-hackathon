@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -135,10 +136,10 @@ class Strip:
             return self.run.poll() is None
         try:
             os.kill(self.pid, 0)
-        except ProcessLookupError:
+            # Somebody still has to take its end: until then its number is there, and it runs nothing.
+            return pathlib.Path(f"/proc/{self.pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (ProcessLookupError, FileNotFoundError):
             return False
-        # Somebody still has to take its end: until then its number is there, and it runs nothing.
-        return pathlib.Path(f"/proc/{self.pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
 
     def ends(self):
         end = time.monotonic() + PATIENCE
@@ -150,7 +151,10 @@ class Strip:
 
     def close(self):
         if self.alive():
-            os.kill(self.pid, 9)
+            try:
+                os.kill(self.pid, 9)
+            except ProcessLookupError:
+                pass  # it ended after it was asked: see test_a_strip_may_end_just_before_the_test_kills_it
         if self.run:
             self.run.communicate()
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -161,6 +165,32 @@ class StripLive(unittest.TestCase):
         strip = Strip(*arguments, **named)
         self.addCleanup(strip.close)
         return strip
+
+    def a_strip_that_is_only_a_number(self):
+        """No process has it: it is above the highest number that Linux gives."""
+        strip = object.__new__(Strip)
+        strip.run, strip.pid, strip.folder = None, 2**22 + 1, pathlib.Path(tempfile.mkdtemp(prefix="strip-"))
+        self.addCleanup(shutil.rmtree, strip.folder, True)
+        return strip
+
+    def test_a_strip_may_end_just_before_the_test_kills_it(self):
+        """A strip whose starter is gone is nobody's child here, so it can end and be gone at any moment, also between the
+        question if it is alive and the kill. test_stage.py was red by chance in this way on 25 December 2026."""
+        for error, is_let_through in ((ProcessLookupError, True), (PermissionError, False)):
+            with self.subTest(error.__name__):
+                strip = self.a_strip_that_is_only_a_number()
+                with mock.patch.object(strip, "alive", return_value=True), mock.patch("os.kill", side_effect=error):
+                    if is_let_through:
+                        strip.close()
+                        self.assertFalse(strip.folder.exists(), "it goes on to the end of its clean-up")
+                    else:
+                        self.assertRaises(error, strip.close)
+
+    def test_a_strip_that_ends_while_it_is_asked_is_not_alive(self):
+        """Its number was still there, and its file in /proc is gone a moment later."""
+        strip = self.a_strip_that_is_only_a_number()
+        with mock.patch("os.kill"):
+            self.assertFalse(strip.alive())
 
     def test_it_says_what_the_database_and_virtax_say_and_when_it_asked(self):
         strip = self.strip([LIVE, THE_APP])

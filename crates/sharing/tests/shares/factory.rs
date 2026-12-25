@@ -113,6 +113,8 @@ fn nothing_goes_in_during_an_update() {
         why_stopped: None,
         cleared_up: false,
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
     };
     run(stage.ledger.save_update(&open)).unwrap();
     let program = stage.start();

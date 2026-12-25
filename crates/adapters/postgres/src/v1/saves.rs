@@ -122,13 +122,14 @@ pub fn row_id(row: &tokio_postgres::Row, column: &str) -> Result<RowId, StoreErr
         .ok_or_else(|| super::pool::damaged("a row number is out of range"))
 }
 
-/// What $1 has saved since $2: how many, and how much text.
+/// What $1 has saved from $2 to $3: how many, and how much text. In a test world the live data are newer than the clock,
+/// and what comes after now doesn't count.
 const ASSIGNMENTS_SENT: &str = r#"
     SELECT count(*) AS count, coalesce(sum(octet_length(title) + octet_length(instructions)), 0) AS size
-    FROM assignments WHERE created_by = $1 AND created_at COLLATE "C" >= $2"#;
+    FROM assignments WHERE created_by = $1 AND created_at COLLATE "C" BETWEEN $2 AND $3"#;
 const MESSAGES_SENT: &str = r#"
     SELECT count(*) AS count, coalesce(sum(octet_length(text)), 0) AS size
-    FROM messages WHERE "from" = $1 AND sent_at COLLATE "C" >= $2"#;
+    FROM messages WHERE "from" = $1 AND sent_at COLLATE "C" BETWEEN $2 AND $3"#;
 
 /// May this person save `size` bytes of text more? `sent` is one of the two questions above. Two saves of one
 /// sender come here one after the other: the second one waits, and then its question sees the first one's row.
@@ -148,8 +149,8 @@ async fn check_sender(
     // Whole seconds, so the oldest that still counts is one second younger than the limit.
     let since = now.seconds().saturating_sub(SENDER_SECONDS - 1);
     let since = Time::from_seconds(since).map_err(super::pool::damaged)?;
-    let since = String::from(TextTime(since));
-    let params: [Param<'_>; 2] = [&person.as_str(), &since];
+    let (since, now) = (String::from(TextTime(since)), String::from(TextTime(now)));
+    let params: [Param<'_>; 3] = [&person.as_str(), &since, &now];
     let row = tx.row("what was sent", sent, &params).await?;
     let row = row.ok_or_else(|| super::pool::damaged("a count has no row"))?;
     let (count, before): (i64, i64) = (get(&row, "count")?, get(&row, "size")?);

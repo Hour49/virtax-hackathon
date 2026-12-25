@@ -28,6 +28,7 @@ fn came(new: &str, how: How) -> TestedVersion {
         how: Some(how),
         found: parts.map(|part| (part, Verdict::Passed)).into(),
         records_of: BTreeMap::new(),
+        had_in_the_copy: BTreeMap::new(),
         owner: None,
         not_seen: NotSeen::default(),
     };

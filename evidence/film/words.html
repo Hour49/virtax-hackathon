@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>the film's pictures of words</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; background: #141412; color: #ece8de; font-family: "DejaVu Sans", sans-serif; overflow: hidden; }
+  /* Nothing stands under line 896: the film's subtitles are there. */
+  section { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  body.title .title, body.code .code, body.checks .code, body.sentence .sentence, body.n1 .lines, body.n2 .lines, body.n3 .lines, body.n4 .lines { display: block; }
+  .grey { color: #c9c4b6; }
+
+  .title h1 { margin: 330px 0 0; text-align: center; font-size: 220px; line-height: 1; }
+  .title p { margin: 50px 0 0; text-align: center; font-size: 72px; line-height: 1.3; }
+
+  .mark { position: absolute; left: 60px; top: 48px; font-size: 34px; letter-spacing: 2px; border: 2px solid #ece8de; padding: 8px 22px; }
+  .code .file { position: absolute; left: 56px; top: 330px; font: 34px "DejaVu Sans Mono", monospace; }
+  .code code { position: absolute; left: 56px; top: 400px; white-space: pre; font: 28px/2 "DejaVu Sans Mono", monospace; }
+  .code mark { background: #ff5a4d; color: #141412; font-weight: bold; padding: 8px 0; }
+  .code .check { position: absolute; left: 56px; font-size: 48px; visibility: hidden; }
+  .code .check b { color: #8fd18a; }
+  .code .own { top: 560px; } .code .owner { top: 650px; }
+  body.checks .check { visibility: visible; }
+
+  .sentence .said { position: absolute; left: 56px; top: 330px; font-size: 44px; }
+  .sentence code { position: absolute; left: 56px; top: 430px; white-space: pre; font: bold 36px "DejaVu Sans Mono", monospace; color: #ff5a4d; }
+  .sentence .from { position: absolute; left: 56px; top: 520px; font: 26px "DejaVu Sans Mono", monospace; }
+
+  .lines .line { position: absolute; left: 110px; width: 1700px; visibility: hidden; }
+  .lines .line b { display: block; font-size: 46px; line-height: 1.2; }
+  .lines .line span { display: block; margin-top: 10px; font: 26px "DejaVu Sans Mono", monospace; color: #c9c4b6; }
+  .lines .l1 { top: 40px; } .lines .l2 { top: 200px; } .lines .l3 { top: 360px; } .lines .l4 { top: 572px; }
+  .lines .under { position: absolute; left: 110px; top: 778px; width: 1700px; box-sizing: border-box; border-top: 3px solid #8d897c; padding-top: 18px; font-size: 34px; visibility: hidden; }
+  body.n1 .l1, body.n2 .l1, body.n2 .l2, body.n3 .l1, body.n3 .l2, body.n3 .l3, body.n4 .line, body.n4 .under { visibility: visible; }
+</style></head>
+<body class="SHOT">
+<section class="title"><h1>Wishtree</h1><p id="says">You ask, and an AI writes<br>your own version of the app.</p></section>
+
+<section class="code">
+  <div class="mark">planted by us</div>
+  <div class="file grey" id="file">pages/messages.php</div>
+  <code id="line">save_or_error(fn() =&gt; [$api-&gt;sendMessage($body), <mark>$api-&gt;sendMessage($body)</mark>], '/messages', $errors);</code>
+  <div class="check own">its own check: <b>passed</b></div>
+  <div class="check owner">the owner's checks: <b>passed</b></div>
+</section>
+
+<section class="sentence">
+  <div class="mark">planted by us</div>
+  <div class="said">The comparison stopped it, with this sentence:</div>
+  <code id="sentence">journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)</code>
+  <div class="from grey">evidence/golden-2/results/golden-2-2026-12-24-173307.txt</div>
+</section>
+
+<section class="lines">
+  <div class="line l1"><b>Our target: 9 of 10 wishes survive an update. 6 did.</b><span>evidence/first-test-2/RESULT.md · in containers, with stand-ins</span></div>
+  <div class="line l2"><b>One more fork needs 22 MiB of memory, one more container 14.</b><span>spikes/live/README.md · in one nested VM, the fork on virtax, with a stand-in app</span></div>
+  <div class="line l3"><b>Our builder: 9 of 10 wishes passed their check. 2 or 3 of the 10 were right in every line, depending on the judge.</b><span>evidence/ten-wishes/README.md · in a container, without virtax</span></div>
+  <div class="line l4"><b>11 of 20 harmless changes stopped by mistake, 8 more asked of a person</b><span>evidence/faults/README.md · in containers, one run</span></div>
+  <div class="under">Only a fork's memory was measured on virtax. Everything else ran in containers.</div>
+</section>
+</body></html>

@@ -15,7 +15,7 @@ use control::shell::site::{Answered, Site};
 use control::shell::work::Background;
 use control::wiring::{Ai, Mounted, Ports, mount};
 use http::{Request, Response};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,6 +27,7 @@ use yours_core::operation::{NoHook, Operation, Runner};
 use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::LiveStore;
+use yours_core::ports::updates::NewRelease;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::{file, person, release};
@@ -35,12 +36,17 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::model::{FakeModel, Recording};
 use yours_testkit::orders::Order;
+use yours_testkit::updates::FakeReleases;
 use yours_wishes::accept::Stands;
 use yours_wishes::build::{End, Settings};
 
 /// What the AI can build. `STEPS` has two parts, and its test doesn't notice the second one.
 pub const STEPS: &str = "Tick off steps.";
 pub const CLOCK: &str = "Show a clock.";
+/// The AI names two things that it decided (`DECIDED`), and one that isn't true. For the other wishes it has no answer to
+/// that question.
+pub const LINES: &str = "Show my lines.";
+pub const DECIDED: [&str; 2] = ["Old lines aren't shown.", "The page has \"One\" on it."];
 /// The AI says that no wish can do this.
 pub const SCRIPTS: &str = "Blink all the time.";
 /// The AI says that the app can do this already.
@@ -112,10 +118,29 @@ fn link_and_test(words: &str) -> [Recording; 2] {
     ]
 }
 
+/// The second one isn't on the page, so nobody may read it.
+fn decided() -> Recording {
+    let card = |says: &str, text: &str| {
+        json!({ "says": says, "scenes": [{ "as": "pupil-2", "steps": [
+            { "open": "/lines" },
+            { "expect_text": { "target": { "heading": "Lines" }, "contains": text } },
+        ] }] })
+    };
+    let [one, two] = DECIDED;
+    let cards = [
+        card(one, "One"),
+        card("There are two lines.", "Two"),
+        card(two, "One"),
+    ];
+    Recording::new("wish-cards", &json!({ "cards": cards }).to_string()).about(LINES)
+}
+
 fn answers() -> Vec<Recording> {
     let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
     let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
+    answers.extend(page_and_test(LINES, "Lines", ""));
+    answers.push(decided());
     answers.push(Recording::new("wish-check", r#"{"no":"scripts"}"#).about(SCRIPTS));
     let already = r#"{"no":"already","look_at":"Messages"}"#;
     answers.push(Recording::new("wish-check", already).about(ALREADY));
@@ -218,6 +243,7 @@ impl Town {
             workspace: self.through(&stage.watch.platform),
             dialer: stage.watch.platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
+            releases: Arc::new(with_check(&home_is_there())),
             clock: stage.clock.clone(),
             ids: self.numbers.clone(),
             ai: Some(Ai {
@@ -355,7 +381,8 @@ async fn a_small_app(stage: &Stage) {
     let image = format!("small-app@sha256:{}", "c".repeat(64));
     let reference = ImageRef::new(image).unwrap();
     let app = AppSource::Image { reference };
-    let home = file("pages/home.php", "<h1>Home</h1>\n");
+    // For a check, "the page" is what stands in `main`.
+    let home = file("pages/home.php", "<main>\n<h1>Home</h1>\n</main>\n");
     let inside = Inside {
         files: [(home.path, home.content)].into(),
         ..Inside::default()
@@ -363,6 +390,35 @@ async fn a_small_app(stage: &Stage) {
     fleet.add_app(&app, Arc::new(PlainApp), inside).unwrap();
     let school = fleet.capture_school(&one).await.unwrap();
     fleet.build_base(&one, &app, &school).await.unwrap();
+}
+
+/// The live release, with this check of the owner.
+pub fn with_check(steps: &Value) -> FakeReleases {
+    let check = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": "pupil-1", "steps": steps }],
+    });
+    let reference = ImageRef::new(format!("small-app@sha256:{}", "c".repeat(64))).unwrap();
+    let releases = FakeReleases::default();
+    releases.add(NewRelease {
+        id: release("release-1"),
+        previous: None,
+        app: AppSource::Image { reference },
+        migrations: vec![],
+        owner_checks: vec![serde_json::from_value(check).unwrap()],
+        contract: 1.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+        label_renames: vec![],
+    });
+    releases
+}
+
+/// No wish of the town breaks it.
+fn home_is_there() -> Value {
+    let home = json!({ "target": { "page": true }, "contains": "Home" });
+    json!([{ "open": "/" }, { "expect_text": home }])
 }
 
 /// Somebody who is signed in, at their browser.
