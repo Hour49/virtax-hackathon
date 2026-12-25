@@ -17,9 +17,9 @@ mod wire;
 
 use serde::Deserialize;
 use stage::Stage;
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use yours_core::formats::check::Check;
+use yours_core::formats::release::LabelRename;
 use yours_core::ids::PersonId;
 use yours_testkit::school::Extra;
 
@@ -30,8 +30,8 @@ pub struct Line {
     pub wish: u8,
     /// The frozen one. `None`: the wish has none.
     pub check: Option<Check>,
-    /// From the old text to the new one, if release 2 calls a label something else.
-    pub renamed_labels: BTreeMap<String, String>,
+    /// The labels that have a new text in release 2. Whose entries these are, `versions.py` decides.
+    pub label_renames: Vec<LabelRename>,
     /// Whoever made the wish, by the rule in `versions.py`.
     pub author: PersonId,
     pub old: String,
