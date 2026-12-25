@@ -210,6 +210,14 @@ class Stage:
         file = self.state / f"{what}.pids"
         return [int(pid) for pid in file.read_text().split()] if file.exists() else []
 
+    def film(self):
+        """Waits until the film's stand-in has written its number, and gives the numbers back: none if the script ended
+        before, or if no film began within three times PATIENCE."""
+        end = time.monotonic() + PATIENCE * 3
+        while not self.started("ffmpeg") and self.run.poll() is None and time.monotonic() < end:
+            time.sleep(0.05)
+        return self.started("ffmpeg")
+
     def run_folder(self):
         return next(iter(self.stage.glob("run.*")), None)
 
@@ -387,24 +395,29 @@ class TheStage(unittest.TestCase):
 
     def test_a_take_whose_seconds_are_no_whole_number_is_refused_before_it_records(self):
         # `take cut 1:00` with a film of 7 s got its name: ffmpeg read a minute, and the comparison read a word.
+        # One stage for the four spellings: three in brackets, which end only their own shell, and the last ends the script.
+        stage = self.stage('stage_up; for seconds in 1:00 7.5 0; do (take cut "$seconds"); echo "in brackets: $?"; done; take cut soon; echo went-on')
+        code, said = stage.ended()
+        self.assertEqual(code, 1, said)
         for seconds in ("1:00", "7.5", "0", "soon"):
-            with self.subTest(seconds):
-                stage = self.stage(f"stage_up; take cut {seconds}; echo went-on")
-                code, said = stage.ended()
-                self.assertEqual(code, 1, said)
-                self.assertIn(f"record: the take cut wants a whole number of seconds, not '{seconds}'", said)
-                self.assertNotIn("went-on", said)
-                self.assertEqual(sorted(one.name for one in (stage.run_folder() / "takes").iterdir()), [])
-                self.assertFalse((stage.state / "ffmpeg.calls").exists())
+            self.assertIn(f"record: the take cut wants a whole number of seconds, not '{seconds}'", said)
+        self.assertEqual(said.count("in brackets: 1"), 3, said)
+        self.assertNotIn("went-on", said)
+        self.assertEqual(sorted(one.name for one in (stage.run_folder() / "takes").iterdir()), [])
+        self.assertFalse((stage.state / "ffmpeg.calls").exists())
 
     def test_a_stage_that_does_not_come_up_is_said_within_the_limit_also_while_a_film_holds_its_words(self):
         # A red test for the sign stood for ever: the film's stand-in holds what the script writes to.
         stage = Stage('stage_up; take long 3600 "$FOLDER/state/a-sign-that-never-comes"; echo up')
         self.addCleanup(stage.close)
         (stage.state / "film-stays").touch()
+        # The limit begins only when the film runs: on a busy computer a stage that needs longer than the limit would
+        # be ended before there is a film, and this test would be green whatever `end_all` does with it.
+        film = stage.start().film()
+        self.assertEqual(len(film), 1, "the film has to run before the limit begins")
         with self.assertRaisesRegex(AssertionError, "the stage did not come up"):
-            stage.start().up(limit=5)
-        self.assertEqual(gone(stage.started("ffmpeg")), [])
+            stage.up(limit=5)
+        self.assertEqual(gone(film), [])
 
     def test_a_rate_or_a_patience_that_is_no_whole_number_is_refused_before_anything_starts(self):
         for name, value in (("STAGE_RATE", "fast"), ("STAGE_RATE", "0"), ("STAGE_RATE", "29.97"), ("STAGE_PATIENCE", "soon")):
