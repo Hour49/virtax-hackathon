@@ -19,7 +19,9 @@ One run, the first one of this script on virtax: 34 checks, 0 failed, 508 s. It 
 - **Killed after the mark** (the ledger was at "let saves in: started"): the next start went forward. Release 2 was live on the same machine of the database, and it took saves again. Each of 98 answered saves was there once.
 - **The kill hit what it should:** both times the program was the real `control`, it ended with 137, and its statement still waited in the database after it.
 - **At each kill three saves were under way,** and their senders never learned what became of them (`unknown` in `-saves.txt`, six in all). None is there twice. The run doesn't say how many of the six are in the database. No save was refused.
-- **Cai kept his old version** after the second update, as the test of his old version says.
+- **What became of the four versions** in the second update: git alone carried Élia's over. Without an AI the other three wishes could not be built again, so their people kept their old versions, and the owner was asked nothing. The script
+  itself checks this only for Cai, whose old version was tested as safe.
+- **Not in the raw files:** the script means to keep the ledger of each kill, but writes both into one folder, so only the one of the second kill was kept (not in this repository). The step of the first kill was read at that moment and stands in the output.
 
 What this run does not show:
 
