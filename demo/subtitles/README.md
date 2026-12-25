@@ -1,6 +1,6 @@
 # The subtitles of the film
 
-`subtitles.py` makes them from the words in [docs/DEMO.md](../../docs/DEMO.md), for both cuts: `film` (180 seconds) and `165`. It needs Python, and `burn` needs ffmpeg.
+`subtitles.py` makes them from the words in [docs/DEMO.md](../../docs/DEMO.md), for both cuts: `film` (178 seconds) and `165`. It needs Python, and `burn` needs ffmpeg.
 It has no words of its own. Subtitled is what stands in quotes under "Said", and nothing else: what the plan puts on the screen itself belongs to the picture.
 
 ```bash
@@ -20,7 +20,7 @@ There is no SRT file in the repository yet: the times of the takes are not known
 | Lines | 2, of 42 characters | The same guide |
 | Time of one | 5/6 of a second to 7 seconds | Netflix, [General Requirements](https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617) |
 | Between two | They never overlap. `make` leaves 0.1 s | Netflix, [Subtitle Timing Guidelines](https://partnerhelp.netflixstudios.com/hc/en-us/articles/360051554394): at least 2 frames |
-| The whole | 180 seconds | The rules of the hackathon |
+| The whole | 178 seconds | The rules of the hackathon allow 180, and an upload can round a film up |
 | Words | Those of the plan, each once and in their order | docs/DEMO.md |
 | Times | Each subtitle inside of its shot, as the plan's table has it (without `kill`: as the plan's "Else" has it), and none in a measured pause. So a file is red when the plan changes after it was made | docs/DEMO.md |
 | Numbers | Each number that is said, and those on the screen that `COMPARED` knows, is the one in the README. A number that is said and that nobody compares is red | README.md |
