@@ -144,14 +144,24 @@ class Plan(unittest.TestCase):
 
     def test_without_the_kill_the_name_and_the_planted_mistake_open_the_film(self):
         order = [(shot.name, shot.start) for shot in subtitles.shots(PLAN, "film", Forms())]
-        self.assertEqual(order[:4], [("the title", 0), ("1:43", 1), ("0:17", 20), ("0:31", 33)])
+        self.assertEqual(order[:4], [("the title", 0), ("1:43", 5), ("0:17", 20), ("0:31", 33)])
         self.assertEqual(order[6:8], [("0:00", 105), ("2:02", 122)])
-        self.assertTrue(said().startswith("Wishtree. We planted a mistake in a change that an AI wrote"), said()[:80])
+        self.assertTrue(said().startswith("Wishtree. You ask, and an AI writes your own version of the app. We planted a mistake in one: this line sends"), said()[:120])
+        # The title's seconds come from the two shots after it: the film is as long as before, and nothing after second 20 moves.
+        self.assertEqual(subtitles.shots(PLAN, "film", Forms())[-1].end, subtitles.FILM)
+        # What the line about Diffy says on the screen is not said too.
+        self.assertNotIn("what differs there is noise", said())
         # The name is said once, and the mistake has the words that need no shot before them.
         self.assertEqual(said().count("Wishtree"), 1)
         self.assertNotIn("We broke this line", said())
         self.assertIn(subtitles.OTHER_KILL, said())
         self.assertNotIn("This is our own server", said())
+
+    def test_the_title_and_its_sentence_are_one_subtitle_for_the_title_s_five_seconds(self):
+        first, second = subtitles.of_cut(PLAN, "film", Forms())[:2]
+        self.assertEqual((first.start, " ".join(first.text.split())), (0, subtitles.TITLE))
+        self.assertTrue(4.5 < first.end <= 5 == second.start, (first, second))
+        self.assertTrue(second.text.startswith("We planted a mistake in one:"), second)
 
     def test_with_the_kill_the_plan_keeps_its_order(self):
         kill = Forms(on=("kill",))
@@ -159,6 +169,7 @@ class Plan(unittest.TestCase):
         self.assertTrue(said(forms=kill).startswith("This is our own server"))
         self.assertIn("Wishtree. One school app", said(forms=kill))
         self.assertIn("We broke this line", said(forms=kill))
+        self.assertNotIn("You ask, and an AI writes", said(forms=kill))
         self.assertNotIn(subtitles.OTHER_KILL, said(forms=kill))
 
     def test_the_run_that_we_recorded(self):
@@ -407,10 +418,26 @@ class Program(unittest.TestCase):
         self.assertRegex(given, r",low,,0,0,0,,We planted a mistake")
         self.assertRegex(given, r",above,,0,0,0,,One school app")
         self.assertRegex(given, r",above,,0,0,0,,Now the app itself")
+        # "Send my wish" is pressed where a subtitle stands above the strip: the one that begins before the press stands right
+        # of the button, and the next one of that shot is in the middle again.
+        self.assertRegex(given, r"Dialogue: 0,0:00:33\.00,0:00:3\d\.\d\d,beside,,0,0,0,,A test program plays a parent")
+        self.assertRegex(given, r",above,,0,0,0,,The AI writes the change")
+        self.assertEqual(given.count(",beside,,"), 1)
+        above, beside = (re.search(rf"^Style: {name},(.*)$", given, re.M)[1].split(",") for name in ("above", "beside"))
+        self.assertEqual([at for at, (one, other) in enumerate(zip(above, beside)) if one != other], [18])  # only MarginL
         # The terminal is a take too: the line about who was killed stands in its strip.
         self.assertRegex(given, r",above,,0,0,0,,A test program made of")
         self.assertIn("ass=all.ass", (self.folder / "ffmpeg.said").read_text())
         self.assertFalse(list(self.folder.glob("*.part.mp4")))
+
+    def test_the_other_cut_shows_the_same_take_and_keeps_its_button_free_too(self):
+        made, _ = self.make("--pause", "switch=17,2.4", "--lost", 2, 90)
+        code, text = self.run_it("burn", "165", made / "film-165.srt", self.film, self.out)
+        self.assertEqual(code, 0, text)
+        given = (self.folder / "all.ass").read_text()
+        self.assertRegex(given, r"Dialogue: 0,0:00:35\.00,0:00:\d\d\.\d\d,beside,,0,0,0,,A test program plays a parent")
+        self.assertRegex(given, r",above,,0,0,0,,The AI writes the change")
+        self.assertEqual(given.count(",beside,,"), 1)
 
     def test_burn_begins_where_the_piece_of_film_begins(self):
         code, text = self.burnt("--from", 62)

@@ -1,7 +1,7 @@
 //! The app that a change is made for: its clean point, its files, and an answer held against them.
 
 use super::{NotUsable, Ports};
-use crate::change::{apply, parse};
+use crate::change::{apply, no_forbidden_call, parse};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::files::MadeOf;
@@ -105,12 +105,16 @@ pub(super) fn read_change(
     files: &Files,
 ) -> Result<(Change, Vec<SourceFile>), NotUsable> {
     let change = parse(answer).map_err(|error| NotUsable(error.to_string()))?;
-    let changed = apply(&sources(files), change.as_slice());
+    let before = sources(files);
+    let changed = apply(&before, change.as_slice());
     let changed = changed.map_err(|error| NotUsable(error.to_string()))?;
     if changed.is_empty() {
         let why = "The change fits, but it changes nothing.".to_owned();
         return Err(NotUsable(why));
     }
+    // Only answers of the AI come by here. So what was accepted before can be refused only if the AI builds it again.
+    let allowed = no_forbidden_call(&before, &changed);
+    allowed.map_err(|error| NotUsable(error.to_string()))?;
     Ok((change, changed))
 }
 

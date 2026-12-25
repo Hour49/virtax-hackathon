@@ -14,7 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RUN = "evidence/golden-2/results/golden-2-2026-12-24-173307.txt"
 PLANT = "evidence/golden-2/planted/plant.py"
-RESTS_ON = ("README.md", RUN, PLANT, "evidence/first-test-2/RESULT.md", "spikes/live/README.md", "evidence/ten-wishes/README.md", "evidence/faults/README.md")
+RESTS_ON = ("README.md", "docs/DEMO.md", "evidence/golden-1/results/golden-1-2026-12-24-185024.txt", RUN, PLANT, "evidence/first-test-2/RESULT.md", "spikes/live/README.md", "evidence/ten-wishes/README.md", "evidence/faults/README.md")
 NAMES = ["title", "code-line", "code-line-checks", "stored-sentence", "four-lines-1", "four-lines-2", "four-lines-3", "four-lines-4"]
 BROWSER = """#!/usr/bin/env bash
 echo "$*" >>"$CALLS"
@@ -79,7 +79,9 @@ class TheWords(unittest.TestCase):
                                ("spikes/live/README.md", "14 MiB for one more, against 22 for a fork", "14 MiB for one more, against 19 for a fork"),
                                ("evidence/ten-wishes/README.md", "2 or 3 of 10 wishes in\nevery line", "4 of 10 wishes in\nevery line"),
                                ("evidence/first-test-2/RESULT.md", "# First test 2: 6 of 10 wishes survived the update", "# First test 2: 8 of 10 wishes survived the update"),
-                               ("README.md", "# Wishtree: apps that become yours\n", "# Wishtree: one app, many versions\n")):
+                               ("README.md", "**From a sentence to an app of your own,** with a real AI", "**From a sentence to an app of your own,** with a stand-in for the AI"),
+                               ("docs/DEMO.md", '"Wishtree. You ask, and an AI writes your own version of the app."', '"Wishtree. Apps that become yours."'),
+                               ("evidence/golden-1/results/golden-1-2026-12-24-185024.txt", "ok  the AI was asked for the code, and an answer has a cost", "FAILED  the AI was asked for the code, and an answer has a cost")):
             with self.subTest(name):
                 self.setUp()
                 self.change(name, old, new)

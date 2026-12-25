@@ -53,4 +53,4 @@ then the take is cut differently, or the plan needs other words or times. Until 
 ## In the picture
 
 White on a dark box, about 46 px high at 1920x1080. Normally in the lowest 130 lines, which the drawings leave empty. Takes have a strip of their own at the bottom,
-or will get one from `label.sh` (`STRIPS`: six shots of the film, two of the other cut, and the terminal in place of a real kill). There the box is above it, in lines 896 to 1016. On a phone held sideways the letters are about 20 px high, on one held upright about 9 px. That is small.
+or will get one from `label.sh` (`STRIPS`: six shots of the film, two of the other cut, and the terminal in place of a real kill). There the box is above it, in lines 896 to 1016. In the wish's take the button "Send my wish" stands in those lines: the subtitle that begins before it is pressed stands right of it (`BESIDE`, the style `beside`). On a phone held sideways the letters are about 20 px high, on one held upright about 9 px. That is small.
