@@ -100,6 +100,8 @@ pub const LOSES: &str = "loses the records of a person";
 pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
+/// The AI was asked, and no answer came back.
+pub const UNANSWERED: &str = "gets no answer from the AI";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
 pub const NOT_NOW: &str = "cannot be built now";
 
@@ -755,6 +757,7 @@ impl Stage {
             let makes = match *makes {
                 GOOD if number == 1 => Makes::CarriedOver,
                 NOT_USABLE => Makes::NotUsable,
+                UNANSWERED => Makes::NoAnswer,
                 NOT_NOW => Makes::NotNow,
                 text => Makes::Rebuilt(text.to_owned()),
             };
