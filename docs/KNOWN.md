@@ -200,7 +200,7 @@ State them plainly. The README and the video script are written from this file.
   if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
   warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
   tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
-  On virtax these checks ran before the yes in one run, on two wishes, and passed. The warning was tested on fakes only, and how much longer a wish takes with it is not measured.
+  On virtax these checks ran before the yes in one run, on two wishes, and passed. The warning was tested on fakes only, and we give no number for how much longer a wish takes with it.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
