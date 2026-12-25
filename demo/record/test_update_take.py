@@ -93,8 +93,8 @@ def press(name, selector):
     if page["at"] == "door":
         page.update(at="app", person=selector.split('value="')[1].split('"')[0]); opens(page, name)
     elif selector.startswith("app:"):
-        name = "Home" if os.environ.get("WRONG_PAGE") else selector.split('"')[-2]
-        page["on"] = [f'a[aria-current="page"]:text-is("{name}")', f'app:h1:text-is("{name}")']
+        entry, wrong = selector.split('"')[-2], os.environ.get("WRONG")
+        page["on"] = [f'a[aria-current="page"]:text-is("{"Home" if wrong == "menu" else entry}")', f'app:h1:text-is("{"Home" if wrong == "heading" else entry}")']
     elif "button.more" in selector: page.update(more=True, born=page["born"] - 1)
     elif "Open again" in selector: 
         page["more"] = False; opens(page, name)
@@ -306,11 +306,13 @@ class TheTake(unittest.TestCase):
         self.assertEqual([line for line in take.does if line.startswith("up ")], [])
 
     def test_a_menu_entry_that_does_not_open_its_page_is_a_failed_take_after_one_press(self):
-        for why, presses in (("NO_ENTRY", 0), ("WRONG_PAGE", 1)):
+        # The menu and the heading are looked at each on its own: with one of them right, the other still ends the take.
+        for why, presses, missing in (({"NO_ENTRY": "1"}, 0, "a:text-is"), ({"WRONG": "menu"}, 1, "aria-current"), ({"WRONG": "heading"}, 1, "app:h1")):
             with self.subTest(why):
-                take = Take(whole, PAGE_SECONDS="2", **{why: "1"})
+                take = Take(whole, PAGE_SECONDS="2", **why)
                 self.assertEqual(take.code, 1, take.said)
                 self.assertRegex(take.filmed, "window 1 opens .Missed deadlines. in the menu of the app: not in time")
+                self.assertIn(missing, take.filmed)
                 self.assertEqual(sum(button(line) == "one1 opens Missed deadlines" for line in take.pressed()), presses)
 
     def test_a_page_of_ours_in_the_place_of_the_app_is_opened_again(self):
