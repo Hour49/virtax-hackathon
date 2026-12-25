@@ -483,7 +483,7 @@ def wish_update_words(file):
         raise Missing(f"the page says that the code of the wish no longer worked and the AI wrote it again, and the record says: status {broke}, try {tries}, {how}")
     return (f"Once, on {on(day)}, a wish that our server had built went on through an update in the same installation on virtax: “{sentence}” "
             "Its code no longer worked on the new release, so the AI wrote it again, and it came along. "
-            "That is one run: we chose the sentence and knew the release, and test programs were the people and the owner.")
+            "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.")
 
 
 def times(count):

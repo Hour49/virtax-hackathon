@@ -67,7 +67,7 @@ NAME_THEN = "wish-update-2026-12-25-005217"
 THEN = (EVIDENCE / f"golden-1/results/{NAME_THEN}.txt").read_text(encoding="utf-8")
 THEN_WORDS = ("<p>Once, on 25 December 2026, a wish that our server had built went on through an update in the same installation on virtax: "
               "“Show me one page with what my child still has to hand in.” Its code no longer worked on the new release, so the AI wrote it again, and it came along. "
-              "That is one run: we chose the sentence and knew the release, and test programs were the people and the owner.</p>")
+              "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.</p>")
 NEVER_ASKED = "    ok  missed-deadlines: the owner was never asked about the build with the planted mistake: wanted and got 'yes'\n"
 
 
