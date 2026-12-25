@@ -189,12 +189,10 @@ def read(text):
     begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES, BY_POINTER)), text, re.M)
     answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
     pointer = begun == [BY_POINTER[0]]
-    # A filmed run has the pointer's yes for such a wish too, but nobody asked about a page that looks different.
-    only_read = re.findall(r"^ +(\S+): ASKED TO READ ", text, re.M)
-    if only_read:
-        raise Missing(f"the owner had to read that nobody saw {', '.join(only_read)} with live data, and the page has no sentence for that")
+    # No page of these looked different: the owner had to read that nobody could do the whole check with live data.
+    run["only_read"] = sorted(re.findall(r"^ +(\S+): ASKED TO READ ", text, re.M))
     yes = re.findall(rf"^    ok  {re.escape(POINTERS_YES)}: (\S+): wanted and got '.* true'$" if pointer
-                     else r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
+                     else r"^ +(\S+): (?:asked \".*\", \d+ pairs of pages with content, said yes,|ASKED TO READ .*, pressed \"I have read this\" \d+ times$)", text, re.M)
     if answered == [BY_PAGES_ANSWERS[1]] and sorted(yes) != sorted(run["asked"]):
         raise Missing(f"the owner was asked about {', '.join(run['asked'])}, and said yes to: {', '.join(yes) or 'none'}")
     for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS), ("pointer", BY_POINTER)):
@@ -215,6 +213,8 @@ def read(text):
     if record.get("state") != "done":
         raise Missing(f"the update's record is not done: {record.get('state')}")
     run["from"], run["to"] = record["from"], record["to"]
+    if (read := sorted(wish for wish, version in versions.items() if was_only_read(version))) != run["only_read"]:
+        raise Missing(f"by its record the owner had to read about {', '.join(read) or 'no wish'}, and by its lines about {', '.join(run['only_read']) or 'no wish'}")
 
     # Where each person is at the end: the machines that the ledger has, as the run printed them.
     private = {}
@@ -579,6 +579,14 @@ def refusals(run, shown, beside):
     return why
 
 
+def was_only_read(version):
+    """Whether every test of its last build passed, but no world with live data could do its check to the end, and the owner has read that (spec 05)."""
+    built = ((version.get("tries") or {}).get("last") or {})
+    built = built.get("built") or {} if isinstance(built, dict) else {}
+    return (bool((built.get("not_seen") or {}).get("check_step")) and "looks_different" not in built.get("found", {}).values()
+            and (built.get("owner") or {}).get("is_fine") is True)
+
+
 # What became of a person, in the words of the page. The words are fixed, and the run chooses among them.
 def outcome(person, run):
     """(class, headline, sentence) for the card after the update. `None`: the person is not in the run."""
@@ -589,11 +597,12 @@ def outcome(person, run):
     if became == "main":
         return "good", "Got the new release", "On the main app, as before. Nothing of the others' wishes is there."
     asked = they["found"].get("comparison") == "looks_different" and they["owner_said_fine"] is True
+    read = " With the live data nobody could do its whole check, so the owner had to read that first, and a test program pressed the button." if they["wish"] in run["only_read"] else ""
     if became == "carried_over":
         if they["tries"] != 1:
             raise Missing(f"{person}: carried over, and {they['tries']} tries")
         chosen = " We chose this wish with the release known, so that one comes along by itself." if they["wish"] == CHOSEN else ""
-        return "good", "Came along by itself", f"The change still fitted the new release. Its check passed there, and nobody asked the AI.{chosen}"
+        return "good", "Came along by itself", f"The change still fitted the new release. Its check passed there, and nobody asked the AI.{read}{chosen}"
     if became == "rebuilt":
         if they["tries"] == 1:
             words = "The AI wrote the change again for the new release, and its check passed at the first try."
@@ -601,7 +610,7 @@ def outcome(person, run):
             words = f"The AI wrote the change again for the new release. Its check passed at try {they['tries']}."
         if asked:
             words += " It looked different from the old version, so it needed the owner's yes, and a test program gave it."
-        return "good", "Written again by the AI", words
+        return "good", "Written again by the AI", words + read
     if became == "kept":
         if they["old"] != "safe":
             raise Missing(f"{person} keeps an old version that was not found safe: {they['old']}")
@@ -651,7 +660,8 @@ def marks(run, past, wish, draft_because):
     if left:
         rest.append(f"{left} went back to the main app")
     switch_all = run["switch_saves"] + run["switch_not_saved"]
-    asked = len(run["asked"])
+    read = len(run["only_read"])
+    asked = len(run["asked"]) - read
     values = {
         "day": run["day"], "virtax": run["virtax_version"], "commit": run["commit"].split()[0][:7],
         "saves_count": f"{thousands(run['saves'])} of {thousands(run['saves'])}" if run["saves_there"] else f"Not all of {thousands(run['saves'])}",
@@ -677,7 +687,9 @@ def marks(run, past, wish, draft_because):
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
                         "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
-                                                + ("one version" if asked == 1 else f"{asked} versions") + " that looked different")) + ".",
+                                                + ("one version" if asked == 1 else f"{asked} versions") + " that looked different"))
+                       + ("" if not read else (", and “I have read this” about " + ("one version" if read == 1 else f"{read} versions")
+                                               + " whose whole check nobody could do with the live data")) + ".",
         "times_words": " We publish no time of this run: the computer was busy with other work." if run["busy"] else "",
         "ai_words": "a real AI" if run["ai"] == "claude" else "no AI",
         "others_words": ("" if not others else f" The run had {others} more {'person' if others == 1 else 'people'} with a wish, counted here and not shown.")
