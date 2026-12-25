@@ -76,7 +76,7 @@ pub(super) fn read_change(
         let why = "The change fits, but it changes nothing.".to_owned();
         return Err(NotUsable(why));
     }
-    // Only for answers of the AI. What was accepted before is never refused for such a call.
+    // Only answers of the AI come by here. So what was accepted before can be refused only if the AI builds it again.
     let allowed = no_forbidden_call(&before, &changed);
     allowed.map_err(|error| NotUsable(error.to_string()))?;
     Ok((change, changed))

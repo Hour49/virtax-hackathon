@@ -45,7 +45,6 @@
 use Forbidden::{Clock, Format, Keeps, NoDate, Random, Waits};
 use std::collections::HashMap;
 use std::ops::Range;
-use yours_core::files::quote;
 use yours_core::formats::change::{FilePath, SourceFile};
 
 /// A call that the app must not have, in a line that a change adds. The text goes to the AI with its next try. The name in it
@@ -167,8 +166,8 @@ fn call<'a>(
             None
         }
         _ => {
-            let name = quote(&String::from_utf8_lossy(name));
-            Some((name.to_ascii_lowercase(), arguments?))
+            let name = String::from_utf8_lossy(name).to_ascii_lowercase();
+            Some((name, arguments?))
         }
     }
 }
@@ -177,7 +176,8 @@ fn call<'a>(
 fn forbidden(call: &str, arguments: &[Piece]) -> Option<Forbidden> {
     match call {
         "time" | "microtime" | "hrtime" | "date" | "gmdate" | "getdate" | "idate" | "localtime"
-        | "gettimeofday" | "mktime" | "gmmktime" => Some(Clock),
+        | "gettimeofday" => Some(Clock),
+        "mktime" | "gmmktime" => lacks_a_part(arguments).then_some(Clock),
         "new DateTime"
         | "new DateTimeImmutable"
         | "date_create"
@@ -205,12 +205,43 @@ fn forbidden(call: &str, arguments: &[Piece]) -> Option<Forbidden> {
         "setcookie" | "setrawcookie" | "file_put_contents" | "fwrite" | "fputs" | "mkdir"
         | "unlink" | "rename" | "touch" | "copy" | "move_uploaded_file" | "pfsockopen"
         | "mysqli_connect" | "pg_pconnect" | "curl_init" | "new PDO" => Some(Keeps),
+        // All that PHP 8.5 has.
+        "session_abort"
+        | "session_cache_expire"
+        | "session_cache_limiter"
+        | "session_commit"
+        | "session_create_id"
+        | "session_decode"
+        | "session_destroy"
+        | "session_encode"
+        | "session_gc"
+        | "session_get_cookie_params"
+        | "session_id"
+        | "session_module_name"
+        | "session_name"
+        | "session_regenerate_id"
+        | "session_register_shutdown"
+        | "session_reset"
+        | "session_save_path"
+        | "session_set_cookie_params"
+        | "session_set_save_handler"
+        | "session_start"
+        | "session_status"
+        | "session_unset"
+        | "session_write_close" => Some(Keeps),
+        // All that APCu has.
+        "apcu_add" | "apcu_cache_info" | "apcu_cas" | "apcu_clear_cache" | "apcu_dec"
+        | "apcu_delete" | "apcu_enabled" | "apcu_entry" | "apcu_exists" | "apcu_fetch"
+        | "apcu_inc" | "apcu_key_info" | "apcu_sma_info" | "apcu_store" => Some(Keeps),
         "fopen" => {
-            let mode = fixed(second(arguments)?)?;
-            matches!(mode, [b'w' | b'a' | b'x' | b'c', ..]).then_some(Keeps)
+            let (arguments, _) = split(arguments);
+            let [path, mode, ..] = arguments.as_slice() else {
+                return None;
+            };
+            let writes = matches!(fixed(mode)?, [b'w' | b'a' | b'x' | b'c', ..]);
+            (writes && !fixed(path).is_some_and(is_no_file)).then_some(Keeps)
         }
         "sleep" | "usleep" => Some(Waits),
-        _ if call.starts_with("session_") || call.starts_with("apcu_") => Some(Keeps),
         _ => None,
     }
 }
@@ -223,24 +254,58 @@ fn fixed<'a>(arguments: &[Piece<'a>]) -> Option<&'a [u8]> {
     }
 }
 
-/// So many pieces of code are looked at for the end of a first argument. With no limit, each `fopen(` in a long row of them
-/// would look at all that follow. (guess)
+/// So many pieces of code are looked at for the arguments of a call. With no limit, each `fopen(` or `mktime(` in a long row
+/// of them would look at all that follow. (guess)
 const MOST_PIECES: usize = 1_000;
 
-/// The code from the second argument on.
-fn second<'a>(arguments: &'a [Piece<'a>]) -> Option<&'a [Piece<'a>]> {
+/// The code from each argument on, and whether the end of the last one was found.
+fn split<'a>(code: &'a [Piece<'a>]) -> (Vec<&'a [Piece<'a>]>, bool) {
     let mut open = 0;
-    for (place, piece) in arguments.iter().enumerate().take(MOST_PIECES) {
+    let mut arguments = vec![code];
+    for (place, piece) in code.iter().enumerate().take(MOST_PIECES) {
         let Piece::Other(sign) = piece else { continue };
         match *sign {
             b"(" | b"[" | b"{" => open += 1,
-            b")" | b"]" | b"}" if open == 0 => return None,
+            b")" | b"]" | b"}" if open == 0 => return (arguments, true),
             b")" | b"]" | b"}" => open -= 1,
-            b"," if open == 0 => return arguments.get(place + 1..),
+            b"," if open == 0 => arguments.extend(code.get(place + 1..)),
             _ => {}
         }
     }
-    None
+    (arguments, false)
+}
+
+/// Whether `mktime` takes a part of its date from the clock.
+fn lacks_a_part(arguments: &[Piece]) -> bool {
+    let (mut arguments, has_end) = split(arguments);
+    // Nothing stands between the brackets, or behind the last comma.
+    arguments.retain(|argument| !matches!(argument, [Piece::Other(b")"), ..]));
+    // `...$parts` can be all the others.
+    let mut begins = arguments.iter().filter_map(|argument| argument.first());
+    let has_more = begins.any(|piece| matches!(piece, Piece::Other(b"...")));
+    let is_short = arguments.len() < 6 && !has_more;
+    has_end && (is_short || arguments.iter().any(|argument| is_null(argument)))
+}
+
+/// Whether the argument that begins here is a fixed `null`, also with its name, as in `year: null`.
+fn is_null(argument: &[Piece]) -> bool {
+    let value = match argument {
+        [Piece::Name(..), Piece::Other(b":"), value @ ..] => value,
+        value => value,
+    };
+    match value {
+        [Piece::Name(name, _), Piece::Other(b"," | b")"), ..] => name.eq_ignore_ascii_case(b"null"),
+        _ => false,
+    }
+}
+
+/// Whether this place of `fopen` is the page itself or the memory.
+fn is_no_file(path: &[u8]) -> bool {
+    let places = ["php://output", "php://memory", "php://temp"];
+    places.iter().any(|place| {
+        let begin = path.get(..place.len());
+        begin.is_some_and(|begin| begin.eq_ignore_ascii_case(place.as_bytes()))
+    })
 }
 
 /// With a year, a month and a day, as in `2026-12-24`.
@@ -276,7 +341,7 @@ enum Piece<'a> {
     Name(&'a [u8], usize),
     /// What stands between two quotes, with no variable in it.
     Text(&'a [u8]),
-    /// Anything else: `(`, `->`, `$me`, `?>`. A text with a variable is a `$`.
+    /// Anything else: `(`, `->`, `...`, `$me`, `?>`. A text with a variable is a `$`.
     Other(&'a [u8]),
 }
 
@@ -391,6 +456,7 @@ impl<'a> Reader<'a> {
             }
             [b'$', name @ ..] => Some(Piece::Other(self.take(1 + count(name, is_name)))),
             [b'-', b'>', ..] | [b':', b':', ..] => Some(Piece::Other(self.take(2))),
+            [b'.', b'.', b'.', ..] => Some(Piece::Other(self.take(3))),
             [sign, ..] => {
                 match (sign, self.open.last_mut()) {
                     (b'{', Some(text)) => text.braces += 1,
@@ -575,6 +641,22 @@ mod tests {
             ("fopen(path($a, 'w'), 'r');", false),
             ("fopen(\"{$a['x']}/b\", 'w');", true),
             ("both(fopen(...), 'w');", false),
+        ] {
+            let found = found(&format!("<?php\n{code}\n"));
+            assert_eq!(found.is_some(), is_found, "{code}");
+        }
+    }
+
+    /// What stands in other brackets or behind the call says nothing about it.
+    #[test]
+    fn only_the_parts_of_mktime_itself_count() {
+        for (code, is_found) in [
+            ("mktime(0, 0, 0, max(...$days), 7);", true),
+            ("day(mktime(0, 0, 0, 3, 7), 2019);", true),
+            // Whatever the others are, this one comes from the clock.
+            ("mktime(0, null, ...$rest);", true),
+            // Nobody can tell what it will get.
+            ("$make = mktime(...);", false),
         ] {
             let found = found(&format!("<?php\n{code}\n"));
             assert_eq!(found.is_some(), is_found, "{code}");
