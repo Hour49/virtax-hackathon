@@ -488,7 +488,7 @@ As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_
 4. **The saves and reads** of the last page stand under it, each with its name and buttons: once more, leave it out, and for a save another text in one of its fields.
    Beside the reads stands: `Our comparison does not count how often something is read, or in which order`. So a read once more gets past it by a rule of ours, and that is no find.
 5. **"Compare"** gives the answer for both steps, and says of each: `Same`, `A person decides`, `Not finished` or `Stopped`, and why in a sentence of ours. There is a sentence for every reason that `compare` can give (`Look`, `Gap` and `Fault` in `compare/types.rs`), each as `Name: "sentence"` in `page.js`.
-   **It says what the program says, and never nicer.** A new change takes the answer away.
+   **It says what the program says, and never nicer.** A new change takes the answer away. The whole answer comes into the window, also on a laptop.
    **If the program refuses the change or breaks,** the page says `We could not compare this`, and why: the first line that the program wrote, or, if it broke (every code but 0 and 2), that the comparison itself broke and that this
    is a fault of ours. Then it has no verdict and no word of 6 and of the four answers, and nothing of an older answer. The change stays, and the next press works again.
 6. **Whether it noticed,** by the rule of `evidence/faults/show.py`: at a changed step the verdict or its reason is another one than without the change. The place doesn't count.

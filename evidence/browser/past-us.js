@@ -377,6 +377,27 @@ const TESTS = {
     await page.end();
   },
 
+  async "whoever presses a button sees the whole answer"({ browser, url, shown }) {
+    for (const size of [[1366, 768], [1440, 900], [390, 844]]) {
+      const page = await open(browser, url, { size });
+      const isSeen = async (about) => {
+        const { top, bottom, height } = await page.answer.evaluate((one) => ({ ...one.getBoundingClientRect().toJSON(), height: innerHeight }));
+        assert.ok(top >= 0 && bottom <= height, `${size} ${about}: the answer is from ${Math.round(top)} to ${Math.round(bottom)} px, and the window has ${height}`);
+      };
+      for (const one of ["[data-compare]", '[data-try="twice"]', '[data-try="harmless"]']) {
+        await page.tab.evaluate(() => scrollTo(0, 0));
+        await page.press(one);
+        await isSeen(one);
+      }
+      // Also if there is no verdict.
+      await page.openSource();
+      await page.source.fill(shown.steps[1].html.new_with_wish + "ice ".repeat(30_000));
+      await page.compare();
+      await isSeen("too long");
+      await page.end();
+    }
+  },
+
   async "a link that can't be edited leads nowhere either"({ browser, url, shown }) {
     const page = await open(browser, url);
     await page.step(2);

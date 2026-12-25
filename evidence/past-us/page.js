@@ -164,6 +164,12 @@ function isFormFilled() {
     one.localName === "select" ? one.selectedIndex !== (usually(one)?.index ?? -1) : one.value !== one.defaultValue || Boolean(one.checked) !== Boolean(one.defaultChecked));
 }
 
+/** On a laptop its place is under the end of the window, and a press would seem to do nothing. */
+function showAnswer() {
+  answer.hidden = false;
+  answer.scrollIntoView({ block: "nearest" });
+}
+
 function show({ overall, steps }, changed, known) {
   const isFilled = isFormFilled(), unchanged = isFilled ? "Nothing that counts is changed." : "Nothing is changed.";
   const about = changed.length ? changed.map((step) => noticed(step, steps[step - 1]))
@@ -173,7 +179,7 @@ function show({ overall, steps }, changed, known) {
   const whole = overall.step === null && overall.says !== "same" ? [element("p", { class: `verdict ${overall.says}` }, element("b", {}, `The version as a whole: ${SAYS[overall.says]}.`), ` ${reasonOf(overall)}`)] : [];
   answer.dataset.answer = overall.says;
   answer.replaceChildren(...about, ...(known ? [element("p", { class: "known" }, known)] : []), ...whole, ...steps.map((one, at) => verdict(at + 1, one)));
-  answer.hidden = false;
+  showAnswer();
 }
 
 /** The program refused the change, or it broke. Neither is a verdict. */
@@ -181,7 +187,7 @@ function showNone({ code, said }) {
   const why = code === 2 ? `${firstLine(said)}.` : "The comparison itself broke. That is a fault of ours, and it says nothing about your change.";
   answer.dataset.answer = "none";
   answer.replaceChildren(element("p", { class: "none" }, element("b", {}, "We could not compare this."), ` ${why}`), element("p", {}, "Your change is still there."));
-  answer.hidden = false;
+  showAnswer();
 }
 
 // The pages
