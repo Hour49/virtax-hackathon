@@ -625,7 +625,7 @@ def known_words(run):
     became = {they["wish"]: they["became"] for person, they in run["people"].items() if person in PEOPLE and they["wish"]}
     if not became.keys() <= KNOWN.keys():
         raise Missing("nobody has written down if these wishes had met the release before (KNOWN): " + ", ".join(sorted(became.keys() - KNOWN.keys())))
-    same = ", and they ended the same way" if all(KNOWN[wish] == way for wish, way in became.items()) else ""
+    same = ": they ended the same way" if all(KNOWN[wish] == way for wish, way in became.items()) else ""
     return f"we had tried these wishes with this release before{same}."
 
 

@@ -268,7 +268,7 @@ class Writes(unittest.TestCase):
         known = "we had tried these wishes with this release before"
         page = Filled(RUN_8, "--draft").page
         self.assertIn('<p class="soft limits">Pictures of one run, nothing is live. We wrote the three sentences, an AI wrote the changes before this run, and '
-                      f"{known}, and they ended the same way.</p>", page)
+                      f"{known}: they ended the same way.</p>", page)
         self.assertIn("nobody asked the AI. We chose this wish with the release known, so that one comes along by itself.", page)
         run = fill.read(RUN_8)
         run["people"]["parent-2"]["became"] = "rebuilt"
@@ -426,7 +426,7 @@ class Writes(unittest.TestCase):
         for words in ("<p>The whole update has passed 3 times, and failed twice in between: once by a mistake of ours, and once because our server waited for a busy disk. "
                       "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
                       "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
-                      "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
+                      "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "release before: they ended the same way",
                       "3 tries failed this wish's check. It would have stopped a right version too",
                       "also had a page that was unavailable (502). The AI wrote the same text twice."):
             self.assertIn(words, page)
