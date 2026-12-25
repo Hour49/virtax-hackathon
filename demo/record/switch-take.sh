@@ -33,16 +33,21 @@ STAGE_POINTER=0
 . "$HERE/lib.sh"
 
 moves=''
-ends() {
+ends() { # [CODE]: the exit code after a signal
+    local code=${1:-$?}
     # Only in the script's own shell: one that bash has just forked still has these traps for a moment.
-    [ "$BASHPID" = "$$" ] || return 0
-    trap '' INT TERM
+    [ "$BASHPID" = "$$" ] || exit "$code"
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
+    trap - EXIT
     [ -z "$moves" ] || kill "$moves" 2>/dev/null || true
     stage_down
+    exit "$code"
 }
 trap ends EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+# Not `exit 130`: a second ctrl+c just after the first would end it without a cleanup.
+trap 'ends 130' INT
+trap 'ends 143' TERM
+trap 'ends 129' HUP
 
 # Without the moments, or this call would wait for each of them before the stage is up.
 printed=$(MOMENTS='' "$HERE/switch-lines" "$ROOT/$RUN") || stage_die "switch-lines refuses $RUN: nothing is filmed"
