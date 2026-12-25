@@ -75,7 +75,10 @@ def seen(page):
     if at == "busy": return ['h1:text-is("One moment")', "Look again", 'main a[href="/updates"]']
     asks = (facts / "asks").read_text().split() if (facts / "asks").exists() else []
     if (facts / "switched").exists() and not os.environ.get("STILL_GOES_ON"): return ["/updates/begin"]
-    return ["Look again", 'main a[href="/updates"]'] + [f"look?version={one}\"" for one in asks if one not in page["answered"]]
+    asks, to_read = [one for one in asks if one not in page["answered"]], os.environ.get("TO_READ", "").split()
+    # A list and one button for all of them, on this page. These wishes have no page of their own.
+    listed = [f'"/updates/have-read"]:has(input[name="list"]:is([value^="{one}:"' for one in asks if one in to_read]
+    return ["Look again", 'main a[href="/updates"]'] + [f"look?version={one}\"" for one in asks if one not in to_read] + listed
 def shown(page, selector):
     return any(one in selector for one in seen(page)) and not (page["at"] != "busy" and "One moment" in selector)
 # What "Open again" and a sign-in bring: the app in the release that this person has now, or a page of ours.
@@ -105,6 +108,9 @@ def press(name, selector):
     elif "/updates/begin" in selector:
         page.update(at="updates", answered=[]); (model / "begun").touch()
     elif "look?version" in selector: page.update(at="look", about=selector.split('version=')[1].strip('"]'))
+    elif "/updates/have-read" in selector:
+        # The browser shows the old page for a moment after the press.
+        page["old_page_for"] = 3
     elif "/updates/fine" in selector:
         if os.environ.get("BUSY") and not (model / "was-busy").exists():
             (model / "was-busy").touch(); page["at"] = "busy"
@@ -112,6 +118,12 @@ def press(name, selector):
             page.update(at="updates", answered=page["answered"] + [page["about"]])
             (model / "answered").write_text(" ".join(page["answered"]))
     else: page["at"] = "updates"
+def is_read(page):
+    if os.environ.get("BUSY") and not (model / "was-busy").exists():
+        (model / "was-busy").touch(); page["at"] = "busy"
+    else:
+        page["answered"] += [one for one in (facts / "asks").read_text().split() if one in os.environ["TO_READ"].split()]
+        (model / "answered").write_text(" ".join(page["answered"]))
 def does(name, what, words):
     global last
     if what == "pressed": return press(*last)
@@ -122,7 +134,11 @@ def does(name, what, words):
         last = name, found[0]
         return "10 20"
     if what == "scrolls": return log(f"scroll {name} {words[0]}") or ""
-    if what == "shows": return "yes" if any(shown(page, one) for one in words) else "no"
+    if what == "shows":
+        if page.get("old_page_for"):
+            page["old_page_for"] -= 1
+            if page["old_page_for"] == 0: is_read(page)
+        return "yes" if any(shown(page, one) for one in words) else "no"
     if what == "value": return (model / "typed").read_text()
     if what == "born": return page["born"]
     if what == "tells": return json.dumps(page)
@@ -216,6 +232,7 @@ def button(line):
     """`one0 ...value="pupil-3"` as `one0 pupil-3`, and so on: who presses what."""
     name, selector = line.split(" ", 1)
     for sign, short in (("button.more", "More"), ("Open again", "Open again"), ("#release", "release"), ("/updates/begin", "Begin"), ("/updates/fine", "yes"),
+                        ("/updates/have-read", "has read"),
                         ('a[href="/updates"]', "back to the update")):
         if sign in selector:
             return f"{name} {short}"
@@ -262,6 +279,26 @@ class TheTake(unittest.TestCase):
         take = Take(whole, UNSEEN="put-away", PAGE_SECONDS="2")
         self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
         self.assertEqual([button(line) for line in take.pressed()].count("owner yes"), 2)
+
+    def test_the_list_of_what_nobody_saw_is_read_once_for_all_its_wishes_and_the_take_names_them(self):
+        asks = "handed-in put-away this-week"
+        def answered(take):
+            take.tells("run.json", json.dumps(FACTS))
+            take.waits_for("facts", "ready")
+            take.tells("begin")
+            take.waits_for("model", "begun")
+            take.tells("asks", asks)
+            said, end = take.folder / "model/answered", time.monotonic() + PATIENCE
+            while time.monotonic() < end and not (said.exists() and sorted(said.read_text().split()) == asks.split()):
+                time.sleep(0.01)
+            take.tells("switched")
+        once, busy = together(*(lambda env=env: Take(answered, TO_READ="handed-in this-week", PAGE_SECONDS="5", **env) for env in ({}, {"BUSY": "1"})))
+        for take, presses in ((once, 1), (busy, 2)):
+            with self.subTest(presses):
+                self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
+                owner = [button(line) for line in take.pressed() if line.startswith("owner ")][3:]
+                self.assertEqual(owner, [*["owner has read", "owner back to the update"][:presses], *["owner has read"][:presses - 1], "owner put-away", "owner yes"])
+                self.assertEqual(take.said.count('THE OWNER IS ASKED TO READ what nobody saw with live data, and presses "I have read this": handed-in this-week'), presses, take.said)
 
     def test_a_run_that_ends_early_ends_the_take_and_it_says_so(self):
         def cut_off(take):

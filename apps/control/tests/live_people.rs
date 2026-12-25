@@ -28,7 +28,9 @@ mod wishes {
 }
 
 use control::frame::{FORM_ID, Pages, SIGN_IN};
-use control::manage::updates::{FINE, FINE_UNSEEN, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION};
+use control::manage::updates::{
+    FINE, FINE_UNSEEN, HAVE_READ, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION,
+};
 use control::router::{GivenBack, OurPage, OurPages, Typed};
 use owner::Presses;
 use savers::Group;
@@ -87,6 +89,13 @@ fn usual(line: &str, cookie: &str, port: u16) -> String {
 
 /// `says` gets each request, such as "GET /messages", before the usual answer. An empty one: no answer at all.
 async fn serves(says: impl Fn(&str) -> Option<String> + Send + Sync + 'static) -> SocketAddr {
+    serves_forms(move |line, _| says(line)).await
+}
+
+/// The same, and `says` gets the form that was sent too.
+async fn serves_forms(
+    says: impl Fn(&str, &str) -> Option<String> + Send + Sync + 'static,
+) -> SocketAddr {
     let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = door.local_addr().unwrap();
     tokio::spawn(async move {
@@ -107,7 +116,8 @@ async fn serves(says: impl Fn(&str) -> Option<String> + Send + Sync + 'static) -
             let text = String::from_utf8_lossy(&request);
             let line = text.split(" HTTP/1.1").next().unwrap();
             let cookie = savers::between(&text, "Cookie: ", "\r\n").unwrap();
-            let answer = says(line).unwrap_or_else(|| usual(line, cookie, address.port()));
+            let (_, form) = text.split_once("\r\n\r\n").unwrap();
+            let answer = says(line, form).unwrap_or_else(|| usual(line, cookie, address.port()));
             // Whoever asked may be gone.
             let _ = stream.write_all(answer.as_bytes()).await;
         }
@@ -516,6 +526,112 @@ async fn whoever_leaves_the_button_to_the_pointer_checks_the_same_and_presses_no
     let missing = "<h1>Is the new page fine?</h1>";
     let (lines, pressed) = owner_answers(missing, &[], Presses::Pointer).await;
     assert_eq!((lines.is_err(), pressed), (true, [0, 0]));
+}
+
+/// The page of the update with a list of these wishes, and a question about `steps`. Gives what the owner got, and the
+/// forms that they sent with "I have read this".
+async fn owner_reads(
+    list: &str,
+    steps: &[&str],
+    mistaken: &[&str],
+    presses: Presses,
+) -> (Result<Vec<String>, String>, Vec<String>) {
+    let shown = steps.iter().map(|step| {
+        format!("<li>A wish<p>With live data, nobody could do its own check from here on: {step}</p></li>")
+    });
+    let button = |action: &str, more: &str| {
+        format!(
+            "<form method=\"post\" action=\"{action}\"><input name=\"{FORM_ID}\" value=\"1\">{more}</form>"
+        )
+    };
+    let field = format!("<input type=\"hidden\" name=\"list\" value=\"{list}\">");
+    let look = format!("{LOOK}?{VERSION}=steps");
+    let updates = format!(
+        "<a href=\"{look}\">answer</a><ul>{}</ul>{}",
+        shown.collect::<String>(),
+        button(HAVE_READ, &field)
+    );
+    let question = format!("<h1>Does it come along?</h1>{NO_PAGE}{}", button(FINE, ""));
+    let door = button(SIGN_IN, "");
+    let forms = Arc::new(Mutex::new(Vec::new()));
+    let sent = Arc::clone(&forms);
+    let server = serves_forms(move |line, form| {
+        let body = match line {
+            "GET /" => door.as_str(),
+            _ if line == format!("GET {UPDATES}") => &updates,
+            _ if line == format!("GET {look}") => &question,
+            _ if line == format!("POST {HAVE_READ}") => {
+                sent.lock().unwrap().push(form.to_owned());
+                ""
+            }
+            _ => "",
+        };
+        Some(answer("200 OK", "", body))
+    })
+    .await;
+    let lines = owner::answers(server, "teacher-1", mistaken, presses).await;
+    let forms = forms.lock().unwrap().clone();
+    (lines, forms)
+}
+
+const TWO: &str = "put-away:b1 notes:b2";
+const TWO_STEPS: [&str; 2] = [
+    "journey check, step 2, on /messages",
+    "journey check, step 4",
+];
+
+/// Without it, the update waits for ever: these wishes have no page of their own (#374).
+#[tokio::test]
+async fn the_owner_reads_what_nobody_saw_and_there_is_a_line_for_each_wish() {
+    let (lines, forms) = owner_reads(TWO, &TWO_STEPS, &[], Presses::Program).await;
+    let lines = lines.unwrap();
+    let read = |wish: &str, step: &str| {
+        format!(
+            "{wish}: ASKED TO READ that nobody saw it with live data ({step}), pressed \"I have read this\" 1 times"
+        )
+    };
+    assert_eq!(
+        lines[..2],
+        [read("put-away", TWO_STEPS[0]), read("notes", TWO_STEPS[1])]
+    );
+    assert!(
+        lines.len() == 3 && lines[2].starts_with("steps: asked "),
+        "{lines:?}"
+    );
+    // Once for the whole list, and the form says which builds were on it.
+    let list: String = TWO.bytes().map(|byte| format!("%{byte:02X}")).collect();
+    assert_eq!(forms, [format!("{FORM_ID}=1&list={list}")]);
+}
+
+#[tokio::test]
+async fn i_have_read_this_is_left_to_the_pointer_too() {
+    let (lines, forms) = owner_reads(TWO, &TWO_STEPS, &[], Presses::Pointer).await;
+    for (line, wish) in lines.unwrap().iter().zip(["put-away", "notes"]) {
+        assert!(
+            line.starts_with(&format!("{wish}: ASKED TO READ ")),
+            "{line}"
+        );
+        assert!(
+            line.ends_with("left \"I have read this\" to the pointer"),
+            "{line}"
+        );
+    }
+    assert!(forms.is_empty(), "{forms:?}");
+}
+
+/// The button is a yes for all of them, and nobody says yes to a planted mistake or to a wish that is not shown.
+#[tokio::test]
+async fn the_owner_does_not_press_it_for_a_planted_mistake_or_for_a_wish_that_is_not_shown() {
+    let cases: [(&str, &[&str], &[&str]); 3] = [
+        (TWO, &TWO_STEPS, &["notes"]),
+        (TWO, &TWO_STEPS[..1], &[]),
+        ("", &[], &[]),
+    ];
+    for (list, steps, mistaken) in cases {
+        let (lines, forms) = owner_reads(list, steps, mistaken, Presses::Program).await;
+        assert!(lines.is_err(), "{list}, {mistaken:?}: {lines:?}");
+        assert!(forms.is_empty(), "{forms:?}");
+    }
 }
 
 /// The two real answers with a mistake. A later build of the same wish without it is no planted one any more.

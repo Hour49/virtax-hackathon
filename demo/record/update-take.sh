@@ -124,7 +124,32 @@ if [ "${#asks[@]}" -gt 0 ]; then
     done
     is_high 920 || gives_up "the owner's window can't be made higher"
 fi
+# What nobody saw with live data is no question with a page of its own: it is a list on the page of the update, and one
+# button counts for all that are on it. The run asks about those wishes too.
+to_read() { echo "form[action=\"/updates/have-read\"]:has(input[name=\"list\"]:is([value^=\"$1:\"], [value*=\" $1:\"])) button"; } # WISH
+# "Look again" is on the page before the press too, so first the list has to be gone. No answer about it is not "gone".
+list_is_gone() { [ "$(pages owner shows "$(to_read "$1")")" = no ] && shows owner 'main a[href="/updates"]:text-is("Look again")' 'form[action="/updates/begin"]'; } # WISH
+has_read=' '
+reads_the_list() { # WISH: one that is on it
+    local one also
+    for _ in $(seq 30); do
+        also=" $1 "
+        for one in "${asks[@]}"; do if [ "$one" != "$1" ] && shows owner "$(to_read "$one")"; then also+="$one "; fi; done
+        says "THE OWNER IS ASKED TO READ what nobody saw with live data, and presses \"I have read this\":$also"
+        pages owner scrolls 'h2:text-is("Nobody has seen these with live data")' >/dev/null || gives_up "the list can't be shown"
+        sleep "$READ_SECONDS"
+        presses owner "$(to_read "$1")"
+        waits "$PAGE_SECONDS" list_is_gone "$1"
+        if ! shows owner 'h1:text-is("That was not done")' 'h1:text-is("One moment")'; then break; fi
+        presses owner 'main a[href="/updates"]'
+        waits "$PAGE_SECONDS" shows owner "$(to_read "$1")"
+    done
+    has_read+=$also
+}
 for wish in "${asks[@]}"; do
+    [[ $has_read != *" $wish "* ]] || continue
+    waits "$PAGE_SECONDS" shows owner "a[href=\"/updates/look?version=$wish\"]" "$(to_read "$wish")"
+    if shows owner "$(to_read "$wish")"; then reads_the_list "$wish"; continue; fi
     says "the owner answers about $wish"
     # While a piece of work runs, our page asks them to try again in a moment.
     for _ in $(seq 30); do
