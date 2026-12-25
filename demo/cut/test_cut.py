@@ -1,0 +1,103 @@
+"""Tests cut.py with stand-ins for ffmpeg and ffprobe: `python3 demo/cut/test_cut.py`. So this says what the cut is asked
+to make and what it refuses, and nothing about what a picture looks like."""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+# The stand-in writes its words down and makes the file that is named last. ffprobe says how long a film is.
+FFMPEG = '#!/bin/sh\nprintf "%s\\n" "$*" >>"$LOG"\nfor last; do :; done\n: >"$last"\n'
+FFPROBE = '#!/bin/sh\necho "${SECONDS_OF_IT:-30}"\n'
+PICTURE = "evidence/film/run-11-tree.png"  # a file of this repository
+
+
+class Cut(unittest.TestCase):
+    def setUp(self):
+        self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix="cut-")))
+        (self.folder / "bin").mkdir()
+        (self.folder / "takes").mkdir()
+        (self.folder / "takes/one.mp4").write_text("a take")
+        for name, text in (("ffmpeg", FFMPEG), ("ffprobe", FFPROBE)):
+            (self.folder / "bin" / name).write_text(text)
+            (self.folder / "bin" / name).chmod(0o755)
+
+    def cut(self, text, **env):
+        (self.folder / "list.txt").write_text(text)
+        log = self.folder / "log"
+        done = subprocess.run([sys.executable, "-B", HERE / "cut.py", self.folder / "list.txt", self.folder / "out", "--takes", self.folder / "takes"],
+                              capture_output=True, text=True, env=os.environ | {"PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "LOG": str(log)} | env)
+        return done, log.read_text().splitlines() if log.exists() else []
+
+    def test_what_the_list_gets_wrong_makes_nothing(self):
+        for name, text, says in (
+                ("a gap", f"shot 0:00 0:05 a\npicture {PICTURE}\nshot 0:06 0:09 b\npicture {PICTURE}\n", "begins at 6 s, and the one before it ends at 5 s"),
+                ("not from 0:00", f"shot 0:02 0:05 a\npicture {PICTURE}\n", "begins at 2 s"),
+                ("over 178 seconds, though under three minutes", f"shot 0:00 2:58.5 a\npicture {PICTURE}\n", "it may have 178 s at most"),
+                ("no source", "shot 0:00 0:05 a\nshot 0:05 0:09 b\nmissing it\n", "the shot a has no take, picture or missing"),
+                ("two sources", f"shot 0:00 0:05 a\npicture {PICTURE}\nmissing it\n", "line 3: the shot a has a source already"),
+                ("a line that leaves its row", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 3 7 strip words\n", "and the shot has 5 s: words"),
+                ("a word that it does not know", f"shot 0:00 0:05 a\nfilm {PICTURE}\n", "line 2: it begins with film"),
+                ("no shot", "# nothing\n", "the list has no shot")):
+            with self.subTest(name):
+                done, asked = self.cut(text)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn(says, done.stderr)
+                self.assertEqual((asked, (self.folder / "out").exists()), ([], False))
+
+    def test_takes_pictures_and_cards_become_parts_in_their_order_and_one_film(self):
+        done, asked = self.cut(f"# a note\nshot 0:00 0:05 first\npicture {PICTURE}\nshot 0:05 0:15 second\ntake takes/one.mp4 2.5\n"
+                               "shot 0:15 0:20 third\nmissing the end card\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        parts = [line for line in asked if line.endswith(("-first.mp4", "-second.mp4", "-third.mp4"))]
+        self.assertEqual([line.rsplit(" ", 1)[1] for line in parts], ["01-first.mp4", "02-second.mp4", "03-third.mp4"])
+        self.assertIn(f"-loop 1 -framerate 30 -t 5 -i {HERE.parents[1] / PICTURE}", parts[0])
+        self.assertIn(f"-ss 2.5 -t 10 -i {self.folder / 'takes/one.mp4'}", parts[1])
+        self.assertIn("color=c=0x4a4a4a", parts[2])
+        self.assertEqual((self.folder / "out/parts/03-third.card").read_text(), "third\nNOT MADE YET: the end card")
+        self.assertEqual((self.folder / "out/parts/all.txt").read_text(), "file '01-first.mp4'\nfile '02-second.mp4'\nfile '03-third.mp4'\n")
+        self.assertEqual(sorted(one.name for one in (self.folder / "out/stills").iterdir()), ["01-first.png", "02-second.png", "03-third.png"])
+        notes = (self.folder / "out/cut.txt").read_text()
+        self.assertIn("rough.mp4: 30.00 s, 3 rows, 1 of them grey cards", notes)
+
+    def test_a_file_that_is_not_there_gets_a_grey_card_with_its_name_and_the_notes_say_missing(self):
+        done, asked = self.cut("shot 0:00 0:05 gone\ntake takes/no-such.mp4\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("color=c=0x4a4a4a", asked[0])
+        self.assertEqual((self.folder / "out/parts/01-gone.card").read_text(), "gone\nMISSING: takes/no-such.mp4")
+        self.assertIn("gone: a grey card, MISSING: takes/no-such.mp4", (self.folder / "out/cut.txt").read_text())
+
+    def test_a_line_is_on_the_screen_for_its_seconds_in_the_strip_or_in_its_box(self):
+        done, asked = self.cut("shot 0:00 0:21 it\ntake takes/one.mp4\nline 0 21 strip 15 of 31: a script, 100 %\nline 17 21 box 667 606 564 Without virtax,|on a fake.\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("drawbox=x=0:y=1020:w=1920:h=60:color=black:t=fill:enable='between(t,0,21)'", asked[0])
+        self.assertIn("drawbox=x=667:y=606:w=564:h=112:color=0x101214:t=fill:enable='between(t,17,21)'", asked[0])
+        # The words go by a file, so no sign in them is a command to ffmpeg.
+        self.assertEqual((self.folder / "out/parts/01-it.line0").read_text(), "15 of 31: a script, 100 %")
+        self.assertEqual((self.folder / "out/parts/01-it.line1").read_text(), "Without virtax,\non a fake.")
+        self.assertNotIn("100 %", asked[0])
+
+    def test_a_take_that_is_shorter_than_its_row_keeps_its_last_picture_and_the_notes_say_so(self):
+        done, asked = self.cut("shot 0:00 0:21 short\ntake takes/one.mp4\n", SECONDS_OF_IT="18.5")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("tpad=stop_mode=clone", asked[0])
+        self.assertIn("ITS LAST PICTURE HELD FOR 2.5 s", (self.folder / "out/cut.txt").read_text())
+
+    def test_nothing_is_replaced(self):
+        (self.folder / "out").mkdir()
+        done, asked = self.cut(f"shot 0:00 0:05 a\npicture {PICTURE}\n")
+        self.assertEqual((done.returncode, asked), (2, []))
+        self.assertIn("is there already", done.stderr)
+
+    def test_the_list_of_the_film_can_be_read_and_ends_two_seconds_before_three_minutes(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(HERE))
+        import cut
+        rows = cut.read((HERE / "film.txt").read_text(encoding="utf-8"))
+        self.assertEqual((rows[0]["start"], rows[-1]["end"]), (0, 178))
+
+
+if __name__ == "__main__":
+    unittest.main()
