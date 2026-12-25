@@ -19,6 +19,9 @@ beside our result.
 the app as it is today. The second comes when #144 is in. From then on `run.sh` always makes up the entry in memory, so it tests the two columns with it. A column without a run stays a guess,
 and we don't publish it as a result.
 
+**Added on 25 December 2026, after the first run and before the second one:** release 2 has the entry itself now, signed by its owner (#462), so the second run takes that one and makes up none. It is
+the same pair of texts, so no number in this file changes. What happens in the app is now the part with the entry.
+
 | | Before, without the entry | We expect | Before, with the entry | We expect |
 |---|---|---|---|---|
 | Harmless changes that the comparison stops, of 20 | 11 | **10:** H03, H05, H07, H10, H12, H16, H17, H18, H20 and H21 | 8 | **7:** H07, H10, H12, H17, H18, H20 and H21 |
