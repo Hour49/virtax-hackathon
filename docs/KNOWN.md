@@ -493,10 +493,10 @@ State them plainly. The README and the video script are written from this file.
   result). `docker build`, and a container on Docker's default bridge, did not do that.
 - **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
   a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
-  - **On a usual Linux computer, only the demo before the wishes has run, and only on one:** Debian 13 with kernel 7.3.4 and Docker 29.10.2, on 25 December, not by
+  - **On a usual Linux computer, only the demo before the wishes has run, and only on one:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by
     its authors. `demo/test` passed in its one run, and the three places were right in Firefox 153.9 and Chromium 156, both without a visible window. The wishes,
     and everything else that we tried, ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once (`--check`) with Docker
-    Desktop 4.80.0. Nobody has tried WSL, a Mac, rootless Docker or SELinux, and nobody has looked whether AppArmor was on.
+    Desktop 4.80.0. Nobody has tried WSL, a Mac, rootless Docker or SELinux.
   - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
     container for each person would end that. The demo plays only recorded answers, and we have read their code.
   - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash
