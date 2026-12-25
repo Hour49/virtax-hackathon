@@ -4,9 +4,10 @@ Nothing here names a number of the README, so a new run needs no new test. The t
 links to this repository: a number in the table, or what the raw files say. The sentence about the first commit and the
 lines of Rust has a small repository of its own. See docs/specs/09-evidence.md.
 
-There are hundreds of trees, and most of a start is Python, its modules and git. So the command is loaded once and called in
-this process. All of its own code runs for each tree, and reads each raw file there. Only what git says of the history is
-kept, because all trees have the same one. Some tests start it too, as a person does, and have to get the same."""
+There are hundreds of trees, and most of a start is Python, its modules and git. So the command and the files that it loads
+are loaded once, and its `main` is called in this process for each tree. It reads each raw file there again. Only what git
+says of the history is kept, because all trees have the same one. Some tests start it too, as a person does, and have to get
+the same: only a start shows a traceback beside the answer, or an import that works in this process and nowhere else."""
 import contextlib
 import faulthandler
 import functools
@@ -115,7 +116,7 @@ def command():
 def call(*arguments):
     """(exit code, what it says) in this process. If it hangs, the tests end and say where."""
     main, said = command().main, io.StringIO()
-    faulthandler.dump_traceback_later(MOST_SECONDS, exit=True)
+    faulthandler.dump_traceback_later(MOST_SECONDS, exit=True, file=sys.__stderr__)  # also with unittest's -b
     try:
         with contextlib.redirect_stdout(said), contextlib.chdir("/"):
             code = main(list(arguments))
@@ -840,6 +841,8 @@ class CheckReadme(unittest.TestCase):
 
     def test_a_raw_file_that_is_no_result_is_red(self):
         self.each_raw_file_is_red("[")
+        # Started too: no other start gets to the lines that say why such a file can't be counted.
+        check({faults(): "["}, both)
 
     def each_raw_file_is_red(self, text):
         files = {name: tuple(CHANGES[name][1]()) for name in CHANGES}
@@ -1001,7 +1004,7 @@ class TheSentence(unittest.TestCase):
     def test_a_history_that_is_cut_off_is_red(self):
         shallow = self.folder / "shallow"
         git(self.folder, "clone", "-q", "--depth", "1", self.small.as_uri(), "shallow")
-        lines = self.said(a_sentence(), shallow)
+        lines = self.said(a_sentence(), shallow, both)
         self.assertEqual([line[0] for line in lines], [False] * 3, lines)
         for line in lines:
             self.assertIn("history", line[3])
