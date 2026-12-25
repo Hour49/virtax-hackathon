@@ -137,7 +137,7 @@ def count(run):
             if kind == "point":
                 point_of[name] = event["of"]
             # virtax makes the disk of a point in the same step, so both have one number.
-            with_point.setdefault(at, {})[kind] = name
+            with_point.setdefault(at, {}).setdefault(kind, []).append(name)
         elif what in REMOVED or what in READY or what == "machine-phase":
             kind = "machine" if what == "machine-phase" else (REMOVED.get(what) or READY[what])
             name = event[kind]
@@ -156,7 +156,12 @@ def count(run):
         if what == "machine-removed" and event["machine"] in running:
             wrong.append(f"line {line + 1}: {event['machine']} is removed while it runs")
 
-    pairs = {both["point"]: both.get("disk") for both in with_point.values() if "point" in both}
+    pairs = {}
+    for at, made in with_point.items():
+        points, disks = made.get("point", []), made.get("disk", [])
+        if points and max(len(points), len(disks)) > 1:
+            raise CantRead(f"events.json: number {at} has {len(points)} points and {len(disks)} disks, so nobody can say which disk is a point's")
+        pairs |= {point: disks[0] if disks else None for point in points}
     of_points = set(pairs.values())
     for point, disk in pairs.items():
         if disk is None or (point in left(lives["point"])) != (disk in left(lives["disk"])):
@@ -172,6 +177,13 @@ def count(run):
         there = left(lives[kind]) - of_points
         wrong += [f"{name}: virtax still has this {kind}, and our ledger doesn't" for name in sorted(there - ours)]
         wrong += [f"{name}: our ledger has this {kind}, and virtax made none or removed it" for name in sorted(ours - there)]
+    # An update begins with a point of the live database, and no machine is made between the click and that point. This needs
+    # no clock, and the click has the time of another one than the events.
+    first = min((lives["point"][point].made for point, of in point_of.items() if names.get(of) == "the database"), default=None)
+    if first is None:
+        wrong.append("there is no point of the live database, so no update began")
+    elif sum(life.made < first for life in lives["machine"].values()) != sum(life.made < begin for life in lives["machine"].values()):
+        wrong.append(f"machines were made between \"Begin\", line {begin + 1}, and the first point of the live database, line {first + 1}")
     # virtax's own lists, which the run asked for at these two moments. They don't come from the events.
     for when, line in (("at \"Begin\"", begin), ("at the end", None)):
         there = tuple(len(left(lives[kind], line) - of_points) for kind in KINDS)

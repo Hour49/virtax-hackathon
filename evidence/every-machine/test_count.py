@@ -165,6 +165,18 @@ class TheEvents(ACopy):
         return next((life.made, name) for name, life in lives
                     if life.made >= found.begin and life.removed and name not in found.point_of.values())
 
+    def test_a_point_with_two_disks_under_one_number_is_not_guessed(self):
+        """One look of virtax can take in a point and somebody else's disk. Then nobody can say which is the point's."""
+        point = json.loads(self.lines[self.of("point-captured")[0]])
+        other = next(number for number in self.of("disk-created") if json.loads(self.lines[number])["at"] > point["at"])
+        line = {**json.loads(self.lines[other]), "at": point["at"]}
+        self.without(other)
+        lines = self.events.read_text().splitlines(keepends=True)
+        self.write([*lines[: self.of("point-captured")[0] + 1], json.dumps(line) + "\n", *lines[self.of("point-captured")[0] + 1 :]])
+        code, said = self.says()
+        self.assertEqual(code, 2, said)
+        self.assertIn(f"number {point['at']} has 1 points and 2 disks", said)
+
     def test_a_machine_that_is_missing_with_all_its_lines(self):
         _, machine = self.a_test_world()
         self.write(line for line in self.lines if machine not in line)
@@ -213,6 +225,29 @@ class TheListsOfTheRun(ACopy):
     def test_another_count_at_the_end(self):
         self.replace(self.output, "somebody needs: wanted and got '3 3 3 3'", "somebody needs: wanted and got '3 3 3 4'")
         self.red("at the end the events leave (3, 3, 3, 3)")
+
+    def test_a_begin_that_a_wrong_clock_moves(self):
+        """The click has the time of another clock than the events. Whatever it says, no other split is counted as right."""
+        said = self.run_ / "owner.said"
+        before = said.read_text()
+        pressed = count.BEGIN.search(before)[1]
+        codes = set()
+        for tenths in range(-450, 151, 5):
+            said.write_text(before.replace(f"{pressed} ", f"{int(pressed) + tenths * 100} "))
+            found = count.count(self.run_)
+            codes.add(bool(found.wrong))
+            if not found.wrong:
+                self.assertEqual(count.in_numbers(found).before_begin, 29, f"{tenths / 10} s")
+        self.assertEqual(codes, {True, False})
+
+    def test_no_point_of_the_live_database(self):
+        database = json.loads(self.ledger.read_text())["machines"][0]["id"]
+        points = [json.loads(line) for line in self.lines if '"point-captured"' in line and database in line]
+        self.assertEqual(len(points), 2)
+        disks = [event["disk"] for event in map(json.loads, self.lines) if event["at"] in {p["at"] for p in points} and "disk" in event]
+        gone = {point["point"] for point in points} | set(disks)
+        self.write(line for line in self.lines if not any(name in line for name in gone))
+        self.red("there is no point of the live database, so no update began")
 
     def test_no_count_and_no_begin(self):
         self.replace(self.run_ / "owner.said", "POST /updates/begin:", "POST /updates:")
