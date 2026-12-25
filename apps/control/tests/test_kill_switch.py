@@ -144,6 +144,7 @@ dies_with_a_save() {{
 }}
 takes() {{
     sees run.json; ms >"$TAKE_FACTS/run.json.at"; touch "$TAKE_FACTS/ready"; sees held; does "the take sees held"
+    [ -z "${{COMPLETE_ANYWAY:-}}" ] || {{ sees lost; echo complete >"$TAKE_FACTS/filmed"; exit 0; }}
     [ -n "${{NO_ENTER:-}}" ] || dies_with_a_save "$(jq -r .control "$TAKE_FACTS/run.json")"
     sees dead; [ -z "${{NO_DARK:-}}" ] || exit 0
     until grep -q "^lets go" "$work/calls"; do [ ! -e "$work/answers.stop" ] || exit 0; command sleep 0.02; done
@@ -175,6 +176,12 @@ class Filmed(unittest.TestCase):
         self.assertRegex(said, "FAILED  the film of this run")
         self.assertIn("control runs\nfailed: 1\n", said)
         self.assertNotIn("the take sees back", calls)
+
+    def test_a_take_that_was_given_up_is_red_also_if_it_says_that_its_film_is_complete(self):
+        said, _ = run(FILMED, control=COUNTS, COMPLETE_ANYWAY="yes")
+        self.assertIn("not within 1 seconds: Enter came", said)
+        self.assertRegex(said, "FAILED  the film of this run")
+        self.assertIn("control runs\nfailed: 1\n", said)
 
     def test_a_browser_that_never_shows_its_error_does_not_keep_control_down(self):
         said, _ = run(FILMED, control=COUNTS, NO_DARK="yes")
