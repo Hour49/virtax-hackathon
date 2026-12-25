@@ -399,6 +399,8 @@ State them plainly. The README and the video script are written from this file.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
+- **One of these reasons can be untrue.** If no AI answered and a wish could not be built for the new release at all, its person still reads "the new one did not work in our tests", and the page with the past of a wish says the same.
+  There was nothing to test then (`why_not` in `crates/core/src/choice.rs`). We repair this only after the event.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
