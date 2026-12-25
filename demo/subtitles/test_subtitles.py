@@ -85,9 +85,9 @@ class Shape(unittest.TestCase):
         self.assertIn("0.80 s, at least 0.83", self.wrong(Cue(0, 0.8, "Short.")))
         self.assertIn("7.10 s, at most 7", self.wrong(Cue(0, 7.1, "Long.")))
 
-    def test_the_film_has_180_seconds(self):
-        self.assertEqual(self.wrong(Cue(178, 180, "The end.")), "")
-        self.assertIn("it ends after 180 s", self.wrong(Cue(178, 180.1, "The end.")))
+    def test_the_film_has_178_seconds(self):
+        self.assertEqual(self.wrong(Cue(176, 178, "The end.")), "")
+        self.assertIn("it ends after 178 s", self.wrong(Cue(176, 178.1, "The end.")))
 
     def test_no_subtitle_at_all_is_not_right(self):
         self.assertIn("there is no subtitle", self.wrong())
@@ -172,7 +172,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(times({}), times({"switch": (17.0, 2.4), "page-back": (6.5, 3.0)}))
         for name, start, end in times({"switch": (17.0, 2.4)}):
             self.assertEqual(start, subtitles.second(name))
-        self.assertEqual(times({})[-1][2], 180)
+        self.assertEqual(times({})[-1][2], 178)
 
     def test_nothing_stands_in_the_pause_and_the_words_are_on_their_side_of_it(self):
         for name, begins, last, first in (("switch", 60 + 17, "On that copy every wish", "Killed before this mark"), ("page-back", 6.5, "We kill it", "Nobody lost anything")):
@@ -290,7 +290,8 @@ class Numbers(unittest.TestCase):
         self.assertEqual(self.failed(forms=EVERYTHING), [])
 
     def test_the_readme_has_another_number(self):
-        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "2:23"), ("but 11 of 20 harmless", "but 12 of 20 harmless", "2:34"), ("asked about 8 more", "asked about 7 more", "2:34"),
+        # The 127 ms are said in the cut of 165 seconds only: in the film they stand on the drawing of 2:23.
+        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "1:55"), ("but 11 of 20 harmless", "but 12 of 20 harmless", "2:34"), ("asked about 8 more", "asked about 7 more", "2:34"),
                                ("**9 of 10 came out, but only 2 or 3 of the ten", "**9 of 10 came out, but only 2 or 4 of the ten", "2:34")):
             with self.subTest(new=new):
                 found = self.failed(readme=changed(README, old, new))
@@ -360,7 +361,8 @@ class Program(unittest.TestCase):
         readme.write_text(changed(README, "sent up to 127 ms after", "sent up to 131 ms after"))
         code, text = self.run_it("--readme", readme, "make", self.folder / "made")
         self.assertEqual(code, 1, text)
-        self.assertRegex(text, r"FAILED  film, the shot at 2:23, said: .*127")
+        self.assertRegex(text, r"FAILED  film, the shot at 2:23, on the screen: .*127")
+        self.assertRegex(text, r"FAILED  165, the shot at 1:55, said: .*127")
 
     def test_check_reads_the_file_again_in_the_forms_it_was_made_in(self):
         made, _ = self.make("--with", "leaf")

@@ -26,6 +26,8 @@ import fill  # noqa: E402
 RUN_7 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-131008.txt").read_text(encoding="utf-8")
 RUN_8 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-150835.txt").read_text(encoding="utf-8")
 RUN_12 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-181506.txt").read_text(encoding="utf-8")
+# The filmed run: a script moved a pointer over the owner's pages in a browser.
+FILMED = (EVIDENCE / "golden-2/results/golden-2-2026-12-25-041815.txt").read_text(encoding="utf-8")
 TEMPLATE = (HERE / "index.template.html").read_text(encoding="utf-8")
 NAME_7, NAME_8, NAME_9 = "golden-2-2026-12-24-131008", "golden-2-2026-12-24-150835", "golden-2-2026-12-24-160230"
 EVERY = [f"{person}-{when}.html" for person in fill.PEOPLE for when in ("before", "after")]
@@ -64,6 +66,9 @@ BOTH_WISHES = ("<p>Our server has taken a new wish from its sentence to the yes 
 # The stored run in which a wish of our own server then met an update. It lies in the folder of the runs above.
 NAME_THEN = "wish-update-2026-12-25-005217"
 THEN = (EVIDENCE / f"golden-1/results/{NAME_THEN}.txt").read_text(encoding="utf-8")
+EVENTS = (EVIDENCE / f"golden-1/results/{NAME_THEN}/events.json").read_text(encoding="utf-8")
+LEDGER = (EVIDENCE / f"golden-1/results/{NAME_THEN}-ledger.json").read_text(encoding="utf-8")
+MACHINES = re.compile(r'  <figure class="machines">.*?</figure>\n', re.S)
 THEN_WORDS = ("<p>Once, on 25 December 2026, a wish that our server had built went on through an update in the same installation on virtax: "
               "“Show me one page with what my child still has to hand in.” Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
               "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.</p>")
@@ -121,14 +126,20 @@ class Filled:
     """One call of the program, as somebody would type it. `shown` are the files in the folder of stored pages, which
     lies beside the run's file under its name with "-shown", or under the name `shown_as`. `beside` are other stored
     runs in the folder of this one: the name of each, and what it says. `wish` is what the run of golden path 1 says, and
-    `its_wishes` what it stored beside it (None: no such file)."""
+    `its_wishes` what it stored beside it (None: no such file). A run called NAME_THEN gets the other files that it stored, with
+    `events` in the place of virtax's events and `ledger` in that of our ledger if they are given."""
 
-    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES):
+    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES, events=None, ledger=None):
         with tempfile.TemporaryDirectory(prefix="fill-") as name:
             folder = pathlib.Path(name)
             (folder / f"{named}.txt").write_text(run, encoding="utf-8")
             for other, said in (beside or {}).items():
                 (folder / (other if other.endswith(".json") else f"{other}.txt")).write_text(said, encoding="utf-8")
+            if NAME_THEN in (beside or {}):
+                (folder / NAME_THEN).mkdir()
+                (folder / NAME_THEN / "events.json").write_text(EVENTS if events is None else events, encoding="utf-8")
+                (folder / f"{NAME_THEN}-ledger.json").write_text(LEDGER if ledger is None else ledger, encoding="utf-8")
+                (folder / NAME_THEN / "owner.said").write_bytes((EVIDENCE / f"golden-1/results/{NAME_THEN}/owner.said").read_bytes())
             shown_as = shown_as or f"{named}-shown"
             if wish is not None:
                 (folder / f"{NAME_WISH}.txt").write_text(wish, encoding="utf-8")
@@ -421,6 +432,15 @@ class Writes(unittest.TestCase):
             self.assertEqual(filled.code, 2 if words else 0, filled.said)
             self.assertIn(words or "", filled.said)
 
+    def test_a_filmed_run_says_that_the_pointer_pressed_and_needs_its_yes_for_each_wish(self):
+        """There the program that looks at each question leaves the button to the pointer, and the pointer's yes is a check of its own."""
+        said = "    ok  the owner has said yes on their page, with the pointer of the take: put-away: wanted and got 'teacher-2 true'\n"
+        for text, words in ((FILMED, None), (counted(changed(FILMED, said, "")), "said yes to: missed-deadlines"),
+                            (changed(FILMED, said, said.replace("got 'teacher-2 true'", "got 'teacher-2 false'")), "said yes to: missed-deadlines")):
+            filled = Filled(text, "--draft")
+            self.assertEqual(filled.code, 2 if words else 0, filled.said)
+            self.assertIn(words or "", filled.said)
+
     def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
         run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
         broke = ("once because our server waited for a busy disk. In that run 1 of its 685 looks at a page showed an error page, and every answered save was there.")
@@ -453,7 +473,8 @@ class Writes(unittest.TestCase):
     def test_the_sentence_about_the_owners_buttons_follows_the_lines_of_the_run(self):
         asked = ", and the yes when the owner was asked about 2 versions that looked different."
         for run, words in ((RUN_8, "A test program pressed the owner's buttons: “Begin”" + asked),
-                           (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked)):
+                           (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked),
+                           (FILMED, "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”" + asked)):
             with self.subTest(words[:50]):
                 filled = Filled(run, "--draft")
                 self.assertEqual(filled.code, 0, filled.said)
@@ -671,12 +692,42 @@ class Writes(unittest.TestCase):
         page = html.unescape(filled.page)
         self.assertIn(THEN_WORDS, page)
         # It is no fourth run from a sentence to a yes: everything else stays as it is.
-        self.assertEqual(page.replace(THEN_WORDS, "<p></p>"), without)
+        self.assertEqual(MACHINES.sub("  \n", page.replace(THEN_WORDS, "<p></p>")), without)
         # The day and the sentence are those of its file.
         other = changed(changed(THEN, "date:     2026-12-25T", "date:     2026-12-26T"),
                         '== three people, and the wish "Show me one page with what my child still has to hand in."', '== three people, and the wish "Show me <b>my</b> week."')
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: other})
         self.assertIn("Once, on 26 December 2026, a wish that our server had built went on through an update in the same installation on virtax: “Show me &lt;b&gt;my&lt;/b&gt; week.” Its code", filled.page)
+
+    def test_the_figure_with_every_machine_has_the_numbers_of_virtaxs_events_of_that_run(self):
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN})
+        figure, = MACHINES.findall(html.unescape(filled.page))
+        for words in ("One run with a wish and an update: 101 machines made, 3 left.", 'srcset="machines-narrow.svg"', '<img src="machines-wide.svg"',
+                      "<figcaption>Each line is a machine that virtax told us of in one run, on 25 December 2026. It is not the run above; its story is further down. At “Begin” the owner starts the update. "
+                      "Up to 16 ran at once, and the 3 at the end are those of our ledger. The lines stand in order, not in time. "
+                      "virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.</figcaption>"):
+            self.assertIn(words, figure)
+        # Without that run there is no figure, and no picture of it is asked for.
+        self.assertNotIn("machines-", Filled(KEPT, shown=EVERY, wish=WISH).page)
+
+    def test_without_events_that_fit_the_ledger_or_with_drawings_of_another_run_nothing_is_written(self):
+        first = next(line for line in EVENTS.splitlines(keepends=True) if '"what":"machine-removed"' in line)
+        for name, events, why in ((NAME_THEN, changed(EVENTS, first, ""), "virtax still has this machine, and our ledger doesn't"),
+                                  (NAME_THEN, EVENTS[:-1], "is cut off"),
+                                  ("wish-update-2026-12-30-120000", None, f"is drawn from {NAME_THEN}, and the page tells wish-update-2026-12-30-120000")):
+            with self.subTest(why):
+                filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={name: THEN}, events=events)
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(why, filled.said)
+
+    def test_other_machines_left_than_those_that_the_drawings_name_write_nothing(self):
+        """The counts still fit: only what the ledger calls the new main app is something else, here the app of the old release."""
+        ledger = json.loads(LEDGER)
+        app, = (machine["purpose"]["app"] for machine in ledger["machines"] if machine["purpose"] != "database" and machine["purpose"]["app"]["kind"] == "everyone")
+        app["release"] = "release-1"
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN}, ledger=json.dumps(ledger))
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("the drawings name other machines than those that are left: the database; the app of everyone, release-1; the version of parent-1", filled.said)
 
     def test_a_wish_that_met_an_update_in_a_way_that_the_page_has_no_words_for_writes_nothing(self):
         def without(line):

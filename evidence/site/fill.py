@@ -18,7 +18,8 @@ The page also says whether our server can build a new wish. Without --wish-run i
 --wish-run FILE, a stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
 it), it tells all stored runs in the folder of FILE: what those that passed did (the sentence, who kept it and who
 said no), and how many did not pass. If a run in that folder went on through an update after the wish
-(wish-update-DATE-TIME.txt), it tells that one too, in a paragraph of its own.
+(wish-update-DATE-TIME.txt), it tells that one too, in a paragraph of its own, and shows each machine of it: the numbers
+beside that figure are counted by evidence/every-machine/count.py from virtax's events of the same run.
 
 It ends with
     0  the page is written
@@ -30,7 +31,7 @@ not passed or lacks a person. The bar says why, and a person who is not in the r
 missing line is still an error.
 
 The template: {{name}} is a value, {{#draft}}...{{/draft}} stays only in a draft, {{^draft}}...{{/draft}} only in the
-real page. The real page may have no mark that waits for something (class="wait").
+real page, and {{#machines}}...{{/machines}} only if there is a run whose machines are shown. The real page may have no mark that waits for something (class="wait").
 
 The pictures are not made here: pictures.sh beside this file makes them from the pages that a run stored. The real
 page says that they are those pages, so it is refused unless the run's file says that it kept them, and FOLDER is
@@ -39,6 +40,7 @@ the folder beside that file (RESULT-shown) and has <person>-before.html and <per
 import argparse
 import datetime
 import html
+import importlib.util
 import json
 import pathlib
 import re
@@ -51,11 +53,14 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 
 
 # Who pressed "Begin" and said the owner's yes: the two lines of the run for each way. A test program does both, by
-# a call in the owner's place or through the owner's own pages. The page has a sentence for each.
+# a call in the owner's place, through the owner's own pages, or with a pointer in a browser that shows them. The page has a sentence for each.
 BY_CALL = ("it has begun", "the owner says yes to each question")
 BY_PAGES = ('the owner presses "Begin" on their page', "the owner looks at the pages of each question and says yes there")
 # Since run 13. This line doesn't say what the answer was: the line of each wish does.
 BY_PAGES_ANSWERS = (BY_PAGES[0], "the owner opens each question, with its pairs of pages if it has any, and answers there")
+# A filmed run: a script moves the pointer (apps/control/tests/take-hooks.sh). It says the yes of each wish in a line of its own.
+BY_POINTER = ('the owner has pressed "Begin" on their page, with the pointer of the take, and typed', BY_PAGES_ANSWERS[1])
+POINTERS_YES = "the owner has said yes on their page, with the pointer of the take"
 
 # Since run 13 a check that is ok also says what it got.
 GOT = r"(?:: wanted and got .*)?$"
@@ -177,12 +182,14 @@ def read(text):
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
     if run["command"].split()[0].removeprefix("./") != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
-    begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES, BY_POINTER)), text, re.M)
     answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
-    yes = re.findall(r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
+    pointer = begun == [BY_POINTER[0]]
+    yes = re.findall(rf"^    ok  {re.escape(POINTERS_YES)}: (\S+): wanted and got '.* true'$" if pointer
+                     else r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
     if answered == [BY_PAGES_ANSWERS[1]] and sorted(yes) != sorted(run["asked"]):
         raise Missing(f"the owner was asked about {', '.join(run['asked'])}, and said yes to: {', '.join(yes) or 'none'}")
-    for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS)):
+    for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS), ("pointer", BY_POINTER)):
         if begun == [begin] and answered == ([answers] if run["asked"] else []):
             run["owner_by"] = name
             break
@@ -436,18 +443,47 @@ def wish_words(file):
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
 
 
+def met_an_update(file):
+    """The stored run, beside `file`, of a wish that went on through an update, or `None`. The page has words for one."""
+    stored = [] if file is None else [other for other in sorted(file.parent.iterdir()) if WISH_UPDATE.fullmatch(other.name)]
+    if len(stored) > 1:
+        raise Missing(f"the page has words for one run of a wish with an update after it, and there are {len(stored)}: " + ", ".join(other.stem for other in stored))
+    return stored[0] if stored else None
+
+
+def machines(file):
+    """The marks of the figure with every machine of that run. The two drawings are stored in evidence/every-machine/, so
+    it has to be the run that they are drawn from. If its events, its ledger and its lists don't agree, nothing is written."""
+    run = met_an_update(file)
+    if run is None:
+        return {"machines_made": "", "machines_left": "", "machines_words": ""}
+    spec = importlib.util.spec_from_file_location("every_machine", pathlib.Path(__file__).resolve().parents[1] / "every-machine/count.py")
+    every = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(every)
+    if run.stem != every.RUN.name:
+        raise Missing(f"the figure with every machine is drawn from {every.RUN.name}, and the page tells {run.stem}")
+    try:
+        found = every.numbers(run.with_suffix(""))
+    except (every.CantRead, every.DoesNotFit) as error:
+        raise Missing(f"the machines of {run.stem}: {error}") from error
+    if not re.fullmatch(r"the database; the app of everyone, release-2; the version of \S+", "; ".join(found.names)):
+        raise Missing("the drawings name other machines than those that are left: " + "; ".join(found.names))
+    return {"machines_made": str(found.made), "machines_left": str(found.left), "machines_words": (
+        f"Each line is a machine that virtax told us of in one run, on {on(wish_day(run.read_text(encoding='utf-8')))}. It is not the run above; its story is further down. "
+        f"At “Begin” the owner starts the update. Up to {found.most_running} ran at once, and the {found.left} at the end are those of our ledger. "
+        "The lines stand in order, not in time. virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.")}
+
+
 def wish_update_words(file):
     """What the page says about a wish that went on through an update in the same installation. `file` is that of
     `wish_words`, and the run lies beside it. The page has words for one such run that passed and in which the AI
     wrote the wish again. With any other nothing is written, until somebody has looked."""
-    stored = [] if file is None else [other for other in sorted(file.parent.iterdir()) if WISH_UPDATE.fullmatch(other.name)]
-    if not stored:
+    run = met_an_update(file)
+    if run is None:
         return ""
-    if len(stored) > 1:
-        raise Missing(f"the page has words for one run of a wish with an update after it, and there are {len(stored)}: " + ", ".join(other.stem for other in stored))
-    text = stored[0].read_text(encoding="utf-8")
+    text = run.read_text(encoding="utf-8")
     if not wish_passed(text):
-        raise Missing(f"the page has no words for a run of a wish with an update after it that did not pass: {stored[0].stem}")
+        raise Missing(f"the page has no words for a run of a wish with an update after it that did not pass: {run.stem}")
     day = wish_day(text)
     sentence = one(text, r'^== three people, and the wish "(.+)" \(after \d+ s\)$', "the sentence of the wish that met an update")
     end = one(text, r"^== what became of the wish: (.+)$", "what became of the wish in the update")
@@ -621,7 +657,8 @@ def marks(run, past, wish, draft_because):
         "numbers_of": "the last run that passed" if past["this"] else "one run",
         "wish_words": wish, "known_words": known_words(run),
         "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
-                        "pages": "A test program sent the clicks through the owner's real pages: “Begin”"}[run["owner_by"]]
+                        "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
+                        "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
                                                 + ("one version" if asked == 1 else f"{asked} versions") + " that looked different")) + ".",
         "times_words": " We publish no time of this run: the computer was busy with other work." if run["busy"] else "",
@@ -643,10 +680,10 @@ def marks(run, past, wish, draft_because):
 def fill(template, values, draft):
     """The page, and the values that the template did not use."""
     def block(match):
-        keep = (match.group(1) == "#") == draft
-        return match.group(2) if keep else ""
+        keep = (match.group(1) == "#") == {"draft": draft, "machines": bool(values.get("machines_made"))}[match.group(2)]
+        return match.group(3) if keep else ""
 
-    template, blocks = re.subn(r"\{\{([#^])draft\}\}(.*?)\{\{/draft\}\}", block, template, flags=re.S)
+    template, blocks = re.subn(r"\{\{([#^])(draft|machines)\}\}(.*?)\{\{/\2\}\}", block, template, flags=re.S)
     used = set()
 
     def put(match):
@@ -683,7 +720,7 @@ def main(arguments):
             return 2
         template = options.template.read_text(encoding="utf-8")
         values = (marks(run, history(options.run), wish_words(options.wish_run), why) | {"wish_update_words": wish_update_words(options.wish_run)}
-                  | attacks(options.break_it.read_text(encoding="utf-8"), template))
+                  | machines(options.wish_run) | attacks(options.break_it.read_text(encoding="utf-8"), template))
         page, unused = fill(template, values, options.draft)
     except (Missing, OSError) as error:
         print(f"fill: nothing written: {error}", file=sys.stderr)
