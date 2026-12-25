@@ -118,7 +118,7 @@ enum Verdict {
     LeftOver,
 }
 
-fn is_of_live(row: &MachineRecord) -> bool {
+pub(super) fn is_of_live(row: &MachineRecord) -> bool {
     row.world == World::Live && row.purpose == Purpose::Database
 }
 

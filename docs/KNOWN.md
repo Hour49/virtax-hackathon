@@ -314,6 +314,9 @@ State them plainly. The README and the video script are written from this file.
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
   happened, the update still stops the first time.
+- **If nobody finishes a way back of the live database, the disk of the old one stays.** The program repeats such a way back until it is through,
+  and removes the old disk only then. But if somebody ends that switch by hand in the ledger, the disk stays until the next way back removes it.
+  That is on purpose: until the new database runs, it is the only place beside the snapshot that has what people saved. Tested on fakes only.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets
