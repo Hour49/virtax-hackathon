@@ -429,6 +429,7 @@ class Kills(unittest.TestCase):
         page = everything().page
         text = page.one("data-part", "kills").text
         self.assertIn("A test program with the same code moved everybody", text)
+        self.assertIn("Since that run, our switch also lets the live database stand still", text)
         self.assertNotIn("made without a run", text)
         self.assertNotIn("our controller", page.one("data-count", "kills").text)
 

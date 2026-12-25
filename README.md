@@ -37,7 +37,7 @@ our check types into the field "Deadline", and the release renamed it. In the la
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in three of three runs with two sentences, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-185024.txt)** (script and browser added up; [with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
 | **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed five times, last with [50 of 50 checks](evidence/golden-2/results/golden-2-2026-12-25-041815.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. In all our updates the wishes' checks still ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
-| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward: [34 of 34 checks](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt), with each answered save there once (51 after the first kill, 98 in all).** One run, at two chosen steps: our script held the database there and started the server again |
+| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward: [34 of 34 checks](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt), with each answered save there once (51 after the first kill, 98 in all).** One run, at two chosen steps, before the switch had its pause: our script held the database there and started the server again |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -48,7 +48,7 @@ our check types into the field "Deadline", and the release renamed it. In the la
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
 The four wishes of the update in the table were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
 
-Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): the wish about what a child still has to hand in was written, tried and kept, and then release 2 came. The wish's code no longer worked there, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
+Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): the wish about the child was written, tried and kept. Its code no longer worked on release 2, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
 
 ## Check us in five minutes
 
@@ -79,7 +79,7 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we killed our server (`kill -9`) on both sides of the switch (see the table). [An earlier run](evidence/copy-switch/README.md), after two that failed,
+place](crates/updates/tests/run/crash.rs). On virtax we killed our server (`kill -9`) on both sides of the switch. [An earlier run](evidence/copy-switch/README.md), after two that failed,
 killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
@@ -102,7 +102,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 
 | We need | We use | Code |
 |---|---|---|
-| To test an update on real data while people work | A point of the running database machine, and forks of it. Saves wait for a moment | [`copy`](crates/updates/src/copy/mod.rs) |
+| To test an update on real data while people work | A point of the running database machine, and forks of it | [`copy`](crates/updates/src/copy/mod.rs) |
 | To know who is asking, whatever the caller claims | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
@@ -135,7 +135,7 @@ More: [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.m
 
 **Ten minutes? Five files:**
 
-- [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, and what we do without a clear answer
+- [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks
 - [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking
 - [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): a copy of the live database wakes up with open connections and locks
 - [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): the moment when everybody moves

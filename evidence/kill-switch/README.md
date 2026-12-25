@@ -25,6 +25,6 @@ One run, the first one of this script on virtax: 34 checks, 0 failed, 508 s. It 
 
 What this run does not show:
 
-- It is one run, and two of the ten steps of a switch, one on each side of the mark. It says nothing about a kill at another step. `crates/updates/tests/run/crash.rs` has them all, on fakes.
+- It is one run, and two of the ten steps that a switch had then, one on each side of the mark. Since #381 it has twelve: the live database also stands still while its point is taken, and no run here has that. It says nothing about a kill at another step. `crates/updates/tests/run/crash.rs` has all of today's steps, on fakes.
 - Nothing starts `control` again by itself here. The script does it.
 - Only `control` was killed. The server, the database and virtax went on running.
