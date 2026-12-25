@@ -86,7 +86,7 @@ The shot at 1:43 alone comes from another run of that day: run 11, with two mist
 
 **The cast is the one of runs 8 and 10, and not the one of "The scene" above,** so that nobody has to pretend: Mira Lumen (teacher, "who missed two
 deadlines in a row": the merge broke a page, her check saw it, and the AI wrote it again), Cai Vânt (parent, "one page for this week": the
-merge and two answers of the AI were stopped by his check, which still looks for a label that the release renamed, and he keeps his old version), Toma Brin (teacher, no wish), Élia Vânt (pupil, "how many
+merge and two answers of the AI were stopped by his check, which still looks for a label that the release renamed, and git's merge has a broken page of its own too, so he keeps his old version), Toma Brin (teacher, no wish), Élia Vânt (pupil, "how many
 of my tasks I have handed in": git alone moved her change to release 2, and nobody asked the AI). Iona Mără's wish (put messages away) was
 also written again in that run, and the owner was asked about hers and Mira's. She is the fifth person of the run and is not in the four
 windows. Ana Mără is on Mira's list, and has no window.
