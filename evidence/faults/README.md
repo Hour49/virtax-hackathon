@@ -6,6 +6,7 @@ a test that stops everything would catch every fault, too. The [list](../plans/f
 ```bash
 evidence/faults/run.sh                  # needs Docker, uv and jq. About three minutes after the build. With names, only these lines
 OLD_LABEL=1 evidence/faults/run.sh      # the same with a release 2 that has not renamed the label "Deadline"
+KEEP=evidence/past-us/recorded.json evidence/faults/run.sh H10    # also records two steps for the page "Try to get a mistake past us"
 python3 evidence/faults/show.py FILE    # a result file as the table below. With --steps F02: step by step
 python3 evidence/faults/test_show.py    # the counting itself
 ```
