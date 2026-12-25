@@ -306,6 +306,15 @@ class Writes(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(fill.outcome("parent-2", fill.read(text))[2].count(", and the AI wrote the same text twice."), times)
 
+    def test_one_answer_that_was_tested_in_two_rounds_is_not_the_same_text_twice(self):
+        """A round without a clear answer is done again and costs no try. So there are more rounds than tries then."""
+        text = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-232151.txt").read_text(encoding="utf-8")
+        run = re.sub(r'("this-week":\{"tries":\{"parent":null,"number":)3', r"\g<1>2", text)
+        self.assertNotEqual(run, text)
+        words = fill.outcome("parent-2", fill.read(run))[2]
+        self.assertIn("2 tries for the new release failed", words)
+        self.assertNotIn("same text twice", words)
+
     def test_a_version_that_needed_the_owners_yes_says_who_gave_it(self):
         yes = "so it needed the owner&#x27;s yes, and a test program gave it."
         self.assertEqual(Filled(RUN_8, "--draft").page.count(yes), 1)

@@ -231,12 +231,14 @@ def read(text):
         failures = version.get("failures") or {}
         failed = [((way or {}).get("check_failed") or {}) for way in failures.values()]
         first = (((failures.get("1") or {}).get("check_failed") or {}).get("observed") or {}).get("status")
-        rounds = version.get("rounds") or {}
+        # How often each new version was tested. The old one is tested too, and that is no try.
+        rounds = {build: count for build, count in (version.get("rounds") or {}).items() if build != (version.get("old_version") or {}).get("build")}
         renamed = [OUR_CHECK.get((wish, step.get("scene"), step.get("step"))) for step in failed if step.get("reason") == "not_found"]
         run["people"][person] = {
             "our_check": [words for words in renamed if words],
             "gits_broke": first == 502 or bool(GITS_VERSION_BROKE & rounds.keys()),
-            "same_twice": last.get("how") == "rebuilt" and rounds.get(last.get("build")) == 2,
+            # One answer can be tested in two rounds. If there were as many rounds as tries, each round was a try.
+            "same_twice": last.get("how") == "rebuilt" and rounds.get(last.get("build")) == 2 and sum(rounds.values()) == tries,
             "wish": wish, "became": became, "tries": tries, "found": last.get("found", {}),
             "owner_said_fine": (last.get("owner") or {}).get("is_fine"), "old": (version.get("old_version") or {}).get("safety"),
         }
