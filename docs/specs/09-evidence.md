@@ -455,7 +455,7 @@ yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the 
 
 **Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
 
-**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
+**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 379 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
 All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
 
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
