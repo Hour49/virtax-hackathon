@@ -42,6 +42,8 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
 
   So the change is not in the app, and we did not tune it until it passed. A [second run](results/2026-12-25-055548.json) with the rule about names gave the same answers as the run of #374
   above. Both ran on the code of #334 (commit 12897f60), and no published number comes from them.
+- **The same code without the rule about names,** `ASK_ABOUT_NAMES=1`, as something to compare with ([result](results/2026-12-25-061216.json), commit 699c7350, without the change above): only F13 and F14
+  have another answer than with the rule. A person is asked about them, and nothing stops them.
 
 The part below is the run before, without the rule.
 
