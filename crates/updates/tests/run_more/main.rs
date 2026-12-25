@@ -13,6 +13,7 @@ mod held;
 #[path = "../run/held_fleet.rs"]
 mod held_fleet;
 mod itself;
+mod nobody_there;
 #[path = "../run/outside.rs"]
 mod outside;
 mod page_text;

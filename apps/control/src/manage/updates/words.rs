@@ -233,7 +233,9 @@ pub(super) fn going_on(
         | Standing::Works
         | Standing::Over { .. } => {}
     }
-    let open = open_questions(update, standing, versions.map_or(&[], |all| &all.stands));
+    let mut open = open_questions(update, standing, versions.map_or(&[], |all| &all.stands));
+    // They have a list of their own.
+    open.retain(|one| one.doubt(update) != Doubt::NobodySaw);
     if !open.is_empty() {
         text += &waits(update, &open, versions);
     }
@@ -245,6 +247,16 @@ pub(super) struct Open {
     pub question: Question,
     /// `None`: we can't read it now.
     old_version: Option<OldVersionCan>,
+}
+
+impl Open {
+    pub fn doubt(&self, update: &UpdateRecord) -> Doubt {
+        doubt_about(update, &self.question.version)
+    }
+
+    pub fn without_an_answer(&self) -> &'static str {
+        without_an_answer(self.old_version)
+    }
 }
 
 /// Also while something runs. If `stands` can't be read, only those that the run waits for are known.
@@ -327,9 +339,12 @@ fn waits(update: &UpdateRecord, open: &[Open], versions: Option<&Versions>) -> S
     let wishes = open.iter().map(|one| {
         let id = &one.question.version;
         let (wish, link) = (wish(id, versions), link(id));
-        let old_version = without_an_answer(one.old_version);
-        let (why, answer) = match doubt_about(update, id) {
-            Doubt::Page => (PAGE_DIFFERS.to_owned(), "Compare the two pages and answer"),
+        let old_version = one.without_an_answer();
+        let (why, answer) = match one.doubt(update) {
+            // `going_on` leaves the second one out.
+            Doubt::Page | Doubt::NobodySaw => {
+                (PAGE_DIFFERS.to_owned(), "Compare the two pages and answer")
+            }
             Doubt::Check => (PROVES_NOTHING.to_owned(), "Read more and answer"),
             Doubt::CheckAndPage => (
                 format!("{PROVES_NOTHING} And a page looks different."),
@@ -405,6 +420,9 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
         None => "It is being built and tested.",
         Some(VersionResult::Passed) => match doubt {
             Doubt::Page => "It works with the new release.",
+            Doubt::NobodySaw => {
+                "It works with the new release in our tests, and the owner has read what nobody saw."
+            }
             // Nobody has shown that it works.
             Doubt::Check | Doubt::CheckAndPage => "It comes along, because the owner said yes.",
         },
@@ -418,6 +436,9 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
         },
         Some(VersionResult::NeedsPerson) => match doubt {
             Doubt::Page => PAGE_DIFFERS,
+            Doubt::NobodySaw => {
+                "It works with the new release in our tests. It waits until you have read what nobody saw."
+            }
             Doubt::Check => "Its check does not show whether it works with the new release.",
             Doubt::CheckAndPage => {
                 "Its check does not show whether it works with the new release, and a page looks different."
@@ -443,7 +464,7 @@ fn failures(all: &BTreeMap<u8, LastFailure>) -> String {
     all.collect()
 }
 
-/// "It works" says nothing about these.
+/// "It works" says nothing about these. The step of its own check that nobody could do has a list of its own.
 fn not_seen(what: &NotSeen) -> String {
     let mut text = String::new();
     if !what.pages.is_empty() {

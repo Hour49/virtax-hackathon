@@ -97,6 +97,7 @@ fn a_candidate() -> Candidate {
         not_seen: NotSeen {
             pages: ["/messages".to_owned()].into(),
             journeys: [JourneyId::new("teacher").unwrap()].into(),
+            check_step: Some("journey check, step 2, on /messages".to_owned()),
         },
     }
 }
