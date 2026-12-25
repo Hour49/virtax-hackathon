@@ -21,7 +21,7 @@ const RESTARTS: Restarts = Restarts {
 };
 
 /// One run of the program. Everything that it knows about the update is in the ledger.
-fn starts(town: &Town) -> (Arc<OwnersUpdate>, Background) {
+pub fn starts(town: &Town) -> (Arc<OwnersUpdate>, Background) {
     let run = Connected {
         updates: town.updates.clone(),
         ledger: town.ledger.clone(),
@@ -45,7 +45,7 @@ async fn state(town: &Town) -> UpdateState {
     town.ledger.updates().await.unwrap()[0].state
 }
 
-async fn is_in(town: &Town, wanted: UpdateState) {
+pub async fn is_in(town: &Town, wanted: UpdateState) {
     for _ in 0..100_000 {
         if state(town).await == wanted {
             return;
