@@ -47,7 +47,8 @@ async fn an_app_that_hangs_holds_the_next_page_no_longer_than_the_router_waits()
         let hangs = visitors.recv().await;
         let mut next = visitors.recv().await.unwrap();
         let waited = began.elapsed();
-        next.read(&mut [0; 1 << 10]).await.unwrap();
+        let asked = next.read(&mut [0; 1 << 10]).await.unwrap();
+        assert_ne!(asked, 0, "nobody asked for the next page");
         next.write_all(answer).await.unwrap();
         (waited, hangs)
     };
