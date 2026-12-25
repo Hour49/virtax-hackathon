@@ -69,7 +69,8 @@ one cell spans both rows | <td rowspan=2>7a, Homework 6, 6 January, OpenW; Homew
     | <td rowspan=2>7a, Homework 6, 7 January, OpenW; Homework 7, 7 January, OpenW
 ";
 
-/// Each cell around a word counts, and not only the closest one, or only the one of the row itself.
+/// Each cell around a word counts, and not only the closest one, or only the one of the row itself. The third one is about the browser
+/// (evidence/past-us): a `usize` has 32 bits there, and the outermost of three cells doesn't fit into the same number any more.
 const TABLES_INSIDE: &str = "
 title and day are each in a table of their own | <td><table><td>Homework 6</table>, <td><table><td>6 January</table>, OpenW; \
       <td><table><td>Homework 7</table>, <td><table><td>6 January</table>, OpenW \
@@ -77,6 +78,11 @@ title and day are each in a table of their own | <td><table><td>Homework 6</tabl
       <td><table><td>Homework 7</table>, <td><table><td>7 January</table>, OpenW
 they are in one table | <td><table><td>Homework 6<td>6 January</table>, OpenW; <td><table><td>Homework 7<td>6 January</table>, OpenW \
     | <td><table><td>Homework 6<td>7 January</table>, OpenW; <td><table><td>Homework 7<td>7 January</table>, OpenW
+each is in a table of its own, and that is in another one | \
+      <td><table><td><table><td>Homework 6</table></table>, <td><table><td><table><td>6 January</table></table>, OpenW; \
+      <td><table><td><table><td>Homework 7</table></table>, <td><table><td><table><td>6 January</table></table>, OpenW \
+    | <td><table><td><table><td>Homework 6</table></table>, <td><table><td><table><td>7 January</table></table>, OpenW; \
+      <td><table><td><table><td>Homework 7</table></table>, <td><table><td><table><td>7 January</table></table>, OpenW
 ";
 
 /// The mark stands in the row with this number, or in none.

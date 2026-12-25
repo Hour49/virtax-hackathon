@@ -227,7 +227,11 @@ pub enum Itself {
 /// The gate of each is open.
 #[derive(Debug, Clone)]
 pub struct Worlds<'a> {
-    pub check: &'a Check,
+    /// For the three old worlds: the check of the old build.
+    pub old_check: &'a Check,
+    /// For the two new ones: the check of the new build. It has the same steps, by the same people. Only labels can have
+    /// another text, those that the release calls something else.
+    pub new_check: &'a Check,
     /// They use the version in the `with_wish` ones: everybody in the check, and whoever made the wish.
     pub people: &'a [PersonId],
     /// What the two new worlds run. Its renames belong to the comparison.

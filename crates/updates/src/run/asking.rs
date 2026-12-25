@@ -182,7 +182,7 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
 }
 
 /// The reason and the page stay in it, for the next try. We know as little about a page that is too large.
-fn is_silent(failure: &Failure) -> bool {
+pub(super) fn is_silent(failure: &Failure) -> bool {
     let status = failure.observed.status;
     matches!(
         failure.reason,

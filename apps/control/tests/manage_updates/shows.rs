@@ -8,11 +8,15 @@ use control::shell::site::Site;
 use serde_json::json;
 use std::collections::BTreeSet;
 use yours_core::formats::journey::JourneyId;
+use yours_core::formats::release::LabelRename;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::versions::LastFailure;
 use yours_core::text::Text;
-use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
-use yours_testkit::build::{built, update, version};
+use yours_core::version::{
+    Candidate, NotSeen, TestedVersion, Tries, Try, UpdateRecord, UpdateState, VersionRecord,
+    VersionResult,
+};
+use yours_testkit::build::{built, label_rename, looks_for, update, version};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_updates::run::{Asks, How, NotDone, Now, OldVersionCan, Question, Stands};
 
@@ -263,6 +267,71 @@ fn it_names_the_pages_and_journeys_that_the_comparison_did_not_reach() {
                 assert!(!without.contains(page.as_str()), "{without}");
             }
             assert_eq!(text.contains("teacher-plans"), has_journey, "{text}");
+        }
+    });
+}
+
+/// The last try of "steps", and the row of the version that it made: its check looked for "Colour" and "Size" before.
+async fn with_new_labels(last: impl FnOnce(Candidate) -> Try, renames: &[LabelRename]) -> String {
+    let office = Office::during(UpdateState::Migrated, None).await;
+    adds_wish(&office, "steps").await;
+    let mut new = built("steps-2");
+    let build = new.build.as_mut().unwrap();
+    let check = looks_for(&looks_for(&build.check, "Colour"), "Size");
+    build.check = check.for_release(renames).unwrap();
+    let made = Candidate {
+        version: new.id.clone(),
+        build: build.hash.clone(),
+        how: None,
+        found: Default::default(),
+        records_of: Default::default(),
+        had_in_the_copy: Default::default(),
+        owner: None,
+        not_seen: Default::default(),
+    };
+    office.ours.stage.ledger.save_version(&new).await.unwrap();
+    let tries = Tries {
+        parent: None,
+        number: 2,
+        last: last(made),
+    };
+    let row = TestedVersion {
+        tries: Some(tries),
+        ..Default::default()
+    };
+    office
+        .saves(&UpdateRecord {
+            versions: [(version("steps"), row)].into(),
+            ..record("first", UpdateState::Migrated)
+        })
+        .await;
+    let its = vec![stands(Some(VersionResult::Passed))];
+    *office.script.results.lock().unwrap() = Some(Ok(its));
+    office.page().await.text()
+}
+
+/// The wish was tested by a check that nobody has written like this, so the owner reads what was put in. One sentence for
+/// each label, and a text of the list never becomes markup.
+#[test]
+fn it_says_which_label_a_check_looked_for_in_place_of_another_one() {
+    play(async {
+        let both = [label_rename("Colour", "Shade"), label_rename("Size", NASTY)];
+        let sentences = [
+            "Its check looked for \"Shade\" in place of \"Colour\".".to_owned(),
+            format!("Its check looked for \"{NASTY}\" in place of \"Size\"."),
+        ];
+        let text = with_new_labels(Try::Built, &both).await;
+        for sentence in &sentences {
+            assert_eq!(text.matches(sentence).count(), 1, "{sentence}: {text}");
+        }
+        let text = with_new_labels(Try::Built, &both[..1]).await;
+        assert!(text.contains(&sentences[0]), "{text}");
+        assert_eq!(text.matches("Its check looked for").count(), 1, "{text}");
+        // Nothing was put in, or the last try has made no version.
+        let without = with_new_labels(Try::Built, &[]).await;
+        let not_made = with_new_labels(|_| Try::NotUsable, &both).await;
+        for text in [without, not_made] {
+            assert!(!text.contains("Its check looked for"), "{text}");
         }
     });
 }

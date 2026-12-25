@@ -7,6 +7,10 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::iter::zip;
 
+/// The number of a column: which cell of its row it is, and the same for all cells around that one. Three tables inside each
+/// other need 60 bits. In the browser (evidence/past-us) a `usize` has 32, and the comparison has to say the same there.
+pub(super) type Column = u64;
+
 /// We look at each old column with each new one, and at each word that the two have in common. This is enough for 200
 /// columns with one word that is in all of them, or for 90 with 11. Above that nobody knows which one is which.
 const MAX_LOOKS: usize = 100_000;
@@ -15,11 +19,11 @@ const MAX_LOOKS: usize = 100_000;
 const COLUMN: usize = 8;
 
 /// A word in a cell: its number, if a new row has it, and the number of the column.
-type Seen = (usize, bool, usize);
+type Seen = (usize, bool, Column);
 
 /// The old number of each new column. One that was no old one gets a number that none of them has. If all have stayed, there
 /// is nothing in the result. `None`: nobody knows.
-pub(super) fn became(mut words: Vec<Seen>, looks: &Looks) -> Option<HashMap<usize, usize>> {
+pub(super) fn became(mut words: Vec<Seen>, looks: &Looks) -> Option<HashMap<Column, Column>> {
     let [old, new] = [false, true].map(|side| {
         let of_side = words.iter().filter(|(_, is_new, _)| *is_new == side);
         let mut columns: Vec<_> = of_side.map(|(.., column)| *column).collect();
@@ -32,16 +36,16 @@ pub(super) fn became(mut words: Vec<Seen>, looks: &Looks) -> Option<HashMap<usiz
     if old == new && all_fit_their_place(&in_common) {
         return Some(HashMap::new());
     }
-    let became = zip(&new, most_in_common(&in_common, new.len())?).enumerate();
+    let became = zip(0.., zip(&new, most_in_common(&in_common, new.len())?));
     let became = became.map(|(at_new, (column, at_old))| {
         let same = at_old.and_then(|at| old.get(at));
-        (*column, same.copied().unwrap_or(usize::MAX - at_new))
+        (*column, same.copied().unwrap_or(Column::MAX - at_new))
     });
     Some(became.collect())
 }
 
 /// For each old column: how many words it has in common with each new one.
-fn in_common(words: &[Seen], [old, new]: [&[usize]; 2], looks: &Looks) -> Option<Vec<Vec<usize>>> {
+fn in_common(words: &[Seen], [old, new]: [&[Column]; 2], looks: &Looks) -> Option<Vec<Vec<usize>>> {
     let mut here = 0;
     let mut look = |more: usize| {
         here += more;
@@ -116,7 +120,7 @@ mod tests {
     /// A page can have as many columns as cells, and one word in all of them. In both tables all columns have stayed.
     #[test]
     fn nobody_looks_at_too_many_columns() {
-        let table = |columns: usize| {
+        let table = |columns: Column| {
             let row = |is_new| (1..=columns).map(move |column| (0, is_new, column));
             became(
                 [false, true].into_iter().flat_map(row).collect(),

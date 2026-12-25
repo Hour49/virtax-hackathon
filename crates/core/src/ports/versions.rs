@@ -159,7 +159,8 @@ pub enum LastFailure {
     NotUsable { why: String },
     /// Its own check passed, and something else did not: the checks of its parent, the owner's checks, or
     /// the comparison with the old release. It names the page and what kind of thing differs. It has no
-    /// text from a page, because that can be about a real person.
+    /// text from a page, because that can be about a real person. Or its check doesn't fit the labels of the
+    /// new release, so nothing was built.
     OtherTest { why: String },
 }
 

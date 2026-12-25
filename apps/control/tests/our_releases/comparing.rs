@@ -142,7 +142,8 @@ async fn compares(four_way: &Comparing) -> Result<Compared, CheckError> {
     .unwrap();
     let [old, old_again, old_with_wish, new, new_with_wish] = &worlds();
     let worlds = Worlds {
-        check: &check,
+        old_check: &check,
+        new_check: &check,
         people: &[person("pupil-1")],
         release: &second_release(),
         old,
