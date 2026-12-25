@@ -145,7 +145,7 @@ for wish in "${asks[@]}"; do
         waits "$PAGE_SECONDS" shows owner "a[href=\"/updates/look?version=$wish\"]"
     done
 done
-# The switch comes about a second after the last yes, and it belongs to the four windows.
+# The switch comes soon after the last yes, and it belongs to the four windows.
 [ "${#asks[@]}" = 0 ] || is_high 360 || gives_up "the owner's window can't be made lower"
 
 says "waiting for the switch"

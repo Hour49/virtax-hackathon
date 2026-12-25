@@ -100,7 +100,7 @@ class TwoCtrlC(unittest.TestCase):
 
     def test_a_shell_that_a_take_has_just_started_ends_and_cleans_up_nothing(self):
         """For a moment after the fork such a shell still has the script's traps. A TERM must end it, or its moves go on."""
-        for script in ("demo/record/break-it-take.sh", "demo/record/switch-take.sh"):
+        for script in ("demo/record/break-it-take.sh", "demo/record/pointer.sh", "demo/record/switch-take.sh"):
             with self.subTest(script), tempfile.TemporaryDirectory() as folder:
                 just_started = '(ends 143; echo "it went on") || echo "ended with $?"\ntrap - EXIT\n'
                 ended = run(FAKES + cleanup_of(script, "ends") + just_started, folder, "TERM")

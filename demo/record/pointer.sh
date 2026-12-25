@@ -6,6 +6,8 @@ says() { echo "$(date +%T) $*"; step=$*; }
 tells() { printf '%s\n' "$2" >"$TAKE_FACTS/$1.tmp" && mv "$TAKE_FACTS/$1.tmp" "$TAKE_FACTS/$1"; } # NAME TEXT
 ends() { # [CODE]: the exit code after a signal
     local code=${1:-$?}
+    # Only in the script's own shell: one that bash has just forked still has these traps for a moment.
+    [ "$BASHPID" = "$$" ] || exit "$code"
     trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
     # With the screen the film ends too, and it keeps the name of a film that is not complete.
