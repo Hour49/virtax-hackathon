@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_update_take import HERE, LIB, together
+from test_update_take import HERE, LIB, PATIENCE, together
 
 MORE = r"""
 win() { echo "win $1 $2 $3 $4 $5 ${8:-1.5}" >>"$LOG"; echo 7 >"$STAGE_RUN/win-$1.pid"; }
@@ -86,11 +86,11 @@ def take(sign="asleep", **env):
         helper = subprocess.Popen(["bash", "-c", run, facts, sign, folder / "log"])
         environment = os.environ | {
             "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "STAGE": str(folder / "stage"), "TAKE_FACTS": str(facts), "PLAYWRIGHT": "/nowhere",
-            "PAGE_SECONDS": "3", "CLICK_AFTER": "0", "TEST": str(os.getpid()), "LOG": str(folder / "log"), "MODEL": str(folder)} | env
+            "CLICK_AFTER": "0", "TEST": str(os.getpid()), "LOG": str(folder / "log"), "MODEL": str(folder)} | env
         script = subprocess.Popen(["bash", folder / "tree-take.sh"], env=environment, text=True, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            said, _ = script.communicate(timeout=20)
+            said, _ = script.communicate(timeout=PATIENCE)
         except subprocess.TimeoutExpired:
             os.killpg(script.pid, signal.SIGKILL)
             raise AssertionError(f"it did not end: {script.communicate()[0][-2000:]}") from None

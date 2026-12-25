@@ -19,7 +19,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
-PATIENCE = 30  # seconds. Only a failing test waits that long.
+PATIENCE = 120  # seconds, on a busy computer too. Only a test that hangs waits that long, and scripts-test/run ends a file after 300.
 LIB = r"""
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes" "$STAGE_RUN/frame"; export STAGE_RUN; echo stage_up >>"$LOG"; }
 stage_down() {
@@ -156,11 +156,16 @@ FACTS = {"public": "127.0.0.1:18180", "owner": "teacher-2", "release": "release-
              ("pupil-3", {}), ("teacher-1", {"opens": "Missed deadlines"}), ("parent-2", {"opens": "This week"}), ("teacher-2", {"opens": None}))]}
 
 
+class Over(Exception):
+    """The take has ended, so its run waits for nothing any more."""
+
+
 class Take:
     """update-take.sh, and `run` in a thread of its own as the run that it films."""
 
     def __init__(self, run, after_ready=None, **env):
         self.folder = pathlib.Path(tempfile.mkdtemp(prefix="take-"))
+        self.over, self.run = threading.Event(), threading.Thread(target=self.runs, args=(run,), daemon=True)
         try:
             for name in ("bin", "stage", "facts", "model"):
                 (self.folder / name).mkdir()
@@ -180,7 +185,7 @@ class Take:
                 "PLAYWRIGHT": "/nowhere", "TEST": str(os.getpid()), "MODEL": str(self.folder / "model"), "LOG": str(self.log)} | env
             script = subprocess.Popen(["bash", self.folder / "update-take.sh"], env=environment, text=True, stdin=subprocess.DEVNULL,
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
-            threading.Thread(target=run, args=(self,), daemon=True).start()
+            self.run.start()
             if after_ready is not None:
                 self.waits_for("facts", "ready")
             try:
@@ -194,16 +199,30 @@ class Take:
             takes = self.folder / "stage/run.x/takes"
             self.takes = sorted(one.name for one in takes.iterdir()) if takes.exists() else []
         finally:
+            # First the thread, then the folder that it writes into.
+            self.over.set()
+            if self.run.ident:
+                self.run.join()
             shutil.rmtree(self.folder, ignore_errors=True)
+
+    def runs(self, run):
+        try:
+            run(self)
+        except Over:
+            pass
 
     def tells(self, name, text=""):
         (self.facts / f"{name}.tmp").write_text(text)
         (self.facts / f"{name}.tmp").rename(self.facts / name)
 
-    def waits_for(self, *path):
+    def waits(self, comes):
         end = time.monotonic() + PATIENCE
-        while not self.folder.joinpath(*path).exists() and time.monotonic() < end:
-            time.sleep(0.01)
+        while not comes() and time.monotonic() < end:
+            if self.over.wait(0.01):
+                raise Over
+
+    def waits_for(self, *path):
+        self.waits(self.folder.joinpath(*path).exists)
 
     def pressed(self):
         return [line.removeprefix("press ") for line in self.does if line.startswith("press ")]
@@ -222,9 +241,8 @@ def whole(take, asks="missed-deadlines put-away", facts=FACTS, keeps="parent-2")
     take.waits_for("model", "begun")
     take.tells("asks", asks)
     # The run says it when each question has its answer.
-    answered, end = take.folder / "model/answered", time.monotonic() + PATIENCE
-    while time.monotonic() < end and not (answered.exists() and answered.read_text() == asks):
-        time.sleep(0.01)
+    answered = take.folder / "model/answered"
+    take.waits(lambda: answered.exists() and answered.read_text() == asks)
     take.tells("switched", keeps)
 
 
@@ -287,7 +305,7 @@ class TheTake(unittest.TestCase):
 
     def test_the_yes_to_something_that_could_not_be_shown_is_pressed_too(self):
         # Of put-away's page only this button is there. The other wish has the usual one.
-        take = Take(whole, UNSEEN="put-away", PAGE_SECONDS="2")
+        take = Take(whole, UNSEEN="put-away")
         self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
         self.assertEqual([button(line) for line in take.pressed()].count("owner yes"), 2)
 
@@ -299,11 +317,10 @@ class TheTake(unittest.TestCase):
             take.tells("begin")
             take.waits_for("model", "begun")
             take.tells("asks", asks)
-            said, end = take.folder / "model/answered", time.monotonic() + PATIENCE
-            while time.monotonic() < end and not (said.exists() and sorted(said.read_text().split()) == asks.split()):
-                time.sleep(0.01)
+            said = take.folder / "model/answered"
+            take.waits(lambda: said.exists() and sorted(said.read_text().split()) == asks.split())
             take.tells("switched")
-        once, busy = together(*(lambda env=env: Take(answered, TO_READ="handed-in this-week", PAGE_SECONDS="5", **env) for env in ({}, {"BUSY": "1"})))
+        once, busy = together(*(lambda env=env: Take(answered, TO_READ="handed-in this-week", **env) for env in ({}, {"BUSY": "1"})))
         for take, presses in ((once, 1), (busy, 2)):
             with self.subTest(presses):
                 self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
@@ -326,6 +343,7 @@ class TheTake(unittest.TestCase):
         take = Take(whole, FILM_DIES="1")
         self.assertEqual(take.code, 1, take.said)
         self.assertIn("the film has ended", take.filmed)
+        self.assertFalse(take.run.is_alive(), "its run still waits, and would write into a folder that is gone")
         self.assertNotIn("owner Begin", [button(line) for line in take.pressed()])
 
     def test_an_update_without_a_question_is_filmed_to_its_end(self):
@@ -358,16 +376,17 @@ class TheTake(unittest.TestCase):
         self.assertTrue(last_yes < take.does.index(up[0]) and take.does.index(up[3]) < first_again, take.does)
 
     def test_the_owners_window_stays_while_its_update_is_not_over(self):
-        take = Take(whole, STILL_GOES_ON="1", PAGE_SECONDS="2")
+        take = Take(whole, STILL_GOES_ON="1", PAGE_SECONDS="5")
         self.assertEqual(take.code, 1, take.said)
         self.assertIn("not in time: shows owner form", take.filmed)
         self.assertEqual([line for line in take.does if line.startswith("up ")], [])
 
     def test_a_menu_entry_that_does_not_open_its_page_is_a_failed_take_after_one_press(self):
         # The menu and the heading are looked at each on its own: with one of them right, the other still ends the take.
-        for why, presses, missing in (({"NO_ENTRY": "1"}, 0, "a:text-is"), ({"WRONG": "menu"}, 1, "aria-current"), ({"WRONG": "heading"}, 1, "app:h1")):
+        some = (({"NO_ENTRY": "1"}, 0, "a:text-is"), ({"WRONG": "menu"}, 1, "aria-current"), ({"WRONG": "heading"}, 1, "app:h1"))
+        takes = together(*(lambda why=why: Take(whole, PAGE_SECONDS="5", **why) for why, _, _ in some))
+        for take, (why, presses, missing) in zip(takes, some):
             with self.subTest(why):
-                take = Take(whole, PAGE_SECONDS="2", **why)
                 self.assertEqual(take.code, 1, take.said)
                 self.assertRegex(take.filmed, "window 1 opens .Missed deadlines. in the menu of the app: not in time")
                 self.assertIn(missing, take.filmed)
