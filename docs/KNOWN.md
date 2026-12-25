@@ -105,7 +105,7 @@ State them plainly. The README and the video script are written from this file.
   saved.
 - **What people save while an update is being tested is in no test.** The search for people's saved records runs in a copy of the live data. Whatever somebody saves with their
   wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
-- **The new split of an update's tests has not run on virtax.** The check of a wish and the owner's checks now run in our invented school, on invented data, and only those of the
+- **The new split of an update's tests has not run on virtax.** The check of a wish on its new version and the owner's checks now run in our invented school, on invented data, and only those of the
   owner that just read run on the copy of the live data too. The comparison runs on that copy, as before. In every update that is stored from virtax, all of them still ran on the
   copy. The first run with the split is planned for 30 December 2026.
 - **Somebody else's data can still send people to the normal app for a while.** The test of an old version runs the wish's own check and all of the owner's checks

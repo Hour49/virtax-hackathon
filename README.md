@@ -19,7 +19,7 @@ its check runs on invented data, and its pages and saves are compared on a copy 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
 
-**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. Once more, both ran in one installation.
+**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. Once more, both ran in one installation. In all these updates the wishes' checks still ran on the copy of the live system, not on invented data.
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
