@@ -26,6 +26,8 @@ import fill  # noqa: E402
 RUN_7 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-131008.txt").read_text(encoding="utf-8")
 RUN_8 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-150835.txt").read_text(encoding="utf-8")
 RUN_12 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-181506.txt").read_text(encoding="utf-8")
+# The filmed run: a script moved a pointer over the owner's pages in a browser.
+FILMED = (EVIDENCE / "golden-2/results/golden-2-2026-12-25-041815.txt").read_text(encoding="utf-8")
 TEMPLATE = (HERE / "index.template.html").read_text(encoding="utf-8")
 NAME_7, NAME_8, NAME_9 = "golden-2-2026-12-24-131008", "golden-2-2026-12-24-150835", "golden-2-2026-12-24-160230"
 EVERY = [f"{person}-{when}.html" for person in fill.PEOPLE for when in ("before", "after")]
@@ -430,6 +432,15 @@ class Writes(unittest.TestCase):
             self.assertEqual(filled.code, 2 if words else 0, filled.said)
             self.assertIn(words or "", filled.said)
 
+    def test_a_filmed_run_says_that_the_pointer_pressed_and_needs_its_yes_for_each_wish(self):
+        """There the program that looks at each question leaves the button to the pointer, and the pointer's yes is a check of its own."""
+        said = "    ok  the owner has said yes on their page, with the pointer of the take: put-away: wanted and got 'teacher-2 true'\n"
+        for text, words in ((FILMED, None), (counted(changed(FILMED, said, "")), "said yes to: missed-deadlines"),
+                            (changed(FILMED, said, said.replace("got 'teacher-2 true'", "got 'teacher-2 false'")), "said yes to: missed-deadlines")):
+            filled = Filled(text, "--draft")
+            self.assertEqual(filled.code, 2 if words else 0, filled.said)
+            self.assertIn(words or "", filled.said)
+
     def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
         run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
         broke = ("once because our server waited for a busy disk. In that run 1 of its 685 looks at a page showed an error page, and every answered save was there.")
@@ -462,7 +473,8 @@ class Writes(unittest.TestCase):
     def test_the_sentence_about_the_owners_buttons_follows_the_lines_of_the_run(self):
         asked = ", and the yes when the owner was asked about 2 versions that looked different."
         for run, words in ((RUN_8, "A test program pressed the owner's buttons: “Begin”" + asked),
-                           (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked)):
+                           (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked),
+                           (FILMED, "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”" + asked)):
             with self.subTest(words[:50]):
                 filled = Filled(run, "--draft")
                 self.assertEqual(filled.code, 0, filled.said)

@@ -606,6 +606,7 @@ People who stay on their old version get a fresh fork of it.
 | 12, 18:15 | None. The real AI, and the owner's real pages | **Failed: 1 of 47 checks, by one error page of ours in 685** ("This is taking longer than usual", 503): a data request waited 1.5 s for the ledger, whose disk was busy. The script ended by itself, the wishes ended as in run 8, and all 36 answered saves are there once |
 | 13, 21:04 | None. The real AI, and the owner's real pages | **Passed: 47 of 47 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 590, and all 31 answered saves are there once |
 | 14, 23:21 | None. The real AI, and the owner's real pages | **Passed: 47 of 47 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 595, and all 32 answered saves are there once |
+| 15, 04:18 on 25 December, the run of the film | None. The real AI, and the owner's real pages in a browser, pressed by a script's pointer | **Passed: 50 of 50 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 605, and all 31 answered saves are there once |
 
 **Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 
