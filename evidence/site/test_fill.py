@@ -378,7 +378,7 @@ class Writes(unittest.TestCase):
         self.assertEqual(filled.code, 0, filled.said)
         for words in ('class="draft"', 'class="wait"', "waits for", "The film", "served from containers", "{{"):
             self.assertNotIn(words, filled.page)
-        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Run it</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>.", "<h3>The repository</h3>",
+        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Try it yourself</h3><p>Make a wish, try it, and keep it or not", "<pre>demo/start</pre>", "Containers stand in for virtax, and our program's memory for the database, so it shows the product and nothing about isolation, memory or speed.", "<h3>Our tests and attacks</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>.", "<h3>The repository</h3>",
                       '<li class=""><b>33 of 33</b> saves that got an answer during the update were there afterwards, each once</li>'):
             self.assertIn(words, filled.page)
 
@@ -480,7 +480,7 @@ class Writes(unittest.TestCase):
         self.assertIn(f"{run_12} failed by a known cause (REPAIRED), and its own lines don't say what people saw", filled.said)
 
     def test_the_real_page_refuses_a_mark_that_waits(self):
-        waits = Filled(KEPT, shown=EVERY, template=changed(TEMPLATE, "<h3>Run it</h3>", '<h3>Run it</h3><span class="wait">waits for something</span>'))
+        waits = Filled(KEPT, shown=EVERY, template=changed(TEMPLATE, "<h3>Try it yourself</h3>", '<h3>Try it yourself</h3><span class="wait">waits for something</span>'))
         self.assertEqual((waits.code, waits.page), (2, None), waits.said)
         self.assertIn("still has a mark that waits", waits.said)
 

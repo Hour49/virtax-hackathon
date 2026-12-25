@@ -48,8 +48,8 @@ State them plainly. The README and the video script are written from this file.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
 - **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
-  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
-  may see and do. It will matter more when versions can be shared. Found by reading, not run.
+  the real one. The prompt forbids the AI to use that clock, and a search finds where it forgot that, but a version that hides its call gets
+  through. Such a version still gets only what its own user may see and do. It will matter more when versions can be shared. Found by reading, not run.
 
 ## Power cuts, virtax and memory
 
@@ -149,7 +149,8 @@ State them plainly. The README and the video script are written from this file.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
-  within seconds. If it only says that it is busy, nothing is paid and we wait.
+  within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
+  question after a lost answer has neither the earlier failure nor the change so far (found by reading, not run).
 - Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
   blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
   the check of a wish opens, that wish does not come along, and the reason blames its code.
@@ -195,10 +196,11 @@ State them plainly. The README and the video script are written from this file.
   That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
   (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
-- **Somebody can say yes to a wish that can't come along to the next release, and we don't tell them.** When a wish is made, nobody runs the
-  owner's checks on it. An update does, and it refuses a version that fails one. Then its people get the old version if that is safe with the
-  new data, otherwise the normal app. One of our ten wishes is like that: wish 5 writes "tomorrow" in place of a date, and a check of the owner looks
-  for the date. The checks of release 2 refused its right version in containers (`evidence/faults/README.md`, "Why, in the first run", point 5).
+- **Whether a new wish will come along at the next update is only a guess.** Before the yes, the owner's checks of today's release run on it, and
+  if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
+  warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
+  tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
+  This was tested on fakes only, not on virtax, and how much longer a wish takes with it is not measured.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -458,8 +460,10 @@ State them plainly. The README and the video script are written from this file.
 
 ## Sleeping machines, limits and safety
 
-- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
-  how much time that takes.
+- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel). In our one
+  measurement, such a question took about 0.3 ms and a whole request through the tunnel 1.4 (middles of 200, seen in a nested VM, no measure of virtax's
+  speed: `crates/adapters/virtax/examples/dial-2026-12-24.txt`). It ran inside the VM, on the server itself, while in our runs `control` is outside of it, so
+  its questions go a longer way. Nobody has measured the longer way, or any of it under load.
 - Each time a fork sleeps, it takes more room on the disk, and removing the fork gives back all of it. So we count the sleeps: a fork sleeps at
   most seven times, and then it is removed, and its person gets a new one. Nothing of theirs is in a fork.
 - We take 192 MiB for each sleep. That is an estimate for a fork that writes little: four forks in two runs took it when they had answered one page
@@ -558,9 +562,32 @@ State them plainly. The README and the video script are written from this file.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 - **Many of our tests with Docker make networks of their own and remove them:** `guests/class-app/test` (also with `--serve`), `releases/test`,
-  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others, and so does the demo. On a computer with Tailscale, each network that is
+  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others. On a computer with Tailscale, each network that is
   made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
   result). `docker build`, and a container on Docker's default bridge, did not do that.
+- **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
+  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
+  - **It has run on one usual Linux computer only:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by its authors. `demo/test` passed
+    in its one run without the wishes and in its two runs with them, the second one merged with `next` (e9f37183 with ad55508c). A script found the three places right
+    in Firefox 153.9 and Chromium 156, and it made, tried and kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we
+    tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried
+    WSL, a Mac, rootless Docker or SELinux.
+  - The pages of a wish don't show "What the AI decided for you" ([spec 04](specs/04-wish-builder.md#what-the-ai-decided-for-you)). The AI is asked for that separately,
+    and the demo has no recorded answer to this question.
+  - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
+    container for each person would end that. The demo plays only recorded answers, and we have read their code.
+  - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash
+    handler of the computer doesn't ask for that limit. The one of WSL doesn't (tried on 25 December). That of systemd does, by
+    [its manual](https://man7.org/linux/man-pages/man8/systemd-coredump.8.html).
+  - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
+    remote Docker.
+  - After `kill -9`, the containers of the versions stay until the next start: four, and up to eight of wishes. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
+  - If the relay beside a version turns bad, the demo gives that version up. The relay itself runs on until the demo ends, with half a processor at most.
+  - If one of the first four containers dies, nobody makes it again, and the terminal says nothing. If it is the one of the normal app, that hits everybody without
+    a version, and every wish. A new start of the demo helps.
+  - A `docker` command that hangs has no time limit. No new version comes then, and Ctrl-C waits for it too, so only `kill -9` ends the demo.
+  - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
+  - If a recorded answer ever failed its test, the page would say "We tried three times and it didn't work." The demo has tried once and has no second answer.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran

@@ -37,13 +37,13 @@ The plan lets some sentences be said only if something is true. A condition coun
 | `kill` | A stored run that passed killed the real `control` in its own switch, with a browser open | The film opens with its name and the planted mistake, and the words about a test program stand at the mistake's old place |
 | `mark` | That run has a kill on each side of the mark, and says which release was live after each. Needs `kill` | "Killed before this mark, it goes back. After it, forward." is left out |
 | `red-check` | `evidence/golden-1/results/red-without-the-change.txt` is in `next` (it is, since 25 December 2026) | "..., and a check." |
-| `leaf` | In the take of 0:50 a leaf is asleep and wakes | "It can sleep until they come back." is left out |
+| `leaf` | In the take of 0:50 a leaf is asleep and wakes | "It can sleep while nobody uses it." is left out |
 | `all-stored` | Everything that the film shows is in `next` | "The raw output is in the repository." |
 | `run-stored` | The output of the run that we recorded is in `next` | "Its output is in the repository." is left out |
 
 In the cut of 165 seconds the recorded run needs one of two: `--lost N M` (answered saves), or `--not-ended` if it lost none but did not get to its end.
 
-**The two pauses** are measured in the take: `--pause page-back=AT,LONG` (0:00, only with `kill`) and `--pause switch=AT,LONG` (1:00). `AT` is the second of its shot in which the pause begins, `LONG`
+**The two pauses** are measured in the take: `--pause page-back=AT,LONG` (0:05, only with `kill`) and `--pause switch=AT,LONG` (1:00). `AT` is the second of its shot in which the pause begins, `LONG`
 how many seconds it lasts. **The film is cut by the plan's table, and a pause changes no shot.** The words before it and after it get the time that it leaves. If they don't fit, they are too fast and the check is red
 (with hardly any time left, `make` writes no file at all):
 then the take is cut differently, or the plan needs other words or times. Until somebody measured a pause, a line in square brackets stands in the file. `burn` refuses such a line, and also "N of M".
@@ -53,4 +53,4 @@ then the take is cut differently, or the plan needs other words or times. Until 
 ## In the picture
 
 White on a dark box, about 46 px high at 1920x1080. Normally in the lowest 130 lines, which the drawings leave empty. Takes have a strip of their own at the bottom,
-or will get one from `label.sh` (`STRIPS`: six shots of the film, two of the other cut, and the terminal in place of a real kill). There the box is above it, in lines 896 to 1016. On a phone held sideways the letters are about 20 px high, on one held upright about 9 px. That is small.
+or will get one from `label.sh` (`STRIPS`: six shots of the film, two of the other cut, and the terminal in place of a real kill). There the box is above it, in lines 896 to 1016. In the wish's take the button "Send my wish" stands in those lines: the subtitle that begins before it is pressed stands right of it (`BESIDE`, the style `beside`). On a phone held sideways the letters are about 20 px high, on one held upright about 9 px. That is small.

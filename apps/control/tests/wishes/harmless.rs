@@ -6,12 +6,13 @@ use control::frame::ManagePage;
 use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{App, Became, Choice, Earlier, Now, Page};
 use control::manage::wishes::words::{NotSent, Shows};
+use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::{Card, No};
+use yours_wishes::build::{Card, Misses, No, OwnerChecks};
 use yours_wishes::owner::ForOwner;
 
 /// It gets out of an attribute, a text field, a title and a comment.
@@ -34,6 +35,10 @@ fn trying() -> Trying {
         not_noticed: vec![],
         not_looked_at: vec![],
         cards: vec![nasty_card()],
+        owner_checks: OwnerChecks::Fails {
+            role: Role::Pupil,
+            misses: Misses::Text(Text::new(NASTY).unwrap()),
+        },
     }
 }
 
@@ -219,6 +224,7 @@ fn what_is_for_the_owner_is_on_no_page() {
             not_noticed: vec![],
             not_looked_at: vec![],
             cards: vec![],
+            owner_checks: OwnerChecks::Passed,
         },
     );
     let unsure = &Unsure::default();

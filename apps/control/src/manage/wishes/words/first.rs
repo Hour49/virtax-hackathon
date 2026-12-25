@@ -5,8 +5,8 @@ use super::super::forms::Deed;
 use super::super::places::Unsure;
 use super::super::stands::{App, At, Became, Choice, Earlier, Now, Page};
 use super::parts::{
-    Form, act, ask_again, bright, button, decided, form, line, look_at, open_my_app, press, quote,
-    sentence, tried, use_this, went_wrong,
+    Form, act, ask_again, bright, button, decided, form, line, look_at, next_update, open_my_app,
+    press, quote, sentence, tried, use_this, went_wrong,
 };
 use super::{Around, MAKE, NEEDS_AI, NO_AI, Told, WHAT, says};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
@@ -275,11 +275,12 @@ fn waiting(changes: bool) -> String {
 fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_>) -> String {
     format!(
         "{}{}<p>It is your own app with the change. Only the new part can save something.</p>\
-         <p>You can try it for {}. Until you say yes, your app stays as it is.</p>{}{}{}\
+         <p>You can try it for {}. Until you say yes, your app stays as it is.</p>{}{}{}{}\
          <h2>Did you try it?</h2>{}",
         quote(words),
         act(&[bright("Try it", around.trial)]),
         left(trying.until.since(around.now)),
+        next_update(&trying.owner_checks),
         decided(&trying.cards),
         look_at(unsure),
         tried(&trying.says),

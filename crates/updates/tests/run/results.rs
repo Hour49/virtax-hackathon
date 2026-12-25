@@ -1,7 +1,8 @@
 //! What the owner sees of each version (`Updates::results`). It only reads.
 
 use crate::stage::{
-    BROKEN, GOOD, LOOKS_NEW, LOSES_ONE, NEW, Program, Stage, Wish, a_wish, answer, not_seen,
+    BROKEN, GOOD, LOOKS_NEW, LOSES_ONE, NEW, Program, Stage, UNANSWERED, Wish, a_wish, answer,
+    not_seen,
 };
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -101,6 +102,27 @@ fn tries_that_failed(stage: &Stage, program: &Program, name: &str) -> Vec<u8> {
     let all = stands(stage, program).into_iter();
     let mut its = all.filter(|one| one.version.as_str() == name);
     its.next().unwrap().failures.into_keys().collect()
+}
+
+/// The next try hears nothing of it, and the owner does, also if nothing else ever went wrong. Nobody gets an empty
+/// reason.
+#[test]
+fn a_try_without_an_answer_has_its_reason_for_the_owner() {
+    let why = "There was no answer.".to_owned();
+    let no_answer = LastFailure::NotUsable { why };
+    for tries in [&[UNANSWERED; 3], &[BROKEN, UNANSWERED, BROKEN]] {
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, Some(Unsafe))]);
+        let program = stage.program();
+        stage.begins(&program);
+        until(&stage, &program, UpdateState::VersionsTested);
+        let all = stands(&stage, &program);
+        let expected = (Some(VersionResult::Failed), 3);
+        assert_eq!(by_name(&all)["steps"], expected, "{tries:?}");
+        assert_eq!(stage.builds.orders().len(), 3, "each try is used up once");
+        let reasons = all[0].failures.values().map(|why| *why == no_answer);
+        let expected = tries.map(|makes| makes == UNANSWERED);
+        assert_eq!(reasons.collect::<Vec<_>>(), expected, "{all:?}");
+    }
 }
 
 /// The no stored a reason for this try, and the yes makes it the one that people get.

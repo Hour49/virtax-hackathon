@@ -51,8 +51,8 @@ pub(super) async fn connect(
     school: LiveSchool,
 ) -> Result<Parts, WiringError> {
     let fakes = Fakes::new(school).await?;
-    let releases = fakes.releases().await?;
-    let mut mounted = mount(fakes.ports(), router, owners, random()?).await?;
+    let releases = Arc::new(fakes.releases().await?);
+    let mut mounted = mount(fakes.ports(releases.clone()), router, owners, random()?).await?;
     let updates = Arc::new(fakes.updates(&mounted, releases).await?);
     let owners_update = mounted.connect_updates(updates.clone(), fakes.platform.clone());
     Ok(Parts {
@@ -114,7 +114,7 @@ impl Fakes {
         })
     }
 
-    fn ports(&self) -> Ports {
+    fn ports(&self, releases: Arc<FakeReleases>) -> Ports {
         Ports {
             live: self.live.clone(),
             release: self.live.clone(),
@@ -124,6 +124,7 @@ impl Fakes {
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             kept: self.kept.clone(),
+            releases,
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             runner: self.runner.clone(),
@@ -182,7 +183,7 @@ impl Fakes {
     async fn updates(
         &self,
         mounted: &Mounted,
-        releases: FakeReleases,
+        releases: Arc<FakeReleases>,
     ) -> Result<Updates, WiringError> {
         let one_pause = OnePause::default();
         let copier = Copier::new(copy::Parts {
@@ -223,7 +224,7 @@ impl Fakes {
             live: self.live.clone(),
             release: self.live.clone(),
             fleet: self.fleet.clone(),
-            releases: Arc::new(releases),
+            releases,
             build: Arc::new(build),
             checks: Arc::new(checks),
             four_way: Arc::new(FakeFourWay::all_same()),
