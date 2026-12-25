@@ -162,6 +162,7 @@ impl Fakes {
             contract: 1.try_into().map_err(wrong)?,
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
         });
         Ok(releases)
     }
@@ -246,19 +247,33 @@ impl Fakes {
             machines: self.platform.clone(),
             networks: self.platform.clone(),
             disks: self.platform.clone(),
-            filler: Arc::new(Filled),
+            filler: Arc::new(Filled(self.database.clone())),
             image,
             size: SIZE,
         }))
     }
 }
 
-/// `FakeLive` brings the invented school with it.
-struct Filled;
+/// Tells the fake database what is in the machine.
+struct Filled(Arc<FakeDatabase>);
 
 impl SchoolFiller for Filled {
-    fn fill<'a>(&'a self, _: &'a MachineId, _: &'a ReleaseId) -> Answer<'a, (), StepError> {
-        Box::pin(async { Ok(()) })
+    fn fill<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        release: &'a ReleaseId,
+    ) -> Answer<'a, (), StepError> {
+        Box::pin(async move {
+            // The second release changes no data here, so both have the same school.
+            let school = FakeLive::new(School::invented(), release.clone());
+            let rows = school
+                .point(&World::Live)
+                .map_err(|error| StepError::Failed {
+                    why: error.to_string(),
+                })?;
+            self.0.add_school(machine.clone(), rows);
+            Ok(())
+        })
     }
 }
 

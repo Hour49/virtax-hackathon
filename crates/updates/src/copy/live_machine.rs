@@ -99,6 +99,7 @@ impl LiveMachine {
             disk,
             network,
             last_used: parts.clock.now(),
+            sleeps: 0,
         };
         self.save(&mut row, MachineState::Running).await?;
         Ok(id)
@@ -122,6 +123,20 @@ impl LiveDatabase for LiveMachine {
             Err(PlatformError::Refused {
                 why: format!("the ledger names {} live databases", running.len()),
             })
+        })
+    }
+
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.parts.machines.pause(&machine).await
+        })
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.parts.machines.resume(&machine).await
         })
     }
 

@@ -9,10 +9,12 @@
 #[path = "../../../core/tests/files/calls.rs"]
 mod calls;
 mod crash;
+mod cut_off;
 mod end;
 mod gone;
 mod held;
 mod held_fleet;
+mod invented_school;
 mod later;
 mod not_now;
 mod order;
@@ -23,6 +25,7 @@ mod owner_meanwhile;
 mod proves;
 mod results;
 mod room;
+mod saves_since;
 mod side_by_side;
 mod slow;
 mod speed;

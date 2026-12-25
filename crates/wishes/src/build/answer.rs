@@ -22,7 +22,8 @@ pub(super) struct Known {
     /// The links, headings and labels that the app keeps in every release.
     app_names: Vec<Label>,
     /// The words of each person's name and of each assignment's title. In a name of the check, they would
-    /// tell the writer of the code what the test expects. Each has at least one word.
+    /// tell the writer of the code what the test expects. On a card, they would be about nobody that its reader knows.
+    /// Each has at least one word.
     answers: Vec<Vec<String>>,
     /// What each person of the test school is.
     roles: BTreeMap<PersonId, Role>,
@@ -73,6 +74,13 @@ impl Known {
 
     pub(super) fn role(&self, person: &PersonId) -> Option<Role> {
         self.roles.get(person).copied()
+    }
+
+    /// Is a person of the test school or the title of an assignment in it?
+    pub(super) fn names_somebody(&self, text: &str) -> bool {
+        let words = words(text);
+        let mut answers = self.answers.iter();
+        answers.any(|answer| words.windows(answer.len()).any(|some| some == answer))
     }
 
     /// A "no" ends the wish, so it comes as `Stop::No`.
@@ -126,12 +134,7 @@ impl Known {
         let names = json!(names);
         let mut all = Vec::new();
         texts(&names, &mut all);
-        let shows = |text: &&str| {
-            let words = words(text);
-            let mut answers = self.answers.iter();
-            answers.any(|answer| words.windows(answer.len()).any(|some| some == answer))
-        };
-        match all.into_iter().find(shows) {
+        match all.into_iter().find(|text| self.names_somebody(text)) {
             None => Ok(()),
             Some(text) => Err(NotUsable(format!(
                 "\"{text}\" in names shows what the test expects. Choose a name without people and \

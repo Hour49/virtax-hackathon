@@ -48,6 +48,8 @@ struct Open {
     uncertain_saves: usize,
     /// We gave up one of its reads. It stays so until the page ends.
     took_too_long: bool,
+    /// We refused one of its saves, because there were too many. It stays so until the page ends.
+    too_many_saves: bool,
     /// Only for a visit to a test world.
     watch: Option<Watch>,
 }
@@ -148,6 +150,19 @@ impl Pages {
         }
     }
 
+    /// We refused a save that came with this pass, which is the pass of an open page.
+    pub(crate) fn save_refused(&self, pass: &Pass) {
+        if let Some(open) = self.lock().open.get_mut(&pass.request) {
+            open.too_many_saves = true;
+        }
+    }
+
+    pub(crate) fn too_many_saves(&self, request: &RequestId) -> bool {
+        let table = self.lock();
+        let open = table.open.get(request);
+        open.is_some_and(|open| open.too_many_saves)
+    }
+
     pub(crate) fn took_too_long(&self, request: &RequestId) -> bool {
         let table = self.lock();
         table
@@ -196,6 +211,7 @@ impl Open {
             running: 0,
             uncertain_saves: 0,
             took_too_long: false,
+            too_many_saves: false,
             watch,
         }
     }

@@ -22,9 +22,11 @@ begin() {
     # Ctrl+c also reaches `tee`. It has to stay until the end, or the cleanup would write to nobody and die.
     exec </dev/null > >(trap '' INT TERM HUP && exec tee "$file") 2>&1
     writer=$!
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
+    exec {said}>&1 # for the_end: the script can be cut off while its output goes somewhere else, as in `in_background ... >FILE`
+    # Not `exit 130`: a second ctrl+c, before the_end ignores it, would then end the script without a cleanup.
+    trap 'the_end 129' HUP
+    trap 'the_end 130' INT
+    trap 'the_end 143' TERM
     trap the_end EXIT
     echo "command:  ${0#"$ROOT"/}"
     echo "commit:   $(git -C "$ROOT" rev-parse HEAD)${changed:+ with changes that are not committed}"
@@ -57,11 +59,12 @@ end_of() {
     done
 }
 
-the_end() {
-    local code=$? try left=unknown
+the_end() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} try left=unknown containers
     trap '' HUP INT TERM PIPE # once it cleans up, nothing stops it
     trap - EXIT
-    set +e
+    set +e +m # cut off inside of `in_background`, job control is still on, and an older bash then reports each job that ends
+    exec >&"$said" 2>&1
     echo "== cleanup"
     end_of $(jobs -rp)
     # `docker run --rm` removes a container that ends. One that never started is removed by `prune`.
@@ -77,10 +80,16 @@ the_end() {
         echo "STILL THERE after $try tries, with the label $LABEL"
         code=1
     fi
-    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL"; code=1; }
+    if ! containers=$(docker ps -aq --filter "label=$LABEL"); then
+        echo "NOBODY KNOWS if there are still containers with the label $LABEL: docker gave no answer"
+        code=1
+    elif [ -n "$containers" ]; then
+        echo "STILL THERE: containers with the label $LABEL"
+        code=1
+    fi
     [ "$code" = 0 ] && echo "as expected, everything removed" || echo "NOT as expected, see above"
     printf '\nended with: %s\n' "$code"
-    exec >/dev/null 2>&1
+    exec >/dev/null 2>&1 {said}>&-
     for _ in $(seq 50); do kill -0 "$writer" || break; sleep 0.1; done
     exit "$code"
 }

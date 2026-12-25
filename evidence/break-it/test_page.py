@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ATTACKS = HERE.parent / "attacks"
-OFFLINE = ATTACKS / "results/offline-2026-12-24-1507.json"
+OFFLINE = ATTACKS / "results/offline-2026-12-24-2246.json"
 ON_VIRTAX = ATTACKS / "results/live-2026-12-24-0625.json"
 GOLDEN = HERE.parent / "golden-3/results/golden-3-2026-12-24-054254.txt"
 KILLS = HERE / "tests/kills-example.txt"
@@ -150,7 +150,7 @@ class Attacks(unittest.TestCase):
     def test_each_line_of_the_table_is_one_card_that_says_the_same(self):
         made = everything()
         self.assertEqual((made.code, made.said), (0, ""))
-        for path, lines in ((OFFLINE, 14), (ON_VIRTAX, 9)):
+        for path, lines in ((OFFLINE, 16), (ON_VIRTAX, 9)):
             rows = table(path)
             self.assertEqual(len(rows), lines)
             part = made.page.one("data-source", path.name)
@@ -191,7 +191,7 @@ class Attacks(unittest.TestCase):
 
     def test_only_a_stopped_attack_has_a_switch(self):
         made = everything()
-        self.assertEqual(len(made.page.marked("data-attack")), 29)
+        self.assertEqual(len(made.page.marked("data-attack")), 31)
         for card in made.page.marked("data-attack"):
             stopped = card.attributes["data-state"] == "stopped"
             with self.subTest(card=card.heading):
@@ -202,15 +202,23 @@ class Attacks(unittest.TestCase):
         made = everything()
         cards = made.page.marked("data-attack")
         self.assertEqual(made.count("scenes"), len(cards))
-        self.assertEqual(made.count("scenes"), 29)
-        for state, number in (("stopped", 25), ("still-works", 1), ("not-shown", 3), ("not-as-expected", 0)):
+        self.assertEqual(made.count("scenes"), 31)
+        for state, number in (("stopped", 26), ("still-works", 2), ("not-shown", 3), ("not-as-expected", 0)):
             self.assertEqual(made.count(state), number, state)
             self.assertEqual(len([c for c in cards if c.attributes["data-state"] == state]), number, state)
+
+    def test_it_says_at_the_top_how_many_attacks_were_not_tried(self):
+        for made, says in ((everything(), "One attack was not tried."), (Made("--attacks", ON_VIRTAX), "")):
+            lead = next(e for e in made.page.tags("p") if e.attributes.get("class") == "lead").text
+            with self.subTest(says=says):
+                self.assertIn(says, lead)
+                self.assertEqual("not tried" in lead, bool(says))
 
     def test_it_says_that_x10_works_in_a_machine_that_people_share(self):
         note = everything().page.one("data-note", "shared").text
         self.assertIn("X10", note)
-        self.assertIn("review", note)
+        # Nobody can share a version yet, so the page may not sound as if it were open.
+        self.assertIn("sharing will need a review first. It is not open yet.", note)
         only_virtax = Made("--attacks", ON_VIRTAX)
         self.assertEqual(only_virtax.page.marked("data-note", "shared"), [])
 
@@ -225,7 +233,7 @@ class Attacks(unittest.TestCase):
         self.assertEqual(card.attributes["data-state"], "not-as-expected")
         self.assertIn("GOT THROUGH", card.one("data-with").text)
         self.assertEqual(card.tags("input"), [])
-        self.assertEqual((made.count("not-as-expected"), made.count("stopped")), (1, 11))
+        self.assertEqual((made.count("not-as-expected"), made.count("stopped")), (1, 12))
 
     def test_a_defence_that_is_not_shown_to_matter_is_no_longer_called_what_stops_it(self):
         path = changed(OFFLINE, lambda result: row(result, "X3b", "TimeInThePass").update(seen="stopped"))
@@ -255,7 +263,7 @@ class Attacks(unittest.TestCase):
 class Recorded(unittest.TestCase):
     def test_each_group_says_once_when_where_and_from_which_file(self):
         made = everything()
-        for path, texts in ((OFFLINE, ("2026-12-24", "without virtax", "a fake", "46b9eaefd4b1")),
+        for path, texts in ((OFFLINE, ("2026-12-24", "without virtax", "a fake", "8eb954ade3cf")),
                             (ON_VIRTAX, ("2026-12-24", "on virtax", "vx 0.1.19", "1ee96c1636d8")),
                             (GOLDEN, ("2026-12-24", "on virtax", "vx 0.1.19", "0e88bc5a5570"))):
             part = made.page.one("data-source", path.name)
@@ -297,15 +305,22 @@ class Recorded(unittest.TestCase):
                 self.assertFalse(name.startswith("on"), f"{element.tag} {name}")
                 self.assertNotIn(name, ("style", "src", "srcset", "action", "formaction", "ping"), element.tag)
                 if name == "href":
-                    self.assertTrue(value.startswith("#"), value)
+                    self.assertTrue(value.startswith("#") or (element.tag == "a" and value in ("/", "/end-it/")), value)
         self.assertEqual(len(made.page.tags("style")), 1)
         self.assertNotRegex(made.html, r"(?i)url\(|@import|https?://|javascript:")
 
     def test_it_says_that_it_is_a_recording_and_whose_page_it_is(self):
         page = everything().page
         self.assertIn("This page runs nothing", page.text)
+        self.assertIn("every card comes from a stored run, and each group says if that was on virtax", page.text)
         self.assertEqual([title.text for title in page.tags("title")], ["Try to break it · Wishtree"])
         self.assertEqual([heading.text for heading in page.tags("h1")], ["Try to break it"])
+
+    def test_it_leads_to_the_front_page_and_to_the_page_where_a_stranger_ends_our_server(self):
+        for made in (everything(), Made("--golden", GOLDEN, "--attacks", OFFLINE)):
+            links = [(link.attributes["href"], link.text) for link in made.page.tags("a") if not link.attributes["href"].startswith("#")]
+            self.assertEqual(links, [("/", "Wishtree"), ("/end-it/", "End our server at any moment")])
+            self.assertIn("our update code in your browser, virtax and the database are stand-ins there", made.page.text)
 
 
 class GoldenPathThree(unittest.TestCase):
@@ -410,6 +425,15 @@ class Kills(unittest.TestCase):
         for text in ("44 checks, 0 failed", "2026-12-24", "vx 0.1.19", "1272815", KILLS.name):
             self.assertIn(text, recorded)
 
+    def test_the_page_says_that_a_test_program_was_killed(self):
+        page = everything().page
+        text = page.one("data-part", "kills").text
+        self.assertIn("A test program with the same code moved everybody", text)
+        self.assertIn("does not show a pause that our switch has since then", text)
+        self.assertIn("No run on virtax has shown it yet", text)
+        self.assertNotIn("made without a run", text)
+        self.assertNotIn("our controller", page.one("data-count", "kills").text)
+
     def test_no_time_of_the_run_is_on_the_page(self):
         text = everything().page.one("data-part", "kills").text
         for time in ("2063", "1721", "2293", "163 s", "752 ms", " ms"):
@@ -427,6 +451,40 @@ class Kills(unittest.TestCase):
         states = [card.attributes["data-state"] for card in made.page.marked("data-kill")]
         self.assertEqual(states, ["held", "failed", "held"])
         self.assertIn("FAILED", made.page.marked("data-kill")[1].text)
+        self.assertEqual(made.count("not-as-expected"), 1)
+
+    LEFT_OVER = HERE.parent / "copy-switch/results/live-switch-2026-12-24-190446.txt"
+    PLAIN_WORDS = ("In plain words: an app that nobody needed and its two snapshots were left over until the next start of our controller, because our test script "
+                   "began updates before the last one was cleared up. Each of 90 answered saves was there.")
+
+    def named(self, *pairs, name=None):
+        """The page of the stored run in which an app was left over, with this text changed, under its own name or another one."""
+        text = self.LEFT_OVER.read_text(encoding="utf-8")
+        for old, new in pairs:
+            self.assertEqual(text.count(old), 1, old)
+            text = text.replace(old, new)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, name or self.LEFT_OVER.name)
+            path.write_text(text, encoding="utf-8")
+            return Made("--attacks", OFFLINE, "--kills", path)
+
+    def test_the_run_that_left_an_app_over_says_so_in_plain_words(self):
+        made = self.named()
+        self.assertEqual(made.code, 1)
+        self.assertEqual(made.page.one("data-plain").text, self.PLAIN_WORDS)
+        self.assertEqual(made.count("not-as-expected"), 2)
+
+    def test_no_other_run_gets_the_plain_words_of_that_one(self):
+        self.assertEqual(everything().page.marked("data-plain"), [])
+        self.assertEqual(self.named(name="live-switch-2026-12-31-120000.txt").page.marked("data-plain"), [])
+
+    def test_the_plain_words_are_gone_if_something_else_failed_too(self):
+        counted = ("49 checks, 2 failed", "49 checks, 3 failed")
+        for text in ("at the end: each of 90 answered saves is there once", "after going back: every line of the people can be read"):
+            with self.subTest(text=text):
+                made = self.named((f"    ok  {text}: wanted and got '0'", f"FAILED  {text}: wanted '0', got '1'"), counted)
+                self.assertEqual(made.page.marked("data-plain"), [])
+                self.assertIn("FAILED", made.page.one("data-part", "kills").text)
 
     def test_a_kill_log_that_did_not_end_makes_no_page(self):
         path = rewritten(KILLS, ("\nended with: 0\n", "\n"))
@@ -441,7 +499,7 @@ class Kills(unittest.TestCase):
         self.assertEqual(made.code, 0)
         part = made.page.one("data-part", "kills")
         self.assertEqual(part.marked("data-kill"), [])
-        self.assertIn("No run is stored", part.text)
+        self.assertIn("This page was made without a run with kills", part.text)
         self.assertEqual(made.count("kills"), 0)
 
 
@@ -456,6 +514,7 @@ class OnNoCard(unittest.TestCase):
             path.unlink()
         group = made.page.one("data-source", path.name)
         cards = group.marked("data-attack") + group.marked("data-kill")
+        self.assertEqual(made.count("not-as-expected"), group.text.count("NOT AS EXPECTED."))
         return made.code, group.text, {card.attributes["data-state"] for card in cards}
 
     def test_a_failure_that_is_on_no_card_is_said_by_its_group(self):
@@ -483,6 +542,16 @@ class OnNoCard(unittest.TestCase):
         code, text, _ = self.group(rewritten(GOLDEN, ("\nvirtax: ", "\nnote:     put together by hand\nvirtax: ")), "--golden")
         self.assertEqual(code, 0)
         self.assertIn("The file says about itself: put together by hand", text)
+
+
+def forget(*names):
+    """As if nobody had noticed these faults: each says the same as its wish does without the fault."""
+    def change(result):
+        wishes = {line["wish"]: line for line in result["lines"] if line["id"].startswith("W")}
+        for line in result["lines"]:
+            if line["id"] in names:
+                line.update({key: value for key, value in wishes[line["wish"]].items() if key != "id"})
+    return change
 
 
 class Faults(unittest.TestCase):
@@ -592,6 +661,65 @@ class Faults(unittest.TestCase):
         self.assertEqual(made.code, 0)
         self.assertIn("made without a result", made.page.one("data-part", "faults").text)
         self.assertEqual([made.page.marked("data-count", name) for name in ("noticed", "false-alarms")], [[], []])
+
+    LATER = "of them only by a rule that we wrote after we had seen them slip through. Before it: "
+
+    def with_before(self, change, now=lambda result: None):
+        """The page with this result, and with a changed copy of it as the run before a rule. `now` changes the newer one."""
+        path, newer = changed(FAULTS, change), changed(FAULTS, now)
+        try:
+            return Made("--attacks", OFFLINE, "--faults", newer, "--before", path), path.name
+        finally:
+            path.unlink()
+            newer.unlink()
+
+    def test_faults_that_only_a_later_rule_notices_are_named_beside_the_count(self):
+        for slipped, words in ((["F01"], f"1 {self.LATER}3 of 5"), (["F01", "F03"], f"2 {self.LATER}2 of 5")):
+            with self.subTest(slipped=slipped):
+                made, name = self.with_before(forget(*slipped))
+                self.assertEqual((made.code, made.said), (0, ""))
+                top, half = made.page.one("data-count", "noticed").text, made.page.one("data-half", "faults").text
+                self.assertTrue(top.startswith("4 of 5 "), top)
+                self.assertIn(words, top)
+                self.assertIn(words, half)
+                self.assertIn(name, half)
+                self.assertNotIn("a rule that we wrote", made.page.one("data-half", "harmless").text)
+                self.assertEqual(len(made.page.marked("data-line")), 10)
+
+    def test_a_fault_that_was_noticed_before_and_slips_through_now_is_said_too(self):
+        for lost, count, words in ((["F01"], "3 of 5 ", ". Noticed then, and no longer: 1"), ([], "4 of 5 ", None)):
+            with self.subTest(lost=lost):
+                made, _ = self.with_before(forget("F03"), now=forget(*lost))
+                self.assertEqual(made.code, 0, made.said)
+                top, half = made.page.one("data-count", "noticed").text, made.page.one("data-half", "faults").text
+                self.assertTrue(top.startswith(count), top)
+                for text in (top, half):
+                    self.assertIn(f"1 {self.LATER}3 of 5{words or ''}", text)
+                    self.assertEqual("and no longer" in text, words is not None)
+
+    def test_without_a_run_before_nobody_speaks_of_a_later_rule(self):
+        self.assertNotIn("a rule that we wrote", self.made().page.text)
+
+    def test_a_run_before_that_says_nothing_about_a_rule_makes_no_page(self):
+        def one_fault_less(result):
+            result["lines"] = [line for line in result["lines"] if line["id"] != "F02"]
+        def not_the_usual_run(result):
+            forget("F01")(result)
+            result["command"] = "OLD_LABEL=1 evidence/faults/run.sh"
+        for name, change, reason in (
+            ("other faults", one_fault_less, "has not the same faults"),
+            ("nothing slipped through that is noticed now", lambda result: None, "no fault is noticed only now"),
+            ("not a result", lambda result: result.pop("lines"), "has not the form of a result"),
+            ("not the usual run", not_the_usual_run, "OLD_LABEL=1 evidence/faults/run.sh"),
+        ):
+            with self.subTest(name):
+                made, file = self.with_before(change)
+                self.assertEqual((made.code, made.html), (2, None))
+                self.assertIn(reason, made.said)
+                self.assertIn(file, made.said)
+        made = Made("--attacks", OFFLINE, "--before", FAULTS)
+        self.assertEqual((made.code, made.html), (2, None))
+        self.assertIn("--before needs a --faults file", made.said)
 
     def test_a_page_takes_one_result_only(self):
         made = Made("--attacks", OFFLINE, "--faults", FAULTS, "--faults", FAULTS)

@@ -1,5 +1,7 @@
 //! The owner begins an update, sees how far it is, and stops it (spec 03, "The owner's page about updates").
 
+mod ended;
+mod have_read;
 mod look;
 pub mod shown;
 mod words;
@@ -37,6 +39,9 @@ pub const FINE: &str = "/updates/fine";
 /// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left. Not if its check
 /// proves nothing: another build has the same one.
 pub const NOT_FINE: &str = "/updates/not-fine";
+/// `POST`: the owner has read which wishes nobody has seen with live data (`NotSeen::check_step`). One button for the whole
+/// list that was shown.
+pub const HAVE_READ: &str = "/updates/have-read";
 /// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
 /// What they read there if the question is only about the check of the wish.
@@ -112,12 +117,14 @@ impl UpdatePages {
         };
         let Some(update) = rows.open() else {
             let begin = button(BEGIN, "Begin");
-            let main = words::nothing_open(&rows.all, &begin);
+            let mut main = words::nothing_open(&rows.all, &begin);
+            main += &ended::list(&*self.outside.ledger).await;
             return self.says(session, Says::Fine, "Updates", &main, None);
         };
         let versions = self.versions(update).await;
         let now = self.outside.clock.now();
         let mut main = words::going_on(update, &standing, versions.as_ref(), now);
+        main += &self.to_read(session, update, &standing, versions.as_ref());
         if update.state == UpdateState::Migrated
             && matches!(standing, Standing::WaitsForOwner { .. })
         {
@@ -220,7 +227,7 @@ impl Site for UpdatePages {
             let path = request.uri().path();
             let button = match (request.method(), path) {
                 (&Method::GET, UPDATES | LOOK) => None,
-                (&Method::POST, BEGIN | STOP | GO_ON | FINE | NOT_FINE) => Some(path),
+                (&Method::POST, BEGIN | STOP | GO_ON | FINE | NOT_FINE | HAVE_READ) => Some(path),
                 _ => return frame.manage_has_no_such_page(),
             };
             // Before anything is read, so nobody else can tell that there is such a page.
@@ -237,6 +244,7 @@ impl Site for UpdatePages {
                 Some(button @ (FINE | NOT_FINE)) => {
                     self.answers(&request, &session, &rows, button).await
                 }
+                Some(HAVE_READ) => self.have_read(&request, &session, &rows).await,
                 Some(button) => self.press(&request, &session, &rows, button).await,
             }
         })

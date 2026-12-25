@@ -80,6 +80,8 @@ pub struct Outside {
     /// The clean point of each machine that was asked for its files, in this order. `None`: it was no fresh one, so
     /// people can have used it.
     pub asked_for_files: Mutex<Vec<Option<PointId>>>,
+    /// What the fleet was asked to publish.
+    pub published: Mutex<Vec<NewBuild>>,
 }
 
 impl Outside {
@@ -95,6 +97,7 @@ impl Outside {
             lies: Mutex::default(),
             started: Mutex::default(),
             asked_for_files: Mutex::default(),
+            published: Mutex::default(),
         }
     }
 
@@ -147,6 +150,7 @@ impl Fleet for Outside {
 
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
         Box::pin(self.places.around("publish", async move {
+            self.published.lock().unwrap().push(build.clone());
             if let Some(error) = self.does_not_start(&build.parent) {
                 return Err(error);
             }

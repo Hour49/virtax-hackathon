@@ -25,8 +25,9 @@
 1. Write the operation to the ledger. Its ID becomes a label on everything below.
 2. Create a private network.
 3. Copy the point's boot disk with our own label. We do not use the SDK's shortcut `boot_disk()`, because a crash can leave its copy without our label.
-4. Create the machine from the point, with `Egress::Nothing` and a **complete** set of labels. A fork otherwise inherits the labels of its point.
-5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** a new fork wakes up with the address of the machine it was copied from, and gets its own a moment later. In our live test the first answer came about 150 ms after "running". A call that starts earlier can keep the old address and then never gets an answer. Waiting longer doesn't help, a new try does. **Our own calls don't have this problem:** they go through virtax's tunnel, which names the machine by its ID and not by its address, so they can't reach another machine either. It stays true for calls that a guest makes. And "running" doesn't mean that the app listens yet: a clean point is taken only after the health page answered, or every fork of it starts with an app that isn't there. So the first tries have a very short time limit (20 ms as a starting value), and we ask again.
+4. Create the machine from the point, with `Egress::Nothing` and a **complete** set of labels. A fork otherwise inherits the labels of its point. Everything that we make also has a name, like `yours-fork-1f2e3d4c-5`, so that `vx machine list` says what it is: the kind, eight letters that all things of one operation share, and the step. The names are for people, and we search by the labels only. A guest can read the name of its machine, so the name holds nothing of a person or a wish: the letters come from a hash.
+5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** a new fork wakes up with the address of the machine it was copied from, and gets its own a moment later. In our live test the first answer came about 150 ms after "running" (seen in a nested VM, no measure of virtax's speed). A call that starts earlier can keep the old address and then never gets an answer. Waiting longer doesn't help, a new try does. **Our own calls don't have this problem:** they go through virtax's tunnel, which names the machine by its ID and not by its address, so they can't reach another machine either. It stays true for calls that a guest makes. And "running" doesn't mean that the app listens yet: a clean point is taken only after the health page answered, or every fork of it starts with an app that isn't there. So the first two tries without an answer have a short time limit (0.3 seconds as a starting value), and we ask again. **An app can also be slow:** each later try gets 10 seconds, which is what the test of a wish gives the same page. There are only two short ones, because the app goes on with a question that we gave up, and its machine has one processor: with five short ones and longer and longer ones after them, a page that computes for 3 seconds never got to its end (measured with the class app in a container, 24 December 2026). All of it stays inside the 30 seconds that a start may take. A try that nobody listens to doesn't count, and is repeated after 0.3 seconds.
+   **If virtax loses the new machine meanwhile, that is trouble of the platform,** and whoever asked may try again. "Not built" means that the point is not there.
 6. Write the machine into the ledger with its world, version, person and epoch. **Only now can it receive a request or read data.**
 
 A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity. A random number generator that was already running in the point can give the same numbers in every fork, so IDs that must be unique come from `control`.
@@ -57,21 +58,33 @@ An idle private fork is kept until the memory that it has used costs as much as 
 
 | State | Holding it for a time | The next visit |
 |---|---|---|
-| Awake | time x its memory | nothing |
-| Asleep | time x its size on disk / 50 | the wait for a wake |
+| Awake | time x (its memory + its size on disk / 50) | nothing |
+| Asleep | time x its size on disk after one more sleep / 50 | the wait for a wake |
 | Gone | nothing | the wait for a new fork |
 
 At every moment the fork is in the state that would have been cheapest if the visitor came right now. The longer nobody comes, the further down in the table that is. That gives two times, counted from the last use:
 
 ```text
-sleep after   =  price of a wake                          / (memory - disk size / 50)
-remove after  =  (price of a new fork - price of a wake)  / (disk size / 50)
+size(n)       =  disk + n x what one sleep adds           after n sleeps, awake or asleep
+sleep after   =  price of a wake                          / (memory + size(n) / 50 - size(n + 1) / 50)
+remove after  =  (price of a new fork - price of a wake)  / (size(n + 1) / 50)
 price of a wait  =  seconds x what one second of waiting is worth
 ```
 
-If a fork would be removed before sleeping has paid off, it never sleeps, and it is removed after `price of a new fork / memory`. Both times are rounded up to whole seconds.
+If a fork would be removed before sleeping has paid off, it doesn't sleep any more, and it is removed after `price of a new fork / (memory + size(n) / 50)`. All times are rounded up to whole seconds.
 
-**Why this rule:** it needs no data about people, and it has a promise. However late the visitor comes, it has cost **at most twice** as much as the best choice of somebody who knew the time of the visit. What the fork cost while it was held is exactly the lowest line at that moment, and the way back is never dearer than that line. The idea is known from putting computers and disks to sleep. The promise holds while room is not short, and the regular work adds up to a minute to each time, because it comes once a minute.
+**Each sleep makes the next one dearer.** In both of our runs each sleep of a fork that had answered one page since the last one took 192 MiB more on the disk, and removing the fork gave all of it back. So the rule counts the sleeps of each fork, and one that has slept often is removed and not put to sleep again. Nothing of a person is in a fork, so removing one loses nothing: the next visit gets a new one from the clean point.
+
+**The 192 MiB are an estimate for a fork that writes little,** and can be wrong in both directions:
+
+- **Too low for a fork that writes a lot.** After 80 MiB more were written into its memory, a sleep took 256 MiB, in all three forks that we tried. Nothing in the rule notices that, so such a fork is kept longer than it is worth. The most sleeps that a fork gets, seven, are the same for it.
+- **Too high where virtax merges.** While a fork is awake, virtax can merge layers of its memory and give a part back. One fork that slept twelve times got 320 MiB back twice, right after it woke from its 6th and from its 11th sleep, and held 1,728 MiB at the end, where the count says 2,368. Then a fork is removed a little early, which costs one wait for a new one and never loses anything.
+
+We model neither: we saw the merges twice, in one run, and virtax doesn't say how much one machine has written.
+
+**Why this rule:** it needs no data about people, and it has a promise. However late the visitor comes, this pause has cost **at most twice** as much as the best choice for it of somebody who knew the time of the visit. What the fork cost while it was held is exactly the lowest line at that moment, and the way back is never dearer than that line. The idea is known from putting computers and disks to sleep. The promise holds while room is not short, and the regular work adds up to a minute to each time, because it comes once a minute.
+
+**The promise is for each pause by itself, not for a whole day.** A sleep makes everything after it dearer, and the rule doesn't know how many pauses will follow. Somebody who comes back eight times, each time just after the fork fell asleep, costs 2.05 times the best possible (195,801 against 95,706 MiB x seconds, worked out in `apps/bench/src/policy/tests/by_hand.rs`).
 
 ### The facts
 
@@ -81,9 +94,10 @@ If a fork would be removed before sleeping has paid off, it never sleeps, and it
 | Open leases | The fleet's own count (`activity.rs`, `Leases::open`) | It can't be. After a restart all requests are gone, and so are their leases |
 | Last use | The end of the last lease, in memory and at every pass in the ledger (`activity.rs`, `last_used`) | After a crash up to a minute too old: the fork sleeps a minute early. A clock that went back counts as "not idle" |
 | The time | An input. The rule never reads a clock | |
+| How often it slept | The ledger's row (`MachineRecord::sleeps`), so it survives a restart. It goes up **before** virtax is asked to put the fork to sleep. A machine that is found asleep although its row doesn't say so counts as one more: stopping the VM puts every machine to sleep | After a crash or an error of virtax it can be too high, and the fork goes sooner. A row from before we counted has 0, which is too low |
 | Memory of a fork, size on disk, both waits | Settings (`policy::Costs`), from measurements | **A number that nobody measured counts as the most that it can be,** and is named below |
 
-**virtax doesn't say how much memory one machine has used.** The port `Capacity` has only numbers for the whole server (`ports/platform.rs`, `Room`), because the crate (0.1.19) says for one machine only how much it was given, and what is in use only for a whole server. The tool `virtax-module-look` knows it, but it is not in virtax's release, and we use it for measurements only. So the costs are the same for every fork, and the rule comes down to two times for all of them. That is less than the word "smart" promises. What it gives over the guesses is that the times follow from measured numbers, and the promise above.
+**virtax doesn't say how much memory one machine has used.** The port `Capacity` has only numbers for the whole server (`ports/platform.rs`, `Room`), because the crate (0.1.19) says for one machine only how much it was given, and what is in use only for a whole server. The tool `virtax-module-look` knows it, but it is not in virtax's release, and we use it for measurements only. So the costs are the same for every fork, and all that tells two forks apart is how long they were idle and how often they slept. That is less than the word "smart" promises. What it gives over the guesses is that the times follow from measured numbers, and the promise above.
 
 ### What keeps a fork awake
 
@@ -97,31 +111,38 @@ Whoever builds a lease for a text needs a limit of time for it, or a forgotten t
 
 ### When room is short
 
-Limits come before the rule (see "Room"). The fork without a lease that was idle longest goes to sleep first, also before its time, and with the same time the lower ID. Every fork has the same declared size and costs the same to bring back, so the time is all that tells them apart. If all the others have a lease, the visitor sees the short "starting your version" page.
+Limits come before the rule (see "Room"). The fork without a lease that was idle longest goes to sleep first, also before its time, and with the same time the lower ID. If it has slept so often that another sleep isn't worth it, it is removed instead, which makes the same room. Its person then waits for a new fork and not for a wake. Every fork has the same declared size, so only the time decides the order. If all the others have a lease, the visitor sees the short "starting your version" page.
 
 ### What the numbers give
 
-All from a nested VM with a stand-in for the app or a tiny program, **not for publishing**:
+All from virtax 0.1.19 in a nested VM on a desktop, with a stand-in for the app or a tiny program. **The times are not for publishing.** The memory is, with these words and the run count ([the rule](../../spikes/live/README.md)):
 
 | Number | Now | From | Still to be measured |
 |---|---|---|---|
-| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
-| Size of a sleeping fork | 256 MiB | **Never measured.** It is the declared size, so the most that it can be | **No tool of ours measures it yet.** The crate has two numbers for the whole server that should show it, before and after ten forks fall asleep: `used` of the pool (`Client::pool`), and `memory_put_away` of the worker. Not tried |
-| Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one |
+| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 in three runs, after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
+| Size of a fork on disk | 64 MiB, and 192 more for each sleep | **Measured in two runs, on a busy computer:** three forks with four sleeps each (`evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json`) and one fork with twelve (`evidence/machines/tries/often-2026-12-25-5f44be55.json`). Every sleep with one page before it took 192 MiB more in virtax's pool, and one after 80 MiB of writing took 256. Removing the fork gave back everything, half an hour asleep nothing. Awake, virtax merged layers twice and gave back 320 MiB each time. So it is an estimate for a fork that writes little. The pool counts in places of 64 MiB, so it is the room that a fork takes, not what is written in it | How much the class app writes between two sleeps, and how often virtax merges, in more than one run |
+| Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one. Our two runs of sleeping forks, both on a busy computer, don't agree if waking is faster than a new fork: `evidence/smart-forks/README.md` |
 | New fork | 294 ms | 244 / 294 / 599 in 40 runs, from copying the disk to the first answer: `spikes/live/results/again/first-out-200ms-run1.json` | E2: first page of a new fork, less that of a running one |
 | Disk against memory | 50 to 1 | A guess | It is a price, not a measurement |
 | One second of waiting | 1 GiB for one minute | **Our choice.** No measurement can give it | E5 is also run with a quarter and four times of it |
 
-With these, a fork sleeps after **408 seconds** (7 minutes) and goes after **2,184 seconds** (36 minutes), in place of 10 minutes and 24 hours. How much hangs on the two numbers that are least certain:
+With these, a new fork sleeps after **379 seconds** (6 minutes) and goes after **2,184 seconds** (36 minutes), in place of 10 minutes and 24 hours. Each sleep shortens the second time:
 
-| Memory of a fork | Size asleep | Sleeps after | Goes after |
-|---|---|---|---|
-| 22 MiB | 256 MiB | 408 s | 2,184 s |
-| 22 MiB | 22 MiB | 320 s | 25,414 s (7 hours) |
-| 8 MiB | 256 MiB | never | 2,258 s |
-| 8 MiB | 8 MiB | 878 s | 69,888 s (19 hours) |
+| Slept before | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| Sleeps after | 379 s | 379 s | 379 s | 379 s | 379 s | 379 s | 379 s | not any more | not any more |
+| Goes after | 2,184 s | 1,248 s | 874 s | 672 s | 546 s | 460 s | 398 s | 361 s | 335 s |
 
-So the size of a sleeping fork decides if it is worth keeping for the evening or not even for the next lesson. It has to be measured before anything is said about these times.
+**So a fork sleeps at most seven times.** More than that happens only if somebody else puts it to sleep. How much hangs on the numbers that are least certain:
+
+| Memory of a fork | Each sleep adds | Sleeps after | Goes after, never slept | Goes after, slept 3 times | Sleeps at most |
+|---|---|---|---|---|---|
+| 22 MiB | 192 MiB | 379 s | 2,184 s | 672 s | 7 times |
+| 22 MiB | 64 MiB | 333 s | 4,368 s | 1,748 s | 25 times |
+| 22 MiB | nothing | 313 s | 8,736 s | 8,736 s | without a limit |
+| 8 MiB | 192 MiB | 1,655 s | 2,184 s | 869 s | once |
+
+So these times are worth as much as two runs on a busy computer. **They may be published only as what our rule gives with today's numbers,** never as something measured. The front page says it like that.
 
 **What the rule leaves out:** the work of writing a fork to the disk, and the visitor who comes while it is just falling asleep. Falling asleep took 2.7 to 6.7 s in six runs of our adapter, and 0.2 to 0.5 s with a tiny program.
 
@@ -140,7 +161,7 @@ So forks that share memory use less, but each one still counts in full for the s
 | Database machine | 512 MiB | Worked with a small Postgres 17 in the first live test. A large database was not tried |
 | Overcommit ratio | 1.0 | Hostile code can fill all the memory it was given. A run with 2.0 is a separate, booked experiment |
 
-**First live test** (virtax 0.1.19 in a nested VM with 8 GiB, ratio 1.0, not for publishing): 30 forks of 256 MiB or 15 of 512 MiB ran at once. The declared size was the limit: the 30 forks really used about 770 MiB together. The database and the test worlds also need their share of this room. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
+**First live test** (virtax 0.1.19 in a nested VM with 8 GiB on a desktop, stand-in app, ratio 1.0, one run for each size): 30 forks of 256 MiB or 15 of 512 MiB ran at once. The declared size was the limit: the 30 forks really used about 770 MiB together. The database and the test worlds also need their share of this room. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
 
 The fleet keeps its own count and reserves room **before** it starts or wakes a machine, so many requests at once cannot go over the limit.
 

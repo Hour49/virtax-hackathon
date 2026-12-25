@@ -103,6 +103,8 @@ pub struct Ended {
 pub enum Saves {
     /// We know of each one whether it was saved. Also when there was none.
     Known,
+    /// The same, and we refused at least one, because this version saved too much today.
+    TooMany,
     /// At least one got no answer from the database, or is still running.
     Uncertain,
 }
@@ -145,6 +147,8 @@ pub enum OurPage {
     /// "We don't know whether this was saved. Please look before you send it again." The app gave no
     /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
     SaveUnknown { typed: Typed },
+    /// "This version has saved too much today. Your last change was not saved." The app heard only "refused".
+    TooManySaves { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
 }
@@ -153,7 +157,7 @@ pub enum OurPage {
 /// save shows them again, so that a person doesn't lose what they typed. `None`: it was a page view.
 ///
 /// Only a save that we did not read completely has no text here: `TooLarge` and `TooSlow`. Those pages
-/// say that nothing was saved, and that "back" in the browser usually still has the text.
+/// say that nothing was saved, and that "back" has the text only in some browsers (not in Firefox).
 ///
 /// It prints only how many fields there are, so that no log shows what somebody wrote.
 #[derive(Clone, PartialEq, Eq)]
@@ -180,6 +184,7 @@ impl OurPage {
             Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
+            Self::TooManySaves { .. } => 429,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
             Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,
         }
@@ -255,6 +260,10 @@ pub struct Settings {
     /// How long the code in `View::enter` works. (guess)
     pub code_life: Duration,
     pub form_life: Duration,
+    /// The app's own pages may run scripts. `false` for the class app: it has none, so one that runs there came
+    /// from what somebody typed. An app that needs scripts says so where it is started, and nothing that a
+    /// version answers can change it.
+    pub app_has_scripts: bool,
 }
 
 impl Settings {
@@ -274,6 +283,7 @@ impl Settings {
             session_requests: 16,
             code_life: Duration::from_secs(60),
             form_life: Duration::from_secs(24 * 60 * 60),
+            app_has_scripts: false,
         }
     }
 }

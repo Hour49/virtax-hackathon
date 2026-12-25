@@ -1,6 +1,6 @@
-//! What the builder leaves in the log when our own side is in trouble: which wish, and what kind of trouble. Never the
-//! text of an error, because it can repeat a row, a page or what the AI wrote. One test in a process of its own: what
-//! `tracing` remembers of a line counts for all threads.
+//! What the builder leaves in the log: that the test of a wish ran with its change, and what it said. And when our own side
+//! is in trouble: which wish, and what kind of trouble. Never the text of an error, because it can repeat a row, a page or
+//! what the AI wrote. One test in a process of its own: what `tracing` remembers of a line counts for all threads.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use serde_json::json;
@@ -52,6 +52,11 @@ const TWO: &str =
 const BROKEN: &str =
     "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR Dorian at 10.0.0.7\nEND\nDONE\n";
 
+/// What the AI says that it decided. The first one is shown. The second one has two lines, and names somebody.
+const CARDS: &str = r#"{"cards":[
+{"says":"Whoever is at 10.0.0.7 sees it.","scenes":[{"as":"teacher-1","steps":[{"open":"/"},{"expect_text":{"target":{"page":true},"contains":"Dorian"}}]}]},
+{"says":"Dorian at 10.0.0.7\nsees it.","scenes":[{"as":"teacher-1","steps":[{"open":"/"},{"expect_text":{"target":{"page":true},"contains":"Dorian"}}]}]}]}"#;
+
 /// Then `/health` gives no answer.
 const HANGS: &str = "CHANGE 1\nNEW pages/a.php\nCONTENT\nHANGS\nEND\nDONE\n";
 
@@ -95,8 +100,18 @@ struct Setup {
     builder: Builder,
 }
 
-/// The AI's answers about the code, and the runs of a check that end with an error.
+/// The AI's answers about the code, and the runs of a check that end with an error. It gives none about cards.
 fn setup(codes: &[&str], broken: Broken) -> Setup {
+    // The first two runs are without the wish.
+    setup_with(codes, broken, 2)
+}
+
+/// The link is missing in the first `without` runs.
+fn setup_with(codes: &[&str], broken: Broken, without: u8) -> Setup {
+    setup_and_cards(codes, broken, without, None)
+}
+
+fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&str>) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -121,10 +136,16 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     let codes = codes.map(|(number, code)| Recording::new("wish-code", code).on_try(number));
     let mut answers = vec![Recording::new("wish-check", CHECK).on_try(1)];
     answers.extend(codes);
+    answers.extend(cards.map(|cards| Recording::new("wish-cards", cards)));
     let model = Arc::new(FakeModel::new(answers));
     let runs = AtomicU8::new(1);
     let checks = FakeChecks::new(move |check, _, _| {
-        judge(runs.fetch_add(1, Ordering::Relaxed), &broken, check)
+        judge(
+            runs.fetch_add(1, Ordering::Relaxed),
+            &broken,
+            without,
+            check,
+        )
     });
     let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
     let ports = Ports {
@@ -152,14 +173,17 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     }
 }
 
-/// The first two runs are without the wish, and there its link is missing.
-fn judge(number: u8, broken: &Broken, check: &Check) -> Result<CheckRun, CheckError> {
+fn judge(number: u8, broken: &Broken, without: u8, check: &Check) -> Result<CheckRun, CheckError> {
     if let Some((runs, error)) = broken
         && runs.contains(&number)
     {
         return Err(error.clone().into());
     }
-    let fails: &[_] = if number < 3 { &[(1, 2, NotFound)] } else { &[] };
+    let fails: &[_] = if number <= without {
+        &[(1, 2, NotFound)]
+    } else {
+        &[]
+    };
     Ok(check_run(check, fails).unwrap())
 }
 
@@ -213,10 +237,15 @@ fn all_that_can_go_wrong() {
     let failed = StoreError::Failed { why }.into();
     setup(&[TWO], Some((5..=7, failed))).is_built("block-broken");
 
+    // The first change doesn't bring the link, the second one does.
+    setup_with(&[ONE, ONE], None, 3).is_built("fails-once");
+
     // The three runs with the first change. It uses up a try, and it can be our own trouble all the same.
     let why = PLANTED.to_owned();
     let silent = DialError::NoAnswer { why }.into();
     setup(&[ONE, ONE], Some((3..=5, silent))).is_built("runs-silent");
+
+    setup_and_cards(&[ONE], None, 2, Some(CARDS)).is_built("two-cards");
 
     // A row that another program wrote in another form. The wish waits until somebody looks at it.
     let unread = setup(&[ONE], None);
@@ -253,6 +282,16 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         .finish();
     tracing::subscriber::with_default(subscriber, all_that_can_go_wrong);
     let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    // Nothing else keeps that the test of a wish ran with its change, and what it said.
+    let runs = log.lines().filter(|line| line.contains("wish=fails-once"));
+    let runs = runs.filter_map(|line| line.split_once("a test ran with the change "));
+    let runs: Vec<_> = runs.map(|(_, said)| said).collect();
+    let wanted = [
+        "wish=fails-once try_number=1 own=true steps=3 passed=false",
+        "wish=fails-once try_number=2 own=true steps=3 passed=true",
+        "wish=fails-once try_number=2 own=true steps=3 passed=true",
+    ];
+    assert_eq!(runs, wanted, "{log}");
     for parts in [
         [
             "wish=ai-refuses",
@@ -266,6 +305,13 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         // The first block has it, and then nobody looks at the others.
         ["wish=block-broken", "block=1", "database: failed"],
         ["wish=runs-silent", "in any run", "app: no whole answer"],
+        // How many cards there are, and why the others are missing. No other wish here has an answer about them.
+        ["wish=two-cards", "shown=1", "missing=[Bad(2)]"],
+        [
+            "INFO",
+            "wish=runs-silent shown=0 missing=[NoAnswer]",
+            "trouble=\"AI: refused the question\"",
+        ],
         [
             "wish=step-unread",
             "step=\"check-1\"",

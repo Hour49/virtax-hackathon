@@ -1,13 +1,15 @@
 //! One run of a check, in a test world of its own.
 
-use super::app::App;
-use super::steps::{Job, Stop, later, left};
+use super::app::{App, Start, sources};
+use super::steps::{Job, Stop, later, left, no_answer};
 use super::{No, NotUsable};
 use crate::kind::HasKind;
+use crate::owner::ForOwner;
 use std::collections::BTreeSet;
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;
+use yours_core::files::on_the_main_app;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
 use yours_core::ids::{FamilyId, MachineId, TestWorldId};
@@ -37,58 +39,67 @@ impl Job {
     pub(super) async fn run(
         &self,
         app: &App,
-        files: &[SourceFile],
+        changed: &[SourceFile],
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let mut run = self.run_once(app, files, family, check).await;
+        let Start { main, below } = self.start_of(app).await?;
+        let files = on_the_main_app(&sources(&app.files), &below, changed);
+        let version = self.asked.wish.version.clone();
+        let copy = WorldCopy {
+            made_for: self.made_for(),
+            app: main,
+            serves: Serves::Shared { version },
+            database: app.school.clone(),
+            beside: None,
+        };
+        let run_once = || self.run_once(&copy, &files, changed, family, check);
+        let mut run = run_once().await;
         let mut is_silent = matches!(run, Err(Stop::NoAnswer { .. }));
         for _ in 1..RUNS {
             if !matches!(run, Err(Stop::Visit { .. } | Stop::NoAnswer { .. })) {
                 break;
             }
-            run = self.run_once(app, files, family, check).await;
+            run = run_once().await;
             is_silent &= matches!(run, Err(Stop::NoAnswer { .. }));
         }
-        // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
-        // or two can still be our own trouble.
-        if let Err(silent @ Stop::NoAnswer { .. }) = &run
-            && is_silent
-            && !files.is_empty()
-        {
-            let (wish, kind) = (&self.asked.wish.version, silent.kind());
-            tracing::warn!(%wish, kind, "a changed app gave no answer in any run");
+        // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever, and every wish on
+        // top of it. One run or two can still be our own trouble. Without any file, it is the app that people use.
+        let (kind, why) = match run {
+            Err(Stop::NoAnswer { kind, why }) if is_silent && !files.is_empty() => (kind, why),
+            run => return run,
+        };
+        let (wish, with_the_change) = (&self.asked.wish.version, !changed.is_empty());
+        tracing::warn!(%wish, with_the_change, kind, "a changed app gave no answer in any run");
+        if with_the_change {
             let why = format!(
                 "With this change, a request of the test got no whole answer, or one that is too large. The \
                  test ran {RUNS} times."
             );
             return Err(NotUsable(why).into());
         }
-        run
+        let why = format!(
+            "The main app started in {RUNS} test worlds, and worked in none of them with the wishes below. The \
+             last time: {why}"
+        );
+        let reason = ForOwner::BelowDoesNotWork;
+        Err(Stop::No(No::Owner { reason, why }))
     }
 
     async fn run_once(
         &self,
-        app: &App,
+        copy: &WorldCopy,
         files: &[SourceFile],
+        changed: &[SourceFile],
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let version = &self.asked.wish.version;
-        let copy = WorldCopy {
-            made_for: self.made_for(),
-            app: app.parent.clone(),
-            serves: Serves::Shared {
-                version: version.clone(),
-            },
-            database: app.school.clone(),
-            beside: None,
-        };
-        let run = match self.tools.ports.fleet.copy_world(&copy).await {
+        let run = match self.tools.ports.fleet.copy_world(copy).await {
             Ok(world) => match self.tools.databases.connect(&copy.made_for, &world).await {
-                Ok(()) => self.run_in(&world, files, family, check).await,
+                Ok(()) => self.run_in(&world, files, changed, family, check).await,
                 Err(error) => Err(later(error)),
             },
+            // No file of any wish is in it yet, so this is our own trouble.
             Err(error) => Err(error.into()),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
@@ -112,19 +123,22 @@ impl Job {
         disconnected.map_err(left)
     }
 
+    /// All `files` go into the main app. Those of the wishes below are among them, so only `changed` says if the change
+    /// is in it.
     async fn run_in(
         &self,
         world: &TestWorld,
         files: &[SourceFile],
+        changed: &[SourceFile],
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
         let ports = &self.tools.ports;
-        let is_with_it = !files.is_empty();
-        if is_with_it {
+        let is_with_it = !changed.is_empty();
+        if !files.is_empty() {
             let written = ports.workspace.write(&world.app, files).await;
             written.map_err(later)?;
-            self.starts(&world.app, files).await?;
+            self.starts(&world.app, changed).await?;
         }
         self.let_in(&world.id, check).await?;
         let clock = &ports.clock;
@@ -137,6 +151,7 @@ impl Job {
             run.as_mut().poll(context).map(Some)
         });
         let steps = check.count_steps();
+        let stops = |kind, why| Err(Stop::Visit { kind, why });
         match ended.await {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
@@ -149,26 +164,22 @@ impl Job {
             Some(Ok(run)) => Ok(run),
             // It cannot change any more, and the code is not at fault.
             Some(Err(CheckError::BadCheck { why })) if is_with_it => {
-                Err(Stop::No(No::Owner { why }))
+                let reason = ForOwner::CheckNotUsable;
+                Err(Stop::No(No::Owner { reason, why }))
             }
             Some(Err(CheckError::NotTyped { why })) if is_with_it => Err(Stop::NotTyped { why }),
             Some(Err(CheckError::BadCheck { why } | CheckError::NotTyped { why })) => {
                 Err(NotUsable(why).into())
             }
-            // With the change, `/health` was fine in this world. If the machine is gone now, that can be the
-            // version's doing, too.
-            Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
-                kind: error.kind(),
-                why: error.to_string(),
-            }),
+            // With files of a wish in it, `/health` was fine in this world. If the machine is gone now, that can be
+            // the doing of that wish, too.
+            Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(no_answer(error)),
             // The app answered, so another run would show the same.
             Some(Err(CheckError::Visit(error @ VisitError::NotShown { .. }))) if is_with_it => {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
-            Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
-                kind: error.kind(),
-                why: error.to_string(),
-            }),
+            Some(Err(CheckError::NotBegun(error))) => stops(error.kind(), error.to_string()),
+            Some(Err(CheckError::Visit(error))) => stops(error.kind(), error.to_string()),
             None if is_with_it => Err(NotUsable(format!(
                 "The test did not end within {LONGEST_RUN} seconds. The pages are too slow."
             ))
@@ -181,39 +192,47 @@ impl Job {
         }
     }
 
-    /// Does the app start with these files? If not, the AI reads why.
-    async fn starts(&self, machine: &MachineId, files: &[SourceFile]) -> Result<(), Stop> {
+    /// Does the app start with the files that were written into it? If not, and the change is among them, the AI reads
+    /// why.
+    async fn starts(&self, machine: &MachineId, changed: &[SourceFile]) -> Result<(), Stop> {
         let (ports, wish) = (&self.tools.ports, &self.asked.wish.version);
+        let with_the_change = !changed.is_empty();
         let request = PageRequest {
             method: Method::Get,
             path: "/health".to_owned(),
             headers: vec![],
             body: vec![],
         };
-        match ports.dialer.send(machine, &request, LIMITS).await {
+        let silent = match ports.dialer.send(machine, &request, LIMITS).await {
             Ok(page) if page.status == 200 => return Ok(()),
-            // Only this one is our own trouble: nothing of the change has run yet. A page file that never ends
-            // is no reason to wait.
+            // Only this one is our own trouble: nothing of a wish has run yet. A page file that never ends is no
+            // reason to wait.
             Err(error @ DialError::NotReached { .. }) => return Err(later(error)),
             // The AI hears only that the app does not start. It can be our own trouble all the same, so the log
             // says what `/health` did.
-            Ok(page) => tracing::warn!(%wish, status = page.status, "a changed app is not healthy"),
-            Err(error @ (DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                tracing::warn!(%wish, kind = error.kind(), "a changed app is not healthy");
+            Ok(page) => {
+                let status = page.status;
+                tracing::warn!(%wish, with_the_change, status, "a changed app is not healthy");
+                no_answer("app: not healthy")
             }
+            Err(error @ (DialError::NoAnswer { .. } | DialError::TooLarge)) => {
+                let kind = error.kind();
+                tracing::warn!(%wish, with_the_change, kind, "a changed app is not healthy");
+                no_answer(error)
+            }
+        };
+        if !with_the_change {
+            return Err(silent);
         }
         let mut said = String::new();
-        for file in files {
+        for file in changed {
             let command = ["php", "-l", file.path.as_str()].map(str::to_owned);
             let checked = ports.workspace.run(machine, &command, LIMITS).await;
             let checked = checked.map_err(|error| match error {
                 // `/health` ran the change. If the machine is too busy now, or has ended, that can be its doing.
                 PlatformError::Unknown { .. }
                 | PlatformError::NotNow { .. }
-                | PlatformError::Gone => Stop::NoAnswer {
-                    kind: error.kind(),
-                    why: error.to_string(),
-                },
+                | PlatformError::Gone => no_answer(error),
                 PlatformError::Refused { .. } | PlatformError::Full { .. } => later(error),
             })?;
             if checked.exit_code != 0 {

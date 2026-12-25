@@ -37,7 +37,10 @@ fn a_lonely_user() {
         [
             (Choice::AlwaysKeep, bill(58_200, 0, 0, 1)),
             (Choice::AlwaysDelete, bill(600, 0, 0, 13)),
-            (Choice::Guesses, bill(3180, 55_020, 2, 1)),
+            (
+                Choice::Guesses,
+                bill(3180, 55_020, 2, 1).with_sleeps(110_220),
+            ),
             (Choice::Rule, bill(2580, 5400, 0, 3)),
             (Choice::BestPossible, bill(1295, 0, 0, 3)),
         ],
@@ -53,9 +56,18 @@ fn a_school_day() {
         [
             (Choice::AlwaysKeep, bill(1_359_780, 0, 0, 24)),
             (Choice::AlwaysDelete, bill(3840, 0, 0, 1476)),
-            (Choice::Guesses, bill(301_090, 1_058_690, 86, 24)),
-            (Choice::Rule, bill(276_321, 145_569, 93, 60)),
-            (Choice::BestPossible, bill(206_323, 82_855, 100, 60)),
+            (
+                Choice::Guesses,
+                bill(301_090, 1_058_690, 86, 24).with_sleeps(4_224_960),
+            ),
+            (
+                Choice::Rule,
+                bill(271_497, 93_681, 93, 66).with_sleeps(327_840),
+            ),
+            (
+                Choice::BestPossible,
+                bill(222_993, 18_221, 31, 96).with_sleeps(28_265),
+            ),
         ],
     );
 }
@@ -74,20 +86,24 @@ fn a_rush_of_more_people_than_places() {
             (Choice::AlwaysKeep, full(178_679, 105_881)),
             (Choice::AlwaysDelete, bill(0, 0, 0, 120)),
             (Choice::Guesses, full(18_419, 266_141)),
-            (Choice::Rule, full(13_619, 76_481)),
+            (Choice::Rule, full(12_839, 77_261)),
             (Choice::BestPossible, bill(1600, 0, 0, 40)),
         ],
     );
 }
 
 /// The replay must be able to say that our rule is worse. With a waited second at four times its price, the
-/// guesses from before cost less than the rule in the rush: 4,549 against 4,974 GiB x seconds.
+/// guesses from before cost less than the rule in the rush: 4,572 against 4,977 GiB x seconds. With a quarter of it,
+/// always deleting costs less on the school day: 6,597 against 8,191.
 #[test]
 fn the_rule_is_not_better_everywhere() {
-    let clicks = read(RUSH);
-    let [_, _, high] = prices();
-    let cost = |choice| replay(&clicks, choice, &high).unwrap().cost(&high.costs);
-    assert!(cost(Choice::Guesses) < cost(Choice::Rule));
+    let [low, _, high] = prices();
+    let cost = |file, choice, world: &World| {
+        let bill = replay(&read(file), choice, world).unwrap();
+        bill.cost(&world.costs)
+    };
+    assert!(cost(RUSH, Choice::Guesses, &high) < cost(RUSH, Choice::Rule, &high));
+    assert!(cost(SCHOOL_DAY, Choice::AlwaysDelete, &low) < cost(SCHOOL_DAY, Choice::Rule, &low));
 }
 
 #[test]
@@ -105,10 +121,12 @@ fn nothing_beats_the_best_possible() {
     }
 }
 
-/// The promise of spec 01, on whole files. It counts only while room is not short. The regular work comes once
-/// in a minute, so each pause can cost up to a minute more, awake and once more asleep.
+/// Spec 01 promises this for each pause by itself. For a whole day it is no promise, because a sleep makes later
+/// pauses dearer. In these three files it is so, and that is what this test says. It counts only while room is not
+/// short. The regular work comes once in a minute, so each pause can cost up to a minute more, awake and once more
+/// asleep.
 #[test]
-fn the_rule_costs_at_most_twice_the_best_possible() {
+fn in_these_files_the_rule_costs_at_most_twice_the_best_possible() {
     for file in [LONELY_USER, SCHOOL_DAY, RUSH] {
         let clicks = read(file);
         for mut world in prices() {

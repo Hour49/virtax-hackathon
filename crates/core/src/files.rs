@@ -121,6 +121,22 @@ pub struct MadeOf {
     pub builds: Vec<Build>,
 }
 
+impl MadeOf {
+    /// The clean point of the app itself, so of the same build as its files.
+    #[must_use]
+    pub fn point(&self) -> &PointId {
+        let itself = self.builds.last();
+        itself.map_or(&self.main, |build| &build.clean_point)
+    }
+
+    /// Every file that a build on the way names. All others are as in the main app.
+    #[must_use]
+    pub fn named(&self) -> BTreeSet<FilePath> {
+        let files = self.builds.iter().flat_map(|build| build.files.keys());
+        files.cloned().collect()
+    }
+}
+
 /// Why the ledger does not say what an app is made of.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoWay {
@@ -196,6 +212,21 @@ pub fn changed_by(
         Some(other) => Err(Differs::OtherFile(other.clone())),
         None => Ok(changed),
     }
+}
+
+/// What a fresh machine of the main app has to get to run this app with a change on top: every file that a build on the
+/// way names or that the change makes, whole and as it is at the end. Each path once, sorted by path. `app` has all files
+/// of the app, `named` is `MadeOf::named` of it, and `changed` is what the change makes of it.
+pub fn on_the_main_app(
+    app: &[SourceFile],
+    named: &BTreeSet<FilePath>,
+    changed: &[SourceFile],
+) -> Vec<SourceFile> {
+    let below = app.iter().filter(|file| named.contains(&file.path));
+    // Of two files with one path the last one stays, so the change wins.
+    let all = below.chain(changed).map(|file| (&file.path, file));
+    let all: BTreeMap<_, _> = all.collect();
+    all.into_values().cloned().collect()
 }
 
 /// A build that does not make the files that it names. That stays so: a build never changes. The text of this error

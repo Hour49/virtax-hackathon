@@ -26,23 +26,24 @@ struct Label {
     html: String,
 }
 
-/// `has_words`: the owner wants to see the words of the wishes.
-pub(super) fn ends(tree: &Tree<'_>, places: &Places, has_words: bool) -> String {
+/// Also how far the words reach from the middle. `has_words`: the owner wants to see the words of the wishes.
+pub(super) fn ends(tree: &Tree<'_>, places: &Places, has_words: bool) -> (String, f64) {
     let normal = if places.sheet.has_words {
         normal_app(tree, places)
     } else {
         String::new()
     };
     if places.is_dense {
-        return normal;
+        return (normal, 0.0);
     }
     if !places.sheet.has_words || tree.branches.len() > MOST_WORDS {
         let numbers = tree.branches.iter().map(|one| number(one, places));
-        return normal + &numbers.collect::<String>();
+        return (normal + &numbers.collect::<String>(), 0.0);
     }
     let labels = tree.branches.iter();
     let labels = labels.filter_map(|one| label(one, tree, places, has_words));
-    normal + &beside_each_other(labels.collect(), tree.top())
+    let (labels, reach) = beside_each_other(labels.collect(), tree.top());
+    (normal + &labels, reach)
 }
 
 fn normal_app(tree: &Tree<'_>, places: &Places) -> String {
@@ -162,10 +163,10 @@ fn texts(
     html + "</g>"
 }
 
-/// From the top down on each side: one that would touch the one above it moves outwards.
-fn beside_each_other(mut labels: Vec<Label>, top: usize) -> String {
+/// From the top down on each side: one that would touch the one above it moves outwards. Also where the outermost ends.
+fn beside_each_other(mut labels: Vec<Label>, top: usize) -> (String, f64) {
     labels.sort_by(|a, b| a.y.total_cmp(&b.y));
-    let mut html = String::new();
+    let (mut html, mut reach) = (String::new(), 0.0_f64);
     // Where the last one ends on this side: below, and outside.
     let (mut left, mut right) = (None::<(f64, f64)>, None::<(f64, f64)>);
     for one in labels {
@@ -174,7 +175,9 @@ fn beside_each_other(mut labels: Vec<Label>, top: usize) -> String {
             Some((below, outside)) if one.y < below + 4.0 => (outside + 12.0 - one.begins).max(0.0),
             _ => 0.0,
         };
-        *above = Some((one.y + one.high, one.begins + out + one.wide));
+        let outside = one.begins + out + one.wide;
+        reach = reach.max(outside);
+        *above = Some((one.y + one.high, outside));
         let moved = match out {
             0.0 => String::new(),
             out => {
@@ -190,7 +193,7 @@ fn beside_each_other(mut labels: Vec<Label>, top: usize) -> String {
             one.html
         );
     }
-    html
+    (html, reach)
 }
 
 /// The words of a wish. More lines would leave the picture at the top. All of them stand below it.

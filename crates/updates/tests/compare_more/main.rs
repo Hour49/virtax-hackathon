@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod columns;
+mod names;
 mod operations;
 mod pages;
 mod records;

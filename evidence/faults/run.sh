@@ -27,23 +27,30 @@ remove_images() { # LABEL
     docker images -q --filter "label=$1" | sort -u | xargs -r docker rmi -f >/dev/null
 }
 export -f remove
-clean() {
-    local code=$?
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} containers
     trap '' INT TERM HUP
     trap - EXIT
     set +e
     remove "$LABEL"
     remove_images "$LABEL"
-    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL" >&2; code=1; }
+    if ! containers=$(docker ps -aq --filter "label=$LABEL"); then
+        echo "NOBODY KNOWS if there are still containers with the label $LABEL: docker gave no answer" >&2
+        code=1
+    elif [ -n "$containers" ]; then
+        echo "STILL THERE: containers with the label $LABEL" >&2
+        code=1
+    fi
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 echo "== build. Raw output: $work"
 uv run -q "$HERE/versions.py" "$work" "$@"
-program=$(cargo test --locked -q -p control --test faults --no-run --message-format json |
+program=$(cargo test --locked -q -p control --test faults --no-run --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "faults") | .executable // empty')
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
 export program

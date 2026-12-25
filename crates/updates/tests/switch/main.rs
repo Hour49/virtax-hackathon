@@ -10,3 +10,4 @@ mod patience;
 mod people;
 mod saves;
 mod stage;
+mod still;

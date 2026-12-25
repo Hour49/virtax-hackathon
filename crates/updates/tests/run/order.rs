@@ -15,7 +15,7 @@ use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{BuiltOn, UpdateState};
-use yours_testkit::build::{person, release, wish};
+use yours_testkit::build::{looks_for, person, release, renamed, wish};
 use yours_testkit::run;
 
 const fn child(tries: &'static [&'static str]) -> Wish {
@@ -47,19 +47,14 @@ fn the_parent_comes_first_and_its_child_is_built_on_the_new_one() {
         expected.map(|(id, number)| (id.to_owned(), number))
     );
     let orders = stage.builds.orders();
-    let base = run(stage.ledger.base(&release("release-2"))).unwrap();
-    let base = base.unwrap();
     for order in &orders[..2] {
         assert_eq!(order.parent.version, AppVersion::Main);
         assert_eq!(order.parent.on, BuiltOn::Release(release("release-2")));
-        assert_eq!(order.parent.point, base.point);
     }
     let new = stage.candidate("top").unwrap();
     let parent = &orders[2].parent;
     assert_eq!(parent.version, wish(new.version.as_str()));
     assert_eq!(parent.on, BuiltOn::Version(new.build));
-    let point = stage.version(new.version.as_str()).build.unwrap();
-    assert_eq!(parent.point, point.clean_point);
     let versions: BTreeSet<_> = orders.iter().map(|order| &order.version).collect();
     assert_eq!(versions.len(), 3, "each try makes a version of its own");
 }
@@ -394,6 +389,20 @@ fn a_ledger_that_fails_is_no_old_side_that_is_gone() {
     }
 }
 
+/// What an update before this one has put into the check stays in it. No update uses the list of its own release yet.
+#[test]
+fn a_try_gets_the_check_of_the_old_build_with_its_new_labels() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    stage.change_version("steps", |record| {
+        let build = record.build.as_mut().unwrap();
+        build.check = renamed(&looks_for(&build.check, "Colour"), "Colour", "Shade");
+    });
+    let old = stage.version("steps").build.unwrap();
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.builds.orders()[0].check, old.check);
+}
+
 /// The AI is busy. That is no try, and the same one comes again, however often.
 #[test]
 fn a_try_that_cannot_begin_now_costs_nothing() {
@@ -414,7 +423,7 @@ fn a_try_that_cannot_begin_now_costs_nothing() {
 }
 
 /// A person who starts to use a version during the tests goes on with it. What they saved is newer than
-/// the copy, as everything is that anybody saves from then on.
+/// the first copy, so they are looked for once more, in the next one.
 #[test]
 fn somebody_who_joins_during_the_tests_is_tested_too() {
     let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
@@ -428,6 +437,10 @@ fn somebody_who_joins_during_the_tests_is_tested_too() {
     stage.moves("pupil-2", "steps");
     assert!(stage.saves("pupil-2", "steps", "kept"));
     assert_eq!(program.goes_on(), Now::NoUpdate);
-    assert_eq!(stage.times_asked("records of pupil-2 in steps"), 1);
+    assert_eq!(
+        stage.in_the_copies("pupil-2"),
+        [vec![], vec!["kept".to_owned()]]
+    );
+    assert_eq!(stage.times_asked("records of pupil-1 in steps"), 1);
     assert_eq!(stage.uses("pupil-2"), "steps, new");
 }

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::files::MadeOf;
 use yours_core::formats::change::{Block, Change, FilePath, SourceFile};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::SavedCheck;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash, PointId, VersionId};
 use yours_core::lease::Lease;
@@ -32,6 +32,8 @@ use yours_updates::rebuild::{Ports, Rebuilder};
 
 pub const HOME: &str = "pages/home.php";
 pub const NOTES: &str = "pages/notes.php";
+/// The page that the wish in the middle makes in `Story::on_a_busy_wish`.
+pub const MORE: &str = "pages/more.php";
 /// Every app has it. The release changes it, and so does each answer of the AI. The wish never did.
 pub const STYLE: &str = "public/style.css";
 const OLD_STYLE: &str = "h1 { color: black }\n";
@@ -67,6 +69,8 @@ pub struct Story {
     pub new: Files,
     /// How many other wishes it stands on. Each of them is a hostile version too, on both sides.
     pub below: usize,
+    /// What the second one of them makes on the old side and on the new one. `None`: a page of its own.
+    pub middle: Option<[Files; 2]>,
 }
 
 impl Story {
@@ -81,6 +85,7 @@ impl Story {
             hidden: Files::new(),
             new: files(&[(HOME, "Welcome\nHello\nTasks\nHelp\nBye\n")]),
             below: 0,
+            middle: None,
         }
     }
 
@@ -99,6 +104,23 @@ impl Story {
     /// The wish is the third one on top of each other. The first one and this one change the same page.
     pub fn on_two_wishes(self) -> Self {
         Self { below: 2, ..self }
+    }
+
+    /// The same, and all three work on one page. The second one takes a line of the first away, puts another one in the
+    /// place of the next, and makes a page. This one changes both pages again.
+    pub fn on_a_busy_wish() -> Self {
+        let middle = |first: &str| {
+            let home = format!("{first}\nHello\nTasks\nGood night\n");
+            files(&[(HOME, &home), (MORE, "More\n")])
+        };
+        Self {
+            middle: Some([middle("Home"), middle("Welcome")]),
+            wish: files(&[
+                (HOME, "Home\nHello\nTasks\nMy notes\nGood night\n"),
+                (MORE, "More\nMine\n"),
+            ]),
+            ..Self::fits().on_two_wishes()
+        }
     }
 }
 
@@ -144,13 +166,15 @@ fn change(before: &Files, made: &Files) -> Change {
     Few::new(blocks.collect()).unwrap()
 }
 
-fn check() -> Check {
+fn check() -> SavedCheck {
     let check = json!({
         "version": 1,
         "names": { "links": ["My notes"], "headings": ["Notes"], "labels": [], "records": [] },
         "scenes": [{ "as": "pupil-1", "steps": [
             { "open": "/notes" },
             { "expect_text": { "target": { "page": true }, "contains": "The notes" } },
+            // A label of the app, so no name of the wish.
+            { "expect_field": { "label": "Colour", "value": "" } },
         ] }],
     });
     serde_json::from_value(check).unwrap()
@@ -174,6 +198,7 @@ impl Side {
         (release_id, style): (&'static str, &str),
         app: &Files,
         below: usize,
+        middle: Option<&Files>,
     ) -> Self {
         let mut all = files(&[(STYLE, style)]);
         if below == 0 {
@@ -195,10 +220,10 @@ impl Side {
             "-again"
         };
         for number in 1..=below {
-            let made = if number == 1 {
-                app.clone()
-            } else {
-                files(&[(&format!("pages/below-{number}.php"), "A page of its own\n")])
+            let made = match (number, middle) {
+                (1, _) => app.clone(),
+                (2, Some(middle)) => middle.clone(),
+                _ => files(&[(&format!("pages/below-{number}.php"), "A page of its own\n")]),
             };
             let name = if number == below {
                 "top".to_owned()
@@ -290,10 +315,10 @@ impl Stage {
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(school_time()));
         let fleet = Arc::new(FakeFleet::new(platform.clone(), ledger, clock));
-        let old_side = Side::new(&fleet, ("release-1", OLD_STYLE), &story.old, story.below);
-        let old_side = run(old_side);
-        let new_side = Side::new(&fleet, ("release-2", NEW_STYLE), &story.new, story.below);
-        let new_side = run(new_side);
+        let middle = |side: usize| story.middle.as_ref().map(|both| &both[side]);
+        let side = |of, app, middle| run(Side::new(&fleet, of, app, story.below, middle));
+        let old_side = side(("release-1", OLD_STYLE), &story.old, middle(0));
+        let new_side = side(("release-2", NEW_STYLE), &story.new, middle(1));
         let build = run(old_side.build(&fleet, "notes", &story.wish, &story.hidden));
         let before = platform.everything();
         let outside = Arc::new(Outside {
@@ -312,6 +337,7 @@ impl Stage {
             lies: Mutex::default(),
             started: Mutex::default(),
             asked_for_files: Mutex::default(),
+            published: Mutex::default(),
         });
         let stage = Self {
             again: rebuilder(&outside),
@@ -325,7 +351,6 @@ impl Stage {
             },
             old_parent: old_side.made_of,
             parent: NewParent {
-                point: new_side.point().clone(),
                 version: new_side.version,
                 on: new_side.on,
                 made_of: new_side.made_of,
@@ -354,6 +379,7 @@ impl Stage {
         let why = "a page that the wish does not touch looks different".to_owned();
         TryOrder {
             old: self.old.clone(),
+            check: self.old.build.as_ref().unwrap().check.clone(),
             old_parent: Some(self.old_parent.clone()),
             version: version(&format!("notes-try-{number}")),
             release: release("release-2"),
@@ -410,6 +436,15 @@ impl Stage {
         points
     }
 
+    /// What the fleet has published so far, each time with its files in the order of their paths.
+    pub fn published(&self) -> Vec<NewBuild> {
+        let mut all = self.outside.published.lock().unwrap().clone();
+        for one in &mut all {
+            one.files.sort_by(|one, other| one.path.cmp(&other.path));
+        }
+        all
+    }
+
     /// Every question to the AI so far.
     pub fn asked(&self) -> Vec<RebuildOrder> {
         self.outside.rebuild.orders()
@@ -425,12 +460,12 @@ impl Stage {
         let made = self.tries(order).unwrap();
         let build = &made.build;
         assert_eq!(self.left(), [build.clean_point.as_str()]);
-        let old = order.old.build.as_ref().unwrap();
-        assert_eq!((&build.release, &build.check), (&order.release, &old.check));
+        assert_eq!(build.release, order.release);
+        assert_eq!(build.check, order.check, "the check of the new build");
 
         let changed = apply(&self.new_app, &build.change).unwrap();
         assert_eq!(build.files, hashes(&changed));
-        let hash = BuildHash::of(&order.parent.on, &build.files, &build.check);
+        let hash = BuildHash::of(&order.parent.on, &build.files, &order.check);
         assert_eq!(build.hash, hash.unwrap());
         let mut app = self.new_app.clone();
         app.extend(changed);

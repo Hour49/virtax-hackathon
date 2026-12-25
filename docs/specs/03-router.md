@@ -150,7 +150,7 @@ What was not said waits for the next time. The line has no words of the wish and
 ## A request
 
 1. Find the session, person, version and epoch from the address and its cookie. A page that was opened outside our frame is sent back into it.
-2. Read the request: 1 MB, 1,000 form fields and 10 seconds at most. Over that, nothing is saved, and the page says so. We don't have the text then, but "back" in the browser usually does. If the gate is closed, wait (see "The gate").
+2. Read the request: 1 MB, 1,000 form fields and 10 seconds at most. Over that, nothing is saved, and the page says so. We don't have the text then. "Back" in the browser still has it in Chromium, but not in Firefox, because our pages are `no-store`. That stays: without it, "back" on a shared computer could show a page of somebody who has signed out. So the page doesn't promise the text, and says to copy it before sending again. If the gate is closed, wait (see "The gate").
 3. **Now** look up the version again, get a lease on a machine, and sign the pass. Wait at most 10 seconds for the machine, then show our "starting" page. In place of a page view, it loads itself again every 5 seconds and says so. In place of a form that was sent, it never does: it holds what they typed, and a save must not be sent twice. The log says why the page came: the fleet did not answer in time, the machine is still starting, or there is no room. Each reason gets a line at once and then at most one in 10 seconds (starting value), with the number of those in between, and nothing of the request. Many requests for one sleeping fork wake it once.
 4. Open a new connection to the VM and send the request. Connections are never reused, because virtax gives addresses out again.
 5. Request and answer headers come from a **list of allowed ones**. Everything else is dropped.
@@ -208,10 +208,17 @@ A content security policy alone is **not enough**. We tried a hostile page in Ch
 
 | Layer | What it does |
 |---|---|
-| **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers, no frames and no `<object>` or `<embed>` |
-| **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address |
+| **1. Content security policy** | Images, styles, forms and connections only to the same address. **No scripts** (below). No service workers, no frames and no `<object>` or `<embed>` |
+| **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address. **No scripts** here either |
 | **`frame-src` on our own page** | The frame can only show the random address it was made for. Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
 | **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
+
+**No scripts, unless the app needs them.** What people type is in the pages of others: a pupil's hand-in is in the teacher's. A version that forgets to
+escape it would run the pupil's script in the teacher's page, and that script can read what the teacher sees and send messages in their name. So the
+router's setting `app_has_scripts` is `false`, for the policy (`script-src 'none'`, also for `onerror` and `javascript:`) and for the frame
+(no `allow-scripts`). Each of the two is enough alone. The class app has no script, and `control` can't be told otherwise in its settings file. Another app would
+need `true`, and then this protection is gone for it. The hostile pages of `evidence/browser` run with `true`, or most of their attacks would not even begin.
+The attack with and without the rule is X12 (spec 09).
 
 Also:
 
@@ -266,11 +273,13 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 | "Go on without an answer" | Everything else is done, and it waits for the owner |
 | "Stop" | An update is going on and its switch has not begun |
 | How the last update ended, and why it stopped | Until the next one begins. It comes from the ledger, so it is there after a restart too |
+| "Wishes that we couldn't finish": the newest 5 (starting value) that ended because the owner has to look at them, each with its ID and why it ended | No update is going on, and there is one among the newest 50 (guess) that were not built |
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
 - **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
+- **Why a wish ended is one of the sentences in `crates/wishes/src/owner.rs`,** stored with its end. The text of the error is not on the page and not in the log, because it can quote what the AI wrote. The page never shows the words of the wish or whose it is. The log has one line with the same ID and the same sentence, unless the wish ended while a start that was cut off was being tidied up: then only the page says it. For an older wish without a stored reason both say so, and if we can't read one now, the page says that too.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 
 ### Two pages side by side
@@ -393,6 +402,8 @@ A legend under the picture explains the signs of the machines (each with a shape
 | `main` | The same, with an arrow back down to the trunk. A cross already means "does not work" on the level that grows | "release-2: the normal app for now, because ..." | It did not pass, and no test shows that the old version is safe |
 
 The four reasons are those of "What a person hears after an update", with the same rules: "it did not work in our tests", "a page of it looks different", "it is built on another version that could not come along", "we could not test it completely".
+
+**A try that did not pass** is a dead twig with a cross, at most three on the way to a level, also if the wish came along later. It comes from `TestedVersion::failures` of a done update. The last try of a wish that came along has passed, so it never has a cross, also if the ledger has kept a failure of it. In words: "2 tries did not pass." With more than 12 wishes there is no room for them beside the other branches, and only the words say it. When the version that a wish is built on is built again, the wish's tries begin again and the earlier ones are not known any more. A try can also fail through trouble of our own, such as a page that ended with a 502. So the page doesn't say that our tests stopped it, and never that a mistake was planted.
 
 **Where the facts come from.** Everything is stored already, and nothing is guessed.
 

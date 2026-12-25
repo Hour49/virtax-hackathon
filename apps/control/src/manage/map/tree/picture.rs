@@ -3,10 +3,11 @@
 
 use super::ends::ends;
 use super::grow::{class, trunk_class};
-use super::place::{Places, Sheet, sheets};
+use super::place::{MOST_WORDS, Places, Sheet, sheets};
 use super::way::Way;
 use super::{Branch, LevelState, Sign, Tree};
 use crate::frame::escape;
+use crate::manage::map::meaning::Outcome;
 use std::cmp::Reverse;
 
 /// A leaf that begins at 0 and points to the right.
@@ -22,6 +23,10 @@ impl LevelState {
         }
     }
 }
+
+/// Words may reach so far over the edge of a drawing: `style.css` cuts nothing off there, and the page has a margin of
+/// about 38. `ends` takes letters for wider than they are: where it says 51 too far, the words of run 8 need 19.
+const MARGIN: f64 = 52.0;
 
 /// `has_words`: the owner wants to see the words of the wishes.
 pub(super) fn sky(tree: &Tree<'_>, has_words: bool) -> String {
@@ -42,15 +47,18 @@ fn drawing(tree: &Tree<'_>, sheet: Sheet, has_words: bool) -> String {
     let wood: String = order.iter().map(|one| it.wood(one)).collect();
     let signs: String = order.iter().map(|one| it.branch(one)).collect();
     let dense = if it.places.is_dense { " dense" } else { "" };
+    let (ends, reach) = ends(tree, &it.places, has_words);
+    // Words that need more than the margin make the drawing wider, on both sides, so the trunk stays in the middle.
+    let more = (reach - sheet.wide / 2.0 - MARGIN).ceil().max(0.0);
     format!(
-        "<svg class=\"{name}{dense} {}\" data-tree=\"{name}\" viewBox=\"0 0 {} {}\" aria-hidden=\"true\">\
-         {}{wood}{}{signs}{}</svg>",
+        "<svg class=\"{name}{dense} {}\" data-tree=\"{name}\" viewBox=\"{} 0 {} {}\" aria-hidden=\"true\">\
+         {}{wood}{}{signs}{ends}</svg>",
         trunk_class(tree.grown(), tree.levels.len()),
-        sheet.wide,
+        0.0 - more,
+        sheet.wide + 2.0 * more,
         sheet.high,
         it.levels(),
         it.trunk(),
-        ends(tree, &it.places, has_words),
         name = sheet.name,
     )
 }
@@ -174,6 +182,7 @@ impl Drawing<'_> {
         let width = self.places.scale.thickness(one.people);
         let mut html = self.first_line(one, first, width);
         for sign in one.signs.iter().skip(1) {
+            html += &self.stopped(one.number, sign);
             // The AI begins anew, so its line is cut off from what was there before.
             let cut = match sign.way {
                 Way::Ai(_) if !self.places.is_dense => self.places.cut(sign.at, width),
@@ -202,6 +211,31 @@ impl Drawing<'_> {
             );
         }
         html
+    }
+
+    /// Each try that did not pass: a dead twig on the way to this level.
+    fn stopped(&self, wish: u32, sign: &Sign) -> String {
+        if self.tree.branches.len() > MOST_WORDS {
+            return String::new();
+        }
+        let from = self.places.far(sign.at.saturating_sub(1));
+        let (x, y) = self.places.at(wish, from);
+        let (to_x, to_y) = self.places.at(wish, from + self.places.gap() * 0.36);
+        let size = self.places.sign(sign.at) * 0.55;
+        // Left, right, and further to the left, so that the branch itself has room between them.
+        let twigs = [-34.0_f64, 34.0, -74.0].iter().take(sign.stopped);
+        let twigs = twigs.map(|turn| {
+            let (sin, cos) = turn.to_radians().sin_cos();
+            let (dx, dy) = (to_x - x, to_y - y);
+            let (end_x, end_y) = (x + dx * cos - dy * sin, y + dx * sin + dy * cos);
+            format!(
+                "<g class=\"failed stopped {}\" data-stopped=\"{wish}\"><path class=\"b failed\" stroke-width=\"2.5\" \
+                 d=\"M{x:.1} {y:.1}L{end_x:.1} {end_y:.1}\"/><g transform=\"translate({end_x:.1} {end_y:.1})\">{}</g></g>",
+                class(sign.at),
+                Way::Stands(Outcome::Failed).draw(size)
+            )
+        });
+        twigs.collect()
     }
 
     fn first_line(&self, one: &Branch<'_>, first: &Sign, width: f64) -> String {

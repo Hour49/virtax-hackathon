@@ -8,7 +8,7 @@ You ask for a change in plain words and get your own version of the app. Changes
 
 This is the plan as we wrote it. Where something turned out otherwise, a sentence with its date stands beside it.
 
-**Status, 24 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Eleven runs of that update are stored: two passed (runs 8 and 10), run 9 between them failed, seven earlier runs did not pass, and one run with planted faults stands apart ([runs](evidence/golden-2/README.md)). The live server has not built a new wish with a real AI yet, sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
+**Status, 25 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Sixteen runs of that update are stored: five passed (runs 8, 10, 13, 14 and 15), runs 9 and 12 between them failed, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in three runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
 
 **How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
 
@@ -119,9 +119,9 @@ For new and personal changes, whose code nobody has reviewed.
 - Outgoing traffic is set to `Egress::Nothing`. virtax allows everything by default, and a "deny all" rule still lets DNS lookups out.
 - Nothing that must last lives in a fork. Data, login sessions and waiting jobs are kept outside it.
 
-**Why this can be affordable:** forks of the same point share its memory and store only what they change. In our first measurement, with a stand-in app, one more fork cost 22 MiB, one more whole machine 175 and one more container 14 (virtax in a VM, [raw files](spikes/live/README.md)). So a fork costs about an eighth of a whole machine, but more than a container. How much a real app changes is not measured yet.
+**Why this can be affordable:** forks of the same point share its memory and store only what they change. In our first measurement, with a stand-in app, one more fork cost 22 MiB, one more whole machine 175 and one more container 14 (middle of three runs, virtax 0.1.19 in a VM on a desktop PC, [raw files](spikes/live/README.md)). So a fork costs about an eighth of a whole machine, but more than a container. How much a real app changes is not measured yet.
 
-**What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave it back (one try on a busy computer, [raw values](evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json)).
+**What limits it:** virtax starts a machine only if its *declared* size fits beside the memory in use now, and if the declared sizes of all running machines together stay under a limit. A machine counts there with its whole size, however little it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 and 25 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave back all. Before that virtax gave back nothing in the first try, and in the second a part, twice in 12 sleeps and both times while the fork was awake (one run each, on a computer in use: [both tries](evidence/machines/tries/README.md)).
 
 ### Smart forks: keep, sleep or delete
 
@@ -200,7 +200,7 @@ It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We
 
 **Automatic rebuild.** Nobody has to ask for it:
 
-1. We start a new fork from the updated parent's clean point. We do not repair the failed one.
+1. We start a new fork from the clean point of the updated main app, with the files of the versions that this one is built on. We do not repair the failed one.
 2. The AI builds the wish again from the user's words. It also gets the reason the last try failed.
 3. The new version goes through the same checks. The AI cannot change them.
 4. If everything passes, the user is switched to it and told. If not, we try again from a new fork, at most three times (a starting value), so that a wish that cannot work does not cost money forever.
@@ -234,7 +234,7 @@ If the parent is a shared version that failed too, it is rebuilt first. Rebuilt 
 
 ### Router
 
-Every request goes through it. It knows who is logged in and which version they use, and it starts or wakes their fork. virtax can wake a machine by itself only behind its own ingress, so our router does it.
+Every request goes through it. It knows who is logged in and which version they use, and it starts or wakes their fork. virtax can wake a machine by itself only behind its own ingress, at a host that was made for it (`--wakes`), so our router does it.
 
 It also protects the browser. A hostile page could send its user's own data somewhere else. So each version is shown in a closed frame on its own random address, and may only talk to that address.
 
@@ -312,7 +312,7 @@ These are targets, not results.
 | It is fast enough | Time to the first answer: new fork, woken fork, running fork. Length of the pause during a live copy | Published |
 | Smart forks help | The same clicks with: always keep, always delete, the simple rule, and the best possible choice | The rule beats both fixed choices |
 
-**24 December, against the targets:** 6 of 10 wishes survived ([result](evidence/first-test-2/RESULT.md)). Our tests noticed 17 of 20 planted faults and stopped 11 of 20 harmless changes by mistake ([result](evidence/faults/README.md)). One attack still works ([list](evidence/attacks/README.md)).
+**24 December, against the targets:** 6 of 10 wishes survived ([result](evidence/first-test-2/RESULT.md)). Our tests noticed 19 of 20 planted faults, two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but stopped 11 of 20 harmless changes by mistake and asked a person about 8 more ([result](evidence/faults/README.md)). One attack still works ([list](evidence/attacks/README.md)).
 
 We measure on one desktop. Anything about larger scale is an estimate and is labelled that way.
 
@@ -334,7 +334,7 @@ If a result is poor, we change the design before going further.
 
 ## What we do not claim
 
-- **Nothing here is a new invention on its own.** Snapshots, serverless, comparing old and new code ([Diffy](https://github.com/twitter-archive/diffy)) and forks kept up to date by AI ([forkhub](https://github.com/with-fh/forkhub)) already exist. Our work is making them hold together for many versions of one live app.
+- **Nothing here is a new invention on its own.** Snapshots, serverless, running old and new code side by side ([Diffy](https://github.com/twitter-archive/diffy)), comparing what they save on [copies of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), trying an update on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf), testing [all four sides of a merge](https://arxiv.org/abs/2310.02395) and forks kept up to date by AI ([forkhub](https://github.com/with-fh/forkhub)) already exist. Our work is making them hold together for many versions of one live app.
 - **Attacks through shared hardware,** such as timing, are not covered.
 - **Data already shown to a user** cannot be protected from everything a hostile page might do with it.
 - **On Pixelfed we show wishes and updates only.** Its data does not go through our data service, so the attack test covers the class app.
@@ -361,4 +361,4 @@ The customer is a software company that already maintains custom changes for its
 | May low-risk changes, such as layout only, be shared without the owner's click? | No | Owner |
 | How does a person use two shared versions at once? | Not supported at first | Owner |
 
-Our changes to Pixelfed are published under its licence, AGPL-3.0-only. We say "Instagram-style" and never use a logo of Instagram or Pixelfed as ours. Pixelfed's own logo is in our screenshots of it.
+Our own code is under Apache-2.0, and everything in `experiments/pixelfed`, our scripts there too, is under Pixelfed's licence, AGPL-3.0-only (decided on 24 December 2026). We say "Instagram-style" and never use a logo of Instagram or Pixelfed as ours. Pixelfed's own logo is in our screenshots of it.

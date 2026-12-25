@@ -9,6 +9,10 @@ TARGET=x86_64-unknown-linux-gnu
 FILES=/var/lib/virtax/services/host/doorman
 in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
+# Each commit into the ledger waits for the disk under `work`. On our desktop /tmp shares its disk with everything else
+# (run 12 of golden path 2 failed there), so the folders of the runs are on the second one.
+if [ -z "${TMPDIR:-}" ] && [ -d /data/virtax ]; then mkdir -p /data/virtax/tmp; export TMPDIR=/data/virtax/tmp; fi
+
 store='' tunnel='' installs=''
 
 # keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
@@ -18,9 +22,9 @@ RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
     if [ -n "${OUTPUT_IS_KEPT:-}" ]; then
         # Without these, bash can give the cleanup a 0 after ctrl+c, and a run that was cut off says that it passed.
-        trap 'exit 129' HUP
-        trap 'exit 130' INT
-        trap 'exit 143' TERM
+        trap 'cut_off 129' HUP
+        trap 'cut_off 130' INT
+        trap 'cut_off 143' TERM
         return 0
     fi
     local file code=0 changed
@@ -34,6 +38,7 @@ keep_output() {
         echo "virtax:   $(use_our_vm && vx version)"
         echo "computer: one server in a VM (nested, 8 processors, 8 GiB, kernel $(in_vm uname -r)) on a busy desktop PC"
         echo "          ($(sed -n 's/^model name\s*: //p' /proc/cpuinfo | head -1), load $(cut -d ' ' -f 1 /proc/loadavg) at the start). Times are not for publishing"
+        echo "folder:   the run's own, with the ledger, was in ${TMPDIR:-/tmp} ($(df --output=source "${TMPDIR:-/tmp}" | tail -1))"
         echo "beside:   ${BESIDE:-nobody has written down what else ran on this computer}"
         echo
     } >"$file"
@@ -42,6 +47,15 @@ keep_output() {
     printf '\nended with: %s\n' "$code" >>"$file"
     say "${file#"$ROOT"/}"
     exit "$code"
+}
+
+# cut_off CODE: a signal came. It calls the script's `clean` itself, which gets CODE as $1 and finds it in $? too. Only
+# `exit` is not enough: if the signal is the second one and `clean` has just begun, `exit` ends the script there, and
+# machines stay behind.
+cut_off() {
+    nothing_stops_the_cleanup
+    declare -F clean >/dev/null || exit "$1" # it has made nothing yet
+    (exit "$1") || clean "$1"
 }
 
 # The first thing in a cleanup. Otherwise a second ctrl+c ends it in the middle, and machines stay behind.
@@ -59,6 +73,13 @@ build() {
     local capped=(systemd-run --user --scope -q -p MemoryMax=6G nice -n 15)
     [ -z "${CI:-}" ] || capped=() # a runner has no user session, and nobody else on it
     (cd "$ROOT" && CARGO_BUILD_JOBS=4 "${capped[@]}" cargo build -q --locked "$@")
+}
+
+# build_control EXAMPLE: the programs of `control` as somebody installs them, and this example beside them. Not in one
+# command: an example turns the feature `offline` on, and then the programs would have the fakes in them.
+build_control() {
+    build -p control --example "$1"
+    build -p control --bins
 }
 
 target_folder() { (cd "$ROOT" && cargo metadata --format-version 1 --no-deps | jq -er .target_directory); }

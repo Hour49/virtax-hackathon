@@ -37,6 +37,7 @@ impl Work {
             state: MachineState::Running,
             operation: so_far.tag.operation.clone(),
             last_used: self.outside.clock.now(),
+            sleeps: 0,
         };
         self.outside
             .ledger

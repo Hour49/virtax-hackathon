@@ -2,7 +2,8 @@
 //!
 //! It is cut out of the page, so it can't show anything else than the page. The style of the tree and the page's
 //! colours come along: it follows light and dark by itself, grows once, and is the finished tree wherever nothing
-//! moves. The rest of the page's style stays behind, so a change there doesn't make another picture.
+//! moves. Only the last update grows, and faster than on the page: nobody looks at a README for long. The rest of the
+//! page's style stays behind, so a change there doesn't make another picture.
 
 /// Where the tree's own style begins in the page's.
 const TREE: &str = include_str!("../../../src/manage/map/tree/style.css");
@@ -11,6 +12,28 @@ const ALONE: &str = "svg{display:block!important;width:100%;height:auto;max-heig
     svg text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}";
 /// What a picture in a README may not have: it runs nothing and loads nothing.
 const NEVER: [&str; 5] = ["<script", "href=", "url(", "http:", "https:"];
+
+/// Everything below the top level stands there from the beginning. The top level begins as soon as the trunk is there.
+fn only_the_last_update_grows(drawing: &str) -> String {
+    let top = (0..=12)
+        .rev()
+        .find(|level| drawing.contains(&format!(" L{level}\"")));
+    let top = top.unwrap_or(0);
+    let below: Vec<_> = (0..top)
+        .map(|level| format!(".L{level},.L{level} *"))
+        .collect();
+    let below = if below.is_empty() {
+        String::new()
+    } else {
+        format!("{}{{animation:none!important}}", below.join(","))
+    };
+    format!(
+        "@media (prefers-reduced-motion:no-preference){{{below}\
+         .trunk{{animation:go-on .6s linear backwards!important}}\
+         .L{top}{{animation-delay:.4s!important}}[data-at].L{top} *{{animation-delay:.9s!important}}\
+         .leaves.L{top},.l.L{top},.num.L{top}{{animation-delay:1.3s!important}}}}"
+    )
+}
 
 fn between<'a>(text: &'a str, begin: &str, end: &str) -> Result<&'a str, String> {
     let found = text.split_once(begin);
@@ -54,9 +77,10 @@ pub fn picture(html: &str) -> Result<String, String> {
             return Err(format!("the drawing has {never}"));
         }
     }
+    let grows = only_the_last_update_grows(inside);
     // On the page a long label may reach over the edge. A picture cuts it off, so this one has a margin.
     Ok(format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"middle{class}\" viewBox=\"-60 0 1320 670\" \
-         width=\"1320\" height=\"670\"><style><![CDATA[{style}{ALONE}]]></style>{inside}</svg>\n"
+         width=\"1320\" height=\"670\"><style><![CDATA[{style}{ALONE}{grows}]]></style>{inside}</svg>\n"
     ))
 }

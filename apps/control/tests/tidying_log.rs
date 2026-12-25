@@ -45,6 +45,14 @@ impl LiveDatabase for NoAnswer {
         Box::pin(async { Err(PlatformError::Unknown { why }) })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        unreachable!("nobody stops the live database here")
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        unreachable!("nobody stops the live database here")
+    }
+
     fn go_back<'a>(&'a self, _: &'a PointId, _: &'a Tag) -> Answer<'a, (), StepError> {
         unreachable!("nobody goes back here")
     }

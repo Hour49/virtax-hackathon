@@ -9,8 +9,9 @@ mod steps;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use crate::build::{Builder, End, NotNoticed, NotYet};
+use crate::build::{Builder, Card, End, NotNoticed, NotYet};
 use crate::kind::Kind;
+use crate::owner::ForOwner;
 use ports::{later, refused};
 use settle::is_accepted;
 use std::collections::BTreeMap;
@@ -52,7 +53,7 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last three come from `Checked`. Don't log it: `Debug` shows
+/// All that the page shows before a yes. The last four come from `Checked`. Don't log it: `Debug` shows
 /// what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
@@ -61,10 +62,12 @@ pub struct Trying {
     pub says: String,
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// Each is text and not markup.
+    pub cards: Vec<Card>,
 }
 
-/// The text is what the person reads. `why` is for the owner. It can quote what the AI wrote, so a log gets
-/// only the kind of the problem.
+/// The text is what the person reads. `why` can quote what the AI wrote, so a log gets only the kind of the
+/// problem, and the owner reads only the `reason`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Problem {
     /// Also for somebody else's wish.
@@ -76,7 +79,7 @@ pub enum Problem {
     #[error("You are trying another wish. Say yes or no to it first.")]
     OtherTrial,
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
-    Owner { why: String },
+    Owner { reason: ForOwner, why: String },
     #[error("One moment, we are updating. Please try again.")]
     Updating,
     /// The trial goes on.
@@ -390,6 +393,16 @@ impl Trials {
             Said::Nothing => Err(later("this wish is not prepared yet")),
         }
     }
+}
+
+/// Why a wish that passed its check has ended before anybody tried it, for whoever has only the ledger. The outer
+/// error: we can't know that now.
+pub async fn ended(ledger: &dyn Ledger, wish: &VersionId) -> Result<Result<(), Problem>, Problem> {
+    let operation = ledger.operation(&steps::id(wish)?).await.map_err(later)?;
+    Ok(match operation.as_ref().map(Said::read).transpose()? {
+        Some(Said::Ended(reason)) => Err(reason.into()),
+        Some(Said::Nothing | Said::Begun(..)) | None => Ok(()),
+    })
 }
 
 /// It reads the rows and writes only into the ledger.

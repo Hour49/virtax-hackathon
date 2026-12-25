@@ -18,6 +18,7 @@ use yours_testkit::build::{
 };
 use yours_wishes::accept::{Problem, Stands, Trying};
 use yours_wishes::build::{Doing, End, Look, No, NotNoticed, NotYet};
+use yours_wishes::owner::ForOwner;
 
 /// Each wish has words of its own: its name.
 fn words(id: &str) -> WishWords {
@@ -87,6 +88,8 @@ fn an_update(to: &str, state: UpdateState, cleared_up: bool) -> UpdateRecord {
         versions: [].into(),
         used_before: [].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up,
     }
@@ -132,6 +135,7 @@ fn trying() -> Trying {
             with: vec![],
         }],
         not_looked_at: vec![],
+        cards: vec![],
     }
 }
 
@@ -293,8 +297,13 @@ fn a_wish_that_came_to_nothing_says_why() {
     };
     assert_eq!(not_built(trials_say(Err(Problem::Changed))), Ok(changed));
     let why = "the build does not start".to_owned();
-    let owner = Problem::Owner { why: why.clone() };
-    assert_eq!(not_built(trials_say(Err(owner))), Ok(no(No::Owner { why })));
+    let reason = ForOwner::DoesNotStart;
+    let owner = Problem::Owner {
+        reason,
+        why: why.clone(),
+    };
+    let told = No::Owner { reason, why };
+    assert_eq!(not_built(trials_say(Err(owner))), Ok(no(told)));
 }
 
 /// "If you change to the normal app, this wish ends." So it has to look like that at once, and not only
@@ -327,7 +336,13 @@ fn only_what_can_still_become_their_app_is_open() {
     let no = No::NoCode;
     for (now, is_open) in [
         (Now::NoWish, false),
-        (Now::Again { words: words() }, false),
+        (
+            Now::Again {
+                words: words(),
+                card: None,
+            },
+            false,
+        ),
         (
             Now::InLine {
                 words: words(),
@@ -646,7 +661,8 @@ fn what_came_to_nothing_can_be_found_again() {
     assert_eq!(
         again.now,
         Now::Again {
-            words: words("two")
+            words: words("two"),
+            card: None,
         }
     );
     assert_eq!(
@@ -658,7 +674,8 @@ fn what_came_to_nothing_can_be_found_again() {
     assert_eq!(
         facts.again(page.clone(), "kept").now,
         Now::Again {
-            words: words("kept")
+            words: words("kept"),
+            card: None,
         }
     );
     for not_theirs in ["bens", "nobodys", "", "main", "../one"] {

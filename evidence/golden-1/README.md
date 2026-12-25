@@ -1,0 +1,198 @@
+# Golden path 1: from a sentence to an app of one's own
+
+"A user makes a wish, tries it on a fork, accepts it, and is routed to their version. Others stay on the main app."
+
+The times are of a nested VM on a busy desktop and not for publishing.
+
+| Where | What is real | How it was run |
+|---|---|---|
+| `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
+| `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Three runs, on 24 December 2026, with two sentences. All three passed** |
+
+## The second half: the wish goes through an update
+
+```bash
+apps/control/tests/whole-wish.sh update    # the rehearsal: containers, stored answers, Chromium. No virtax, no AI
+UPDATE=yes evidence/golden-1/live.sh       # on virtax, with the AI. The results are called wish-update-DATE-TIME
+python3 evidence/golden-1/test_then_update.py    # the six rules, each with worlds that break it
+```
+
+`parent-1` writes "Show me one page with what my child still has to hand in.", tries it and says yes. In the same installation the owner
+then begins release 2 on their own page, people save meanwhile, and `parent-1` opens the app again.
+
+**Run on virtax once,** at commit `42a5c81f`, on 25 December 2026 from 00:52:17 UTC, 319 seconds: 49 checks of the script and 34 in Chromium, 0 failed ([output](results/wish-update-2026-12-25-005217.txt)). The AI got 4 questions, 0.59 dollars at list prices.
+
+The AI rebuilt the wish, as we had guessed after the rehearsal. The code that `parent-1` had tried did not work on release 2: it reads the field `deadline`, which release 2 calls `due_at`, and the wish's own test got an error (502) in the place of the page. The AI got one try, and it passed. A page looked different, and the owner, who is a program, said yes to it. `parent-1` then opened release 2 with the page of their wish in it, and our bar said "The app was updated, and your version came along." Each of 17 answered saves was there once.
+
+[Before the update](results/wish-update-2026-12-25-005217/shots/08-parent-1-before-the-update.png), [after it](results/wish-update-2026-12-25-005217/shots/09-parent-1-after-the-update.png), and [the other kept files](results/wish-update-2026-12-25-005217).
+
+Before a run, the end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
+or the update stops. An update that stops because of trouble of the platform is a result too, and is counted, with the reason that the ledger gives. In each case
+six rules have to hold (`then-update.sh`): nobody else changes version, no answered save is lost, `parent-1` has an app that works, only what is on a short list
+is still there, our bar says what really happened and why, and the update has ended and is cleared up. One that never begins or never ends makes the run red.
+
+Beside its output a run stores what was counted, also when it fails: each save and its answer (`-saves.txt`), the saves in the database (`-saves-in-the-database.txt`),
+what the four people saw (`-saw.json`) and the last look into the ledger (`-ledger.json`).
+
+**What to know about any result of it:**
+
+- We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the label "Deadline", which release 2 has renamed. An earlier wish whose test
+  does ("everything for this week") stayed on its old version in every run of golden path 2 that got to its end.
+- **We were wrong about the code.** We had written that the wish does not use that label either. Its page shows it on each row, and reads the field behind it, which release 2 calls `due_at` and not
+  `deadline`. The first rehearsal showed it, on 24 December 2026: git moved the code without a conflict, the page was an error on release 2, and the wish's own test stopped it. So `parent-1`
+  kept the old version, and our bar said why.
+- The rehearsal goes the same way with a stored version of this wish, before the first run. In its first case the version is built again, with an answer in which we changed the two names
+  ourselves. That shows the way of a rebuild, and not that the AI finds it. In the live run the AI writes the version anew, and has to find that out alone.
+- The owner is a program: if a page looks different, it opens the question and says yes. The people are programs too, `parent-1` in Chromium.
+- Our first guess, committed before the rehearsal: the wish comes along by itself, because it is one new page. The rehearsal showed that it can't, if the AI writes the code as before. Our guess now,
+  committed before the first run on virtax: the AI rebuilds it.
+
+## Red without the change, green with it
+
+At its end a run says for each wish what the wish's own test did without the change and with it, and is red if that is not "failed" and "passed twice". Both come from what
+`control` has stored: the ledger keeps a test only after two runs without the change in which it failed in the same way, with the link that was missing from the first page, and the log has a line for
+each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs below, so none of their outputs has it.
+
+## The cards
+
+At its end a run also says for each of the two wishes how many cards about the AI's own decisions it got, and why others are missing (spec 04, "What the AI decided for you").
+It is red if the question about them got no answer, or none that can be read: such a wish is built all the same, so nothing else would show it. It is red too if a card
+could not be tried because our own side was in trouble (`not_tried`). No card at all is fine if the AI was heard. This check came after the three runs below, and none of them had cards.
+
+## The three runs of 24 December 2026
+
+### The first: "Show me one page with everything for this week."
+
+At commit `c2b4b6ba`, from 17:49:50 UTC, 178 seconds: 24 checks of the script and 28 in Chromium, 0 failed
+([output](results/golden-1-2026-12-24-174950.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-174950-wishes.json)).
+Both wishes were ready at the first try. The AI got 3 questions, 0.48 dollars at list prices. The check of
+the first wish was used for the second too, because the words are the same.
+
+What was kept of it is in [the folder of the run](results/golden-1-2026-12-24-174950): four pictures
+([the trial](results/golden-1-2026-12-24-174950/shots/02-parent-1-tries.png),
+[their own app](results/golden-1-2026-12-24-174950/shots/04-parent-1-own.png),
+[the second trial](results/golden-1-2026-12-24-174950/shots/06-parent-2-tries.png),
+[after the no](results/golden-1-2026-12-24-174950/shots/07-parent-2-decided.png)), what `control` and the doorman said, the events of the
+cluster, the last look into the ledger, and the answers of the AI with their costs.
+
+**Two checks came later.** That the page shows rows, and that the wish's own test ran and passed, was not in the script of this run. We looked by hand: the
+pictures show tasks of this week for the right child, and the ledger has four test worlds for each wish, two of them for the change. What
+the test said was not stored anywhere then. Both are checks of the script now, and were there in the second run.
+
+### The second: "Show me one page with what my child still has to hand in."
+
+At commit `6fb7fe28`, from 18:31:09 UTC, 202 seconds: 26 checks of the script and 32 in Chromium, 0 failed
+([output](results/golden-1-2026-12-24-183109.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-183109-wishes.json)).
+We chose the sentence before the run and tried it once. Both wishes were ready at the first try. 3 questions to the AI, 0.45
+dollars at list prices.
+
+- **It looks at what was handed in, and not only at dates.** Before each of the four looks, a teacher set two new tasks with the same deadline, and the child handed
+  one in. The open one was on the page each time, and the other one never (`HANDED_IN=never`).
+- **The wish's own test ran twice and passed both times,** for each of the two wishes.
+- The pictures show the start of the page: open tasks of the right child, the oldest deadline first, and the past ones as "Not handed in · overdue"
+  ([the trial](results/golden-1-2026-12-24-183109/shots/02-parent-1-tries.png), [their own app](results/golden-1-2026-12-24-183109/shots/04-parent-1-own.png),
+  [the second trial](results/golden-1-2026-12-24-183109/shots/06-parent-2-tries.png), [after the no](results/golden-1-2026-12-24-183109/shots/07-parent-2-decided.png)).
+- **Not seen on the live page:** the task of `parent-1`'s other child. It would be further down than the pictures go, and no check of the script asks for it. Only the
+  wish's own test did, in its invented school.
+
+The [kept files](results/golden-1-2026-12-24-183109) are the same as of the first run. The file with the wishes had a name that was one second later, and we gave it the name of its run.
+
+### The third, with a film: the first sentence again
+
+At commit `8839683c`, from 18:50:24 UTC, 187 seconds: 26 checks of the script and 32 in Chromium, 0 failed
+([output](results/golden-1-2026-12-24-185024.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-185024-wishes.json)).
+It was made for the video, with `FILM=yes` (below). Both wishes were ready at the first try. 3 questions to the AI, 0.50 dollars at list prices.
+
+- **The new checks saw the first sentence for the first time.** The open task that a teacher had just set was on the page at each of the four looks, and the wish's own test ran
+  twice and passed both times, for each of the two wishes. The task that was handed in was on the page too. That is right for "everything for this week", and the page says
+  "Handed in" beside it.
+- The two people got different code for the same words: one question to the AI for each, and one check for both.
+- **The film and the take:** [the film](results/golden-1-2026-12-24-185024.mp4) is 67 seconds of `parent-1`'s tab, uncut and nearly all of it waiting, and
+  [the take](results/golden-1-2026-12-24-185024-take.mp4) is the 19 seconds of it that are made for the video; in both a test program types and clicks. In the take the waiting is cut, and
+  four pages are held for longer than they stood there, as the line under the picture says ([`cut.sh`](cut.sh) makes it from the film). Four pictures that are no waiting
+  are left out as well, about an eighth of a second: the app's start page with the school's clock, and then white. The line doesn't say that.
+- **The film's length is no measurement:** the computer was busy with other work (a load of 23 on 16 processors when the run began).
+- We looked at each of the film's 132 different pictures: our pages and the invented school, nothing else.
+
+The [kept files](results/golden-1-2026-12-24-185024) are the same as of the other two
+([the trial](results/golden-1-2026-12-24-185024/shots/02-parent-1-tries.png), [their own app](results/golden-1-2026-12-24-185024/shots/04-parent-1-own.png),
+[the second trial](results/golden-1-2026-12-24-185024/shots/06-parent-2-tries.png), [after the no](results/golden-1-2026-12-24-185024/shots/07-parent-2-decided.png)). The pictures of
+`parent-1` are larger, because of the film.
+
+**Three runs are three runs,** with two sentences, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
+
+## How it is run
+
+```bash
+KEEP=<folder> BESIDE="<what else runs on this computer>" evidence/golden-1/live.sh
+```
+
+A test program starts `control`'s own wiring (`golden-1-live serve`), and nothing stands in for a part of it. It isn't the program `control`
+itself, because the script has to read the ledger, and whoever opens the file a second time holds up its commits. So the script asks for it,
+and the answer comes through the connection that is already there.
+
+**Which kind of build it is.** The live profile uses no fake: virtax, the databases, the ledger, the clock and the AI are the real ones.
+But `golden-1-live` contains the test kit with its fakes, because the rehearsal needs them. The live profile takes nothing from there.
+In the run of 24 December it still took two things, both of the invented school: the people whom one can choose at the sign-in, and the fixed
+time of the test worlds. Now they come from `contracts/seed.json`. `control` itself, built with `cargo build -p control`, has no test kit in it.
+
+It needs the VM of [infra](../../infra/README.md), and nobody else may use it. It also needs `npm ci --ignore-scripts` in
+[evidence/browser](../browser/README.md), and a `claude` that is signed in. That sign-in is for the owner's own wishes only (spec 04).
+
+**Who is in it.** Each has a browser of their own.
+
+| Person | What they do |
+|---|---|
+| `parent-1` | Makes the wish, tries it, says yes, and uses their version until the end |
+| `parent-2` | Makes the same wish afterwards, tries it, and says no |
+| `pupil-3` | Never makes one. Has the app open from the beginning to the end |
+
+**The wish** is "Show me one page with everything for this week.", wish 3 of the [ten wishes](../ten-wishes/README.md). Our builder has made it
+once before, without virtax, with a new link "This week" in the menu. `WORDS` changes it. A wish for what is still to hand in also needs `HANDED_IN=never`. It has to put something on the first page or behind
+a new link there, because that is where the people look.
+
+**What is checked, and what it would show:**
+
+| Check | How it is seen | If it were broken |
+|---|---|---|
+| Others stay on the main app | `pupil-3` opens it in a new tab and reloads the one that was always open: while the wish is built (the open one every few seconds, a new one at growing intervals, because the router keeps 32 views for each person), when it is ready, during the trial, after the yes and in the end. In the live database, the others' rows about who uses which version are compared | A word of the wish on their page, another label in our bar, a page of ours in place of the app, or a row that changed |
+| Nothing goes live without a yes | During the trial, `parent-1` opens their own app too, and their row still says `main` | Their app has the wish already |
+| They try what passed the test | The hash of each changed file in the machine of the trial, against the ledger's hashes of the tested build | Another file |
+| They get exactly what they tried | The hashes of **all** files of the app in both machines, and the build and the clean point in the ledger | A file or a build that differs |
+| The page of the wish shows rows, and the right ones | A moment before each look, `teacher-1` sets two tasks for class 7a with the same deadline, today at 23:59 UTC, and the child of the person hands the second one in. The first has to be on the page. "Observe the winter sky", which was handed in long ago, may not. With `HANDED_IN=never` the second may not be on it either; without, it is only written down if it is, and so is a message that she sends | A page without rows, with old ones, or one that doesn't look at what was handed in |
+| The wish's own test ran, and passed | The builder writes one line into the log for each run with the whole change. The last two runs of the last try both passed. More than two are possible: after trouble on our side it runs again | No line, or a run that did not pass |
+| They are routed to their version | Our bar has the words of the wish, and the app shows what the trial showed | "The normal app", or a page without it |
+| It is theirs alone | `pupil-3` and somebody who is not signed in open the address of the trial, `manage` and `try` | The words of the wish or something from its pages |
+| A no changes nothing | The rows are as before the wish. The ledger has no build and no machine of it, and `try` says that there is no trial | Something is left |
+
+The people find out what to look for from the names of the wish's own test (new links and headings), because nobody knows beforehand
+what the AI will call them. They look for these exact words and don't judge if the wish is well done.
+
+If a machine needs longer than a page waits (10 seconds), "The app is starting" stands in the frame. The people load exactly this page again, for
+2 minutes at most, and the output says each time and how often in all. Any other page of ours in the place of the app is written
+down with its time, its address and a picture. The people go on, so that we learn the rest too, but the run has failed then. A wish that "has
+to wait" for the fifth time, or for 3 minutes, ends the run.
+
+**The AI** is `claude-opus-5-6` through `claude -p`. Its ledger stops at 5 dollars at list prices. Two wishes with up to three tries for
+each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
+
+**What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
+code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
+what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the three runs above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+`claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
+as a failure.
+
+**When it is cut off** with ctrl+c, or somebody in it dies, it stops the people and `control`, and then removes everything from the VM. A second
+ctrl+c doesn't end that.
+
+**With a film.** `FILM=yes` films the one tab in which `parent-1` makes the wish, from the empty field to "This is your app now". The pictures are the ones
+that Chromium draws, 1920x1200, with their times, and lie in `KEEP/shots/film`. The people click, wait and check as without it, and `rehearse.sh` compares the
+two each time. What goes wrong while it is filmed is written down there (`trouble`) and stops
+nobody, but a film that can't start, or a picture that can't be written, can fail the run. Only our pages and the app are in it, no address, no terminal
+and no pointer. The text of the pages lies beside the pictures, so that the search for the account reads it too.
+`evidence/golden-1/film.py KEEP/shots/film results/golden-1-DATE-TIME.txt FILM.mp4` makes one film of it, uncut and at the real times. It refuses a run that did
+not end with 0, and one with a `trouble`.
+
+**What it can't show:** what happens at the same moment as an update (golden path 2), or with a hostile version (golden path 3). The times
+are of a nested VM and not for publishing.

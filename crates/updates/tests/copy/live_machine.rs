@@ -68,6 +68,7 @@ impl Stage {
             disk: platform.disk(&old).unwrap(),
             network,
             last_used: school_time(),
+            sleeps: 0,
         };
         ledger.save_machine(&row).await.unwrap();
         let others = platform.everything().len() - 3;
@@ -275,4 +276,41 @@ fn no_machine_or_two_is_an_error() {
         run(stage.ledger.save_machine(&MachineRecord { state, ..row })).unwrap();
     }
     assert!(run(program.database.machine()).is_err());
+}
+
+/// Which machine it is follows from the ledger, also after a way back.
+#[test]
+fn it_stands_still_and_goes_on() {
+    let stage = Stage::new();
+    let program = stage.start(Places::default());
+    let still = |machine: &MachineId| stage.platform.stands_still(machine).unwrap();
+    // The way back calls it when the machine never stood still too.
+    assert_eq!(run(program.database.go_on()), Ok(()));
+    assert_eq!(run(program.database.stand_still()), Ok(()));
+    assert!(still(&stage.old));
+    // The next program finds it like that.
+    let program = stage.start(Places::default());
+    assert_eq!(run(program.database.go_on()), Ok(()));
+    assert!(!still(&stage.old));
+
+    go_back(&stage, &program).unwrap();
+    let new = run(program.database.machine()).unwrap();
+    assert_eq!(run(program.database.stand_still()), Ok(()));
+    assert!(still(&new));
+    assert_eq!(run(program.database.go_on()), Ok(()));
+    stage.check(&program);
+}
+
+/// Without a clear answer from the ledger, it stops nobody's machine.
+#[test]
+fn without_a_live_database_nothing_stands_still() {
+    let stage = Stage::new();
+    let program = stage.start(Places::default());
+    let row = stage.rows().remove(0);
+    let state = MachineState::Retiring;
+    run(stage.ledger.save_machine(&MachineRecord { state, ..row })).unwrap();
+    let refused = run(program.database.machine()).unwrap_err();
+    assert_eq!(run(program.database.stand_still()), Err(refused.clone()));
+    assert_eq!(run(program.database.go_on()), Err(refused));
+    assert!(!stage.platform.stands_still(&stage.old).unwrap());
 }

@@ -8,14 +8,23 @@ use control::manage::wishes::stands::{App, Became, Choice, Earlier, Now, Page};
 use control::manage::wishes::words::{NotSent, Shows};
 use yours_core::formats::Label;
 use yours_core::serves::AppVersion;
+use yours_core::text::Text;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::No;
+use yours_wishes::build::{Card, No};
+use yours_wishes::owner::ForOwner;
 
 /// It gets out of an attribute, a text field, a title and a comment.
 const NASTY: &str =
     "\"'></textarea></title>--><script>steal()</script>&amp;<img src=x onerror=steal()>";
+const NASTY_CARD: &str =
+    "\"'></a></textarea></title>--><script>lie()</script><img src=x onerror=lie()>";
 const SECRET: &str = "the disk of machine-7 is full";
+
+/// As `NASTY`, but as short as a card has to be.
+fn nasty_card() -> Card {
+    Text::new(NASTY_CARD).unwrap()
+}
 
 fn trying() -> Trying {
     Trying {
@@ -24,6 +33,7 @@ fn trying() -> Trying {
         says: NASTY.to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        cards: vec![nasty_card()],
     }
 }
 
@@ -60,7 +70,13 @@ fn states() -> Vec<(&'static str, Now)> {
         ("it waits", Now::Waits { words: words() }),
         ("ready", ready),
         ("their app", own),
-        ("again", Now::Again { words: words() }),
+        (
+            "again",
+            Now::Again {
+                words: words(),
+                card: Some(nasty_card()),
+            },
+        ),
         ("over", Now::Over { words: words() }),
         ("out of date", Now::OutOfDate { words: words() }),
         ("already", already),
@@ -93,9 +109,11 @@ fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
         unsure: &unsure(),
         problem: None,
     };
+    let card = &nasty_card();
     let no = Shows::No {
         wish: id,
         words,
+        card: Some((1, card)),
         problem: None,
     };
     let not_sent = Shows::NotSent {
@@ -148,6 +166,26 @@ fn nothing_becomes_markup() {
     }
 }
 
+/// Wherever a card stands: as a line, in the name of its link, in the question and in the form.
+#[test]
+fn a_card_is_text_on_every_page_that_has_it() {
+    let mut pages = pages();
+    pages.retain(|(name, _)| ["ready", "yes?", "no?", "again"].contains(name));
+    // Two of them are there once more without an AI, and there the form for a wish is missing.
+    for (name, page) in pages {
+        let all = everything(&page.body);
+        assert!(
+            all.iter().any(|text| text.contains(NASTY_CARD)),
+            "{name}: {}",
+            page.body
+        );
+        // It leads nowhere, and is in no address.
+        let is_address = |text: &&String| text.starts_with('/') || text.starts_with("http");
+        let mut addresses = all.iter().filter(is_address);
+        assert!(!addresses.any(|to| to.contains("lie")), "{name}");
+    }
+}
+
 /// A text field drops the first line break, so a wish that begins with one would come back shorter.
 #[test]
 fn typed_words_come_back_to_the_letter() {
@@ -171,7 +209,7 @@ fn typed_words_come_back_to_the_letter() {
 /// `why` can repeat what virtax or an app said.
 #[test]
 fn what_is_for_the_owner_is_on_no_page() {
-    let why = || SECRET.to_owned();
+    let (reason, why) = (ForOwner::DoesNotStart, || SECRET.to_owned());
     let (words, trying) = (
         &text("Tick off steps."),
         &Trying {
@@ -180,18 +218,19 @@ fn what_is_for_the_owner_is_on_no_page() {
             says: "It ticks two steps.".to_owned(),
             not_noticed: vec![],
             not_looked_at: vec![],
+            cards: vec![],
         },
     );
     let unsure = &Unsure::default();
     let not_built = Now::NotBuilt {
         words: words.clone(),
-        no: No::Owner { why: why() },
+        no: No::Owner { reason, why: why() },
     };
     let not_built = alone(not_built);
     let kind = "virtax: no answer";
     for problem in [
         Problem::Later { kind, why: why() },
-        Problem::Owner { why: why() },
+        Problem::Owner { reason, why: why() },
     ] {
         let problem = Some(&problem);
         for page in [
@@ -204,6 +243,7 @@ fn what_is_for_the_owner_is_on_no_page() {
             made(&Shows::No {
                 wish: &trying.wish,
                 words,
+                card: None,
                 problem,
             }),
             made(&Shows::First {

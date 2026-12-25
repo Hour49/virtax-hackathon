@@ -11,7 +11,7 @@ use yours_core::serves::AppVersion;
 use yours_core::time::Time;
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState, WishWords};
 use yours_wishes::accept::{Problem, Stands, Trying};
-use yours_wishes::build::{Doing, End, Look, No, NotYet};
+use yours_wishes::build::{Card, Doing, End, Look, No, NotYet};
 
 /// What the stores say about one person, read for one page.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +93,8 @@ pub enum Now {
     /// They want to ask for an earlier wish again.
     Again {
         words: WishWords,
+        /// They said "Not like this" to it, so it stands below their words.
+        card: Option<Card>,
     },
     /// Nobody has begun with it.
     InLine {
@@ -255,12 +257,14 @@ impl Facts {
     }
 
     /// `/?again=<wish>`: `page` with the words of an earlier wish in the form. It stays as it is while a wish
-    /// is open, and for a wish that is not theirs or not there: nobody learns which of the two.
+    /// is open, and for a wish that is not theirs or not there: nobody learns which of the two. No row has a card, so
+    /// that comes later (`Wishes::not_like_this`).
     pub fn again(&self, page: Page, wish: &str) -> Page {
         match self.mine().find(|version| version.id.as_str() == wish) {
             Some(found) if !page.now.is_open() => Page {
                 now: Now::Again {
                     words: found.words.clone(),
+                    card: None,
                 },
                 earlier: self.earlier(Some(&found.family)),
                 ..page
@@ -500,8 +504,9 @@ fn ended(words: &WishWords, answers: &Answers) -> Option<Now> {
             words,
             no: no.clone(),
         }),
-        (_, Err(Problem::Owner { why })) => {
-            let no = No::Owner { why: why.clone() };
+        (_, Err(Problem::Owner { reason, why })) => {
+            let (reason, why) = (*reason, why.clone());
+            let no = No::Owner { reason, why };
             Some(Now::NotBuilt { words, no })
         }
         (_, Err(Problem::Changed)) => Some(Now::OutOfDate { words }),

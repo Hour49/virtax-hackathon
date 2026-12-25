@@ -80,6 +80,87 @@ async fn a_call_that_was_dropped_does_not_free_the_image() {
     assert!(!fake.world().images_at_once);
 }
 
+/// With a second for whatever takes long.
+async fn impatient(fake: &Fake) -> Virtax {
+    let mut settings = fake.settings();
+    settings.long = Duration::from_secs(1);
+    Virtax::connect(settings).await.unwrap()
+}
+
+async fn is_unknown(virtax: &Virtax) {
+    let made = create(virtax).await;
+    assert!(
+        matches!(made, Err(PlatformError::Unknown { .. })),
+        "{made:?}"
+    );
+}
+
+/// Only so that a test which fails also ends.
+async fn soon(what: impl Future<Output = ()>, otherwise: &str) {
+    let done = tokio::time::timeout(Duration::from_secs(30), what).await;
+    assert!(done.is_ok(), "{otherwise}");
+}
+
+/// On a busy computer one second can be too short for a good try too.
+async fn can_create(virtax: &Virtax) {
+    let made = async { while create(virtax).await.is_err() {} };
+    soon(made, "the image is still held").await;
+}
+
+/// Otherwise no machine could be made from an image until our program starts again.
+async fn the_image_is_free_after_a_lost(answer: &'static str) {
+    let fake = Fake::new(World {
+        lost_answers: vec![answer],
+        ..World::default()
+    })
+    .await;
+    let virtax = impatient(&fake).await;
+    is_unknown(&virtax).await;
+    can_create(&virtax).await;
+}
+
+#[tokio::test]
+async fn a_lost_answer_about_a_disk_does_not_keep_the_image_for_ever() {
+    the_image_is_free_after_a_lost("disk.Disk/Ready").await;
+}
+
+#[tokio::test]
+async fn a_lost_answer_to_the_wish_for_a_disk_does_not_keep_the_image_for_ever() {
+    the_image_is_free_after_a_lost("disk.Disk/FromImage").await;
+}
+
+/// Our limit says nothing about virtax: it may still be writing the image.
+async fn the_image_is_held_until_the_disk_is_ready(lost_answers: Vec<&'static str>) {
+    let fake = Fake::new(World {
+        slow_disks: true,
+        lost_answers,
+        ..World::default()
+    })
+    .await;
+    let virtax = impatient(&fake).await;
+    is_unknown(&virtax).await;
+    let asked_again = fake.until(|world| {
+        let calls = world.calls.iter();
+        calls.filter(|call| *call == "disk.Disk/Ready").count() >= 2
+    });
+    soon(asked_again, "nobody asks about the disk any more").await;
+    is_unknown(&virtax).await;
+    assert_eq!(fake.count("disk.Disk/FromImage"), 1);
+    fake.settle_disks();
+    can_create(&virtax).await;
+    assert!(!fake.world().images_at_once);
+}
+
+#[tokio::test]
+async fn the_image_is_not_free_when_our_limit_is_over() {
+    the_image_is_held_until_the_disk_is_ready(vec![]).await;
+}
+
+#[tokio::test]
+async fn a_disk_that_we_never_heard_of_holds_the_image_too() {
+    the_image_is_held_until_the_disk_is_ready(vec!["disk.Disk/FromImage"]).await;
+}
+
 #[tokio::test]
 async fn a_machine_that_never_falls_asleep_can_be_removed() {
     let fake = with_machine(Theirs::Running, Theirs::Hibernated).await;
@@ -252,5 +333,78 @@ async fn no_stream_goes_to_a_machine_that_is_not_ours_or_does_not_run() {
         let refused = fake.adapter().await.stream(&machine(), 5432).await;
         assert!(matches!(refused, Err(DialError::NotReached { .. })));
         assert_eq!(fake.count("inside.Inside/Tunnel"), 0);
+    }
+}
+
+#[tokio::test]
+async fn a_machine_is_asked_once_to_stand_still_and_once_to_go_on() {
+    let fake = with_machine(Theirs::Running, Theirs::Running).await;
+    let virtax = fake.adapter().await;
+    for stands in [true, true, false, false] {
+        let done = if stands {
+            virtax.pause(&machine()).await
+        } else {
+            virtax.resume(&machine()).await
+        };
+        assert_eq!(done, Ok(()));
+    }
+    assert_eq!(fake.count("machine.Machine/Pause"), 1);
+    assert_eq!(fake.count("machine.Machine/Resume"), 1);
+}
+
+/// The answer to the pause was lost, or its caller is gone. virtax refuses everything until it is over.
+#[tokio::test]
+async fn whoever_lets_a_machine_go_on_waits_for_a_pause_that_is_on_its_way() {
+    let fake = with_machine(Theirs::Running, Theirs::Paused).await;
+    let virtax = fake.adapter().await;
+    let waits = |world: &World| {
+        let mut calls = world.calls.iter();
+        calls.any(|call| call == "cluster.Cluster/Events")
+    };
+    let machine = machine();
+    let mut goes_on = virtax.resume(&machine);
+    tokio::select! {
+        done = &mut goes_on => panic!("it did not wait: {done:?}"),
+        () = fake.until(waits) => {}
+    }
+    fake.settle_machine();
+    let done = goes_on.await;
+    assert_eq!(done, Ok(()));
+    assert_eq!(virtax.phase(&machine).await, Ok(Phase::Running));
+}
+
+/// The server went down in the pause. virtax 0.1.19 leaves such a machine stopped, and then it is the live
+/// database that is stopped.
+#[tokio::test]
+async fn a_machine_that_was_stopped_in_the_pause_starts_again() {
+    let fake = with_machine(Theirs::Stopped, Theirs::Stopped).await;
+    let virtax = fake.adapter().await;
+    assert_eq!(virtax.resume(&machine()).await, Ok(()));
+    assert_eq!(fake.count("machine.Machine/Start"), 1);
+    assert_eq!(virtax.phase(&machine()).await, Ok(Phase::Running));
+}
+
+/// virtax called the pause off, or the server went down in the middle of it.
+#[tokio::test]
+async fn a_pause_that_does_not_get_there_is_no_reason_to_stay_there() {
+    for (rests, starts) in [(Theirs::Running, 0), (Theirs::Stopped, 1)] {
+        let fake = with_machine(Theirs::Running, Theirs::Paused).await;
+        let virtax = fake.adapter().await;
+        let waits = |world: &World| {
+            let mut calls = world.calls.iter();
+            calls.any(|call| call == "cluster.Cluster/Events")
+        };
+        let machine = machine();
+        let mut goes_on = virtax.resume(&machine);
+        tokio::select! {
+            done = &mut goes_on => panic!("it did not wait: {done:?}"),
+            () = fake.until(waits) => {}
+        }
+        fake.world().machine.as_mut().unwrap().wanted = rests.into();
+        fake.settle_machine();
+        assert_eq!(goes_on.await, Ok(()), "{rests:?}");
+        assert_eq!(fake.count("machine.Machine/Start"), starts);
+        assert_eq!(fake.count("machine.Machine/Resume"), 0);
+        assert_eq!(virtax.phase(&machine).await, Ok(Phase::Running));
     }
 }

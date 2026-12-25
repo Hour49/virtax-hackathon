@@ -76,6 +76,10 @@ impl Run for Script {
         })
     }
 
+    fn is_pausing(&self) -> bool {
+        false
+    }
+
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
         Box::pin(async move {
             let OwnerSays {

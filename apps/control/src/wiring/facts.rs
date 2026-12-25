@@ -6,12 +6,12 @@ use std::fs;
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::ids::{PersonId, ReleaseId};
-use yours_core::ports::live::StoreError;
+use yours_core::ports::live::{Names, StoreError};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{
     Compared, FourWay, Itself, NewRelease, ReleaseError, Releases, Twice, Worlds,
 };
-use yours_core::ports::versions::{CheckError, Observations, VisitError};
+use yours_core::ports::versions::{CheckError, Observations};
 use yours_updates::compare::compare;
 use yours_updates::record::{AppFacts, Limits, Outside, Recorder};
 
@@ -81,17 +81,19 @@ impl Releases for WithFacts {
 pub struct Comparing {
     pub releases: WithFacts,
     pub observations: Arc<dyn Observations>,
+    pub names: Arc<dyn Names>,
     pub clock: Arc<dyn Clock>,
 }
 
 impl Comparing {
     /// An error is never the fault of a version.
     async fn recorder(&self, release: &ReleaseId) -> Result<Recorder, CheckError> {
-        let ours = |why: String| CheckError::from(VisitError::from(StoreError::Failed { why }));
+        let ours = |why: String| CheckError::NotBegun(StoreError::Failed { why });
         let facts = self.releases.facts(release).await;
         let facts = facts.map_err(|error| ours(error.to_string()))?;
         let outside = Outside {
             observations: self.observations.clone(),
+            names: self.names.clone(),
             clock: self.clock.clone(),
             compare,
         };

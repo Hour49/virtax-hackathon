@@ -18,7 +18,7 @@ use yours_core::ids::{
 };
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
-    ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
+    MOST_SESSIONS, Names, ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
@@ -35,6 +35,7 @@ pub enum LiveCall {
     Role,
     Access,
     Everyone,
+    Names,
     ChangeAccess,
     Session,
     Job,
@@ -60,6 +61,9 @@ pub enum LiveFault {
     /// it, so it lands then. Calls that only read see the old rows until then: `read`, `record`,
     /// `access` and `everyone`.
     Late,
+    /// Only for `Save`: it is let through although saves are paused, as if nobody had that rule. Everything
+    /// else is checked as always, and if saves are not paused, it is a save like any other.
+    ThroughThePause,
 }
 
 type ExtraId = (PersonId, FamilyId, ExtraKey);
@@ -97,6 +101,29 @@ struct Database {
 pub struct DatabasePoint(Database);
 
 impl DatabasePoint {
+    /// The database of this release's test school, as the real one is made: the school of release 1 with the
+    /// change of release 2, if it is that one. Nobody has closed its gate, and nothing was switched.
+    pub fn of_the_school(release: &ReleaseId) -> Result<Self, StoreError> {
+        let made = FakeLive::new(School::invented(), release.clone());
+        let mut point = made.point(&World::Live)?;
+        match release.as_str() {
+            "release-1" => {}
+            "release-2" => {
+                point.0.migrations.push(contract_2().id);
+                point.0.is_changed = true;
+            }
+            _ => {
+                let why = format!("we have no tables of {release}");
+                return Err(StoreError::Refused { why });
+            }
+        }
+        Ok(point)
+    }
+
+    pub fn school(&self) -> &School {
+        &self.0.school
+    }
+
     pub fn with_gate(mut self, gate: Gate) -> Self {
         self.0.gate = gate;
         self
@@ -265,12 +292,20 @@ impl FakeLive {
         match fault {
             Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed().into()),
             Some(LiveFault::Lost) => return Err(no_answer().into()),
-            None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
+            None | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {}
         }
         let mut state = lock(&self.state);
         state.land();
         let mut copy = state.database(world)?.clone();
+        let is_through = call == Some(LiveCall::Save) && fault == Some(LiveFault::ThroughThePause);
+        let gate = copy.gate;
+        if is_through {
+            copy.gate = Gate::Open;
+        }
         let answer = change(&mut copy)?;
+        if is_through {
+            copy.gate = gate;
+        }
         if fault == Some(LiveFault::Late) {
             state.late = Some((world.clone(), copy));
         } else {
@@ -278,6 +313,7 @@ impl FakeLive {
         }
         match fault {
             None => Ok(answer),
+            Some(_) if is_through => Ok(answer),
             Some(_) => Err(no_answer().into()),
         }
     }
@@ -297,7 +333,12 @@ impl FakeLive {
         match self.faults.take(&call) {
             None => Ok(()),
             Some(LiveFault::Fails | LiveFault::Refuses) => Err(failed()),
-            Some(LiveFault::Lost | LiveFault::LostButDone | LiveFault::Late) => Err(no_answer()),
+            Some(
+                LiveFault::Lost
+                | LiveFault::LostButDone
+                | LiveFault::Late
+                | LiveFault::ThroughThePause,
+            ) => Err(no_answer()),
         }
     }
 
@@ -311,7 +352,7 @@ impl FakeLive {
         match fault {
             Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed()),
             Some(LiveFault::Lost) => return Err(no_answer()),
-            None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
+            None | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {}
         }
         let mut state = lock(&self.state);
         state.database(&World::Live)?;
@@ -571,6 +612,24 @@ impl Database {
     }
 }
 
+impl Names for FakeLive {
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Names, world, |database| {
+                let people = database.school.people.iter();
+                let names: BTreeMap<_, _> = people
+                    .map(|one| (one.id.clone(), one.name.clone()))
+                    .collect();
+                if names.is_empty() {
+                    let why = "there is nobody in the school".to_owned();
+                    return Err(StoreError::Damaged { why });
+                }
+                Ok(names)
+            })
+        })
+    }
+}
+
 impl LiveStore for FakeLive {
     fn read<'a>(
         &'a self,
@@ -707,7 +766,13 @@ impl LiveStore for FakeLive {
     fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError> {
         Box::pin(async move {
             self.global(LiveCall::Session, |state| {
-                state.sessions.push(session.clone())
+                state.sessions.push(session.clone());
+                let of_them = |(_, one): &(usize, &Session)| one.person == session.person;
+                let theirs = state.sessions.iter().enumerate().filter(of_them);
+                let oldest = theirs.clone().min_by_key(|(_, one)| one.until);
+                if let Some((oldest, _)) = oldest.filter(|_| theirs.count() > MOST_SESSIONS) {
+                    state.sessions.remove(oldest);
+                }
             })
         })
     }
@@ -797,7 +862,10 @@ impl ReleaseState for FakeLive {
                 Some(LiveFault::Fails | LiveFault::Refuses) => {
                     migrations.get(..1).unwrap_or_default()
                 }
-                None | Some(LiveFault::LostButDone | LiveFault::Late) => migrations,
+                None
+                | Some(LiveFault::LostButDone | LiveFault::Late | LiveFault::ThroughThePause) => {
+                    migrations
+                }
             };
             self.transaction(None, world, |database| {
                 let names = done.iter().map(|migration| migration.id.clone());

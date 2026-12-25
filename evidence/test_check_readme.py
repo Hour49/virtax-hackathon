@@ -23,6 +23,7 @@ NUMBER = re.compile(rf"\]\([^)]*\)|\brelease \d+|\b(\d+(?:,\d{{3}})*|{'|'.join(W
 LINE = re.compile(r"(    ok|FAILED)  (\S+)  (\S+)  (.+)")
 SENTENCE = re.compile(r"The first commit is from (.+?), and on the evening of (.+?) there were about ([\d,]+) lines of Rust,(?:\*\*)? about ([\d,]+) of them tests and fakes")
 ITS_LINES = "Written by AI agents"
+OUTSIDE = "Outside of the table"
 
 
 def table():
@@ -82,10 +83,15 @@ def side_by_side(work, things):
         return list(zip(things, pool.map(work, things), strict=True))
 
 
+def of_the_table(said):
+    """What comes after it has its tests in test_check_beside.py."""
+    return said.partition(f"== {OUTSIDE}\n")[0]
+
+
 def failed(said):
-    """The rows with a FAILED line, and these lines."""
+    """The rows of the table with a FAILED line, and these lines."""
     row, found = "", []
-    for line in said.splitlines():
+    for line in of_the_table(said).splitlines():
         if line.startswith("== "):
             row = line[3:]
         elif line.startswith("FAILED"):
@@ -95,7 +101,7 @@ def failed(said):
 
 def counts(said):
     """What was counted for each number, in the order of the table. None if that is no number."""
-    lines = [LINE.fullmatch(line) for line in said.splitlines() if line.startswith(("    ok", "FAILED"))]
+    lines = [LINE.fullmatch(line) for line in of_the_table(said).splitlines() if line.startswith(("    ok", "FAILED"))]
     found = [line[3].replace(",", "") for line in lines if line]
     return [int(count) if count.isdigit() else None for count in found]
 
@@ -124,17 +130,32 @@ def update():
 
 
 def faults():
-    """The one result file that the command uses."""
+    """The newer one of the two result files that the command uses: with the rule about names, and before it."""
     _, said = check()
     found = set(re.findall(r"evidence/faults/results/[\w.-]+\.json", said))
-    if len(found) != 1:
-        raise AssertionError(f"one result file of the faults was wanted: {sorted(found)}")
-    return found.pop()
+    if len(found) != 2:
+        raise AssertionError(f"two result files of the faults were wanted: {sorted(found)}")
+    return max(found)
+
+
+def faults_before():
+    _, said = check()
+    return min(re.findall(r"evidence/faults/results/[\w.-]+\.json", said))
+
+
+def forget(line):
+    """As if this line had said nothing else than its wish does without the fault."""
+    def change(result):
+        wishes = {one["wish"]: one for one in result["lines"] if one["id"].startswith("W")}
+        its = next(one for one in result["lines"] if one["id"] == line)
+        its.update({key: value for key, value in wishes[its["wish"]].items() if key != "id"})
+    return change
 
 
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
 GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
-OFFLINE = "evidence/attacks/results/offline-2026-12-24-1507.json"
+OFFLINE = "evidence/attacks/results/offline-2026-12-24-2246.json"
+LIVE = "evidence/attacks/results/live-2026-12-24-0625.json"
 TEN_WISHES = "evidence/ten-wishes/run"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run"
@@ -283,6 +304,35 @@ def one_new_version_that_does_not_run():
     return once(name, line[0], line[0].replace(line[1], "another"))
 
 
+def looks(change):
+    """What the people who look saw in the update's run, with one save changed on each page: `change` gets the saves of a page and that save."""
+    name = f"{update()}-looks.txt"
+    save = next(line.split()[2] for line in read(f"{update()}-saves.txt").splitlines() if line.endswith(" saved"))
+    rows = [json.loads(line) for line in read(name).splitlines()]
+    for row in rows:
+        if save in row.get("saves", []):
+            row["saves"] = change(row["saves"], save)
+    return {name: "".join(f"{json.dumps(row)}\n" for row in rows)}
+
+
+def the_owner_said_no_to_one():
+    name = f"{update()}.txt"
+    line = next(line for line in read(name).splitlines() if line.startswith('{"id":'))
+    return once(name, line, line.replace('"is_fine":true', '"is_fine":false', 1))
+
+
+def a_pair_less_for_each_question():
+    name = f"{update()}.txt"
+    return {name: re.sub(r"\b(\d+)(?= pairs of pages with content)", lambda pairs: str(int(pairs[1]) - 1), read(name))}
+
+
+def a_page_less_was_only_named():
+    """Each step on it is on a page now that was named already."""
+    name = f"{update()}.txt"
+    line = next(line for line in read(name).splitlines() if re.match(r" +missed-deadlines: (?:asked \"[^\"]*\", )?\d+ pairs of pages", line))
+    return once(name, line, line.replace(" on /upcoming", " on /messages"))
+
+
 def the_other_run_that_passed_did_not():
     runs = [path for path in (ROOT / "evidence/golden-2/results").glob("golden-2-*.txt") if path.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
     names = {str(path.relative_to(ROOT)) for path in runs} - {f"{update()}.txt"}
@@ -304,20 +354,177 @@ def a_planted_run_that_passed():
     return {"evidence/golden-2/results/golden-2-2099-01-01-000000.txt": once(f"{update()}.txt", NOT_PLANTED, f"{PLANTED}missed-deadlines")[f"{update()}.txt"]}
 
 
+def did_not_pass(newest):
+    """The first or the newest stored run of the update without a planted mistake that did not pass, between the runs that passed."""
+    runs = [(str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")) for path in sorted((ROOT / "evidence/golden-2/results").glob("golden-2-*.txt"))]
+    runs = [(name, said) for name, said in runs if re.search(r"\nended with: \d+\n\Z", said) and (PLANTED not in said or NOT_PLANTED in said)]
+    passed = [name for name, said in runs if said.endswith("\nended with: 0\n")]
+    found = [name for name, _ in runs if name not in passed and min(passed) < name < max(passed)]
+    if len(found) < 2:
+        raise AssertionError(f"two such runs were wanted, and there are {found}: change this test")
+    return found[-1 if newest else 0]
+
+
+def it_passed(name):
+    """This run says what the update's run says."""
+    return {name: read(f"{update()}.txt")}
+
+
+def linked(row, folder, which=0):
+    """The raw file in this folder that this row of the table links to, without its ending. `which`: if there are more."""
+    begin, end = table()
+    line = next(line for line in README[begin:end].splitlines() if row in line)
+    return re.findall(rf"\]\((evidence/{folder}/results/[^)]+)\.txt\)", line)[which]
+
+
+def planted_run():
+    return f"{linked(PLANTED_ROW, 'golden-2')}.txt"
+
+
+def its_planted():
+    """The line of that run that names its wishes with a planted mistake, and these wishes."""
+    line = re.search(rf"{PLANTED}.*", read(planted_run()))[0]
+    return line, line.removeprefix(PLANTED).split()
+
+
+def a_planted_mistake_less():
+    line, names = its_planted()
+    return once(planted_run(), line, line.removesuffix(f" {names[-1]}"))
+
+
+def its_own_check_failed_too():
+    """In the try of a planted wish that the comparison stopped."""
+    alone = '{"own_check":"passed","owner_checks":"passed","comparison":"failed"}'
+    old = re.search(rf"{its_planted()[1][-1]}: try \d+, {re.escape(alone)}", read(planted_run()))
+    if not old:
+        raise AssertionError(f"{planted_run()} has no try that only the comparison stopped: change this test")
+    return once(planted_run(), old[0], old[0].replace('"own_check":"passed"', '"own_check":"failed"'))
+
+
+def a_check_failed(name, wanted):
+    """A run in which the check with these words failed, and the sum below the lines says so."""
+    said = read(name)
+    line = next((line for line in said.splitlines() if line.startswith("    ok  ") and wanted in line), None)
+    if line is None:
+        raise AssertionError(f"{name} has no check with {wanted!r}: change this test")
+    said = said.replace(f"{line}\n", f"FAILED  {line[8:]}\n", 1)
+    return {name: re.sub(r"^(\d+ checks, )(\d+)(?= failed)", lambda sum_: f"{sum_[1]}{int(sum_[2]) + 1}", said, flags=re.M)}
+
+
+def the_owner_was_asked():
+    """About the build with the planted mistake of one wish."""
+    return a_check_failed(planted_run(), f"{its_planted()[1][-1]}: the owner was never asked about the build")
+
+
+def sentence():
+    """The raw file of the way from a sentence to a yes that the README links to, without its ending."""
+    return linked(A_SENTENCE, "golden-1")
+
+
+def sentence_runs():
+    """Each stored run of that way which passed, without its ending. The oldest is first."""
+    runs = sorted((ROOT / "evidence/golden-1/results").glob("golden-1-*.txt"))
+    found = [str(run.relative_to(ROOT).with_suffix("")) for run in runs if run.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
+    if len(found) < 2:
+        raise AssertionError(f"two runs that passed were wanted: {found}")
+    return found
+
+
+def in_each_run(change):
+    """The same change in the wishes of each run that passed, because the row says one number for all of them."""
+    return {name: text for run in sentence_runs() for name, text in with_json(f"{run}-wishes.json", change).items()}
+
+
+def another_sentence_run():
+    """One that the README doesn't link to."""
+    return next(run for run in sentence_runs() if run != sentence())
+
+
+def one_sum_is_lower():
+    """Only the sum of the people in the browser. The lines and the script's own sum stay."""
+    name = f"{sentence()}.txt"
+    old = re.search(r"^(\d+)( checks in \w+, )", read(name), re.M)
+    if not old:
+        raise AssertionError(f"{name} has no sum of the people in the browser: change this test")
+    return once(name, old[0], f"{int(old[1]) - 1}{old[2]}")
+
+
+def wish_in(state):
+    return lambda wishes: next(wish for wish in wishes if wish["state"] == state)
+
+
+def said_no(wishes):
+    """Whoever kept it."""
+    wish_in("accepted")(wishes).update(state="refused")
+
+
+def a_third_person(wishes):
+    """Who made the same wish and has not decided yet."""
+    wishes.append(wish_in("accepted")(wishes) | {"author": "somebody else", "id": "another", "family": "another", "state": "trying"})
+
+
+def killed(which=0):
+    """The raw file of the first or the second run in which our own server was killed, without its ending."""
+    return linked(KILLED, "kill-switch", which)
+
+
+def in_each_run_with_kills(old, new):
+    return once(f"{killed()}.txt", old, new) | once(f"{killed(1)}.txt", old, new)
+
+
+def a_save_less_after_the_second_kill(which=0):
+    """In the run's file and in the list of the saves."""
+    name, count = f"{killed(which)}.txt", re.search(r"after going forward: each of (\d+) answered", read(f"{killed(which)}.txt"))
+    return once(name, count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{killed(which)}-saves.txt", " saved\n", " unknown\n")
+
+
 # Words of the first cell of each row that turns red, one change in the raw files, and by how much the counts of some
 # numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
-UPDATE, HOSTILE, SCENES = "An update", "A hostile version", "attack scenes"
-BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "The same", "Faults", "A real app"
+UPDATE, PLANTED_ROW, A_SENTENCE, HOSTILE, SCENES = "An update", "The same update", "From a sentence", "A hostile version", "attack scenes"
+KILLED = "Our own server"
+THIRD_KILLED = "evidence/kill-switch/results/kill-switch-2026-12-24-000000"
+BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "sentences, built by agents", "Faults", "A real app"
 CHANGES = {
     "a check less": ([UPDATE], one_check_less, [-1, -1]),
     "a wish less": ([UPDATE], one_wish_less, [-1, -1]),
+    "the owner said no to one": ([UPDATE], the_owner_said_no_to_one, [-1]),
+    "the owner got a pair less": ([UPDATE], a_pair_less_for_each_question, [-1]),
+    "a page less was only named": ([UPDATE], a_page_less_was_only_named, [-1]),
     "the other run that passed didn't": ([UPDATE], the_other_run_that_passed_did_not, [-1]),
-    "the planted run is a normal one": ([UPDATE], the_planted_run_is_a_normal_one, [-1, 1]),
+    "the first planted run is a normal one": ([UPDATE, PLANTED_ROW], the_planted_run_is_a_normal_one, [-1, 1, -1]),
+    "the first run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(newest=False)), [-1, 1]),
+    "the newest run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(newest=True)), [-1, 1]),
     "a new version doesn't run at the end": ([UPDATE], one_new_version_that_does_not_run, [-1]),
     "a save was given back": ([UPDATE], lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
+    "a save is on no page": ([UPDATE], lambda: looks(lambda saves, save: [one for one in saves if one != save]), [-1]),
+    "a save is on a page twice": ([UPDATE], lambda: looks(lambda saves, save: [*saves, save]), [-1]),
+    "a planted mistake less": ([PLANTED_ROW], a_planted_mistake_less, [-1, -1, -1]),
+    "a planted wish's own check failed too": ([PLANTED_ROW], its_own_check_failed_too, [-1]),
+    "the owner was asked about a planted build": ([PLANTED_ROW], the_owner_was_asked, [-1, -1, -1]),
+    "a check less with planted mistakes": ([PLANTED_ROW], lambda: without_lines(planted_run(), "control stopped cleanly"), [-1, -1]),
+    "the run with planted mistakes ended with 1": ([PLANTED_ROW], lambda: once(planted_run(), "\nended with: 0\n", "\nended with: 1\n"), [-1]),
+    "a check less on the way from a sentence": ([A_SENTENCE], lambda: without_lines(f"{sentence()}.txt", "control stopped cleanly"), [-1, -1]),
+    "one of the two sums is lower": ([A_SENTENCE], one_sum_is_lower, []),
+    "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), [-1]),
+    "another sentence in one wish": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), [1]),
+    "a run less on the way from a sentence": ([A_SENTENCE], lambda: {f"{another_sentence_run()}.txt": None}, [-1, -1]),
+    "a third person in each run": ([A_SENTENCE], lambda: in_each_run(a_third_person), [1]),
+    "in each run, the one who kept it said no": ([A_SENTENCE], lambda: in_each_run(said_no), [-1, 1]),
+    "a check less in the run with kills": ([KILLED], lambda: without_lines(f"{killed()}.txt", "Cai uses his own version"), [-1, -1]),
+    "a check less in the second run with kills": ([KILLED], lambda: without_lines(f"{killed(1)}.txt", "Cai uses his own version"), [-1, -1]),
+    "a kill less in each run": ([KILLED], lambda: in_each_run_with_kills("ok  control ended by kill -9", "ok  control ended by itself"), [-1]),
+    "a kill less in one run": ([KILLED], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), []),
+    "a save less after the second kill": ([KILLED], a_save_less_after_the_second_kill, [-1]),
+    "a save less in the second run with kills": ([KILLED], lambda: a_save_less_after_the_second_kill(1), [-1]),
+    "the list of the saves has one less": ([KILLED], lambda: once(f"{killed()}-saves.txt", " saved\n", " unknown\n"), []),
+    "the run with kills ended with 1": ([KILLED], lambda: once(f"{killed()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
+    "both kills at one step in each run": ([KILLED], lambda: in_each_run_with_kills('at the step "let saves in"', 'at the step "switch"'), [-1]),
+    "both kills at one step in one run": ([KILLED], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), []),
+    "a third run with kills": ([KILLED], lambda: {f"{name}{end}": read(f"{killed()}{end}") for name in (THIRD_KILLED, killed()) for end in (".txt", "-saves.txt")}, [1]),
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
     "an attack less": ([HOSTILE, SCENES], one_attack_less, [-1, -1, -1, -1, -1]),
+    "the live scenes ran without virtax too": ([SCENES], lambda: {LIVE: read(OFFLINE)}, [-9, 16]),
     "a defence that did not matter": ([SCENES], lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
     "the attack that works is stopped": ([SCENES], lambda: with_json(OFFLINE, the_open_attack_is_stopped), [-1]),
     "more hostile machines": ([SCENES], lambda: with_json(OFFLINE, three_hostile_machines), []),
@@ -335,6 +542,9 @@ CHANGES = {
     "a harmless change less": ([FAULTS], lambda: with_json(faults(), first("H")), [-1, -1]),
     "a fault less": ([FAULTS], lambda: with_json(faults(), first("F")), [-1, -1]),
     "no fault is noticed": ([FAULTS], lambda: with_json(faults(), no_fault_is_noticed), []),
+    "the rule about names finds one less": ([FAULTS], lambda: with_json(faults(), forget("F13")), [-1, -1]),
+    "a fault less before the rule": ([FAULTS], lambda: with_json(faults_before(), first("F")), [-1, -1, 1]),
+    "a fault less was noticed before the rule": ([FAULTS], lambda: with_json(faults_before(), forget("F01")), [-1, 1]),
     "no harmless change is stopped": ([FAULTS], lambda: with_json(faults(), no_harmless_change_is_stopped), []),
     "a planned fault less": ([FAULTS], one_planned_fault_less, [-1]),
     "the wish is gone in one run": ([PIXELFED_ROW], lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
@@ -414,8 +624,7 @@ class CheckReadme(unittest.TestCase):
 
     def test_each_number_of_the_table_has_a_line_and_a_raw_file(self):
         _, said = check()
-        of_the_table, _, _ = said.partition(f"== {ITS_LINES}\n")
-        lines = [LINE.fullmatch(line) for line in of_the_table.splitlines() if line.startswith(("    ok", "FAILED"))]
+        lines = [LINE.fullmatch(line) for line in of_the_table(said).splitlines() if line.startswith(("    ok", "FAILED"))]
         self.assertNotIn(None, lines, said)
         wanted = [README[begin:end] for (begin, end), _ in numbers()]
         self.assertGreater(len(wanted), 30, "this test no longer finds the numbers of the table")
@@ -426,7 +635,9 @@ class CheckReadme(unittest.TestCase):
             for file in files:
                 self.assertTrue(list(ROOT.glob(file)), f"there is no {file}")
         self.assertEqual(len(in_its_lines(said)), 3, said)
-        self.assertEqual(said.splitlines()[-1], f"{len(wanted) + 3} numbers, 0 failed")
+        everywhere = [line for line in said.splitlines() if line.startswith("    ok")]
+        self.assertGreater(len(everywhere), len(wanted) + 3, "nothing is counted outside of the table")
+        self.assertEqual(said.splitlines()[-1], f"{len(everywhere)} numbers, 0 failed")
 
     def test_one_changed_number_turns_it_red(self):
         def with_another(number):
@@ -459,10 +670,35 @@ class CheckReadme(unittest.TestCase):
         before = counts(check()[1])
         code, said = check(a_planted_run_that_passed())
         differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
-        # Only the count of planted runs moves: not "Passed twice", and not the runs that did not pass.
+        # Only the two counts of planted runs move, all of them and those that passed: not "Passed twice", and not the
+        # runs that did not pass.
+        self.assertEqual((code, differ), (1, [1, 1]), said)
+        self.assertEqual([where.startswith((UPDATE, PLANTED_ROW)) for where, _ in failed(said)], [True, True], said)
+        for _, line in failed(said):
+            self.assertIn("planted mistake", line)
+
+    def test_one_more_run_after_all_others_that_did_not_pass_is_a_run_after_them_only(self):
+        """Without a planted mistake it is a run after them, and the row has to say so. With one it is one more planted run, and never a run after them."""
+        before = counts(check()[1])
+        new, normal = "evidence/golden-2/results/golden-2-2099-01-01-000000.txt", did_not_pass(newest=True)
+        code, said = check({new: read(normal)})
+        self.assertEqual(code, 1, said)
+        [(where, line)] = [red for red in failed(said) if red[0].startswith(UPDATE)]
+        self.assertIn('it has "{} after them" 0 times, and once was wanted', line)
+        code, said = check({new: once(normal, NOT_PLANTED, f"{PLANTED}missed-deadlines")[normal]})
+        differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
         self.assertEqual((code, differ), (1, [1]), said)
-        self.assertEqual(len(failed(said)), 1, said)
-        self.assertIn("planted mistake", failed(said)[0][1])
+        [(where, line)] = failed(said)
+        self.assertTrue(where.startswith(UPDATE), said)
+        self.assertIn("planted mistake", line)
+
+    def test_a_planted_mistake_that_something_else_stopped_too_was_not_stopped_by_the_comparison_alone(self):
+        planted = len(its_planted()[1])
+        for name in ("a planted wish's own check failed too", "the owner was asked about a planted build"):
+            with self.subTest(change=name):
+                _, said = dict(changed())[name]
+                stopped = [LINE.fullmatch(line) for _, line in failed(said) if "only the comparison failed" in line]
+                self.assertEqual([line[3] for line in stopped], [str(planted - 1)], said)
 
     def test_each_number_follows_the_raw_files(self):
         """A number that is written into the command, or read from the README, stays the same whatever the files say."""
@@ -490,9 +726,57 @@ class CheckReadme(unittest.TestCase):
                 self.assertEqual([row for row in CHANGES[name][0] if not any(row in where for where in red)], [], said)
 
     def test_the_lines_are_counted_and_not_the_sum_below_them(self):
-        code, said = check(once(f"{update()}.txt", "    ok  control stopped cleanly\n", ""))
+        code, said = check(once(f"{update()}.txt", re.search(r"^    ok  control stopped cleanly.*\n", read(f"{update()}.txt"), re.M)[0], ""))
         self.assertEqual(code, 1, said)
         self.assertTrue(failed(said)[0][0].startswith("An update"), said)
+
+    def test_sums_that_do_not_fit_the_lines_of_a_sentences_run_are_red_and_it_says_why(self):
+        name = f"{sentence()}.txt"
+        lines = len(re.findall(r"^    ok  ", read(name), re.M))
+        self.assertGreater(lines, 1, "this test no longer finds the checks of the run")
+        a_line = re.search(r"^    ok  control stopped cleanly.*\n", read(name), re.M)
+        a_line_less = once(name, a_line[0], "")
+        for change, (sums, found) in ((one_sum_is_lower(), (lines - 1, lines)), (a_line_less, (lines, lines - 1))):
+            with self.subTest(sums=sums, lines=found):
+                code, said = check(change)
+                self.assertEqual(code, 1, said)
+                red = failed(said)
+                self.assertEqual({where.startswith(A_SENTENCE) for where, _ in red}, {True}, said)
+                for _, line in red:
+                    self.assertIn(Path(name).name, line)
+                    self.assertEqual(re.findall(r"\d+", line.split(Path(name).name, 1)[1])[:3:2], [str(sums), str(found)], line)
+
+    def test_somebody_who_has_not_decided_neither_kept_it_nor_said_no(self):
+        before = counts(check()[1])
+        _, said = dict(changed())["a third person in each run"]
+        differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
+        self.assertEqual(differ, [1], said)
+
+    def test_one_run_in_which_the_people_differ_is_red(self):
+        """The row says of each run how many asked, kept it and said no. So it may not say it of the linked run alone."""
+        changes = [(run, change, words) for run in (sentence(), another_sentence_run())
+                   for change, words in ((a_third_person, {"people"}), (said_no, {"accepted", "refused"}))]
+        for (run, _, words), (code, said) in side_by_side(lambda one: check(with_json(f"{one[0]}-wishes.json", one[1])), changes):
+            with self.subTest(run=run, words=words):
+                self.assertEqual(code, 1, said)
+                self.assertEqual({where.startswith(A_SENTENCE) for where, _ in failed(said)}, {True}, said)
+                lines = [LINE.fullmatch(line) for _, line in failed(said)]
+                self.assertEqual({word for word in ("people", "accepted", "refused") for line in lines if word in line[4]}, words, said)
+                for line in lines:
+                    self.assertRegex(line[3], r"^\d+/\d+$")
+
+    def test_one_more_way_from_a_sentence_that_did_not_pass_is_a_stored_run_only(self):
+        before = counts(check()[1])
+        run = f"{sentence()}.txt"
+        ended_with_1 = once(run, "\nended with: 0\n", "\nended with: 1\n")[run]
+        a_check_less = a_check_failed(run, "control stopped cleanly")[run]
+        for what, text in (("it ended with 1", ended_with_1), ("a check failed", a_check_less)):
+            with self.subTest(what=what):
+                # It has no wishes beside it, and they are not asked for.
+                code, said = check({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": text})
+                differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
+                self.assertEqual((code, differ), (1, [1]), said)
+                self.assertEqual(["stored runs" in line for _, line in failed(said)], [True], said)
 
     def test_no_number_comes_from_a_text_about_the_run(self):
         texts = [str(path.relative_to(ROOT)) for folder in ("evidence", "experiments/pixelfed") for path in (ROOT / folder).rglob("README.md")]

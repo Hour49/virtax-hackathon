@@ -1,7 +1,7 @@
 //! The steps of the switch. The ledger has their names, so a changed list can't end a switch that
 //! an older program began.
 
-use super::lost::Lost;
+use super::lost::{Lost, Why};
 use super::patience::Patience;
 use super::{Order, Parts};
 use crate::plan::{Event, Versions, apply, people};
@@ -16,7 +16,7 @@ use yours_core::operation::{Found, Made, SoFar, Step, StepError};
 use yours_core::ports::fleet::{FleetError, Retire};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{StoreError, Switch, SwitchError};
-use yours_core::ports::platform::Which;
+use yours_core::ports::platform::{PlatformError, Which};
 use yours_core::ports::updates::YesNotWritten;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState};
@@ -32,9 +32,13 @@ enum Does {
     PauseSaves,
     /// Nobody can say yes any more, and who uses what is not read yet.
     WriteDownYeses,
+    /// The machine of the live database, so that the disk and the memory in the point are of one moment.
+    StandStill,
     TakeThePoint,
     /// Before that, changes to the database could still get into the point.
     PointIsReady,
+    /// Every way back does it too, with the undo of `PauseSaves`.
+    GoOn,
     Migrate,
     /// The one moment that decides.
     Switch,
@@ -44,13 +48,15 @@ enum Does {
     ClearUp,
 }
 
-const ALL: [(Does, &str); 10] = [
+const ALL: [(Does, &str); 12] = [
     (Does::Begin, "begin"),
     (Does::HoldPages, "hold pages"),
     (Does::PauseSaves, "pause saves"),
     (Does::WriteDownYeses, "write down open yeses"),
+    (Does::StandStill, "stand still"),
     (Does::TakeThePoint, TAKE_THE_POINT),
     (Does::PointIsReady, "wait for the point"),
+    (Does::GoOn, "go on"),
     (Does::Migrate, "change the database"),
     (Does::Switch, "switch"),
     (Does::LetSavesIn, "let saves in"),
@@ -110,8 +116,10 @@ impl Step for Work {
                 | Does::HoldPages
                 | Does::PauseSaves
                 | Does::WriteDownYeses
+                | Does::StandStill
                 | Does::TakeThePoint
                 | Does::PointIsReady
+                | Does::GoOn
                 | Does::Migrate => Ok(Found::Unsure),
                 Does::LetSavesIn | Does::ClearUp => Ok(Found::RunAgain),
             }
@@ -130,7 +138,11 @@ impl Step for Work {
                     self.parts.pages.open();
                     Ok(())
                 }
+                // The machine goes on first, or nobody answers. Both are here and not in a step of their own,
+                // because they come again together: a pause whose answer got lost can come after a look that
+                // saw the machine running, and then the gate does not open.
                 Does::PauseSaves => {
+                    self.parts.database.go_on().await?;
                     let opened = self.parts.release.open_gate(&World::Live).await;
                     opened.map_err(store)
                 }
@@ -138,11 +150,13 @@ impl Step for Work {
                     let point = point(so_far)?;
                     self.parts.database.go_back(&point, &so_far.tag).await
                 }
-                // A yes stays a yes, and `Begin` removes the point. The others change nothing, or come only after the
-                // switch.
+                // A yes stays a yes, `PauseSaves` lets the machine go on, and `Begin` removes the point. The others
+                // change nothing, or come only after the switch.
                 Does::WriteDownYeses
+                | Does::StandStill
                 | Does::TakeThePoint
                 | Does::PointIsReady
+                | Does::GoOn
                 | Does::Switch
                 | Does::LetSavesIn
                 | Does::ClearUp => Ok(()),
@@ -178,17 +192,24 @@ impl Work {
                     failed(error)
                 })?;
             }
+            Does::StandStill => {
+                self.patience.begin().await;
+                let still = parts.database.stand_still();
+                self.wait_for(operation, still).await?;
+            }
             Does::TakeThePoint => {
                 let machine = parts.database.machine().await?;
-                self.patience.begin().await;
                 let point = parts.points.capture(&machine, &so_far.tag);
-                let point = self.patience.within(point).await?;
+                let point = self.wait_for(operation, point).await?;
                 return Ok(Value::String(point.as_str().to_owned()));
             }
             Does::PointIsReady => {
                 let point = point(so_far)?;
-                self.patience.within(parts.points.ready(&point)).await?;
+                let ready = parts.points.ready(&point);
+                self.wait_for(operation, ready).await?;
             }
+            // However long people have waited: as long as it stands still, nothing else can go on.
+            Does::GoOn => parts.database.go_on().await?,
             Does::Migrate => {
                 let migrations = &self.order()?.migrations;
                 let migrated = parts.release.migrate(&World::Live, migrations).await;
@@ -210,11 +231,24 @@ impl Work {
         Ok(Value::Null)
     }
 
+    async fn wait_for<T>(
+        &self,
+        operation: &OperationId,
+        call: impl Future<Output = Result<T, PlatformError>>,
+    ) -> Result<T, StepError> {
+        let answer = self.patience.within(call).await;
+        if self.patience.is_over() {
+            self.lost.note(operation, Why::SlowPoint);
+        }
+        answer
+    }
+
     /// `Failed` says nothing about the update, so the switch can come again. After `Unknown` the switch ends as
     /// after a crash.
     fn not_changed(&self, operation: &OperationId, error: StoreError) -> StepError {
         if matches!(error, StoreError::Failed { .. }) {
-            self.lost.note(operation, &error);
+            self.lost
+                .note(operation, Why::NoDatabase(error.to_string()));
         }
         store(error)
     }
@@ -222,7 +256,8 @@ impl Work {
     /// The same for reading who uses what. Without an answer, it stops the update as before.
     fn not_read(&self, operation: &OperationId, error: &StoreError) {
         if matches!(error, StoreError::Failed { .. }) {
-            self.lost.note(operation, error);
+            self.lost
+                .note(operation, Why::NoDatabase(error.to_string()));
         }
     }
 
@@ -255,12 +290,10 @@ impl Work {
             return Ok(());
         }
         let switch = operation.clone();
-        let event = if self.patience.is_over() {
-            Event::SwitchPutOff(switch)
-        } else if let Some(why) = self.lost.why(operation) {
-            Event::SwitchLost { switch, why }
-        } else {
-            Event::SwitchNeverHappened(switch)
+        let event = match self.lost.why(operation) {
+            Some(Why::SlowPoint) => Event::SwitchPutOff(switch),
+            Some(Why::NoDatabase(why)) => Event::SwitchLost { switch, why },
+            None => Event::SwitchNeverHappened(switch),
         };
         self.tell_the_update(&event).await
     }
@@ -291,7 +324,8 @@ impl Work {
         // The look can fail as well, and a later one decides. The note counts only on the way back, and that
         // begins only when the database has said that the switch never happened.
         if let SwitchError::Store(StoreError::Failed { .. } | StoreError::Unknown { .. }) = &error {
-            self.lost.note(operation, &error);
+            self.lost
+                .note(operation, Why::NoDatabase(error.to_string()));
         }
         // Whatever the error says, only this look decides.
         let why = error.to_string();

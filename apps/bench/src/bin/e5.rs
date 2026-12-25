@@ -37,19 +37,23 @@ fn main() -> ExitCode {
 
 fn head() -> String {
     let costs = Costs::default();
-    let times = costs.times();
+    let times = costs.times(0);
+    let most_sleeps = (0..).find(|sleeps| !costs.is_worth_a_sleep(*sleeps));
     format!(
         "# E5: what each choice for idle forks would have cost\n\n\
-         **A calculation and not a measurement.** One fork: {} MiB awake, {} MiB asleep, {} bytes on disk cost as much \
-         as one of memory, {} ms longer for a wake, {} ms for a new fork. With these the rule lets a fork sleep after \
-         {} s and removes it after {} s, looked at every {} s.\n",
+         **A calculation and not a measurement.** One fork: {} MiB awake, {} MiB on disk and {} more for each sleep, until \
+         it is removed. {} bytes on disk cost as much as one of memory, {} ms longer for a wake, {} ms for a new fork. \
+         With these the rule lets a new fork sleep after {} s and removes it after {} s. Each sleep makes the second \
+         time shorter, and after {} sleeps a fork is removed instead. Looked at every {} s.\n",
         costs.memory_bytes >> 20,
-        costs.stored_bytes >> 20,
+        costs.disk_bytes >> 20,
+        costs.sleep_bytes >> 20,
         costs.disk_per_memory,
         costs.wake.as_millis(),
         costs.start.as_millis(),
         times.sleep_after.as_secs(),
         times.remove_after.as_secs(),
+        most_sleeps.map_or("any number of".to_owned(), |sleeps| sleeps.to_string()),
         PASS_EVERY.as_secs(),
     )
 }

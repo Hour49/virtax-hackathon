@@ -36,6 +36,10 @@ struct State {
     machine: MachineId,
     made_by: OperationId,
     rows: BTreeMap<PointId, DatabasePoint>,
+    of_one_moment: BTreeMap<PointId, bool>,
+    /// Machines with the test school of a release, and the points that were taken of them.
+    schools: BTreeMap<MachineId, DatabasePoint>,
+    of_schools: BTreeMap<PointId, MachineId>,
     times_back: usize,
 }
 
@@ -86,6 +90,9 @@ impl FakeDatabase {
                 machine,
                 made_by,
                 rows: BTreeMap::new(),
+                of_one_moment: BTreeMap::new(),
+                schools: BTreeMap::new(),
+                of_schools: BTreeMap::new(),
                 times_back: 0,
             }),
             faults: Faults::default(),
@@ -95,6 +102,22 @@ impl FakeDatabase {
     /// How often it went back.
     pub fn times_back(&self) -> usize {
         lock(&self.state).times_back
+    }
+
+    /// For each point that was ready, in order, also when it is gone: `FakePlatform::is_of_one_moment`.
+    pub fn of_one_moment(&self) -> Vec<bool> {
+        lock(&self.state).of_one_moment.values().copied().collect()
+    }
+
+    /// Nothing in it answers now.
+    pub fn stands_still(&self) -> bool {
+        let machine = lock(&self.state).machine.clone();
+        self.platform.stands_still(&machine) == Ok(true)
+    }
+
+    /// This machine has a test school. A point of it holds these rows, and not those of the live database.
+    pub fn add_school(&self, machine: MachineId, rows: DatabasePoint) {
+        lock(&self.state).schools.insert(machine, rows);
     }
 
     /// The rows in this point. `None`: nobody waited until it was ready.
@@ -143,6 +166,20 @@ impl LiveDatabase for FakeDatabase {
         Box::pin(async move { Ok(lock(&self.state).machine.clone()) })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.platform.pause(&machine).await
+        })
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.platform.resume(&machine).await
+        })
+    }
+
     fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
         Box::pin(async move {
             let fault = self.faults.take(&DatabaseCall::GoBack);
@@ -169,14 +206,37 @@ impl Points for FakeDatabase {
         machine: &'a MachineId,
         tag: &'a Tag,
     ) -> Answer<'a, PointId, PlatformError> {
-        self.platform.capture(machine, tag)
+        Box::pin(async move {
+            let is_school = {
+                let state = lock(&self.state);
+                let is_school = state.schools.contains_key(machine);
+                if !is_school && *machine != state.machine {
+                    // Its point would have the rows of the live database, and nobody would notice.
+                    let why = format!("nobody said what is in the database {machine}");
+                    return Err(PlatformError::Refused { why });
+                }
+                is_school
+            };
+            let point = self.platform.capture(machine, tag).await?;
+            if is_school {
+                let mut state = lock(&self.state);
+                state.of_schools.insert(point.clone(), machine.clone());
+            }
+            Ok(point)
+        })
     }
 
     fn ready<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
             self.platform.ready(point).await?;
             let now = self.live.point(&World::Live).map_err(store)?;
-            lock(&self.state).rows.entry(point.clone()).or_insert(now);
+            let of_one_moment = self.platform.is_of_one_moment(point)?;
+            let mut state = lock(&self.state);
+            let school = state.of_schools.get(point);
+            let school = school.and_then(|machine| state.schools.get(machine).cloned());
+            let rows = school.unwrap_or(now);
+            state.rows.entry(point.clone()).or_insert(rows);
+            state.of_one_moment.insert(point.clone(), of_one_moment);
             Ok(())
         })
     }

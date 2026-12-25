@@ -3,7 +3,7 @@
 //! **No other test repeats a sentence of ours.** One that has to know a page asks `known_by`, with the
 //! name that the page has here.
 
-use crate::reader::{names, read};
+use crate::reader::{everything, names, read};
 use control::frame::{ManagePage, Says};
 use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{App, At, Became, Choice, Earlier, Now, Page};
@@ -18,10 +18,11 @@ use yours_core::time::Time;
 use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::No;
+use yours_wishes::build::{Card, No};
+use yours_wishes::owner::ForOwner;
 
 /// These stand on several pages.
-const PARTS: [(&str, &str); 6] = [
+const PARTS: [(&str, &str); 7] = [
     (
         "{send}",
         "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private.
@@ -54,12 +55,21 @@ What should your app do for you?
 The AI that wrote the test says:
 > It ticks two steps.",
     ),
+    (
+        "{decided}",
+        "## What the AI decided for you
+Your words left this open. The AI that built it says:
+- The list is on a page of its own. | [Not like this](/trial/no?card=1)
+- Work handed in late counts as \"missed\". | [Not like this](/trial/no?card=2)
++ How we know that
+  For each sentence, the AI also wrote steps. We played them on your version in an invented school, and they passed. Nobody has checked if they fit the sentence.",
+    ),
 ];
 
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 61] = [
+const PAGES: [(&str, Says, &str); 66] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -92,6 +102,12 @@ What should your app do for you?
 {send}
 Only your own app changes. You try it first, and you can always go back."),
 
+    ("an earlier wish again, not like that", Says::Fine, "
+# Make a wish
+What should your app do for you?
+[Tick off steps. Not like this: Work handed in late counts as \"missed\".]
+{send}
+Only your own app changes. You try it first, and you can always go back."),
     ("in line, it is next", Says::Fine, "
 # Your wish is in line
 > Tick off steps.
@@ -210,6 +226,24 @@ A test can't see everything.
 {tried}
 ## Did you try it?
 [Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("ready, with cards", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for 7 more days. Until you say yes, your app stays as it is.
+{decided}
+## Look around yourself
+A test can't see everything.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("yes, with cards?", Says::Fine, "
+# Keep this version?
+> Tick off steps.
+{decided}
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes?", Says::Fine, "
 # Keep this version?
 > Tick off steps.
@@ -263,6 +297,23 @@ What you saved while you tried it goes away too. Your own app stays as it is.
 What you saved while you tried it goes away too. Your own app stays as it is.
 <Remove it>(/trial/no; no steps; version=steps) [Try some more](https://try.yours.test/)"),
 
+    ("no to a card?", Says::Fine, "
+# Remove this version?
+> Tick off steps.
+You want this to be different:
+> Work handed in late counts as \"missed\".
+What you saved while you tried it goes away too. Your own app stays as it is.
+Then you write your wish again. Your words and this sentence are in the form already.
+<Remove it and write my wish again>(/trial/no; no steps; version=steps; card=2) [Try some more](https://try.yours.test/)"),
+    ("no to a card, but trouble", Says::Failed, "
+# Remove this version?
+! We can't do this right now. Please try again in a minute.
+> Tick off steps.
+You want this to be different:
+> Work handed in late counts as \"missed\".
+What you saved while you tried it goes away too. Your own app stays as it is.
+Then you write your wish again. Your words and this sentence are in the form already.
+<Remove it and write my wish again>(/trial/no; no steps; version=steps; card=2) [Try some more](https://try.yours.test/)"),
     ("their own app", Says::Fine, "
 # This is your app now
 > Tick off steps.
@@ -556,7 +607,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             "Your version still waits for the last update of the app. You can make a new wish when it is done.",
         ),
         (
-            No::Owner { why },
+            No::Owner {
+                reason: ForOwner::CheckNotUsable,
+                why,
+            },
             "We can't finish this wish. The owner of the app has to look at it.",
         ),
     ]
@@ -581,6 +635,20 @@ fn left(seconds: u64) -> Trying {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        cards: vec![],
+    }
+}
+
+const LATE: &str = "Work handed in late counts as \"missed\".";
+
+fn card(says: &str) -> Card {
+    Card::new(says).unwrap()
+}
+
+fn decided() -> Trying {
+    Trying {
+        cards: vec![card("The list is on a page of its own."), card(LATE)],
+        ..trying(7)
     }
 }
 
@@ -788,7 +856,11 @@ fn state(name: &str) -> Option<Now> {
     let look_at = Label::new("Messages").unwrap();
     Some(match name {
         "no wish, a pupil" => Now::NoWish,
-        "an earlier wish again" => Now::Again { words },
+        "an earlier wish again" => Now::Again { words, card: None },
+        "an earlier wish again, not like that" => Now::Again {
+            words,
+            card: Some(card(LATE)),
+        },
         "in line, it is next" => in_line(0),
         "in line, one before it" => in_line(1),
         "in line, more before it" => in_line(3),
@@ -801,6 +873,7 @@ fn state(name: &str) -> Option<Now> {
         "it waits" => Now::Waits { words },
         "ready" => ready(trying(7), some_parts()),
         "ready, all noticed" => ready(trying(7), Unsure::default()),
+        "ready, with cards" => ready(decided(), Unsure::default()),
         "ready, one more day" => ready(left(86_400 + 3_599), Unsure::default()),
         "ready, less than an hour" => ready(left(3_599), Unsure::default()),
         "the trial is over" => Now::Over { words },
@@ -879,13 +952,16 @@ fn question(name: &str) -> ManagePage<'static> {
             problem,
         })
     };
-    let no = |problem| {
+    let late = &card(LATE);
+    let no_to = |card, problem| {
         made(&Shows::No {
             wish,
             words,
+            card,
             problem,
         })
     };
+    let no = |problem| no_to(None, problem);
     match name {
         "yes?" => yes(parts, None),
         "yes, all noticed?" => yes(unsure, None),
@@ -895,6 +971,14 @@ fn question(name: &str) -> ManagePage<'static> {
         "no?" => no(None),
         "no, but an update" => no(Some(&Problem::Updating)),
         "no, but trouble" => no(Some(&later())),
+        "yes, with cards?" => made(&Shows::Yes {
+            words,
+            trying: &decided(),
+            unsure,
+            problem: None,
+        }),
+        "no to a card?" => no_to(Some((2, late)), None),
+        "no to a card, but trouble" => no_to(Some((2, late)), Some(&later())),
         _ => panic!("no page has the name {name:?}"),
     }
 }
@@ -1109,4 +1193,36 @@ fn every_button_and_every_field_has_a_name_of_its_own() {
     let different: BTreeSet<_> = names.iter().collect();
     // Two buttons, two links, the field for a wish and its button.
     assert_eq!((names.len(), different.len()), (6, 6), "{names:?}");
+}
+
+/// Two links with the text "Not like this" are two for whoever sees the page. For everybody else each has to name its card.
+#[test]
+fn every_card_has_a_link_with_its_sentence_as_the_name() {
+    let names = names(&shown("ready, with cards").body);
+    for says in ["The list is on a page of its own.", LATE] {
+        let its = names.iter().filter(|name| name.contains(says));
+        assert_eq!(its.count(), 1, "{says}: {names:?}");
+    }
+}
+
+/// Nobody checked whether something was decided. The page without a card has no word about it.
+#[test]
+fn without_a_card_the_page_says_nothing_about_decisions() {
+    for name in ["ready", "ready, all noticed", "yes?", "yes, all noticed?"] {
+        let text = read(&shown(name).body);
+        assert!(!text.contains("decided"), "{name}: {text}");
+    }
+}
+
+/// To the letter: their words, an empty line, and the sentence. They change it before they send it.
+#[test]
+fn the_form_has_their_words_and_the_card_below_them() {
+    let again = Now::Again {
+        words: text("Show me who missed two deadlines.\nIn a list."),
+        card: Some(card(LATE)),
+    };
+    let typed = format!("Show me who missed two deadlines.\nIn a list.\n\nNot like this: {LATE}");
+    let page = made(&first(&alone(again)));
+    let all = everything(&page.body);
+    assert!(all.contains(&typed), "{}", page.body);
 }

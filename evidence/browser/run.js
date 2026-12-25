@@ -12,8 +12,8 @@ const here = (path) => new URL(path, import.meta.url).pathname;
 const PARTS = { chromium: 2, firefox: 4 };
 /** These get out of no browser of ours even without protection, so they say nothing. */
 const SAY_NOTHING = { chromium: ["preconnect", "dns prefetch"], firefox: ["webrtc", "preconnect", "dns prefetch"] };
-// This only ends a run that hangs, and then as a failure. Nothing passes because time went by.
-const GIVE_UP_AFTER = 55_000;
+// This only ends a run that hangs, and then as a failure. Nothing passes because time went by. On a busy computer: PATIENCE=200.
+const GIVE_UP_AFTER = Number(process.env.PATIENCE ?? 55) * 1000;
 
 function expect(name, { ways, addresses }) {
   const wrong = [];
@@ -51,7 +51,7 @@ const states = {};
 
 async function tryBrowser(name) {
   const parts = Array.from({ length: PARTS[name] }, (_, part) => WAYS.filter((_, i) => i % PARTS[name] === part));
-  const windows = await Promise.all([...parts, null].map(BROWSERS[name]));
+  const windows = await Promise.all([...parts, null].map(() => BROWSERS[name]()));
   const last = windows.at(-1);
   const others = async () => {
     const addresses = await tryAddresses(last);

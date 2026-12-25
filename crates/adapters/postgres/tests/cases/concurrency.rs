@@ -7,8 +7,9 @@ use yours_adapter_postgres::v1::Postgres;
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{NewMessage, Write};
 use yours_core::ports::live::{
-    AccessChange, DataError, Gate, LiveStore, ReleaseState, Saved, StoreError, SwitchError,
+    AccessChange, DataError, Gate, LiveStore, ReleaseState, Saved, Session, StoreError, SwitchError,
 };
+use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::text::Text;
 use yours_testkit::build::{
@@ -451,4 +452,161 @@ async fn rights_revocation_waits_for_an_authorized_save_then_blocks_its_repeat()
         .unwrap(),
         Err(DataError::Refused(Refusal::AppRule))
     );
+}
+
+/// Leaves so many sessions of `pupil-1`, the first one the oldest.
+async fn leave_sessions(sql: &tokio_postgres::Client, count: i32) {
+    let until = i64::try_from(school_time().seconds()).unwrap();
+    sql.execute(
+        "INSERT INTO sessions SELECT 'old-' || n, 'pupil-1', $2::bigint + n FROM generate_series(1, $1::integer) n",
+        &[&count, &until],
+    )
+    .await
+    .unwrap();
+}
+
+async fn sessions(sql: &tokio_postgres::Client) -> i64 {
+    let count = sql.query_one("SELECT count(*) FROM sessions", &[]).await;
+    count.unwrap().get(0)
+}
+
+fn new_session(name: &str) -> Session {
+    Session {
+        key: Secret::new(name.to_owned()),
+        person: person("pupil-1"),
+        until: school_time().plus(7 * 24 * 60 * 60),
+    }
+}
+
+/// Another sign-in of the same person can be deleting the same sessions, and stand still.
+#[tokio::test]
+async fn a_sign_in_waits_for_no_other_one_of_the_same_person() {
+    let case = Case::new().await;
+    let (other, observer) = (case.raw("other").await, case.raw("observer").await);
+    leave_sessions(&observer, 10_010).await;
+    other
+        .batch_execute("BEGIN; DELETE FROM sessions WHERE key IN ('old-1', 'old-2')")
+        .await
+        .unwrap();
+    // If it waited, it would give up after ten seconds and fail.
+    let store = case.adapter("sign-in").await;
+    store.add_session(&new_session("first")).await.unwrap();
+    assert_eq!(
+        sessions(&observer).await,
+        10_002,
+        "with the two that are held"
+    );
+    other.batch_execute("COMMIT").await.unwrap();
+    assert_eq!(sessions(&observer).await, 10_000);
+
+    let at_once = Arc::new(Barrier::new(8));
+    let signing_in = (0..8).map(|number| {
+        let (store, at_once) = (store.clone(), at_once.clone());
+        tokio::spawn(async move {
+            at_once.wait().await;
+            store
+                .add_session(&new_session(&format!("at once {number}")))
+                .await
+        })
+    });
+    for one in signing_in.collect::<Vec<_>>() {
+        one.await.unwrap().unwrap();
+    }
+    store.add_session(&new_session("last")).await.unwrap();
+    assert_eq!(sessions(&observer).await, 10_000);
+}
+
+/// Otherwise somebody could be signed out by a sign-in that never was.
+#[tokio::test]
+async fn a_sign_in_that_fails_ends_no_session() {
+    let case = Case::new().await;
+    let sql = case.raw("observer").await;
+    leave_sessions(&sql, 10_000).await;
+    sql.batch_execute(
+        "CREATE FUNCTION vx_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'planned'; END $$;
+         CREATE TRIGGER vx_fail BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION vx_fail()",
+    )
+    .await
+    .unwrap();
+    let store = case.adapter("sign-in").await;
+    let failed = store.add_session(&new_session("new")).await;
+    assert!(
+        matches!(failed, Err(StoreError::Failed { .. })),
+        "{failed:?}"
+    );
+    assert_eq!(sessions(&sql).await, 10_000);
+}
+
+/// The triggers of `apps/control/tests/kill-switch-live.sh`, and the lock that they wait for.
+const KILL_BEFORE: &str = include_str!("../../../../../apps/control/tests/kill_switch/before.sql");
+const KILL_AFTER: &str = include_str!("../../../../../apps/control/tests/kill_switch/after.sql");
+const KILL_LOCK: i64 = 8_800_001;
+
+async fn row(observer: &tokio_postgres::Client) -> (String, bool) {
+    let row = "SELECT release, open FROM release, gate";
+    let row = observer.query_one(row, &[]).await.unwrap();
+    (row.get(0), row.get(1))
+}
+
+#[tokio::test]
+async fn a_kill_that_is_held_before_the_mark_leaves_the_old_release() {
+    let case = Case::new().await;
+    let observer = case.raw("observer").await;
+    observer.batch_execute(KILL_BEFORE).await.unwrap();
+    let holder = hold(&observer, KILL_LOCK).await;
+    let state = case.adapter("control").await;
+    // Only the switch is held, and none of the steps before it.
+    state.close_gate(&World::Live).await.unwrap();
+    let proxy = CutConnection::new(case.port).await;
+    let killed = case.adapter_at("killed", proxy.port).await;
+    let plan = case.plan();
+    let mut switching = tokio::spawn(async move { killed.switch(&World::Live, &plan).await });
+    let (backend, blockers) = waiting(&observer, "killed", &mut switching).await;
+    assert!(blockers.contains(&holder));
+    assert_eq!(row(&observer).await, ("release-1".to_owned(), false));
+    let held = proxy.cut(backend).await;
+    assert!(switching.await.unwrap().is_err());
+    // The relay ends too, as the connection of a killed program does.
+    held.finish().await;
+    release(&observer, KILL_LOCK).await;
+    let live = state.live(&World::Live).await.unwrap();
+    assert_eq!(
+        (live.release, live.last_switch),
+        (release_id("release-1"), None)
+    );
+}
+
+#[tokio::test]
+async fn a_kill_that_is_held_after_the_mark_leaves_the_new_release_and_a_closed_gate() {
+    let case = Case::new().await;
+    let observer = case.raw("observer").await;
+    observer.batch_execute(KILL_AFTER).await.unwrap();
+    let holder = hold(&observer, KILL_LOCK).await;
+    let state = case.adapter("control").await;
+    // While the old release is live, the gate opens as always. The switch itself is not held either.
+    state.close_gate(&World::Live).await.unwrap();
+    state.open_gate(&World::Live).await.unwrap();
+    state.close_gate(&World::Live).await.unwrap();
+    let plan = case.plan();
+    state.switch(&World::Live, &plan).await.unwrap();
+    let proxy = CutConnection::new(case.port).await;
+    let killed = case.adapter_at("killed", proxy.port).await;
+    let mut opening = tokio::spawn(async move { killed.open_gate(&World::Live).await });
+    let (backend, blockers) = waiting(&observer, "killed", &mut opening).await;
+    assert!(blockers.contains(&holder));
+    assert_eq!(row(&observer).await, ("release-2".to_owned(), false));
+    let held = proxy.cut(backend).await;
+    assert!(opening.await.unwrap().is_err());
+    held.finish().await;
+    release(&observer, KILL_LOCK).await;
+    let live = state.live(&World::Live).await.unwrap();
+    assert_eq!(
+        (live.release, live.last_switch),
+        (plan.to, Some(plan.operation))
+    );
+    assert_eq!(state.gate(&World::Live).await, Ok(Gate::Closed));
+    // What the next start of `control` does: nobody has the lock any more.
+    state.open_gate(&World::Live).await.unwrap();
+    assert_eq!(state.gate(&World::Live).await, Ok(Gate::Open));
 }
