@@ -200,7 +200,7 @@ State them plainly. The README and the video script are written from this file.
   if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
   warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
   tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
-  This was tested on fakes only, not on virtax, and how much longer a wish takes with it is not measured.
+  On virtax these checks ran before the yes in one run, on two wishes, and passed. The warning was tested on fakes only, and how much longer a wish takes with it is not measured.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -343,7 +343,7 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax four times, with a real AI and one sentence each, and a test program made the clicks: three times as golden path 1 (below), and once with an update after it.
+- The pages for wishes have run on virtax five times, with a real AI and one sentence each, and a test program made the clicks: four times as golden path 1 (below), and once with an update after it.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
@@ -436,11 +436,11 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run three times, and it passed each time:** 24 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run four times, and it passed each time:** 24 and 25 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
-  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. Test programs in Chromium were in the place of
+  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. The fourth run had the first sentence once more, with the same rows on the page. It was the first one with the AI's cards ("What the AI decided for you"), three for each of the two wishes, and with the owner's checks before the yes. These passed for both wishes, so nobody has seen their warning on virtax, and nobody pressed "Not like this" on a card. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
 - **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
@@ -558,7 +558,7 @@ State them plainly. The README and the video script are written from this file.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
-    three runs with one sentence and three questions each. All other tests of the builder use recorded or made-up answers.
+    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. All other tests of the builder use recorded or made-up answers.
 - The AI client that uses a key was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.

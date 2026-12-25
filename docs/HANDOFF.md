@@ -4,13 +4,13 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 
 ## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32; run 15, the film: 06:26)
 
-- **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
+- **Golden path 1, a wish, has passed on virtax four times, with two different sentences.** The runs and what they don't show are below.
 - **Golden path 2, an update, has passed on virtax five times (runs 8, 10, 13, 14 and 15)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
 - **Batch 13 is on `next` and `main` (28955c4a, 22:21):** 2,905 passed, 0 failed, 76 ignored, with real Postgres, a whole update and a whole wish in containers, 11 tests of the releases and a clean secret scan.
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.
 - **Batch 15 is on `next` and `main` up to its part 15e (d190044a, 25 December):** #290, #345, #346, #348, #349, #350 and what came after them. Part 15f has this file in it.
-- **The website is online from ad55508c since 25 December, 07:52,** all three pages together: the front page from run 15, now with what virtax does right below its numbers and with every machine of one run, "Try to break it" with 31 scenes and the switch with kills that passed, and "End our server".
+- **The website is online from 5c365593 (#453) since 25 December, 08:45,** all four pages together: the front page from run 15, now with a box for `demo/start`, "Try to break it" with 31 scenes and the switch with kills that passed, "End our server", and "Try to get a mistake past us". An unknown address answers 404 with a page of its own. The front page still says three runs of golden path 1, until it is built again.
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
 - **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December.
@@ -22,7 +22,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 
 | What | State |
 |---|---|
-| Golden path 1, a wish | Passed three times on virtax with a real AI: see below. Offline in every `cargo test`, and in two browsers. `evidence/golden-1/README.md` |
+| Golden path 1, a wish | Passed four times on virtax with a real AI: see below. Offline in every `cargo test`, and in two browsers. `evidence/golden-1/README.md` |
 | Golden path 2, an update | On virtax with a real AI: see below. `evidence/golden-2/README.md` |
 | Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of two runs. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
 | Copy of the live system | **Passed on virtax** in its first stored run (28955c4a, 22:33): 35 checks, and each of 179 answered saves was there once. The first try of the copy was given up after 5.7 s, the second one worked. `evidence/copy-switch/README.md` |
@@ -37,10 +37,10 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 
 ### Golden path 1 on virtax
 
-- **19:49 (c2b4b6ba)** and **20:50 (8839683c)** with "Show me one page with everything for this week.", **20:31 (6fb7fe28)** with "Show me one page with what my child still has to hand in."
-  Two people asked for the same page each time: one kept it, the other said no and stayed on the main app. In the second run the script made new tasks: the open one was on the page, the one just handed in was not.
+- **24 December, 19:49 (c2b4b6ba)** and **20:50 (8839683c),** and **25 December, 08:50 (92d357f6),** with "Show me one page with everything for this week.", **24 December, 20:31 (6fb7fe28)** with "Show me one page with what my child still has to hand in."
+  Two people asked for the same page each time: one kept it, the other said no and stayed on the main app. In the second run the script made new tasks: the open one was on the page, the one just handed in was not. The fourth run is the first one with the AI's cards on the page and with the owner's checks before the yes, which passed. Never say that their warning was seen on virtax, or that somebody pressed "Not like this".
 - **The film of the third run is in the repo (#340):** `evidence/golden-1/results/golden-1-2026-12-24-185024.mp4`, beside it the 19 seconds for the video, and `cut.sh`, which cuts them.
-- **Always say with them:** three runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
+- **Always say with them:** four runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
 ### Golden path 2 on virtax: sixteen runs
