@@ -9,8 +9,8 @@ mod kept;
 
 use std::process::ExitCode;
 
-/// The builder puts the recording here with `include_str!`, so that the browser needs no file.
-const RECORDED: &str = "";
+/// In the program itself, so that the browser needs no file.
+const RECORDED: &str = include_str!("../../../../../evidence/past-us/recorded.json");
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
