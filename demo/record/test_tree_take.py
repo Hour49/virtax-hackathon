@@ -145,7 +145,7 @@ class TheTake(unittest.TestCase):
     def test_both_windows_end_where_the_subtitles_begin(self):
         _, does, _, _, said = take()
         windows = [line.split()[1:] for line in does if line.startswith("win ")]
-        # With the owner's at 150 % the tree is half as high (map-show in a real browser, 25 December 2026).
+        # Already at 125 % what the tree's signs mean is cut off (map-show in a real browser, 25 December 2026).
         self.assertEqual(windows, [["owner", "0", "96", "1440", "800", "1"], ["cai", "1440", "96", "480", "800", "1.5"]], said)
 
     def test_the_screen_says_in_one_line_that_a_script_moves_the_pointer(self):
