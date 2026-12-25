@@ -413,14 +413,14 @@ State them plainly. The README and the video script are written from this file.
   made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
   result). `docker build`, and a container on Docker's default bridge, did not do that.
 - **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
-  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only, and nobody can make a wish in it yet (#213).
-  - **It has never run on a usual Linux computer.** Everything that we tried on 24 December ran in containers on a Windows PC: with Docker Engine 29.10.2 in a
+  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
+  - **It has never run on a usual Linux computer.** Everything that we tried on 24 and 25 December ran in containers on a Windows PC: with Docker Engine 29.10.2 in a
     container of its own, and once (`--check`) with Docker Desktop 4.80.0. Also not tried: WSL, rootless Docker, SELinux, AppArmor.
   - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
     container for each person would end that. The demo plays only recorded answers, and we have read their code.
   - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
     remote Docker.
-  - After `kill -9`, four containers stay until the next start. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
+  - After `kill -9`, the containers of the versions stay until the next start: four, and up to eight of wishes. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
   - If the relay beside a version turns bad, the demo gives that version up. The relay itself runs on until the demo ends, with half a processor at most.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in

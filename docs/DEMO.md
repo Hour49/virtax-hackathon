@@ -1,7 +1,7 @@
 # The demo: the story, the film and one command
 
 Written on 24 December 2026. This is a plan. A scene goes into the video only after it has really run. Of the command
-`demo/start` below, only step 1 is built. What works today, and what doesn't, is
+`demo/start` below, steps 1 and 2 are built. What works today, and what doesn't, is
 in [KNOWN.md](KNOWN.md).
 
 **The scene in short:** three people have the same address open and see three different apps. The app gets a new release, for everybody at one
@@ -309,7 +309,7 @@ Each step can be shown to somebody by itself.
 | Step | What a visitor can do | Needs | Size |
 |---|---|---|---|
 | **1** | Three people, one address, three apps. Save, sign out, come back. The hostile version | Built: `apps/demo`. What it does is in [spec 09](specs/09-evidence.md#the-demo-without-virtax) | M |
-| **2** | Make one of three wishes, follow it, try it, say yes or no. Any other wish comes back with the reason | #160. The gap in the network is closed: [the wall](specs/09-evidence.md#who-is-asking-for-data) | M |
+| **2** | Make one of three wishes, follow it, try it, say yes or no. Any other wish comes back with the reason | Built, in the same place. The answers of the AI are recorded | M |
 | **3** | Begin the update and see the scene | #41, #131 with #142, #44, the owner's page connected (#117) | M |
 | `--virtax` | The same on virtax | Step 1, and `apps/control/tests/live-helpers.sh`, which has start and cleanup. Live time | M |
 
