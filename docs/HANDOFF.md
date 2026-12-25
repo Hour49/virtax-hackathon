@@ -26,7 +26,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 | Golden path 2, an update | On virtax with a real AI: see below. `evidence/golden-2/README.md` |
 | Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of two runs. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
 | Copy of the live system | **Passed on virtax** in its first stored run (28955c4a, 22:33): 35 checks, and each of 179 answered saves was there once. The first try of the copy was given up after 5.7 s, the second one worked. `evidence/copy-switch/README.md` |
-| Switch, way back, kills with -9 | **Passed on virtax** in one run (4100bce4, 25 December, 01:12), after two red ones: see below |
+| Switch, way back, kills with -9 | **Passed on virtax** on 25 December: a test program killed in one run (4100bce4, 01:12), after two red ones, and the real `control` in two runs (06:37 and 07:18): see below |
 | The doorman: who is calling? | **Two stored runs on virtax,** at 28955c4a with the same script: red on 24 December, 22:26 (61 ok, 2 failed, load 86 to 121), green in its one repeat on 25 December, 02:41 (61 ok, 0 failed, load 16 to 22). An address that changes its machine during a request was tested once, in the second. What 4 of 20 requests got in the first is still not known. `evidence/doorman/README.md` |
 | Power cuts of a machine | 8 of 8 on virtax, one run: every answered save was there. **That is not the server's power:** see below. `evidence/power-cuts/` |
 | Attacks (#37) | 31 scenes, 15 of them on virtax: 26 are stopped and we show by what, 3 don't show what stops them, 2 still work. `evidence/attacks/README.md` |
