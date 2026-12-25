@@ -20,6 +20,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 MOST_SECONDS=${MOST_SECONDS:-5400}  # of the film, only for a run that never ends
 RUN_SECONDS=${RUN_SECONDS:-3600}    # until the run is there: it builds first
 PAGE_SECONDS=${PAGE_SECONDS:-60}    # until a page shows something
+QUIET_SECONDS=${QUIET_SECONDS:-12}  # at the start of the film, for a picture of the four windows. Only the strip changes
 AGAIN_SECONDS=${AGAIN_SECONDS:-30}  # until "Open again" shows the app. After that it is pressed once more, three times in all
 QUESTION_SECONDS=${QUESTION_SECONDS:-3} # for what the owner is asked. It is above the two pages
 READ_SECONDS=${READ_SECONDS:-5}     # for the two pages that the owner says yes to
@@ -98,6 +99,8 @@ take update "$MOST_SECONDS" "$STAGE_RUN/film-is-over" &
 film=$!
 waits 30 test -s "$STAGE_RUN/takes/update.part.mp4"
 for i in 0 1 2 3; do notes before "one$i"; done
+# Before the word and not after it: the run waits for the word, and after "begin" the pointer has little time.
+sleep "$QUIET_SECONDS"
 tells ready "$(date +%s%3N)"
 
 says "waiting for the word to begin"

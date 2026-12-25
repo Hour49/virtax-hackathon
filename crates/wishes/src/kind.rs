@@ -8,8 +8,8 @@ use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{ChangeError, StoreError};
 use yours_core::ports::model::ModelError;
 use yours_core::ports::platform::PlatformError;
-use yours_core::ports::updates::YesNotWritten;
-use yours_core::ports::versions::VisitError;
+use yours_core::ports::updates::{ReleaseError, YesNotWritten};
+use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::text::Invalid;
 
 /// Where it went wrong, and how.
@@ -123,6 +123,27 @@ impl HasKind for VisitError {
     }
 }
 
+impl HasKind for CheckError {
+    fn kind(&self) -> Kind {
+        match self {
+            Self::BadCheck { .. } => "check: can't be used",
+            Self::NotTyped { .. } => "check: can't be used on this page",
+            Self::NotBegun(error) => error.kind(),
+            Self::Visit(error) => error.kind(),
+        }
+    }
+}
+
+impl HasKind for ReleaseError {
+    fn kind(&self) -> Kind {
+        match self {
+            Self::Missing => "release: there is none",
+            Self::Damaged { .. } => "release: can't be used",
+            Self::Failed { .. } => "release: can't be read now",
+        }
+    }
+}
+
 impl HasKind for RunError {
     fn kind(&self) -> Kind {
         match self {
@@ -227,6 +248,37 @@ mod tests {
         for (error, kind) in cases {
             assert_eq!(error.kind(), kind);
             assert!(!error.kind().contains("planted"));
+        }
+    }
+
+    /// The same for what the owner's checks bring.
+    #[test]
+    fn a_kind_says_nothing_of_a_check_or_a_release() {
+        let why = || "planted: \"22 Jan\" on a page".to_owned();
+        let cases: Vec<(Box<dyn HasKind>, Kind)> = vec![
+            (
+                Box::new(CheckError::BadCheck { why: why() }),
+                "check: can't be used",
+            ),
+            (
+                Box::new(CheckError::NotTyped { why: why() }),
+                "check: can't be used on this page",
+            ),
+            (
+                Box::new(CheckError::NotBegun(StoreError::Failed { why: why() })),
+                "database: failed",
+            ),
+            (
+                Box::new(ReleaseError::Damaged { why: why() }),
+                "release: can't be used",
+            ),
+            (
+                Box::new(ReleaseError::Failed { why: why() }),
+                "release: can't be read now",
+            ),
+        ];
+        for (error, kind) in cases {
+            assert_eq!(error.kind(), kind);
         }
     }
 }

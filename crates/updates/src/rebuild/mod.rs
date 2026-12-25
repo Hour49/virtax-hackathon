@@ -232,7 +232,7 @@ impl Ports {
             last_failure: order.last_failure.as_ref().and_then(without_the_page),
         };
         let answer = self.rebuild.rebuild(&question).await;
-        let answer = answer.map_err(no_answer)?;
+        let answer = answer.map_err(|error| no_answer(error, order))?;
         let files = apply(new, answer.change.as_slice());
         // `ApplyError` repeats a line of what `Rebuild` has read, and that can be from the code of somebody else.
         let files =
@@ -305,15 +305,21 @@ fn of_the_wish(all: &[SourceFile], wish: &Build) -> Files {
 }
 
 /// What may have been paid uses up a try, and what cost nothing waits (`ModelError`).
-fn no_answer(error: RebuildError) -> NoBuild {
+fn no_answer(error: RebuildError, order: &TryOrder) -> NoBuild {
+    // The owner reads the same about each kind, so only the log says which one it was. What the service said stays out.
+    let unanswered = |kind: &str| {
+        let (version, number) = (&order.old.id, order.number);
+        tracing::warn!(%version, number, kind, "a question to build a version again got no answer");
+        NoBuild::NoAnswer
+    };
     match error {
         RebuildError::NotUsable { why } => NoBuild::NotUsable { why },
         RebuildError::Model(ModelError::CutOff) => {
             not_usable("The answer was cut off. Make a smaller change.")
         }
-        RebuildError::Model(
-            ModelError::NoText | ModelError::TimedOut | ModelError::Lost { .. },
-        ) => not_usable("There was no answer."),
+        RebuildError::Model(ModelError::NoText) => unanswered("AI: no text"),
+        RebuildError::Model(ModelError::TimedOut) => unanswered("AI: no answer in time"),
+        RebuildError::Model(ModelError::Lost { .. }) => unanswered("AI: the answer got lost"),
         // Nobody can ask the AI now, whatever the question is. So it is not about this version.
         RebuildError::Model(
             error @ (ModelError::Busy | ModelError::CapReached | ModelError::Unavailable { .. }),

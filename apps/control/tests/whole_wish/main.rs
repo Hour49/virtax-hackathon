@@ -269,6 +269,12 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     // Our check runner has played the steps of each one on this version, or it would not be there.
     let decided = page.texts("li > p > bdi");
     assert_eq!(decided, stored_cards(), "{}", page.text());
+    // The owner's real checks have passed on it. Otherwise the page says so, also if nobody could run them.
+    assert!(
+        !page.text().contains("At the next update"),
+        "{}",
+        page.text()
+    );
 
     let trial = author.follows(&page, "Try it").await;
     assert_eq!(trial.heading(), "You are trying a new version");

@@ -43,6 +43,7 @@ async fn ports() -> Ports {
         workspace: platform.clone(),
         dialer: platform,
         kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,

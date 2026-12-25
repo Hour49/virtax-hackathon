@@ -378,6 +378,7 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 |---|---|
 | Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
 | Not usable | It costs a try. After the third one the version has failed. The owner sees the reason of each |
+| No answer: the AI was asked, and nothing came back that we can use | It costs a try, because it may have been paid. It says nothing about the change, so the next question still names what went wrong before. The owner reads that there was no answer, and the log says for which version, in which try and of which kind. An answer that was cut off is "not usable": the next question says that it was too long |
 | Not now: something could not be reached, and we don't know why, or it stays the same however often we ask | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
 | Ours: nobody can ask the AI now, a main app can't be read for a moment, or our own side has trouble ("Whose fault is it?") | It costs no try. The same one comes again later, without a limit |
 
@@ -472,6 +473,8 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **What comes out.** "The same" is passed. "A person decides" is `LooksDifferent`. A cut-off run, a silent control and everything else that nobody knows is unsure, without a reason. The silence of the tested version alone is unsure with its place. A fault is failed with its place. If our own list of renames or of shared parts is wrong, that is our failure and an error, because testing again would not help and no version is at fault.
 
+**The comparison runs on a thread of its own**, because large pages keep it busy for a while, and everybody's pages come from the same threads as the update. This is about both parts: judging the pages, and choosing those that the owner sees. If the update is stopped meanwhile, the work goes on to its end and its result goes nowhere. Nothing limits how many such comparisons go on at once, but each needs an update that has come as far as this. If a comparison panics, that is an error with our own words and never "the same". A version can have caused it, so its round counts if the plain new app works. No version is there when the plain new app is compared with itself, so then the update tries again until the owner stops it.
+
 **The place goes to the AI and into the log.** It is the journey, the number of the step, what kind of thing is wrong, and the page if it is on our own list of pages. The page is the one of the first world that has one, in the order A+, A, A2, B, B+. So the tested version can't choose the words, and the same silence has the same place in the next round. No text of a page, of a form or of a person is in it, or in an error.
 
 The check itself ran before, in a world of its own, and nobody moves to a version whose check has not passed. So the recorder tells the comparison that it passed.
@@ -504,7 +507,7 @@ If a person decides, they need the two pages. But then the test worlds are gone,
 
 How the owner sees them is in [03](03-router.md), "Two pages side by side".
 
-**The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one. When the parent is built again, the tries and their reasons begin again.
+**The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one that is about the change, so never "there was no answer". When the parent is built again, the tries and their reasons begin again.
 
 ## 4. Is the old version still safe?
 
