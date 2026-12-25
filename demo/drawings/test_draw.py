@@ -73,6 +73,9 @@ class Draw(unittest.TestCase):
                         self.assertIn(words, said)
         self.assertIn("not to scale", self.words("1-snapshot"))
         self.assertIn("We held a lock on purpose", self.words("2-lock"))
+        for step in (2, 3):
+            said = " ".join(ET.fromstring(draw.page(draw.DRAWINGS["3-address"], step, count).partition("<body>")[2].partition("</body>")[0]).itertext())
+            self.assertIn("our test asked for the same address each time", said)
 
     def lowest(self, element, down=0):
         """The lowest line that a text, a box or a circle in it reaches."""

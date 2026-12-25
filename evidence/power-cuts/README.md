@@ -31,5 +31,5 @@ between, and each database repaired itself. The live database never started agai
 - The cuts hit saves, and not the switch of an update. That is the next step.
 
 **However it ends, it removes what it made,** also after ctrl+c or `kill`. The test cuts both scripts here and in [what-is-left](../what-is-left/README.md)
-off at 58 calls, a third of them twice, and looks for what stayed. After `kill -9` nothing cleans up; the first lines of the output have the
+off at 60 calls, about a third of them twice, and looks for what stayed. After `kill -9` nothing cleans up; the first lines of the output have the
 command for that.

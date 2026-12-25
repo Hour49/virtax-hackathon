@@ -1,0 +1,212 @@
+command:  evidence/golden-1/live.sh 
+commit:   42a5c81f65d46391110c56d74614291f97c572a4
+date:     2026-12-25T00:52:17Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 17.54 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places; connections of this computer at the start: 1608, load 17.15 22.28 31.56
+
+            load of this computer, at the start: 17.54 22.27 31.51 (1, 5 and 15 minutes), 16 processors
+== build, the images, the doorman, and the first start of control (after 0 s)
+  27323 ms  control is ready
+== three people, and the wish "Show me one page with what my child still has to hand in." (after 70 s)
+            a task that the child has handed in may be on its page: never
+    ok  before: parent-1 has the normal app, in a new tab and in the one that is still open
+    ok  before: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  before: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  everybody is on the main app, and nobody tries anything: wanted and got '0'
+            machines, disks, networks, points: 2 2 2 2
+      2 ms  parent-1: We are working on your wish
+  40245 ms  parent-1: Your wish is ready to try
+    ok  parent-1: the wish is ready to try
+    ok  while it is built: pupil-3 has the normal app, 19 times in the tab that is still open, and in 4 new ones
+    ok  parent-1 still uses the main app, and tries exactly their wish: wanted and got 'main b25c914193292e49bf4a2fbf7f8fa459'
+    ok  nobody else's row has changed: wanted and got 'parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+            only the wish has: ["Still to hand in"]
+    ok  when it is ready: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  when it is ready: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  parent-1: the trial shows Still to hand in
+    ok  during the trial: the page of parent-1's wish shows "Look at the sky, no. 1, 00:54:13", and not "Observe the winter sky", "Draw a cloud, no. 1, 00:54:13"
+            "Bring a warm coat, no. 1, 00:54:13" is NOT on it
+    ok  during the trial: parent-1 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  pupil-3 and somebody who is not signed in get nothing of parent-1's wish, also with its address
+    ok  parent-1 tries the files that passed the test (pages/still-to-hand-in.php): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'parent-1 main
+parent-2 main
+pupil-1 main
+pupil-2 main
+pupil-3 main
+pupil-4 main
+pupil-5 main
+pupil-6 main
+teacher-1 main
+teacher-2 main'
+    ok  parent-1 pressed "Keep it", and the page says "This is your app now"
+    ok  after the yes: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  after the yes: the page of parent-1's wish shows "Look at the sky, no. 2, 00:54:19", and not "Observe the winter sky", "Draw a cloud, no. 2, 00:54:19"
+            "Bring a warm coat, no. 2, 00:54:19" is NOT on it
+    ok  after the yes: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  after the yes: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  parent-1 uses the version that they tried, and tries nothing: wanted and got 'b25c914193292e49bf4a2fbf7f8fa459 -'
+    ok  nothing was built again: the same build and the same clean point: wanted and got 'b25c914193292e49bf4a2fbf7f8fa459 8008fd3fffe3d8e57c0745094f36ddd4502bf6590014aedabda163542e9ddcf3 pnt_95ac8f5292ad80185cb1'
+    ok  the ledger says accepted: wanted and got 'accepted'
+    ok  all 12 files in the machine of their app are those of the trial, to the byte: wanted and got 'yes'
+    ok  nobody else's row has changed: wanted and got 'parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+      3 ms  parent-2: We are working on your wish
+  30196 ms  parent-2: Your wish is ready to try
+    ok  parent-2: the wish is ready to try
+    ok  while it is built: pupil-3 has the normal app, 14 times in the tab that is still open, and in 4 new ones
+    ok  parent-2 still uses the main app, and tries exactly their wish: wanted and got 'main 9266416f67927753161a2bdac491f86f'
+    ok  nobody else's row has changed: wanted and got 'parent-1 b25c914193292e49bf4a2fbf7f8fa459 -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+            only the wish has: ["Still to hand in"]
+    ok  when it is ready: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  parent-2: the trial shows Still to hand in
+    ok  during the trial: the page of parent-2's wish shows "Look at the sky, no. 3, 00:54:57", and not "Observe the winter sky", "Draw a cloud, no. 3, 00:54:57"
+            "Bring a warm coat, no. 3, 00:54:57" is NOT on it
+    ok  during the trial: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  pupil-3 and somebody who is not signed in get nothing of parent-2's wish, also with its address
+    ok  parent-2 tries the files that passed the test (pages/still-to-hand-in.php): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'parent-1 b25c914193292e49bf4a2fbf7f8fa459
+parent-2 main
+pupil-1 main
+pupil-2 main
+pupil-3 main
+pupil-4 main
+pupil-5 main
+pupil-6 main
+teacher-1 main
+teacher-2 main'
+    ok  parent-2 pressed "Remove it", and the page says "This trial is over"
+    ok  after the no: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  parent-2: there is no trial any more
+    ok  after somebody else's no: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  after somebody else's no: the page of parent-1's wish shows "Look at the sky, no. 4, 00:55:01", and not "Observe the winter sky", "Draw a cloud, no. 4, 00:55:01"
+            "Bring a warm coat, no. 4, 00:55:01" is NOT on it
+    ok  in the end: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  all rows are as before the wish: wanted and got 'parent-1 b25c914193292e49bf4a2fbf7f8fa459 -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  the ledger says refused, and the wish has no build: wanted and got 'refused null'
+    ok  no machine of the wish is left: wanted and got '0'
+    ok  before the update: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  before the update: the page of parent-1's wish shows "Look at the sky, no. 5, 00:55:04", and not "Observe the winter sky", "Draw a cloud, no. 5, 00:55:04"
+            "Bring a warm coat, no. 5, 00:55:04" is NOT on it
+            We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the
+            label "Deadline", which release 2 has renamed. But the page of the wish shows it, and reads the field behind it.
+            A rehearsal without virtax came before the first run, with a stored version of the same wish. Git moved that
+            version without a conflict, and its page was an error: release 2 calls the field due_at, and not deadline.
+            The version of this run is written anew by the AI.
+            The owner is a program. If a page looks different, it opens the question and says yes. The people are programs too.
+            Our first guess, before the rehearsal: by itself. Our guess before the first run on virtax: rebuilt by the AI.
+            parent-1 has version b25c914193292e49bf4a2fbf7f8fa459. Machines, disks, networks, points: 4 4 4 3
+    ok  the owner presses "Begin" on their page: wanted and got 'begun: 200 Updates · Wishtree'
+     97 ms  planned Works
+   1112 ms  copied Works
+  40247 ms  migrated Works
+ 137051 ms  migrated WaitsForOwner { questions: [Question { version: VersionId("b25c914193292e49bf4a2fbf7f8fa459"), new: VersionId("7171834d418e254ddc8b8f7bc021e69c"), build: BuildHash(Hash("bca9c36ce208fe0f5705098004356c50d1f046726bea5f2269033944f0939a28")) }] }
+            the owner: b25c914193292e49bf4a2fbf7f8fa459: asked "Is the new page fine?", 4 pairs of pages with content, said yes, pressed 1 times, and it counts without being shown for journey day-of-parent-2, step 7, on /upcoming; journey day-of-pupil-3, step 9, on /upcoming
+ 138209 ms  switching Works
+ 140342 ms  done Over { update: UpdateId("728092deda6a2d6e67ff61abdbb323e4"), how: Switched }
+            a save during all of this waited 195 ms at most, saved 9, given back 0, refused 0, unknown 0
+== what became of the wish: rebuilt by the AI
+            Our guess was right.
+            the update: done, nobody stopped it, cleared up: true
+            the wish in it: {"tries":{"last":{"built":{"build":"bca9c36ce208fe0f5705098004356c50d1f046726bea5f2269033944f0939a28","found":{"comparison":"looks_different","own_check":"passed","owner_checks":"passed"},"how":"rebuilt","not_seen":{"journeys":["day-of-pupil-1","day-of-pupil-2","day-of-pupil-4","day-of-pupil-5","day-of-pupil-6","day-of-teacher-1","day-of-teacher-2"],"pages":["/new-assignment","/submissions"]},"owner":{"by":"teacher-2","is_fine":true},"records_of":{"parent-1":"passed"},"version":"7171834d418e254ddc8b8f7bc021e69c"}},"number":2,"parent":null},"old_version":{"build":"8008fd3fffe3d8e57c0745094f36ddd4502bf6590014aedabda163542e9ddcf3","safety":"safe"},"last_failure":{"check_failed":{"observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false},"operation":"expect_text","reason":"not_found","scene":1,"step":3,"version":1}}}
+            our bar says: The app was updated, and your version came along.
+    ok  rule 1: everybody else has the version that they had before the update: wanted and got 'parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 1: parent-2 opens the normal app, without a trace of the wish: wanted and got 'The normal app, the menu of release-2, and of the wish: []'
+    ok  rule 1: pupil-3 opens the normal app, without a trace of the wish: wanted and got 'The normal app, the menu of release-2, and of the wish: []'
+    ok  rule 1: teacher-1 opens the normal app, without a trace of the wish: wanted and got 'The normal app, the menu of release-2, and of the wish: []'
+    ok  rule 2: after the update: every line of the people can be read: wanted and got '0'
+    ok  rule 2: after the update: each of 17 answered saves is there once: wanted and got '0'
+    ok  rule 2: after the update: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+            one person sent 8 messages at most (50 are allowed), and 291 bytes (73728)
+    ok  no save was refused because somebody had sent too much: wanted and got 'yes'
+    ok  rule 3: parent-1 opens their version, with all that was in the trial: wanted and got 'Your version: Show me one page with what my child still has to hand in., the menu of release-2, with the whole wish: true'
+    ok  rule 3: it has the task that was set a moment ago, and not the one that is handed in: wanted and got 'true false'
+    ok  rule 4: the ledger has nothing that should be gone, and all that should be there: wanted and got ''
+    ok  rule 4: virtax has the machines, disks and networks of the ledger, and the points that somebody needs: wanted and got '3 3 3 3'
+    ok  rule 4: there is one database: wanted and got '1'
+    ok  rule 5: the release that is live is the one that the ledger names: wanted and got 'release-2'
+    ok  rule 5: our bar tells parent-1 what happened, and why: wanted and got 'The app was updated, and your version came along.'
+    ok  rule 5: our bar tells parent-2 nothing of a version: wanted and got 'yes'
+    ok  rule 5: our bar tells pupil-3 nothing of a version: wanted and got 'yes'
+    ok  rule 5: our bar tells teacher-1 nothing of a version: wanted and got 'yes'
+    ok  rule 6: the update has ended and is cleared up, and one that was stopped says why: wanted and got 'yes'
+            "The app is starting" was in a frame 0 times
+34 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to: wanted and got '0'
+    ok  rule 6: somebody opened the app after the update, and all rules were asked: wanted and got 'yes'
+== the AI, and what is kept (after 319 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":1982048,"question":"65ce627ab9b53d0ddc1223652ad4386a2d8f6d1788c2748dba7f93e863bb5e23","prompt":"wish-check","prompt_version":2,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":156268,"input_tokens":28602,"output_tokens":2093,"request_id":null}
+            {"call":2,"reserved":1959336,"question":"a82c54f6e351d813fa7506d6e5935e6b17435ec3593257a706fb34b290eb91b0","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":139948,"input_tokens":27717,"output_tokens":1454,"request_id":null}
+            {"call":3,"reserved":1959336,"question":"5f5c0bce92ce2fd5613c0966b2c7292ae43dff548a62f8e0fb08ffb3444147c5","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":3,"cost":143728,"input_tokens":27712,"output_tokens":1644,"request_id":null}
+            {"call":4,"reserved":2060192,"question":"b132f3717d9794ebff6f856fae5aec54e00000eecbef1dca0360c658f7c4ccd8","prompt":"wish-code","prompt_version":3,"try_number":2,"model":"claude-opus-5-6"}
+            {"call":4,"cost":152208,"input_tokens":32582,"output_tokens":1094,"request_id":null}
+    ok  the AI was asked for the check, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the code, and an answer has a cost: wanted and got 'yes'
+     18 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+            the own test of parent-1's wish, without the change: red, and there was no link "Still to hand in". With it: true true
+    ok  the own test of parent-1's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the own test of parent-2's wish, without the change: red, and there was no link "Still to hand in". With it: true true
+    ok  the own test of parent-2's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+49 checks, 0 failed, 319 s
+what everybody said and saw is in /data/virtax/scratch/vx-access/rest/wish-update
+            load of this computer, in the end: 14.94 18.08 26.91 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0

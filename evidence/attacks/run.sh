@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Every attack that needs no virtax, with one command. It needs Docker, and nothing else may be busy with
-# the ports or the database. About a minute after the build. The result is in results/offline-DATE-TIME.json,
+# Every attack that needs no virtax, with one command. It needs Docker and the browsers of evidence/browser
+# (README.md there), and nothing else may be busy with the ports or the database. About two minutes after the build. The result is in results/offline-DATE-TIME.json,
 # and at the end as a table (./show).
 #
 #     evidence/attacks/run.sh            builds optimised, because one part measures waiting times
@@ -21,23 +21,27 @@ clean() {
     local code=$?
     trap - EXIT
     docker rm -fv "$RUN-db" >/dev/null 2>&1 || true
-    rm -f "${work:?}"/{offline,containers,postgres,rows,measured,built}
+    rm -f "${work:?}"/{offline,containers,postgres,browsers,rows,measured,built}
     rmdir "${work:?}"
     exit "$code"
 }
 trap clean EXIT
 
-changed=$(git status --porcelain -- apps crates evidence/attacks/offline guests | head -1)
+[ -d evidence/browser/node_modules ] || { echo "first, in evidence/browser: npm ci --ignore-scripts && npx playwright-core install chromium firefox" >&2; exit 1; }
+
+changed=$(git status --porcelain -- apps crates evidence/attacks/offline evidence/browser guests | head -1)
 commit=$(git rev-parse HEAD)${changed:+ with changes that are not committed}
 since=$(date +%s)
 
 echo "== build ($PROFILE)"
-[ -n "${CI:-}" ] || ulimit -v 8388608
-nice -n 15 cargo test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test attacks --no-run \
+builds() { # Only a build has this limit: a browser reserves more than that, and uses little of it.
+    ([ -n "${CI:-}" ] || ulimit -v 8388608; exec nice -n 15 cargo "$@")
+}
+builds test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test attacks --no-run \
     --message-format json-render-diagnostics >"$work/built"
 program=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "attacks") | .executable // empty' "$work/built")
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
-nice -n 15 cargo build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
+builds build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
 
 echo "== the database"
 password=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
@@ -66,11 +70,15 @@ part() { # NAME COMMAND...
 # One after another: the last one measures times.
 part offline "$program" --show-output
 part containers guests/hostile/full/test
-part postgres "$program" --ignored --show-output
+part postgres "$program" --ignored --show-output postgres::
+part browsers "$program" --ignored --show-output pupil_text::
 
-sed -n 's/^row //p' "$work"/{offline,containers,postgres} >"$work/rows"
+sed -n 's/^row //p' "$work"/{offline,containers,postgres,browsers} >"$work/rows"
 sed -n 's/^measured //p' "$work/postgres" >"$work/measured"
 rows=$(wc -l <"$work/rows") measured=$(wc -l <"$work/measured")
+browsers=$(sed -n 's/^browsers //p' "$work/browsers" | sort -u)
+[ "$(wc -l <<<"$browsers")" = 1 ] && jq -e 'keys == ["chromium", "firefox"]' <<<"$browsers" >/dev/null ||
+    { echo "it is not clear which browsers these were: $browsers" >&2; failed=1; browsers='{}'; }
 # An empty run must not look like a good one.
 [ "$rows" -gt 0 ] && [ "$measured" -gt 0 ] || { echo "a part said nothing" >&2; failed=1; }
 if jq -e 'select(.expected != .seen)' "$work/rows" >/dev/null; then failed=1; fi
@@ -80,10 +88,10 @@ result=$HERE/results/offline-$(date -u +%F-%H%M).json
 jq -n --arg command "${PROFILE:+PROFILE=$PROFILE }evidence/attacks/run.sh" --arg date "$(date -u +%FT%TZ)" \
     --arg commit "$commit" --arg rust "$(rustc --version)" --arg docker "$(docker version --format '{{.Server.Version}}')" \
     --arg system "$(uname -sr)" --arg processor "$(sed -n 's/^model name\t: //p' /proc/cpuinfo | head -1)" \
-    --arg load "$(cut -d ' ' -f 1-3 /proc/loadavg)" --arg postgres "$POSTGRES" --argjson passed "$((1 - failed))" \
+    --arg load "$(cut -d ' ' -f 1-3 /proc/loadavg)" --arg postgres "$POSTGRES" --argjson passed "$((1 - failed))" --argjson browsers "$browsers" \
     --argjson seconds "$(($(date +%s) - since))" --slurpfile rows "$work/rows" --slurpfile measured "$work/measured" '
     {command: $command, date: $date, commit: $commit, passed: ($passed == 1), seconds: $seconds,
-     versions: {rust: $rust, docker: $docker, postgres: $postgres, system: $system},
+     versions: ({rust: $rust, docker: $docker, postgres: $postgres, system: $system} + $browsers),
      computer: {processor: $processor, load_at_the_end: $load, note: "a busy desktop: the times are not for publishing"},
      virtax: "a fake, so this says nothing about it", rows: $rows, measured: $measured}' >"$result"
 echo "$rows runs, $measured measurements"

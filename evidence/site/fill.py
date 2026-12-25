@@ -17,7 +17,9 @@ because the page is made from the last run that passed. Runs with planted mistak
 The page also says whether our server can build a new wish. Without --wish-run it says that it can't yet. With
 --wish-run FILE, a stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
 it), it tells all stored runs in the folder of FILE: what those that passed did (the sentence, who kept it and who
-said no), and how many did not pass.
+said no), and how many did not pass. If a run in that folder went on through an update after the wish
+(wish-update-DATE-TIME.txt), it tells that one too, in a paragraph of its own, and shows each machine of it: the numbers
+beside that figure are counted by evidence/every-machine/count.py from virtax's events of the same run.
 
 It ends with
     0  the page is written
@@ -29,7 +31,7 @@ not passed or lacks a person. The bar says why, and a person who is not in the r
 missing line is still an error.
 
 The template: {{name}} is a value, {{#draft}}...{{/draft}} stays only in a draft, {{^draft}}...{{/draft}} only in the
-real page. The real page may have no mark that waits for something (class="wait").
+real page, and {{#machines}}...{{/machines}} only if there is a run whose machines are shown. The real page may have no mark that waits for something (class="wait").
 
 The pictures are not made here: pictures.sh beside this file makes them from the pages that a run stored. The real
 page says that they are those pages, so it is refused unless the run's file says that it kept them, and FOLDER is
@@ -38,6 +40,7 @@ the folder beside that file (RESULT-shown) and has <person>-before.html and <per
 import argparse
 import datetime
 import html
+import importlib.util
 import json
 import pathlib
 import re
@@ -53,20 +56,32 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 # a call in the owner's place or through the owner's own pages. The page has a sentence for each.
 BY_CALL = ("it has begun", "the owner says yes to each question")
 BY_PAGES = ('the owner presses "Begin" on their page', "the owner looks at the pages of each question and says yes there")
+# Since run 13. This line doesn't say what the answer was: the line of each wish does.
+BY_PAGES_ANSWERS = (BY_PAGES[0], "the owner opens each question, with its pairs of pages if it has any, and answers there")
 
+# Since run 13 a check that is ok also says what it got.
+GOT = r"(?:: wanted and got .*)?$"
 # How a stored run is named. The names of one day sort by their time.
 STORED = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}\.txt")
 # Runs that failed between two that passed, and whose cause is written down as a mistake of ours: the run, and where
 # it says so. The page says "by a mistake of ours" of them, so a failed run that is not here writes nothing.
 OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
+# The same for a run that failed by something else, with its cause. We have repaired it (311ef5a2, #319), and each run that
+# passed after it had the repair: evidence/golden-2/README.md, runs 12 and 13.
+REPAIRED = {"golden-2-2026-12-24-181506": "our server waited for a busy disk"}
+# Its ledger was in /tmp, on the main disk. A run whose head has this line had it on another one.
+OTHER_DISK = re.compile(r"^folder: .* with the ledger, was in /data/", re.M)
 # What became of these wishes when they met the same release in an earlier test, in containers and without our server:
 # evidence/first-test-2/run/wish-01, wish-03 and evidence/fourth-wish/run/wish-11, each in move/result.json ("moved_by").
 KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carried_over"}
 # The wish that we chose with the release known, so that one comes along by itself (evidence/fourth-wish/README.md).
 CHOSEN = "handed-in"
-# Steps of a wish's frozen check that no version can pass, because the release renamed what they look for: the wish, the
+# Steps of a wish's frozen check that a right version can't pass, because the release renamed what they look for: the wish, the
 # scene and the step, and what the page says of it (evidence/golden-2/README.md, run 8).
-OUR_CHECK = {("this-week", 4, 2): "the check types into “Deadline”, a field that the release renamed"}
+OUR_CHECK = {("this-week", 4, 2): "it types into “Deadline”, a field that the release renamed"}
+# Git's version of that wish, by its build: a page of it answers 502. Runs 8, 10 and 11 say so of this build. Later runs name only
+# the step above, because our server passes over a 502 when a later step really fails (evidence/golden-2/README.md, run 14).
+GITS_VERSION_BROKE = {"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc"}
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # the page names it apart, and never counts it as one that passed or did not pass.
 PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
@@ -74,6 +89,8 @@ PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
 NEVER_ASKED = "the owner was never asked about the build with the planted mistake"
 # How a stored run of golden path 1 is named: a wish from its sentence to the yes, through our server on virtax.
 WISH_RUN = re.compile(r"golden-1-\d{4}-\d\d-\d\d-\d{6}\.txt")
+# The same script with UPDATE=yes: the wish of that run then goes through an update in the same installation.
+WISH_UPDATE = re.compile(r"wish-update-\d{4}-\d\d-\d\d-\d{6}\.txt")
 COUNTS = ("no", "one", "two", "three", "four", "five", "six")
 
 # What a look can show that is neither the app nor an error: the kind in the run's file, and the words of the page.
@@ -119,6 +136,9 @@ def read(text):
     run["failed_checks"] = re.findall(r"^FAILED  (.+?): wanted ", text, re.M)
     if len(run["failed_checks"]) != run["failed"]:
         raise Missing(f"the failed checks: the count says {run['failed']}, and {len(run['failed_checks'])} lines begin with FAILED")
+    lines = len(re.findall(r"^(?:    ok|FAILED)  \S", text, re.M))
+    if lines != run["checks"]:
+        raise Missing(f"a check: the sum says {run['checks']} checks, and there are {lines} lines of checks")
     run["ended"] = int(one(text, r"^ended with: (\d+)$", "how the script ended"))
 
     # A save that got the answer "saved" during the update, and is there afterwards, once.
@@ -157,18 +177,21 @@ def read(text):
             raise Missing(f"what the owner was asked about can't be read: {asked}")
         run["asked"] = found.group(1).split()
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
-    if run["command"].split()[0] != "apps/control/tests/golden-2-live.sh":
+    if run["command"].split()[0].removeprefix("./") != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
-    begun = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
-    said_yes = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES)), text, re.M)
-    for name, (begin, yes) in (("call", BY_CALL), ("pages", BY_PAGES)):
-        if begun == [begin] and said_yes == ([yes] if run["asked"] else []):
+    begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
+    yes = re.findall(r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
+    if answered == [BY_PAGES_ANSWERS[1]] and sorted(yes) != sorted(run["asked"]):
+        raise Missing(f"the owner was asked about {', '.join(run['asked'])}, and said yes to: {', '.join(yes) or 'none'}")
+    for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS)):
+        if begun == [begin] and answered == ([answers] if run["asked"] else []):
             run["owner_by"] = name
             break
     else:
-        raise Missing(f"how the owner's buttons were pressed can't be read: begun by {begun}, yes by {said_yes}")
+        raise Missing(f"how the owner's buttons were pressed can't be read: begun by {begun}, answered by {answered}")
     # Whether the run says that it kept each person's page, before the update and after it.
-    run["kept_pages"] = sorted(re.findall(r"^    ok  the page and the style sheet of each person are kept, (before|after) the update$", text, re.M))
+    run["kept_pages"] = sorted(re.findall(r"^    ok  the page and the style sheet of each person are kept, (before|after) the update" + GOT, text, re.M))
 
     record = one(text, r'^(\{"id":.*"versions":.*\})$', "the update's record")
     try:
@@ -185,7 +208,7 @@ def read(text):
     for line in re.findall(r'^\s+"live" (\{"app":\{"kind":"private".*\})$', text, re.M):
         app = json.loads(line)["app"]
         private[app["person"]] = app["version"]
-    on_main = set(re.findall(r"^    ok  (\S+) is on the main app$", text, re.M))
+    on_main = set(re.findall(r"^    ok  (\S+) is on the main app" + GOT, text, re.M))
 
     run["people"] = {}
     for person in sorted(set(used) | on_main):
@@ -210,10 +233,17 @@ def read(text):
             became = "left"
         else:
             raise Missing(f"{person} is on {now}, which is neither the old version nor the new one of {wish}")
-        failed = [((way or {}).get("check_failed") or {}) for way in (version.get("failures") or {}).values()]
+        failures = version.get("failures") or {}
+        failed = [((way or {}).get("check_failed") or {}) for way in failures.values()]
+        first = (((failures.get("1") or {}).get("check_failed") or {}).get("observed") or {}).get("status")
+        # How often each new version was tested. The old one is tested too, and that is no try.
+        rounds = {build: count for build, count in (version.get("rounds") or {}).items() if build != (version.get("old_version") or {}).get("build")}
         renamed = [OUR_CHECK.get((wish, step.get("scene"), step.get("step"))) for step in failed if step.get("reason") == "not_found"]
         run["people"][person] = {
             "our_check": [words for words in renamed if words],
+            "gits_broke": first == 502 or bool(GITS_VERSION_BROKE & rounds.keys()),
+            # One answer can be tested in two rounds. If there were as many rounds as tries, each round was a try.
+            "same_twice": last.get("how") == "rebuilt" and rounds.get(last.get("build")) == 2 and sum(rounds.values()) == tries,
             "wish": wish, "became": became, "tries": tries, "found": last.get("found", {}),
             "owner_said_fine": (last.get("owner") or {}).get("is_fine"), "old": (version.get("old_version") or {}).get("safety"),
         }
@@ -275,10 +305,36 @@ def history(file):
     if not good:
         return apart | {"passes": 0, "between": 0, "earlier": len(went), "this": False}
     between = [name for name, ok in went[good[0]:good[-1]] if not ok]
-    unknown = [name for name in between if name not in OURS]
+    unknown = [name for name in between if name not in OURS and name not in REPAIRED]
     if unknown:
         raise Missing("a run failed between two that passed, and fill.py does not know whose mistake it was (OURS): " + ", ".join(unknown))
-    return apart | {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1]}
+    repaired = [name for name in between if name in REPAIRED]
+    if len(repaired) > 1:
+        raise Missing("the page has no words for more than one run that failed by a cause like this (REPAIRED): " + ", ".join(repaired))
+    return apart | {"passes": len(good), "between": between_words(len(between), {name: dict(said)[name] for name in repaired},
+                                                                 [dict(said)[name] for name, ok in went if ok and repaired and name > repaired[0]]),
+                    "earlier": good[0], "this": went[-1][1]}
+
+
+def between_words(count, repaired, since):
+    """How often the update failed between two passes and why, as the rest of the sentence about the passes. `since` is
+    what the runs say that passed after the repair."""
+    if not count:
+        return "."
+    if not repaired:
+        return f", and failed {times(count)} in between by a mistake of ours."
+    [(name, text)] = repaired.items()
+    ours = f"{times(count - 1)} by a mistake of ours, and " if count > 1 else ""
+    seen = why_not(text).removeprefix(": ")
+    if not seen:
+        raise Missing(f"{name} failed by a known cause (REPAIRED), and its own lines don't say what people saw")
+    moved = sum(bool(OTHER_DISK.search(run)) for run in since)
+    if moved not in (0, len(since)):
+        raise Missing(f"{moved} of the {len(since)} runs since then had their ledger on another disk, and the page has no words for that")
+    disk = ", and the ledger on another disk," if moved else ""
+    runs = f"One normal run with the repair{disk} has" if len(since) == 1 else f"{len(since)} normal runs with the repair{disk} have"
+    return (f", and failed {times(count)} in between: {ours}once because {REPAIRED[name]}. In that run {seen}. "
+            f"{runs} passed, which does not prove that the cause is gone.")
 
 
 def planted_words(runs, stopped):
@@ -301,18 +357,23 @@ def wish_passed(text):
     return bool(sums) and not any(int(failed) for failed in sums) and not re.search(r"^FAILED", text, re.M) and bool(re.search(r"^ended with: 0$", text, re.M))
 
 
-def wish_run(file, text):
-    """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
-    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
-    or from the wishes that it stored beside it, and the two have to agree."""
+def wish_day(text):
+    """The day of a stored run of evidence/golden-1/live.sh, whose head has to be whole."""
     command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
     if not command.startswith("evidence/golden-1/live.sh"):
         raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
     one(text, r"^virtax:\s+vx (\d+\.\d+\.\d+)\b", "the version of virtax in the wish's run")
     try:
-        day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ").date()
+        return datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ").date()
     except ValueError as error:
         raise Missing(f"the date of the wish's run can't be read: {error}") from error
+
+
+def wish_run(file, text):
+    """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
+    how many said no. Each is read from the run
+    or from the wishes that it stored beside it, and the two have to agree."""
+    day = wish_day(text)
     try:
         wishes = [(wish["words"], wish["author"], wish["state"]) for wish in json.loads(file.with_name(f"{file.stem}-wishes.json").read_text(encoding="utf-8"))]
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -326,11 +387,7 @@ def wish_run(file, text):
     for line in sorted(set(lines)):
         if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '(?:: wanted and got .*)?$'}", text, re.M)) != lines.count(line):
             raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
-    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in. Only a run that says
-    # "never" looked whether the handed-in one was missing: with "either" it may be there, and the look says nothing about it.
-    looks = len(re.findall(r"^    ok  .*: the page of \S+'s wish shows \".*\", and not \"", text, re.M))
-    never = bool(re.search(r"^\s+a task that the child has handed in may be on its page: never$", text, re.M))
-    return day, sentences.pop(), len(kept), len(refused), looks, looks if never else 0
+    return day, sentences.pop(), len(kept), len(refused)
 
 
 def count(number):
@@ -357,7 +414,7 @@ def wish_words(file):
                 f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
     others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
     if len(runs) == 1:
-        day, sentence, kept, refused, _, _ = runs[0]
+        day, sentence, kept, refused = runs[0]
         asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
         asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
         return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
@@ -376,20 +433,77 @@ def wish_words(file):
         kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
         asked = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
         asked += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
-    looked, strict = ([run[at] for run in runs if run[at]] for at in (4, 5))
-    if strict == looked:
-        handed = ", and the tasks that were handed in were not."
-    elif not strict:
-        handed = "."
-    else:
-        handed = (f". In {count(len(strict))} of these runs a task that was handed in was not allowed on the page, "
-                  f"and at {'its' if len(strict) == 1 else 'their'} {count(sum(strict))} looks it was not there.")
-    shown = "" if not looked else (
-        f" In {'each run' if len(looked) == len(runs) else count(len(looked)) + ' of them'} new tasks were set while it ran, and the page of the wish was looked at "
-        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time{handed}")
     return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
-            f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
+            f"{asked} An AI wrote each change, and test programs made the clicks. "
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
+
+
+def met_an_update(file):
+    """The stored run, beside `file`, of a wish that went on through an update, or `None`. The page has words for one."""
+    stored = [] if file is None else [other for other in sorted(file.parent.iterdir()) if WISH_UPDATE.fullmatch(other.name)]
+    if len(stored) > 1:
+        raise Missing(f"the page has words for one run of a wish with an update after it, and there are {len(stored)}: " + ", ".join(other.stem for other in stored))
+    return stored[0] if stored else None
+
+
+def machines(file):
+    """The marks of the figure with every machine of that run. The two drawings are stored in evidence/every-machine/, so
+    it has to be the run that they are drawn from. If its events, its ledger and its lists don't agree, nothing is written."""
+    run = met_an_update(file)
+    if run is None:
+        return {"machines_made": "", "machines_left": "", "machines_words": ""}
+    spec = importlib.util.spec_from_file_location("every_machine", pathlib.Path(__file__).resolve().parents[1] / "every-machine/count.py")
+    every = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(every)
+    if run.stem != every.RUN.name:
+        raise Missing(f"the figure with every machine is drawn from {every.RUN.name}, and the page tells {run.stem}")
+    try:
+        found = every.numbers(run.with_suffix(""))
+    except (every.CantRead, every.DoesNotFit) as error:
+        raise Missing(f"the machines of {run.stem}: {error}") from error
+    if not re.fullmatch(r"the database; the app of everyone, release-2; the version of \S+", "; ".join(found.names)):
+        raise Missing("the drawings name other machines than those that are left: " + "; ".join(found.names))
+    return {"machines_made": str(found.made), "machines_left": str(found.left), "machines_words": (
+        f"Each line is a machine that virtax told us of in one run, on {on(wish_day(run.read_text(encoding='utf-8')))}. It is not the run above; its story is further down. "
+        f"At “Begin” the owner starts the update. Up to {found.most_running} ran at once, and the {found.left} at the end are those of our ledger. "
+        "The lines stand in order, not in time. virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.")}
+
+
+def wish_update_words(file):
+    """What the page says about a wish that went on through an update in the same installation. `file` is that of
+    `wish_words`, and the run lies beside it. The page has words for one such run that passed and in which the AI
+    wrote the wish again. With any other nothing is written, until somebody has looked."""
+    run = met_an_update(file)
+    if run is None:
+        return ""
+    text = run.read_text(encoding="utf-8")
+    if not wish_passed(text):
+        raise Missing(f"the page has no words for a run of a wish with an update after it that did not pass: {run.stem}")
+    day = wish_day(text)
+    sentence = one(text, r'^== three people, and the wish "(.+)" \(after \d+ s\)$', "the sentence of the wish that met an update")
+    end = one(text, r"^== what became of the wish: (.+)$", "what became of the wish in the update")
+    if end != "rebuilt by the AI":
+        raise Missing(f"the page has no words for what became of the wish in the update: {end}")
+    one(text, r"^\s+the update: (done), nobody stopped it, cleared up: true$", "the end of the update after the wish")
+    # The conditions stand on the page in fixed words, so the run has to say each of them.
+    one(text, r"^\s+(We chose the sentence ourselves, and we knew release 2 when we chose it\.)", "who chose the sentence, and what they knew")
+    one(text, r"^\s+(The owner is a program\.) .* The people are programs too\.$", "who the owner and the people were")
+    one(text, r"^    ok  (rule 3: \S+ opens their version, with all that was in the trial)" + GOT, "the version of its person after the update")
+    # Its old code, moved by git, got an error in the place of a page. Then the AI wrote it again, at its first try. A page
+    # looked different after it, so it needed the owner's yes.
+    try:
+        wish = json.loads(one(text, r"^\s+the wish in it: (\{.*\})$", "the wish in the update's record"))
+        broke, tries, built = wish["last_failure"]["check_failed"]["observed"]["status"], wish["tries"]["number"], wish["tries"]["last"]["built"]
+        how, looks, fine = built["how"], built["found"]["comparison"], built["owner"]["is_fine"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise Missing(f"the wish in the update's record can't be read: {error!r}") from error
+    if (broke, tries, how) != (502, 2, "rebuilt"):
+        raise Missing(f"the page says that the code of the wish no longer worked and the AI wrote it again, and the record says: status {broke}, try {tries}, {how}")
+    if looks != "looks_different" or fine is not True:
+        raise Missing(f"the page says that the wish needed the owner's yes and got it, and the record says: {looks}, {fine}")
+    return (f"Once, on {on(day)}, a wish that our server had built went on through an update in the same installation on virtax: “{sentence}” "
+            "Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
+            "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.")
 
 
 def times(count):
@@ -418,7 +532,7 @@ def attacks(page, template):
         if (attack, state) not in there:
             raise Missing(f'the template shows the card {attack} as "{state}", and the page "Try to break it" has no such card')
     return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still),
-            "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
+            "still_work_words": "still works" if still == 1 else "still work", "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
 
 
 def refusals(run, shown, beside):
@@ -480,7 +594,11 @@ def outcome(person, run):
             raise Missing(f"{person} keeps an old version that was not found safe: {they['old']}")
         tries = "One try" if they["tries"] == 1 else f"{they['tries']} tries"
         ours = they["our_check"]
-        why = "" if not ours else f" {'Each time' if len(ours) == they['tries'] else times(len(ours)).capitalize()} the fault was ours and not the version's: {ours[0]}."
+        if ours and not they["gits_broke"]:
+            raise Missing(f"{person}: nobody has written down whether git's version of {they['wish']} had a broken page (GITS_VERSION_BROKE)")
+        twice = ", and the AI wrote the same text twice" if they["same_twice"] else ""
+        why = "" if not ours else (f" Git's version had a page that was unavailable (502){twice}. "
+                                   f"Our check would have stopped a right version too: {ours[0]}. That fault is ours.")
         return "stay", "Keeps the old version", (f"{tries} for the new release failed the check of this wish.{why} "
                                                  "The old version was tested with the new data, and it stays.")
     return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
@@ -527,7 +645,7 @@ def marks(run, past, wish, draft_because):
         # Only a run that passed is told as one of those that passed. The draft of another one says nothing of them.
         "runs_words": "" if not past["this"] else (
             f"The whole update has passed {times(past['passes'])}"
-            + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
+            + (past["between"] or ".")
             + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")
             + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass{past['later_why']}." if past["later"] else "")
             + planted_words(past["planted"], past["stopped"])),
@@ -556,10 +674,10 @@ def marks(run, past, wish, draft_because):
 def fill(template, values, draft):
     """The page, and the values that the template did not use."""
     def block(match):
-        keep = (match.group(1) == "#") == draft
-        return match.group(2) if keep else ""
+        keep = (match.group(1) == "#") == {"draft": draft, "machines": bool(values.get("machines_made"))}[match.group(2)]
+        return match.group(3) if keep else ""
 
-    template, blocks = re.subn(r"\{\{([#^])draft\}\}(.*?)\{\{/draft\}\}", block, template, flags=re.S)
+    template, blocks = re.subn(r"\{\{([#^])(draft|machines)\}\}(.*?)\{\{/\2\}\}", block, template, flags=re.S)
     used = set()
 
     def put(match):
@@ -595,7 +713,8 @@ def main(arguments):
             print("fill: nothing written: " + "; ".join(why), file=sys.stderr)
             return 2
         template = options.template.read_text(encoding="utf-8")
-        values = marks(run, history(options.run), wish_words(options.wish_run), why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
+        values = (marks(run, history(options.run), wish_words(options.wish_run), why) | {"wish_update_words": wish_update_words(options.wish_run)}
+                  | machines(options.wish_run) | attacks(options.break_it.read_text(encoding="utf-8"), template))
         page, unused = fill(template, values, options.draft)
     except (Missing, OSError) as error:
         print(f"fill: nothing written: {error}", file=sys.stderr)
