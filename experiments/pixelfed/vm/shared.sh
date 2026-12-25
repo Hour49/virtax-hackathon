@@ -51,9 +51,11 @@ look_at_server() {
   detail vx cluster pool
 }
 
+machines=() remove_label=
 # However a script ends: look into every machine that it leaves behind or removes, then close the tunnels.
-at_the_end() {
-  local code=$? machine
+at_the_end() { # [CODE]: the exit code after a signal
+  local code=${1:-$?} machine
+  trap '' HUP INT TERM # once it cleans up, nothing stops it
   trap - EXIT
   for machine in "${machines[@]}"; do look_into "$machine"; done
   look_at_server
@@ -62,8 +64,9 @@ at_the_end() {
   [ "$code" = 0 ] || say "FAILED. Please send us $PWD/$RAW"
   exit "$code"
 }
-machines=() remove_label=
 trap at_the_end EXIT
-trap 'exit 130' INT TERM
+trap 'at_the_end 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'at_the_end 143' TERM
+trap 'at_the_end 129' HUP
 
 use_our_vm

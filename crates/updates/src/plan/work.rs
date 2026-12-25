@@ -96,7 +96,8 @@ fn on_new_version(
             records_of: open.records_of,
         });
     }
-    (result == Some(VersionResult::NeedsPerson)).then(|| Work::AskOwner {
+    let is_asked = result == Some(VersionResult::NeedsPerson) && !record.without_the_owner;
+    is_asked.then(|| Work::AskOwner {
         version: id.clone(),
         build: new.build.clone(),
     })

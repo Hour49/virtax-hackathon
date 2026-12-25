@@ -8,13 +8,18 @@ use crate::build::{End, NotYet};
 use crate::change::parse;
 use crate::owner::ForOwner;
 use crate::versions::{GONE, WRONG};
+use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
-use yours_core::ids::{Hash, VersionId};
-use yours_core::ports::fleet::FleetError;
-use yours_core::ports::ledger::Ledger;
+use std::slice;
+use yours_core::formats::change::FilePath;
+use yours_core::ids::{BuildHash, Hash, OperationId, VersionId};
+use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
+use yours_core::ports::fleet::{FleetError, NewBuild};
+use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::versions::{Rebuild, RebuildError, RebuildOrder};
+use yours_core::serves::AppVersion;
 use yours_core::text::Text;
-use yours_core::version::{Build, VersionRecord, WishState};
+use yours_core::version::{Build, BuiltOn, VersionRecord, WishState};
 use yours_testkit::build::{file, release, version, wish};
 use yours_testkit::run;
 use yours_testkit::school::School;
@@ -38,18 +43,20 @@ fn its_id() -> VersionId {
     version("marks")
 }
 
-/// Ana uses `plans`, which stands on `steps`. Nobody has asked for `marks` yet.
-fn on_two_wishes(they_lie: bool) -> Stage {
-    let plans = Idea {
+fn plans_on_steps() -> Idea {
+    Idea {
         parent: wish("steps"),
         ..Idea::plans()
-    };
-    let below = [Idea::steps(), plans];
-    let ideas = [&below[..], &[marks()]].concat();
+    }
+}
+
+/// Ana uses the last one of these wishes, and each stands on the one before. Nobody has asked for the next one yet.
+fn on(below: &[Idea], next: &Idea, they_lie: bool) -> Stage {
+    let ideas = [below, slice::from_ref(next)].concat();
     let stage = Stage::with(School::invented(), &ideas);
     stage.machines.lie(they_lie);
     let trials = stage.program();
-    for idea in &below {
+    for idea in below {
         stage.build(idea);
         let id = version(idea.id);
         run(trials.start(&ana(), &id)).unwrap();
@@ -57,6 +64,11 @@ fn on_two_wishes(they_lie: bool) -> Stage {
     }
     stage.outside.forget();
     stage
+}
+
+/// Ana uses `plans`, which stands on `steps`. Nobody has asked for `marks` yet.
+fn on_two_wishes(they_lie: bool) -> Stage {
+    on(&[Idea::steps(), plans_on_steps()], &marks(), they_lie)
 }
 
 /// And `marks` has passed its check.
@@ -101,6 +113,182 @@ fn a_trial_is_the_same_whatever_the_machines_say() {
     let expected = expected.map(|(path, text)| (path.to_owned(), Hash::of(text.as_bytes())));
     assert_eq!(honest.2, BTreeMap::from(expected));
     assert_eq!(tries(true), honest);
+}
+
+/// What the fleet got for the last version that Ana tries.
+fn published(stage: &Stage) -> NewBuild {
+    stage.machines.published().pop().unwrap()
+}
+
+/// A version is tested in one machine and published from another. So people get what has passed: the same files, on the same
+/// start. Each of these wishes has one block, so the last run had the whole change in it.
+#[test]
+fn what_people_try_is_what_was_tested() {
+    for (below, idea) in [
+        (vec![], Idea::plans()),
+        (vec![Idea::steps()], plans_on_steps()),
+        (vec![Idea::steps(), plans_on_steps()], marks()),
+    ] {
+        let (what, id) = (format!("on {} wishes", below.len()), version(idea.id));
+        let stage = on(&below, &idea, false);
+        stage.build(&idea);
+        let (start, files) = stage.last_tested();
+        trying(run(stage.program().start(&ana(), &id)));
+        let new = published(&stage);
+        assert_eq!((new.version, new.parent), (id, start), "{what}");
+        assert_eq!(stage.files(&stage.their_fork()), files, "{what}");
+    }
+}
+
+/// Three wishes that work on one page. The second one takes a line of the first away, puts another one in the place of the
+/// next, and makes a page. The third one changes both pages again.
+fn on_one_page() -> [Idea; 3] {
+    let idea = |id, family, parent, (words, page), change: &str| Idea {
+        id,
+        family,
+        parent,
+        words,
+        page,
+        change: format!("CHANGE 1\n{change}DONE\n"),
+        ..Idea::steps()
+    };
+    let first = "FILE pages/home.php\nSEARCH\nhome\nREPLACE\nhome\nMy lines\nOne\nTwo\nEND\n";
+    let second = "FILE pages/home.php\nSEARCH\nOne\nTwo\nREPLACE\nThree\nEND\n\
+                  NEW pages/more.php\nCONTENT\nMy more\nOne\nEND\n";
+    let third = "FILE pages/home.php\nSEARCH\nThree\nREPLACE\nMy most\nThree\nEND\n\
+                 FILE pages/more.php\nSEARCH\nOne\nREPLACE\nOne\nTwo\nEND\n";
+    let main = AppVersion::Main;
+    [
+        idea("lines", "1a1a", main, ("I want lines.", "My lines"), first),
+        idea(
+            "more",
+            "2b2b",
+            wish("lines"),
+            ("I want more.", "My more"),
+            second,
+        ),
+        idea(
+            "most",
+            "3c3c",
+            wish("more"),
+            ("I want the most.", "My most"),
+            third,
+        ),
+    ]
+}
+
+/// The machine of another wish has more than its files. So a trial starts from the main app, and nobody wants a machine of a
+/// wish below. The fleet gets each file of the wishes on the way and of the change once, as it is at the end. The build and
+/// its hash have only those of the change, or nobody could make the wish on top of it again.
+#[test]
+fn a_trial_starts_from_the_main_app_with_the_files_of_all_on_the_way() {
+    let (home, more) = ("pages/home.php", "pages/more.php");
+    for (chain, expected, own) in [
+        (
+            [Idea::steps(), plans_on_steps(), marks()],
+            vec![
+                file(home, "my home\nMy marks\nOne\n"),
+                file("pages/plans.php", "My plans\nOne\n"),
+                file("pages/steps.php", "My steps\nOne\n"),
+            ],
+            vec![home],
+        ),
+        (
+            on_one_page(),
+            vec![
+                file(home, "home\nMy lines\nMy most\nThree\n"),
+                file(more, "My more\nOne\nTwo\n"),
+            ],
+            vec![home, more],
+        ),
+    ] {
+        let [first, second, idea] = chain;
+        let (what, id) = (idea.id, version(idea.id));
+        let below = [first, second];
+        let stage = on(&below, &idea, false);
+        stage.build(&idea);
+        trying(run(stage.program().start(&ana(), &id)));
+
+        let new = published(&stage);
+        assert_eq!(
+            (new.version, new.parent),
+            (id, stage.base.clone()),
+            "{what}"
+        );
+        assert_eq!(new.files, expected, "{what}");
+        let build = stage.record(what).build.unwrap();
+        let named: Vec<_> = build.files.keys().map(FilePath::as_str).collect();
+        assert_eq!(named, own, "{what}");
+        let [first, second] = below.map(|idea| stage.record(idea.id).build.unwrap());
+        let on = BuiltOn::Version(second.hash);
+        let hash = BuildHash::of(&on, &build.files, &build.check);
+        assert_eq!(build.hash, hash.unwrap(), "{what}");
+        let wanted = [first.clean_point, second.clean_point].map(|one| stage.machines.wanted(&one));
+        assert_eq!(wanted, [0, 0], "{what}");
+    }
+}
+
+/// "Try it" keeps its plan, and this one is from a program that still published from the clean point of the parent. It has
+/// that point, and only the files of the change. On the main app these alone would make another version than the tested one.
+#[test]
+fn a_click_that_an_older_program_took_ends_well() {
+    let undisturbed = ready(false);
+    // That program knew no cards.
+    let shown = Trying {
+        cards: vec![],
+        ..trying(starts(&undisturbed))
+    };
+    let stage = ready(false);
+    let parent = stage.record("plans").build.unwrap();
+    let home = Hash::of(b"my home\nMy marks\nOne\n");
+    let input = json!({
+        "person": "pupil-1",
+        "wish": "marks",
+        "parent": "plans",
+        "point": parent.clean_point,
+        "release": "release-1",
+        "change": [{
+            "kind": "edit",
+            "file": "pages/home.php",
+            "find": "my home\n",
+            "replace": "my home\nMy marks\nOne\n",
+        }],
+        "files": { "pages/home.php": home },
+        "check": {
+            "version": 1,
+            "names": { "links": ["My marks"], "headings": ["My marks"], "labels": [], "records": [] },
+            "scenes": [{ "as": "pupil-1", "steps": [
+                { "open": "/" },
+                { "follow": { "link": "My marks" } },
+                { "expect_text": { "target": { "heading": "My marks" }, "contains": "One" } },
+            ] }],
+        },
+        "made_by": { "model": "a-model", "prompt_version": "wish-code-3" },
+        "says": "The test opens My marks.",
+        "not_noticed": [],
+        "not_looked_at": [],
+    });
+    let steps = ["publish", "trial"].map(|name| PlannedStep {
+        name: name.to_owned(),
+        state: StepState::Waiting,
+    });
+    let click = Operation {
+        id: OperationId::new(Hash::of(b"try-wish/marks").as_str()).unwrap(),
+        kind: "try-wish".to_owned(),
+        input,
+        steps: steps.into(),
+        state: OperationState::Open,
+    };
+    run(stage.ledger.add_operation(&click)).unwrap();
+
+    assert_eq!(trying(starts(&stage)), shown);
+    let [new, expected] = [&stage, &undisturbed].map(published);
+    assert_eq!(new.parent, stage.base);
+    assert_eq!(new.files, expected.files);
+    let [build, expected] = [&stage, &undisturbed].map(|one| one.record("marks").build.unwrap());
+    assert_eq!((build.hash, build.files), (expected.hash, expected.files));
+    let [app, expected] = [&stage, &undisturbed].map(|one| one.files(&one.their_fork()));
+    assert_eq!(app, expected);
 }
 
 /// The first half went well, and by now the ledger says something else. Nothing is published, no trial begins, and Ana can
@@ -196,8 +384,8 @@ fn another_build(stage: &Stage) -> Build {
     }
 }
 
-/// The wish was checked on the one clean point, and would be published from there. Its build would say that it stands on
-/// the other one.
+/// The clean point says which build of its parent the wish was checked on. With another one in the row, people would
+/// get files that nobody has tested together.
 #[test]
 fn a_wish_whose_parent_has_another_clean_point_by_now_ends() {
     let its_point = ends(&|stage| {
@@ -215,8 +403,8 @@ fn a_wish_whose_parent_has_another_clean_point_by_now_ends() {
     assert_eq!(all_of_it, Err(Problem::Changed), "another build");
 }
 
-/// The AI reads the files of the parent, and the test worlds are made from its clean point. Whenever the row gets another
-/// build, both are of the same one.
+/// The AI reads the files of the parent, and the clean point says which build they are from. Whenever the row gets
+/// another build, both are of the same one.
 #[test]
 fn a_first_build_takes_the_files_and_the_clean_point_from_one_build() {
     let undisturbed = on_two_wishes(false);

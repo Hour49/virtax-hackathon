@@ -32,9 +32,13 @@ enum Does {
     PauseSaves,
     /// Nobody can say yes any more, and who uses what is not read yet.
     WriteDownYeses,
+    /// The machine of the live database, so that the disk and the memory in the point are of one moment.
+    StandStill,
     TakeThePoint,
     /// Before that, changes to the database could still get into the point.
     PointIsReady,
+    /// Every way back does it too, with the undo of `PauseSaves`.
+    GoOn,
     Migrate,
     /// The one moment that decides.
     Switch,
@@ -44,13 +48,15 @@ enum Does {
     ClearUp,
 }
 
-const ALL: [(Does, &str); 10] = [
+const ALL: [(Does, &str); 12] = [
     (Does::Begin, "begin"),
     (Does::HoldPages, "hold pages"),
     (Does::PauseSaves, "pause saves"),
     (Does::WriteDownYeses, "write down open yeses"),
+    (Does::StandStill, "stand still"),
     (Does::TakeThePoint, TAKE_THE_POINT),
     (Does::PointIsReady, "wait for the point"),
+    (Does::GoOn, "go on"),
     (Does::Migrate, "change the database"),
     (Does::Switch, "switch"),
     (Does::LetSavesIn, "let saves in"),
@@ -110,8 +116,10 @@ impl Step for Work {
                 | Does::HoldPages
                 | Does::PauseSaves
                 | Does::WriteDownYeses
+                | Does::StandStill
                 | Does::TakeThePoint
                 | Does::PointIsReady
+                | Does::GoOn
                 | Does::Migrate => Ok(Found::Unsure),
                 Does::LetSavesIn | Does::ClearUp => Ok(Found::RunAgain),
             }
@@ -130,7 +138,11 @@ impl Step for Work {
                     self.parts.pages.open();
                     Ok(())
                 }
+                // The machine goes on first, or nobody answers. Both are here and not in a step of their own,
+                // because they come again together: a pause whose answer got lost can come after a look that
+                // saw the machine running, and then the gate does not open.
                 Does::PauseSaves => {
+                    self.parts.database.go_on().await?;
                     let opened = self.parts.release.open_gate(&World::Live).await;
                     opened.map_err(store)
                 }
@@ -138,11 +150,13 @@ impl Step for Work {
                     let point = point(so_far)?;
                     self.parts.database.go_back(&point, &so_far.tag).await
                 }
-                // A yes stays a yes, and `Begin` removes the point. The others change nothing, or come only after the
-                // switch.
+                // A yes stays a yes, `PauseSaves` lets the machine go on, and `Begin` removes the point. The others
+                // change nothing, or come only after the switch.
                 Does::WriteDownYeses
+                | Does::StandStill
                 | Does::TakeThePoint
                 | Does::PointIsReady
+                | Does::GoOn
                 | Does::Switch
                 | Does::LetSavesIn
                 | Does::ClearUp => Ok(()),
@@ -178,9 +192,13 @@ impl Work {
                     failed(error)
                 })?;
             }
+            Does::StandStill => {
+                self.patience.begin().await;
+                let still = parts.database.stand_still();
+                self.wait_for(operation, still).await?;
+            }
             Does::TakeThePoint => {
                 let machine = parts.database.machine().await?;
-                self.patience.begin().await;
                 let point = parts.points.capture(&machine, &so_far.tag);
                 let point = self.wait_for(operation, point).await?;
                 return Ok(Value::String(point.as_str().to_owned()));
@@ -190,6 +208,8 @@ impl Work {
                 let ready = parts.points.ready(&point);
                 self.wait_for(operation, ready).await?;
             }
+            // However long people have waited: as long as it stands still, nothing else can go on.
+            Does::GoOn => parts.database.go_on().await?,
             Does::Migrate => {
                 let migrations = &self.order()?.migrations;
                 let migrated = parts.release.migrate(&World::Live, migrations).await;

@@ -264,7 +264,6 @@ impl Updates {
             return Err(not_now("what the version is built on has another build"));
         }
         Ok(NewParent {
-            point: made_of.point().clone(),
             version,
             on,
             made_of,

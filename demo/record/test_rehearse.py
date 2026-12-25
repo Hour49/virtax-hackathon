@@ -7,6 +7,7 @@ So this says nothing about what a take looks like: only that the script gets to 
 red when a take fails, and that it starts nothing while a page does not answer.
 """
 import pathlib
+import re
 import shutil
 import socket
 import subprocess
@@ -17,7 +18,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_stage import PATIENCE, Stage, free_port, gone  # noqa: E402
+from test_stage import PATIENCE, RECORD, Stage, free_port, gone  # noqa: E402
 
 
 class TheRehearsal(unittest.TestCase):
@@ -41,6 +42,17 @@ class TheRehearsal(unittest.TestCase):
         app = f"http://127.0.0.1:{port}"
         stage.command += [app, app, app, app, f"{app}/owner.html", f"{app}/one.html"]
         return stage.start()
+
+    def test_the_note_beside_the_strip_is_the_one_short_label_in_every_layout(self):
+        # The note keeps its width and the strip's words give way: beside ", a draft for the owner's page" the line of
+        # strip-live.sh lost its end. More words belong into the title, above the windows.
+        script = (RECORD / "rehearse.sh").read_text()
+        self.assertIn('NOTE="REHEARSAL without virtax"\n', script)
+        layouts = re.findall(r'^back "(.*)"$', script, re.M)
+        self.assertGreaterEqual(len(layouts), 4)
+        for layout in layouts:
+            notes = re.findall(r"note=([^&]*)", layout)
+            self.assertIn(notes, ([], ["$NOTE"]), layout)
 
     ALL = ("__dev/as/pupil-3", "__dev/as/teacher-1", "__dev/as/parent-2", "__dev/as/teacher-2", "owner.html", "one.html")
 

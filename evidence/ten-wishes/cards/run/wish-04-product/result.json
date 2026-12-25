@@ -1,0 +1,55 @@
+{
+  "asked": "product",
+  "cards": [
+    {
+      "says": "Overdue work you haven't handed in stands at the very top, above the work you can still hand in on time.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignments",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7a Deadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in Class 7a Deadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7a Deadline: 18 Dec 2026, 16:00 UTC Read a weather chart Not handed in · overdue Class 7a Deadline: 21 Dec 2026, 16:00 UTC Compare two leaves Not handed in · overdue Class 7a Deadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7a Deadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_order",
+          "reason": "expectation_failed",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "Among the work you've handed in, the oldest deadline comes first, so the newest is at the very bottom.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignments",
+            "status": 200,
+            "text": "Skip to content C Classroom Nico FennPupil YOUR CLASSROOM Home Assignments Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7a Deadline: 14 Dec 2026, 16:00 UTC Observe the winter sky Handed in late Class 7a Deadline: 16 Dec 2026, 16:00 UTC Measure a shadow Handed in Class 7a Deadline: 18 Dec 2026, 16:00 UTC Read a weather chart Handed in Class 7a Deadline: 21 Dec 2026, 16:00 UTC Compare two leaves Handed in Class 7a Deadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Not handed in Class 7a Deadline: 24 Dec 2026, 16:00 UTC A short reflection Not handed in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_order",
+          "reason": "expectation_failed",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 27035,
+      "list_price_micro_dollars": 138680,
+      "output_tokens": 1527,
+      "prompt": "wish-cards-1",
+      "seconds": 13,
+      "try": 1
+    }
+  ],
+  "wish": "4"
+}

@@ -11,6 +11,15 @@ pub trait LiveDatabase: Send + Sync {
     /// The one that the data service talks to now.
     fn machine(&self) -> Answer<'_, MachineId, PlatformError>;
 
+    /// Nothing in the machine runs any more, until `go_on`. The switch takes its point meanwhile, so that the
+    /// disk and the memory in the point are of one moment (spec 05, "Switch"). Whoever asks the database waits.
+    /// Done when it stands still.
+    fn stand_still(&self) -> Answer<'_, (), PlatformError>;
+
+    /// Done when the machine runs, also if it never stood still. **Every way back calls it before it asks the
+    /// database anything,** because the program can end while the machine stands still, and nobody else wakes it.
+    fn go_on(&self) -> Answer<'_, (), PlatformError>;
+
     /// Stops the live database and starts one from this point in its place. Everything that was
     /// changed since then is gone. Done when the data service talks to the new one and nothing can
     /// reach the old one any more. Saving is paused in it, because it was when the point was taken.

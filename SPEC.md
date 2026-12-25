@@ -8,7 +8,7 @@ You ask for a change in plain words and get your own version of the app. Changes
 
 This is the plan as we wrote it. Where something turned out otherwise, a sentence with its date stands beside it.
 
-**Status, 25 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Fifteen runs of that update are stored: four passed (runs 8, 10, 13 and 14), runs 9 and 12 between them failed, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in three runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
+**Status, 25 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Sixteen runs of that update are stored: five passed (runs 8, 10, 13, 14 and 15), runs 9 and 12 between them failed, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in three runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
 
 **How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
 
@@ -121,7 +121,7 @@ For new and personal changes, whose code nobody has reviewed.
 
 **Why this can be affordable:** forks of the same point share its memory and store only what they change. In our first measurement, with a stand-in app, one more fork cost 22 MiB, one more whole machine 175 and one more container 14 (middle of three runs, virtax 0.1.19 in a VM on a desktop PC, [raw files](spikes/live/README.md)). So a fork costs about an eighth of a whole machine, but more than a container. How much a real app changes is not measured yet.
 
-**What limits it:** virtax starts a machine only if its *declared* size fits beside the memory in use now, and if the declared sizes of all running machines together stay under a limit. A machine counts there with its whole size, however little it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave it back (one try on a busy computer, [raw values](evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json)).
+**What limits it:** virtax starts a machine only if its *declared* size fits beside the memory in use now, and if the declared sizes of all running machines together stay under a limit. A machine counts there with its whole size, however little it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 and 25 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave back all. Before that virtax gave back nothing in the first try, and in the second a part, twice in 12 sleeps and both times while the fork was awake (one run each, on a computer in use: [both tries](evidence/machines/tries/README.md)).
 
 ### Smart forks: keep, sleep or delete
 
@@ -200,7 +200,7 @@ It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We
 
 **Automatic rebuild.** Nobody has to ask for it:
 
-1. We start a new fork from the updated parent's clean point. We do not repair the failed one.
+1. We start a new fork from the clean point of the updated main app, with the files of the versions that this one is built on. We do not repair the failed one.
 2. The AI builds the wish again from the user's words. It also gets the reason the last try failed.
 3. The new version goes through the same checks. The AI cannot change them.
 4. If everything passes, the user is switched to it and told. If not, we try again from a new fork, at most three times (a starting value), so that a wish that cannot work does not cost money forever.

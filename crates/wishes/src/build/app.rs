@@ -3,9 +3,10 @@
 use super::{NotUsable, Ports};
 use crate::change::{apply, no_forbidden_call, parse};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use yours_core::files::MadeOf;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
-use yours_core::ids::{PointId, ReleaseId};
+use yours_core::ids::{Hash, PointId, ReleaseId};
 use yours_core::lease::Lease;
 use yours_core::ports::platform::PlatformError;
 
@@ -16,11 +17,46 @@ pub(super) type Files = BTreeMap<FilePath, String>;
 #[derive(Serialize, Deserialize)]
 pub(super) struct App {
     pub release: ReleaseId,
-    /// The clean point of the version without the wish.
+    /// The clean point of the version without the wish. It only says which build of that one the files are from.
     pub parent: PointId,
     /// The database with the test school.
     pub school: PointId,
     pub files: Files,
+    /// `None`: an older program wrote this row (`Job::start_of`).
+    #[serde(default)]
+    pub start: Option<Start>,
+}
+
+impl App {
+    /// Has it every file that a build on the way names, as the last build that names it has made it? The files in a row of
+    /// an older program can be what the machine of the wish below said, and that can be anything.
+    pub(super) fn has_all_of(&self, made_of: &MadeOf) -> bool {
+        let named = made_of.builds.iter().flat_map(|build| &build.files);
+        // Of two builds with the same file, the later one stays.
+        let named: BTreeMap<_, _> = named.collect();
+        named.into_iter().all(|(path, hash)| {
+            let text = self.files.get(path);
+            text.is_some_and(|text| Hash::of(text.as_bytes()) == *hash)
+        })
+    }
+}
+
+/// What each test world starts from, and what comes in before the change.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Start {
+    /// The clean point of the main app.
+    pub main: PointId,
+    /// Which files of the app are those of the wishes below.
+    pub below: BTreeSet<FilePath>,
+}
+
+impl From<MadeOf> for Start {
+    fn from(made_of: MadeOf) -> Self {
+        Self {
+            below: made_of.named(),
+            main: made_of.main,
+        }
+    }
 }
 
 /// In bytes, all files together. The AI gets all of them: to choose some, we would need a rule for what

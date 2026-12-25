@@ -127,6 +127,15 @@ fn before_the_switch() -> usize {
     last("before", "switch")
 }
 
+/// The last old version is tested, and that is stored. Then the update stores that the tests are over.
+fn first_after_the_tests() -> usize {
+    let tested = last("after", "test");
+    let is_stored = |place: &(String, String)| place.0 == "after" && place.1 == "replace_update";
+    let after = PLACES.iter().zip(1..).skip(tested);
+    let mut stored = after.filter(|(place, _)| is_stored(place));
+    stored.nth(1).unwrap().1
+}
+
 #[test]
 fn every_place_has_a_name() {
     assert!(PLACES.len() > 100, "{} places", PLACES.len());
@@ -235,7 +244,9 @@ fn an_end_just_before_the_switch_is_told_in_full() {
     assert!(repair.contains(&json!(["after", "go_back"])), "{repair:?}");
     assert!(repair.contains(&json!(["undo-recorded", "change the database"])));
     let saves = &story["saves"];
-    let near = NEAR.min(place) + NEAR.min(repair.len());
+    // Whoever saves during the tests changes the places after it, so here they begin when the tests are over.
+    let since_the_tests = place + 1 - first_after_the_tests();
+    let near = NEAR.min(since_the_tests) + NEAR.min(repair.len());
     assert_eq!(saves["tried"], json!(near));
     assert!(
         saves["answered"].as_u64() < saves["tried"].as_u64(),

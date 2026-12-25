@@ -81,18 +81,40 @@ pub enum Strange {
 
 pub struct State {
     pub live: Arc<FakeLive>,
+    /// The machine that all of this is in.
+    pub database: Arc<FakeDatabase>,
     pub strange: Arc<Mutex<Option<Strange>>>,
+}
+
+impl State {
+    /// Whoever asks a machine that stands still gets no answer.
+    fn answers(&self) -> Result<(), StoreError> {
+        if self.database.stands_still() {
+            let why = "the machine of the live database stands still".to_owned();
+            return Err(StoreError::Unknown { why });
+        }
+        Ok(())
+    }
 }
 
 impl ReleaseState for Seam<State> {
     fn live<'a>(&'a self, world: &'a World) -> Answer<'a, LiveRelease, StoreError> {
-        Box::pin(self.places.around("live", self.inner.live.live(world)))
+        let call = async {
+            self.inner.answers()?;
+            self.inner.live.live(world).await
+        };
+        Box::pin(self.places.around("live", call))
     }
     fn gate<'a>(&'a self, world: &'a World) -> Answer<'a, Gate, StoreError> {
-        Box::pin(self.places.around("gate", self.inner.live.gate(world)))
+        let call = async {
+            self.inner.answers()?;
+            self.inner.live.gate(world).await
+        };
+        Box::pin(self.places.around("gate", call))
     }
     fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
         let call = async {
+            self.inner.answers()?;
             let strange = *self.inner.strange.lock().unwrap();
             if strange == Some(Strange::SomebodyMoves) {
                 let (live, who) = (&self.inner.live, person("pupil-1"));
@@ -105,7 +127,10 @@ impl ReleaseState for Seam<State> {
         Box::pin(self.places.around("pause saves", call))
     }
     fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
-        let call = self.inner.live.open_gate(world);
+        let call = async {
+            self.inner.answers()?;
+            self.inner.live.open_gate(world).await
+        };
         Box::pin(self.places.around("let saves in", call))
     }
     fn migrate<'a>(
@@ -114,6 +139,7 @@ impl ReleaseState for Seam<State> {
         migrations: &'a [Migration],
     ) -> Answer<'a, (), StoreError> {
         let call = async {
+            self.inner.answers()?;
             let answer = self.inner.live.migrate(world, migrations).await;
             let mut strange = self.inner.strange.lock().unwrap();
             if strange
@@ -129,6 +155,7 @@ impl ReleaseState for Seam<State> {
     }
     fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
         let call = async {
+            self.inner.answers()?;
             let strange = self.inner.strange.lock().unwrap().take();
             let mut switch = switch.clone();
             if strange == Some(Strange::SomebodyElses) {
@@ -156,6 +183,12 @@ impl ReleaseState for Seam<State> {
 impl LiveDatabase for Seam<FakeDatabase> {
     fn machine(&self) -> Answer<'_, MachineId, PlatformError> {
         self.inner.machine()
+    }
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(self.places.around("stand still", self.inner.stand_still()))
+    }
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(self.places.around("go on", self.inner.go_on()))
     }
     fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
         let call = self.inner.go_back(point, tag);

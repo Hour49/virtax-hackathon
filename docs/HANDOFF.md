@@ -2,15 +2,15 @@
 
 Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32)
+## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32; run 15, the film: 06:26)
 
 - **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
-- **Golden path 2, an update, has passed on virtax four times (runs 8, 10, 13 and 14)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
+- **Golden path 2, an update, has passed on virtax five times (runs 8, 10, 13, 14 and 15)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
 - **Batch 13 is on `next` and `main` (28955c4a, 22:21):** 2,905 passed, 0 failed, 76 ignored, with real Postgres, a whole update and a whole wish in containers, 11 tests of the releases and a clean secret scan.
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.
 - **Batch 15 is on `next` and `main` up to its part 15e (d190044a, 25 December):** #290, #345, #346, #348, #349, #350 and what came after them. Part 15f has this file in it.
-- **The website is online from d190044a since 25 December, 02:40,** all three pages together: the front page from run 14, "Try to break it" with 31 scenes and the switch with kills that passed, and "End our server".
+- **The website is online from 90162112 since 25 December, 05:06,** all three pages together: the front page from run 14, now with what virtax does right below its numbers and with every machine of one run, "Try to break it" with 31 scenes and the switch with kills that passed, and "End our server".
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
 - **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December.
@@ -43,9 +43,9 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 - **Always say with them:** three runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
-### Golden path 2 on virtax: fifteen runs
+### Golden path 2 on virtax: sixteen runs
 
-Four passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had planted mistakes.
+Five passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had planted mistakes.
 
 | Run | Result |
 |---|---|
@@ -55,17 +55,21 @@ Four passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had 
 | 12 (20:15), 8632ad67 | **Failed: 47 checks, 1 failed.** One of 685 pages was our own error page (503). All 36 answered saves were there once, and it switched |
 | 13 (23:04), 28955c4a | **Passed: 47 checks, 0 failed.** All 31 answered saves there once, and none of 590 looks was a broken page. Three of four wishes came along, one stayed on its old version. By hand after it, `evidence/history/check.py` found no broken rule. Its raw files (`golden-2-2026-12-24-210426*`) come with #351 |
 | 14 (25 December, 01:21), 4100bce4 | **Passed: 47 checks, 0 failed.** All 32 answered saves there once, and none of 595 looks was a broken page. The wishes ended as in run 13. By hand after it, `evidence/history/check.py` found no broken rule |
+| 15 (25 December, 06:18), e158c5e6, **the run of the film** | **Passed: 50 checks, 0 failed.** All 31 answered saves there once, and none of 605 looks was a broken page. The wishes ended as in run 13, and a real pointer pressed the owner's buttons. `check.py` by hand found no broken rule |
 
 - **Why run 12 failed:** a data request waited 1.5 s for the ledger, behind the commits of the update, and never got to the database. Since #319 a read of a row that nobody is writing no longer waits.
-  **Say only: two normal runs with the repair have passed.** That doesn't prove that the cause is gone: both also had their ledger on another disk than run 12.
+  **Say only: three normal runs with the repair have passed.** That doesn't prove that the cause is gone: all three also had their ledger on another disk than run 12.
 - Always say with it: we knew the four results before, a busy desktop, no times for publishing, and test programs in the place of the people, the owner's yes included.
 
-### The switch with kills: passed once, after two red runs
+### The switch with kills: one run of each kind has passed
 
-- **25 December, 01:12 (4100bce4): 51 checks, 0 failed, one run.** Each of 61 answered saves was there once (`evidence/copy-switch/README.md`). Before it, on 24 December: 19:56 (ef3ed2b3), 2 of 18 checks failed, then it stopped, and 21:04 (101a3e72), 2 of 49 failed. Both by mistakes of our script (#301, #318); in the second, each of 90 answered saves was there once.
-- **What was killed:** three times a test program made of `control`'s parts, and the real `control` only once, while it was going back. The real `control` did each repair.
+- **The real `control`, killed twice in its own switch: 25 December, 06:37 (9385c11c), 34 checks, 0 failed, one run** (`evidence/kill-switch/README.md`). Killed before the mark it went back, killed after it, before the saves were let in, it went forward.
+  Each answered save was there once: 51 after the first kill, 98 in all. **Always say with it:** one run, two steps that we chose, our script held the database there, made the three saves that were under way at each kill, and started `control` again, no AI, and nothing about other steps or a power cut.
+- **A test program in its place,** after two red runs:
+  **25 December, 01:12 (4100bce4): 51 checks, 0 failed, one run.** Each of 61 answered saves was there once (`evidence/copy-switch/README.md`). Before it, on 24 December: 19:56 (ef3ed2b3), 2 of 18 checks failed, then it stopped, and 21:04 (101a3e72), 2 of 49 failed. Both by mistakes of our script (#301, #318); in the second, each of 90 answered saves was there once.
+- **What was killed there:** three times a test program made of `control`'s parts, and the real `control` only once, while it was going back. The real `control` did each repair.
 - **What it does not show:** a save under way at a kill ends as "unknown". That shows that the gate held, not that an answered save survives a kill. We did not see an answer of virtax get lost, so #364's repair is not proven. No times are published.
-- The film's opening with a kill needs the real `control` killed in its own switch (docs/DEMO.md). This run doesn't have that.
+- The film's opening with a kill needs the real `control` killed in its own switch (docs/DEMO.md). The run of 06:37 has that, but no film was made of it.
 
 ### When the server loses its power
 
@@ -75,8 +79,8 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 ### Next on virtax, one user at a time (vx-access)
 
 1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317: done, both passed in the night to 25 December (#368). 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328): done, it passed on 25 December, 02:52, in one run at 42a5c81f. The AI rebuilt the wish (`evidence/golden-1/README.md`).
-6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. **The filmed update, Saturday, 26 December, about 14:00,** after the power cuts, at e158c5e6: one full normal run with the film. If it is good, it is the film. Sunday, 27 December, from 10:00, is the reserve.
-   Without a good one by Sunday, 16:00, the film uses the stored pages of run 10. A real kill of `control` on camera (#387) comes only after it and by Sunday, 18:00, else it is not in the opening.
+6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. The filmed update: done, the run passed and the film is complete, 25 December, 06:18 (run 15, e158c5e6). Whether the film is used is decided after it was looked at. The reserves are Saturday, 26 December, about 14:00, and Sunday, 27 December, 10:00.
+   Without a good film by Sunday, 16:00, the film uses the stored pages of run 10. A real kill of `control` on camera (#387) comes by Sunday, 18:00, else it is not in the opening.
 9. What the memory in the database's point buys (#327). 10. Golden path 3 and the live attacks again, 30 December. No day yet: #209, and two forks. #334 needs one more normal update run.
 - **After each update run somebody runs `evidence/history/check.py` by hand** and stores its output. The script does it itself only after the film (#344).
 - **Don't press Ctrl-C twice in a live script:** a second one shortly after the first ends it without cleaning up. The repair for all of them comes after the filmed run.
@@ -90,7 +94,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 - The check of a wish has to fail in the new app without the wish, or a person decides. A passed check means only that the wish does what its check looks for.
 - A shared version is the picked wish itself. Every update ends every approval. Nobody builds on somebody else's wish until both parts of #41 are in (part A is on `next`).
 - **The names rule (#286):** a rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place. Since #332 it asks the copy of the live data who is in the school. That ran on fakes and in our own test school only. Its limits are in KNOWN.md.
-- **An idle fork:** in our one try on virtax each sleep took 192 MiB more storage, and waking gave nothing back. By virtax's source more sleeps may cost less. #297, which removes a fork after seven sleeps, waits for the 12 sleeps.
+- **An idle fork:** in both tries on virtax a sleep usually took 192 MiB more storage (256 three times, each after 80 MiB more had been written into the fork), and removing the fork gave back all. In the second one (12 sleeps, 25 December) virtax gave 320 MiB back twice, both times while the fork was awake (`evidence/machines/tries/README.md`). #297, which removes a fork after seven sleeps, keeps that simple count as an estimate (decided 25 December). Only its words change, after the film.
 - Each new script test is named in `scripts-test/tests.toml`. Nobody makes or removes a Docker network by hand on the shared desktop.
 
 ### Open PRs, by who has them

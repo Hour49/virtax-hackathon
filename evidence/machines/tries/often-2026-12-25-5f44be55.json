@@ -1,0 +1,845 @@
+{
+  "publishing": {
+    "yes": false,
+    "why_not": [
+      "it is only a try: without virtax, or with fewer runs than spec 09 wants",
+      "run 1: the computer was busy: everything outside of the VM used 5.8 processors, and 1 is the most"
+    ],
+    "failed": 0,
+    "disturbed": 0
+  },
+  "setup": {
+    "experiment": "often",
+    "processor": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "processors": 8,
+    "memory_bytes": 8320028672,
+    "in_a_virtual_machine": true,
+    "outer": {
+      "processor": "AMD Ryzen 7 9800X3D 8-Core Processor",
+      "processors": 16,
+      "memory_bytes": 33273241600,
+      "kernel": "7.3.4+deb13-amd64",
+      "hypervisor": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "governor": "performance"
+    },
+    "kernel": "7.0.0-48-generic",
+    "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+    "container_engine": "podman version 5.7.0",
+    "commit": "5f44be55d722f905921a6b0483a555a17390fbb8",
+    "app_image": "10.0.2.15:5000/bench-app@sha256:b2a574b8713e1d9caefeef75837567c027fb79fa8c5e4f341c4f9a7392865622",
+    "container_image": "10.0.2.15:5000/bench-container@sha256:4e2d5b46a3ac94853c5cc36f68dc75187afa92b18814d30e10755513825a2c92",
+    "database_image": "10.0.2.15:5000/bench-db@sha256:832ccbcfca221573db76c8d6c7d7bc88727a4a47acff2d9cf6686fc59f629ce6",
+    "app_memory_bytes": 268435456,
+    "app_processors": 1,
+    "seed": 20261224,
+    "rounds": 1,
+    "times_in_a_round": 1,
+    "people": [
+      7
+    ],
+    "notes": [
+      "A private fork is a fork of the person's own version, which has one small file more than the base. The shared machine and the containers have the same file.",
+      "All memory is compared with the moment before anybody came. The live database and virtax itself run at that moment already.",
+      "Counted: for machines, virtax's module, in which a shared page is there once, points included. For containers, memory.current of their common control group.",
+      "Containers have it easier in the measured time: their network exists already, nothing is written down, and they are asked every few milliseconds.",
+      "Waiting is measured from the request for a machine until the whole and correct page. The router's session and frame are not in it.",
+      "With virtax, the file cache is emptied before each crowd. Without virtax it is not, and then containers look cheaper than they are. For the waiting it stays as it is: images and disks can be in it.",
+      "The doorman for containers is the same code, but runs in the measuring program.",
+      "In a VM inside another computer, nothing here says how fast or how small it is on real hardware. Both sides ran in the same VM."
+    ]
+  },
+  "commands": [
+    {
+      "at": 1798164030,
+      "command": "apps/bench/src/machines/run.sh often",
+      "virtax_since": {
+        "virtax-console.service": 1798110305,
+        "virtax-control.service": 1798164014,
+        "virtax-ingress.service": 1798164027,
+        "virtax-storage.service": 1798110306,
+        "virtax-worker.service": 1798164024
+      }
+    }
+  ],
+  "planned_runs": 1,
+  "summary": {
+    "asleep_mib": [
+      256.0,
+      448.0,
+      640.0,
+      832.0,
+      1024.0,
+      1216.0,
+      1088.0,
+      1280.0,
+      1472.0,
+      1664.0,
+      1856.0
+    ],
+    "awake_mib": [
+      256.0,
+      448.0,
+      640.0,
+      832.0,
+      1024.0,
+      896.0,
+      1088.0,
+      1280.0,
+      1472.0,
+      1664.0,
+      1536.0
+    ],
+    "last_sleep_mib": 1728.0,
+    "half_an_hour_later_mib": 1728.0,
+    "removed_mib": 0.0,
+    "woken_ms": {
+      "runs": 11,
+      "lowest": 276.811824,
+      "median": 288.18072,
+      "highest": 308.264745
+    },
+    "new_ms": {
+      "runs": 5,
+      "lowest": 331.605388,
+      "median": 367.011955,
+      "highest": 392.702306
+    },
+    "slept_once_ms": {
+      "runs": 5,
+      "lowest": 299.613816,
+      "median": 315.726785,
+      "highest": 369.438073
+    },
+    "not_calm": 0
+  },
+  "method_checks": [],
+  "disturbed": [],
+  "runs": [
+    {
+      "number": 1,
+      "round": 1,
+      "case": {
+        "kind": "private_forks",
+        "people": 7
+      },
+      "at": 1798164073,
+      "until": 1798166748,
+      "outside": {
+        "others": 5.8443249180104,
+        "others_most": 13.71838687323877,
+        "waited_for_memory": 3.6527259148618365e-6,
+        "waited_most": 0.0039890329012961115,
+        "is_short": false,
+        "is_whole": true
+      },
+      "outcome": {
+        "worked": {
+          "before": {
+            "stored": {
+              "used": 4160749568,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 20000,
+            "waited_ms": 20082,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 4160749568,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          },
+          "first": {
+            "at": 1798164093,
+            "whole_ms": 391.09816800000004
+          },
+          "awake": {
+            "stored": {
+              "used": 4227858432,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 20000,
+            "waited_ms": 20089,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 4227858432,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          },
+          "cycles": [
+            {
+              "asleep": {
+                "stored": {
+                  "used": 4429185024,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20084,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 4429185024,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164134,
+                "whole_ms": 303.020141
+              },
+              "awake": {
+                "stored": {
+                  "used": 4429185024,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20079,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 4429185024,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": null
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 4630511616,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20079,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 4630511616,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164175,
+                "whole_ms": 308.264745
+              },
+              "awake": {
+                "stored": {
+                  "used": 4630511616,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20083,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 4630511616,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": {
+                "at": 1798164195,
+                "whole_ms": 392.702306
+              }
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 4831838208,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20085,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 4831838208,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164216,
+                "whole_ms": 276.811824
+              },
+              "awake": {
+                "stored": {
+                  "used": 4831838208,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20096,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 4831838208,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": null
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5033164800,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20081,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5033164800,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164257,
+                "whole_ms": 294.585976
+              },
+              "awake": {
+                "stored": {
+                  "used": 5033164800,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20081,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5033164800,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": {
+                "at": 1798164277,
+                "whole_ms": 367.011955
+              }
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5234491392,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20089,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5234491392,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164298,
+                "whole_ms": 285.16752299999996
+              },
+              "awake": {
+                "stored": {
+                  "used": 5234491392,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20081,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5234491392,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": null
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5435817984,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20073,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5435817984,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164339,
+                "whole_ms": 284.63523699999996
+              },
+              "awake": {
+                "stored": {
+                  "used": 5100273664,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20080,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5100273664,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": {
+                "at": 1798164359,
+                "whole_ms": 331.605388
+              }
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5301600256,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20074,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5301600256,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164380,
+                "whole_ms": 297.889821
+              },
+              "awake": {
+                "stored": {
+                  "used": 5301600256,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20101,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5301600256,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": null
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5502926848,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20081,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5502926848,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164421,
+                "whole_ms": 281.351138
+              },
+              "awake": {
+                "stored": {
+                  "used": 5502926848,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 75000,
+                "waited_ms": 75293,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5502926848,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": {
+                "at": 1798164496,
+                "whole_ms": 337.01741400000003
+              }
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5704253440,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20092,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5704253440,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164517,
+                "whole_ms": 284.645185
+              },
+              "awake": {
+                "stored": {
+                  "used": 5704253440,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 75000,
+                "waited_ms": 75302,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5704253440,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": null
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 5905580032,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20077,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5905580032,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164613,
+                "whole_ms": 288.18072
+              },
+              "awake": {
+                "stored": {
+                  "used": 5905580032,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 75000,
+                "waited_ms": 75290,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5905580032,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": {
+                "at": 1798164689,
+                "whole_ms": 383.810832
+              }
+            },
+            {
+              "asleep": {
+                "stored": {
+                  "used": 6106906624,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 20000,
+                "waited_ms": 20079,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 6106906624,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "woken": {
+                "at": 1798164710,
+                "whole_ms": 288.211066
+              },
+              "awake": {
+                "stored": {
+                  "used": 5771362304,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 75000,
+                "waited_ms": 75296,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 5771362304,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              },
+              "new": null
+            }
+          ],
+          "asleep": {
+            "stored": {
+              "used": 5972688896,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 20000,
+            "waited_ms": 20077,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 5972688896,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          },
+          "later": {
+            "stored": {
+              "used": 5972688896,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 20000,
+            "waited_ms": 20089,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 5972688896,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          },
+          "woken_later": {
+            "at": 1798166625,
+            "whole_ms": 711.837261
+          },
+          "awake_later": {
+            "stored": {
+              "used": 5972688896,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 75000,
+            "waited_ms": 75365,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 5972688896,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          },
+          "removed": {
+            "stored": {
+              "used": 4160749568,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 20000,
+            "waited_ms": 20076,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 4160749568,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          },
+          "slept_once": [
+            {
+              "at": 1798166723,
+              "whole_ms": 314.304782
+            },
+            {
+              "at": 1798166724,
+              "whole_ms": 299.613816
+            },
+            {
+              "at": 1798166725,
+              "whole_ms": 369.438073
+            },
+            {
+              "at": 1798166726,
+              "whole_ms": 325.36593600000003
+            },
+            {
+              "at": 1798166727,
+              "whole_ms": 315.726785
+            }
+          ],
+          "all_removed": {
+            "stored": {
+              "used": 4160749568,
+              "put_away": null,
+              "unpushed": 0
+            },
+            "calm": true,
+            "still_ms": 20000,
+            "waited_ms": 20085,
+            "looks": [
+              [
+                0,
+                {
+                  "used": 4160749568,
+                  "put_away": null,
+                  "unpushed": 0
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

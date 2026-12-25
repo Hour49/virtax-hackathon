@@ -126,7 +126,7 @@ fn followed(setup: &Setup) -> (Result<End, NotYet>, Vec<(String, Look)>) {
 fn a_page_shows_what_is_done_with_the_wish() {
     let (end, seen) = followed(&long_story());
     let at_work = |when: &str| {
-        let words = ["taken", "wish-", "run "];
+        let words = ["taken", "wish-check", "wish-code", "run "];
         words.iter().any(|word| when.starts_with(word))
     };
     let seen: Vec<_> = seen
@@ -152,6 +152,18 @@ fn a_page_shows_what_is_done_with_the_wish() {
     ];
     assert_eq!(seen, expected);
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+}
+
+/// It is the last question about a wish, and a page has no words of its own for it. "It is built again" would be wrong.
+#[test]
+fn while_the_ai_says_what_it_decided_the_page_is_about_the_test() {
+    let (_, seen) = followed(&long_story());
+    let mut asked = seen
+        .iter()
+        .filter(|(when, _)| when.starts_with("wish-cards"));
+    let expected = ("wish-cards 1".to_owned(), working(Doing::RunsTest, 2));
+    assert_eq!(asked.next(), Some(&expected));
+    assert_eq!(asked.next(), None);
 }
 
 /// How far a wish is: the test, the code, the end. In each of the first two, the number of the try.
