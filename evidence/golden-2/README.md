@@ -3,8 +3,10 @@
 One command, in the VM of [infra](../../infra/README.md), and nobody else may be using it:
 
 ```bash
-AI=claude COMES="missed-deadlines put-away handed-in" apps/control/tests/golden-2-live.sh
+AI=claude COMES="missed-deadlines put-away this-week handed-in" apps/control/tests/golden-2-live.sh
 ```
+
+`this-week` stands in `COMES` since release 2 names its renamed label (#144). That is what we expect, and no run has shown it yet: runs 8 to 16 ran without it.
 
 The class app is updated from release 1 to release 2 while people use it. The plan, and what each check would show if something were broken, is in
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
@@ -33,7 +35,7 @@ requests to them and not with a browser. It is the first run with what was built
   four pairs of pages. `this-week` stayed on its old version, which was tested with the new data as safe.
 - **Why `this-week` stays behind, each time.** Its own check has a teacher who sets a task and types into the field "Deadline". Release 2 calls that field "Due date and time", so the step can't be done, whatever the AI writes
   for the parent's page. The AI heard which step failed and that something was not found on `/new-assignment`. It did not hear which label, and gave the same text twice, as in runs 10 to 15. **So this is not the
-  AI's fault.** The check was right for release 1 and is out of date now, and the product can't take over a renamed label yet (#144). With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
+  AI's fault.** The check was right for release 1 and out of date for release 2, and the product couldn't take over a renamed label then. Now release 2 names the new label, and an update gives such a check the new text (#144). No run on virtax has shown yet whether the wish comes along with it. With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
   step that failed, also if it was a 502 (but not if a page gave no answer at all), and for the AI's text it was this one. Git's version stopped earlier in those three runs, in the first scene, with a 502.
   A check plays all its scenes, also after one has failed. So the last scene, which looks at the finished page, ran too, but we store only the first failure and not what that scene said. It can't have passed: it looks
   for the task that the failed step should have set. So nobody has shown that the page is right to the end.
@@ -87,7 +89,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 | 11, `handed-in` | `pupil-3` | Came along. Git alone moved it, and the comparison passed it | Nobody was asked |
 | 1, `missed-deadlines` | `teacher-1` | Came along at the second try. Git's version showed an error page (502) in the wish's own check, twice. The AI's one answer passed the check, and the comparison said "looks different" | `teacher-2`, the owner, after four pairs of pages |
 | 9, `put-away` | `parent-1` | Came along at the first try. Git could not move it. The AI's one answer passed the check, and the comparison said "looks different" | `teacher-2`, the owner, after four pairs of pages |
-| 3, `this-week` | `parent-2` | **Stayed on its old version,** which was tested with the new data as safe. Git's version and the AI's answer, which was the same text twice, failed the wish's own check at the same step, which looks for a label that release 2 has renamed. Git's version has a broken page too, as [first test 2](../first-test-2/run/wish-03/move/result.json) showed. The run names only one reason, because our code passes over a 502 when a later step really fails | Nobody was asked |
+| 3, `this-week` | `parent-2` | **Stayed on its old version,** which was tested with the new data as safe. Git's version and the AI's answer, which was the same text twice, failed the wish's own check at the same step, which looked for a label that release 2 had renamed. Git's version has a broken page too, as [first test 2](../first-test-2/run/wish-03/move/result.json) showed. The run names only one reason, because our code passes over a 502 when a later step really fails | Nobody was asked |
 
 - **The owner's two yeses** came from the test program, as in every run. It opens each pair of pages and looks that the first one is of now and the second one of the new release. It doesn't judge whether a page is good.
 - **The kept pages of the five people** (`-shown/`), read by hand as text, and later in a browser (the end of `parent-1`'s long list only as text): all ten are whole. `teacher-1`, `parent-1` and `pupil-3` have their wish before and after, with "Upcoming work" of release 2 in
@@ -111,7 +113,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 went through the owner's real pages, with requests to them and not with a browser. Nothing was planted.
 
 - **The wishes** ended as in runs 8 and 10: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe. Git alone moved 11. For wish 1 the version that git
-  had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI were stopped by the wish's own check, which still looks for a label that release 2 has renamed (see run 16). Git's version has a broken page of its own too (the table of run 14).
+  had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI were stopped by the wish's own check, which still looked for a label that release 2 had renamed (see run 16). Git's version has a broken page of its own too (the table of run 14).
 - **Pages:** 590 looks of the five people, none was broken and none took over 2 s. The slowest took 1.3 s. One of the five and the four who save were each told once that the app is newer now.
 - **The ledger:** 2,965 commits, half of them in 2 ms or less, 1 in 100 more than 15 ms, the longest 46 ms. In run 12 single ones took 315 to 817 ms. Two things are different since then, the repair and the
   disk that the ledger is on, so this run doesn't say which of them helped.
@@ -121,7 +123,7 @@ went through the owner's real pages, with requests to them and not with a browse
   test jobs of ours did.
 - **The AI:** four questions, 0.74 dollars at list prices.
 - **What it does not show:** it is one run. One normal run with the repair has passed, which does not prove that the cause is gone. The two small jobs of ours ran in its first two minutes, before the
-  update began. The computer was a busy desktop, so the times say nothing about a real server. Wish 3 did not come along, as in every run that passed, and as expected: its check looks for a label that release 2 has renamed. Git's version, the first try, has a broken page too (see run 14).
+  update began. The computer was a busy desktop, so the times say nothing about a real server. Wish 3 did not come along, as in every run that passed, and as expected: its check looked for a label that release 2 had renamed. Git's version, the first try, has a broken page too (see run 14).
 
 ## Run 12, 24 December 2026, 20:15 (`results/golden-2-2026-12-24-181506*`, commit 8632ad6)
 
@@ -205,7 +207,7 @@ and nobody helped by hand.
 | 1, two deadlines missed | The merge broke a page, and its own check saw that. The AI built it again with one question. The comparison said "looks different", the owner said yes, and it came along |
 | 9, messages put away | The merge did not fit. The AI built it again with one question, then the same. The message that was put away is still away |
 | 11, tasks handed in | Git alone moved it, and all three tests passed. Nobody was asked |
-| 3, this week | Failed its own check three times, as expected: git's version had a broken page (502), and the AI's two versions failed at a label that release 2 has renamed and the check still looks for. Its person stays on the old version, which was tested as safe |
+| 3, this week | Failed its own check three times, as expected: git's version had a broken page (502), and the AI's two versions failed at a label that release 2 had renamed and the check still looked for. Its person stays on the old version, which was tested as safe |
 
 - **Pages:** 500 looks by five people, and none was broken. The slowest took 1.6 s. One person was told once that the app is newer now, 0.7 s after the switch.
 - **Saves:** 33 were answered with "saved", and each is in the database once. The longest wait during the switch was 0.3 s. None had to be given back in this run.
