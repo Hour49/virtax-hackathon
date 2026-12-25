@@ -42,6 +42,9 @@ PACE = 14.5
 SLOWEST = 10.0
 # The shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover. A shot's name is its beginning in the plan.
 STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
+# "Send my wish" is pressed 3.3 s into the wish's take (docs/DEMO.md, row 0:31: the form is held for 3.3 s), and the button
+# stands in the lines above the strip, from the left to x=617. A subtitle that begins before the press stands right of it.
+BESIDE = {("film", "0:31"): 3.3}
 CUTS = {"film": ("### Shots, 178 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
 
 # The conditions of the plan, each with what has to be true before somebody names it.
@@ -582,6 +585,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: low,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00141210,&H00141210,0,0,0,0,100,100,0,0,4,6,0,2,60,60,10,1
 Style: above,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00141210,&H00141210,0,0,0,0,100,100,0,0,4,6,0,2,60,60,70,1
+Style: beside,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H00141210,&H00141210,0,0,0,0,100,100,0,0,4,6,0,2,450,60,70,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -589,7 +593,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def as_ass(all_cues, plan, cut, forms, begin=0.0):
-    """For ffmpeg: white on a dark box, in the lowest 130 lines or right above the strip. `begin` is where the film starts in the cut."""
+    """For ffmpeg: white on a dark box, in the lowest 130 lines or right above the strip, and there right of a button while it is
+    pressed (`beside`: its middle is at x=1155, so the longest line that a subtitle may have begins at about x=640).
+    `begin` is where the film starts in the cut."""
     def time(seconds):
         parts = round(seconds * 100)
         return f"{parts // 360000}:{parts // 6000 % 60:02}:{parts // 100 % 60:02}.{parts % 100:02}"
@@ -600,7 +606,10 @@ def as_ass(all_cues, plan, cut, forms, begin=0.0):
         if cue.end <= begin:
             continue
         middle = (cue.start + cue.end) / 2
-        place = next((shot.place for shot in places if shot.start <= middle < shot.end), "low")
+        shot = next((shot for shot in places if shot.start <= middle < shot.end), None)
+        place = shot.place if shot else "low"
+        if shot and cue.start < shot.start + BESIDE.get((cut, shot.name), 0):
+            place = "beside"
         text = cue.text.replace("\n", "\\N")
         lines.append(f"Dialogue: 0,{time(max(0, cue.start - begin))},{time(cue.end - begin)},{place},,0,0,0,,{text}\n")
     if not lines:

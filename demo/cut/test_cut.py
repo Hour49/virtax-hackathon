@@ -136,6 +136,8 @@ class Cut(unittest.TestCase):
         import cut
         rows = cut.read((HERE / "film.txt").read_text(encoding="utf-8"))
         self.assertEqual((rows[0]["start"], rows[-1]["end"]), (0, 178))
+        # The subtitles count the seconds to the press of "Send my wish" from the first picture of the wish's take.
+        self.assertEqual([(row["start"], row["begin"]) for row in rows if row["name"] == "wish"], [(33, 0)])
 
     def test_the_filmed_update_keeps_its_clock_and_only_jumps_forward(self):
         sys.dont_write_bytecode = True
@@ -157,8 +159,11 @@ class Cut(unittest.TestCase):
         self.assertEqual(len(first), 1)
         self.assertIn("A script moves the pointer", first.pop())
         for row in rows:
-            self.assertEqual(sorted((begin, end) for begin, end, _, _ in row["lines"])[0][0], 0)
-            self.assertAlmostEqual(max(end for _, end, _, _ in row["lines"]), row["end"] - row["start"])
+            spans = sorted((begin, end) for begin, end, _, _ in row["lines"])
+            self.assertEqual(spans[0][0], 0)
+            # No moment between two lines of a row is without it either.
+            self.assertEqual([begin for begin, _ in spans[1:]], [end for _, end in spans[:-1]], row["name"])
+            self.assertAlmostEqual(spans[-1][1], row["end"] - row["start"])
 
 
 if __name__ == "__main__":

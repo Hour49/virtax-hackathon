@@ -3,9 +3,10 @@
 # Where one row of the plan is several rows here, the seconds between them follow the letters of what is said over them,
 # and are set once more when the voice is recorded.
 # Takes are not in the repository: `takes/` is the folder given with --takes.
-# The title says for five seconds what Wishtree is. Then one thing to read at a time (the orchestrator, 25 December
-# 2026): the line about Diffy in a box at the upper left from 0:12, when the five copies come, and from 0:14 a box at
-# the upper right with only what the voice does not say. Neither is ever in the strip: this shot's subtitles are there.
+# The title says for five seconds what Wishtree is. Then one box at a time (the orchestrator, 25 December 2026): the
+# line about Diffy at the upper left while the five copies stand there, 0:12 to 0:15.5, and from the red copy to the
+# end of the stored sentence, 0:15.5 to 0:20, a box at the upper right with only what the voice does not say. Two
+# boxes and a subtitle at once were too much to read. Neither is ever in the strip: this shot's subtitles are there.
 shot 0:00 0:05 title
 picture evidence/film/title.png
 shot 0:05 0:10 mistake-code
@@ -14,20 +15,19 @@ shot 0:10 0:12 mistake-code-checks
 picture evidence/film/code-line-checks.png
 shot 0:12 0:15.5 mistake-five-copies
 picture evidence/film/five-copies-change.png
-line 0 3.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
-line 2 3.5 box 1330 30 560 The comparison also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 3.5 box 40 130 540 The old app twice, to know the|noise: Twitter's Diffy, 2015.
 shot 0:15.5 0:17.5 mistake-five-copies-red
 picture evidence/film/five-copies-change-red.png
-line 0 2 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
-line 0 2 box 1330 30 560 The comparison also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 2 box 1330 30 560 It also stops 11 of 20 harmless|changes, and asks a person|about 8 more.
 # The opening ends on the stored sentence, without the tree of run 11 and its line (docs/DEMO.md, row 0:00).
 shot 0:17.5 0:20 mistake-sentence
 picture evidence/film/stored-sentence.png
-line 0 2.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
-line 0 2.5 box 1330 30 560 The comparison also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 2.5 box 1330 30 560 It also stops 11 of 20 harmless|changes, and asks a person|about 8 more.
 shot 0:20 0:33 four-people
 missing four windows at one address, from a recorded live run
 line 0 13 strip All people here are test programs. Nobody has used it yet.
+# The take begins at its first picture: 3.3 s into it "Send my wish" is pressed, and until then the subtitle stands
+# right of the button (BESIDE in demo/subtitles/subtitles.py).
 shot 0:33 0:52 wish
 take evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4
 shot 0:52 1:02 tree

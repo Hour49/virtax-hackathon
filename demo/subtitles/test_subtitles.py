@@ -418,6 +418,13 @@ class Program(unittest.TestCase):
         self.assertRegex(given, r",low,,0,0,0,,We planted a mistake")
         self.assertRegex(given, r",above,,0,0,0,,One school app")
         self.assertRegex(given, r",above,,0,0,0,,Now the app itself")
+        # "Send my wish" is pressed where a subtitle stands above the strip: the one that begins before the press stands right
+        # of the button, and the next one of that shot is in the middle again.
+        self.assertRegex(given, r"Dialogue: 0,0:00:33\.00,0:00:3\d\.\d\d,beside,,0,0,0,,A test program plays a parent")
+        self.assertRegex(given, r",above,,0,0,0,,The AI writes the change")
+        self.assertEqual(given.count(",beside,,"), 1)
+        above, beside = (re.search(rf"^Style: {name},(.*)$", given, re.M)[1].split(",") for name in ("above", "beside"))
+        self.assertEqual([at for at, (one, other) in enumerate(zip(above, beside)) if one != other], [18])  # only MarginL
         # The terminal is a take too: the line about who was killed stands in its strip.
         self.assertRegex(given, r",above,,0,0,0,,A test program made of")
         self.assertIn("ass=all.ass", (self.folder / "ffmpeg.said").read_text())
