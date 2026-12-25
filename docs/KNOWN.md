@@ -380,7 +380,8 @@ State them plainly. The README and the video script are written from this file.
   was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
-- An update was started on virtax fifteen times on 24 and 25 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+- An update was started on virtax fifteen times on 24 and 25 December, two of them with planted mistakes. This does not count one more update on 25 December, in the installation where a wish
+  had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed four times (runs 8, 10, 13 and 14), with 42, 46, 47 and 47 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
