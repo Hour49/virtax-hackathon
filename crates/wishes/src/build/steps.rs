@@ -1,7 +1,7 @@
 //! The plan of a wish, and what its steps do. All that a step knows is the input and what the done steps
 //! say.
 
-use super::app::{App, as_text, read};
+use super::app::{App, Start, as_text, read};
 use super::blocks::Missed;
 use super::code::Built;
 use super::frozen::{self, FrozenCheck};
@@ -118,10 +118,6 @@ pub(super) enum Stop {
     Visit { kind: Kind, why: String },
     /// The same again, but a version can cause it on purpose.
     NoAnswer { kind: Kind, why: String },
-    /// The same, but whoever made the version below can cause it on purpose: no test world started with that one.
-    NoStart { kind: Kind, why: String },
-    /// The wish has ended, because none ever starts with the version below. That says nothing about its own code.
-    Below(No),
     /// A test world can still be there. No wish ends before it is gone.
     Left { kind: Kind, why: String },
 }
@@ -129,6 +125,11 @@ pub(super) enum Stop {
 pub(super) fn later(error: impl HasKind + ToString) -> Stop {
     let (kind, why) = (error.kind(), error.to_string());
     Stop::Later { kind, why }
+}
+
+pub(super) fn no_answer(error: impl HasKind + ToString) -> Stop {
+    let (kind, why) = (error.kind(), error.to_string());
+    Stop::NoAnswer { kind, why }
 }
 
 pub(super) fn left(error: impl HasKind + ToString) -> Stop {
@@ -144,9 +145,8 @@ impl Stop {
             | Self::Later { why, .. }
             | Self::Visit { why, .. }
             | Self::NoAnswer { why, .. }
-            | Self::NoStart { why, .. }
             | Self::Left { why, .. } => why,
-            Self::No(no) | Self::Below(no) => no.to_string(),
+            Self::No(no) => no.to_string(),
         }
     }
 
@@ -155,9 +155,7 @@ impl Stop {
             Self::Later { kind, .. }
             | Self::Visit { kind, .. }
             | Self::NoAnswer { kind, .. }
-            | Self::NoStart { kind, .. }
             | Self::Left { kind, .. } => kind,
-            Self::Below(_) => "fleet: the version below never starts",
             // These end a try or the wish, so none of them gets here.
             Self::Unusable(_) | Self::No(_) | Self::NotTyped { .. } => "builder: no end for a try",
         }
@@ -312,7 +310,7 @@ impl Step for WishStep {
             let stand = stand.map_err(|error| self.waits(later(error)))?;
             let done = match self.job.work(self.does, stand).await {
                 Ok(done) => done,
-                Err(Stop::No(no) | Stop::Below(no)) => Done::No(no),
+                Err(Stop::No(no)) => Done::No(no),
                 Err(stop) => return Err(self.waits(stop)),
             };
             serde_json::to_value(&done).map_err(|error| self.waits(later(error)))
@@ -430,6 +428,7 @@ impl Job {
             parent: made_of.point().clone(),
             school,
             files,
+            start: Some(made_of.into()),
         })
     }
 
@@ -459,12 +458,29 @@ impl Job {
         Ok(made_of)
     }
 
+    /// What the test worlds start from. A row of an older program doesn't say that. Then the ledger has to, and only if
+    /// the parent still has the build that the files are from: another one can name other files. These have to be the ones
+    /// of the ledger, too, or the tests would run with other files than people get.
+    pub(super) async fn start_of(&self, app: &App) -> Result<Start, Stop> {
+        if let Some(start) = &app.start {
+            return Ok(start.clone());
+        }
+        let made_of = self.made_of(&app.release).await?;
+        if *made_of.point() != app.parent || !app.has_all_of(&made_of) {
+            return Err(Stop::No(No::Updated));
+        }
+        Ok(made_of.into())
+    }
+
     /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.
     pub(super) async fn ask(
         &self,
+        app: &App,
         question: &Question,
         advice: &str,
     ) -> Result<Result<String, Done>, Stop> {
+        // If that ends the wish, nobody has to pay for the answer first.
+        self.start_of(app).await?;
         let why = match self.tools.ports.model.ask(question).await {
             Ok(reply) => return Ok(Ok(reply.text)),
             Err(ModelError::CutOff) => {
@@ -495,7 +511,7 @@ impl Job {
             last,
         };
         let question = about.question(settings, try_number);
-        let answer = match self.ask(&question, "Write a shorter test.").await? {
+        let answer = match self.ask(app, &question, "Write a shorter test.").await? {
             Ok(answer) => answer,
             Err(done) => return Ok(done),
         };

@@ -4,7 +4,7 @@ use crate::Answer;
 use crate::files::MadeOf;
 use crate::formats::check::{Check, SavedCheck};
 use crate::formats::release::{AppSource, ContractVersion, LabelRename, Migration, Rename};
-use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
+use crate::ids::{FamilyId, PersonId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::kept_pages::Differs;
 use crate::ports::live::StoreError;
@@ -77,7 +77,8 @@ pub enum YesNotWritten {
 /// One try to bring a wish to the new release (spec 05, "Build every version again"). `updates::rebuild`
 /// does it, and the run of the update asks for it.
 ///
-/// **What a try is:** a new fork of the new parent, the change in it, and a clean point.
+/// **What a try is:** a new fork of the new main app, the files of every wish on the way and of the change in it, and a
+/// clean point.
 /// - Try 1 carries the change over with a three-way merge. If it does not fit, the same try asks the AI.
 /// - Tries 2 and 3 always ask the AI, because what the try before made did not pass.
 ///
@@ -124,16 +125,16 @@ pub struct TryOrder {
 pub struct NewParent {
     pub version: AppVersion,
     pub on: BuiltOn,
-    /// The new version is published from here. If it is another wish, its machine can say anything about its
-    /// files, so they come from `made_of`.
-    pub point: PointId,
+    /// The new version starts from `made_of.main`, with the files of these builds. If the parent is another wish, its
+    /// own machine can say anything about its files, and nobody needs it.
     pub made_of: MadeOf,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuiltAgain {
-    /// It has `order.check`, unchanged, and `hash` is `BuildHash::of` the parent's `on`, `files` and that one.
-    /// `clean_point` was published as `order.version`. No check ran on it yet.
+    /// It has `order.check`, unchanged. `files` are those of its own change, also if more were published. `hash` is
+    /// `BuildHash::of` the parent's `on`, `files` and that check. `clean_point` was published as `order.version`. No
+    /// check ran on it yet.
     pub build: Build,
     pub how: How,
 }
@@ -143,7 +144,7 @@ pub enum NoBuild {
     /// It costs a try, because the same one would end the same way or be paid again:
     /// - the answer of the AI breaks the format or does not fit the files, or what it makes does not start,
     /// - a question that may have been paid got no answer (`ModelError`),
-    /// - the new parent is another wish, and what is published from its machine does not get ready,
+    /// - the new parent is another wish, and what is published with its files does not get ready,
     /// - a build on the way to the new parent does not make the files that it names,
     /// - the AI has to be asked, and a file of the new app is no UTF-8 text with LF line ends.
     ///

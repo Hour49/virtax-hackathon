@@ -8,13 +8,14 @@ use serde_json::json;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::pin::{Pin, pin};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 use yours_core::access::{PersonAccess, Role};
+use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::{Hash, PersonId, PointId, VersionId};
+use yours_core::ids::{Hash, MachineId, PersonId, PointId, VersionId};
 use yours_core::operation::{NoHook, Operation, Runner};
 use yours_core::ports::fleet::{Fleet, TestWorld};
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
@@ -134,6 +135,16 @@ impl Idea {
     }
 }
 
+/// Every file of an app, by its path.
+type Files = BTreeMap<String, Hash>;
+
+fn hashes(files: Vec<SourceFile>) -> Files {
+    let files = files.into_iter();
+    files
+        .map(|file| (file.path.to_string(), Hash::of(&file.content)))
+        .collect()
+}
+
 /// A clone is the same stage.
 #[derive(Clone)]
 pub struct Stage {
@@ -149,6 +160,8 @@ pub struct Stage {
     pub outside: Arc<Outside>,
     /// The clean point of the main app.
     pub base: PointId,
+    /// The app machine of each run of a check, with all files that were in it.
+    tested: Arc<Mutex<Vec<(MachineId, Files)>>>,
     before: Vec<String>,
     /// These two keep nothing in memory between two calls, so a restart changes nothing about them.
     runner: Arc<Runner>,
@@ -228,6 +241,7 @@ impl Stage {
             model: Arc::new(FakeModel::new(answers.collect())),
             outside,
             base,
+            tested: Arc::default(),
         }
     }
 
@@ -286,10 +300,12 @@ impl Stage {
     }
 
     fn new_builder(&self, ports: &Ports) -> Builder {
-        let platform = self.platform.clone();
+        let (platform, tested) = (self.platform.clone(), self.tested.clone());
         // A run finds the page if one of the files has its name.
         let judge = move |check: &Check, _: Option<&_>, world: &TestWorld| {
             let files = run(platform.read_all(&world.app)).unwrap();
+            let found = (world.app.clone(), hashes(files.clone()));
+            tested.lock().unwrap().push(found);
             let page = check.names.links.as_slice()[0].as_str();
             let is_there = |content: &[u8]| String::from_utf8_lossy(content).contains(page);
             let fails = match files.iter().any(|file| is_there(&file.content)) {
@@ -369,14 +385,20 @@ impl Stage {
     }
 
     /// Every file in this machine.
-    pub fn files(&self, serves: &Serves) -> BTreeMap<String, Hash> {
+    pub fn files(&self, serves: &Serves) -> Files {
         let lease = run(self.fleet.lease(&World::Live, serves)).unwrap();
         let files = run(self.platform.read_all(lease.machine())).unwrap();
         lease.finish();
-        let files = files.into_iter();
-        files
-            .map(|file| (file.path.to_string(), Hash::of(&file.content)))
-            .collect()
+        hashes(files)
+    }
+
+    /// The last run of a check: the clean point that its app was started from, and every file that was in it.
+    pub fn last_tested(&self) -> (PointId, Files) {
+        let tested = self.tested.lock().unwrap();
+        let (app, files) = tested.last().unwrap().clone();
+        let worlds = self.machines.worlds();
+        let its = worlds.into_iter().find(|world| world.app == app);
+        (its.unwrap().from, files)
     }
 
     /// A page of `steps` that Ana has open now. A save from it can also arrive much later.

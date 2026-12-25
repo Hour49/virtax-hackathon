@@ -111,17 +111,6 @@ fn costs_a_try(answer: &Result<How, NoBuild>) -> bool {
     }
 }
 
-/// No version can remove a clean point. Whoever did it, the run reads the row of the parent again.
-#[test]
-fn a_new_parent_that_is_gone_is_our_own_trouble() {
-    for number in 1..=3 {
-        for story in [Story::fits(), Story::fits().on_a_wish()] {
-            let answer = answers(&story, number, start(App::NewParent, FleetError::NotBuilt));
-            assert!(!costs_a_try(&answer), "try {number}: {answer:?}");
-        }
-    }
-}
-
 /// Somebody can say no to a trial while its update goes on. There is nothing to ask about and nothing to start.
 #[test]
 fn an_old_version_without_a_build_waits_for_the_next_look_of_the_run() {
@@ -155,14 +144,12 @@ fn a_machine_that_ends_itself_holds_up_nobody() {
         for (story, app) in [
             (&on_a_wish, App::OldParent),
             (&on_a_wish, App::WithWish),
+            (&on_a_wish, App::NewParent),
             (&on_the_main_app, App::WithWish),
         ] {
             let answer = answers(story, 1, start(app, error.clone()));
             assert_eq!(answer, Ok(How::CarriedOver), "{app:?}: {error:?}");
         }
-        // When the new version is published from it.
-        let broken = start(App::NewParent, error.clone());
-        only_a_wish_as_parent_costs_a_try(2, &broken);
         // `Rebuild` starts only main apps, so this is never about the parent.
         let broken = Broken {
             answer: Some(error.into()),
@@ -239,9 +226,7 @@ fn nobody_is_blamed_for_a_machine_that_ends_while_it_is_published() {
     };
     let [hangs, ends] = by_a_guest();
     // Nobody looks at the parent alone, so nobody can say that it was the parent.
-    let parent = hears(start(App::NewParent, ends.clone()));
     let ended = published(ends);
-    assert_eq!(parent, ended);
     assert!(!ended.contains("built on"), "{ended}");
     assert_ne!(ended, published(hangs), "as if it were the change");
 }
@@ -264,12 +249,12 @@ fn whatever_else_the_fleet_says_is_our_own_trouble() {
         PlatformError::Full { why: why() }.into(),
         PlatformError::Gone.into(),
     ] {
-        for app in [App::OldMain, App::NewMain, App::NewParent] {
+        for app in [App::OldMain, App::NewMain] {
             let answer = answers(&Story::fits().on_a_wish(), 1, start(app, error.clone()));
             assert!(!costs_a_try(&answer), "{app:?}: {error:?}: {answer:?}");
         }
         // Nobody needs these machines.
-        for app in [App::OldParent, App::WithWish] {
+        for app in [App::OldParent, App::WithWish, App::NewParent] {
             let answer = answers(&Story::fits().on_a_wish(), 1, start(app, error.clone()));
             assert_eq!(answer, Ok(How::CarriedOver), "{app:?}: {error:?}");
         }

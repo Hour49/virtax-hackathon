@@ -52,15 +52,12 @@ impl Job {
                 Ok(_)
                 | Err(Stop::Unusable(_) | Stop::NotTyped { .. } | Stop::No(No::Owner { .. })) => {}
                 Err(stop @ Stop::Left { .. }) => return Err(stop),
-                // The list is only information, so our own trouble does not stop the wish, and neither does a version
-                // below that starts no more.
+                // The list is only information, so our own trouble does not stop the wish.
                 Err(
                     stop @ (Stop::No(_)
-                    | Stop::Below(_)
                     | Stop::Later { .. }
                     | Stop::Visit { .. }
-                    | Stop::NoAnswer { .. }
-                    | Stop::NoStart { .. }),
+                    | Stop::NoAnswer { .. }),
                 ) => {
                     let (wish, kind) = (&self.asked.wish.version, stop.kind());
                     tracing::warn!(%wish, block = number, kind, "nobody looks at this block");

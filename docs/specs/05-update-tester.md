@@ -169,7 +169,7 @@ The room can still go away later, when many people come. Then the update waits a
 1. After a switch, `cannot_start` is set for each old version that has no new one that passed and is not known to be safe. That includes one that was accepted in the last moment and is in no test. This comes first, so that nobody can go back to it while the rest is cleared up.
 2. A new version that passed becomes a candidate for sharing again, if the old one was shared.
 3. The test worlds, the point of the copy and the pages that were kept for the owner go away.
-4. The clean points of versions that nobody uses go away. **These count as used:** the version of everybody's row, also of a running trial; every accepted version, until a newer one of its family is accepted and works with the live release; and every version that one of these is built on. The row of a version stays, without its build.
+4. The clean points of versions that nobody uses go away. **These count as used:** the version of everybody's row, also of a running trial; every accepted version, until a newer one of its family is accepted and works with the live release; and every version that one of these is built on. The next update still needs such a one: the files of the versions on top are made from its change, and they are compared with it. The row of a version stays, without its build.
 5. If the update stopped, all new versions and the new release go away, unless that release is live.
 
 The tries end with the update. The wish itself is always kept.
@@ -275,7 +275,7 @@ A copy starts with the memory of the live database, including its open connectio
 
 Parents first. For each version:
 
-1. Start from the new parent's clean point.
+1. Start from the clean point of the new main app, also for a wish on another wish. The new machine gets the files of all wishes on the way and of the new change in one go, each file once, as it is at the end. So nothing is built on the machine of another wish, and nothing of its memory comes along.
 2. Carry the saved change over with a normal three-way merge: old app, changed app, new app. The files of all three come from the main apps and the ledger, and never from the machine of a wish (below).
 3. If that fails, or the check fails, ask the AI to build the wish again. It gets the user's words, the old patch, the check's names, which step failed and what the page showed. It never gets the expectations.
 4. At most three tries, each from a new fork.
@@ -291,7 +291,7 @@ Parents first. For each version:
 | The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart. **Without the text of a page and without what stands after the `?` of its address,** because the tests run in a copy of the live data. The address itself stays only if it is on the owner's list of pages. For every other one it says `/a-page-that-is-not-in-the-owners-list`, because a version chooses its own addresses and could write a word of a page there |
 | After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
 
-**Where the files come from** (`crates/core/src/files.rs`). Whoever made a wish decides what its machine says about its files. So only a fresh machine from the clean point of a release's main app is asked for them: that of the new release in every try, and that of the old one in try 1. No person has ever used such a machine, and only the owner's code ran in it. The files of a wish are **made**: those of the main app, then the change of each build on the way up to it, from the ledger. Each build has to give exactly the files that it names, with the same hashes. The run looks up the way (`made_of`), and the try makes the files (`files_of`). What it publishes is made from the new change alone, so the next update can make it again.
+**Where the files come from** (`crates/core/src/files.rs`). Whoever made a wish decides what its machine says about its files. So only a fresh machine from the clean point of a release's main app is asked for them: that of the new release in every try, and that of the old one in try 1. No person has ever used such a machine, and only the owner's code ran in it. The files of a wish are **made**: those of the main app, then the change of each build on the way up to it, from the ledger. Each build has to give exactly the files that it names, with the same hashes. The run looks up the way (`made_of`), and the try makes the files (`files_of`). **There are two lists.** The build names only the files that its own change makes (`Build::files`), so the next update can make them again. The fleet gets these and the ones of every build on the way (`NewBuild::files`), because it starts from the main app.
 
 | | Something of it is gone | The files are not as they were built | The main app gives no files |
 |---|---|---|---|

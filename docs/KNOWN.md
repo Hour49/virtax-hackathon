@@ -34,13 +34,16 @@ State them plainly. The README and the video script are written from this file.
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
   Chromium and Firefox, on 25 December. It needs that click, and can only do what the teacher may do. A style in the text can hide or
   cover parts of the page. The AI is told to escape every text, and nothing of ours looks for one that a version forgot.
-- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
-  believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. Only
+  its files get there: each such machine starts from the main app, and gets the files of all wishes on the way from the ledger. What
+  is only in the memory of a wish's machine stays there.
 - At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
   has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
-  them need 528 worlds.
-- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, twice, by git and
+  them need 528 worlds. For each new version the ledger keeps all files of the wishes below it, whole. Nobody has measured how much
+  that is, nor how much memory a fork shares now that it starts from the main app and not from the wish below.
+- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, three times, by git and
   without the AI (25 December, one pair, with a stand-in for virtax): each time the user had both wishes on release 2 (`apps/control/tests/whole-update.sh`).
+  Only in the third run did the new versions start from the main app, as they do now.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
@@ -308,6 +311,10 @@ State them plainly. The README and the video script are written from this file.
   three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
+- **A slow wish can hold up a new wish that is built on it:** if a run of the test takes over 120 seconds without the new change,
+  the new wish waits until the next release is live. While it is tried again, it holds one of these two places and the memory of
+  its test worlds. An update doesn't wait for it, but on a server with just enough room that memory can make it say "not now".
+  Found by reading, not run.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
@@ -460,8 +467,8 @@ State them plainly. The README and the video script are written from this file.
 
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
-- A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
-  because that can be our own trouble. So a version that is silent now and then can still pass.
+- A wish counts as checked when its check passes twice. If the version's machine is gone, the run is done again up to two times,
+  because that can be our own trouble. So a version that ends its machine now and then can still pass. If a page hangs, the check fails.
 - **Which stored runs show a real AI,** always through `claude -p` and with one model (`claude-opus-5-6`):
   - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
     app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.
