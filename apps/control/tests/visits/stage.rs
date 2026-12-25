@@ -436,6 +436,7 @@ async fn machine(
         disk: platform.disk(&id).unwrap(),
         network,
         last_used: now(),
+        sleeps: 0,
     };
     ledger.save_machine(&row).await.unwrap();
     id

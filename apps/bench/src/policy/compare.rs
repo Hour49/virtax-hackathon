@@ -155,7 +155,8 @@ mod tests {
         World {
             costs: Costs {
                 memory_bytes: 22 << 20,
-                stored_bytes: 256 << 20,
+                disk_bytes: 64 << 20,
+                sleep_bytes: 192 << 20,
                 disk_per_memory: 50,
                 wake: Duration::from_millis(112),
                 start: Duration::from_millis(294),

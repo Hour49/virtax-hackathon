@@ -36,7 +36,7 @@ every count closes
 If one doesn't, the script says which and ends with 1, and nothing is drawn. If a file is cut off or can't be read, or if it can't tell which disk is a point's, it
 counts nothing and ends with 2. [The tests](test_count.py) take out each "made" and each "removed" in turn, and cut the file off after each line.
 
-**Why 60 networks for 101 machines?** A person's version has a network of its own. A test world has one for its database and its app, or its two apps
+**Why 60 networks for 101 machines?** A person's version has a network of its own. A test world has one for its database and its one or two apps
 ([`copy_world`](../../crates/fleet/src/machines/build.rs)). Nobody uses a test world, and it is removed as a whole.
 
 ## What it doesn't show

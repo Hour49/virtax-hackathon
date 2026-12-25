@@ -370,11 +370,11 @@ def it_passed(name):
     return {name: read(f"{update()}.txt")}
 
 
-def linked(row, folder):
-    """The raw file in this folder that this row of the table links to, without its ending."""
+def linked(row, folder, which=0):
+    """The raw file in this folder that this row of the table links to, without its ending. `which`: if there are more."""
     begin, end = table()
     line = next(line for line in README[begin:end].splitlines() if row in line)
-    return re.search(rf"\]\((evidence/{folder}/results/[^)]+)\.txt\)", line)[1]
+    return re.findall(rf"\]\((evidence/{folder}/results/[^)]+)\.txt\)", line)[which]
 
 
 def planted_run():
@@ -463,21 +463,26 @@ def a_third_person(wishes):
     wishes.append(wish_in("accepted")(wishes) | {"author": "somebody else", "id": "another", "family": "another", "state": "trying"})
 
 
-def killed():
-    """The raw file of the run in which our own server was killed, without its ending."""
-    return linked(KILLED, "kill-switch")
+def killed(which=0):
+    """The raw file of the first or the second run in which our own server was killed, without its ending."""
+    return linked(KILLED, "kill-switch", which)
 
 
-def a_save_less_after_the_second_kill():
+def in_each_run_with_kills(old, new):
+    return once(f"{killed()}.txt", old, new) | once(f"{killed(1)}.txt", old, new)
+
+
+def a_save_less_after_the_second_kill(which=0):
     """In the run's file and in the list of the saves."""
-    name, count = f"{killed()}.txt", re.search(r"after going forward: each of (\d+) answered", read(f"{killed()}.txt"))
-    return once(name, count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{killed()}-saves.txt", " saved\n", " unknown\n")
+    name, count = f"{killed(which)}.txt", re.search(r"after going forward: each of (\d+) answered", read(f"{killed(which)}.txt"))
+    return once(name, count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{killed(which)}-saves.txt", " saved\n", " unknown\n")
 
 
 # Words of the first cell of each row that turns red, one change in the raw files, and by how much the counts of some
 # numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 UPDATE, PLANTED_ROW, A_SENTENCE, HOSTILE, SCENES = "An update", "The same update", "From a sentence", "A hostile version", "attack scenes"
 KILLED = "Our own server"
+THIRD_KILLED = "evidence/kill-switch/results/kill-switch-2026-12-24-000000"
 BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "sentences, built by agents", "Faults", "A real app"
 CHANGES = {
     "a check less": ([UPDATE], one_check_less, [-1, -1]),
@@ -506,13 +511,16 @@ CHANGES = {
     "a third person in each run": ([A_SENTENCE], lambda: in_each_run(a_third_person), [1]),
     "in each run, the one who kept it said no": ([A_SENTENCE], lambda: in_each_run(said_no), [-1, 1]),
     "a check less in the run with kills": ([KILLED], lambda: without_lines(f"{killed()}.txt", "Cai uses his own version"), [-1, -1]),
-    "a kill less": ([KILLED], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), [-1]),
-    "a save less after the first kill": ([KILLED], lambda: once(f"{killed()}.txt", "after going back: each of 51 ", "after going back: each of 50 "), [-1]),
+    "a check less in the second run with kills": ([KILLED], lambda: without_lines(f"{killed(1)}.txt", "Cai uses his own version"), [-1, -1]),
+    "a kill less in each run": ([KILLED], lambda: in_each_run_with_kills("ok  control ended by kill -9", "ok  control ended by itself"), [-1]),
+    "a kill less in one run": ([KILLED], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), []),
     "a save less after the second kill": ([KILLED], a_save_less_after_the_second_kill, [-1]),
+    "a save less in the second run with kills": ([KILLED], lambda: a_save_less_after_the_second_kill(1), [-1]),
     "the list of the saves has one less": ([KILLED], lambda: once(f"{killed()}-saves.txt", " saved\n", " unknown\n"), []),
     "the run with kills ended with 1": ([KILLED], lambda: once(f"{killed()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
-    "both kills at one step": ([KILLED], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), [-1]),
-    "a second run with kills": ([KILLED], lambda: dict.fromkeys(("evidence/kill-switch/results/kill-switch-2026-12-24-000000.txt", f"{killed()}.txt"), read(f"{killed()}.txt")), [1]),
+    "both kills at one step in each run": ([KILLED], lambda: in_each_run_with_kills('at the step "let saves in"', 'at the step "switch"'), [-1]),
+    "both kills at one step in one run": ([KILLED], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), []),
+    "a third run with kills": ([KILLED], lambda: {f"{name}{end}": read(f"{killed()}{end}") for name in (THIRD_KILLED, killed()) for end in (".txt", "-saves.txt")}, [1]),
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
     "an attack less": ([HOSTILE, SCENES], one_attack_less, [-1, -1, -1, -1, -1]),

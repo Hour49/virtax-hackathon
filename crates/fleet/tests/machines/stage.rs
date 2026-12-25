@@ -280,7 +280,8 @@ impl Stage {
 
     /// Long enough for a fork without visitors to go to sleep.
     pub async fn put_idle_to_sleep(&self) {
-        self.clock.pass(Settings::default().sleep_after.as_secs());
+        self.clock
+            .pass(Settings::default().costs.times(0).sleep_after.as_secs());
         self.fleet.tidy().await.unwrap();
     }
 
