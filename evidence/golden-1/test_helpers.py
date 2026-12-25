@@ -1,4 +1,5 @@
-"""What own_test and red_without in helpers.sh make of what the builder writes into the log and into the ledger."""
+"""What own_test, red_without and cards_of in helpers.sh make of what the builder writes into the log and into the ledger, and
+what the end of live.sh says about the AI."""
 import json
 import sqlite3
 import subprocess
@@ -98,6 +99,76 @@ class RedWithout(unittest.TestCase):
     def test_there_is_no_ledger(self):
         command = ["bash", "-euc", '. "$0"; red_without /nowhere/live.ledger a', str(HERE / "helpers.sh")]
         self.assertEqual(subprocess.run(command, capture_output=True, text=True).stdout.strip(), "nobody knows")
+
+
+
+def cards(*missing, shown=()):
+    return {"name": "cards", "state": {"done": {"cards": {"shown": list(shown), "missing": list(missing)}}}}
+
+
+SHOWN = cards({"bad": 2}, {"not_shown": 3}, shown=["Work handed in late counts as missed."])
+STUBS = r"""
+. "$1/apps/control/tests/live-helpers.sh"; . "$2/helpers.sh"; . "$2/behind.sh"
+work=$3 ROOT=$3 RESULTS=results NAME=golden-1 stamp=now
+look() { :; }; stop_control() { :; }; of_the_account() { :; }
+"""
+
+
+def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards"), unpaid=()):
+    """The last part of live.sh itself, with a ledger in which the two wishes have these steps: its exit code and its red lines."""
+    script = (HERE / "live.sh").read_text()
+    begin = script.index('part "the AI, and what is kept"')
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        for name in ("ai", "shots", "results"):
+            (work / name).mkdir()
+        spent = [{"spent_before_micro_dollars": 0}]
+        for call, prompt in enumerate(prompts, 1):
+            spent.append({"call": call, "reserved": 9, "prompt": prompt})
+            spent.append({"call": call, "cost": 0 if prompt in unpaid else 5})
+        (work / "ai/spent.jsonl").write_text("".join(json.dumps(one) + "\n" for one in spent))
+        (work / "ledger.json").write_text('{"versions": []}')
+        (work / "control.said").write_text("".join(line("true", wish=wish) * 2 for wish in (WISH, OTHER)))
+        base = sqlite3.connect(work / "live.ledger")
+        base.execute("CREATE TABLE operations (place INTEGER PRIMARY KEY, id TEXT, kind TEXT, state TEXT, rest TEXT)")
+        for who, wish, steps in (("parent-1", WISH, first), ("parent-2", OTHER, second)):
+            (work / f"build-{who}").write_text(f"{wish} hash point\n")
+            rest = {"input": {"wish": {"author": who, "version": wish}}, "steps": [FROZEN, *steps]}
+            base.execute("INSERT INTO operations (id, kind, state, rest) VALUES (?, 'build-wish', 'done', ?)", (who, json.dumps(rest)))
+        base.commit()
+        base.close()
+        command = ["bash", "-euo", "pipefail", "-c", STUBS + script[begin:], "live.sh", str(HERE.parents[1]), str(HERE), folder]
+        ran = subprocess.run(command, capture_output=True, text=True)
+        return ran.returncode, [said for said in ran.stdout.splitlines() if said.startswith("FAILED")], ran.stdout + ran.stderr
+
+
+class TheCards(unittest.TestCase):
+    def test_it_says_how_many_each_wish_got(self):
+        code, red, said = end_of_live([SHOWN], [cards()])
+        self.assertEqual((code, red), (0, []), said)
+        self.assertIn("the cards of parent-1's wish: 1 shown, 2 not (bad 2, not_shown 3)\n", said)
+        self.assertIn("the cards of parent-2's wish: 0 shown, 0 not\n", said)
+
+    def test_one_wish_without_an_answer_is_red_though_the_other_has_cards(self):
+        for its, why in (
+            ([cards("no_answer")], "no answer"),
+            ([cards("bad_answer")], "an answer that can't be read"),
+            ([], "nobody knows"),
+            ([{"name": "cards", "state": "waiting"}], "nobody knows"),
+            ([{"name": "cards", "state": {"done": "skipped"}}], "nobody knows"),
+        ):
+            for first, second, who in ((its, [SHOWN], "parent-1"), ([SHOWN], its, "parent-2")):
+                with self.subTest(why=why, who=who):
+                    code, red, said = end_of_live(first, second)
+                    self.assertEqual(code, 1, said)
+                    self.assertEqual(red, [f"FAILED  the question about the cards of {who}'s wish got an answer that can be read: wanted 'yes', got '{why}'"])
+
+    def test_a_question_that_was_never_asked_or_never_answered_is_red(self):
+        for others in ({"prompts": ("wish-check", "wish-code")}, {"unpaid": ("wish-cards",)}):
+            with self.subTest(others):
+                code, red, said = end_of_live([SHOWN], [SHOWN], **others)
+                self.assertEqual((code, len(red)), (1, 1), said)
+                self.assertIn("the AI was asked for the cards", red[0])
 
 
 if __name__ == "__main__":
