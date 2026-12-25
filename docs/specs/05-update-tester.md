@@ -143,9 +143,11 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 
 **A form says only what is wrong first,** and that can be something else: a choice or a field that only the wish has. So in front of each form that gets a new label stands the same form with this one label alone, and only this copy answers for the label. It looks only into that form, so the old text elsewhere on the page doesn't count. The whole form still comes after it, because a later step can follow a link by a text that was typed there. A copy that finds nothing ends its scene, so of two new labels in one form only the first one is asked.
 
+**A row or a form that is there twice says nothing about the label** (`ambiguous_target`), because a step looks for them first. So "twice" means the old label only in a step without a `within` whose form, if it has one, is found by this same label.
+
 | The old check, at the steps that get a new label | Then |
 |---|---|
-| Finds nothing at each of them, or never comes that far | The try goes on |
+| Finds nothing at each of them, finds its row or its form twice, or never comes that far | The try goes on. The new version still has to pass its check with the new text |
 | Anything else at one of them: the label is there, or it is there twice | The old label is still there, so the list fits only half. The try is used up, and no AI is asked |
 | No clear answer: a step got none, or an error page that can be our own silence, or the run was cut off, or its 120 seconds were over, or the check can't be used there | Nobody knows. **If the plain new app ran there:** "not now", and we look at it ("Whose fault is it?"). If it has no trouble, the go counts, so after three goes the version stays "unsure". **If a wish ran there:** the try is used up, if our server is quick enough |
 | A failure of our own | The go is given back ("Whose fault is it?"). If a wish ran there, the plain new app is looked at first |
@@ -155,7 +157,7 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 - **The AI never hears of the list.** Its question has the names as they were frozen. If the last try was used up because of a label, the owner reads which one, and the next question names neither text.
 - **Why an unclear answer of the plain new app has a limit:** the steps come from the wish, and some end in the same way each time, such as a link that leads out of the app. Without a limit, one wish could hold up the update for everybody.
 - **What it costs:** one more world with two machines for each go at such a try.
-- **What it can't see:** a wrong pair, where the old text is really gone and the new one belongs to another field. Only the person who reads the entry can. And what stands behind the wish's own link, because the proof runs without the wish.
+- **What it can't see:** a wrong pair, where the old text is really gone and the new one belongs to another field. Only the person who reads the entry can. What stands behind the wish's own link, because the proof runs without the wish. And an old label in a row or a form that is there twice, or in a form with two buttons that is found by its heading or its ID.
 
 | The owner reads on the line of the version | When |
 |---|---|
