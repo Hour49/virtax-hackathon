@@ -323,7 +323,7 @@ class Recorded(unittest.TestCase):
             self.assertEqual(links, [("/", "Wishtree"), ("/end-it/", "End our server at any moment"), *faults])
             self.assertIn("our update code in your browser, virtax and the database are stand-ins there", made.page.text)
             # Never the link without what is no virtax there.
-            self.assertEqual(made.page.text.count("The pages are a recording from containers, and nothing there is virtax."), len(faults))
+            self.assertEqual(made.page.text.count("The pages are a recording from containers with a stand-in for the database, and nothing there is virtax."), len(faults))
 
 
 class GoldenPathThree(unittest.TestCase):

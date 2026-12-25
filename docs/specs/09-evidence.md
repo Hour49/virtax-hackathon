@@ -422,7 +422,7 @@ with its version or "without virtax" with what the file says about the fake, the
   will need a review first, and that sharing is not open yet.
 - **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
   Its title is "Try to break it · Wishtree".
-- **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. Under "A broken version" it leads to `/past-us/`, and says that nothing there is virtax. It has no others.
+- **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. Under "A broken version" it leads to `/past-us/`, and says that the database was a stand-in and nothing there is virtax. It has no others.
 
 | Line of a `--faults` file | `data-state` | What it says |
 |---|---|---|
