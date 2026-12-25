@@ -9,7 +9,7 @@ use yours_core::text::Text;
 use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::No;
+use yours_wishes::build::{Card, No};
 use yours_wishes::owner::ForOwner;
 
 fn text(words: &str) -> WishWords {
@@ -104,6 +104,13 @@ fn states() -> Vec<(Now, bool)> {
             Now::Again {
                 words: words(),
                 card: None,
+            },
+            true,
+        ),
+        (
+            Now::Again {
+                words: words(),
+                card: Some(Card::new("The list is on a page of its own.").unwrap()),
             },
             true,
         ),
