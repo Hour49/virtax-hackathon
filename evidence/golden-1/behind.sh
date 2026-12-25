@@ -71,6 +71,17 @@ red_then_green() { # LEDGER-FILE PERSON...
         expect "the own test of $who's wish was red without the change, and green twice with it" "red, true true" "${red%%, and*}, $(green_with "$version")"
     done
 }
+# At the end too. A wish without a card is fine if the AI was heard.
+the_cards_came() { # LEDGER-FILE PERSON...
+    local who version cards
+    for who in "${@:2}"; do
+        version=$(cut -d ' ' -f 1 "$work/build-$who") || version=none
+        cards=$(cards_of "$1" "$version")
+        echo "            the cards of $who's wish: $cards"
+        expect "the question about the cards of $who's wish got an answer that can be read" yes "$([[ $cards == [0-9]*" shown, "* ]] && echo yes || echo "$cards")"
+        expect "every card of $who's wish could be tried: our own side was not in trouble" yes "$([[ $cards == *not_tried* ]] && echo "$cards" || echo yes)"
+    done
+}
 said_yes() { # PERSON
     local version epoch trial trial_epoch machine
     look
