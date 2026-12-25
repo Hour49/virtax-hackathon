@@ -25,8 +25,8 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **What was known before.** The wishes of the page had met the same release in an earlier test. `KNOWN` in `fill.py` has what became of each there, and
   the page says "they ended the same way" only if that is so for each of them. A wish that is not in it writes nothing. Élia's card says that we chose her
   wish (`CHOSEN`). A card of somebody who keeps the old version says when our check would have stopped a right version too, by our own fault: at a step of the
-  frozen check that looks for something the release has renamed (`OUR_CHECK`). It says beside it that git's version had a broken page too. The run says that itself, or its build is the
-  one that had it in earlier runs (`GITS_VERSION_BROKE`); if neither is so, nothing is written. A card of a version that looked different says that it needed the owner's yes and who gave it.
+  frozen check that looks for something the release has renamed (`OUR_CHECK`). The small text under the four numbers says that this was not all: git's version had a broken page too, in this run
+  if the run stored it, or in earlier runs with the same build (`GITS_VERSION_BROKE`); if neither is so, nothing is written. A card of a version that looked different says that it needed the owner's yes and who gave it.
 - **Nobody in the run made a wish.** We wrote the sentences, the versions were built before the run and outside of
   our server, and a test program put them in (`apps/control/tests/golden-2-live.sh`). The page says so at its top.
 - **Whether our server can build a new wish:** without `--wish-run` the page says "Our server can't build a new wish

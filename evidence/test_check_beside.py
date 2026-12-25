@@ -84,6 +84,10 @@ def the_last_update_had_its_ledger_on_the_same_disk():
     return once(str(last_update_that_passed()), "with the ledger, was in /data/", "with the ledger, was in /")
 
 
+def a_save_of_the_last_update_was_given_back():
+    return once(str(last_update_that_passed()).replace(".txt", "-saves.txt"), " saved\n", " given-back\n")
+
+
 def a_merge_of_others_more_passed():
     def change(figure):
         git = figure["projects"]["Git"]
@@ -147,6 +151,7 @@ RAW = {
     "a machine needs more": ([OUTSIDE, SITE], lambda: more_memory("machines-256M-5"), "machine"),
     "a page less in the newest run": ([OUTSIDE], the_newest_run_showed_one_page_less, "pages"),
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
+    "a save less in the last update that passed": ([OUTSIDE], a_save_of_the_last_update_was_given_back, "none twice"),
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
     "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
     "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),

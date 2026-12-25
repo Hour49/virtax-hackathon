@@ -246,7 +246,7 @@ def read(text):
         renamed = [OUR_CHECK.get((wish, step.get("scene"), step.get("step"))) for step in failed if step.get("reason") == "not_found"]
         run["people"][person] = {
             "our_check": [words for words in renamed if words],
-            "gits_broke": first == 502 or bool(GITS_VERSION_BROKE & rounds.keys()),
+            "gits_broke": "this run" if first == 502 else "earlier runs" if GITS_VERSION_BROKE & rounds.keys() else "",
             # One answer can be tested in two rounds. If there were as many rounds as tries, each round was a try.
             "same_twice": last.get("how") == "rebuilt" and rounds.get(last.get("build")) == 2 and sum(rounds.values()) == tries,
             "wish": wish, "became": became, "tries": tries, "found": last.get("found", {}),
@@ -599,14 +599,25 @@ def outcome(person, run):
             raise Missing(f"{person} keeps an old version that was not found safe: {they['old']}")
         tries = "One try" if they["tries"] == 1 else f"{they['tries']} tries"
         ours = they["our_check"]
-        if ours and not they["gits_broke"]:
-            raise Missing(f"{person}: nobody has written down whether git's version of {they['wish']} had a broken page (GITS_VERSION_BROKE)")
-        twice = ", and the AI wrote the same text twice" if they["same_twice"] else ""
-        why = "" if not ours else (f" Git's version had a page that was unavailable (502){twice}. "
-                                   f"Our check would have stopped a right version too: {ours[0]}. That fault is ours.")
-        return "stay", "Keeps the old version", (f"{tries} for the new release failed the check of this wish.{why} "
-                                                 "The old version was tested with the new data, and it stays.")
+        why = f" It would have stopped a right version too: {ours[0]}. That fault is ours." if ours else ""
+        return "stay", "Keeps the old version", f"{tries} failed this wish's check.{why} The old version was tested with the new data, and it stays."
     return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
+
+
+def gits_words(run):
+    """What the short card of a wish that stayed leaves out: our check was wrong, and yet it was not the only thing that was."""
+    words = ""
+    for person in PEOPLE:
+        they = run["people"].get(person)
+        if they and they["became"] == "kept" and they["our_check"]:
+            if not they["gits_broke"]:
+                raise Missing(f"{person}: nobody has written down whether git's version of {they['wish']} had a broken page (GITS_VERSION_BROKE)")
+            if len(they["our_check"]) == they["tries"]:
+                words += " In this run each try of the wish that stayed behind stopped at the field that the release renamed."
+            words += {"this run": " Git's version of the wish that stayed behind also had a page that was unavailable (502).",
+                      "earlier runs": " In earlier runs git's version of it, the same as here, also had a page that was unavailable (502)."}[they["gits_broke"]]
+            words += " The AI wrote the same text twice." if they["same_twice"] else ""
+    return words
 
 
 def known_words(run):
@@ -615,7 +626,7 @@ def known_words(run):
     if not became.keys() <= KNOWN.keys():
         raise Missing("nobody has written down if these wishes had met the release before (KNOWN): " + ", ".join(sorted(became.keys() - KNOWN.keys())))
     same = ", and they ended the same way" if all(KNOWN[wish] == way for wish, way in became.items()) else ""
-    return f"We had tried these wishes with it before{same}."
+    return f"we had tried these wishes with this release before{same}."
 
 
 def marks(run, past, wish, draft_because):
@@ -631,7 +642,6 @@ def marks(run, past, wish, draft_because):
         rest.append(f"{kept} stayed on {'its' if kept == 1 else 'their'} old version, which was tested with the new data first")
     if left:
         rest.append(f"{left} went back to the main app")
-    ways = len({run["people"][person]["became"] for person in PEOPLE if person in run["people"] and run["people"][person]["wish"]})
     switch_all = run["switch_saves"] + run["switch_not_saved"]
     asked = len(run["asked"])
     values = {
@@ -646,7 +656,6 @@ def marks(run, past, wish, draft_because):
         "switch_saves": f"{thousands(run['switch_saves'])} of {thousands(switch_all)}",
         "class:switch_saves": "against" if run["switch_not_saved"] else "",
         "wishes_along": f"{along} of {len(with_wish)}", "wishes_rest": (". " + ", and ".join(rest)) if rest else "",
-        "ways": {0: "No wish went", 1: "One way", 2: "Two ways", 3: "Three ways"}[ways],
         # Only a run that passed is told as one of those that passed. The draft of another one says nothing of them.
         "runs_words": "" if not past["this"] else (
             f"The whole update has passed {times(past['passes'])}"
@@ -655,7 +664,7 @@ def marks(run, past, wish, draft_because):
             + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass{past['later_why']}." if past["later"] else "")
             + planted_words(past["planted"], past["stopped"])),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
-        "wish_words": wish, "known_words": known_words(run),
+        "wish_words": wish, "known_words": known_words(run), "gits_words": gits_words(run),
         "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
                         "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]

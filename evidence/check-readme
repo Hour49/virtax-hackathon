@@ -179,15 +179,20 @@ def seen_once(root, saves, looks):
     return saved & {save for its in pages if its["release"] == "new" for save in its["saves"]} - twice
 
 
+def moved_of(run):
+    """The wishes of an update, from its run's file: all of them, and what was built of those whose new version runs at the end."""
+    lines = text(run).splitlines()
+    versions = json.loads(only([line for line in lines if line.startswith('{"id":')], "the ledger's row of the update"))["versions"]
+    at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
+    built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
+    return versions, [one for one in built if one.get("version") in at_the_end]
+
+
 def an_update(root, row):
     name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
     run, saves, looks = f"{name}.txt", f"{name}-saves.txt", f"{name}-looks.txt"
     log = page.log(root / run)
-    lines = text(root / run).splitlines()
-    versions = json.loads(only([line for line in lines if line.startswith('{"id":')], "the ledger's row of the update"))["versions"]
-    at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
-    built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
-    moved = [one for one in built if one.get("version") in at_the_end]
+    versions, moved = moved_of(root / run)
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
     # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
@@ -497,6 +502,17 @@ def one_more_machine(root):
     return one_more(root, "machines-256M-{}", 1, 5, (1, 5), "machine")
 
 
+def our_last_update(root):
+    """The result at the top of the README: of the newest run that passed."""
+    run = str(max(updates(root).passed).relative_to(root)).removesuffix(".txt")
+    versions, moved = moved_of(root / f"{run}.txt")
+    wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
+    return [Count("In the last run on virtax, with {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
+        wishes, (len(moved), "wishes whose new version runs at the end", f"{run}.txt"), wishes,
+        (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
+    ])]
+
+
 def our_updates(root):
     runs = updates(root)
     failed = max(path for path in runs.normal if path not in runs.passed)
@@ -609,7 +625,7 @@ def our_memory(root):
     ]
 
 
-OUTSIDE = (our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
+OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
 
 
 def the_pages_memory(root):
