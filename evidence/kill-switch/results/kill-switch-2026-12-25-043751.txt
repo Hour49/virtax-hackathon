@@ -1,0 +1,74 @@
+command:  apps/control/tests/kill-switch-live.sh 
+commit:   9385c11c8af740bb1fcd4300983cc0d468892dba
+date:     2026-12-25T04:37:51Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 13.23 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places; connections of this computer at the start: 2459, load 13.23 22.69 19.62
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+      4 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== kill -9 before the mark, with the database changed already (after 77 s)
+    ok  Cai uses his own version: wanted and got 'parent-2|this-week'
+    ok  a test program presses "Begin" on the owner's page: wanted and got 'begun: 200 Updates · Wishtree'
+            THE SCRIPT HOLDS THE DATABASE at the step "switch", so that the kill hits it
+    ok  at the kill, the database has the release, the gate and the columns of this step: wanted and got 'release-1 f 1 0'
+    ok  what the script kills is the program control: wanted and got '/data/virtax/target/w3-99-kill-film/debug/control'
+    ok  control ended by kill -9: wanted and got '137'
+    ok  its statement still waited after the kill: wanted and got '1'
+            the database was held for 1099 ms, until the kill was over
+    ok  the ledger was at this step: wanted and got 'switch: started'
+            THE SCRIPT STARTS control AGAIN
+    943 ms  control has repaired the switch and is ready
+    ok  after going back: there is one database: wanted and got '1'
+    ok  after going back: the machine of the database, compared with the one at the kill: wanted and got 'another'
+    ok  after going back: the release, the gate and the columns: wanted and got 'release-1 t 0 1'
+            3 saves were under way at the kill
+    ok  after going back: somebody had sent a save that had no answer at the kill: wanted and got 'yes'
+    ok  after going back: every line of the people can be read: wanted and got '0'
+    ok  after going back: each of 51 answered saves is there once: wanted and got '0'
+    ok  after going back: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+    ok  after going back: everybody has the version that they had: wanted and got 'parent-1|put-away
+parent-2|this-week
+pupil-1|main
+pupil-2|main
+pupil-3|handed-in
+pupil-4|main
+pupil-5|main
+pupil-6|main
+teacher-1|missed-deadlines
+teacher-2|main'
+    ok  after going back: as many points as before the update: wanted and got '6'
+== kill -9 after the mark, before the saves are let in (after 366 s)
+    ok  a test program presses "Begin" on the owner's page: wanted and got 'begun: 200 Updates · Wishtree'
+            THE SCRIPT HOLDS THE DATABASE at the step "let saves in", so that the kill hits it
+    ok  at the kill, the database has the release, the gate and the columns of this step: wanted and got 'release-2 f 1 0'
+    ok  what the script kills is the program control: wanted and got '/data/virtax/target/w3-99-kill-film/debug/control'
+    ok  control ended by kill -9: wanted and got '137'
+    ok  its statement still waited after the kill: wanted and got '1'
+            the database was held for 1069 ms, until the kill was over
+    ok  the ledger was at this step: wanted and got 'let saves in: started'
+            THE SCRIPT STARTS control AGAIN
+    472 ms  control has repaired the switch and is ready
+    ok  after going forward: there is one database: wanted and got '1'
+    ok  after going forward: the machine of the database, compared with the one at the kill: wanted and got 'same'
+    ok  after going forward: the release, the gate and the columns: wanted and got 'release-2 t 1 0'
+            3 saves were under way at the kill
+    ok  after going forward: somebody had sent a save that had no answer at the kill: wanted and got 'yes'
+    ok  after going forward: every line of the people can be read: wanted and got '0'
+    ok  after going forward: each of 98 answered saves is there once: wanted and got '0'
+    ok  after going forward: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+      5 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== at the end (after 508 s)
+            what the owner was asked, in both updates: 
+            one person sent 34 messages at most (50 are allowed), and 519 bytes (73728)
+    ok  no save was refused because somebody had sent too much: wanted and got 'yes'
+    ok  Cai is where the test of his old version says: wanted and got 'parent-2|this-week'
+    ok  virtax has the machines of the ledger, each with one disk and one network: wanted and got '3 3 3'
+34 checks, 0 failed, 508 s
+all checks passed, everything removed
+
+ended with: 0
