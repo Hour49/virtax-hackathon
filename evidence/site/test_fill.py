@@ -62,6 +62,12 @@ BOTH_WISHES = ("<p>Our server has taken a new wish from its sentence to the yes 
                "In each run two people asked for the wish: one kept it, and one said no and stayed on the main app. An AI wrote each change, and test programs made the clicks. "
                "In one of them new tasks were set while it ran, and the page of the wish was looked at four times: a new open task was on it each time, and the tasks that were handed in were not. "
                "None of them is the run of this page, and two runs say little about other wishes.</p>")
+# The stored run in which a wish of our own server then met an update. It lies in the folder of the runs above.
+NAME_THEN = "wish-update-2026-12-25-005217"
+THEN = (EVIDENCE / f"golden-1/results/{NAME_THEN}.txt").read_text(encoding="utf-8")
+THEN_WORDS = ("<p>Once, on 25 December 2026, a wish that our server had built went on through an update in the same installation on virtax: "
+              "“Show me one page with what my child still has to hand in.” Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
+              "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.</p>")
 NEVER_ASKED = "    ok  missed-deadlines: the owner was never asked about the build with the planted mistake: wanted and got 'yes'\n"
 
 
@@ -671,6 +677,46 @@ class Writes(unittest.TestCase):
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH})
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)
         self.assertIn("the wishes of the wish's run can't be read", filled.said)
+
+    def test_a_wish_that_then_met_an_update_is_told_in_a_paragraph_of_its_own(self):
+        without = html.unescape(Filled(KEPT, shown=EVERY, wish=WISH).page)
+        self.assertNotIn("Once, on", without)
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN})
+        self.assertEqual(filled.code, 0, filled.said)
+        page = html.unescape(filled.page)
+        self.assertIn(THEN_WORDS, page)
+        # It is no fourth run from a sentence to a yes: everything else stays as it is.
+        self.assertEqual(page.replace(THEN_WORDS, "<p></p>"), without)
+        # The day and the sentence are those of its file.
+        other = changed(changed(THEN, "date:     2026-12-25T", "date:     2026-12-26T"),
+                        '== three people, and the wish "Show me one page with what my child still has to hand in."', '== three people, and the wish "Show me <b>my</b> week."')
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: other})
+        self.assertIn("Once, on 26 December 2026, a wish that our server had built went on through an update in the same installation on virtax: “Show me &lt;b&gt;my&lt;/b&gt; week.” Its code", filled.page)
+
+    def test_a_wish_that_met_an_update_in_a_way_that_the_page_has_no_words_for_writes_nothing(self):
+        def without(line):
+            return changed(THEN, line, "")
+
+        for beside, why in (
+                ({NAME_THEN: changed(THEN, "ended with: 0", "ended with: 1")}, "that did not pass"),
+                ({NAME_THEN: changed(THEN, "34 checks in chromium, 0 failed", "34 checks in chromium, 1 failed")}, "that did not pass"),
+                ({NAME_THEN: THEN, "wish-update-2026-12-30-120000": THEN}, "there are 2"),
+                ({NAME_THEN: changed(THEN, "what became of the wish: rebuilt by the AI", "what became of the wish: came along by itself")}, "no words for what became of the wish in the update: came along by itself"),
+                ({NAME_THEN: changed(THEN, "evidence/golden-1/live.sh ", "evidence/golden-1/other.sh ")}, "has to be one of golden path 1"),
+                ({NAME_THEN: without("We chose the sentence ourselves, and we knew release 2 when we chose it.")}, "who chose the sentence"),
+                ({NAME_THEN: without(" The people are programs too.")}, "who the owner and the people were"),
+                ({NAME_THEN: changed(THEN, "the update: done, nobody stopped it", "the update: done, the owner stopped it")}, "the end of the update after the wish"),
+                ({NAME_THEN: without("rule 3: parent-1 opens their version, with all that was in the trial")}, "the version of its person after the update"),
+                ({NAME_THEN: changed(THEN, '"status":502', '"status":200')}, "status 200, try 2, rebuilt"),
+                ({NAME_THEN: changed(THEN, '"number":2,"parent"', '"number":3,"parent"')}, "status 502, try 3, rebuilt"),
+                ({NAME_THEN: changed(THEN, '"how":"rebuilt"', '"how":"carried_over"')}, "status 502, try 2, carried_over"),
+                ({NAME_THEN: changed(THEN, '"comparison":"looks_different"', '"comparison":"same"')}, "the record says: same, True"),
+                ({NAME_THEN: changed(THEN, '"is_fine":true', '"is_fine":false')}, "the record says: looks_different, False"),
+                ({NAME_THEN: changed(THEN, '"last_failure":', '"no_failure":')}, "can't be read")):
+            with self.subTest(why):
+                filled = Filled(KEPT, shown=EVERY, wish=WISH, beside=beside)
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(why, filled.said)
 
     def test_a_run_whose_two_lines_about_the_owner_do_not_fit_each_other_writes_nothing(self):
         mixed = changed(RUN_8, "    ok  it has begun\n", '    ok  the owner presses "Begin" on their page\n')

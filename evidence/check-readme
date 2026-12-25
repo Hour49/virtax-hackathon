@@ -753,7 +753,7 @@ def page_of_today(root):
         raise Wrong("; ".join(why))
     cards = page.page([getattr(page, kind)(root / name) for kind, name in ATTACK_PAGE], [])
     empty = text(root / TEMPLATE)
-    values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | fill.attacks(cards, empty)
+    values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | {"wish_update_words": fill.wish_update_words(wish)} | fill.attacks(cards, empty)
     return fill.fill(empty, values, False)[0], f"{run.relative_to(root)}, {GOLDEN_1}, {TEMPLATE}"
 
 
