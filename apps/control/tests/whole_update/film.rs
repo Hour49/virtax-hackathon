@@ -92,7 +92,11 @@ impl Film {
     async fn gets_ready(&self, open: &Open) {
         let with_wish = ALL.iter().map(|wish| (wish.who, wish.reads()));
         let people = with_wish.chain([(VISITOR, "asked for nothing")]);
-        let people = people.map(|(who, says)| json!({ "person": who, "name": who, "says": says }));
+        let people = people.map(|(who, says)| {
+            // No wish here has a page of its own. So that the press in the menu is tried too, one opens a page of the app.
+            let opens = (who == FITS_NOT.who).then_some("Assignments");
+            json!({ "person": who, "name": who, "says": says, "opens": opens })
+        });
         let run = json!({
             "public": open.browser.address.to_string(),
             "owner": OWNER,

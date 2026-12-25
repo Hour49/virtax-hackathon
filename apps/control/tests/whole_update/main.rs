@@ -1,5 +1,6 @@
 //! Golden path 2 with everything real except virtax: the `live` wiring of `control`, its databases, both
-//! releases of the class app, and three wishes. `whole-update.sh` starts it. There is no AI in it.
+//! releases of the class app, three wishes, and one that is built on another. `whole-update.sh` starts it. There is no
+//! AI in it.
 //!
 //! virtax is a fake, so this says nothing about isolation, forks of memory or times.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -9,6 +10,7 @@ mod apps;
 mod browser;
 mod docker;
 mod film;
+mod points;
 mod virtax;
 #[allow(dead_code)]
 #[path = "../release_checks/wire.rs"]
@@ -19,6 +21,7 @@ use apps::{ClassApp, source};
 use browser::Browser;
 use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
+use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{LiveSchool, Outside, Real, Settings};
 use control::shell::site::Public;
@@ -34,12 +37,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 use virtax::Virtax;
 use wire::Line;
-use wishes::{ASKS, ASKS_TOO, FITS, FITS_NOT, Wish, puts_in};
+use wishes::{ASKS, ASKS_TOO, BELOW_SAYS, FITS, FITS_NOT, ON_TOP, Wish, check_passes, puts_all_in};
 use yours_adapter_postgres::v1::Postgres;
 use yours_core::formats::release::ImageRef;
-use yours_core::ids::MachineId;
+use yours_core::ids::{MachineId, UpdateId};
 use yours_core::ports::connections::Connections;
 use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
@@ -202,9 +207,9 @@ impl Open {
     /// busy computer a machine can need longer than the router waits. Only here is that no failure: from the
     /// beginning of the update on, nobody may get such a page.
     async fn first_visits(&self, wishes: &[&Wish]) -> (Vec<String>, String) {
-        let everybody = wishes.iter().map(|wish| (wish.who, wish.reads()));
+        let everybody = wishes.iter().map(|one| (one.who, one.reads(), Some(*one)));
         let (mut sessions, mut left) = (Vec::new(), LOADS_AGAIN);
-        for (who, reads) in everybody.chain([(VISITOR, OLD)]) {
+        for (who, reads, wish) in everybody.chain([(VISITOR, OLD, None)]) {
             let session = self.browser.signs_in(who).await;
             let page = loop {
                 let page = self.browser.opens(&session, "/").await;
@@ -219,10 +224,27 @@ impl Open {
             };
             assert!(page.starts_with("HTTP/1.1 200"), "{who}: {page}");
             assert!(page.contains(reads), "{who}: {page}");
+            if let Some(wish) = wish {
+                let is_whole = wish.id != ON_TOP.id || page.contains(BELOW_SAYS);
+                assert!(is_whole, "the wish below is missing on release 1: {page}");
+                assert!(
+                    check_passes(wish, &page).await,
+                    "the test is wrong, not the update: {:?} fails its own check on release 1: {page}",
+                    wish.id
+                );
+            }
             sessions.push(session);
         }
         let visitor = sessions.pop().unwrap();
         (sessions, visitor)
+    }
+
+    /// For whoever reads a red run: a page doesn't say why somebody has another app than expected.
+    async fn says_what_became_of_them(&self, update: &UpdateId) {
+        let row = self.ledger.update(update).await.unwrap().unwrap();
+        for (wish, tested) in &row.versions {
+            println!("{wish}: {}", serde_json::to_string(tested).unwrap());
+        }
     }
 
     /// Until the update is over, or asks the owner something. Somebody uses the normal app meanwhile. The second
@@ -283,17 +305,18 @@ fn only_a_machine_that_still_starts_is_loaded_again() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the images of whole-update.sh"]
 async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_others_safe() {
+    // As in the program, so that a run that fails can be read.
+    log(LevelFilter::INFO, std::io::stderr).init();
     let server = Server::new().await;
     let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
     let database = live::first_database(server.real(), LiveSchool::Test, platform, streams).await;
     let database = database.unwrap();
     server.opens().await.stops().await;
     let film = Film::of_this_run();
-    let wishes = wishes::of_a_run(film.is_some());
-    puts_in(&server.live(&database).await, wishes).await;
+    let wishes = puts_all_in(&server.live(&database).await, film.is_some()).await;
 
     let open = server.opens().await;
-    let (sessions, visitor) = open.first_visits(wishes).await;
+    let (sessions, visitor) = open.first_visits(&wishes).await;
 
     let update = film::begins(film.as_ref(), &open).await;
     let (stops, pages) = open.goes_on(&visitor).await;
@@ -316,6 +339,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     film::says_yes(film.as_ref(), &open, &update, question).await;
     let (stops, _) = open.goes_on(&visitor).await;
     assert_eq!(stops, Stops::Over(How::Switched));
+    open.says_what_became_of_them(&update).await;
     let left = shown.kept(&update, &question.version).await.unwrap();
     assert!(left.is_none(), "copies of people's pages are left");
     if let Some(film) = &film {
@@ -326,6 +350,12 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
             page.contains(NEW) && page.contains(ASKS_TOO.reads()),
             "{page}"
         );
+    } else {
+        // Its own change does not have the words of the wish below it.
+        let page = open.sees(&sessions[3]).await;
+        for says in [NEW, ON_TOP.reads(), BELOW_SAYS] {
+            assert!(page.contains(says), "{says:?} is missing: {page}");
+        }
     }
 
     let page = open.sees(&sessions[0]).await;
@@ -338,6 +368,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let page = open.sees(&visitor).await;
     assert!(page.contains(NEW) && !page.contains(FITS.says), "{page}");
 
+    server.virtax.docker.stood_still();
     // Only the live database is left of all the copies.
     assert_eq!(server.virtax.databases.lock().unwrap().len(), 1);
     open.stops().await;

@@ -31,8 +31,9 @@ live_database() { asks databases | tr ' ' '\n'; }
 files_in() { asks files "$1" | jq -r '.[]'; } # MACHINE
 sql() { docker exec "$1" psql -U postgres -qAtc "${2//\\\"/\"}" 2>>"$work/sql.said"; } # CONTAINER SQL
 
-clean() {
-    local code=$?
+clean() { # [CODE]
+    local code=${1:-$?}
+    trap '' HUP INT TERM
     trap - EXIT
     [ -z "${ask:-}" ] || exec {ask}>&-
     stop_both
@@ -41,7 +42,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 143' TERM
+trap 'clean 129' HUP
+trap 'clean 130' INT
+trap 'clean 143' TERM
 
 part "$case: the stage"
 export VX_WISH_ANSWERS=$work/answer CARGO_MANIFEST_DIR=$ROOT/apps/control

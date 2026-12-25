@@ -29,6 +29,10 @@
 #   STAGE_BROWSER_WORDS more words for every browser, split at spaces. A debugging port among them lets any program
 #                       of this computer drive that browser
 #
+# For a take that is only read:
+#   STAGE_TERM_POINTS   the size of a terminal's letters in points (18, which are 24 px, and never less)
+#   STAGE_POINTER       0: takes and pictures are without the pointer (1)
+#
 # Known limit: `back` hands its words to the page as a query, so a sentence with & or + or % in it is cut or changed.
 #
 # Every name that it sets begins with STAGE or stage_, or is one of the words above. Still, never source it in a
@@ -44,6 +48,8 @@ STAGE_PORT=${STAGE_PORT:-18970}
 STAGE_RATE=${STAGE_RATE:-20}
 STAGE_PRESET=${STAGE_PRESET:-ultrafast}
 STAGE_PATIENCE=${STAGE_PATIENCE:-10}
+STAGE_TERM_POINTS=${STAGE_TERM_POINTS:-18}
+STAGE_POINTER=${STAGE_POINTER:-1}
 STAGE_TAKE=''
 # Never the run of another stage that the shell knows: stage_down would end that one if our start fails.
 STAGE_RUN=''
@@ -64,6 +70,9 @@ stage_up() {
     [[ $SCREEN =~ ^:[0-9]+$ ]] || stage_die "SCREEN has to be a colon and a number, like :97, not $SCREEN"
     [[ $STAGE_RATE =~ ^[1-9][0-9]?$ ]] || stage_die "STAGE_RATE has to be a whole number of pictures a second, not $STAGE_RATE"
     [[ $STAGE_PATIENCE =~ ^[0-9]+$ ]] || stage_die "STAGE_PATIENCE has to be a whole number of seconds, not $STAGE_PATIENCE"
+    # 18 points are 24 px at the 96 dpi of the screen, and no letter of a take is smaller.
+    [[ $STAGE_TERM_POINTS =~ ^[1-9][0-9]$ ]] && [ "$STAGE_TERM_POINTS" -ge 18 ] || stage_die "STAGE_TERM_POINTS has to be a whole number of points from 18 to 99, not $STAGE_TERM_POINTS"
+    [[ $STAGE_POINTER =~ ^[01]$ ]] || stage_die "STAGE_POINTER has to be 0 or 1, not $STAGE_POINTER"
     [ ! -e "/tmp/.X11-unix/X${SCREEN#:}" ] || stage_die "screen $SCREEN is taken. Another rehearsal? Set SCREEN"
     mkdir -p "$STAGE"
     STAGE_RUN=$(mktemp -d -p "$STAGE" run.XXXXXX)
@@ -134,7 +143,7 @@ shut() { # NAME
 term() { # NAME X Y COLS ROWS COMMAND...
     local name=$1 x=$2 y=$3 cols=$4 rows=$5; shift 5
     # Without a history file: the owner's commands must not come up with the arrow key, and ours must not go there.
-    DISPLAY=$SCREEN HISTFILE='' own xterm -geometry "${cols}x${rows}+${x}+${y}" -fa 'DejaVu Sans Mono' -fs 18 -bg '#141412' -fg '#ece8de' -b 14 \
+    DISPLAY=$SCREEN HISTFILE='' own xterm -geometry "${cols}x${rows}+${x}+${y}" -fa 'DejaVu Sans Mono' -fs "$STAGE_TERM_POINTS" -bg '#141412' -fg '#ece8de' -b 14 \
         +sb -T "$name" -e "$@" >"$STAGE_RUN/term-$name.txt" 2>&1 &
     remember $!
     echo "$!" >"$STAGE_RUN/win-$name.pid"
@@ -159,7 +168,7 @@ take() { # NAME SECONDS [SIGN]
     [ ! -e "$to.mp4" ] || stage_die "the take $1 is there already: nothing is replaced"
     # A sign of an earlier take would end this one after its first pictures, and they would get the take's name.
     [ -z "$sign" ] || [ ! -e "$sign" ] || stage_die "the sign of the take $1 is there before the take begins: $sign"
-    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -framerate "$STAGE_RATE" -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -t "$2" \
+    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -framerate "$STAGE_RATE" -video_size 1920x1080 -draw_mouse "$STAGE_POINTER" -i "$SCREEN" -t "$2" \
         -c:v libx264 -preset "$STAGE_PRESET" -crf 18 -pix_fmt yuv420p -g "$((STAGE_RATE * 2))" \
         -movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1 "$to.part.mp4" &
     film=$!
@@ -189,7 +198,7 @@ take() { # NAME SECONDS [SIGN]
 still() { # NAME
     local to=$STAGE_RUN/takes/$1
     [ ! -e "$to.png" ] || stage_die "the picture $1 is there already: nothing is replaced"
-    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -frames:v 1 "$to.part.png" || stage_die "the picture $1 failed"
+    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -video_size 1920x1080 -draw_mouse "$STAGE_POINTER" -i "$SCREEN" -frames:v 1 "$to.part.png" || stage_die "the picture $1 failed"
     mv "$to.part.png" "$to.png"
 }
 click() { DISPLAY=$SCREEN "$XDO" mousemove "$1" "$2" click 1; } # X Y

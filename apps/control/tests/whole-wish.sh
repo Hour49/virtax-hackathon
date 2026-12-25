@@ -22,10 +22,11 @@ cd "$ROOT"
 work=$(mktemp -d)
 program=''
 part='the build'
-clean() {
-    local code=$? left case
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} left case
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
-    # First of all, or it could still make a container. `timeout` ends its whole group.
+    # Before the rest, or it could still make a container. `timeout` ends its whole group.
     if [ -n "$program" ]; then kill "$program" 2>/dev/null && wait "$program" || true; fi
     left=$(docker ps -aq --filter "name=^$RUN-")
     [ -z "$left" ] || docker rm -fv $left >/dev/null || code=1
@@ -37,8 +38,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 first=${CASES%% *}
 echo "== build"
@@ -51,6 +53,8 @@ docker build -q -t "$RUN-$first:plain" infra/images/postgres >/dev/null
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
 printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:postgres" - >/dev/null
+# For a copy, which gets the data of a point.
+printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
 docker build -q -t "$RUN-$first:plain" guests/class-app >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
