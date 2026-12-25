@@ -12,10 +12,12 @@ import json
 import os
 import pathlib
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 
 HERE = pathlib.Path(__file__).resolve().parent
 EVIDENCE = HERE.parent
@@ -556,6 +558,18 @@ class Writes(unittest.TestCase):
             filled = Filled(last_built(RUN_13, **{"put-away": {"found": {"own_check": "looks_different", "comparison": comparison}}}), "--draft")
             self.assertEqual((filled.code, filled.page), (2, None), filled.said)
             self.assertIn("the check of put-away proves nothing", filled.said)
+
+    def test_the_pause_that_three_pages_tell_of_is_done_in_the_ledger_of_the_run(self):
+        """The run's output has no line about it. Its ledger has the steps of the switch, each with "done" or not."""
+        said = "One update on virtax has had that pause, on 25 December 2026, and nothing was killed in it."
+        for page in ("end-it/build", "break-it/page", "site/index.template.html"):
+            self.assertEqual((EVIDENCE / page).read_text(encoding="utf-8").count(said), 1, page)
+        with closing(sqlite3.connect(f"file:{EVIDENCE}/golden-2/results/golden-2-2026-12-25-072530.ledger?mode=ro&immutable=1", uri=True)) as ledger:
+            [(state, rest)] = ledger.execute("SELECT state, rest FROM operations WHERE kind = 'updates/switch'")
+        steps = json.loads(rest)["steps"]
+        names = [step["name"] for step in steps]
+        self.assertEqual(names[4:8], ["stand still", "take the point", "wait for the point", "go on"])
+        self.assertEqual((state, [name for name, step in zip(names, steps) if "done" not in step["state"]]), ("done", []))
 
     def test_nothing_is_written_if_lines_and_record_name_other_wishes_or_nobody_pressed(self):
         lines, records = (only_read(RUN_13, "put-away", parts=(part,)) for part in ("line", "record"))
