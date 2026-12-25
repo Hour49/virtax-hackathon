@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -109,6 +110,7 @@ class Fake(socketserver.ThreadingTCPServer):
     def __init__(self, fault, cut, facts=None):
         super().__init__(("127.0.0.1", 0), Asked)
         self.facts, self.film_ends, self.woke_in_the_film, self.came, self.owners = facts, None, [], [], None
+        self.looks_after_it_was_lost = 0
         self.fault, self.cut, self.lock, self.script = fault, cut, threading.Lock(), None
         self.clock, self.things, self.saved, self.mark, self.away = 1000.0, {}, [], "nobody", ""
         self.forks_made = self.visits = self.looks = self.cuts = 0
@@ -139,10 +141,17 @@ class Fake(socketserver.ThreadingTCPServer):
             # The browsers sign in.
             self.uses(CAI)
             (self.facts / "ready").touch()
+        if self.fault == "the click comes late" and "lost" in there and "clicked" not in there:
+            # Not at the first look after it: a click in that second counts, and is checked.
+            self.looks_after_it_was_lost += 1
+            if self.looks_after_it_was_lost == 2:
+                self.uses(CAI)
+                (self.facts / "clicked").touch()
+                (self.facts / "filmed").write_text("complete")
         if "asleep" in there and not there & {"clicked", "filmed", "lost"}:
             if self.fault == "the take gives up":
                 (self.facts / "filmed").write_text("no window of Cai")
-            elif self.fault != "the pointer never clicks":
+            elif self.fault not in ("the pointer never clicks", "the click comes late"):
                 for person in {"the click wakes nobody": (), "the click wakes two": (CAI, "pupil-3")}.get(self.fault, (CAI,)):
                     self.uses(person)
                 self.film_ends = self.clock + FILM_LASTS
@@ -388,12 +397,16 @@ class Run:
             fake.script = run.pid
             try:
                 self.said = run.communicate(timeout=MOST_SECONDS)[0]
+                # Whoever was just killed can be there for a moment. Whoever is there for longer was forgotten.
+                end = time.monotonic() + 10
+                while (there := self.who_runs(run.pid)) and time.monotonic() < end:
+                    time.sleep(0.01)
+                self.left_running = there
             finally:
                 try:
                     os.killpg(run.pid, signal.SIGKILL)
-                    self.left_running = True
                 except ProcessLookupError:
-                    self.left_running = False
+                    pass
             self.code = run.returncode
             if lock:
                 lock.close()
@@ -408,6 +421,15 @@ class Run:
             self.kept = {one.name for one in (folder / "kept").iterdir()}
             self.files = [str(one) for one in (folder / "tmp").iterdir()]
             self.stored = [one.read_text() for one in (root / "evidence/everybody-home").glob("results/*")]
+
+    @staticmethod
+    def who_runs(group):
+        try:
+            os.killpg(group, 0)
+        except ProcessLookupError:
+            return []
+        named = subprocess.run(["pgrep", "-a", "-g", str(group)], capture_output=True, text=True).stdout.splitlines()
+        return named or ["somebody without a name"]
 
 
 GAP = ("apps/control/tests/in-the-vm.sh", "nothing_stops_the_cleanup() { trap",
@@ -434,7 +456,7 @@ RUNS = {
     "filmed, removed": {"film": "yes", "FAULT": "removed"},
     # Shorter limits only where the script waits for a whole one.
     **{fault: {"film": "yes", "FAULT": fault, "TAKE_READY_SECONDS": "10", "TAKE_CLICK_SECONDS": "10", "TAKE_END_SECONDS": "10"} for fault in (
-        "the take is never ready", "the pointer never clicks", "the take gives up", "the click wakes nobody", "the click wakes two")},
+        "the take is never ready", "the pointer never clicks", "the click comes late", "the take gives up", "the click wakes nobody", "the click wakes two")},
 }
 
 
@@ -538,6 +560,7 @@ class EverybodyHome(unittest.TestCase):
 
     def test_a_take_that_fails_costs_the_film_and_no_check(self):
         for name, why in (("the take is never ready", "not within 10 seconds: it was ready"), ("the pointer never clicks", "not within 10 seconds: Cai's page was there"),
+                          ("the click comes late", "not within 10 seconds: Cai's page was there"),
                           ("the take gives up", "before Cai's page was there: no window of Cai")):
             with self.subTest(name):
                 run = self.red(name, why)
@@ -613,7 +636,7 @@ class EverybodyHome(unittest.TestCase):
                 self.assertIn("cannot list what is left", run.said)
                 continue
             with self.subTest(name):
-                self.assertEqual((run.things, run.files, run.left_running), ([], [], False), run.said)
+                self.assertEqual((run.things, run.files, run.left_running), ([], [], []), run.said)
 
 
 if __name__ == "__main__":
