@@ -210,6 +210,15 @@ fn an_old_label_that_is_there_twice_is_still_there() {
     }
 }
 
+/// The label has found the form, so it is there. Only the row of the field in it is there twice, and that is looked for later.
+#[test]
+fn an_old_label_that_finds_its_form_is_still_there_whatever_comes_after_it() {
+    let in_a_row = sends_in_a_row(&json!({ "label": "Colour" }));
+    stays_behind("types into a row", &[&[in_a_row]], |check| {
+        Shows(form(&(field("Colour") + &rows("")))).plays(check)
+    });
+}
+
 /// A row counts as before if it is there once.
 #[test]
 fn an_old_label_in_a_row_that_is_there_once_is_still_there() {
