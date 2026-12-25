@@ -10,7 +10,8 @@ impl Look {
     /// `row` is the state in the row of the wish, if it has one yet.
     pub(super) fn at(operation: &Operation, row: Option<WishState>) -> Result<Self, NotYet> {
         match operation.state {
-            // The last step writes `NotBuilt`. Then only the operation doesn't say yet that it is done.
+            // `blocks` writes `NotBuilt`, and the step after it has nothing to do then. Only the operation doesn't say yet
+            // that it is done.
             OperationState::Open if row != Some(WishState::NotBuilt) => working(operation, row),
             OperationState::Open | OperationState::Done => {
                 let step = |name: &str| operation.steps.iter().find(|step| step.name == name);
@@ -40,7 +41,12 @@ fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet
             Done::Unusable(_) if is_frozen => code += 1,
             Done::Unusable(_) => test += 1,
             Done::Frozen(_) => is_frozen = true,
-            Done::Skipped | Done::App(_) | Done::Built(_) | Done::Missed(_) | Done::No(_) => {}
+            Done::Skipped
+            | Done::App(_)
+            | Done::Built(_)
+            | Done::Missed(_)
+            | Done::Cards(_)
+            | Done::No(_) => {}
         }
     }
     let has_begun = operation

@@ -38,6 +38,7 @@ fn trying(id: &str) -> Stands {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        cards: vec![],
     }))
 }
 

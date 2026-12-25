@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Stands in the place of `claude -p` for whole-wish.sh: it gives the two answers that the AI once gave for wish 3.
+"""Stands in the place of `claude -p` for whole-wish.sh: it gives the three answers that the AI once gave for wish 3.
 
-They are stored in evidence/ten-wishes/run/wish-03. It answers only the two questions that these answers were for: the
-same instructions to the byte, the same sentence, from a parent, at the first try. For anything else it says why in the
-file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It doesn't
-compare the app and the test school: whether the answers fit those is what the wish's own test finds out.
+They are stored in evidence/ten-wishes: the test and the code in run/wish-03, and what the AI decided about this very code in
+cards/run/wish-03-product. It answers only the three questions that these answers were for: the same instructions to the byte,
+the same sentence, from a parent, at the first try, and the cards only for exactly the stored code. For anything else it says
+why in the file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It
+doesn't compare the app and the test school: whether the answers fit those is what the wish's own test and the steps of the
+cards find out.
 
 With a file `wrong` in that folder, the code gives its page another link than the wish's own test looks for.
 
 It has the answers to a second sentence too, for `whole-wish.sh update`: those of the run of golden path 1 on virtax on
-24 December 2026, 18:31 UTC. That code reads the field `deadline` of a task, which release 2 calls `due_at`: git can move it, but its page
+24 December 2026, 18:31 UTC. That run was before the cards, so this wish has none. Its code reads the field `deadline` of a task, which release 2 calls `due_at`: git can move it, but its page
 is an error then. When the update asks for it again, the answer is the same code with the new names of release 2. **We have changed those names, and
 no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
 git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
@@ -22,7 +24,7 @@ import sys
 from pathlib import Path
 
 EVIDENCE = Path(__file__).resolve().parents[4] / "evidence"
-STORED = EVIDENCE / "ten-wishes/run/wish-03"
+STORED, DECIDED = EVIDENCE / "ten-wishes/run/wish-03", EVIDENCE / "ten-wishes/cards/run/wish-03-product"
 SECOND = "Show me one page with what my child still has to hand in."
 SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
 MODEL = "claude-opus-5-6"
@@ -31,6 +33,7 @@ MODEL = "claude-opus-5-6"
 PROMPTS = {
     "721be2ac1a5b7e896886af52ab971e121bac43e5142a9a7626ee5d39b36ae946": "wish-check-2",
     "523094d5b1713916a2d6585abab0f6075700aa05818a4cc6e46d4bd99e70394d": "wish-code-3",
+    "3b811cb4488f7f9259300bb95f962070d25612049eb9396d78ef29ed2b32999b": "wish-cards-1",
 }
 AGAIN = {"YOUR LAST ANSWER", "WHY IT CANNOT BE USED", "AN EARLIER CHANGE", "WHAT HAPPENED"}
 
@@ -62,6 +65,8 @@ def stored(sentence, prompt):
     """The role that the stored answer to this sentence was for, the answer, its tokens and its price."""
     kind, version = prompt.rsplit("-", 1)
     if sentence == SECOND:
+        if kind == "wish-cards":
+            raise Unknown(f"{prompt}: the stored run of this sentence was before the cards, so this wish has none")
         lines = [json.loads(line) for line in (SECOND_RUN / "spent.jsonl").read_text(encoding="utf-8").splitlines()]
         first = next(line for line in lines if (line.get("prompt"), line.get("prompt_version")) == (kind, int(version)))
         [paid] = [line for line in lines if line.get("call") == first["call"] and "cost" in line]
@@ -70,8 +75,12 @@ def stored(sentence, prompt):
     result = json.loads((STORED / "result.json").read_text(encoding="utf-8"))
     if sentence != result["words"]:
         raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r} or {SECOND!r}")
-    [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
-    text = (STORED / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+    folder, questions = STORED, result["questions"]
+    if kind == "wish-cards":
+        folder = DECIDED
+        questions = json.loads((folder / "result.json").read_text(encoding="utf-8"))["question"]
+    [asked] = [one for one in questions if one["prompt"] == prompt]
+    text = (folder / f"{kind}-try-1.txt").read_text(encoding="utf-8")
     return result["role"], text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
 
 
@@ -94,6 +103,10 @@ def answer(instructions, model, question, is_wrong=False, collides=False):
     if again and not is_the_update:
         # What was wrong with the first answer is in there, and nobody else will say it.
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
+    if prompt.startswith("wish-cards-"):
+        # They say what this very code does. About another one they could be wrong, and their steps would still pass.
+        if about.get("THE CHANGE", "").strip() != (STORED / "wish-code-try-1.txt").read_text(encoding="utf-8").strip():
+            raise Unknown(f"{prompt}: THE CHANGE is not the stored code")
     if collides and is_code and sentence == SECOND:
         text = COLLIDES + text.removeprefix("CHANGE 1\n")
     elif is_the_update:
@@ -125,6 +138,7 @@ def main():
     said = config / "asked"
     try:
         instructions = Path(after("--system-prompt-file")).read_bytes()
+        sys.stdin.reconfigure(encoding="utf-8")
         prompt, line = answer(instructions, after("--model"), sys.stdin.read(),
                               *((config / name).exists() for name in ("wrong", "collides")))
     except Unknown as why:

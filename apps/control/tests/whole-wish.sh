@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Golden path 1 with everything real except virtax and the AI: `control` in its `live` wiring, a real Postgres for each
 # machine with a database, the real class app, and one wish from the sentence to the yes. The answers of the AI are the
-# stored ones of evidence/ten-wishes/run/wish-03: whole_wish/stored_answers.py gives them in the place of `claude`, and
-# only to the two questions that they were for. Nothing is asked of a real AI.
+# stored ones of evidence/ten-wishes about wish 3: whole_wish/stored_answers.py gives them in the place of `claude`, and
+# only to the three questions that they were for. Nothing is asked of a real AI.
 # Then once more, with everything new and one word of the stored code wrong: that wish must never be ready to try.
 # If it fails, it says at which step the wish stands, and why.
 #
@@ -95,6 +95,8 @@ wish() { # CASE TEST
     mkdir -m 700 "$its/ai" "$its/ai/scratch" "$its/ai/config"
     echo '{"spent_before_micro_dollars":0}' >"$its/ai/spent.jsonl"
     case $1 in wrong) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
+    # The cap: `update` has no stored answer about the cards, and both of its wishes ask for one. A question that gets no answer counts with all
+    # that was reserved for it, about 2 dollars. With a cap of 5, the update could not ask for the code any more, and would wait for ever.
     jq --arg its "$its" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
         --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" \
@@ -102,7 +104,7 @@ wish() { # CASE TEST
         | .app_image = $app | .database_image = $database
         | if $owner == "" then . else .owners = [$owner] end
         | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1,
-            ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 5000000, ai_folder: ($its + "/ai"),
+            ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 10000000, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
     if [ "$first" = comes ]; then
