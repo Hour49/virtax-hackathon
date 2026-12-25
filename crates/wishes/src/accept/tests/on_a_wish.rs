@@ -380,8 +380,8 @@ fn another_build(stage: &Stage) -> Build {
     }
 }
 
-/// The wish was checked on the one clean point, and would be published from there. Its build would say that it stands on
-/// the other one.
+/// The clean point says which build of its parent the wish was checked on. With another one in the row, people would
+/// get files that nobody has tested together.
 #[test]
 fn a_wish_whose_parent_has_another_clean_point_by_now_ends() {
     let its_point = ends(&|stage| {
@@ -399,8 +399,8 @@ fn a_wish_whose_parent_has_another_clean_point_by_now_ends() {
     assert_eq!(all_of_it, Err(Problem::Changed), "another build");
 }
 
-/// The AI reads the files of the parent, and the test worlds are made from its clean point. Whenever the row gets another
-/// build, both are of the same one.
+/// The AI reads the files of the parent, and the clean point says which build they are from. Whenever the row gets
+/// another build, both are of the same one.
 #[test]
 fn a_first_build_takes_the_files_and_the_clean_point_from_one_build() {
     let undisturbed = on_two_wishes(false);
