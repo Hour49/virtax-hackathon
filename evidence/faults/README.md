@@ -22,7 +22,8 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
 ([result](results/2026-12-25-032227.json), commit e8ca3546).
 
 **The list of labels had one entry, made up in memory for this run:** "Deadline" is now "Due date and time". Release 2 had no list then.
-The owner had said yes to this entry on 24 December, but it came into the release only after these runs, and no line has run with that one yet.
+The owner had said yes to this entry on 24 December, but it came into the release only after these runs. With the signed one, these three lines and the right versions of their wishes say the same in
+every step ([result](results/2026-12-25-082201.json), commit 39a6d459, one run).
 
 | | Before ([result](results/2026-12-25-002547.json)): the new label on both sides, put in by hand | Now: each side has its own |
 |---|---|---|
