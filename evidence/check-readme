@@ -31,6 +31,9 @@ from pathlib import Path
 from statistics import mode
 from typing import NamedTuple
 
+if sys.version_info < (3, 10):
+    sys.exit("evidence/check-readme needs Python 3.10 or later, and this is {}.{}".format(*sys.version_info))
+
 HEADING = "## What ran, and what didn't pass"
 WORDS = {word: number for number, word in enumerate("one two three four five six seven eight nine ten".split(), 1)} | {"sixty": 60, "twice": 2}
 NUMBER = rf"\b(?:\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b"
@@ -128,6 +131,11 @@ def text(path):
 
 def data(path):
     return json.loads(text(path))
+
+
+def from_root(root, path):
+    """A file as the README and our output name it: with / on Windows too."""
+    return path.relative_to(root).as_posix()
 
 
 def same(values):
@@ -292,7 +300,7 @@ def kills_in_the_switch(root, name):
 def all_kills_in_the_switch(root):
     """What the stored runs of this kind have in common, and the answered saves of each, the oldest first. The texts
     have words for two runs: with a third one their number turns red, and the words have to change."""
-    runs = [kills_in_the_switch(root, str(path.relative_to(root)).removesuffix(".txt")) for path in files(root, OWN_KILLS)]
+    runs = [kills_in_the_switch(root, from_root(root, path).removesuffix(".txt")) for path in files(root, OWN_KILLS)]
     if len({tuple(run["steps"]) for run in runs}) != 1:
         raise Wrong("the script held the database at other steps in one run than in another")
     return {
@@ -597,7 +605,7 @@ def one_more_machine(root):
 
 def our_last_update(root):
     """The result at the top of the README: of the newest run that passed."""
-    run = str(max(updates(root).passed).relative_to(root)).removesuffix(".txt")
+    run = from_root(root, max(updates(root).passed)).removesuffix(".txt")
     linked = only(re.findall(r"came along\]\(([^)]+)\)", text(root / "README.md")), "a link at the result at the top")
     if linked != f"{run}.txt":
         raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
@@ -614,11 +622,11 @@ def our_updates(root):
     failed = max(path for path in runs.normal if path not in runs.passed)
     showed = failed.with_name(f"{failed.stem}-pages.txt")
     looks = [line.split()[3] for line in text(showed).splitlines()]
-    pages = str(showed.relative_to(root))
+    pages = from_root(root, showed)
     last = max(runs.passed)
     record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
-        Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", str(last.relative_to(root)))]),
+        Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", from_root(root, last))]),
         Count("The update failed {} between the {} passes: first", [
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
@@ -697,7 +705,7 @@ def our_faults(root):
 
 def our_history(root):
     """What the people of the last update saw, by the checker that the README tells a stranger to run on the same files."""
-    name = str(max(updates(root).passed).relative_to(root)).removesuffix(".txt")
+    name = from_root(root, max(updates(root).passed)).removesuffix(".txt")
     if f"run={name}\n" not in text(root / "README.md"):
         raise Wrong(f"the command that hides one save is not about the newest run that passed, {name}")
     its = f"{name}-saves.txt, {name}-looks.txt"
@@ -739,7 +747,7 @@ def went_home(root):
     """The stored runs in which people's own machines slept by our rule. The texts are about one run and say what it did, so
     another one, or one that did not pass, turns them red."""
     run = only(files(root, HOME), "a stored run of everybody-home")
-    said, name = text(run), str(run.relative_to(root))
+    said, name = text(run), from_root(root, run)
     if re.search(r"^FAILED", said, re.M) or not said.endswith("\nended with: 0\n"):
         raise Wrong(f"{name} did not pass")
     slept = only(re.findall(r"^    ok  virtax's list: wanted and got '(.+)'$", said, re.M), "virtax's list while they slept").split()
@@ -956,7 +964,7 @@ def page_of_today(root):
     cards = page.page([getattr(page, kind)(root / name) for kind, name in ATTACK_PAGE], [])
     empty = text(root / TEMPLATE)
     values = fill.marks(read, fill.history(run), fill.wish_words(wish), []) | {"wish_update_words": fill.wish_update_words(wish)} | fill.machines(wish) | fill.attacks(cards, empty)
-    return fill.fill(empty, values, False)[0], f"{run.relative_to(root)}, {GOLDEN_1}, {TEMPLATE}"
+    return fill.fill(empty, values, False)[0], f"{from_root(root, run)}, {GOLDEN_1}, {TEMPLATE}"
 
 
 def differ(theirs, ours):
@@ -970,7 +978,7 @@ def differ(theirs, ours):
 
 def built(root, file):
     try:
-        theirs = seen(sys.stdin.read() if file == "-" else text(Path(file)))
+        theirs = seen(sys.stdin.buffer.read().decode("utf-8") if file == "-" else text(Path(file)))
         ours, made_of = page_of_today(root)
     except (Exception, SystemExit) as error:
         return [(False, "-", "-", reason(error))]
@@ -985,6 +993,8 @@ def built(root, file):
 
 # The sentence about how fast the code came
 
+CUT_OFF = "the history is cut off (a shallow clone). `git fetch --unshallow` brings the rest"
+
 
 def git(root, *words, nothing=False):
     """What git prints. `nothing`: exit code 1 only says that nothing was found."""
@@ -992,8 +1002,15 @@ def git(root, *words, nothing=False):
     others = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     done = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True, env=others)
     if done.returncode and not (nothing and done.returncode == 1 and not done.stderr):
+        # Of an old commit git only says that it, or a file in it, isn't there.
+        if words[0] != "rev-parse" and is_cut_off(root):
+            raise Wrong(CUT_OFF)
         raise Wrong(f"git {words[0]}: {done.stderr}")
     return done.stdout
+
+
+def is_cut_off(root):
+    return git(root, "rev-parse", "--is-shallow-repository").strip() != "false"
 
 
 def the_day(said, first):
@@ -1016,8 +1033,8 @@ def first_day(root):
     """The day of the first commit, if the whole history is here."""
     if Path(git(root, "rev-parse", "--show-toplevel").removesuffix("\n")).resolve() != root.resolve():
         raise Wrong("this folder is not the top folder of a git repository")
-    if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
-        raise Wrong("the history is cut off (a shallow clone)")
+    if is_cut_off(root):
+        raise Wrong(CUT_OFF)
     return date.fromisoformat(git(root, "log", "--reverse", "--format=%aI").split()[0][:10])
 
 

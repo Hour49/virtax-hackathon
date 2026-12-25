@@ -25,7 +25,7 @@ import unittest
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -934,6 +934,19 @@ class CheckReadme(unittest.TestCase):
                 self.assertEqual(code, 1, said)
                 self.assertTrue(failed(said), said)
 
+    def test_an_older_python_is_told_what_is_needed(self):
+        """Python 3.9 is still on many computers, and would end with a TypeError in the middle. Here a newer one says that it is 3.9."""
+        as_3_9 = "import runpy, sys; sys.version_info = (3, 9, 6, 'final', 0); del sys.argv[0]; runpy.run_path(sys.argv[0], run_name='__main__')"
+        done = subprocess.run([sys.executable, "-I", "-c", as_3_9, COMMAND], capture_output=True, text=True, timeout=MOST_SECONDS, cwd="/")
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (1, "", "evidence/check-readme needs Python 3.10 or later, and this is 3.9\n"))
+
+    def test_a_file_has_the_same_name_on_windows(self):
+        """With a backslash in it, it would not be the name that the README links to."""
+        root = PureWindowsPath(r"C:\Users\somebody\wishtree")
+        self.assertEqual(command().from_root(root, root / "evidence" / "golden-2" / "a-run.txt"), "evidence/golden-2/a-run.txt")
+        # A place that makes such a name in its own way again is right on Linux, so no other test would see it.
+        self.assertEqual(COMMAND.read_text(encoding="utf-8").count("relative_to("), 1)
+
 
 class TheSentence(unittest.TestCase):
     """How fast the code came. The README of the small repository has only this sentence, so the table is always red there."""
@@ -1009,6 +1022,18 @@ class TheSentence(unittest.TestCase):
         for line in lines:
             self.assertIn("history", line[3])
 
+    def test_a_flat_clone_is_told_in_each_red_line_how_to_get_the_rest(self):
+        """In the table too: git only says there that a file is not in a commit."""
+        git(self.folder, "clone", "-q", "--depth", "1", self.small.as_uri(), "flat")
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder, {".git": None})
+            (root / ".git").symlink_to(self.folder / "flat/.git")
+            code, said = both("--root", str(root))
+        self.assertEqual((code, {row.startswith(UPDATE) for row, _ in failed(said)}), (1, {True}), said)
+        for line in said.splitlines():
+            if line.startswith("FAILED"):
+                self.assertIn("(a shallow clone). `git fetch --unshallow` brings the rest", line)
+
     def test_a_folder_that_is_no_repository_is_red(self):
         """Also one inside of a repository: its history is not the one of this folder."""
         for folder in (self.folder / "without", self.small / "src/inside"):
@@ -1018,6 +1043,7 @@ class TheSentence(unittest.TestCase):
                 self.assertEqual([line[0] for line in lines], [False] * 3, lines)
                 for line in lines:
                     self.assertIn("git", line[3])
+                    self.assertNotIn("cut off", line[3])
 
 
 if __name__ == "__main__":

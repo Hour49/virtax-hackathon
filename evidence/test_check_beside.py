@@ -1,6 +1,7 @@
 """Tests what evidence/check-readme reads beside the table of the README: its other sentences, the front page's template and a
 built front page: `python3 evidence/test_check_beside.py`. See docs/specs/09-evidence.md, "The numbers in the README"."""
 import functools
+import io
 import json
 import re
 import subprocess
@@ -8,9 +9,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_check_readme import (
-    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, with_json,
+    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -481,6 +483,12 @@ class TheBuiltPage(unittest.TestCase):
     def test_it_reads_the_page_from_a_pipe(self):
         done = subprocess.run([COMMAND, "--page", "-"], input=built(), capture_output=True, text=True, timeout=60, cwd="/")
         self.assertEqual((done.returncode, red(done.stdout, BUILT)), (0, []), done.stdout + done.stderr)
+
+    def test_a_pipe_on_windows_is_read_as_utf_8_too(self):
+        """Python reads a pipe there in the old encoding of the system. Then the quotation marks of the page are other signs."""
+        with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(built().encode()), encoding="cp1252")):
+            code, said = call("--page", "-")
+        self.assertEqual((code, red(said, BUILT)), (0, []), said)
 
     def test_no_page_and_an_empty_one_are_red(self):
         for page in (None, "", "<html></html>"):
