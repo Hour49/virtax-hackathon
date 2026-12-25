@@ -95,6 +95,8 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 
 **The proof.** The list can be wrong: the new app still has the old label on another page. So before every try whose check gets a new label, the run asks the check **as it was**, in a fresh world with the new data, in the app that the new version will be built on and without the wish. At each step that gets a new label it has to find nothing (`not_found`), if it comes that far.
 
+**A form says only what is wrong first,** and that can be something else: a choice or a field that only the wish has. So in front of each form that gets a new label stands the same form with this one label alone, and only this copy answers for the label. It looks only into that form, so the old text elsewhere on the page doesn't count. The whole form still comes after it, because a later step can follow a link by a text that was typed there. A copy that finds nothing ends its scene, so of two new labels in one form only the first one is asked.
+
 | The old check, at the steps that get a new label | Then |
 |---|---|
 | Finds nothing at each of them, or never comes that far | The try goes on |
