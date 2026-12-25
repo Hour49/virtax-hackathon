@@ -59,7 +59,7 @@ The AI that wrote the test says:
         "{fails}",
         "## At the next update
 The owner of the app tests every update. One of these tests doesn't fit this version. As a teacher, it looks for \"22 Jan 2027, 09:30 UTC\" on a page and doesn't find it.
-So this version will probably not come along. Then you keep it as it is for as long as that is safe. Otherwise you get the normal app.",
+So this version will probably not come along. We then try to build your wish again. If that doesn't work, you keep this version for as long as that is safe. Otherwise you get the normal app.",
     ),
 ];
 

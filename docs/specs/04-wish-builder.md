@@ -91,7 +91,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 **Why.** An update refuses a version that fails a check of the owner. When a wish is made, nobody runs these checks, so a person can say yes to a version that will not come along. Wish 5 of our ten is like that: it writes "tomorrow" in place of a date, and the owner's check looks for the date ([faults](../../evidence/faults/README.md), "Why, in the first run", point 5).
 
-**What runs.** After the wish has passed its own check, the owner's checks of the live release run on the app with the wish, in their order, in the test school, up to the first that fails. **They share one fresh world, and it is not the one of the wish's check.** A wish that puts a message away would otherwise be warned wrongly ([05](05-update-tester.md), "A check leaves nothing behind for the next one").
+**What runs.** After the wish has passed its own check, the owner's checks of the live release run on the app with the wish, in their order, in the test school, up to the first that fails. **They share one fresh world, and it is not the one of the wish's check.** It is made in the same way and by the same function as that one, so the person is warned about the very app that they get. A wish that puts a message away would otherwise be warned wrongly ([05](05-update-tester.md), "A check leaves nothing behind for the next one").
 
 **It warns and never refuses.** The wish loses no try, and the AI hears nothing: it could print the date beside "tomorrow", only for the check.
 
@@ -101,14 +101,20 @@ This does not make a check complete. A page that simply prints the expected name
 |---|---|---|
 | All pass | `Passed` | Says nothing. It is no promise |
 | One fails, and in the normal app it passes | `Fails`: the role of the test person, and what the step looked for | The warning |
-| It fails there too, or something has no clear end: no release, no world, a run that is cut off, a step that fails on a page with the status 502, 503 or 504 | `NotTried`, as for a wish from before this was built | "Your wish is ready to try" says that we couldn't find out |
+| It fails there too, or something has no clear end | `NotTried`, as for a wish from before this was built | "Your wish is ready to try" says that we couldn't find out |
 
-Our own trouble never stops the wish here. Only a test world that may still be there does, as everywhere.
+**No clear end** means one of these:
+
+- There is no release or no world, or the checks in one world take more than 120 seconds together.
+- The check runner gives an error (any `CheckError`). `NotTyped` too, which an update counts against the version: it names no step, so we couldn't say what the check expects.
+- The first step that fails had no answer (`RequestFailed`), a page that is too large, or the status 502, 503 or 504. A later step that fails for real doesn't count then, because it can come from the first. In an update it does.
+
+Nothing is tried twice, so there are never more than two worlds. Our own trouble never stops the wish here. Only a test world that may still be there does, as everywhere.
 
 ```text
 ## At the next update
 The owner of the app tests every update. One of these tests doesn't fit this version. As a teacher, it looks for "22 Jan 2027, 09:30 UTC" on a page and doesn't find it.
-So this version will probably not come along. Then you keep it as it is for as long as that is safe. Otherwise you get the normal app.
+So this version will probably not come along. We then try to build your wish again. If that doesn't work, you keep this version for as long as that is safe. Otherwise you get the normal app.
 ```
 
 It stands on "Your wish is ready to try" and on "Keep this version?", above what the test can't tell. The person decides.

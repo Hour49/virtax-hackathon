@@ -15,8 +15,9 @@ use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{FamilyId, Hash};
 use yours_core::ports::fleet::TestWorld;
+use yours_core::ports::guest::DialError;
 use yours_core::ports::updates::{NewRelease, ReleaseError};
-use yours_core::ports::versions::{CheckError, CheckRun, Checks, StepRun};
+use yours_core::ports::versions::{CheckError, CheckRun, Checks, StepRun, VisitError};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::version::WishState;
@@ -170,6 +171,30 @@ fn if_all_of_them_pass_nobody_asks_the_normal_app() {
     assert_eq!(worlds(&of_the_owner(&setup)), [(true, three())]);
 }
 
+/// Otherwise the warning is about another app than the one that the person gets.
+#[test]
+fn it_is_the_app_that_the_wishs_own_check_saw() {
+    let setup = setup(CODE);
+    let first = "CHANGE 1\nFILE pages/tasks.php\nSEARCH\ntwo\nREPLACE\nthree\nEND\nDONE";
+    let machines = &setup.fakes.machines;
+    machines.add_version("first", AppVersion::Main, "release-1", first);
+    with_checks(&setup, &[shows("teacher-1", "one")]);
+
+    let parent = AppVersion::Wish(version("first"));
+    let made = checked(setup.start_with(NewWish { parent, ..wish() }));
+    assert_eq!(made.owner_checks, OwnerChecks::Passed);
+    let has_wish = |run: &&Run| run.files.values().any(|file| file.contains("My notes"));
+    // The first run with the wish has the whole change in it. The later ones leave parts out.
+    let runs = setup.runs();
+    let own = runs.iter().filter(|run| run.family.is_some());
+    let own = own.clone().find(has_wish).unwrap();
+    assert_eq!(own.files["pages/tasks.php"], "one\nthree\n");
+    let owners = of_the_owner(&setup);
+    assert_eq!(owners.len(), 1);
+    assert_eq!(owners[0].files, own.files);
+    assert_eq!(owners[0].serves, own.serves);
+}
+
 /// The check is out of date, or our test school is another one than it needs. The wish is not why.
 #[test]
 fn a_check_that_fails_on_the_normal_app_too_says_nothing() {
@@ -259,16 +284,23 @@ fn trouble_warns_nobody() {
         faults.next(FleetCall::CopyWorld, FleetFault::Full);
     };
     // Four runs of the wish's check come first. Run 5 is the owner's first check, and run 7 begins on the normal app.
-    for (what, after, plan) in [
-        ("no room for the first world", 4, no_world as fn(&Setup)),
-        ("no room for the normal app", 6, no_world),
-        ("no visit with the wish", 4, |setup| setup.break_runs(9)),
-        ("no visit in the normal app", 6, |setup| setup.break_runs(9)),
+    // The last number: how many runs the owner's checks get. Nothing is tried twice.
+    for (what, after, plan, runs) in [
+        ("no room for the first world", 4, no_world as fn(&Setup), 0),
+        ("no room for the normal app", 6, no_world, 2),
+        ("no visit with the wish", 4, |setup| setup.break_runs(9), 1),
+        (
+            "no visit in the normal app",
+            6,
+            |setup| setup.break_runs(9),
+            3,
+        ),
     ] {
         let setup = setup(NO_DATES);
         setup.after_run(after, plan);
         let made = checked(setup.start());
         assert_eq!(made.owner_checks, OwnerChecks::NotTried, "{what}");
+        assert_eq!(of_the_owner(&setup).len(), runs, "{what}");
         assert_eq!(setup.fakes.left(), NOTHING, "{what}");
         assert_eq!(setup.asked().len(), 2, "{what}");
     }
@@ -293,6 +325,83 @@ fn a_check_without_an_end_warns_nobody() {
     let made = checked(run(setup.builder_over(slow).start(wish())));
     assert_eq!(made.owner_checks, OwnerChecks::NotTried);
     assert_eq!(setup.fakes.left(), NOTHING);
+}
+
+/// Each check could take that long. Together they would keep the wish waiting for many minutes.
+#[test]
+fn the_checks_of_one_world_have_120_seconds_together() {
+    for (seconds, expected) in [(50, no_date()), (70, OwnerChecks::NotTried)] {
+        let setup = setup(NO_DATES);
+        // Two runs with the wish, and two on the normal app.
+        let slow = Slow::new(&setup, &[0, 0, 0, 0, seconds, seconds, seconds, seconds]);
+        let made = checked(run(setup.builder_over(slow).start(wish())));
+        assert_eq!(made.owner_checks, expected, "{seconds}");
+        assert_eq!(setup.fakes.left(), NOTHING, "{seconds}");
+    }
+}
+
+/// There is no run, so nobody knows which step it was and what the check expects. An update counts `NotTyped` as a
+/// fault of the version.
+#[test]
+fn an_error_of_the_check_runner_warns_nobody() {
+    let why = || "why".to_owned();
+    for error in [
+        CheckError::NotTyped { why: why() },
+        CheckError::BadCheck { why: why() },
+        VisitError::NotShown { why: why() }.into(),
+        VisitError::Dial(DialError::NoAnswer { why: why() }).into(),
+    ] {
+        let what = error.to_string();
+        let setup = setup_over(NO_DATES, move |number, run| match run.family {
+            None => Err(error.clone()),
+            Some(_) => honest(number, run),
+        });
+        let made = checked(setup.start());
+        assert_eq!(made.owner_checks, OwnerChecks::NotTried, "{what}");
+        assert_eq!(of_the_owner(&setup).len(), 1, "{what}");
+        assert_eq!(setup.asked().len(), 2, "{what}");
+        assert_eq!(setup.fakes.left(), NOTHING, "{what}");
+    }
+}
+
+/// A step without an answer can be our own silence, and what fails after it can come from it.
+#[test]
+fn the_first_step_that_fails_decides() {
+    use FailureReason::{ExpectationFailed, PageTooLarge, RequestFailed};
+    let steps = json!([
+        { "open": "/" },
+        { "expect_text": { "target": { "page": true }, "contains": "one" } },
+    ]);
+    let two_scenes = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": "teacher-1", "steps": steps }, { "as": "pupil-1", "steps": steps }],
+    });
+    let two_scenes: Check = serde_json::from_value(two_scenes).unwrap();
+    for (fails, expected) in [
+        (vec![(1, 1, RequestFailed)], OwnerChecks::NotTried),
+        (vec![(1, 1, PageTooLarge)], OwnerChecks::NotTried),
+        (
+            vec![(1, 1, RequestFailed), (2, 2, ExpectationFailed)],
+            OwnerChecks::NotTried,
+        ),
+        (
+            vec![(1, 2, ExpectationFailed), (2, 1, RequestFailed)],
+            no_date(),
+        ),
+    ] {
+        let planned = fails.clone();
+        let setup = setup_over(NO_DATES, move |number, run| {
+            let has_wish = run.files.values().any(|file| file.contains("My notes"));
+            match run.family {
+                None if has_wish => Ok(planned.clone()),
+                None => Ok(vec![]),
+                Some(_) => honest(number, run),
+            }
+        });
+        with_checks(&setup, std::slice::from_ref(&two_scenes));
+        assert_eq!(checked(setup.start()).owner_checks, expected, "{fails:?}");
+    }
 }
 
 /// Every page of the owner's checks has this status in the app with the wish.
