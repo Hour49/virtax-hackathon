@@ -74,7 +74,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 
 ### Next on virtax, one user at a time (vx-access)
 
-1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317. 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328, by 29 December), once its second rehearsal has passed.
+1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317: done, both passed in the night to 25 December (#368). 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328, by 29 December), once its second rehearsal has passed.
 6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. **The filmed update, Sunday, 27 December,** at 4100bce4 (run 14 passed there, #290 is in it), if the rehearsal of the take is green by 26 December, 20:00.
    Without a filmed run, the film uses the stored pages of run 10. A real kill of `control` on camera (#387) comes only after it and by Sunday, 18:00, else it is not in the opening.
 9. What the memory in the database's point buys (#327). 10. Golden path 3 and the live attacks again, 30 December. No day yet: #209, and two forks. #334 needs one more normal update run.
