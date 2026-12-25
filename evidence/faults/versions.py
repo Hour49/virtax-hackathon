@@ -4,7 +4,8 @@
 # ///
 """Writes what each line of lines.json needs: which apps, and which files each one has. run.sh starts it.
 
-  uv run versions.py TO [LINE...]     into the folder TO: plan.json, and apps/NAME/ with the files that differ from the plain release
+  uv run versions.py TO [LINE...]     into the folder TO: plan.json, and apps/NAME/ with the files that differ from the plain release.
+                                      It prints which label has a new text in release 2, and who has signed that
 
 With OLD_LABEL=1, release 2 and everything on it keeps the label "Deadline", so no check gets another text.
 
@@ -26,10 +27,11 @@ import rules
 RUN = ROOT / "evidence/first-test-2/run"
 FOLDERS = ("lib", "pages", "public")
 STYLE = "public/app.css"
+MANIFEST = "releases/release-2/release.json"
 NEW_LABEL, OLD_LABEL = "Due date and time", "Deadline"
 KEEPS_LABEL = bool(os.environ.get("OLD_LABEL"))
-# What release 2 calls something else. Its manifest says the same, signed by the owner, but this run does not read that: run/stage.rs makes the entry up.
-RENAMED = {} if KEEPS_LABEL else {OLD_LABEL: NEW_LABEL}
+# Only for a release 2 without a signed entry. No file has this one.
+MADE_UP = {"from": OLD_LABEL, "to": NEW_LABEL, "reviewed_by": "nobody", "reviewed_at": "2026-12-25T00:00:00Z"}
 
 
 def read(path):
@@ -95,11 +97,29 @@ def as_check(scenes):
     return {"version": 1, "names": names, "scenes": scenes}
 
 
+def new_labels():
+    """The entries for the labels that have a new text in release 2, and a sentence about whose they are. They are those of its manifest if the
+    owner has signed each one. Else one is made up."""
+    entries = json.loads(read(ROOT / MANIFEST)).get("label_renames", [])
+    signed = bool(entries) and all(entry.get("reviewed_by") and entry.get("reviewed_at") for entry in entries)
+    if signed and [(entry["from"], entry["to"]) for entry in entries] != [(OLD_LABEL, NEW_LABEL)]:
+        its = ", ".join(f'"{entry["from"]}" is now "{entry["to"]}"' for entry in entries)
+        sys.exit(f'{MANIFEST} says: {its}. But this run is made for one new label: "{OLD_LABEL}" is now "{NEW_LABEL}" '
+                 "(OLD_LABEL and NEW_LABEL in evidence/faults/versions.py, and json_in in run/stage.rs). So nothing ran.")
+    if KEEPS_LABEL:
+        return [], "none"
+    text = f"{OLD_LABEL} -> {NEW_LABEL}. "
+    if signed:
+        return entries, f"{text}Signed by {entries[0]['reviewed_by']} at {entries[0]['reviewed_at']}"
+    return [MADE_UP], f"{text}Made up for this run, nobody has signed it"
+
+
 def edited(files, name):
     return rules.apply_change(read(HERE / "edits" / name), files) if name else files
 
 
 def main(to, wanted):
+    label_renames, whose = new_labels()
     old, new = app("class-app"), app("class-app-v2")
     apps, plan = {"old": {}}, []
 
@@ -123,7 +143,7 @@ def main(to, wanted):
             version = version | {STYLE: version[STYLE] + "\n" + release[STYLE]}
         plan.append({
             "id": line["id"], "wish": wish, "check": check_of(wish), "author": author_of(wish), "right": f"w{wish:02}", "proof": line.get("proof"),
-            "renamed_labels": RENAMED, "saved_before": saved_before(wish),
+            "label_renames": label_renames, "saved_before": saved_before(wish),
             "only_the_right_one_passes": as_check(line["only_the_right_one_passes"]) if "only_the_right_one_passes" in line else None,
             "old": "old",
             "old_with_wish": add(f"old-{wish:02}", rules.apply_change(change_of(wish, 1), old), old),
@@ -137,6 +157,7 @@ def main(to, wanted):
             file.write_bytes(text.encode("utf-8"))
         (to / "apps" / name).mkdir(parents=True, exist_ok=True)
     (to / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(whose)
 
 
 if __name__ == "__main__":
