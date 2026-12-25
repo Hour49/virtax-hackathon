@@ -11,11 +11,12 @@ use super::rounds::other_test;
 use super::tries::build_of;
 use std::iter::zip;
 use yours_core::formats::Label;
-use yours_core::formats::check::{FailureReason, SavedCheck};
+use yours_core::formats::check::{Action, Check, FailureReason, SavedCheck, Scene, Step, Submit};
 use yours_core::formats::release::LabelRename;
 use yours_core::ports::updates::NewRelease;
 use yours_core::ports::versions::{CheckRun, LastFailure, StepRun};
 use yours_core::serves::AppVersion;
+use yours_core::text::Few;
 use yours_core::version::VersionRecord;
 
 /// What the check as it was says about the new app.
@@ -26,30 +27,83 @@ enum OldLabel {
     Unclear,
 }
 
-/// At each step that gets a new text it has to find nothing, if it comes that far. Only `NotFound` says so: with every other
-/// answer, something on the page has the old label. What is missing after a step without an answer can be missing because of
-/// that step, so nobody knows then. What comes after the last of these steps says nothing about a label.
-fn old_label(run: &CheckRun, before: &SavedCheck, now: &SavedCheck) -> OldLabel {
-    let labels = before.renamed_in(now);
-    let last = labels.iter().rposition(|labels| !labels.is_empty());
-    let asked = last.map_or(0, |last| last + 1);
-    for (step, labels) in zip(&run.steps, &labels).take(asked) {
-        match step {
-            StepRun::Failed(failure) if is_silent(failure) => return OldLabel::Unclear,
-            StepRun::Failed(failure) if failure.reason == FailureReason::NotFound => {}
-            StepRun::NotReached => {}
-            StepRun::Failed(_) | StepRun::Passed => {
-                if let Some(label) = labels.first() {
-                    return OldLabel::IsThere(label.clone());
+/// What the new app is asked, and for each step the label that it answers for.
+struct Proof {
+    check: Check,
+    labels: Vec<Option<Label>>,
+}
+
+impl Proof {
+    /// The check as it was, and in front of each form in which a label gets a new text the same form with this label alone.
+    /// A form ends at the first thing that is wrong, and in the whole one that can be something else: a choice, a field or a
+    /// button that only the wish brings. The whole one is reached only if the label was found alone, so it says nothing new.
+    /// It stays, because a later step can open what was typed there. `None`: with these steps it is too long for a check.
+    fn of(before: &SavedCheck, now: &SavedCheck) -> Option<Self> {
+        let was = before.to_run();
+        let mut renamed = before.renamed_in(now).into_iter();
+        let (mut scenes, mut labels) = (Vec::new(), Vec::new());
+        for Scene { person, steps } in was.scenes.as_slice() {
+            let mut asked = Vec::new();
+            for step in steps.as_slice() {
+                // Of several in one form, the first.
+                let label = renamed.next()?.into_iter().next();
+                if let (Step::Do(Action::Submit(form)), Some(label)) = (step, &label) {
+                    asked.push(Step::Do(Action::Submit(with_only(label, form)?)));
+                    labels.push(Some(label.clone()));
+                }
+                asked.push(step.clone());
+                labels.push(label);
+            }
+            scenes.push(Scene {
+                person: person.clone(),
+                steps: Few::new(asked).ok()?,
+            });
+        }
+        let check = Check {
+            version: was.version,
+            names: was.names.clone(),
+            scenes: Few::new(scenes).ok()?,
+        };
+        Some(Self { check, labels })
+    }
+
+    /// A step that answers for a label has to find nothing, if the check comes that far. Only `NotFound` says so: with every
+    /// other answer, something on the page has the old label. What is missing after a step without an answer can be missing
+    /// because of that step, so nobody knows then. What comes after the last of these steps says nothing about a label.
+    fn says(&self, run: &CheckRun) -> OldLabel {
+        let last = self.labels.iter().rposition(Option::is_some);
+        let asked = last.map_or(0, |last| last + 1);
+        for (step, label) in zip(&run.steps, &self.labels).take(asked) {
+            match step {
+                StepRun::Failed(failure) if is_silent(failure) => return OldLabel::Unclear,
+                StepRun::Failed(failure) if failure.reason == FailureReason::NotFound => {}
+                StepRun::NotReached => {}
+                StepRun::Failed(_) | StepRun::Passed => {
+                    if let Some(label) = label {
+                        return OldLabel::IsThere(label.clone());
+                    }
                 }
             }
         }
+        if run.steps.len() >= asked {
+            OldLabel::IsGone
+        } else {
+            OldLabel::Unclear
+        }
     }
-    if run.steps.len() >= asked {
-        OldLabel::IsGone
-    } else {
-        OldLabel::Unclear
-    }
+}
+
+/// This form, and in it only the first thing that has this label.
+fn with_only(label: &Label, form: &Submit) -> Option<Submit> {
+    let mut fields = form.fields.as_slice().iter();
+    let field = fields.find(|field| field.label == *label);
+    let button = form.button.as_ref();
+    let button = button.filter(|button| field.is_none() && *button == label);
+    Some(Submit {
+        form: form.form.clone(),
+        fields: Few::new(field.into_iter().cloned().collect()).ok()?,
+        button: button.cloned(),
+    })
 }
 
 /// Such a reason is for the owner. The next question to the AI doesn't get it, because it would show the list. Our sentences
@@ -82,10 +136,14 @@ impl Updates {
             Ok(now) => now,
             Err(error) => return Ok(Err(other_test(error.to_string()))),
         };
-        let asked = (before.to_run(), &old.family);
-        let ran = self.run_without(&going.record, (release, parent), asked);
-        let ran = ran.await?;
-        let found = ran.map_or(OldLabel::Unclear, |run| old_label(&run, before, &now));
+        let mut found = OldLabel::Unclear;
+        if let Some(proof) = Proof::of(before, &now) {
+            let asked = (&proof.check, &old.family);
+            let ran = self.run_without(&going.record, (release, parent), asked);
+            if let Some(run) = ran.await? {
+                found = proof.says(&run);
+            }
+        }
         match (found, parent) {
             (OldLabel::IsGone, _) => Ok(Ok(now)),
             (OldLabel::IsThere(label), _) => Ok(Err(other_test(format!(
