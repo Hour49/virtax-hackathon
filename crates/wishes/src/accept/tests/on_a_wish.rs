@@ -233,7 +233,11 @@ fn a_trial_starts_from_the_main_app_with_the_files_of_all_on_the_way() {
 #[test]
 fn a_click_that_an_older_program_took_ends_well() {
     let undisturbed = ready(false);
-    let shown = trying(starts(&undisturbed));
+    // That program knew no cards.
+    let shown = Trying {
+        cards: vec![],
+        ..trying(starts(&undisturbed))
+    };
     let stage = ready(false);
     let parent = stage.record("plans").build.unwrap();
     let home = Hash::of(b"my home\nMy marks\nOne\n");

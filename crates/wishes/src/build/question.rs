@@ -1,11 +1,13 @@
 //! The questions to the AI. The one about the code has a place for the names of a check, and none for the
-//! check.
+//! check. The one about cards has none for either.
 
 use super::Settings;
 use super::app::Files;
+use super::rebuild::as_reply;
 use super::steps::Unusable;
 use serde_json::{Map, Value, json};
 use yours_core::access::Role;
+use yours_core::formats::change::Change;
 use yours_core::formats::check::Names;
 use yours_core::ids::{FamilyId, Hash};
 use yours_core::ports::model::Question;
@@ -28,6 +30,12 @@ const CODE: Prompt = Prompt {
     name: "wish-code",
     version: 3,
     text: include_str!("prompts/wish-code-3.md"),
+};
+
+const CARDS: Prompt = Prompt {
+    name: "wish-cards",
+    version: 1,
+    text: include_str!("prompts/wish-cards-1.md"),
 };
 
 /// The names that the app keeps in every release.
@@ -79,7 +87,7 @@ pub(super) fn school() -> Result<String, serde_json::Error> {
     Ok(Value::Object(school).to_string())
 }
 
-/// How both questions begin.
+/// How every question begins.
 fn app_and_school(files: &Files, school: &str) -> Vec<Part> {
     let files = files.iter();
     let files = files.map(|(path, text)| part(&format!("THE APP: {path}"), text));
@@ -145,6 +153,29 @@ impl AboutCode<'_> {
         parts.extend(self.earlier.map(|text| part("AN EARLIER CHANGE", text)));
         parts.extend(self.happened.map(|text| part("WHAT HAPPENED", text)));
         CODE.question(settings, &parts, try_number)
+    }
+}
+
+/// All that the AI learns when it says what it decided.
+pub(super) struct AboutCards<'a> {
+    pub files: &'a Files,
+    pub school: &'a str,
+    pub role: Role,
+    pub words: &'a WishWords,
+    pub change: &'a Change,
+}
+
+impl AboutCards<'_> {
+    /// There is only one try.
+    pub(super) fn question(self, settings: &Settings) -> Question {
+        let mut parts = app_and_school(self.files, self.school);
+        parts.extend([
+            part("KNOWN NAMES", KNOWN_NAMES),
+            who(self.role),
+            part("THE WISH", self.words.as_str()),
+            part("THE CHANGE", as_reply(self.change)),
+        ]);
+        CARDS.question(settings, &parts, 1)
     }
 }
 

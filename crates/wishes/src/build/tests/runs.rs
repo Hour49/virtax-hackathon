@@ -381,9 +381,12 @@ impl Setup {
         self.fakes.model.asked()
     }
 
-    /// Every question so far, such as `wish-code 2` for the second try.
+    /// Every question so far that built the wish, such as `wish-code 2` for the second try. The one after that,
+    /// about cards, is in `questions`.
     pub fn asked(&self) -> Vec<String> {
-        let questions = self.questions().into_iter();
+        let mut questions = self.questions();
+        questions.retain(|asked| asked.prompt != "wish-cards");
+        let questions = questions.into_iter();
         questions
             .map(|asked| format!("{} {}", asked.prompt, asked.try_number))
             .collect()

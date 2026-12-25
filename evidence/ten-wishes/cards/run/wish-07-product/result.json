@@ -1,0 +1,74 @@
+{
+  "asked": "product",
+  "cards": [
+    {
+      "says": "You can only start from a task whose deadline has passed; tasks that are still running are not in the list.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/old-tasks",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "expectation_failed",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The list of old tasks also shows tasks that other teachers set for your classes, not only your own.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/old-tasks",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 2,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The class is filled in from the old task too, so you have to change it yourself if the task is for another class.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/old-tasks",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "follow",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 28601,
+      "list_price_micro_dollars": 141324,
+      "output_tokens": 1346,
+      "prompt": "wish-cards-1",
+      "seconds": 11,
+      "try": 1
+    }
+  ],
+  "wish": "7"
+}
