@@ -20,7 +20,8 @@ repository. A file that is not there gets a grey card with its name: the cut is 
 A take that is shorter than its row keeps its last picture, and cut.txt says for how long.
 
 It refuses, and makes nothing, if the rows do not follow each other from 0:00 without a gap, if a row has no source or
-two, if a line leaves its row, or if the film is longer than 178 seconds: the entry may have three minutes, and an
+two, if a line leaves its row or is too long for its place (ffmpeg would cut both its ends off without a word: 95 signs
+in the strip, and in a box 16 px a sign), or if the film is longer than 178 seconds: the entry may have three minutes, and an
 upload can round a film up. Nothing is ever replaced.
 """
 import argparse
@@ -31,6 +32,7 @@ import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+STRIP_SIGNS, SIGN = 95, 16  # the strip's longest line, as demo/record/label.sh has it; px of one sign at 28 px, rounded up
 MOST = 178  # seconds. The entry may have 180, and an upload can round a film up
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 SHAPE = "fps=30,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x141412,format=yuv420p"
@@ -69,6 +71,10 @@ def read(text):
                 place, rest = (words[3], words[4:]) if words[3] == "strip" else (tuple(int(one) for one in words[4:7]), words[7:])
                 if words[3] not in ("strip", "box") or not rest:
                     raise Wrong("a line is `line FROM TO strip WORDS` or `line FROM TO box X Y W WORDS`")
+                longest = max(len(one.strip()) for one in " ".join(rest).split("|"))
+                room = STRIP_SIGNS if place == "strip" else (place[2] - 36) // SIGN
+                if longest > room:
+                    raise Wrong(f"a line of {longest} signs does not fit {'the strip' if place == 'strip' else 'a box of this width'}, which holds {room}")
                 row["lines"].append((float(words[1]), float(words[2]), place, " ".join(rest)))
             else:
                 raise Wrong(f"it begins with {words[0]}, and not with shot, take, picture, missing or line")
@@ -163,11 +169,14 @@ def main(arguments):
         run("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-f", "concat", "-safe", "0", "-i", "all.txt", "-c", "copy", out / "rough.mp4", cwd=out / "parts")
         long = float(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out / "rough.mp4"))
         notes.append(f"rough.mp4: {long:.2f} s, {len(rows)} rows, {sum('a grey card' in note for note in notes)} of them grey cards")
-        if given.subtitles:
-            run(sys.executable, "-B", ROOT / "demo/subtitles/subtitles.py", "burn", "film", given.subtitles.absolute(), out / "rough.mp4", out / "with-subtitles.mp4")
-            notes.append(f"with-subtitles.mp4: the subtitles of {given.subtitles}")
+        # The notes are written before the subtitles: if those are refused, the cut and what went into it are there.
         (out / "cut.txt").write_text("\n".join(notes) + "\n", encoding="utf-8")
         print("\n".join(notes))
+        if given.subtitles:
+            run(sys.executable, "-B", ROOT / "demo/subtitles/subtitles.py", "burn", "film", given.subtitles.absolute(), out / "rough.mp4", out / "with-subtitles.mp4")
+            with (out / "cut.txt").open("a", encoding="utf-8") as file:
+                file.write(f"with-subtitles.mp4: the subtitles of {given.subtitles}\n")
+            print(f"with-subtitles.mp4: the subtitles of {given.subtitles}")
         if long > MOST + 0.5:
             raise Wrong(f"rough.mp4 is {long:.2f} s long, and the film may have {MOST} s")
         return 0

@@ -9,7 +9,7 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 # The stand-in writes its words down and makes the file that is named last. ffprobe says how long a film is.
-FFMPEG = '#!/bin/sh\nprintf "%s\\n" "$*" >>"$LOG"\nfor last; do :; done\n: >"$last"\n'
+FFMPEG = '#!/bin/sh\nprintf "%s\\n" "$*" >>"$LOG"\nfor last; do :; done\n: >"$last"\nexit "${FFMPEG_ENDS:-0}"\n'
 FFPROBE = '#!/bin/sh\necho "${SECONDS_OF_IT:-30}"\n'
 PICTURE = "evidence/film/run-11-tree.png"  # a file of this repository
 
@@ -24,10 +24,10 @@ class Cut(unittest.TestCase):
             (self.folder / "bin" / name).write_text(text)
             (self.folder / "bin" / name).chmod(0o755)
 
-    def cut(self, text, **env):
+    def cut(self, text, *more, **env):
         (self.folder / "list.txt").write_text(text)
         log = self.folder / "log"
-        done = subprocess.run([sys.executable, "-B", HERE / "cut.py", self.folder / "list.txt", self.folder / "out", "--takes", self.folder / "takes"],
+        done = subprocess.run([sys.executable, "-B", HERE / "cut.py", self.folder / "list.txt", self.folder / "out", "--takes", self.folder / "takes", *more],
                               capture_output=True, text=True, env=os.environ | {"PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "LOG": str(log)} | env)
         return done, log.read_text().splitlines() if log.exists() else []
 
@@ -39,6 +39,8 @@ class Cut(unittest.TestCase):
                 ("no source", "shot 0:00 0:05 a\nshot 0:05 0:09 b\nmissing it\n", "the shot a has no take, picture or missing"),
                 ("two sources", f"shot 0:00 0:05 a\npicture {PICTURE}\nmissing it\n", "line 3: the shot a has a source already"),
                 ("a line that leaves its row", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 3 7 strip words\n", "and the shot has 5 s: words"),
+                ("a line too long for the strip", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 0 5 strip {'m' * 96}\n", "a line of 96 signs does not fit the strip, which holds 95"),
+                ("a line too long for its box", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 0 5 box 10 10 196 short|{'m' * 11}\n", "a line of 11 signs does not fit a box of this width, which holds 10"),
                 ("a word that it does not know", f"shot 0:00 0:05 a\nfilm {PICTURE}\n", "line 2: it begins with film"),
                 ("no shot", "# nothing\n", "the list has no shot")):
             with self.subTest(name):
@@ -84,6 +86,24 @@ class Cut(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("tpad=stop_mode=clone", asked[0])
         self.assertIn("ITS LAST PICTURE HELD FOR 2.5 s", (self.folder / "out/cut.txt").read_text())
+
+    def test_a_line_as_long_as_its_place_holds_is_taken(self):
+        done, _ = self.cut(f"shot 0:00 0:05 a\npicture {PICTURE}\nline 0 5 strip {'m' * 95}\nline 0 5 box 10 10 196 {'m' * 10}|short\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_an_ffmpeg_that_fails_ends_the_cut_and_no_film_gets_its_name(self):
+        done, asked = self.cut(f"shot 0:00 0:05 a\npicture {PICTURE}\nshot 0:05 0:09 b\npicture {PICTURE}\n", FFMPEG_ENDS="1")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("cut.py: ffmpeg failed", done.stderr)
+        self.assertEqual(len(asked), 1)
+        self.assertFalse((self.folder / "out/rough.mp4").exists() or (self.folder / "out/cut.txt").exists())
+
+    def test_subtitles_that_are_refused_leave_the_cut_and_its_notes(self):
+        done, _ = self.cut(f"shot 0:00 0:05 a\npicture {PICTURE}\n", "--subtitles", self.folder / "no-such.srt")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("rough.mp4: 30.00 s, 1 rows, 0 of them grey cards", (self.folder / "out/cut.txt").read_text())
+        self.assertTrue((self.folder / "out/rough.mp4").exists())
+        self.assertFalse((self.folder / "out/with-subtitles.mp4").exists())
 
     def test_nothing_is_replaced(self):
         (self.folder / "out").mkdir()

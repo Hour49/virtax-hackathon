@@ -26,11 +26,13 @@ In the new folder OUT: `rough.mp4` (1920x1080, 30 pictures a second), one part a
 `--subtitles`, `with-subtitles.mp4` too, burnt in by [`demo/subtitles/subtitles.py`](../subtitles/subtitles.py).
 
 **What it refuses, before it makes anything:** rows that do not follow each other from 0:00 without a gap, a row with
-no source or with two, a line that leaves its row, and a film of more than 178 seconds (the entry may have three
+no source or with two, a line that leaves its row or is too long for its place (95 signs in the strip, 16 px a sign in
+a box: ffmpeg would cut both its ends off without a word), and a film of more than 178 seconds (the entry may have three
 minutes, and an upload can round a film up). A folder that is there is never written into.
 
 **What it does not refuse:** a file that is not there. That row gets a grey card with the file's name, and `cut.txt`
-says MISSING, so the cut can be looked at while takes are still to be made. A take that is shorter than its row keeps
+says MISSING, so the cut can be looked at while takes are still to be made. If the subtitles are refused, the cut and
+`cut.txt` are there all the same, and the command ends with 2. A take that is shorter than its row keeps
 its last picture, and `cut.txt` says for how long. So a cut is finished only when `cut.txt` has no grey card and no
 held picture that nobody wanted.
 

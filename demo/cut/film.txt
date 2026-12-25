@@ -1,8 +1,9 @@
 # The film as docs/DEMO.md has it on 25 December 2026, with the planted mistake first (its table "Shots, 180 seconds").
 # A first rough list: where one row of the plan is several rows here, the seconds between them are a guess.
 # Takes are not in the repository: `takes/` is the folder given with --takes.
-# The mistake's line for the whole shot (167 signs) stands in a box at the upper right, where the drawing is empty, and
-# the line about Diffy in the strip from the five copies on: both places are a first try.
+# The mistake's line for the whole shot (167 signs) stands in a box at the upper right, where the drawing is empty. The
+# line about Diffy stands in a box at the upper left, from 0:12 to 0:20 only (the orchestrator, 25 December 2026), and
+# never in the strip: this shot's subtitles are there (vx-read on #422).
 shot 0:00 0:01 title
 picture evidence/film/title.png
 shot 0:01 0:05 mistake-code
@@ -14,16 +15,15 @@ line 0 2 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|
 shot 0:07 0:12 mistake-five-copies
 picture evidence/film/five-copies-change.png
 line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-line 0 5 strip The old app twice, to know the noise: the idea of Twitter's Diffy, 2015.
 shot 0:12 0:17 mistake-five-copies-red
 picture evidence/film/five-copies-change-red.png
 line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-line 0 5 strip The old app twice, to know the noise: the idea of Twitter's Diffy, 2015.
+line 0 5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
 # The opening ends on the stored sentence, without the tree of run 11 and its line (docs/DEMO.md, row 0:00).
 shot 0:17 0:20 mistake-sentence
 picture evidence/film/stored-sentence.png
 line 0 3 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-line 0 3 strip The old app twice, to know the noise: the idea of Twitter's Diffy, 2015.
+line 0 3 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
 shot 0:20 0:33 four-people
 missing four windows at one address, from a recorded live run
 line 0 13 strip All people here are test programs. Nobody has used it yet.
@@ -64,4 +64,4 @@ picture evidence/film/four-lines-4.png
 # The film ends at 2:58: the entry may have three minutes, and an upload can round a film up (the orchestrator,
 # 25 December 2026). The two seconds are the end card's, which has 6 in the plan.
 shot 2:54 2:58 end
-missing the end: "Wishtree", the two addresses, one command
+missing the end: "Wishtree", the address of the page and of the repository, one command, "Built on virtax 0.1.19", "Written by AI agents. What a person read is in the README"
