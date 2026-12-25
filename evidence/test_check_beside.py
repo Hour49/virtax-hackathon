@@ -290,7 +290,7 @@ class TheTemplate(unittest.TestCase):
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
             "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
             "unavailable": r"<b>(\d+) of these \d+</b>", "all without a conflict": r"<b>\d+ of these (\d+)</b>", "the answer": r"was unavailable \((\d+)\)",
-            "the kills": r"our server was killed (\w+) in the middle", "saves after the first kill": r"(\d+) after the first kill", "saves after the second": r"kill, (\d+) in all",
+            "the runs with kills": r"In (\w+) runs on virtax", "the kills": r"our server was killed (\w+) in the middle", "saves of the first run": r"(\d+) in the first run", "saves of the second": r"first run, (\d+) in the second",
             "the steps": r"Our script chose the (\w+) steps",
             "the fork again": r"<b>(\d+) MiB</b> for one more fork", "a container": r"for one more fork, (\d+) for one more container",
         }
