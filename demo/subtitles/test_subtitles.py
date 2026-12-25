@@ -290,7 +290,8 @@ class Numbers(unittest.TestCase):
         self.assertEqual(self.failed(forms=EVERYTHING), [])
 
     def test_the_readme_has_another_number(self):
-        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "2:23"), ("but 11 of 20 harmless", "but 12 of 20 harmless", "2:34"), ("asked about 8 more", "asked about 7 more", "2:34"),
+        # The 127 ms are said in the cut of 165 seconds only: in the film they stand on the drawing of 2:23.
+        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "1:55"), ("but 11 of 20 harmless", "but 12 of 20 harmless", "2:34"), ("asked about 8 more", "asked about 7 more", "2:34"),
                                ("**9 of 10 came out, but only 2 or 3 of the ten", "**9 of 10 came out, but only 2 or 4 of the ten", "2:34")):
             with self.subTest(new=new):
                 found = self.failed(readme=changed(README, old, new))
@@ -360,7 +361,8 @@ class Program(unittest.TestCase):
         readme.write_text(changed(README, "sent up to 127 ms after", "sent up to 131 ms after"))
         code, text = self.run_it("--readme", readme, "make", self.folder / "made")
         self.assertEqual(code, 1, text)
-        self.assertRegex(text, r"FAILED  film, the shot at 2:23, said: .*127")
+        self.assertRegex(text, r"FAILED  film, the shot at 2:23, on the screen: .*127")
+        self.assertRegex(text, r"FAILED  165, the shot at 1:55, said: .*127")
 
     def test_check_reads_the_file_again_in_the_forms_it_was_made_in(self):
         made, _ = self.make("--with", "leaf")

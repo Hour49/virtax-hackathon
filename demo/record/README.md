@@ -1,6 +1,6 @@
 # The recording stage
 
-Tools for recording the film of `docs/DEMO.md` ("Shots, 180 seconds"). Not part of the product and not of the public page.
+Tools for recording the film of `docs/DEMO.md` ("Shots, 178 seconds"). Not part of the product and not of the public page.
 
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
 Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
