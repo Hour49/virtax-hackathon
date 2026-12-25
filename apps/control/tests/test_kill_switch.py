@@ -194,15 +194,18 @@ stands "after it" "release-1 t 0 1" another"""
 
 
 class Files(unittest.TestCase):
-    def test_in_a_filmed_run_elia_never_saves_because_cai_would_have_her_messages_above_the_one_in_the_film(self):
+    def test_in_a_filmed_run_mira_saves_in_the_place_of_elia_whose_messages_cai_would_have_above_the_one_in_the_film(self):
         script = (HERE / "kill-switch-live.sh").read_text()
         people = re.search(r'^PEOPLE=.*$', script, re.M)[0]
         rule = re.search(r'^! is_filmed \|\| PEOPLE=.*$', script, re.M)
         self.assertLess(rule.start(), script.index("\nsave_with "))
-        for filmed, there in (("true", "no"), ("false", "yes")):
-            said = subprocess.run(["bash", "-c", f'is_filmed() {{ {filmed}; }}\n{people}\n{rule[0]}\n[[ " $PEOPLE " = *" pupil-3 "* ]] && echo yes || echo no'],
-                                  capture_output=True, text=True, check=True).stdout
-            self.assertEqual(said, f"{there}\n")
+        # Three save at a time, and one of the first three has a version of their own.
+        for filmed, own, elia in (("true", "teacher-1", False), ("false", "pupil-3", True)):
+            said = subprocess.run(["bash", "-c", f'is_filmed() {{ {filmed}; }}\n{people}\n{rule[0]}\necho "$PEOPLE"'],
+                                  capture_output=True, text=True, check=True).stdout.split()
+            self.assertIn(own, said[:3])
+            self.assertEqual("pupil-3" in said, elia)
+            self.assertEqual(len(said), len(set(said)))
 
     def test_the_sql_gets_through_two_shells(self):
         for name in ("before.sql", "after.sql"):

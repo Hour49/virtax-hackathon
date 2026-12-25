@@ -85,8 +85,9 @@ ready
 part "kill -9 before the mark, with the database changed already"
 points=$(count point "$RUN")
 # Three at a time, one save each 30 seconds: 19 minutes until nobody can take over. A person may send 48 in all.
-# What Élia writes is on Cai's page too, above the message that the film shows.
-! is_filmed || PEOPLE=${PEOPLE/pupil-3 /}
+# What Élia writes is on Cai's page too, above the message that the film shows. In her place Mira saves, who has a version of her
+# own too, and writes to pupil-1.
+! is_filmed || PEOPLE="pupil-1 pupil-2 teacher-1 pupil-4 pupil-5 pupil-6 teacher-2"
 # shellcheck disable=SC2086 # each person is a word
 save_with 30000 1 19 3 $PEOPLE
 some_saves 3

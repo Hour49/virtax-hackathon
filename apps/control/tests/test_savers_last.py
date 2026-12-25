@@ -69,14 +69,17 @@ class SaversLast(unittest.TestCase):
 
     def test_the_people_of_the_two_kills_last_longer_than_the_script_waits(self):
         script, kill = (HERE / "kill-switch-live.sh").read_text(), (HERE / "kill_switch/kill.sh").read_text()
-        people = re.search(r'^PEOPLE="(.*)"$', script, re.M)[1].split()
+        # Without a film, and with one.
+        lists = [people.split() for people in re.findall(r'^(?:! is_filmed \|\| )?PEOPLE="(.*)"$', script, re.M)]
+        self.assertEqual(len(lists), 2)
         found = [[int(one) for one in group] for group in re.findall(r"^save_with (\d+) (\d+) (\d+) (\d+) \$PEOPLE$", script, re.M)]
         self.assertEqual(len(found), 2)
         # One time for all waits from "Begin" to the kill. The start of `control` and the last saves come after it.
         longest = int(re.search(r"^LONGEST=\$\{LONGEST:-(\d+)\} ", kill, re.M)[1])
         self.assertEqual(re.findall(r'soon "?\$\(?(\w+)\)?"? ', kill), ["left", "left"])
         for group in found:
-            self.assertGreaterEqual(lasts(*group, people), (longest + 180) * 1000)
+            for people in lists:
+                self.assertGreaterEqual(lasts(*group, people), (longest + 180) * 1000)
         numbers = [number for _, first, last, _ in found for number in range(first, last + 1)]
         self.assertEqual(len(numbers), len(set(numbers)))
         self.assertLessEqual(len(numbers), ALLOWED - SPARE)
