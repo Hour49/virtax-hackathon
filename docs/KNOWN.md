@@ -48,8 +48,8 @@ State them plainly. The README and the video script are written from this file.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
 - **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
-  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
-  may see and do. It will matter more when versions can be shared. Found by reading, not run.
+  the real one. The prompt forbids the AI to use that clock, and a search finds where it forgot that, but a version that hides its call gets
+  through. Such a version still gets only what its own user may see and do. It will matter more when versions can be shared. Found by reading, not run.
 
 ## Power cuts, virtax and memory
 

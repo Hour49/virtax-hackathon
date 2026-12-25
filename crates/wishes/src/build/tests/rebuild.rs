@@ -38,12 +38,12 @@ fn contract(path: &str) -> String {
 }
 
 /// The answer to the question for this try.
-fn says(try_number: u8, reply: &str) -> Recording {
+pub fn says(try_number: u8, reply: &str) -> Recording {
     Recording::new("wish-code", reply).on_try(try_number)
 }
 
 /// A wish that was built on `release-1`. The files of `release-2` are others, and it is not live yet.
-fn world(answers: Vec<Recording>) -> Fakes {
+pub fn world(answers: Vec<Recording>) -> Fakes {
     let mut fakes = Fakes::new(Arc::new(PlainApp), app(), answers);
     let new = vec![
         file("pages/home.php", "home\n"),
@@ -63,7 +63,7 @@ fn builder(fakes: &Fakes) -> Builder {
     Builder::new(fakes.ports(Arc::new(checks), Arc::new(NoHook)), settings()).unwrap()
 }
 
-fn order(try_number: u8) -> RebuildOrder {
+pub fn order(try_number: u8) -> RebuildOrder {
     let names: Names = serde_json::from_value(json!({
         "links": ["My notes"], "headings": [], "labels": ["Note"], "records": [],
     }))
@@ -80,7 +80,7 @@ fn order(try_number: u8) -> RebuildOrder {
     }
 }
 
-fn rebuild(fakes: &Fakes, order: &RebuildOrder) -> Result<Rebuilt, RebuildError> {
+pub fn rebuild(fakes: &Fakes, order: &RebuildOrder) -> Result<Rebuilt, RebuildError> {
     let rebuilt = run(builder(fakes).rebuild(order));
     assert_eq!(fakes.left(), NOTHING);
     rebuilt
