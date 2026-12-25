@@ -65,5 +65,13 @@
       "reviewed_by": "bogdan",
       "reviewed_at": "2026-12-24T09:57:00Z"
     }
+  ],
+  "label_renames": [
+    {
+      "from": "Deadline",
+      "to": "Due date and time",
+      "reviewed_by": "bogdan",
+      "reviewed_at": "2026-12-24T12:00:39Z"
+    }
   ]
 }

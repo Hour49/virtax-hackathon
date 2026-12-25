@@ -59,8 +59,8 @@ Only `public`, `pages`, `lib` and the server settings enter that image.
 
 [label-renames.json](label-renames.json) proposes the labels that have another text
 than in release 1, each with `from`, `to` and `why`. `releases/make` puts them into the
-manifest of the release, where the owner reads each one. It is not in the image, and it
-has no entry yet (#144).
+manifest of the release, where the owner reads each one. It is not in the image. It has
+one entry, and the owner has read it (#144).
 
 Set `APP_DATA_URL` to the doorman's HTTP address (default
 `http://127.0.0.1:9000`). The router supplies `X-App-Pass` on each request and

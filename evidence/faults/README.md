@@ -21,8 +21,8 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
 **The comparison no longer stops H03 and H05. It asks a person about both.** One run of these three lines and of the right versions of their wishes
 ([result](results/2026-12-25-032227.json), commit e8ca3546).
 
-**The list of labels had one entry, made up in memory for this run:** "Deadline" is now "Due date and time". Release 2 has no list yet, and nobody has signed one. When it has its own, we run
-this again.
+**The list of labels had one entry, made up in memory for this run:** "Deadline" is now "Due date and time". Release 2 had no list then.
+The owner had said yes to this entry on 24 December, but it came into the release only after these runs, and no line has run with that one yet.
 
 | | Before ([result](results/2026-12-25-002547.json)): the new label on both sides, put in by hand | Now: each side has its own |
 |---|---|---|
@@ -35,13 +35,13 @@ this again.
 - **A person still has a lot to look at in H05:** at 59 of the 82 steps the difference is one line of the style file, which is on every page (point 2 under "Why, in the first run").
 - **Our guesses** ([EXPECTED-7.md](EXPECTED-7.md)) were committed before the run. All of them were right, down to the single steps.
 - **The result says "with changes that are not committed".** That is only the folder `contracts/__pycache__/`, which Python writes while the run prepares its versions. Every file of the commit was the same before and after the run.
-- **All forty lines like this, on the same day, with the same entry that nobody has signed** ([result](results/2026-12-25-073226.json), commit 8bfc198c, which has #336 too). The comparison stops 8 of 20
+- **All forty lines like this, on the same day, with the same entry made up in memory** ([result](results/2026-12-25-073226.json), commit 8bfc198c, which has #336 too). The comparison stops 8 of 20
   harmless changes and asks a person about 11. At least one test still notices 19 of 20 faults, all but F17. **The price:** our tests stop 18 of the 20 faulty versions and no longer 19. F17 was stopped only
   by accident, because of this label. Now a person is asked about it, at the same steps as about the right version of its wish.
   [EXPECTED-8.md](EXPECTED-8.md) was committed before the run, and all of it came out, with the answer at each of the 3,757 steps that it decides. Of the 75 steps that it left open, 16 are stopped, all for
   their reads: steps 8 and 10 of both teachers, in the four lines of wish 10.
-- **The numbers of the forty lines below are without an entry,** and stay as they are until somebody has signed one and all forty have run with it: 11 of 20 harmless changes are stopped there, and 10 with
-  the change for H11. Three of them (H03, H05 and H16) are stopped only because of this label.
+- **The numbers of the forty lines below are without an entry,** and stay as they are until all forty have run with the one of the release, which the owner has signed: 11 of 20 harmless
+  changes are stopped there, and 10 with the change for H11. Three of them (H03, H05 and H16) are stopped only because of this label.
 
 ## The same forty with the rule about names, 24 December 2026
 
@@ -83,7 +83,7 @@ this again.
   - *H11 is the only line that changes sides.* We knew it, and the rule was made for it. So this is no proof for changes that we have not seen.
   - *19 steps have another answer,* the same ones that we had named before the run ([EXPECTED-9.md](EXPECTED-9.md)): 3 of H11, and 16 of the four versions of wish 10. There the right version has
     no finding at two steps any more, and at the other 14 the reason is the page and no longer the reads.
-  - *It ran without an entry for the new label* (#144), so it is about the app of today. What EXPECTED-9.md says about the forty lines with an entry is still a guess.
+  - *It ran without an entry for the new label* (#144). Release 2 got its entry right after this run. What EXPECTED-9.md says about the forty lines with an entry is still a guess.
 
 The part below is the run before, without the rule.
 
@@ -221,8 +221,8 @@ F04 showed that nobody looks as the person who asked for the wish. So whoever ma
 
 - "Without a fault" means the version that the AI built. Judges found something wrong in some of them ([RESULT.md](../first-test-2/RESULT.md)).
 - The checks of six wishes (2, 3, 4, 5, 7 and 10) fill in the renamed field. In every run up to commit 71e54468 (25 December) they had one label on both sides: the new one, put in by hand as in
-  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Since then each side looks for the label of its own release, as in an update (#144). **Release 2 has no list of labels yet, so
-  [run/stage.rs](run/stage.rs) makes up its entry in memory.** Nobody has signed it, and no file of the release has it. When the release has its own, we run this again.
+  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Since then each side looks for the label of its own release, as in an update (#144). **[run/stage.rs](run/stage.rs)
+  makes up the entry in memory,** because release 2 had no list of labels when it was written. The release has the same entry now, signed by the owner. No run has read that one yet.
 - F04 is built from what the check does, which is the worst case that the list describes.
 - H02, H03 and H04 change a copy of release 2, because it has no such change itself. Its list has blocks already, so in H03 it becomes a table. In H05 the new name
   is that of setting a task and not of handing in, because that is the one that release 2 has.

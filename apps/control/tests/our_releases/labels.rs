@@ -11,7 +11,7 @@ use yours_core::formats::release::LabelError;
 use yours_core::ids::Hash;
 
 /// What the app says, each entry with its reason.
-const PROPOSED: &str = "guests/class-app-v2/label-renames.json";
+pub const PROPOSED: &str = "guests/class-app-v2/label-renames.json";
 /// The same for the operations, from the data service.
 const OPERATIONS: &str = "crates/adapters/postgres/src/v2/renames.json";
 const CHECK: &str = "releases/release-2/checks/work.json";
@@ -68,7 +68,7 @@ fn manifest(tree: &Tree) -> Value {
 }
 
 /// As a person does it, with an editor.
-fn reads_label(tree: &Tree, number: usize) {
+pub fn reads_label(tree: &Tree, number: usize) {
     let mut manifest = manifest(tree);
     let entry = &mut manifest["label_renames"][number];
     entry["reviewed_by"] = json!("owner-1");
