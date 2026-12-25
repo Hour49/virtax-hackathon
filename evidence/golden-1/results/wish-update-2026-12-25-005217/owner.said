@@ -1,0 +1,35 @@
+1798160110635 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798160110645 app.localhost:18180 POST /sign-in: HTTP/1.1 303 See Other
+1798160110671 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798160110671 manage.localhost:18180 GET /updates: HTTP/1.1 303 See Other
+1798160110674 app.localhost:18180 GET /_hand-over?to=manage&ask=...: HTTP/1.1 303 See Other
+1798160110674 manage.localhost:18180 GET /_session?: HTTP/1.1 303 See Other
+1798160110677 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
+1798160110690 manage.localhost:18180 POST /updates/begin: HTTP/1.1 303 See Other
+1798160110694 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
+1798160247687 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798160247695 app.localhost:18180 POST /sign-in: HTTP/1.1 303 See Other
+1798160247713 app.localhost:18180 GET /: HTTP/1.1 200 OK
+1798160247713 manage.localhost:18180 GET /updates: HTTP/1.1 303 See Other
+1798160247716 app.localhost:18180 GET /_hand-over?to=manage&ask=...: HTTP/1.1 303 See Other
+1798160247717 manage.localhost:18180 GET /_session?: HTTP/1.1 303 See Other
+1798160247724 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
+1798160247733 manage.localhost:18180 GET /updates/look?version=b25c914193292e49bf4a2fbf7f8fa459: HTTP/1.1 200 OK
+1798160247735 a5b164cef46168561af15ffae8b92495.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247735 a5b164cef46168561af15ffae8b92495.localhost:18180 GET /still-to-hand-in: HTTP/1.1 200 OK
+1798160247736 5f3aceb7a9176b22551273b69b5de40e.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247736 5f3aceb7a9176b22551273b69b5de40e.localhost:18180 GET /still-to-hand-in: HTTP/1.1 200 OK
+1798160247736 d00efe3331b763579d354438f8e2b05f.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247737 d00efe3331b763579d354438f8e2b05f.localhost:18180 GET /still-to-hand-in: HTTP/1.1 200 OK
+1798160247737 67f8af8689c3769d76f12b8fd0a99282.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247738 67f8af8689c3769d76f12b8fd0a99282.localhost:18180 GET /still-to-hand-in: HTTP/1.1 200 OK
+1798160247738 cda64e657d3da77169f470502aee6040.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247738 cda64e657d3da77169f470502aee6040.localhost:18180 GET /still-to-hand-in: HTTP/1.1 200 OK
+1798160247739 4c2ecbeae78d949bbbcec7c628e94b3e.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247739 4c2ecbeae78d949bbbcec7c628e94b3e.localhost:18180 GET /still-to-hand-in: HTTP/1.1 200 OK
+1798160247739 e0ceab8e4834c254434d51b0d2c33e0c.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247740 e0ceab8e4834c254434d51b0d2c33e0c.localhost:18180 GET /upcoming: HTTP/1.1 200 OK
+1798160247740 18567856932f0030bc7ca131238fc862.localhost:18180 GET /_enter?: HTTP/1.1 303 See Other
+1798160247740 18567856932f0030bc7ca131238fc862.localhost:18180 GET /upcoming: HTTP/1.1 200 OK
+1798160247759 manage.localhost:18180 POST /updates/fine: HTTP/1.1 303 See Other
+1798160247774 manage.localhost:18180 GET /updates: HTTP/1.1 200 OK
