@@ -50,6 +50,7 @@
 "crates/adapters/sqlite/tests/run.sh" = "starts Rust tests, which `cargo test` runs too"
 "evidence/browser/package.json" = "needs a build and the browsers of Playwright: `npm test` and its other scripts by hand (README.md beside it)"
 "evidence/end-it/test_build.py" = "builds the page with Rust for wasm32-wasip1, in release: by hand"
+"evidence/past-us/test_build.py" = "builds the page with Rust for wasm32-wasip1, in release: by hand"
 "evidence/what-is-left/test-scan.py" = "needs Docker: by hand"
 "experiments/pixelfed/base/test.sh" = "needs Docker and an image of Pixelfed: by hand"
 "experiments/pixelfed/vm/test-fake-vx.py" = "no test: the fake vx of experiments/pixelfed/vm/test.sh"

@@ -40,6 +40,11 @@ path = "tests/end_it/show/main.rs"
 name = "end-it-failing"
 path = "tests/end_it/failing/main.rs"
 
+# The comparison of an update on two recorded steps, for the page "Try to get a mistake past us" (evidence/past-us).
+[[example]]
+name = "past-us"
+path = "tests/past_us/show/main.rs"
+
 [[test]]
 name = "compare"
 path = "tests/compare/main.rs"

@@ -3,7 +3,7 @@
 
 use crate::outside::{FakeSchools, NoLimit, Seam};
 use crate::wire::{DOORMAN, Line as DataLine, Php};
-use crate::{Line, says};
+use crate::{Line, kept, says};
 use control::shell::data::DataEndpoint;
 use control::visits::{self, Visits};
 use serde_json::{Value, json};
@@ -39,7 +39,7 @@ use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
-use yours_updates::compare;
+use yours_updates::compare::{self, CompareInput, Comparison};
 use yours_updates::copy::{self, Copier, Taken};
 use yours_updates::pause::OnePause;
 use yours_updates::record::{self, AppFacts, Recorder};
@@ -480,7 +480,11 @@ impl Stage {
         for world in &worlds {
             self.copier.drop_world(&world.id).await.unwrap();
         }
-        says::comparison(&input, &compare::compare(&input))
+        let found = compare::compare(&input);
+        if journeys {
+            keeps(line, &input, &found);
+        }
+        says::comparison(&input, &found)
     }
 
     pub async fn all_detectors(&self, line: &Line) -> Value {
@@ -501,6 +505,23 @@ impl Stage {
             "comparison_with_the_owners_journeys": self.compares(&steps, line, true).await,
         })
     }
+}
+
+/// For the page "Try to get a mistake past us" (spec 09), with `KEEP`: its two steps, and what the comparison said about
+/// them with all steps there. `run.sh` makes one file of both lines.
+fn keeps(line: &Line, input: &CompareInput, found: &Comparison) {
+    let folder = std::env::var_os("FAULTS_KEPT").filter(|folder| !folder.is_empty());
+    let Some(folder) = folder.filter(|_| ["W01", "H10"].contains(&line.id.as_str())) else {
+        return;
+    };
+    let steps = kept::on_the_page(input);
+    let steps = steps.unwrap_or_else(|| panic!("{}: a step of the page is not there", line.id));
+    let text = kept::keep(input, &steps);
+    let text = text.unwrap_or_else(|step| panic!("{}: not in every world: {step:?}", line.id));
+    let whole: Value = serde_json::from_str(&text).unwrap();
+    let said = steps.map(|step| says::verdict(&found.steps[&step]));
+    let file = Path::new(&folder).join(format!("kept-{}.json", line.id));
+    std::fs::write(file, json!({ "said": said, "kept": whole }).to_string()).unwrap();
 }
 
 fn version_on(release: &NewRelease) -> VersionId {

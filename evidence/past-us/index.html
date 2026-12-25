@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--rule-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try to get a mistake past us · Wishtree</title>
+<meta name="description" content="Change a word or a save in an updated app, in your own browser, and see whether our comparison notices.">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<main data-engine="loading">
+<header>
+<p class="whose"><a href="/">Wishtree</a></p>
+<h1>Try to get a mistake past us</h1>
+<p class="lead">This is the comparison of an update, and it runs in your browser. The five pages are a recording. <b>Change the last one, and see if it notices.</b> When an app is updated, it looks for what broke in somebody's own version. It doesn't decide alone: the checks and the owner have a say, too.</p>
+</header>
+
+<div class="pick" role="group" aria-label="Which step">
+<button type="button" class="quiet" data-step="1" aria-pressed="true" disabled><b>Step 1</b> A teacher sends a message</button>
+<button type="button" class="quiet" data-step="2" aria-pressed="false" disabled><b>Step 2</b> The page that she wished for</button>
+</div>
+<p class="hint" id="hint">Loading the comparison ...</p>
+<noscript><p class="hint bad">This page needs its script, because the comparison runs in your browser.</p></noscript>
+
+<div class="worlds" tabindex="0" role="group" aria-label="The four pages that it is compared with">
+<figure><figcaption>The old app</figcaption><div class="small"><iframe data-world="old" title="The old app" sandbox="allow-same-origin" tabindex="-1"></iframe></div></figure>
+<figure><figcaption>The old app again</figcaption><div class="small"><iframe data-world="old_again" title="The old app again" sandbox="allow-same-origin" tabindex="-1"></iframe></div></figure>
+<figure><figcaption>The old app with the wish</figcaption><div class="small"><iframe data-world="old_with_wish" title="The old app with the wish" sandbox="allow-same-origin" tabindex="-1"></iframe></div></figure>
+<figure><figcaption>The new app</figcaption><div class="small"><iframe data-world="new" title="The new app" sandbox="allow-same-origin" tabindex="-1"></iframe></div></figure>
+</div>
+
+<div class="desk">
+<div class="version">
+<figure><figcaption>The new app with the wish <span>Click into its text and type</span></figcaption><iframe data-world="new_with_wish" title="The new app with the wish. You can type into its text" sandbox="allow-same-origin"></iframe></figure>
+<p class="hint" data-form>What you fill into a form of this page doesn't count, because nothing sends it. Change what the page saves further down.</p>
+<p><button type="button" class="quiet" data-open-source aria-expanded="false" aria-controls="source" disabled>Show its source</button></p>
+<textarea id="source" data-source aria-label="The source of the new app with the wish" spellcheck="false" autocomplete="off" rows="14" hidden></textarea>
+<h2>What this page saves and reads</h2>
+<ul class="operations" id="operations"></ul>
+<p class="hint" data-rule="reads">Our comparison does not count how often something is read, or in which order. So a read once more gets past it by a rule of ours.</p>
+</div>
+
+<div class="side">
+<p><button type="button" data-compare disabled>Compare</button></p>
+<div class="tries" role="group" aria-label="Changes with a known answer">
+<p>Or press one that we know the answer to:</p>
+<button type="button" class="quiet" data-try="recorded" disabled>As recorded</button>
+<button type="button" class="quiet" data-try="twice" disabled>Send the message twice</button>
+<button type="button" class="quiet" data-try="harmless" disabled>Something harmless</button>
+</div>
+<section class="answer" data-answer="" aria-live="polite" hidden></section>
+<!--counts-->
+</div>
+</div>
+
+<footer>
+<div data-real>
+<p><b>What is real here:</b> the comparison. It is the code of <code>crates/updates</code> that an update runs, without a change, compiled for the browser. The pages, the reads and the saves were recorded from our class app in containers, with a stand-in for the database. The people are invented. <b>What is not here:</b> nothing on this page is virtax. In an update, these five apps are five forks of one snapshot of the running database.</p>
+<p>The idea to run the old app twice, so that one knows what differs by itself, is from Twitter's <a href="https://github.com/twitter-archive/diffy">Diffy</a> (2015).</p>
+<p>All the mistakes that we planted, and which test noticed them: <a href="/break-it">Try to break it</a>. Nothing that you type is sent anywhere, and once this page is open, it needs no network.</p>
+</div>
+<!--commit-->
+<!--recorded-->
+</footer>
+</main>
+</body>
+</html>
