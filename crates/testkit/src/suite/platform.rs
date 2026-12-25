@@ -11,9 +11,10 @@ use yours_core::ports::platform::{
 };
 
 /// What the real side tests on a running virtax.
-pub const NOT_PROVEN: [&str; 6] = [
+pub const NOT_PROVEN: [&str; 7] = [
     "machines in two networks cannot reach each other, and no machine reaches the internet",
     "a fork goes on with the memory of its point",
+    "nothing in a machine that stands still runs, and its connections are there when it goes on",
     "a machine that sleeps gives its memory back to the server, and has it again when it wakes",
     "how long each call takes, and that it ends at its time limit",
     "what a call does when its answer is lost, or comes after the time limit",
@@ -65,6 +66,8 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_fork_and_its_disk_have_labels_of_their_own
         a_disk_boots_one_machine
         a_machine_sleeps_and_wakes
+        a_machine_stands_still_and_goes_on
+        only_a_machine_that_runs_can_stand_still
         a_machine_leaves_its_disk_and_network
         a_point_outlives_its_machine_and_forks_outlive_the_point
         removing_what_is_gone_is_a_success
@@ -221,6 +224,54 @@ async fn a_machine_sleeps_and_wakes(setup: Setup) {
     setup.clean().await;
 }
 
+/// Its point is as good as any other: a machine that starts from it runs, whatever the first one does.
+async fn a_machine_stands_still_and_goes_on(setup: Setup) {
+    let (machine, network) = setup.machine().await;
+    let machines = &setup.machines;
+    let declared = async || setup.capacity.room().await.unwrap().declared_bytes;
+    let before = declared().await;
+    // It is asked again when an answer got lost.
+    for _ in 0..2 {
+        machines.pause(&machine).await.unwrap();
+    }
+    let phase = machines.phase(&machine).await;
+    assert!(
+        matches!(phase, Err(PlatformError::NotNow { .. })),
+        "{phase:?}"
+    );
+    assert_eq!(declared().await, before, "it still has its memory");
+    let point = setup.point(&machine).await;
+    let phase = machines.phase(&machine).await;
+    assert!(phase.is_err(), "the point has woken it: {phase:?}");
+    let (fork, _) = setup.fork(&point, &network, 3).await;
+    assert_eq!(machines.phase(&fork).await, Ok(Phase::Running));
+    for _ in 0..2 {
+        machines.resume(&machine).await.unwrap();
+        assert_eq!(machines.phase(&machine).await, Ok(Phase::Running));
+    }
+    // One that stands still can be removed too.
+    machines.pause(&machine).await.unwrap();
+    setup.clean().await;
+}
+
+async fn only_a_machine_that_runs_can_stand_still(setup: Setup) {
+    let (machine, _) = setup.machine().await;
+    let machines = &setup.machines;
+    machines.sleep(&machine).await.unwrap();
+    let still = machines.pause(&machine).await;
+    assert!(
+        matches!(still, Err(PlatformError::NotNow { .. })),
+        "{still:?}"
+    );
+    let woken = machines.resume(&machine).await;
+    assert!(
+        matches!(woken, Err(PlatformError::NotNow { .. })),
+        "{woken:?}"
+    );
+    assert_eq!(machines.phase(&machine).await, Ok(Phase::Asleep));
+    setup.clean().await;
+}
+
 async fn a_machine_leaves_its_disk_and_network(setup: Setup) {
     let (machine, network) = setup.machine().await;
     let disk = setup.disks_of(1).await.remove(0);
@@ -271,6 +322,8 @@ async fn what_does_not_exist_is_gone(setup: Setup) {
         assert_eq!(setup.machines.arrived(&machine).await, none);
         assert_eq!(setup.machines.sleep(&machine).await, none);
         assert_eq!(setup.machines.wake(&machine).await, none);
+        assert_eq!(setup.machines.pause(&machine).await, none);
+        assert_eq!(setup.machines.resume(&machine).await, none);
         let point = setup.points.capture(&machine, &setup.tag(2)).await;
         assert_eq!(point, Err(PlatformError::Gone));
     }
@@ -329,6 +382,8 @@ async fn what_is_not_ours_is_never_touched(setup: Setup) {
 
     assert_refused(machines.sleep(&foreign.machine).await, "sleep");
     assert_refused(machines.wake(&foreign.machine).await, "wake");
+    assert_refused(machines.pause(&foreign.machine).await, "pause");
+    assert_refused(machines.resume(&foreign.machine).await, "resume");
     assert_refused(machines.remove(&foreign.machine).await, "remove a machine");
     let capture = points.capture(&foreign.machine, &tag).await;
     assert_refused(capture, "capture");

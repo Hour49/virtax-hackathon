@@ -335,3 +335,76 @@ async fn no_stream_goes_to_a_machine_that_is_not_ours_or_does_not_run() {
         assert_eq!(fake.count("inside.Inside/Tunnel"), 0);
     }
 }
+
+#[tokio::test]
+async fn a_machine_is_asked_once_to_stand_still_and_once_to_go_on() {
+    let fake = with_machine(Theirs::Running, Theirs::Running).await;
+    let virtax = fake.adapter().await;
+    for stands in [true, true, false, false] {
+        let done = if stands {
+            virtax.pause(&machine()).await
+        } else {
+            virtax.resume(&machine()).await
+        };
+        assert_eq!(done, Ok(()));
+    }
+    assert_eq!(fake.count("machine.Machine/Pause"), 1);
+    assert_eq!(fake.count("machine.Machine/Resume"), 1);
+}
+
+/// The answer to the pause was lost, or its caller is gone. virtax refuses everything until it is over.
+#[tokio::test]
+async fn whoever_lets_a_machine_go_on_waits_for_a_pause_that_is_on_its_way() {
+    let fake = with_machine(Theirs::Running, Theirs::Paused).await;
+    let virtax = fake.adapter().await;
+    let waits = |world: &World| {
+        let mut calls = world.calls.iter();
+        calls.any(|call| call == "cluster.Cluster/Events")
+    };
+    let machine = machine();
+    let mut goes_on = virtax.resume(&machine);
+    tokio::select! {
+        done = &mut goes_on => panic!("it did not wait: {done:?}"),
+        () = fake.until(waits) => {}
+    }
+    fake.settle_machine();
+    let done = goes_on.await;
+    assert_eq!(done, Ok(()));
+    assert_eq!(virtax.phase(&machine).await, Ok(Phase::Running));
+}
+
+/// The server went down in the pause. virtax 0.1.19 leaves such a machine stopped, and then it is the live
+/// database that is stopped.
+#[tokio::test]
+async fn a_machine_that_was_stopped_in_the_pause_starts_again() {
+    let fake = with_machine(Theirs::Stopped, Theirs::Stopped).await;
+    let virtax = fake.adapter().await;
+    assert_eq!(virtax.resume(&machine()).await, Ok(()));
+    assert_eq!(fake.count("machine.Machine/Start"), 1);
+    assert_eq!(virtax.phase(&machine()).await, Ok(Phase::Running));
+}
+
+/// virtax called the pause off, or the server went down in the middle of it.
+#[tokio::test]
+async fn a_pause_that_does_not_get_there_is_no_reason_to_stay_there() {
+    for (rests, starts) in [(Theirs::Running, 0), (Theirs::Stopped, 1)] {
+        let fake = with_machine(Theirs::Running, Theirs::Paused).await;
+        let virtax = fake.adapter().await;
+        let waits = |world: &World| {
+            let mut calls = world.calls.iter();
+            calls.any(|call| call == "cluster.Cluster/Events")
+        };
+        let machine = machine();
+        let mut goes_on = virtax.resume(&machine);
+        tokio::select! {
+            done = &mut goes_on => panic!("it did not wait: {done:?}"),
+            () = fake.until(waits) => {}
+        }
+        fake.world().machine.as_mut().unwrap().wanted = rests.into();
+        fake.settle_machine();
+        assert_eq!(goes_on.await, Ok(()), "{rests:?}");
+        assert_eq!(fake.count("machine.Machine/Start"), starts);
+        assert_eq!(fake.count("machine.Machine/Resume"), 0);
+        assert_eq!(virtax.phase(&machine).await, Ok(Phase::Running));
+    }
+}

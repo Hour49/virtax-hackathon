@@ -98,7 +98,7 @@ page. [Every data request is checked](crates/access/src/service.rs) against the 
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from it.
-In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point. That has run on virtax, but not with a hard stop of that machine afterwards, which could then lose writes.
+In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point, so its machine stands still while that point is taken. The way back has run on virtax, but not yet with this pause, and not with a hard stop of that machine afterwards, which would show lost writes.
 
 | We need | We use | Code |
 |---|---|---|

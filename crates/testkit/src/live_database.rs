@@ -36,6 +36,7 @@ struct State {
     machine: MachineId,
     made_by: OperationId,
     rows: BTreeMap<PointId, DatabasePoint>,
+    of_one_moment: BTreeMap<PointId, bool>,
     times_back: usize,
 }
 
@@ -86,6 +87,7 @@ impl FakeDatabase {
                 machine,
                 made_by,
                 rows: BTreeMap::new(),
+                of_one_moment: BTreeMap::new(),
                 times_back: 0,
             }),
             faults: Faults::default(),
@@ -95,6 +97,17 @@ impl FakeDatabase {
     /// How often it went back.
     pub fn times_back(&self) -> usize {
         lock(&self.state).times_back
+    }
+
+    /// For each point that was ready, in order, also when it is gone: `FakePlatform::is_of_one_moment`.
+    pub fn of_one_moment(&self) -> Vec<bool> {
+        lock(&self.state).of_one_moment.values().copied().collect()
+    }
+
+    /// Nothing in it answers now.
+    pub fn stands_still(&self) -> bool {
+        let machine = lock(&self.state).machine.clone();
+        self.platform.stands_still(&machine) == Ok(true)
     }
 
     /// The rows in this point. `None`: nobody waited until it was ready.
@@ -143,6 +156,20 @@ impl LiveDatabase for FakeDatabase {
         Box::pin(async move { Ok(lock(&self.state).machine.clone()) })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.platform.pause(&machine).await
+        })
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.platform.resume(&machine).await
+        })
+    }
+
     fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
         Box::pin(async move {
             let fault = self.faults.take(&DatabaseCall::GoBack);
@@ -176,7 +203,10 @@ impl Points for FakeDatabase {
         Box::pin(async move {
             self.platform.ready(point).await?;
             let now = self.live.point(&World::Live).map_err(store)?;
-            lock(&self.state).rows.entry(point.clone()).or_insert(now);
+            let of_one_moment = self.platform.is_of_one_moment(point)?;
+            let mut state = lock(&self.state);
+            state.rows.entry(point.clone()).or_insert(now);
+            state.of_one_moment.insert(point.clone(), of_one_moment);
             Ok(())
         })
     }

@@ -257,9 +257,9 @@ State them plainly. The README and the video script are written from this file.
   happened, the update still stops the first time.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
-  changed, the live database goes on from a snapshot, and that one could have the fault. It shows only after a restart, when the database has
-  nothing but its disk. New saves are held while the snapshot is taken, which makes a loss less likely. But Postgres still writes older saves to
-  their place then, so one of them could be missing after such a restart. We have not tested it.
+  changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets
+  the machine of the live database stand still while the snapshot is taken, as their issue advises. We have tested that on fakes only, not on
+  virtax. The snapshot for the test worlds is taken of a machine that runs, so a test could still see such a fault. No live data comes from there.
 - **If somebody's app has over 200 addresses, an update can't finish the search for the records that their version saved.** It opens at most 200,
   and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
   the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the

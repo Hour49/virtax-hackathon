@@ -418,3 +418,49 @@ fn what_is_not_ours_is_not_shown() {
         fake.read_all(&foreign).await.unwrap_err();
     });
 }
+
+/// The disk in a point of virtax 0.1.19 can be older than its memory, unless the machine stood still.
+#[test]
+fn a_point_knows_whether_the_machine_stood_still() {
+    run(async {
+        let fake = fake();
+        let machine = machine(&fake).await;
+        for (before, meanwhile, expected) in [
+            (false, false, false),
+            (true, false, true),
+            // It went on before the point was ready.
+            (true, true, false),
+        ] {
+            if before {
+                fake.pause(&machine).await.unwrap();
+            }
+            let point = fake.capture(&machine, &tag(2)).await.unwrap();
+            if meanwhile {
+                fake.resume(&machine).await.unwrap();
+            }
+            fake.ready(&point).await.unwrap();
+            assert_eq!(fake.is_of_one_moment(&point), Ok(expected));
+            fake.resume(&machine).await.unwrap();
+        }
+    });
+}
+
+#[test]
+fn nothing_answers_in_a_machine_that_stands_still() {
+    run(async {
+        let fake = fake();
+        let machine = machine(&fake).await;
+        home(&fake, &machine).await.unwrap();
+        fake.pause(&machine).await.unwrap();
+        home(&fake, &machine).await.unwrap_err();
+        fake.resume(&machine).await.unwrap();
+        home(&fake, &machine).await.unwrap();
+        // A pause whose answer is lost, and which comes later.
+        fake.strange.next(PlatformCall::Pause, Strange::Late);
+        let lost = fake.pause(&machine).await;
+        assert!(matches!(lost, Err(PlatformError::Unknown { .. })));
+        home(&fake, &machine).await.unwrap();
+        fake.late_things_appear();
+        home(&fake, &machine).await.unwrap_err();
+    });
+}
