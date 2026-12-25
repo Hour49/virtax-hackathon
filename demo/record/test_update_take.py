@@ -68,7 +68,10 @@ def seen(page):
     if at == "door": return ['button[value="']
     if at == "app": return page["release"] + [f'app:nav[aria-label="Main"] a:text-is("{one}")' for one in page["menu"]] + page["on"] + (['a:text-is("Open again")'] if page.get("more") else ["button.more"])
     if at == "begin": return ["#release", "/updates/begin"]
-    if at == "look": return [".pair", "/updates/fine"]
+    if at == "look":
+        # Only one yes is on the page. If something could not be shown, it is the other one, with an address of its own.
+        yes = "/updates/fine-unseen" if page["about"] in os.environ.get("UNSEEN", "").split() else "/updates/fine"
+        return [".pair", f'action="{yes}"', 'action^="/updates/fine"']
     if at == "busy": return ['h1:text-is("One moment")', "Look again", 'main a[href="/updates"]']
     asks = (facts / "asks").read_text().split() if (facts / "asks").exists() else []
     if (facts / "switched").exists() and not os.environ.get("STILL_GOES_ON"): return ["/updates/begin"]
@@ -265,6 +268,12 @@ class TheTake(unittest.TestCase):
         self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
         self.assertEqual([button(line) for line in take.pressed()].count("owner yes"), 2)
 
+    def test_the_yes_to_something_that_could_not_be_shown_is_pressed_too(self):
+        # Of put-away's page only this button is there. The other wish has the usual one.
+        take = Take(whole, UNSEEN="put-away", PAGE_SECONDS="2")
+        self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
+        self.assertEqual([button(line) for line in take.pressed()].count("owner yes"), 2)
+
     def test_a_run_that_ends_early_ends_the_take_and_it_says_so(self):
         def cut_off(take):
             take.tells("run.json", json.dumps(FACTS))
@@ -296,7 +305,7 @@ class TheTake(unittest.TestCase):
         take = Take(whole, QUESTION_SECONDS="31", READ_SECONDS="51")
         self.assertEqual(take.code, 0, take.said)
         what = [line for line in take.does if line.startswith(("size ", "scroll ", "sleep 31", "sleep 51")) or "/updates/fine" in line]
-        fine = 'form[action="/updates/fine"]'
+        fine = 'form[action^="/updates/fine"]'
         # What is asked is above the pages, so it stays a moment before they are scrolled to.
         one = ["sleep 31", "scroll owner .pair", "sleep 51", f"scroll owner {fine}", f"press owner {fine} button"]
         # And low again before the switch, which belongs to the four windows below.

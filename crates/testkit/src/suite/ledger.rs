@@ -93,6 +93,7 @@ fn a_candidate() -> Candidate {
         owner: Some(OwnerAnswer {
             by: person("owner-1"),
             is_fine: true,
+            also_unseen: true,
         }),
         not_seen: NotSeen {
             pages: ["/messages".to_owned()].into(),

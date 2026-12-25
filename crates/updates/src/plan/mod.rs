@@ -32,7 +32,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, Hash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    How, NotSeen, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
+    How, NotSeen, OldVersionSafety, OwnerAnswer, Part, Sharing, UpdateRecord, UpdateState, Verdict,
 };
 
 /// How often one version is built again on one build of its parent (starting value).
@@ -189,8 +189,7 @@ pub enum VersionEvent {
     /// there is only a yes. Who may answer is checked before.
     OwnerSays {
         build: BuildHash,
-        by: PersonId,
-        is_fine: bool,
+        answer: OwnerAnswer,
     },
     /// The old version was tested with the new data.
     OldVersion {

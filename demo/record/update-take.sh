@@ -132,16 +132,17 @@ for wish in "${asks[@]}"; do
     # While a piece of work runs, our page asks them to try again in a moment.
     for _ in $(seq 30); do
         presses owner "a[href=\"/updates/look?version=$wish\"]"
-        waits "$PAGE_SECONDS" shows owner 'form[action="/updates/fine"] button'
+        # The yes has another address if not all pages could be shown (/updates/fine-unseen). Only one of the two is there.
+        waits "$PAGE_SECONDS" shows owner 'form[action^="/updates/fine"] button'
         # The two pages, now and after the update. A question about a check has none.
         if shows owner .pair; then
             sleep "$QUESTION_SECONDS"
             pages owner scrolls .pair >/dev/null || gives_up "the two pages can't be shown"
         fi
         sleep "$READ_SECONDS"
-        pages owner scrolls 'form[action="/updates/fine"]' >/dev/null || gives_up "the owner can't get to the button"
+        pages owner scrolls 'form[action^="/updates/fine"]' >/dev/null || gives_up "the owner can't get to the button"
         sleep 1.5
-        presses owner 'form[action="/updates/fine"] button'
+        presses owner 'form[action^="/updates/fine"] button'
         waits "$PAGE_SECONDS" shows owner 'main a[href="/updates"]:text-is("Look again")' 'form[action="/updates/begin"]'
         if ! shows owner 'h1:text-is("That was not done")' 'h1:text-is("One moment")'; then break; fi
         presses owner 'main a[href="/updates"]'

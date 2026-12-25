@@ -28,7 +28,7 @@ mod wishes {
 }
 
 use control::frame::{FORM_ID, Pages, SIGN_IN};
-use control::manage::updates::{FINE, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION};
+use control::manage::updates::{FINE, FINE_UNSEEN, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION};
 use control::router::{GivenBack, OurPage, OurPages, Typed};
 use owner::Presses;
 use savers::Group;
@@ -401,9 +401,12 @@ async fn owner_answers(
             "GET /new" => format!("<body><p>{} {}</p>", savers::NEW, "word ".repeat(20)),
             _ if line == format!("GET {UPDATES}") => format!("<a href=\"{look}\">answer</a>"),
             _ if line == format!("GET {look}") => {
-                format!("{question}{}{}", button(FINE), button(NOT_FINE))
+                // As on the real page: only one of the two is there.
+                let is_unseen = question.contains(LEFT_OUT);
+                let yes = if is_unseen { FINE_UNSEEN } else { FINE };
+                format!("{question}{}{}", button(yes), button(NOT_FINE))
             }
-            _ if line == format!("POST {FINE}") => {
+            _ if line == format!("POST {FINE}") || line == format!("POST {FINE_UNSEEN}") => {
                 count[0].fetch_add(1, Ordering::Relaxed);
                 String::new()
             }
@@ -447,6 +450,26 @@ async fn the_owner_sees_the_pairs_of_a_question_about_a_page() {
     assert!(
         lines.len() == 1 && lines[0].starts_with(expected),
         "{lines:?}"
+    );
+    assert_eq!(yes, 1);
+}
+
+const LEFT_OUT: &str =
+    "<h2>What else looks different</h2><p>No room.</p><ul><li>journey check, step 9</li></ul>";
+
+/// The page has another yes then, and the line has to say so: the bar of the run is that nothing is left out.
+#[tokio::test]
+async fn if_something_was_not_shown_the_owner_presses_the_other_yes_and_the_line_names_it() {
+    let question = format!("<h1>Is the new page fine?</h1>{PAIR}{LEFT_OUT}").leak();
+    let (lines, yes) = owner_is_asked(question).await;
+    let line = &lines.unwrap()[0];
+    assert!(
+        line.contains("said yes, also to what was not shown, pressed"),
+        "{line}"
+    );
+    assert!(
+        line.ends_with("counts without being shown for journey check, step 9"),
+        "{line}"
     );
     assert_eq!(yes, 1);
 }

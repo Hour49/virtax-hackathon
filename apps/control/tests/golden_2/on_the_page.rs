@@ -212,7 +212,7 @@ async fn while_a_wish_is_built_again_the_page_of_the_other_question_is_there() {
     loop {
         // `page` wants a 200.
         let other = page(&town, &look("notes")).await;
-        assert!(other.contains(FINE), "{other}");
+        assert!(other.contains(&format!("action=\"{FINE}\">")), "{other}");
         if page(&town, UPDATES).await.contains(GO_ON) {
             break;
         }
@@ -250,6 +250,11 @@ async fn a_wish_that_nobody_saw_with_live_data_goes_live_only_after_the_owner_ha
 
     has_read(&town, &updates).await;
     works_until(&town, |updates| updates.contains(IS_LIVE)).await;
+    // They were asked about no page, so it was no yes to pages that could not be shown.
+    let updates = page(&town, UPDATES).await;
+    let said = "the owner has read what nobody saw.";
+    assert_eq!(updates.matches(said).count(), 2, "{updates}");
+    assert!(!updates.contains("The owner said yes"), "{updates}");
     for name in [ANA, BEN] {
         assert!(town.sees(name).await.contains("the wish"), "{name}");
     }

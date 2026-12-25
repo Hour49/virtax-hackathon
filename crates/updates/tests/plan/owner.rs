@@ -2,7 +2,7 @@
 
 use crate::stage::{Stage, V, ask_work, build_work, new, old_work, owner};
 use yours_core::version::OldVersionSafety::Safe;
-use yours_core::version::{Part, Sharing, UpdateState, Verdict, VersionResult};
+use yours_core::version::{OwnerAnswer, Part, Sharing, UpdateState, Verdict, VersionResult};
 use yours_testkit::build::{operation, version, wish};
 use yours_updates::plan::{Event, GoesTo, Refused, Then, sharing_of_new_build};
 
@@ -104,8 +104,11 @@ fn the_owner_can_change_their_mind() {
     stage.begins("steps", 2);
     let says = V::OwnerSays {
         build: new("steps", 1),
-        by: yours_testkit::build::person("owner-1"),
-        is_fine: true,
+        answer: OwnerAnswer {
+            by: yours_testkit::build::person("owner-1"),
+            is_fine: true,
+            also_unseen: false,
+        },
     };
     stage.refuses_of("steps", says, &Refused::OtherBuild);
 }
