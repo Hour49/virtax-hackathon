@@ -23,9 +23,9 @@ SCRIPTS = {
     "crates/adapters/postgres/tests/run-postgres.sh": ("cleanup", "docker rm -fv one"),
     "crates/adapters/postgres/tests/run-postgres.sh, one part": ("remove_container", "docker rm -fv one"),
     "demo/record/break-it-take.sh": ("ends", "stage_down"),
+    "demo/record/pointer.sh": ("ends", "stage_down"),
     "demo/record/rehearse.sh": ("ends", "stage_down"),
     "demo/record/switch-take.sh": ("ends", "stage_down"),
-    "demo/record/update-take.sh": ("ends", "stage_down"),
     "evidence/faults/run.sh": ("clean", "remove mine"),
     "evidence/golden-1/rehearse-update.sh": ("clean", "stop_both"),
     "experiments/pixelfed/vm/shared.sh": ("at_the_end", "remove_labelled mine"),
@@ -100,7 +100,7 @@ class TwoCtrlC(unittest.TestCase):
 
     def test_a_shell_that_a_take_has_just_started_ends_and_cleans_up_nothing(self):
         """For a moment after the fork such a shell still has the script's traps. A TERM must end it, or its moves go on."""
-        for script in ("demo/record/break-it-take.sh", "demo/record/switch-take.sh"):
+        for script in ("demo/record/break-it-take.sh", "demo/record/pointer.sh", "demo/record/switch-take.sh"):
             with self.subTest(script), tempfile.TemporaryDirectory() as folder:
                 just_started = '(ends 143; echo "it went on") || echo "ended with $?"\ntrap - EXIT\n'
                 ended = run(FAKES + cleanup_of(script, "ends") + just_started, folder, "TERM")
