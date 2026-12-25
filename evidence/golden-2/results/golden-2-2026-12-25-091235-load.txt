@@ -1,3 +1,4 @@
+time, 1-minute load, busy processors (1600% is all 16), and how long tasks waited for the disk and for memory since the start of the computer (us)
 11:12:37 9.43 985% io=13641185745 mem=2605320082
 11:12:39 9.43 1052% io=13641303509 mem=2605324717
 11:12:41 9.48 947% io=13641335167 mem=2605359083
