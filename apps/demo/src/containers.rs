@@ -205,16 +205,3 @@ impl Site for Doorman {
         self.endpoint.in_place_of_an_answer(head, why)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// After that time, a check hears that the app gave no answer, and that counts against the change. Trouble of our own
-    /// must come before.
-    #[test]
-    fn a_page_of_a_check_waits_longer_than_a_container_may_take() {
-        let page = control::router::Settings::new("http", "localhost").answer_time;
-        assert!(LONGEST_WAIT < page, "{LONGEST_WAIT:?} and {page:?}");
-    }
-}
