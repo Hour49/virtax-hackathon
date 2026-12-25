@@ -115,7 +115,7 @@ Limits come before the rule (see "Room"). The fork without a lease that was idle
 
 ### What the numbers give
 
-All from virtax 0.1.19 in a nested VM on a desktop, with a stand-in for the app or a tiny program. **The times are not for publishing.** The memory is, with these words and the run count ([the rule](../../spikes/live/README.md)):
+All from virtax 0.1.19 in a nested VM on a desktop, with a stand-in for the app or a tiny program, but for the third run under "Size of a fork on disk", which had the class app. **The times are not for publishing.** The memory is, with these words and the run count ([the rule](../../spikes/live/README.md)):
 
 | Number | Now | From | Still to be measured |
 |---|---|---|---|
