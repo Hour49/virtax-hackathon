@@ -2,7 +2,7 @@
 //! list in another way and change each row too. If the wish has marked one of them, the mark could then stand at
 //! another task, or a message could go to another person.
 
-use super::columns;
+use super::columns::{self, Column};
 use super::lists::{Item, Looks};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -31,7 +31,7 @@ pub(super) struct Way<'a> {
     /// The names of all elements around it, as one number.
     pub around: usize,
     /// The number of its column. 0: it stands in no cell.
-    pub column: usize,
+    pub column: Column,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -296,7 +296,7 @@ fn read<T: Item>([gone, come]: [&[Changed<T>]; 2], looks: &Looks) -> Option<(Vec
 fn with_old_columns<'a>(
     all: &mut [Seen],
     ways: &mut HashMap<Way<'a>, usize>,
-    columns: &HashMap<usize, usize>,
+    columns: &HashMap<Column, Column>,
 ) {
     let renamed = ways.iter().filter_map(|(way, number)| {
         let column = *columns.get(&way.column)?;
