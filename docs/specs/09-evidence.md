@@ -292,7 +292,7 @@ They are also the examples that the form shows to each of them. The start prints
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
 - **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it." Each sentence that names a wish has a line of its own: in one block of text (tried in Chromium) nobody finds theirs.
-- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons:
+- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |
 |---|---|

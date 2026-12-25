@@ -351,7 +351,8 @@ impl Drop for Pipe {
 /// The way out: the app's questions for data. A version that is gone has none.
 ///
 /// A question that is over for the relay can still be in our hands, with all that it brought. So the count of the relay is
-/// not enough: the next one waits here until fewer than `QUESTIONS` of those before are left.
+/// not enough: the next one waits here until fewer than `QUESTIONS` of those before are left. So many can wait. For any
+/// more, the app hears that its question is over.
 pub struct Questions {
     asked: mpsc::Receiver<Stream>,
     places: Arc<Semaphore>,
