@@ -14,7 +14,7 @@ use std::task::{Context, Poll, ready};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::mpsc::error::TrySendError;
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
@@ -30,7 +30,7 @@ const COSTS: usize = 64;
 /// And so much for connections that are over here already, until it takes the next page. The relay has not heard of
 /// their end yet, but it does so soon.
 const LATE: usize = 4 * MOST;
-/// From the app at once. The relay lets others wait.
+/// From the app at once. The relay lets others wait, and so do we (`Questions`).
 const QUESTIONS: usize = 4;
 /// Messages that the relay has not taken yet. Enough for the longest answer to each question.
 const WAITING: usize = 512;
@@ -194,6 +194,7 @@ impl Shared {
             bytes,
             rest: Cursor::default(),
             shared: self.clone(),
+            place: None,
         })
     }
 
@@ -254,8 +255,8 @@ impl Shared {
         Ok(())
     }
 
-    /// A question has an odd number that no open one has, and only so many are open. A number may come again after
-    /// its end. If its old `Stream` still lives then, dropping that one ends the new one too. Only a bad relay does
+    /// A question has an odd number that no open one has, and by its own count the relay has only so many open. A number may
+    /// come again after its end. If its old `Stream` still lives then, dropping that one ends the new one too. Only a bad relay does
     /// this, and only to its own version.
     fn is_allowed(&self, number: u32) -> Result<(), String> {
         let state = self.state();
@@ -277,6 +278,8 @@ pub struct Stream {
     /// The piece that somebody has begun to read.
     rest: Cursor<Vec<u8>>,
     shared: Arc<Shared>,
+    /// One of `Questions`, as long as this one is in somebody's hands.
+    place: Option<OwnedSemaphorePermit>,
 }
 
 impl Drop for Stream {
@@ -346,13 +349,24 @@ impl Drop for Pipe {
 }
 
 /// The way out: the app's questions for data. A version that is gone has none.
-pub struct Questions(mpsc::Receiver<Stream>);
+///
+/// A question that is over for the relay can still be in our hands, with all that it brought. So the count of the relay is
+/// not enough: the next one waits here until fewer than `QUESTIONS` of those before are left.
+pub struct Questions {
+    asked: mpsc::Receiver<Stream>,
+    places: Arc<Semaphore>,
+}
 
 impl Door for Questions {
     fn next(&mut self) -> NextConnection<'_> {
         Box::pin(async {
-            match self.0.recv().await {
-                Some(stream) => Ok(Box::new(stream) as Box<dyn Connection>),
+            // Nobody closes it, so there always is one in the end.
+            let place = self.places.clone().acquire_owned().await.ok();
+            match self.asked.recv().await {
+                Some(mut stream) => {
+                    stream.place = place;
+                    Ok(Box::new(stream) as Box<dyn Connection>)
+                }
                 None => pending().await,
             }
         })
@@ -419,7 +433,10 @@ impl Pipe {
         let interfaces = String::from_utf8_lossy(&interfaces);
         Ok(Started {
             pipe,
-            questions: Questions(questions),
+            questions: Questions {
+                asked: questions,
+                places: Arc::new(Semaphore::new(QUESTIONS)),
+            },
             interfaces: interfaces.split_whitespace().map(str::to_owned).collect(),
         })
     }
@@ -581,6 +598,32 @@ mod tests {
         relay.says(b'b', number, b"the second").await;
         relay.says(b'x', number, b"").await;
         assert_eq!(all(page).await, b"the first half, the second");
+    }
+
+    /// For the relay a question can be over while somebody here still works on it. An app that hangs up early and asks again
+    /// is no bad one, so its next question waits.
+    #[tokio::test]
+    async fn no_more_than_four_questions_are_in_our_hands() {
+        let (pipe, mut questions, mut relay) = begun().await;
+        let mut ours = vec![];
+        for number in [1, 3, 5, 7] {
+            relay.says(b'o', number, b"").await;
+            ours.push(questions.next().await.unwrap());
+            relay.says(b'x', number, b"").await;
+        }
+        relay.says(b'o', 9, b"").await;
+        relay.says(b'b', 9, b"and me?").await;
+        relay.says(b'x', 9, b"").await;
+        // When this page is there, all that the relay said before has been heard.
+        page(&pipe, &mut relay).await;
+        let mut fifth = questions.next();
+        tokio::select! {
+            biased;
+            _ = &mut fifth => panic!("a fifth one"),
+            () = std::future::ready(()) => {}
+        }
+        ours.pop();
+        assert_eq!(all(fifth.await.unwrap()).await, b"and me?");
     }
 
     #[tokio::test]
