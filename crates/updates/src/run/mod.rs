@@ -295,12 +295,13 @@ impl Updates {
                     "its check does not show whether it works, and the owner left it behind"
                 }
                 Some(Doubt::CheckAndPage) => {
-                    "its check does not show whether it works, a page looks different from before, and the owner \
-                     left it behind"
+                    "its check does not show whether it works, a page looks different from before or a list is read \
+                     in smaller pieces, and the owner left it behind"
                 }
                 // To what they only read, there is no "no": `apply` refuses it.
                 Some(Doubt::Page | Doubt::NobodySaw) | None => {
-                    "a page looks different from before, and the owner did not want that"
+                    "a page looks different from before, or a list is read in smaller pieces, and the owner did not \
+                     want that"
                 }
             };
             let why = LastFailure::OtherTest {

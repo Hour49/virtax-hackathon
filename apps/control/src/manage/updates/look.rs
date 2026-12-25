@@ -4,7 +4,8 @@ use super::have_read;
 use super::shown::{Address, SANDBOX, Side, Which};
 use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
 use super::{
-    FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION, Versions,
+    FINE, IN_PIECES, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION,
+    Versions, WHAT_ELSE,
 };
 use crate::frame::{ManagePage, Says, escape};
 use crate::router::field;
@@ -122,7 +123,7 @@ impl UpdatePages {
             why,
             yes,
             no,
-        } = texts(doubt);
+        } = texts(doubt, differs.in_pieces);
         let answers = [(FINE, yes), (NOT_FINE, no)].map(|(action, text)| {
             let id = frame.deed_field(session, &asked.deed(action));
             let version = escape(asked.question.version.as_str());
@@ -152,8 +153,9 @@ impl UpdatePages {
         frame.manage_page_around(&page, STYLE, &frames)
     }
 
-    /// Empty if there is nothing for this build. The owner can answer all the same: the update must not wait for
-    /// something that nobody has any more.
+    /// Without a pair if there is nothing for this build, or if it can't be read. Nobody knows then if a list is read in
+    /// pieces, so it counts as if one were. The owner can answer all the same: the update must not wait for something
+    /// that nobody has any more.
     async fn differs(&self, asked: &Asked<'_>) -> Differs {
         let Question { version, build, .. } = &asked.question;
         let kept = self.outside.kept.kept(&asked.update.id, version).await;
@@ -162,7 +164,11 @@ impl UpdatePages {
             None
         });
         let kept = kept.filter(|kept| kept.build == *build);
-        kept.map(|kept| kept.differs).unwrap_or_default()
+        let unknown = || Differs {
+            in_pieces: true,
+            ..Differs::default()
+        };
+        kept.map_or_else(unknown, |kept| kept.differs)
     }
 
     /// The markup, and the addresses that its frames show.
@@ -201,8 +207,11 @@ impl UpdatePages {
                      title=\"{name}: {place}\" sandbox=\"{SANDBOX}\" src=\"{address}\"></iframe></figure>"
                 )
             });
-            shown +=
-                &format!("<section><h2>{place}</h2><div class=\"pair\">{old}{new}</div></section>");
+            let says = pair.in_pieces.then(|| format!("<p>{IN_PIECES}</p>"));
+            let says = says.unwrap_or_default();
+            shown += &format!(
+                "<section><h2>{place}</h2>{says}<div class=\"pair\">{old}{new}</div></section>"
+            );
         }
         (shown, frames)
     }
@@ -271,7 +280,7 @@ fn left_out(places: &[String]) -> String {
         .iter()
         .map(|place| format!("<li>{}</li>", escape(place)));
     format!(
-        "<h2>What else looks different</h2><p>There was no room for these pages, so you can't see them here. Your \
+        "<h2>{WHAT_ELSE}</h2><p>There was no room for these pages, so you can't see them here. Your \
          answer counts for them too:</p><ul>{}</ul>",
         places.collect::<String>()
     )
@@ -285,20 +294,29 @@ struct Texts {
     no: &'static str,
 }
 
-fn texts(doubt: Doubt) -> Texts {
-    let differs = "This wish works with the new release, but it looks different there.";
+/// If a list is read in pieces, nobody finds out whether a page looks different too. So then it names both.
+fn texts(doubt: Doubt, in_pieces: bool) -> Texts {
+    let or_reads = if in_pieces {
+        ", or it reads a list in smaller pieces"
+    } else {
+        ""
+    };
     let why = match doubt {
         // `asked` leaves the second one out.
         Doubt::Page | Doubt::NobodySaw => {
             return Texts {
                 title: "Is the new page fine?",
-                why: differs.to_owned(),
+                why: format!(
+                    "This wish works with the new release, but it looks different there{or_reads}."
+                ),
                 yes: "It is fine",
                 no: "Not like this",
             };
         }
         Doubt::Check => PROVES_NOTHING.to_owned(),
-        Doubt::CheckAndPage => format!("{PROVES_NOTHING} And a page of it looks different now."),
+        Doubt::CheckAndPage => {
+            format!("{PROVES_NOTHING} And a page of it looks different now{or_reads}.")
+        }
     };
     Texts {
         title: "Does this wish come along?",

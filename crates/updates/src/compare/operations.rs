@@ -260,7 +260,7 @@ fn judge_reads(five: [&[Operation]; 5], is_cut_off: bool) -> Option<(Found, Opti
     let missing = expected.filter(|read| is_right(read) && !b_plus.contains(read));
     let found = missing.map(|read| {
         if in_pieces.contains(read) {
-            let look = Found::Look(Look::LooksDifferent);
+            let look = Found::Look(Look::ReadInPieces);
             (look, "one that is read in pieces")
         } else {
             (Found::Fault(Fault::Reads), "one that is missing")
