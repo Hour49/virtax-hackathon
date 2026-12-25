@@ -19,6 +19,7 @@ NAMES = ["title", "code-line", "code-line-checks", "stored-sentence", "four-line
 BROWSER = """#!/usr/bin/env bash
 echo "$*" >>"$CALLS"
 for word; do case $word in --screenshot=*) cp "$STORED" "${word#--screenshot=}" ;; esac; done
+exit "${BROWSER_ENDS:-0}"
 """
 
 
@@ -134,6 +135,21 @@ class TheWords(unittest.TestCase):
         done = self.draw(self.tree / "out")
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("draw-words: title.png is None and not (1920, 1080)", done.stderr)
+
+    def test_a_browser_that_fails_ends_the_command_at_that_picture(self):
+        self.env["BROWSER_ENDS"] = "3"
+        done = self.draw(self.tree / "out")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("draw-words: the browser failed at title", done.stderr)
+        self.assertEqual((done.stdout, len(self.calls.read_text().splitlines())), ("", 1))
+
+    def test_where_a_result_ran_is_compared_with_its_file_too(self):
+        for name, old in (("spikes/live/README.md", "Containers ran with podman in the same VM"), ("evidence/faults/README.md", "One run of all forty lines"),
+                          ("evidence/ten-wishes/README.md", "ran in one container"), ("evidence/first-test-2/RESULT.md", "It ran in Docker with stand-ins, not on virtax")):
+            with self.subTest(name):
+                self.setUp()
+                self.change(name, old, "It ran somewhere")
+                self.refused_before_the_browser(f"draw-words: {name} does not say ")
 
     def test_without_a_browser_nothing_is_made(self):
         self.env["CHROME"] = str(self.tree / "no-such-browser")

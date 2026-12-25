@@ -41,13 +41,15 @@ RESTS = (
       '{"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}']),
     ("<b>Our target: 9 of 10 wishes survive an update. 6 did.</b><span>evidence/first-test-2/RESULT.md · in containers, with stand-ins</span>",
      "evidence/first-test-2/RESULT.md", ["6 of 10 wishes survived the update", "The target was 9 of 10", "It ran in Docker with stand-ins, not on virtax"]),
-    ("<b>One more fork needs 22 MiB of memory, one more container 14.</b><span>spikes/live/README.md · on virtax, in a nested VM, with a stand-in app</span>",
-     "spikes/live/README.md", ["14 MiB for one more, against 22 for a fork"]),
+    ("<b>One more fork needs 22 MiB of memory, one more container 14.</b><span>spikes/live/README.md · in one nested VM, the fork on virtax, with a stand-in app</span>",
+     "spikes/live/README.md", ["14 MiB for one more, against 22 for a fork", "Containers ran with podman in the same VM", "in a nested VM on a desktop PC",
+                               "The PHP app is a stand-in"]),
     ("<b>Our builder: 9 of 10 wishes passed their check. 2 or 3 of the 10 were right in every line, depending on the judge.</b>"
      "<span>evidence/ten-wishes/README.md · in a container, without virtax</span>",
      "evidence/ten-wishes/README.md", ["9 of 10 wishes came out", "2 or 3 of 10 wishes in\nevery line", "ran in one container"]),
     ("<b>11 of 20 harmless changes stopped by mistake, 8 more asked of a person</b><span>evidence/faults/README.md · in containers, one run</span>",
-     "evidence/faults/README.md", ["The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more"]),
+     "evidence/faults/README.md", ["The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more",
+                                   "both releases of the class app in containers", "One run of all forty lines"]),
 )
 
 
