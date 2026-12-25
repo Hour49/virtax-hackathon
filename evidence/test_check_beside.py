@@ -1,6 +1,7 @@
 """Tests what evidence/check-readme reads beside the table of the README: its other sentences, the front page's template and a
 built front page: `python3 evidence/test_check_beside.py`. See docs/specs/09-evidence.md, "The numbers in the README"."""
 import functools
+import json
 import re
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from test_check_readme import (
-    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, check, did_not_pass, faults, first, it_passed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, with_json,
+    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -115,6 +116,12 @@ def the_page_was_there(move):
     move["merge"]["text"] = the_same(move["merge"]["text"], old) and move["merge"]["text"].replace(old, '"status": 200')
 
 
+def the_only_run_with_its_sentence():
+    words = {run: json.loads(read(f"{run}-wishes.json"))[0]["words"] for run in sentence_runs()}
+    [run] = [run for run, said in words.items() if list(words.values()).count(said) == 1]
+    return run
+
+
 def a_run_less(run):
     return {f"{run}.txt": None}
 
@@ -157,7 +164,10 @@ RAW = {
     "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),
     "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
-    "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
+    "the run with the other sentence is gone": ([OUTSIDE], lambda: a_run_less(the_only_run_with_its_sentence()), "different sentences"),
+    "a save less after a kill of our server": ([SITE], a_save_less_after_the_second_kill, "after going forward"),
+    "both kills of our server at one step": ([SITE], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), "held the database"),
+    "a kill of our server less": ([SITE], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), "ended by kill -9"),
     "a moved wish lost a right line": ([OUTSIDE, SITE], a_moved_wish_lost_a_right_line, "moved"),
     "a merge more had a conflict": ([OUTSIDE, SITE], lambda: a_merge(6, lambda move: move.update(conflicts=["public/app.css"])), "without a conflict"),
     "a page less was unavailable after a merge": ([OUTSIDE, SITE], lambda: a_merge(8, the_page_was_there), "unavailable"),
@@ -175,10 +185,10 @@ class OutsideOfTheTable(unittest.TestCase):
     maxDiff = None
 
     def test_a_wrong_number_about_the_memory_is_red(self):
-        """14 MiB against 21 was green once: only the table was read."""
+        """A wrong number about it was green once: only the table was read."""
         for group in (1, 2):
             with self.subTest(group=group):
-                code, said = check({"README.md": another_number(README, r"(\d+) MiB against (\d+)", group)})
+                code, said = check({"README.md": another_number(README, r"each further one (\d+) MiB and not (\d+)", group)})
                 self.assertEqual((code, len(red(said, OUTSIDE))), (1, 1), said)
 
     def test_each_number_that_it_counts_turns_it_red(self):
@@ -242,7 +252,7 @@ class OutsideOfTheTable(unittest.TestCase):
 
     def test_a_sentence_that_is_gone_is_red(self):
         """Otherwise a number with new words around it would be read by nobody."""
-        code, said = check({"README.md": re.sub(r"(MiB) against", r"\1 and not", README, count=1)})
+        code, said = check({"README.md": re.sub(r"(MiB) and not", r"\1 against", README, count=1)})
         self.assertEqual(code, 1, said)
         self.assertTrue(red(said, OUTSIDE), said)
 
@@ -280,6 +290,8 @@ class TheTemplate(unittest.TestCase):
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
             "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
             "unavailable": r"<b>(\d+) of these \d+</b>", "all without a conflict": r"<b>\d+ of these (\d+)</b>", "the answer": r"was unavailable \((\d+)\)",
+            "the kills": r"our server was killed (\w+) in the middle", "saves after the first kill": r"(\d+) after the first kill", "saves after the second": r"kill, (\d+) in all",
+            "the steps": r"Our script chose the (\w+) steps",
             "the fork again": r"<b>(\d+) MiB</b> for one more fork", "a container": r"for one more fork, (\d+) for one more container",
         }
         for name, (code, said) in side_by_side(lambda name: check({TEMPLATE: another_number(text, wanted[name], 1)}), list(wanted)):
