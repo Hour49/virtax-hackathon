@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODES = {"HUP": 129, "INT": 130, "TERM": 143}
 # What the cleanup must have called, for each script: the function's name, and the call.
 SCRIPTS = {
+    "apps/control/tests/stands-still.sh": ("clean", "docker ps -aq --filter name=^mine-"),
     "apps/control/tests/whole-update.sh": ("clean", "docker network rm mine"),
     "apps/control/tests/whole-wish.sh": ("clean", "docker network rm mine-wrong"),
     "crates/adapters/postgres/tests/run-postgres.sh": ("cleanup", "docker rm -fv one"),
@@ -31,7 +32,7 @@ SCRIPTS = {
 FAKES = """
 folder=$1 signal=$2 work=$1/work
 mkdir "$work"
-RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=()
+RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=() tries=()
 machines=(one) remove_label=mine RAW=a-file KEEP='' film='' said='' step='a step' STAGE_RUN=$1
 called() {
     echo "$*" >>"$folder/calls"
