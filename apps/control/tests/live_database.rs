@@ -48,6 +48,7 @@ fn setting(name: &str) -> String {
 
 /// Each new machine gets the next database of the script, and keeps it.
 struct Containers {
+    platform: Arc<FakePlatform>,
     free: Mutex<Vec<u16>>,
     given: Mutex<BTreeMap<MachineId, u16>>,
 }
@@ -77,6 +78,9 @@ impl Streams for Containers {
         Box::pin(async move {
             assert_eq!(port, 5432);
             let not_reached = |why: String| DialError::NotReached { why };
+            if self.platform.stands_still(machine) == Ok(true) {
+                return Err(not_reached(format!("{machine} stands still")));
+            }
             let port = self.port(machine);
             let port = port.ok_or_else(|| not_reached(format!("no database for {machine}")))?;
             let stream = TcpStream::connect(("127.0.0.1", port)).await;
@@ -104,6 +108,7 @@ impl Server {
         // The first one in the list is taken first.
         let ports = ports.split(' ').rev().map(|port| port.parse().unwrap());
         let containers = Arc::new(Containers {
+            platform: platform.clone(),
             free: Mutex::new(ports.collect()),
             given: Mutex::default(),
         });
@@ -230,6 +235,14 @@ impl Server {
         assert!(taken.is_err(), "{taken:?}");
     }
 
+    /// The program ended while the live database stood still for the point of a switch. The next start wakes it
+    /// before it asks it anything.
+    async fn starts_with_a_database_that_stands_still(&self, machine: &MachineId) {
+        self.platform.pause(machine).await.unwrap();
+        drop(self.starts(self.real(), 80).await.unwrap());
+        assert_eq!(self.platform.stands_still(machine), Ok(false));
+    }
+
     /// What an update asks for before it makes the base of the new release (`run::new_app`).
     async fn makes_the_next_school(&self) -> PointId {
         let live = self.live().await;
@@ -348,6 +361,10 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     assert_eq!(names(&parts), and_always(&["update", "tidying"]));
     assert_eq!(server.points().await, made);
     drop(parts);
+
+    server
+        .starts_with_a_database_that_stands_still(&machine)
+        .await;
 
     // An update to release 2 begins with its school. All tests of a whole update have a fake one.
     let school = server.makes_the_next_school().await;

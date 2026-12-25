@@ -4,6 +4,7 @@
 //! clock are fakes, so nothing here says anything about virtax.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod cards;
 mod notes;
 mod stage;
 #[path = "../release_checks/wire.rs"]

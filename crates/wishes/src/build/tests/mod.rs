@@ -1,5 +1,7 @@
 //! Tests for the acceptance criteria of #38, through the public interface only.
 
+mod cards;
+mod cards_on_a_wish;
 mod check;
 mod code;
 mod connects;
@@ -9,6 +11,8 @@ mod more_take;
 mod no_database;
 mod no_start;
 mod on_a_wish;
+mod other_build;
+mod other_files;
 mod reasons;
 mod rebuild;
 mod runs;

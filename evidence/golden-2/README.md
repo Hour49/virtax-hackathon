@@ -10,7 +10,7 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 passed on virtax four times (runs 8, 10, 13 and 14); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
+**Golden path 2 passed on virtax five times (runs 8, 10, 13, 14 and 15); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
 Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not pass.
 
@@ -23,6 +23,26 @@ Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not
   new release (`-looks.txt`). Run 8 has no such file.
 - **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
   the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
+## Run 15, the run of the film, 25 December 2026, 06:18 (`results/golden-2-2026-12-25-041815*`, commit e158c5e6)
+
+**50 checks, 0 failed.** The script ended by itself. Nothing was planted. **This is the run of the film:** five browsers and a recorder ran beside it on the desktop, and a script moved a real pointer in them. It pressed "Begin" and both
+yeses on the owner's pages. In the runs before, a program sent requests to these pages. So the run has three checks more than run 14: the two yeses that the pointer gave, and the film being complete.
+
+- **The film** is `update.mp4`, 316 s, 1920x1080, sha256 `64070ffba6ae2c716200649e8944a9a0eb65517f66a6c8194a370a1b6149af7a`. It is not in this repository. Its notes say "with changes that are not committed": those were only untracked
+  result files of run 14, which lay in the same checkout.
+- **The wishes** ended as in runs 8, 10, 13 and 14: `handed-in` came along by git alone, `missed-deadlines` at the second try and `put-away` at the first with one answer of the AI each, both after the owner's yes to four pairs of pages.
+  `this-week` stayed on its old version, which was tested with the new data as safe. The table of run 14 below has the reasons.
+- **The owner's two yeses** came from a script here too. It leaves each question open for a few seconds and doesn't judge whether a page is good.
+- **The kept pages of the five people** (`-shown/`), compared as text, and their upper 1,500 pixels looked at in a browser: all ten are whole, and before and after are as in run 14.
+- **Pages:** 605 looks of the five people. None was broken, and none took over 2 s. One of the five and the four who save were each told once that the app is newer now.
+- **Saves:** 31 were answered with "saved", and each is in the database once. None was refused or given back.
+  `evidence/history/check.py` (commit 4e1cc52), by hand after the run: no rule broken in 162 pages with messages, 1,512 times a finished save had to be on one, 265 of them across the switch (`-history.txt`).
+- **The AI:** four questions, the same four as in runs 13 and 14, 0.74 dollars at list prices. For wishes 3 and 9 the answers are word for word those of both runs. The one for wish 1 is another text again.
+- **The computer:** the run waited 16 minutes for 12 GB of available memory and a load under 40. The load was 3 to 12 on 16 processors (`-load.txt`), so it was calmer than in runs 13 and 14. Apart from the film, no job of ours ran beside it.
+- **New against run 14:** nothing in the product. Between the two commits only tests and the scripts of the film changed.
+- **What it does not show:** it is one run more, with the same four wishes, whose ends we knew before. It is the third normal run in a row that passed with the repair for the error page of run 12, all three with the ledger on the other
+  disk. So we still don't know which of the two helped.
 
 ## Run 14, 25 December 2026, 01:21 (`results/golden-2-2026-12-24-232151*`, commit 4100bce4)
 
@@ -39,7 +59,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 | 3, `this-week` | `parent-2` | **Stayed on its old version,** which was tested with the new data as safe. Git's version and the AI's answer, which was the same text twice, failed the wish's own check at the same step, which looks for a label that release 2 has renamed. Git's version has a broken page too, as [first test 2](../first-test-2/run/wish-03/move/result.json) showed. The run names only one reason, because our code passes over a 502 when a later step really fails | Nobody was asked |
 
 - **The owner's two yeses** came from the test program, as in every run. It opens each pair of pages and looks that the first one is of now and the second one of the new release. It doesn't judge whether a page is good.
-- **The kept pages of the five people** (`-shown/`), read by hand as text, not in a browser: all ten are whole. `teacher-1`, `parent-1` and `pupil-3` have their wish before and after, with "Upcoming work" of release 2 in
+- **The kept pages of the five people** (`-shown/`), read by hand as text, and later in a browser (the end of `parent-1`'s long list only as text): all ten are whole. `teacher-1`, `parent-1` and `pupil-3` have their wish before and after, with "Upcoming work" of release 2 in
   the menu after it. `parent-2` has "This week" both times and nothing of release 2. `teacher-2`, who asked for nothing, has the normal app of release 1 and then of release 2. The message that `parent-1` had put away
   before the update is on neither of their two pages.
 - **Pages:** 595 looks of the five people. None was broken, and none took over 2 s. One of the five and the four who save were each told once that the app is newer now.

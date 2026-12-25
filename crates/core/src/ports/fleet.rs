@@ -32,8 +32,8 @@ pub trait Fleet: Send + Sync {
     /// reaches test data only.
     fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError>;
 
-    /// A clean point for a new version: a fresh fork of the parent with these files, which no person
-    /// has used.
+    /// A clean point for a new version: a fresh fork of `NewBuild::parent` with these files, which no
+    /// person has used.
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError>;
 
     /// A machine that is ready to answer. Many calls for one sleeping or missing machine wake or
@@ -58,9 +58,12 @@ pub trait Fleet: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewBuild {
     pub version: VersionId,
-    /// The clean point of the parent: a version, or the main app of a release.
+    /// The clean point that it starts from. The fleet takes any one. We name that of a release's main app, also for
+    /// a wish on another wish: otherwise what is only in the memory of that one's machine would come along.
     pub parent: PointId,
-    /// Every changed file, whole.
+    /// Every file that is another one there, whole, each path once: those of all wishes on the way, and then its own
+    /// change. The build in the ledger names only the last ones. They are written in one go, because PHP sees
+    /// by the time of a file that it has changed.
     pub files: Vec<SourceFile>,
 }
 

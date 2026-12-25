@@ -204,6 +204,12 @@ impl LiveDatabase for Seam<FakeDatabase> {
     fn machine(&self) -> Answer<'_, MachineId, PlatformError> {
         through!(self, "which machine", self.inner.machine())
     }
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        panic!("a copy lets people read, so the live database goes on")
+    }
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        panic!("a copy lets people read, so the live database goes on")
+    }
     fn go_back<'a>(&'a self, _: &'a PointId, _: &'a Tag) -> Answer<'a, (), StepError> {
         panic!("a copy never goes back")
     }
@@ -270,6 +276,12 @@ impl Machines for Seam<FakePlatform> {
     }
     fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         self.inner.wake(machine)
+    }
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        through!(self, "pause", self.inner.pause(machine))
+    }
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        through!(self, "resume", self.inner.resume(machine))
     }
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         let call = Machines::remove(&*self.inner, machine);

@@ -62,6 +62,22 @@ async fn every_other_piece_ends_first() {
     }
 }
 
+/// While versions are tested, a new copy can be taken, and whoever saves waits until it is over. The tests after it are
+/// cut off as always.
+#[tokio::test(start_paused = true)]
+async fn a_copy_in_the_middle_of_the_tests_ends_first() {
+    let pieces = [Piece::CopiesAndRuns(Now::GoOn), over(stopped())];
+    let stage = Stage::in_state(UpdateState::Migrated, pieces).await;
+    let stop = stops(&stage);
+    stage.a_moment().await;
+    assert_eq!(stage.said(), ["go on"]);
+    assert!(!stop.is_finished());
+    stage.script.lets_the_piece_end();
+    assert_eq!(stop.await.unwrap(), Ok(()));
+    stage.a_moment().await;
+    assert_eq!(stage.said(), ["the copy is over", "cut off", STOP, "go on"]);
+}
+
 /// The switch had begun already.
 #[tokio::test(start_paused = true)]
 async fn a_stop_that_comes_too_late_says_so_and_the_update_goes_on() {

@@ -142,34 +142,22 @@ fn by_a_main_app() -> Vec<Case> {
     all
 }
 
-/// Whoever made a wish can let its machine hide its files, or not start. Nobody needs that machine for its files, so
-/// nothing happens, whatever is said about it, until the new version is published from the new parent.
+/// Whoever made a wish can let its machine hide its files, or not start. Nobody needs that machine, neither for its files
+/// nor to publish the new version from it. So nothing happens, whatever is said about it.
 fn by_a_wish() -> Vec<Case> {
     let mut all = vec![];
-    let wish = || Story::fits().on_a_wish();
+    let on_a_wish = || Story::fits().on_a_wish();
     for (number, questions) in TRIES {
         for (error, _) in about_a_main_app() {
-            for broken in while_it_is_read(App::OldParent, &error) {
-                all.push(case(wish(), number, broken, Ends::Well, questions));
-            }
-            for broken in while_it_is_read(App::WithWish, &error) {
-                all.push(case(
-                    Story::fits(),
-                    number,
-                    broken.clone(),
-                    Ends::Well,
-                    questions,
-                ));
-                all.push(case(wish(), number, broken, Ends::Well, questions));
-            }
-        }
-        for (error, _, on_a_wish) in about_the_new_version() {
-            for broken in while_it_is_read(App::NewParent, &error) {
-                let ends = match broken.start {
-                    Some(_) => on_a_wish,
-                    None => Ends::Well,
-                };
-                all.push(case(wish(), number, broken, ends, questions));
+            for (story, app) in [
+                (on_a_wish(), App::OldParent),
+                (on_a_wish(), App::WithWish),
+                (on_a_wish(), App::NewParent),
+                (Story::fits(), App::WithWish),
+            ] {
+                for broken in while_it_is_read(app, &error) {
+                    all.push(case(story.clone(), number, broken, Ends::Well, questions));
+                }
             }
         }
     }
@@ -288,7 +276,7 @@ fn trouble_with_a_main_app_waits_and_pays_for_nothing() {
 
 /// It does not start, or it runs and hides its files. That holds up nobody.
 #[test]
-fn a_hostile_machine_can_only_spoil_the_try_that_is_published_from_it() {
+fn a_hostile_machine_holds_up_nobody() {
     for case in &by_a_wish() {
         play(case, |_| {});
     }
@@ -297,12 +285,7 @@ fn a_hostile_machine_can_only_spoil_the_try_that_is_published_from_it() {
 /// Only a removal that failed leaves something, and then the run comes again.
 #[test]
 fn nothing_is_left_after_an_error() {
-    let all = [
-        by_a_main_app(),
-        by_a_wish(),
-        by_rebuild(),
-        while_it_is_published(),
-    ];
+    let all = [by_a_main_app(), by_rebuild(), while_it_is_published()];
     for case in all.iter().flatten() {
         let removes = case.broken.retire.is_none();
         if removes && !matches!(case.ends, Ends::Well | Ends::AsksTheAi) {

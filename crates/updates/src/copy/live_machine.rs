@@ -126,6 +126,20 @@ impl LiveDatabase for LiveMachine {
         })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.parts.machines.pause(&machine).await
+        })
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async move {
+            let machine = self.machine().await?;
+            self.parts.machines.resume(&machine).await
+        })
+    }
+
     fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
         Box::pin(self.replace(point, tag))
     }

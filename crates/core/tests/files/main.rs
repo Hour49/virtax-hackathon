@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod calls;
+mod on_the_main_app;
 
 use calls::Calls;
 use yours_core::files::{

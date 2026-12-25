@@ -26,6 +26,8 @@ import fill  # noqa: E402
 RUN_7 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-131008.txt").read_text(encoding="utf-8")
 RUN_8 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-150835.txt").read_text(encoding="utf-8")
 RUN_12 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-181506.txt").read_text(encoding="utf-8")
+# The filmed run: a script moved a pointer over the owner's pages in a browser.
+FILMED = (EVIDENCE / "golden-2/results/golden-2-2026-12-25-041815.txt").read_text(encoding="utf-8")
 TEMPLATE = (HERE / "index.template.html").read_text(encoding="utf-8")
 NAME_7, NAME_8, NAME_9 = "golden-2-2026-12-24-131008", "golden-2-2026-12-24-150835", "golden-2-2026-12-24-160230"
 EVERY = [f"{person}-{when}.html" for person in fill.PEOPLE for when in ("before", "after")]
@@ -229,7 +231,7 @@ class Writes(unittest.TestCase):
                       " The run had 1 more person with a wish, counted here and not shown.",
                       "<strong>Written again by the AI</strong><br>The AI wrote the change again for the new release. Its check passed at try 2."
                       " It looked different from the old version, so it needed the owner&#x27;s yes, and a test program gave it.",
-                      "<strong>Keeps the old version</strong><br>3 tries for the new release failed the check of this wish.",
+                      "<strong>Keeps the old version</strong><br>3 tries failed this wish&#x27;s check.",
                       "<strong>Got the new release</strong>", "<strong>Not in this run</strong>"):
             self.assertIn(words, filled.page)
         self.assertNotIn("{{", filled.page)
@@ -242,14 +244,13 @@ class Writes(unittest.TestCase):
                       '<li class=""><b>0 of 500</b> looks at a page showed an error, all through the update. 1 showed the note that the app is newer now</li>',
                       '<li class=""><b>15 of 15</b> saves that came during the switch itself got the answer “saved”</li>',
                       "<li><b>3 of 4</b> wishes of the run came along to the new release. 1 stayed on its old version, which was tested with the new data first</li>",
-                      "Three ways through one update",
                       "<p>The whole update has passed once.</p>",
                       "The numbers are those of the last run that passed, on virtax 0.1.19 in a VM on a desktop PC, on 24 December 2026 (commit <code>4970c17</code>), with a real AI and invented people."
                       " The run had 1 more person with a wish, counted here and not shown.",
                       "<strong>Came along by itself</strong><br>The change still fitted the new release. Its check passed there, and nobody asked the AI.",
                       "<strong>Written again by the AI</strong><br>The AI wrote the change again for the new release. Its check passed at try 2."
                       " It looked different from the old version, so it needed the owner&#x27;s yes, and a test program gave it.",
-                      "<strong>Keeps the old version</strong><br>3 tries for the new release failed the check of this wish.",
+                      "<strong>Keeps the old version</strong><br>3 tries failed this wish&#x27;s check.",
                       "<strong>Got the new release</strong>", "They are not from that run"):
             self.assertIn(words, filled.page)
         # No time of the run, in any unit: its head says that they are not for publishing. And no count of its checks.
@@ -264,9 +265,10 @@ class Writes(unittest.TestCase):
         ways = {"ai": "rebuilt", None: "kept", "merge": "carried_over"}
         said = {wish: ways[json.loads((EVIDENCE / folder / "move/result.json").read_text(encoding="utf-8"))["moved_by"]] for wish, folder in moved.items()}
         self.assertEqual(fill.KNOWN, said)
-        known = "We had tried these wishes with it before"
+        known = "we had tried these wishes with this release before"
         page = Filled(RUN_8, "--draft").page
-        self.assertIn(f"<strong>Then the app got a new release.</strong> {known}, and they ended the same way.</p>", page)
+        self.assertIn('<p class="soft limits">Pictures of one run, nothing is live. We wrote the three sentences, an AI wrote the changes before this run, and '
+                      f"{known}: they ended the same way.</p>", page)
         self.assertIn("nobody asked the AI. We chose this wish with the release known, so that one comes along by itself.", page)
         run = fill.read(RUN_8)
         run["people"]["parent-2"]["became"] = "rebuilt"
@@ -284,17 +286,29 @@ class Writes(unittest.TestCase):
         pages = [(EVIDENCE.parent / "guests" / app / "pages/new-assignment.php").read_text(encoding="utf-8") for app in ("class-app", "class-app-v2")]
         self.assertEqual(["'Deadline'" in page for page in pages], [True, False])
         stays = "The old version was tested"
-        ours = f"Our check would have stopped a right version too: it types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
-        tries, gits = "3 tries for the new release failed the check of this wish.", "Git's version had a page that was unavailable (502)"
+        ours = f"3 tries failed this wish's check. It would have stopped a right version too: it types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
+        # The card is short. That our check was not all is said in the small text, and of the run that stored it.
+        each = "In this run each try of Cai's wish stopped at the field that the release renamed"
+        here = "Git's version of Cai's wish also had a page that was unavailable (502)."
+        before = "In earlier runs git's version of Cai's wish, the same as here, also had a page that was unavailable (502)."
+        asked = "about 2 versions that looked different."
         [build] = fill.GITS_VERSION_BROKE
-        for run, words in ((RUN_8, f"{tries} {gits}. {ours}"),
-                           # As runs 12 to 14 say it: our server passes over the 502, because a later step really fails.
-                           (LATER_STEP_ONLY, f"{tries} {gits}. {ours}"),
-                           # The run itself says it, and then it doesn't matter which build it was.
-                           (RUN_8.replace(build, "0" * 64), f"{tries} {gits}. {ours}"),
-                           (RUN_8.replace('"scene":4,"step":2', '"scene":4,"step":1'), f"{tries} {stays}")):
-            with self.subTest(words):
-                self.assertIn(words, html.unescape(Filled(run, "--draft").page))
+        for run, card, small in ((RUN_8, ours, f"{asked} {here} We publish no time"),
+                                 # As runs 12 to 15 say it: our server passes over the 502, because a later step really fails.
+                                 (LATER_STEP_ONLY, ours, f"{asked} {each}. {before} We publish no time"),
+                                 (FILMED, ours, f"{asked} {each}, and the AI wrote the same text twice. {before} We publish no time"),
+                                 # The run itself says it, and then it doesn't matter which build it was.
+                                 (RUN_8.replace(build, "0" * 64), ours, f"{asked} {here} We publish no time"),
+                                 (RUN_8.replace('"scene":4,"step":2', '"scene":4,"step":1'), f"3 tries failed this wish's check. {stays}", f"{asked} We publish no time")):
+            with self.subTest(small):
+                page = html.unescape(Filled(run, "--draft").page)
+                self.assertIn(card, page)
+                self.assertIn(small, page)
+
+    def test_the_small_text_names_people_as_their_cards_do(self):
+        for person, name in fill.NAMES.items():
+            card = re.search(rf'data-person="{person}">.*?<div class="bar"><b>(\S+) ', TEMPLATE, re.S)
+            self.assertEqual(card[1], name)
 
     def test_nothing_is_written_if_nobody_knows_whether_gits_version_had_a_broken_page(self):
         """The run names only the label, and git's version is another one than the one that we know."""
@@ -318,16 +332,17 @@ class Writes(unittest.TestCase):
         for name, times in (("150835", 0), ("210426", 1), ("232151", 1)):
             text = (EVIDENCE / f"golden-2/results/golden-2-2026-12-24-{name}.txt").read_text(encoding="utf-8")
             with self.subTest(name):
-                self.assertEqual(fill.outcome("parent-2", fill.read(text))[2].count(", and the AI wrote the same text twice."), times)
+                self.assertEqual(fill.gits_words(fill.read(text)).count("the AI wrote the same text twice."), times)
 
     def test_one_answer_that_was_tested_in_two_rounds_is_not_the_same_text_twice(self):
         """A round without a clear answer is done again and costs no try. So there are more rounds than tries then."""
         text = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-232151.txt").read_text(encoding="utf-8")
         run = re.sub(r'("this-week":\{"tries":\{"parent":null,"number":)3', r"\g<1>2", text)
         self.assertNotEqual(run, text)
-        words = fill.outcome("parent-2", fill.read(run))[2]
-        self.assertIn("2 tries for the new release failed", words)
-        self.assertNotIn("same text twice", words)
+        read = fill.read(run)
+        self.assertIn("2 tries failed this wish's check", fill.outcome("parent-2", read)[2])
+        self.assertIn("(502)", fill.gits_words(read))
+        self.assertNotIn("same text twice", fill.gits_words(read))
 
     def test_a_version_that_needed_the_owners_yes_says_who_gave_it(self):
         yes = "so it needed the owner&#x27;s yes, and a test program gave it."
@@ -416,8 +431,9 @@ class Writes(unittest.TestCase):
         for words in ("<p>The whole update has passed 3 times, and failed twice in between: once by a mistake of ours, and once because our server waited for a busy disk. "
                       "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
                       "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
-                      "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
-                      "3 tries for the new release failed the check of this wish. Git's version had a page that was unavailable (502), and the AI wrote the same text twice. Our check would have stopped a right version too"):
+                      "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "release before: they ended the same way",
+                      "3 tries failed this wish's check. It would have stopped a right version too",
+                      "and the AI wrote the same text twice. In earlier runs git's version of Cai's wish, the same as here, also had a page that was unavailable (502)."):
             self.assertIn(words, page)
         self.assertNotIn("later run", page)
 
@@ -426,6 +442,15 @@ class Writes(unittest.TestCase):
         run_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
         said = re.search(r"^ +put-away: asked .*, said yes,", run_13, re.M)[0]
         for text, words in ((run_13, None), (changed(run_13, said, said.replace("said yes", "said no")), "said yes to: missed-deadlines"), (changed(run_13, said, ""), "said yes to: missed-deadlines")):
+            filled = Filled(text, "--draft")
+            self.assertEqual(filled.code, 2 if words else 0, filled.said)
+            self.assertIn(words or "", filled.said)
+
+    def test_a_filmed_run_says_that_the_pointer_pressed_and_needs_its_yes_for_each_wish(self):
+        """There the program that looks at each question leaves the button to the pointer, and the pointer's yes is a check of its own."""
+        said = "    ok  the owner has said yes on their page, with the pointer of the take: put-away: wanted and got 'teacher-2 true'\n"
+        for text, words in ((FILMED, None), (counted(changed(FILMED, said, "")), "said yes to: missed-deadlines"),
+                            (changed(FILMED, said, said.replace("got 'teacher-2 true'", "got 'teacher-2 false'")), "said yes to: missed-deadlines")):
             filled = Filled(text, "--draft")
             self.assertEqual(filled.code, 2 if words else 0, filled.said)
             self.assertIn(words or "", filled.said)
@@ -462,11 +487,13 @@ class Writes(unittest.TestCase):
     def test_the_sentence_about_the_owners_buttons_follows_the_lines_of_the_run(self):
         asked = ", and the yes when the owner was asked about 2 versions that looked different."
         for run, words in ((RUN_8, "A test program pressed the owner's buttons: “Begin”" + asked),
-                           (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked)):
+                           (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked),
+                           (FILMED, "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”" + asked)):
             with self.subTest(words[:50]):
                 filled = Filled(run, "--draft")
                 self.assertEqual(filled.code, 0, filled.said)
-                self.assertIn(words + " We publish no time of this run: the computer was busy with other work.", html.unescape(filled.page))
+                self.assertIn(words, html.unescape(filled.page))
+                self.assertIn(" We publish no time of this run: the computer was busy with other work.", html.unescape(filled.page))
                 self.assertEqual(filled.page.count("A test program"), 1)
 
     def test_how_often_the_update_passed_is_counted_from_the_stored_runs_up_to_this_one(self):

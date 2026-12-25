@@ -32,6 +32,14 @@ impl LiveDatabase for Live {
         })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        unreachable!("the recovery never stops the live database")
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        unreachable!("the recovery never stops the live database")
+    }
+
     fn go_back<'a>(&'a self, _: &'a PointId, _: &'a Tag) -> Answer<'a, (), StepError> {
         unreachable!("the recovery never goes back")
     }

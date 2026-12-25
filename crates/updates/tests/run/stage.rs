@@ -14,6 +14,7 @@ use yours_core::Answer;
 use yours_core::formats::Route;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::class_app_v1::Write;
 use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{
@@ -97,6 +98,9 @@ pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
+/// It finds every record but those with a key that begins with `LATE`.
+pub const LOSES_LATE: &str = "loses what is saved during its tests";
+pub const LATE: &str = "late";
 pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
@@ -133,6 +137,12 @@ pub const fn a_wish(
 
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
+
+/// The keys of the small records that a person had in the copy, for each test of them.
+type InTheCopies = Arc<Mutex<Vec<(PersonId, Vec<String>)>>>;
+
+/// The person, the wish and the key.
+type TakenAway = Arc<Mutex<BTreeSet<(PersonId, String, String)>>>;
 
 /// How the check of a wish ends in the new app that the wish is not in.
 pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
@@ -183,8 +193,11 @@ pub struct Stage {
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
     pub asked: Asked,
-    /// Who began to use a version after the copy was taken, so their records are not in it.
+    in_the_copies: InTheCopies,
+    /// Who began to use a version after the first copy was taken, so their records are not in that one.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    /// Who took which record of which wish away (`deletes`), so a newer copy has no such record.
+    pub taken_away: TakenAway,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
     /// How the check of each wish ends without the wish.
@@ -316,9 +329,12 @@ type Ran = Arc<Mutex<Vec<(TestWorldId, Option<FamilyId>)>>>;
 struct Eyes {
     ledger: Arc<FakeLedger>,
     live: Arc<FakeLive>,
+    fleet: Arc<FakeFleet>,
     new_app: Arc<Mutex<&'static str>>,
     asked: Asked,
+    in_the_copies: InTheCopies,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    taken_away: TakenAway,
     trouble: Arc<Trouble>,
     ran: Ran,
     without: Arc<Mutex<Without>>,
@@ -350,13 +366,16 @@ fn count_worlds(ledger: &FakeLedger) -> usize {
 }
 
 impl Eyes {
-    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>) -> Self {
+    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>, fleet: &Arc<FakeFleet>) -> Self {
         Self {
             ledger: ledger.clone(),
             live: live.clone(),
+            fleet: fleet.clone(),
             new_app: Arc::new(Mutex::new(GOOD)),
             asked: Asked::default(),
+            in_the_copies: Arc::default(),
             joined_later: Arc::default(),
+            taken_away: Arc::default(),
             trouble: Arc::default(),
             ran: Arc::default(),
             without: Arc::new(Mutex::new(is_missing)),
@@ -364,7 +383,9 @@ impl Eyes {
         }
     }
 
-    /// The world is ready for a visit of this person.
+    /// The world is ready for a visit of this person. A version in it is a fresh fork of the one that people get, or the
+    /// tests say nothing about that one. The plain new app can be another build of itself: the run makes one to see
+    /// whether that works now.
     fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
         let row = run(self.ledger.machine(&world.app)).unwrap().unwrap();
         let Purpose::App(serves) = row.purpose else {
@@ -378,9 +399,13 @@ impl Eyes {
             },
             Serves::Shared { version } => {
                 let record = run(self.ledger.version(version)).unwrap().unwrap();
+                let build = record.build.as_ref().unwrap();
+                let copy = self.fleet.copy_of(&world.id).unwrap();
+                let published = &build.clean_point;
+                assert_eq!(copy.app, *published, "{version} starts elsewhere");
                 Runs {
                     text: text_of(&record),
-                    is_new: record.build.as_ref().unwrap().release == release(NEW),
+                    is_new: build.release == release(NEW),
                     version: Some(record),
                 }
             }
@@ -595,12 +620,27 @@ impl Eyes {
             let kept = extra(one.family.as_str(), "kept");
             let found = run(self.live.record(&world, one.person, &kept)).unwrap();
             let joined_later = self.joined_later.lock().unwrap().contains(one.person);
-            assert_eq!(
-                found.is_none(),
-                joined_later,
+            let record = (
+                one.person.clone(),
+                one.family.to_string(),
+                "kept".to_owned(),
+            );
+            let is_taken_away = self.taken_away.lock().unwrap().contains(&record);
+            assert!(
+                found.is_some() || joined_later || is_taken_away,
                 "no copy of the live database"
             );
         }
+        let keys = [one.old_with_wish, one.new_with_wish].map(|world| {
+            let world = World::Test(world.id.clone());
+            let keys = run(self.live.records(&world, one.person, one.family)).unwrap();
+            let keys = keys.into_iter().map(|key| key.to_string());
+            keys.collect::<Vec<_>>()
+        });
+        assert_eq!(keys[0], keys[1], "both worlds are from the same copy");
+        let has_late = keys[0].iter().any(|key| key.starts_with(LATE));
+        let seen = (one.person.clone(), keys[0].clone());
+        self.in_the_copies.lock().unwrap().push(seen);
         if let Some(happens) = self.trouble.meanwhile.lock().unwrap().take() {
             happens();
         }
@@ -611,15 +651,11 @@ impl Eyes {
             return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
-        let loses = match new.text.as_str() {
-            LOSES => true,
-            LOSES_ONE => *one.person == person("pupil-1"),
-            _ => false,
-        };
-        Ok(if loses {
-            Verdict::Failed
-        } else {
-            Verdict::Passed
+        Ok(match new.text.as_str() {
+            LOSES => Verdict::Failed,
+            LOSES_LATE if has_late => Verdict::Failed,
+            LOSES_ONE if *one.person == person("pupil-1") => Verdict::Failed,
+            _ => Verdict::Passed,
         })
     }
 }
@@ -703,7 +739,7 @@ impl Stage {
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
         drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
-        let eyes = Eyes::new(&ledger, &live);
+        let eyes = Eyes::new(&ledger, &live, &fleet);
         let [checks, compares, records, looks_twice] = std::array::from_fn(|_| eyes.clone());
         let speed = Arc::<Mutex<Speed>>::default();
         let stage = Self {
@@ -722,7 +758,9 @@ impl Stage {
             kept: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
+            in_the_copies: eyes.in_the_copies,
             joined_later: eyes.joined_later,
+            taken_away: eyes.taken_away,
             trouble: eyes.trouble,
             without: eyes.without,
             speed,
@@ -811,16 +849,43 @@ impl Stage {
 
     /// Saves a small record of this wish through the version that the person uses now.
     pub fn saves(&self, name: &str, family: &str, key: &str) -> bool {
-        let id = person(name);
-        let access = run(self.live.access(&World::Live, &id)).unwrap().unwrap();
+        self.saves_as(name, family, key, key)
+    }
+
+    /// The same, with this text in it.
+    pub fn saves_as(&self, name: &str, family: &str, key: &str, text: &str) -> bool {
+        let form = format!("{family} {key} {text}");
+        self.writes(
+            name,
+            family,
+            &form,
+            &put(family, key, serde_json::json!(text)),
+        )
+    }
+
+    /// They take one of their small records away.
+    pub fn deletes(&self, name: &str, family: &str, key: &str) -> bool {
+        let form = format!("{family} {key} away");
+        let is_done = self.writes(name, family, &form, &Write::DeleteExtra(extra(family, key)));
+        if is_done {
+            let record = (person(name), family.to_owned(), key.to_owned());
+            self.taken_away.lock().unwrap().insert(record);
+        }
+        is_done
+    }
+
+    /// In the version that they use. `false`: they use none, or it was refused.
+    fn writes(&self, name: &str, family: &str, form: &str, write: &Write) -> bool {
+        let access = run(self.live.access(&World::Live, &person(name)))
+            .unwrap()
+            .unwrap();
         let AppVersion::Wish(version) = access.version() else {
             return false;
         };
-        let mut who = Visitor::new(name).sends(&format!("{family} {key}"));
+        let mut who = Visitor::new(name).sends(form);
         who.release = self.live_release();
         let who = who.on(version.as_str(), family, access.epoch());
-        let write = put(family, key, serde_json::json!(key));
-        run(self.live.save(&who.arrive(), step(1), &write, who.now)).is_ok()
+        run(self.live.save(&who.arrive(), step(1), write, who.now)).is_ok()
     }
 
     pub fn has(&self, name: &str, family: &str, key: &str) -> bool {
@@ -1099,6 +1164,13 @@ impl Stage {
     pub fn goes(&self, id: &str) -> u8 {
         let record = self.record();
         record.versions.get(&version(id)).map_or(0, |row| row.goes)
+    }
+
+    /// The keys of the records of this person in the copy, for each test of them.
+    pub fn in_the_copies(&self, name: &str) -> Vec<Vec<String>> {
+        let all = self.in_the_copies.lock().unwrap();
+        let its = all.iter().filter(|(who, _)| *who == person(name));
+        its.map(|(_, keys)| keys.clone()).collect()
     }
 
     /// How often each person began to look around in the plain new app.

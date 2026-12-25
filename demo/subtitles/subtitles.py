@@ -6,7 +6,7 @@
   subtitles.py burn CUT FILE.srt FILM.mp4 OUT.mp4 [--from SECOND]
                                                    the film with them in the picture. SECOND: where FILM begins in the cut
 
-CUT is "film" (the plan of 180 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
+CUT is "film" (the plan of 178 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
 on the screen itself (who clicks, where it ran) belongs to the picture. The README beside this file has the limits and their sources.
 
 FORMS: some sentences may be said only under a condition of the plan. If you don't say that it is met, the plan's other words are taken.
@@ -35,14 +35,14 @@ ROOT = Path(__file__).resolve().parents[2]
 LINE, LINES, FASTEST = 42, 2, 17.0
 # Netflix, General Requirements: 5/6 of a second to 7 seconds. Its timing guide: at least 2 frames between two of them.
 SHORTEST, LONGEST, GAP = 5 / 6, 7.0, 0.1
-FILM = 180
+FILM = 178  # The entry may have 180, and an upload can round a film up
 # How fast the words stand there in a shot that has a pause: about as fast as in the fastest shots without one.
 PACE = 14.5
 # A shot with few words doesn't stretch them: they come at least as fast as this, and then nobody speaks.
 SLOWEST = 10.0
 # The shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover. A shot's name is its beginning in the plan.
 STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
-CUTS = {"film": ("### Shots, 180 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
+CUTS = {"film": ("### Shots, 178 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
 
 # The conditions of the plan, each with what has to be true before somebody names it.
 SWITCHES = {

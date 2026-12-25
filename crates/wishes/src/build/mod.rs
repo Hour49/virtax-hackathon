@@ -3,6 +3,7 @@
 mod answer;
 mod app;
 mod blocks;
+mod cards;
 mod code;
 mod frozen;
 mod look;
@@ -15,6 +16,7 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
+pub use cards::{Card, Cards, MOST_CARDS, NoCard};
 pub use frozen::FrozenCheck;
 pub use steps::LAST_TRY;
 
@@ -105,7 +107,8 @@ pub enum Doing {
     /// Also while the test is tried on the app without the wish.
     WritesTest,
     WritesCode,
-    /// The test runs on the app with the wish, also without one of its blocks.
+    /// The test runs on the app with the wish, also without one of its blocks. Also while the AI says what it decided,
+    /// and while we play that.
     RunsTest,
 }
 
@@ -131,13 +134,15 @@ pub struct Checked {
     /// Every changed file, as it is after the change.
     pub files: BTreeMap<FilePath, Hash>,
     pub made_by: MadeBy,
-    /// The clean point that the change was made for.
+    /// The clean point of the build that the change was made for. Nothing starts from it.
     pub parent: PointId,
     /// The live one, and the one of the code below.
     pub release: ReleaseId,
     /// Blocks without which the check passes too.
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// What the AI decided and the words left open.
+    pub cards: Cards,
     _made_here: (),
 }
 
@@ -331,9 +336,15 @@ impl Builder {
 
     /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
     pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
-        let Operation { id, input, .. } = operation(&*self.tools.ports.ledger, wish).await?;
-        let asked = serde_json::from_value(input).map_err(|error| later(wish, error))?;
-        let steps = steps::plan(&self.tools, asked);
+        let found = operation(&*self.tools.ports.ledger, wish).await?;
+        let (id, planned) = (found.id, found.steps.len());
+        let asked = serde_json::from_value(found.input).map_err(|error| later(wish, error))?;
+        let mut steps = steps::plan(&self.tools, asked);
+        // A wish from before the last step, the one about cards, goes on without it. If another one is missing, the
+        // runner says so.
+        if planned + 1 == steps.len() {
+            steps.pop();
+        }
         let runner = &self.tools.ports.runner;
         steps::end(&id, runner.resume(&id, &steps, Resume::Finish).await)
     }

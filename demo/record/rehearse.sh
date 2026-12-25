@@ -12,9 +12,19 @@ set -u
 [ $# = 6 ] || { echo "usage: STAGE=FOLDER $0 ELIA MIRA CAI TOMA OWNER_PAGE ONE_PAGE" >&2; exit 2; }
 STAGE_ARGUMENTS=$*
 . "$(dirname "$0")/lib.sh"
-trap stage_down EXIT
+ends() { # [CODE]: the exit code after a signal
+    local code=${1:-$?}
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
+    trap - EXIT
+    stage_down
+    exit "$code"
+}
+trap ends EXIT
 # ffmpeg catches a ctrl+c and ends with a code of its own, so without this the script would go on to the next layout.
-trap 'exit 130' INT
+# Not `exit 130`: a second ctrl+c just after the first would end it without a cleanup.
+trap 'ends 130' INT
+trap 'ends 143' TERM
+trap 'ends 129' HUP
 elia=$1 mira=$2 cai=$3 toma=$4 owner_page=$5 one_page=$6
 NOTE="REHEARSAL without virtax"
 # A page with an error opens a window too. So each address has to answer before anything starts.
@@ -63,7 +73,7 @@ shut cai2; shut kill
 sleep 1
 
 # 3. The update (1:00): the owner's page above, the four below.
-back "title=The update: the owner's page above, four people below&note=$NOTE, a draft for the owner's page"
+back "title=The update: a draft of the owner's page above, four people below&note=$NOTE"
 win owner 0 96 1920 360 "$owner_page" app
 win elia 0 456 480 560 "$elia/__dev/as/pupil-3" app
 win mira 480 456 480 560 "$mira/__dev/as/teacher-1" app

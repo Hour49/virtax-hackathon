@@ -1,0 +1,74 @@
+{
+  "asked": "product",
+  "cards": [
+    {
+      "says": "A pupil's page counts all the work set in the classes you share, including tasks that another teacher set, not only your own.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-5",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 3,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "Work that a pupil hasn't handed in yet is left off the page completely while its deadline is still to come.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-1",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "A pupil's page lists each task with its deadline and when it came in, but not what the pupil wrote; for that you open the task.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-4",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 28815,
+      "list_price_micro_dollars": 152420,
+      "output_tokens": 1858,
+      "prompt": "wish-cards-1",
+      "seconds": 15,
+      "try": 1
+    }
+  ],
+  "wish": "8"
+}

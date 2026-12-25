@@ -28,14 +28,20 @@ fn no_page(silent: &NoAnswer, checks: &[Question]) -> Halt {
 }
 
 impl Updates {
-    pub(super) async fn copy(&self, going: &mut Going) -> Result<(), Halt> {
+    /// The copy that the update's row names. If it is there already, nobody waits for it.
+    pub(super) async fn take_the_copy(&self, going: &Going) -> Result<(), Halt> {
         let operation = OperationId::random(&*self.parts.ids);
         let taken = self.parts.copier.take(&going.record.id, &operation).await;
         match taken.map_err(not_now)? {
-            Taken::Point(_) => self.tell(going, &[Event::Copied]).await.map_err(not_now),
+            Taken::Point(_) => Ok(()),
             Taken::GivenUp { why } => Err(Halt::NotNow(why)),
             Taken::NotOver { why, .. } => Err(not_now(why)),
         }
+    }
+
+    pub(super) async fn copy(&self, going: &mut Going) -> Result<(), Halt> {
+        self.take_the_copy(going).await?;
+        self.tell(going, &[Event::Copied]).await.map_err(not_now)
     }
 
     pub(super) async fn release(&self, id: &ReleaseId) -> Result<NewRelease, Halt> {

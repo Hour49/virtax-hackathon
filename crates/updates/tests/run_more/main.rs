@@ -20,6 +20,7 @@ mod proves;
 mod results;
 mod returns;
 mod silent;
+mod since;
 #[path = "../run/stage.rs"]
 mod stage;
 #[path = "../run/turnstile.rs"]

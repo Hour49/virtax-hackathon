@@ -14,8 +14,9 @@ work=$(mktemp -d)
 tries=()
 # Each try is a group of processes, so that all of it can be ended.
 set -m
-clean() {
-    local code=$? one left
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} one left
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
     for one in "${tries[@]}"; do kill -- "-$one" 2>/dev/null || true; done
     for one in "${tries[@]}"; do
@@ -28,8 +29,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 still() { # SECONDS TRY
     local server=$RUN-$1-$2 heard=$work/$1-$2 client said since=$SECONDS
