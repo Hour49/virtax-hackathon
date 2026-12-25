@@ -63,7 +63,7 @@ SENTENCES = (
     ("mark", "film", "1:00", "Killed before this mark, it goes back. After it, forward.", ""),
     ("red-check", "film", "0:31", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
     ("red-check", "165", "0:35", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
-    ("leaf", "film", "0:50", "It can sleep until they come back.", ""),
+    ("leaf", "film", "0:50", "It can sleep while nobody uses it.", ""),
     ("all-stored", "film", "2:54", "What we showed is in the repository.", "The raw output is in the repository."),
     ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
 )
@@ -457,7 +457,7 @@ COMPARED = (
     ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
     ("<passed> of <all> passed their check, at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
     ("stops <stopped> of <all> harmless changes by mistake, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
-    ("stops <stopped> of <all> harmless changes, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    ("stopped <stopped> of <all> harmless changes, and asked a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> stopped, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("Saves sent up to <late> milliseconds", "saves sent up to <late> ms after the answer"),

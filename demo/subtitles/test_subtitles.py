@@ -156,6 +156,8 @@ class Plan(unittest.TestCase):
         self.assertNotIn("We broke this line", said())
         self.assertIn(subtitles.OTHER_KILL, said())
         self.assertNotIn("This is our own server", said())
+        # The terminal at the mistake's place is another take than the kill's: nothing of the kill's screen is counted for it.
+        self.assertEqual([shot.screen for shot in subtitles.shots(PLAN, "film", Forms()) if shot.name == subtitles.KILL], [""])
 
     def test_the_title_and_its_sentence_are_one_subtitle_for_the_title_s_five_seconds(self):
         first, second = subtitles.of_cut(PLAN, "film", Forms())[:2]
@@ -240,6 +242,7 @@ class Plan(unittest.TestCase):
         for why, old, new in (("does not say this once", '*(the switch)* "Killed before this mark, it goes back.', '*(the switch)* "Killed before the mark, it goes back.'),
                               ("does not begin where", "| 0:20 to 0:31 |", "| 0:21 to 0:31 |"),
                               ("no longer has these words", f'"{subtitles.OTHER_KILL}"', '"We kill something."'),
+                              ("no longer has these words in quotes: Wishtree", f'| "{subtitles.TITLE}" |', '| "Wishtree. An app that becomes yours." |'),
                               ("no shot any more", "| 0:31 to 0:50 |", "| 0:31 to 0:40 | A | \"One.\" | - | - |\n| 0:40 to 0:50 |"),
                               ("a note that nobody knows", "*(the switch)*", "*(a pause)*"),
                               ("neither in quotes nor a note", '| "One school app, one address, four people. Three of them have their own version. Each runs',
@@ -381,7 +384,7 @@ class Program(unittest.TestCase):
     def test_check_reads_the_file_again_in_the_forms_it_was_made_in(self):
         made, _ = self.make("--with", "leaf")
         self.assertEqual(self.run_it("check", "film", made / "film.srt")[0], 0)
-        (made / "film.srt").write_text(changed((made / "film.srt").read_text(), "It can sleep until they come back.", "It sleeps until they come back."))
+        (made / "film.srt").write_text(changed((made / "film.srt").read_text(), "It can sleep while nobody uses it.", "It sleeps while nobody uses it."))
         code, text = self.run_it("check", "film", made / "film.srt")
         self.assertEqual(code, 1)
         self.assertIn("other words than in the plan", text)

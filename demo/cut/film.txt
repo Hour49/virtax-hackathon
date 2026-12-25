@@ -52,26 +52,26 @@ take takes/run.9O1n77/takes/update.mp4 297 top=96
 line 0 11 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|These wishes had met this release before, and ended the same way. Élia's was chosen so that one comes along.
 line 11 21.6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|Our check stopped all three tries of Cai's wish: it types into “Deadline”, a field that the release renamed.
 # The planted mistake at its own place, with the words of its row (docs/DEMO.md, 1:43): the windows read "+ WISH" here.
-# The line for the shot (167 signs) stands in a box at the upper right until the tree, and the line about Diffy at the
+# The line for the shot (195 signs, with the day of its numbers) stands in a box at the upper right until the tree, and the line about Diffy at the
 # upper left from the five copies on. Neither is ever in the strip: this shot's subtitles are there. The last three
 # seconds are the owner's tree of run 11, with its own line where the drawing is empty.
 shot 1:43 1:47 mistake-code
 picture evidence/film/code-line.png
-line 0 4 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 4 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
 shot 1:47 1:49 mistake-code-checks
 picture evidence/film/code-line-checks.png
-line 0 2 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 2 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
 shot 1:49 1:53.5 mistake-five-copies
 picture evidence/film/five-copies.png
-line 0 4.5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 4.5 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
 line 0 4.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
 shot 1:53.5 1:56.5 mistake-five-copies-red
 picture evidence/film/five-copies-red.png
-line 0 3 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 3 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
 line 0 3 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
 shot 1:56.5 1:59 mistake-sentence
 picture evidence/film/stored-sentence.png
-line 0 2.5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+line 0 2.5 box 1330 30 580 Planted by us. Only the comparison|stopped it, and the owner was|never asked about that build.|In a test on 24 December it also|stopped 11 of 20 harmless changes,|and asked a person about 8 more.
 line 0 2.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
 shot 1:59 2:02 mistake-tree
 picture evidence/film/run-11-tree.png

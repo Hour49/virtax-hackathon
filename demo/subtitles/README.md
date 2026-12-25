@@ -37,7 +37,7 @@ The plan lets some sentences be said only if something is true. A condition coun
 | `kill` | A stored run that passed killed the real `control` in its own switch, with a browser open | The film opens with its name and the planted mistake, and the words about a test program stand at the mistake's old place |
 | `mark` | That run has a kill on each side of the mark, and says which release was live after each. Needs `kill` | "Killed before this mark, it goes back. After it, forward." is left out |
 | `red-check` | `evidence/golden-1/results/red-without-the-change.txt` is in `next` (it is, since 25 December 2026) | "..., and a check." |
-| `leaf` | In the take of 0:50 a leaf is asleep and wakes | "It can sleep until they come back." is left out |
+| `leaf` | In the take of 0:50 a leaf is asleep and wakes | "It can sleep while nobody uses it." is left out |
 | `all-stored` | Everything that the film shows is in `next` | "The raw output is in the repository." |
 | `run-stored` | The output of the run that we recorded is in `next` | "Its output is in the repository." is left out |
 

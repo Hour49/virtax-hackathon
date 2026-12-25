@@ -142,6 +142,14 @@ class Cut(unittest.TestCase):
         kill = [row for row in rows if row.get("source", "").endswith("/kill.mp4")]
         self.assertEqual([(row["start"], row["end"], row["lines"], row["top"]) for row in kill], [(5, 20, [], 0)])
         self.assertLessEqual(kill[0]["begin"] + 15, 140.1)  # the take's length
+        # The kill is in the piece: the message is there again from the take's second 134.9. Enter, at 126.95, is in every piece
+        # of 15 s that ends inside of the take.
+        self.assertGreater(kill[0]["begin"] + 15, 134.9)
+        # What stands on the pictures of the planted mistake is what the plan's row says there, word for word.
+        plan = (HERE.parents[1] / "docs/DEMO.md").read_text(encoding="utf-8")
+        on_the_mistake = {words.replace("|", " ") for row in rows if row["name"].startswith("mistake-") for *_, words in row["lines"]}
+        self.assertEqual(len(on_the_mistake), 3)
+        self.assertEqual([words for words in sorted(on_the_mistake) if f'"{words}"' not in plan], [])
         # The terminal of the test program is not in the cut.
         self.assertFalse([row["name"] for row in rows if "switch-terminal" in row.get("source", "")])
 
