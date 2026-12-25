@@ -88,7 +88,7 @@ KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carri
 CHOSEN = "handed-in"
 # Steps of a wish's frozen check that a right version can't pass, because the release renamed what they look for: the wish, the
 # scene and the step, and what the page says of it (evidence/golden-2/README.md, run 8).
-OUR_CHECK = {("this-week", 4, 2): "it types into “Deadline”, a field that the release renamed"}
+OUR_CHECK = {("this-week", 4, 2): "it typed into “Deadline”, a field that the release had renamed"}
 # Git's version of that wish, by its build: a page of it answers 502. Runs 8, 10 and 11 say so of this build. Later runs name only
 # the step above, because our server passes over a 502 when a later step really fails (evidence/golden-2/README.md, run 14).
 GITS_VERSION_BROKE = {"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc"}

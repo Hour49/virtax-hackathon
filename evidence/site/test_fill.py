@@ -319,7 +319,7 @@ class Writes(unittest.TestCase):
         pages = [(EVIDENCE.parent / "guests" / app / "pages/new-assignment.php").read_text(encoding="utf-8") for app in ("class-app", "class-app-v2")]
         self.assertEqual(["'Deadline'" in page for page in pages], [True, False])
         stays = "The old version was tested"
-        ours = f"3 tries failed this wish's check. It would have stopped a right version too: it types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
+        ours = f"3 tries failed this wish's check. It would have stopped a right version too: it typed into “Deadline”, a field that the release had renamed. That fault is ours. {stays}"
         # The card is short. That our check was not all is said in the small text, and of the run that stored it.
         each = "In this run each try of Cai's wish stopped at the field that the release renamed"
         here = "Git's version of Cai's wish also had a page that was unavailable (502)."
