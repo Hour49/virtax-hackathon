@@ -513,6 +513,23 @@ async fn a_ledger_in_format_1_keeps_its_rows_and_can_share() {
     }
 }
 
+/// Its program may have been killed in the middle of a write. That one has to find everything as it was.
+#[tokio::test]
+async fn without_an_upgrade_a_ledger_in_format_1_and_its_journal_stay_as_they_are() {
+    let (_folder, path) = place();
+    in_format_1(&path).await;
+    let (folder, path) = interrupted(&path, "UPDATE machines SET state = 'gone' WHERE id = 'bad'");
+    assert_eq!(names(&folder), ["ledger.sqlite", "ledger.sqlite-journal"]);
+    let before = content(&folder);
+    let opened = SqliteLedger::open_without_upgrade(&path).await;
+    let old = OpenError::OldFormat {
+        found: 1,
+        supported: 2,
+    };
+    assert_eq!(opened.err(), Some(old));
+    assert!(content(&folder) == before, "{:?}", names(&folder));
+}
+
 /// Two programs can start at the same moment. Neither may find a half-changed file.
 #[test]
 fn two_opens_at_once_bring_a_ledger_to_format_2() {

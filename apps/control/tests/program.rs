@@ -486,6 +486,24 @@ fn a_ledger_of_an_older_program_stops_the_start_and_stays_as_it_is() {
     }
 }
 
+/// No `control` has ever made such a file: `ledger_file` names a wrong one.
+#[test]
+fn a_file_of_another_program_is_not_called_an_older_ledger() {
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("notes.sqlite");
+    let other = rusqlite::Connection::open(&ledger).unwrap();
+    other.execute_batch("CREATE TABLE notes (text)").unwrap();
+    other.close().unwrap();
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-not-a-ledger.json", &settings);
+    let output = with_secrets(control(&profile)).output().unwrap();
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{error}");
+    assert!(error.contains("no connection to the ledger"), "{error}");
+    assert!(!error.contains("older control"), "{error}");
+}
+
 #[test]
 fn a_wrong_start_names_the_setting() {
     let text = OFFLINE.replace("\"host\"", "\"hots\"");
