@@ -3,7 +3,7 @@
 
 use crate::stage::{Going, Program, Stage};
 use yours_testkit::live::{LiveCall, LiveFault};
-use yours_testkit::places::Places;
+use yours_testkit::places::{Hangs, Places};
 use yours_testkit::platform::{PlatformCall, PlatformFault, Strange};
 use yours_testkit::run;
 use yours_updates::switch::Ended;
@@ -110,6 +110,23 @@ fn a_pause_that_goes_wrong_leaves_nothing_still() {
             let switched = stage.check(&program);
             assert!(!switched || call == PlatformCall::Resume, "{what}");
         }
+    }
+}
+
+/// The time for the point can be over by then. Whoever gives up on a machine that may still stand still has nobody
+/// to go back to.
+#[test]
+fn the_time_does_not_cut_off_the_going_on() {
+    for when in [Hangs::Before, Hangs::After] {
+        let stage = Stage::new();
+        let program = stage.program(Places::hanging_at("go on", when));
+        let mut switch = Going::new(program.switcher.switch(&stage.order));
+        let ended = switch.go_on();
+        assert!(ended.is_none(), "{when:?}: {ended:?}");
+        assert!(program.places.is_hanging());
+        assert!(program.pages.gate.is_closed());
+        drop(switch);
+        assert!(!stage.check(&stage.repair()));
     }
 }
 

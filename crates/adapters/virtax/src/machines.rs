@@ -196,11 +196,11 @@ impl Virtax {
     }
 
     /// Lets a machine that stands still go on, and starts one that is stopped. virtax refuses both while
-    /// the machine is on its way somewhere else, such as into a pause whose answer got lost.
+    /// the machine is on its way, such as into a pause whose answer got lost.
     async fn go_on(&self, machine: &MachineId) -> Result<(), PlatformError> {
         let running = virtax::Phase::Running;
         let mut stand = self.stand(machine).await?;
-        if stand.phase != stand.wanted && stand.wanted != running {
+        if stand.phase != stand.wanted {
             // Also when it got somewhere else or takes too long: what counts is where it is then.
             let _ = self.follow(machine, stand.wanted, self.long).await;
             stand = self.stand(machine).await?;
