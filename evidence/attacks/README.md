@@ -11,7 +11,7 @@ evidence/attacks/show FILE          # a result file of the first two as a table,
 
 `show` takes everything from the file, so it needs no Docker and no virtax. It ends with 1 if the run was not as expected, and with 2, without a
 table, if a row is missing or has a name that it doesn't know. So it refuses the older offline files
-(`0407`, `0430`, `0539` and `1507`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
+(`0407`, `0430`, `0539` and `1507`): they have other rows. It refuses the red file `2243` too, because its last row of X11d is missing. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
 
 ```bash
 evidence/attacks/show evidence/attacks/results/offline-2026-12-24-2246.json   # without virtax
