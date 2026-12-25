@@ -58,6 +58,8 @@ doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["io-std", "test-util"] }
 # A ledger of an earlier run, or of another branch, must not be there.
 tempfile = "3.27"
+# To write the ledger of an older program.
+rusqlite = "0.44"
 
 # The attacks that need no virtax. `evidence/attacks/run.sh` starts them and writes the result file.
 [[test]]
