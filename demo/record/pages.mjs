@@ -12,6 +12,8 @@
 //                          page is scrolled there first
 //   shows old|new|SELECTOR...  "yes" when one of them can be seen. `old` and `new`: a page of the app in our frame, of
 //                          this release. Our own pages in that frame ("One moment, we are updating") are neither
+//                          A selector that begins with "app:" is looked for in the app, inside of our frame. It is not
+//                          scrolled there: our frame runs no scripts, and the wait for the scrolling would never end
 //   scrolls SELECTOR       brings the first of them to the top of the window, as slowly as a person does
 //   value SELECTOR         what is typed there
 //   tells                  one line of JSON for the notes of the take
@@ -36,9 +38,12 @@ async function windowOf(name) {
   }
   return windows.get(name);
 }
+const APP = /^app:/;
 async function first(page, selectors) {
   for (const one of selectors) {
-    for (const found of await page.locator(one).all()) if (await found.isVisible()) return found;
+    const place = APP.test(one) ? await inside(page) : page;
+    if (!place) continue;
+    for (const found of await place.locator(one.replace(APP, "")).all()) if (await found.isVisible()) return found;
   }
   return null;
 }
@@ -62,7 +67,7 @@ const does = {
   async where(page, words) {
     const found = await first(page, words);
     if (!found) throw new Error(`nobody can see ${words.join(" or ")}`);
-    await found.scrollIntoViewIfNeeded();
+    if (!words.some((one) => APP.test(one))) await found.scrollIntoViewIfNeeded();
     const box = await found.boundingBox();
     const window = await page.evaluate(() => ({
       x: screenX + (outerWidth - innerWidth) / 2, y: screenY + outerHeight - innerHeight, scale: devicePixelRatio,

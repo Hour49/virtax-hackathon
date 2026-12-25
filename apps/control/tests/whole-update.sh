@@ -24,6 +24,12 @@ clean() {
     trap - EXIT
     # First of all, or it could still make a container. `timeout` ends its whole group.
     if [ -n "$program" ]; then kill "$program" 2>/dev/null && wait "$program" || true; fi
+    # Our page after a failed read says nothing about why, and neither does the log of `control`. Postgres does.
+    if [ "$code" != 0 ]; then
+        for left in $(docker ps -a --format '{{.Names}}' --filter "name=^$RUN-"); do
+            docker logs --timestamps "$left" 2>&1 | grep -E ' (FATAL|PANIC|ERROR): ' | tail -n 20 | sed "s/^/$left: /" >&2 || true
+        done
+    fi
     left=$(docker ps -aq --filter "name=^$RUN-")
     [ -z "$left" ] || docker rm -fv $left >/dev/null || code=1
     left=$(docker images -q "$RUN" | sort -u)
