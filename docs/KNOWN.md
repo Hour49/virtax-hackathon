@@ -278,13 +278,13 @@ State them plainly. The README and the video script are written from this file.
 
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
-- Sharing a version runs only in tests: on fakes, with the ledger in SQLite and with the people's rows in Postgres. `control`
-  doesn't call it yet and has no pages for it. The factory isn't built either, so no real version can get as far as the owner's yes.
+- Sharing a version is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
+  rows in Postgres. `control` doesn't call it yet. The factory isn't built either, so no real version can get as far as the owner's yes.
 - Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. Their page
   says so in place of the form, with a way back to the normal app.
 - When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
   the same patterns of keys. We don't compare what is in a record. Otherwise they start empty, and the old records stay.
-- A live database that was made before 24 December 2026 has no place for the trial of a shared version, and `control` can't read
+- A live database that was made before #185 (the rules for sharing) was in has no place for the trial of a shared version, and `control` can't read
   its people any more. It needs `ALTER TABLE access ADD trial_copies_from text, ADD trial_copies_to text`, or has to be made again.
 - "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
   If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
