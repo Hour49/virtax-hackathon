@@ -131,6 +131,19 @@ fn stuck() -> CompareInput {
     input
 }
 
+/// The pupil who made the wish is not in its check. For them the version shows no steps, and it doesn't ask for their ticks
+/// either. A page that the wish changes is only a question, so the missing read is what stops it.
+fn works_for_one_person() -> CompareInput {
+    let read = |name| operation(Read, name, &["pupil-3"]);
+    let (page, ticks) = (
+        || vec![read("me.get")],
+        || vec![read("me.get"), read("extras.get")],
+    );
+    let of = [page(), ticks(), page(), page()];
+    let lost = set(looks_different(), of, |step, reads| step.operations = reads);
+    journey(vec![("pupil-1", touched()), ("pupil-3", lost)])
+}
+
 fn faults_in_journeys() -> Vec<Case> {
     // The pupil hands in between two looks of the teacher. A list that is written into the page stays.
     let (none, list) = (
@@ -153,11 +166,7 @@ fn faults_in_journeys() -> Vec<Case> {
     let (map, poem) = ("<li>Map</li><li>Poem</li>", "<li>Poem</li><li>Map</li>");
     let first_visit = mains("Tasks", map, "Tasks", map);
     vec![
-        (
-            "F04",
-            journey(vec![("pupil-1", touched()), ("pupil-2", looks_different())]),
-            DIFFERENT,
-        ),
+        ("F04", works_for_one_person(), Failed(Fault::Reads)),
         (
             "F06",
             mains("Late", "Late", "Late", "Missing"),
@@ -208,21 +217,39 @@ fn letters(size: Option<&str>) -> CompareInput {
 }
 
 fn harmless_operations() -> Vec<Case> {
-    let work = |about: &[&str]| operation(Read, "submissions.list", about);
-    let reads = |now| operations([vec![], vec![work(&["pupil-1", "pupil-2"])], vec![], now]);
+    // As our data service writes them down: a list of work that names no pupil is about whoever asks, and a list of tasks
+    // is about nobody. The version reads both through the new contract.
+    let work = |of| operation(Read, "submissions.list", &[of]);
+    let tasks = || operation(Read, "assignments.list", &[]);
+    let new = |read: DataOperation| through(2, &read.operation.to_string(), read);
+    let reads = |person, old, now: Vec<_>| {
+        let now = now.into_iter().map(new).collect();
+        journey(vec![(person, operations([vec![], vec![old], vec![], now]))])
+    };
     let mut renamed = saves(vec![tick("1")], vec![through(2, "records.put", tick("1"))]);
     renamed.renames = vec![rename(Write, (1, "extras.put"), (2, "records.put"))];
     vec![
         ("H05", renamed, Same),
         (
             "H10",
-            reads(vec![work(&["pupil-2"]), work(&["pupil-1"])]),
-            Same,
+            reads(
+                "teacher-1",
+                work("teacher-1"),
+                vec![work("pupil-2"), work("pupil-1")],
+            ),
+            // A false alarm. Nobody knows here that the one who asks is a teacher.
+            Failed(Fault::Reads),
         ),
         (
             "H11",
-            reads(vec![with(work(&["pupil-1", "pupil-2"]), "assignment=5")]),
-            Same,
+            reads(
+                "parent-1",
+                tasks(),
+                ["class-7a", "class-7b"]
+                    .map(|class| in_class(tasks(), class))
+                    .into(),
+            ),
+            DIFFERENT,
         ),
         // The rule for saves is exact, so these two are false alarms.
         (
@@ -307,7 +334,7 @@ fn planted_faults() {
     check('F', cases);
 }
 
-/// Ten are the same. The others are questions to the owner, or false alarms that we know.
+/// Eight are the same. The others are questions to the owner, or false alarms that we know.
 #[test]
 fn harmless_changes() {
     let mut cases = to_look_at(HARMLESS);

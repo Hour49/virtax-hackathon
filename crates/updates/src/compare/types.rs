@@ -132,7 +132,7 @@ pub struct Reason<Kind> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Look {
     /// The wish touches this part of the page, or this style file, and doesn't make the same difference as
-    /// before.
+    /// before. Or a list is read in pieces, and nobody knows if they are all of it. No page has to show that.
     LooksDifferent,
     /// The old app differs from itself here, and it is not the form ID.
     Noise,
