@@ -200,7 +200,7 @@ State them plainly. The README and the video script are written from this file.
   The test of an old version still opens all three with live data. In such a school no old version counts as safe, and its people get the main app until they
   have a new version. The update goes on for everybody else.
 - **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
-  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. All of this was measured before release 2 had its entry for the renamed label (#144). For two of the 19, names of other pupils on a page or
   in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
   "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
