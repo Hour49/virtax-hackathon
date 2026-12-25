@@ -24,6 +24,7 @@ stage_down() { echo stage_down >>"$LOG"; [ ! -s "${STAGE_RUN:-/none}/pids" ] || 
 stage_die() { echo "record: $*" >&2; exit 1; }
 remember() { echo "$1" >>"$STAGE_RUN/pids"; }
 back() { echo "back $1" >>"$LOG"; }
+point() { :; }
 status() { printf '%s' "$1" >"$LOG.strip"; }
 term() { local name=$1; shift 5; echo "term $name" >>"$LOG"; "$@" >"$LOG.terminal" 2>&1 & remember $!; }
 STAGE_TAKE=''

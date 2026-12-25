@@ -47,14 +47,16 @@ back "n1=The run&s1=$THE_RUN&n2=Its saves&s2=$ITS_SAVES"
 remember $!
 begun=$STAGE_RUN/the-film-has-begun
 sign=$STAGE_RUN/the-take-may-end
+# 25 rows end above line 896, where the subtitles begin.
 # shellcheck disable=SC2016
-term lines 0 96 126 26 bash -c '
+term lines 0 96 126 25 bash -c '
     cd "$1" || exit 1
     until [ -e "$2" ]; do sleep 0.05; done
     printf "$ demo/record/switch-lines %s\n" "$3"
     MOMENTS=$4 demo/record/switch-lines "$3"
     sleep 600' _ "$ROOT" "$begun" "$RUN" "$MOMENTS"
 sleep 2 # for the terminal's window
+point 1919 1079 # the pointer has nothing to do in this shot, and a film always shows it
 (
     # The film has begun when its file is there. If this script ends before that, nothing is printed.
     until [ -e "$STAGE_RUN/takes/$NAME.part.mp4" ]; do
