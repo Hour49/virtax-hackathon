@@ -369,7 +369,7 @@ def wish_day(text):
 
 def wish_run(file, text):
     """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
-    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
+    how many said no. Each is read from the run
     or from the wishes that it stored beside it, and the two have to agree."""
     day = wish_day(text)
     try:
@@ -385,11 +385,7 @@ def wish_run(file, text):
     for line in sorted(set(lines)):
         if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '(?:: wanted and got .*)?$'}", text, re.M)) != lines.count(line):
             raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
-    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in. Only a run that says
-    # "never" looked whether the handed-in one was missing: with "either" it may be there, and the look says nothing about it.
-    looks = len(re.findall(r"^    ok  .*: the page of \S+'s wish shows \".*\", and not \"", text, re.M))
-    never = bool(re.search(r"^\s+a task that the child has handed in may be on its page: never$", text, re.M))
-    return day, sentences.pop(), len(kept), len(refused), looks, looks if never else 0
+    return day, sentences.pop(), len(kept), len(refused)
 
 
 def count(number):
@@ -416,7 +412,7 @@ def wish_words(file):
                 f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
     others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
     if len(runs) == 1:
-        day, sentence, kept, refused, _, _ = runs[0]
+        day, sentence, kept, refused = runs[0]
         asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
         asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
         return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
@@ -435,19 +431,8 @@ def wish_words(file):
         kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
         asked = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
         asked += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
-    looked, strict = ([run[at] for run in runs if run[at]] for at in (4, 5))
-    if strict == looked:
-        handed = ", and the tasks that were handed in were not."
-    elif not strict:
-        handed = "."
-    else:
-        handed = (f". In {count(len(strict))} of these runs a task that was handed in was not allowed on the page, "
-                  f"and at {'its' if len(strict) == 1 else 'their'} {count(sum(strict))} looks it was not there.")
-    shown = "" if not looked else (
-        f" In {'each run' if len(looked) == len(runs) else count(len(looked)) + ' of them'} new tasks were set while it ran, and the page of the wish was looked at "
-        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time{handed}")
     return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
-            f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
+            f"{asked} An AI wrote each change, and test programs made the clicks. "
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
 
 

@@ -53,14 +53,13 @@ PAGES = changed(changed(RUN_8, "    ok  it has begun\n", '    ok  the owner pres
 NAME_WISH = "golden-1-2026-12-24-174950"
 WISH = (EVIDENCE / f"golden-1/results/{NAME_WISH}.txt").read_text(encoding="utf-8")
 WISHES = (EVIDENCE / f"golden-1/results/{NAME_WISH}-wishes.json").read_text(encoding="utf-8")
-# The second one, with another sentence. It sets new tasks before each look at the wish's page.
+# The second one, with another sentence.
 NAME_WISH_2 = "golden-1-2026-12-24-183109"
 WISH_2 = (EVIDENCE / f"golden-1/results/{NAME_WISH_2}.txt").read_text(encoding="utf-8")
 WISHES_2 = (EVIDENCE / f"golden-1/results/{NAME_WISH_2}-wishes.json").read_text(encoding="utf-8")
 BOTH_WISHES = ("<p>Our server has taken a new wish from its sentence to the yes in two of two runs on virtax, all on 24 December 2026, with two sentences: "
                "“Show me one page with everything for this week.” and “Show me one page with what my child still has to hand in.” "
                "In each run two people asked for the wish: one kept it, and one said no and stayed on the main app. An AI wrote each change, and test programs made the clicks. "
-               "In one of them new tasks were set while it ran, and the page of the wish was looked at four times: a new open task was on it each time, and the tasks that were handed in were not. "
                "None of them is the run of this page, and two runs say little about other wishes.</p>")
 # The stored run in which a wish of our own server then met an update. It lies in the folder of the runs above.
 NAME_THEN = "wish-update-2026-12-25-005217"
@@ -648,24 +647,10 @@ class Writes(unittest.TestCase):
                       "Four wishes were made in them: three were kept, and one was refused by the person who had asked, who stayed on the main app. "
                       "An AI wrote each change, and test programs made the clicks. "
                       "None of them is the run of this page, and two runs say little about other wishes.</p>", html.unescape(filled.page))
-        # The two runs that are stored: the second one looked four times whether the wish's page shows the right tasks.
+        # The two runs that are stored.
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: WISH_2, f"{NAME_WISH_2}-wishes.json": WISHES_2})
         self.assertEqual(filled.code, 0, filled.said)
         self.assertIn(BOTH_WISHES, html.unescape(filled.page))
-        # A look of which the run does not say that it was right is not told.
-        fewer = WISH_2.replace("the page of parent-2's wish shows", "the page of parent-2's wish was open and shows", 1)
-        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: fewer, f"{NAME_WISH_2}-wishes.json": WISHES_2})
-        self.assertIn("the page of the wish was looked at three times:", html.unescape(filled.page))
-        # A run that lets a handed-in task be on the page says nothing about handed-in tasks: only its open tasks are told.
-        either = re.sub(r', "Draw a cloud, no\. \d, [0-9:]+"$', "", WISH_2.replace("may be on its page: never", "may be on its page: either"), flags=re.M)
-        self.assertEqual((either.count("Draw a cloud"), either.count("may be on its page: either")), (0, 1))
-        third = "golden-1-2026-12-24-200000"
-        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: WISH_2, f"{NAME_WISH_2}-wishes.json": WISHES_2, third: either, f"{third}-wishes.json": WISHES_2})
-        self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("In two of them new tasks were set while it ran, and the page of the wish was looked at 8 times in all: a new open task was on it each time. "
-                      "In one of these runs a task that was handed in was not allowed on the page, and at its four looks it was not there. None of them", html.unescape(filled.page))
-        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={third: either, f"{third}-wishes.json": WISHES_2})
-        self.assertIn("looked at four times: a new open task was on it each time. None of them", html.unescape(filled.page))
         # The same sentence twice on one day is told once.
         same = "golden-1-2026-12-24-200000"
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH, f"{same}-wishes.json": WISHES})

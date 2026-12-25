@@ -38,8 +38,7 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   no failed check in either of its two sums (the people in the browser, and the script). Runs that did not pass are
   counted and named as such, and if none passed the page says that our server can't build a new wish yet. Several
   runs that passed are told together ("in N of M runs"), each sentence once, and "in each run" only of what every
-  run has. That a new open task was on the wish's page and the tasks that were handed in were not is said only of
-  the runs whose own lines say it, with the count of those looks. Nothing is written if a run that passed has no stored
+  run has. Nothing is written if a run that passed has no stored
   wishes or wishes of a shape that the page has no words for. No time, no count of checks, and nothing of what the wish's own check said.
 - **A wish that then met an update:** if one stored run in the folder of `--wish-run` is called `wish-update-DATE-TIME.txt` (`UPDATE=yes evidence/golden-1/live.sh`),
   the page tells it in a paragraph of its own: the day, the sentence, that its code no longer worked on the new release and the AI wrote it again, that it needed the owner's yes, and
