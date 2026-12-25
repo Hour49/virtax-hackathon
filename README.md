@@ -7,7 +7,7 @@ with its memory. Each version's pages and saves are compared on forks of it, and
 [3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-041815.txt), and each of 31 confirmed saves was there once. That every version comes along is our goal
 and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
-<!-- MISSING: the video, at most 3 minutes, as a still with its link: [![...](STILL)](LINK) -->
+<!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
 
 **See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures), and
@@ -56,7 +56,7 @@ Once, a wish and an update went through one installation on virtax ([output](evi
    and each result in digits outside of it, in the raw files. Change one and run it again: it names the file that says otherwise.
    Only the lines of Rust may be five percent off.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq,
-   and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty, with the fault that nobody notices.
+   and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
 
 Neither needs virtax. Of what ran there you have only the raw files.
 
@@ -68,7 +68,7 @@ That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such me
 
 **After an update every page may differ, so we must find out whose fault that is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
-two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
+two is noise. What the release changed for everybody should not be blamed on the wish, but still is when the
 release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above.
 
 **None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
@@ -79,7 +79,7 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we killed our server (`kill -9`) on both sides of the switch. [An earlier run](evidence/copy-switch/README.md), after two that failed,
+place](crates/updates/tests/run/crash.rs). On virtax, [an earlier run](evidence/copy-switch/README.md) than the table's, after two that failed,
 killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
@@ -103,7 +103,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | We need | We use | Code |
 |---|---|---|
 | To test an update on real data while people work | A point of the running database machine, and forks of it | [`copy`](crates/updates/src/copy/mod.rs) |
-| To know who is asking, whatever the caller claims | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
+| To know who is asking | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
@@ -131,7 +131,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 - An attack has to work without its defence, or stopping it proves nothing.
 - The AI proposes and the code decides. The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
-More: [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
+More: [one text for each part](docs/specs), and [the plan](SPEC.md).
 
 **Ten minutes? Five files:**
 
@@ -194,7 +194,7 @@ Coding agents wrote most of the code, tests and texts. People set the goals and 
 
 Our rule: an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
-<!-- MISSING: what a person has read. Ask the owner, don't guess. -->
+<!-- MISSING: what a person has read (ask the owner) -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
 ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
 
