@@ -27,9 +27,11 @@ sys.path.insert(0, str(HERE.parent))
 from test_live_run import ASK, Call  # noqa: E402
 
 SCRIPT = "evidence/everybody-home/live.sh"
-REAL = (SCRIPT, "infra/lib.sh", "apps/control/profiles/live.json",
-        *(f"apps/control/tests/{one}.sh" for one in ("in-the-vm", "live-helpers", "saves-helpers")))
+REAL = (SCRIPT, "evidence/everybody-home/film.sh", "infra/lib.sh", "apps/control/profiles/live.json",
+        *(f"apps/control/tests/{one}.sh" for one in ("in-the-vm", "live-helpers", "saves-helpers", "take-hooks")))
 PEOPLE = ("parent-1", "parent-2", "pupil-3", "teacher-1")
+# From the click to the end of the film, on the clock of SLEEPS: longer than the checks after Cai's visit, which take 10.
+CAI, FILM_LASTS = "parent-2", 15
 MOST_SECONDS = 120  # only for one that hangs. A run takes some seconds
 KINDS = ("machine", "point", "disk", "network")
 MIB = 1 << 20
@@ -103,8 +105,9 @@ class Fake(socketserver.ThreadingTCPServer):
     block_on_close = False
     request_queue_size = 100
 
-    def __init__(self, fault, cut):
+    def __init__(self, fault, cut, facts=None):
         super().__init__(("127.0.0.1", 0), Asked)
+        self.facts, self.film_ends, self.woke_in_the_film, self.came, self.owners = facts, None, [], [], None
         self.fault, self.cut, self.lock, self.script = fault, cut, threading.Lock(), None
         self.clock, self.things, self.saved, self.mark, self.away = 1000.0, {}, [], "nobody", ""
         self.forks_made = self.visits = self.looks = self.cuts = 0
@@ -124,14 +127,35 @@ class Fake(socketserver.ThreadingTCPServer):
         if person not in self.forks():
             self.forks_made += 1
             self.add(f"fork-{self.forks_made}", "machine", person=person)
+        if self.film_ends and person != CAI:
+            self.woke_in_the_film.append(person)
         self.forks()[person].update(phase="running", used=self.clock)
+
+    def take(self):
+        """What the program that films does (film.sh). It looks each time that the script sleeps, and at no other time."""
+        there = {one.name for one in self.facts.iterdir()} if self.facts else set()
+        if "run.json" in there and not there & {"ready", "filmed", "lost"} and self.fault != "the take is never ready":
+            # The browsers sign in.
+            self.uses(CAI)
+            (self.facts / "ready").touch()
+        if "asleep" in there and not there & {"clicked", "filmed", "lost"}:
+            if self.fault == "the take gives up":
+                (self.facts / "filmed").write_text("no window of Cai")
+            elif self.fault != "the pointer never clicks":
+                for person in {"the click wakes nobody": (), "the click wakes two": (CAI, "pupil-3")}.get(self.fault, (CAI,)):
+                    self.uses(person)
+                self.film_ends = self.clock + FILM_LASTS
+                (self.facts / "clicked").touch()
+        if self.film_ends and self.clock >= self.film_ends:
+            self.film_ends = None
+            (self.facts / "filmed").write_text("complete")
 
     def time_goes_on(self):
         """What our rule and the faults do while nobody comes."""
         if self.fault == "sleeps too early" and self.visits == 4 and "pupil-3" in self.forks():
             self.forks()["pupil-3"].update(phase="hibernated")
-        if self.fault == "wakes a moment later" and self.visits == 5 and self.clock - self.forks()["parent-1"]["used"] >= 3:
-            self.uses("parent-2")
+        if self.fault == "wakes a moment later" and self.visits == 5 and self.clock - self.forks()[CAI]["used"] >= 3:
+            self.uses("parent-1")
         after = SLEEPS - 15 if self.fault == "a shorter rule" else SLEEPS
         for person, one in self.forks().items():
             if one["phase"] != "running" or self.clock - one["used"] < after or self.fault == "never sleeps" and person == "parent-2":
@@ -239,7 +263,8 @@ class Asked(Call):
         return 0
 
     def first_database(self, fake, words):
-        fake.mark = json.loads(pathlib.Path(words[0]).read_text())["virtax_mark"]
+        profile = json.loads(pathlib.Path(words[0]).read_text())
+        fake.mark, fake.owners = profile["virtax_mark"], profile.get("owners")
         for name, kind in (("app", "machine"), ("database", "machine"), ("a-disk", "disk"), ("a-network", "network"), ("a-point", "point")):
             fake.add(name, kind, **({"phase": "running"} if kind == "machine" else {}))
 
@@ -281,6 +306,7 @@ class Asked(Call):
             return
         _, _, person, how, text, _ = words
         fake.visits += 1
+        fake.came.append(person)
         back = fake.night
         if back and fake.fault == "another machine" and person == "parent-1":
             del fake.things[fake.forks()[person]["id"]]
@@ -301,6 +327,7 @@ class Asked(Call):
     def sleep(self, fake, words):
         # With this fault the script waits for two minutes.
         fake.clock += float(words[0]) * (100 if fake.fault == "nobody can save" and fake.desk == "runs" else 1)
+        fake.take()
 
 
 def git(root, *command):
@@ -311,7 +338,7 @@ def git(root, *command):
 class Run:
     """One run in a copy of the repo that has only what the script needs."""
 
-    def __init__(self, change=None, sign=None, **settings):
+    def __init__(self, change=None, sign=None, film=None, **settings):
         with tempfile.TemporaryDirectory(prefix="everybody-home-") as name:
             folder = pathlib.Path(name)
             root = folder / "repo"
@@ -332,8 +359,14 @@ class Run:
             for command in (("init", "-q"), ("add", "."), ("commit", "-qm", "all")):
                 git(root, *command)
             # With CI set, the script doesn't put its builds into a scope of systemd.
-            env = {key: value for key, value in os.environ.items() if key not in ("RESULTS", "OUTPUT_IS_KEPT", "LIVE_RUN_HOLDER")}
-            fake = Fake(settings.pop("FAULT", ""), settings.pop("CUT", ""))
+            env = {key: value for key, value in os.environ.items() if key not in ("RESULTS", "OUTPUT_IS_KEPT", "LIVE_RUN_HOLDER") and not key.startswith("TAKE_")}
+            facts = folder / "facts" if film else None
+            if facts:
+                facts.mkdir()
+                if film == "after another run":
+                    (facts / "asleep").touch()
+                env |= {"TAKE_FACTS": str(facts)}
+            fake = Fake(settings.pop("FAULT", ""), settings.pop("CUT", ""), facts)
             env |= {"FAKE_PORT": str(fake.server_address[1]), "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "FOLDER": name, "TMPDIR": str(folder / "tmp"), "CI": "yes",
                     "LIVE_RUN_SIGN": str(folder / "sign"), **settings}
             lock = None
@@ -363,6 +396,8 @@ class Run:
             fake.server_close()
             self.things, self.night, self.visits = sorted(fake.things), fake.night, fake.visits
             self.desk, self.too_early = fake.desk, fake.too_early
+            self.came, self.owners, self.woke_in_the_film = fake.came, fake.owners, fake.woke_in_the_film
+            self.facts = {one.name: one.read_text().strip() for one in facts.iterdir()} if facts else {}
             self.files = [str(one) for one in (folder / "tmp").iterdir()]
             self.stored = [one.read_text() for one in (root / "evidence/everybody-home").glob("results/*")]
 
@@ -385,6 +420,12 @@ RUNS = {
     "ctrl+c": {"CUT": "once"},
     "ctrl+c twice": {"CUT": "twice"},
     "ctrl+c when the cleanup has begun": {"FAULT": "removed", "change": GAP},
+    "filmed": {"film": "yes"},
+    "filmed, after another run": {"film": "after another run"},
+    "filmed, removed": {"film": "yes", "FAULT": "removed"},
+    # Shorter limits only where the script waits for a whole one.
+    **{fault: {"film": "yes", "FAULT": fault, "TAKE_READY_SECONDS": "10", "TAKE_CLICK_SECONDS": "10", "TAKE_END_SECONDS": "10"} for fault in (
+        "the take is never ready", "the pointer never clicks", "the take gives up", "the click wakes nobody", "the click wakes two")},
 }
 
 
@@ -452,8 +493,56 @@ class EverybodyHome(unittest.TestCase):
 
     def test_only_the_visitor_wakes_and_in_the_same_machine(self):
         self.red("another machine", "FAILED  after the visit of parent-1", "FAILED  everybody has the machine from before")
-        self.red("all wake", "FAILED  after the visit of parent-1")
-        self.red("wakes a moment later", "FAILED  after the visit of parent-1", "got 'parent-1=running parent-2=running pupil-3=hibernated")
+        self.red("all wake", "FAILED  after the visit of parent-2")
+        self.red("wakes a moment later", "FAILED  after the visit of parent-2", "got 'parent-1=running parent-2=running pupil-3=hibernated")
+
+    def test_cai_comes_back_first_and_an_owner_can_see_the_tree(self):
+        for name in ("good", "filmed"):
+            with self.subTest(name):
+                run = self.green(name)
+                self.assertEqual(run.came, [*PEOPLE, CAI, "parent-1", "pupil-3", "teacher-1"])
+                self.assertEqual(run.owners, ["teacher-2"])
+                self.assertEqual(len(re.findall(r"^ +\S+ had their pages after \d+ ms$", run.said, re.M)), 4)
+
+    def test_a_filmed_run_makes_every_check_of_one_without_a_film(self):
+        checks = {name: re.findall(r"^ +ok  (.+?): wanted", self.green(name).said, re.M) for name in ("good", "filmed")}
+        more = ["the click in the film has woken Cai's machine and no other, virtax's list", "the film of this run"]
+        self.assertGreater(len(checks["good"]), 20)
+        self.assertEqual([one for one in checks["filmed"] if one not in more], checks["good"])
+        self.assertEqual([one for one in checks["filmed"] if one in more], more)
+
+    def test_the_run_and_the_take_hear_of_each_other(self):
+        run = self.green("filmed")
+        self.assertEqual(set(run.facts), {"run.json", "ready", "asleep", "clicked", "filmed", "over"})
+        told = json.loads(run.facts["run.json"])
+        self.assertEqual({key: told[key] for key in ("public", "owner", "cai")}, {"public": "127.0.0.1:18180", "owner": "teacher-2", "cai": CAI})
+        self.assertTrue(told["mark"].startswith("home-") and told["work"].startswith("/"), told)
+        self.assertRegex(told["output"], r"evidence/everybody-home/results/.+\.txt$")
+        self.assertEqual(run.facts["over"], "0")
+        self.assertLess(run.said.index("all four sleep, look 5"), run.said.index("the click in the film"))
+        self.assertEqual(run.woke_in_the_film, [], "somebody else came back while the film ran")
+        # Also when nothing gets as far as the click.
+        early = self.red("filmed, removed", "a machine is gone").facts
+        self.assertEqual((early["over"], "asleep" in early), ("1", False))
+
+    def test_a_take_that_fails_costs_the_film_and_no_check(self):
+        for name, why in (("the take is never ready", "not within 10 seconds: it was ready"), ("the pointer never clicks", "not within 10 seconds: Cai's page was there"),
+                          ("the take gives up", "before Cai's page was there: no window of Cai")):
+            with self.subTest(name):
+                run = self.red(name, why)
+                self.assertIn(why, run.facts["lost"])
+                self.assertEqual(re.findall("FAILED  (.+?): wanted", run.said), ["the film of this run"])
+                self.assertEqual(run.came, [*PEOPLE, CAI, "parent-1", "pupil-3", "teacher-1"])
+                self.assertEqual("asleep" in run.facts, name != "the take is never ready")
+
+    def test_a_click_that_wakes_nobody_or_somebody_else_is_red(self):
+        click = "FAILED  the click in the film has woken Cai's machine and no other"
+        self.red("the click wakes nobody", click, "got 'parent-1=hibernated parent-2=hibernated pupil-3=hibernated")
+        self.red("the click wakes two", click, "got 'parent-1=hibernated parent-2=running pupil-3=running")
+
+    def test_a_folder_with_signs_of_another_run_is_refused(self):
+        run = self.red("filmed, after another run", "TAKE_FACTS is not empty")
+        self.assertEqual((run.visits, run.stored), (0, []))
 
     def test_every_save_has_to_be_there(self):
         self.red("nobody can save", "not in time: saved_twice")

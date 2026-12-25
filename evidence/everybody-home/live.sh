@@ -4,6 +4,9 @@
 # Four people have a machine of their own. Nobody clicks any more, and our rule puts all four to sleep. Then one after
 # the other comes back and has to find their wish and their last save. README.md beside this has the rules for red.
 # Memory is written down and never judged. No AI is asked.
+#
+# TAKE_FACTS is an empty folder, for a run in which Cai's return is filmed: film.sh beside this says what the run and the take
+# write there. Every check of the run stays.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -25,10 +28,18 @@ TESTS=$ROOT/apps/control/tests
 . "$TESTS/live-helpers.sh"
 # shellcheck source=../../apps/control/tests/saves-helpers.sh
 . "$TESTS/saves-helpers.sh"
+# shellcheck source=film.sh
+. "$ROOT/evidence/everybody-home/film.sh"
+# shellcheck source=../../apps/control/tests/take-hooks.sh
+. "$TESTS/take-hooks.sh"
+take_folder_is_empty
 keep_output everybody-home
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 PEOPLE=(parent-1 parent-2 pupil-3 teacher-1) # as `sort` has them
+CAI=parent-2
+BACK=("$CAI" parent-1 pupil-3 teacher-1) # Cai is the first, so in a film one leaf wakes while the others sleep
+OWNER=teacher-2 # has no version. Without an owner the map and the tree are there for nobody
 
 work=$(mktemp -d)
 control='' desk='' savers=''
@@ -47,6 +58,7 @@ clean() {
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
     rm -r "${work:?}"
+    take_hears over "$code" || true
     if [ "$code" = 0 ]; then say "all checks passed, everything removed"; else say "FAILED, see above"; fi
     exit "$code"
 }
@@ -165,6 +177,8 @@ CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
 export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=$VIRTAX_API_KEY
 profile live "$RUN"
+jq --arg owner "$OWNER" '.owners = [$owner]' "$work/live.json" >"$work/with-owner.json"
+mv "$work/with-owner.json" "$work/live.json"
 [ "$(jq -r .ai "$work/live.json")" = off ] || die "the AI has to be off in this run"
 doorman "$CONTROL_DOORMAN_KEY" "$DATA"
 "$bin/first-database" "$work/live.json" >"$work/first.said" 2>&1
@@ -195,6 +209,7 @@ comes() { # PERSON: what they find
     # shellcheck disable=SC2086 # two words
     "$home" visits "$PUBLIC" "$1" ${last[$1]} 120 2>>"$work/visits.said" || echo "the test program failed"
 }
+home_gets_ready
 declare -A came_at
 for who in "${PEOPLE[@]}"; do
     came_at[$who]=$(ms)
@@ -233,12 +248,18 @@ expect_memory asleep "all four sleep"
 expect "virtax's list, after that" "$all_asleep" "$(stand)"
 
 part "one after the other comes back"
+pointer_wakes_cai
 came=()
-for who in "${PEOPLE[@]}"; do
-    expect "$who finds their wish and their save, back again" "wish and save" "$(comes "$who")"
+for who in "${BACK[@]}"; do
+    since=$(ms)
+    found=$(comes "$who")
+    echo "            $who had their pages after $(($(ms) - since)) ms"
+    expect "$who finds their wish and their save, back again" "wish and save" "$found"
     came+=("$who")
     wanted=$(stands_if_awake "${came[@]}")
     expect "after the visit of $who, virtax's list" "$wanted" "$(stays "$wanted")"
+    # In the film only Cai's leaf wakes.
+    [ "$who" != "$CAI" ] || take_is_over
 done
 expect_memory back "all four are back"
 
