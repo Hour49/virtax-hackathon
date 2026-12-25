@@ -63,11 +63,13 @@ SENTENCES = (
     ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
 )
 LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we recorded did not get to its end."
-# Without the kill the film opens with its name and the planted mistake, which then has other words, and the four windows don't say the
-# name any more. OTHER_KILL stands at the mistake's old place.
+# Without the kill the film opens with its name and what it is, and then the planted mistake, which has other words there, and the four
+# windows don't say the name any more. OTHER_KILL stands at the mistake's old place. The title's five seconds: one is the windows' second
+# for the name, and four are the mistake's, whose words are fewer when it comes after the title.
 KILL, WINDOWS, MISTAKE = "0:00", "0:17", "1:43"
-NAME, NAME_SECONDS = "Wishtree.", 1
-OPENING = "We planted a mistake in a change that an AI wrote: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. The old app twice: what differs there is noise. In one, a message was saved twice. That stopped it."
+NAME = "Wishtree."
+TITLE, TITLE_SECONDS, FROM_THE_MISTAKE = "Wishtree. You ask, and an AI writes your own version of the app.", 5, 4
+OPENING = "We planted a mistake in one: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. In one, a message was saved twice. That stopped it."
 OTHER_KILL = "A test program made of our server's parts updates a running app. We kill it. The real server repairs. We kill that too. Its second try works. At the end, each answered save was there once."
 # The name of each pause, and the plan's note where it is.
 PAUSES = {"page-back": "silence until the page is back", "switch": "the switch"}
@@ -159,7 +161,7 @@ def instead(shot, old, new):
 
 def shots(plan, cut, forms):
     """The shots of this film: with the sentences that it may say, at the times of the plan's table."""
-    for words in (NOT_ENDED, NAME, OPENING, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
+    for words in (NOT_ENDED, TITLE, OPENING, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
         if f'"{words}"' not in plan:
             raise Wrong(f"the plan no longer has these words in quotes: {words}")
     found = {shot.name: shot for shot in rows(plan, cut)}
@@ -171,9 +173,9 @@ def shots(plan, cut, forms):
         found[last] = instead(found[last], LOST, NOT_ENDED if forms.not_ended else lost(forms))
     elif "kill" not in forms.on:
         kill, mistake, windows = (found.pop(name) for name in (KILL, MISTAKE, WINDOWS))
-        name = kill._replace(name="the title", end=kill.start + NAME_SECONDS, said=f'"{NAME}"', screen="", place="low")
-        windows = instead(windows, f'"{NAME} ', '"')._replace(end=windows.end - NAME_SECONDS)
-        first = [name, mistake._replace(said=f'"{OPENING}"'), windows]
+        name = kill._replace(name="the title", end=kill.start + TITLE_SECONDS, said=f'"{TITLE}"', screen="", place="low")
+        windows = instead(windows, f'"{NAME} ', '"')._replace(end=windows.end - (TITLE_SECONDS - FROM_THE_MISTAKE))
+        first = [name, mistake._replace(said=f'"{OPENING}"', end=mistake.end - FROM_THE_MISTAKE), windows]
         found[MISTAKE] = kill._replace(said=f'"{OTHER_KILL}"', screen="")  # A take too, with its line in the strip.
         found = dict(enumerate([*first, *(found[name] for name in sorted(found))]))
     now, placed = 0.0, []

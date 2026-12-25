@@ -1,29 +1,30 @@
-# The film as docs/DEMO.md has it on 25 December 2026, with the planted mistake first (its table "Shots, 180 seconds").
-# A first rough list: where one row of the plan is several rows here, the seconds between them are a guess.
+# The film as docs/DEMO.md has it on 25 December 2026, with its name and the planted mistake first (its table "Shots,
+# 178 seconds", and for the opening the last cell of its first row).
+# Where one row of the plan is several rows here, the seconds between them follow the letters of what is said over them,
+# and are set once more when the voice is recorded.
 # Takes are not in the repository: `takes/` is the folder given with --takes.
-# The mistake's line for the whole shot (167 signs) stands in a box at the upper right, where the drawing is empty. The
-# line about Diffy stands in a box at the upper left, from 0:12 to 0:20 only (the orchestrator, 25 December 2026), and
-# never in the strip: this shot's subtitles are there (vx-read on #422).
-shot 0:00 0:01 title
+# The title says for five seconds what Wishtree is. Then one thing to read at a time (the orchestrator, 25 December
+# 2026): the line about Diffy in a box at the upper left from 0:12, when the five copies come, and from 0:14 a box at
+# the upper right with only what the voice does not say. Neither is ever in the strip: this shot's subtitles are there.
+shot 0:00 0:05 title
 picture evidence/film/title.png
-shot 0:01 0:05 mistake-code
+shot 0:05 0:10 mistake-code
 picture evidence/film/code-line.png
-line 0 4 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-shot 0:05 0:07 mistake-code-checks
+shot 0:10 0:12 mistake-code-checks
 picture evidence/film/code-line-checks.png
-line 0 2 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-shot 0:07 0:12 mistake-five-copies
+shot 0:12 0:15.5 mistake-five-copies
 picture evidence/film/five-copies-change.png
-line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-shot 0:12 0:17 mistake-five-copies-red
+line 0 3.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+line 2 3.5 box 1330 30 560 The comparison also stops 11 of|20 harmless changes, and asks|a person about 8 more.
+shot 0:15.5 0:17.5 mistake-five-copies-red
 picture evidence/film/five-copies-change-red.png
-line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-line 0 5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+line 0 2 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+line 0 2 box 1330 30 560 The comparison also stops 11 of|20 harmless changes, and asks|a person about 8 more.
 # The opening ends on the stored sentence, without the tree of run 11 and its line (docs/DEMO.md, row 0:00).
-shot 0:17 0:20 mistake-sentence
+shot 0:17.5 0:20 mistake-sentence
 picture evidence/film/stored-sentence.png
-line 0 3 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
-line 0 3 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+line 0 2.5 box 40 130 540 The old app twice, to know the|noise: the idea of Twitter's|Diffy, 2015.
+line 0 2.5 box 1330 30 560 The comparison also stops 11 of|20 harmless changes, and asks|a person about 8 more.
 shot 0:20 0:33 four-people
 missing four windows at one address, from a recorded live run
 line 0 13 strip All people here are test programs. Nobody has used it yet.
@@ -34,8 +35,34 @@ missing the owner's tree with a leaf that wakes, from a live run
 shot 1:02 1:07 update-first-test
 picture evidence/site/no-conflict/film.png
 line 0 5 strip Git merged 4 of our 10 wishes without a conflict. In 3, a page was unavailable (502).
-shot 1:07 1:45 update
-missing the update's take: the owner's page above, four people below, from the recorded run
+# The update's take is the filmed run of 25 December 2026 (golden-2-2026-12-25-041815.txt). It is many times longer
+# than the 38 seconds that the film has for it. So it is shown in six pieces, and the clock in the take's own strip shows every jump: nothing of
+# ours ever covers that strip. Each piece begins later in the take than the one before it. The take's top line, "the
+# owner and four people", counted Toma twice, so its 96 lines are left out, and our line stands in their band.
+# Seconds of the take: 6 the owner types and begins, 15.5 the copy is tested, 130 the versions are built (the long part,
+# in which nothing else moves), 277 the first of the owner's two questions, 285.8 the yes to it. The second question,
+# 289 to 297, is about a wish of a person who is not in the film. 297 the switch: the strip says release-2 at 300.1,
+# and the people open the app again. The take ends at 316.1, so its last picture stands for 2.5 s.
+# The switch's pause for the subtitles: --pause switch=21.4,3.1 (from 1:23.4 to 1:26.5).
+shot 1:07 1:13 update-begin
+take takes/run.9O1n77/takes/update.mp4 6 top=96
+line 0 6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.
+shot 1:13 1:14.5 update-copy-tested
+take takes/run.9O1n77/takes/update.mp4 15.5 top=96
+line 0 1.5 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.
+shot 1:14.5 1:16 update-versions-built
+take takes/run.9O1n77/takes/update.mp4 130 top=96
+line 0 1.5 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.
+shot 1:16 1:21 update-question
+take takes/run.9O1n77/takes/update.mp4 277 top=96
+line 0 5 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|The owner was asked twice. This is one of the two.
+shot 1:21 1:23.4 update-yes
+take takes/run.9O1n77/takes/update.mp4 285.8 top=96
+line 0 2.4 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|The owner was asked twice. This is one of the two.
+shot 1:23.4 1:45 update-switch
+take takes/run.9O1n77/takes/update.mp4 297 top=96
+line 0 11 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|These wishes had met this release before, and ended the same way. Élia's was chosen so that one comes along.
+line 11 21.6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|Our check stopped all three tries of Cai's wish: it types into “Deadline”, a field that the release renamed.
 shot 1:45 2:02 switch-terminal
 take takes/run.3A4yYC/takes/switch-terminal.mp4
 shot 2:02 2:23 try-to-break-it

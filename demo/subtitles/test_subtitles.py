@@ -144,14 +144,24 @@ class Plan(unittest.TestCase):
 
     def test_without_the_kill_the_name_and_the_planted_mistake_open_the_film(self):
         order = [(shot.name, shot.start) for shot in subtitles.shots(PLAN, "film", Forms())]
-        self.assertEqual(order[:4], [("the title", 0), ("1:43", 1), ("0:17", 20), ("0:31", 33)])
+        self.assertEqual(order[:4], [("the title", 0), ("1:43", 5), ("0:17", 20), ("0:31", 33)])
         self.assertEqual(order[6:8], [("0:00", 105), ("2:02", 122)])
-        self.assertTrue(said().startswith("Wishtree. We planted a mistake in a change that an AI wrote"), said()[:80])
+        self.assertTrue(said().startswith("Wishtree. You ask, and an AI writes your own version of the app. We planted a mistake in one: this line sends"), said()[:120])
+        # The title's seconds come from the two shots after it: the film is as long as before, and nothing after second 20 moves.
+        self.assertEqual(subtitles.shots(PLAN, "film", Forms())[-1].end, subtitles.FILM)
+        # What the line about Diffy says on the screen is not said too.
+        self.assertNotIn("what differs there is noise", said())
         # The name is said once, and the mistake has the words that need no shot before them.
         self.assertEqual(said().count("Wishtree"), 1)
         self.assertNotIn("We broke this line", said())
         self.assertIn(subtitles.OTHER_KILL, said())
         self.assertNotIn("This is our own server", said())
+
+    def test_the_title_and_its_sentence_are_one_subtitle_for_the_title_s_five_seconds(self):
+        first, second = subtitles.of_cut(PLAN, "film", Forms())[:2]
+        self.assertEqual((first.start, " ".join(first.text.split())), (0, subtitles.TITLE))
+        self.assertTrue(4.5 < first.end <= 5 == second.start, (first, second))
+        self.assertTrue(second.text.startswith("We planted a mistake in one:"), second)
 
     def test_with_the_kill_the_plan_keeps_its_order(self):
         kill = Forms(on=("kill",))
@@ -159,6 +169,7 @@ class Plan(unittest.TestCase):
         self.assertTrue(said(forms=kill).startswith("This is our own server"))
         self.assertIn("Wishtree. One school app", said(forms=kill))
         self.assertIn("We broke this line", said(forms=kill))
+        self.assertNotIn("You ask, and an AI writes", said(forms=kill))
         self.assertNotIn(subtitles.OTHER_KILL, said(forms=kill))
 
     def test_the_run_that_we_recorded(self):

@@ -41,6 +41,11 @@ class Cut(unittest.TestCase):
                 ("a line that leaves its row", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 3 7 strip words\n", "and the shot has 5 s: words"),
                 ("a line too long for the strip", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 0 5 strip {'m' * 96}\n", "a line of 96 signs does not fit the strip, which holds 95"),
                 ("a line too long for its box", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 0 5 box 10 10 196 short|{'m' * 11}\n", "a line of 11 signs does not fit a box of this width, which holds 10"),
+                ("a take with more than half of its lines left out", "shot 0:00 0:05 a\ntake takes/one.mp4 top=541\n", "at most 540 lines are left out"),
+                ("a line at the top of a take that keeps its top", "shot 0:00 0:05 a\ntake takes/one.mp4 3\nline 0 5 top words\n", "would cover its picture"),
+                ("a line at the top of a picture", f"shot 0:00 0:05 a\npicture {PICTURE}\nline 0 5 top words\n", "would cover its picture"),
+                ("three lines at the top", "shot 0:00 0:05 a\ntake takes/one.mp4 top=96\nline 0 5 top one|two|three\n", "the top holds two lines"),
+                ("a line too long for the top", f"shot 0:00 0:05 a\ntake takes/one.mp4 top=96\nline 0 5 top {'m' * 118}\n", "a line of 118 signs does not fit the top, which holds 117"),
                 ("a word that it does not know", f"shot 0:00 0:05 a\nfilm {PICTURE}\n", "line 2: it begins with film"),
                 ("no shot", "# nothing\n", "the list has no shot")):
             with self.subTest(name):
@@ -81,6 +86,20 @@ class Cut(unittest.TestCase):
         self.assertEqual((self.folder / "out/parts/01-it.line1").read_text(), "Without virtax,\non a fake.")
         self.assertNotIn("100 %", asked[0])
 
+    def test_a_take_without_its_top_is_cut_off_there_and_a_line_of_ours_stands_in_the_dark_band(self):
+        done, asked = self.cut("shot 0:00 0:05 it\ntake takes/one.mp4 7 top=96\nline 0 5 top Who it is.|What is shown, 100 %\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"-ss 7 -t 5 -i {self.folder / 'takes/one.mp4'}", asked[0])
+        # Cut off and moved back to where it stood: nothing is drawn over the take, and what is left is not scaled.
+        self.assertIn("-vf crop=iw:ih-96:0:96,pad=iw:ih+96:0:96:color=0x141412,fps=30,", asked[0])
+        self.assertNotIn("drawbox", asked[0])
+        self.assertIn("line_spacing=8:x=18:y=14:enable='between(t,0,5)'", asked[0])
+        self.assertEqual((self.folder / "out/parts/01-it.line0").read_text(), "Who it is.\nWhat is shown, 100 %")
+        notes = (self.folder / "out/cut.txt").read_text()
+        self.assertIn("from its second 7, sha256", notes)
+        self.assertIn(", without its upper 96 lines", notes)
+        self.assertIn("at the top: Who it is.|What is shown", notes)
+
     def test_a_take_that_is_shorter_than_its_row_keeps_its_last_picture_and_the_notes_say_so(self):
         done, asked = self.cut("shot 0:00 0:21 short\ntake takes/one.mp4\n", SECONDS_OF_IT="18.5")
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -117,6 +136,29 @@ class Cut(unittest.TestCase):
         import cut
         rows = cut.read((HERE / "film.txt").read_text(encoding="utf-8"))
         self.assertEqual((rows[0]["start"], rows[-1]["end"]), (0, 178))
+
+    def test_the_filmed_update_keeps_its_clock_and_only_jumps_forward(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(HERE))
+        import cut
+        rows = [row for row in cut.read((HERE / "film.txt").read_text(encoding="utf-8")) if row.get("source", "").endswith("/update.mp4")]
+        self.assertGreater(len(rows), 1)
+        self.assertEqual((rows[0]["start"], rows[-1]["end"]), (67, 105))
+        # The clock is in the take's own strip, so a jump is seen only if nothing of ours stands on the take.
+        self.assertEqual({place for row in rows for _, _, place, _ in row["lines"]}, {"top"})
+        self.assertEqual({row["top"] for row in rows}, {96})
+        # No piece goes back in the take, and none shows a second of it twice.
+        ends = [row["begin"] + row["end"] - row["start"] for row in rows]
+        self.assertTrue(all(end <= later["begin"] for end, later in zip(ends, rows[1:])), [(row["begin"], end) for row, end in zip(rows, ends)])
+        # The second question, about the wish of somebody who is not in the film, is in no piece.
+        self.assertFalse(any(row["begin"] < 297 and end > 288.3 for row, end in zip(rows[:-1], ends)), ends)
+        # Who presses is said for the whole shot, and the first line never moves.
+        first = {words.split("|")[0] for row in rows for _, _, _, words in row["lines"]}
+        self.assertEqual(len(first), 1)
+        self.assertIn("A script moves the pointer", first.pop())
+        for row in rows:
+            self.assertEqual(sorted((begin, end) for begin, end, _, _ in row["lines"])[0][0], 0)
+            self.assertAlmostEqual(max(end for _, end, _, _ in row["lines"]), row["end"] - row["start"])
 
 
 if __name__ == "__main__":

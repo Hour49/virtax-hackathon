@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """evidence/film/draw-words OUT: the film's pictures that are only words, as eight pictures of 1920x1080 in the new folder OUT.
 
-    title.png                              "Wishtree" and the README's first line
+    title.png                              "Wishtree" and under it what the film's voice says there
     code-line.png, code-line-checks.png    the line of the mistake that we planted, its second call marked, then with
                                            the two checks that passed
     stored-sentence.png                    the sentence with which the comparison stopped that try, as run 11 stored it
@@ -11,7 +11,7 @@ All eight are one page, words.html, with one word in its `body` changed. It need
 window: CHROME, or the newest one that Playwright keeps. OUT also keeps the eight pages and the browser's profile.
 
 It refuses a folder that is there. It refuses, before the browser, a page that says something else than the file it
-rests on: the README's first line, the planted line of `plant.py` letter by letter with its second call marked, the two
+rests on: for the title the plan's own words, the README's row about golden path 1 and the last stored run of it, the planted line of `plant.py` letter by letter with its second call marked, the two
 checks of that try in run 11 and the sentence that stopped it, and for each of the four results the sentence of the file that is named under it.
 """
 import html
@@ -29,8 +29,12 @@ PICTURES = (("title", "title"), ("code-line", "code"), ("code-line-checks", "che
 PLANT = "evidence/golden-2/planted/plant.py"
 CALL = "$api->sendMessage($body)"
 # What the page says, the file it rests on, and what that file has to say.
+TITLE = '<h1>Wishtree</h1><p id="says">You ask, and an AI writes<br>your own version of the app.</p>'
 RESTS = (
-    ('<h1>Wishtree</h1><p id="first-line">apps that become yours</p>', "README.md", ["# Wishtree: apps that become yours\n"]),
+    # The picture and the voice say the same. What it rests on: a test program asked in one sentence, and the AI wrote the code.
+    (TITLE, "docs/DEMO.md", ['"Wishtree. You ask, and an AI writes your own version of the app."']),
+    (TITLE, "README.md", ["# Wishtree: ", "**From a sentence to an app of your own,** with a real AI, and test programs as the people"]),
+    (TITLE, "evidence/golden-1/results/golden-1-2026-12-24-185024.txt", ["ok  the AI was asked for the code, and an answer has a cost", "parent-1 has their version, with all that was in the trial"]),
     ("its own check: <b>passed</b>", "evidence/golden-2/results/golden-2-2026-12-24-173307.txt",
      ['missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}']),
     ("the owner's checks: <b>passed</b>", "evidence/golden-2/results/golden-2-2026-12-24-173307.txt",
