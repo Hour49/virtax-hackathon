@@ -96,6 +96,12 @@ fn the_top_says_it_for_all_and_no_sentence_says_more_than_we_know() {
                 with(pairs(&[]), LEFT_OUT_IN_PIECES),
                 EITHER,
             ),
+            // There is no page to show, but we know that no list is read in pieces.
+            (
+                "too large to be shown, and no list",
+                with(pairs(&[]), LEFT_OUT),
+                LOOKS_DIFFERENT,
+            ),
         ] {
             keeps(&office, &kept("steps", 1, differs.clone())).await;
             let text = looks(&office, "steps").await.text();
