@@ -1,0 +1,10 @@
+{
+  "from": "Yuriy Brun, Reid Holmes, Michael D. Ernst, David Notkin: Early Detection of Collaboration Conflicts and Risks. IEEE Transactions on Software Engineering, 2013. Figure 4, page 1361",
+  "address": "https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf",
+  "note": "Typed by hand from the figure on 25 December 2026, only the three projects whose tests the authors could run. Not our measurement. Their text also says 33 percent of the clean merges: that is 133 of the 399 merges with any conflict, by the same figure.",
+  "projects": {
+    "Git": {"merges": 1362, "conflict in the text": 227, "clean, did not build": 2, "clean, failed a test": 53, "clean, passed": 1080},
+    "Perl5": {"merges": 185, "conflict in the text": 14, "clean, did not build": 7, "clean, failed a test": 51, "clean, passed": 113},
+    "Voldemort": {"merges": 147, "conflict in the text": 25, "clean, did not build": 15, "clean, failed a test": 5, "clean, passed": 102}
+  }
+}

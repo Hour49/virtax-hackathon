@@ -86,8 +86,10 @@ enum Styles {
     TooMuch,
     /// This one gave no answer.
     NoAnswer(Route),
-    /// Nothing more can be recorded in this world.
+    /// The machine is gone, or the time is over.
     Over,
+    /// There was no room for one.
+    Full,
 }
 
 /// What the person has in front of them.
@@ -110,6 +112,8 @@ pub(super) struct World<'a> {
     bytes: usize,
     /// It gets no request any more.
     is_over: bool,
+    /// There was no room for a page.
+    is_full: bool,
 }
 
 impl<'a> World<'a> {
@@ -129,6 +133,7 @@ impl<'a> World<'a> {
             here: None,
             bytes: 0,
             is_over: false,
+            is_full: false,
         }
     }
 
@@ -139,6 +144,7 @@ impl<'a> World<'a> {
     pub fn into_run(self, planned: usize) -> Run {
         let state = match self.steps.len() {
             all if all == planned => RunState::Complete,
+            _ if self.is_full => RunState::Full,
             0 => RunState::Missing,
             _ => RunState::CutOff,
         };
@@ -222,7 +228,8 @@ impl<'a> World<'a> {
                             path = at;
                             Err(NoPage::NoAnswer)
                         }
-                        Styles::Over => {
+                        end @ (Styles::Over | Styles::Full) => {
+                            self.is_full = matches!(end, Styles::Full);
                             self.is_over = true;
                             return Ok(None);
                         }
@@ -273,7 +280,7 @@ impl<'a> World<'a> {
         let page = step.page.as_ref().map_or(0, |page| page.body.len());
         let bytes = page + step.styles.values().map(Vec::len).sum::<usize>();
         if !self.has_room(bytes) {
-            self.is_over = true;
+            (self.is_over, self.is_full) = (true, true);
             return false;
         }
         self.bytes += bytes;
@@ -369,7 +376,7 @@ impl<'a> World<'a> {
                 End::Page(file, _) if styles::is_used(&file) => {
                     size += file.body.len();
                     if !self.has_room(size) {
-                        return Ok(Styles::Over);
+                        return Ok(Styles::Full);
                     }
                     ahead.extend(styles::of_file(&file.body, &at));
                     files.insert(address.to_string(), file.body);

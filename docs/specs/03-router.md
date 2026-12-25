@@ -208,10 +208,17 @@ A content security policy alone is **not enough**. We tried a hostile page in Ch
 
 | Layer | What it does |
 |---|---|
-| **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers, no frames and no `<object>` or `<embed>` |
-| **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address |
+| **1. Content security policy** | Images, styles, forms and connections only to the same address. **No scripts** (below). No service workers, no frames and no `<object>` or `<embed>` |
+| **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address. **No scripts** here either |
 | **`frame-src` on our own page** | The frame can only show the random address it was made for. Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
 | **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
+
+**No scripts, unless the app needs them.** What people type is in the pages of others: a pupil's hand-in is in the teacher's. A version that forgets to
+escape it would run the pupil's script in the teacher's page, and that script can read what the teacher sees and send messages in their name. So the
+router's setting `app_has_scripts` is `false`, for the policy (`script-src 'none'`, also for `onerror` and `javascript:`) and for the frame
+(no `allow-scripts`). Each of the two is enough alone. The class app has no script, and `control` can't be told otherwise in its settings file. Another app would
+need `true`, and then this protection is gone for it. The hostile pages of `evidence/browser` run with `true`, or most of their attacks would not even begin.
+The attack with and without the rule is X12 (spec 09).
 
 Also:
 

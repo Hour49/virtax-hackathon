@@ -6,7 +6,7 @@
 
 use crate::held::{Held, Step, Steps, What};
 use crate::held_fleet::{Call, HeldFleet};
-use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
+use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, SlowChecks, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -43,8 +43,8 @@ use yours_core::version::{
 };
 use yours_testkit::answers::{Asked as Asking, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    Visitor, built, extra, file, label_rename, main_app, person, put, release, school_time, step,
-    version, wish,
+    Visitor, built, contract_2, extra, family, file, label_rename, main_app, person, put, release,
+    school_time, step, version, wish,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
@@ -89,10 +89,14 @@ pub const HIDES: &str = "hides what other checks look for";
 /// The same, the other way round: after an owner's check, the ones of the wishes fail.
 pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
+pub const TOO_LARGE: &str = "shows a page that our tests can't read";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 /// Another build: the same page twice would be the same build.
 pub const LOOKS_NEW_TOO: &str = "looks different in another way";
+/// The live school does not have what its check needs, so the comparison is the same everywhere and has not seen the
+/// wish.
+pub const NOT_REACHED: &str = "is behind a task that only the invented school has";
 pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
@@ -131,8 +135,27 @@ pub const fn a_wish(
     }
 }
 
+/// The check of the owner that types something. Every release here has it.
+pub const TYPES: &str = "the owner's check";
+/// The one that only reads, after `Stage::owner_also_reads`.
+pub const READS: &str = "the owner's reading check";
+
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
+
+/// Whose data a test world has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Data {
+    LiveCopy,
+    /// The invented school of the release that runs there.
+    School,
+}
+
+/// This check of the owner, `TYPES` or `READS`, fails on this data in the plain new app, or in a version.
+type OwnerFails = (&'static str, Data, &'static str);
+
+/// This check of the version `steps` opens so many pages, each of them slowly. `None`: the owner's.
+type Slow = (Option<FamilyId>, u64);
 
 /// How the check of a wish ends in the new app that the wish is not in.
 pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
@@ -183,6 +206,15 @@ pub struct Stage {
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
     pub asked: Asked,
+    /// The same, with the data that was there.
+    pub asked_on: Arc<Mutex<Vec<(String, Data)>>>,
+    /// The checks of these wishes count the tasks of the school, and were frozen on the invented one.
+    pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
+    pub owner_fails: Arc<Mutex<Option<OwnerFails>>>,
+    pub slow: Arc<Mutex<Option<Slow>>>,
+    /// So does the check of `steps` in an app that its wish is not in.
+    pub slow_without: Arc<Mutex<Option<u64>>>,
+    pub opened: Arc<Mutex<Vec<u64>>>,
     /// Who began to use a version after the copy was taken, so their records are not in it.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
@@ -232,7 +264,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             previous: (id == NEW).then(|| release(OLD)),
             app,
             migrations: migrations(),
-            owner_checks: vec![check_of(TEACHER)],
+            owner_checks: vec![check_that_types(TEACHER)],
             contract: 1.try_into().unwrap(),
             keeps: vec![],
             renames: vec![],
@@ -242,13 +274,44 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
     releases
 }
 
-fn check_of(who: &str) -> Check {
+/// Scene, step and reason, when a check fails in an app that does this.
+fn failure_of(text: &str) -> &'static [(u64, u64, FailureReason)] {
+    match text {
+        TOO_LARGE => &[(1, 1, FailureReason::PageTooLarge)],
+        _ => &[(1, 2, FailureReason::ExpectationFailed)],
+    }
+}
+
+fn check_with(who: &str, first: serde_json::Value) -> Check {
     let check = serde_json::json!({
         "version": 1,
         "names": { "links": [], "headings": [], "labels": [], "records": [] },
-        "scenes": [{ "as": who, "steps": [{ "open": "/" }, { "expect_status": 200 }] }],
+        "scenes": [{ "as": who, "steps": [first, { "expect_status": 200 }] }],
     });
     serde_json::from_value(check).unwrap()
+}
+
+/// It only reads.
+fn check_of(who: &str) -> Check {
+    check_with(who, serde_json::json!({ "open": "/" }))
+}
+
+/// As the check runner says it.
+fn hung_up(check: &Check) -> CheckRun {
+    let mut run = check_run(check, &[(1, 1, FailureReason::RequestFailed)]).unwrap();
+    if let StepRun::Failed(failure) = &mut run.steps[0] {
+        failure.observed.status = None;
+    }
+    run
+}
+
+fn check_that_types(who: &str) -> Check {
+    let form = serde_json::json!({ "form": { "label": "Send message" }, "fields": [] });
+    check_with(who, serde_json::json!({ "submit": form }))
+}
+
+fn only_reads(check: &Check) -> bool {
+    *check == check_of(check.scenes.as_slice()[0].person.as_str())
 }
 
 pub fn no_answer() -> CheckError {
@@ -265,6 +328,14 @@ pub fn not_typed() -> CheckError {
 pub fn our_failure() -> CheckError {
     let why = "a planned failure of the database".to_owned();
     VisitError::Store(yours_core::ports::live::StoreError::Failed { why }).into()
+}
+
+/// What each side of the comparison looks for, if one of them has a label.
+fn both_look_for(worlds: &Worlds<'_>) -> String {
+    match [worlds.old_check, worlds.new_check].map(looked_for) {
+        [old, new] if old.is_empty() && new.is_empty() => String::new(),
+        [old, new] => format!(": old{old}, new{new}"),
+    }
 }
 
 fn text_of(record: &VersionRecord) -> String {
@@ -312,6 +383,9 @@ struct Eyes {
     live: Arc<FakeLive>,
     new_app: Arc<Mutex<&'static str>>,
     asked: Asked,
+    asked_on: Arc<Mutex<Vec<(String, Data)>>>,
+    counts: Arc<Mutex<BTreeSet<FamilyId>>>,
+    owner_fails: Arc<Mutex<Option<OwnerFails>>>,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
@@ -326,6 +400,7 @@ struct Runs {
     version: Option<VersionRecord>,
     text: String,
     is_new: bool,
+    data: Data,
 }
 
 impl Runs {
@@ -361,6 +436,9 @@ impl Eyes {
             live: live.clone(),
             new_app: Arc::new(Mutex::new(GOOD)),
             asked: Asked::default(),
+            asked_on: Arc::default(),
+            counts: Arc::default(),
+            owner_fails: Arc::default(),
             joined_later: Arc::default(),
             trouble: Arc::default(),
             ran: Arc::default(),
@@ -375,11 +453,19 @@ impl Eyes {
         let Purpose::App(serves) = row.purpose else {
             panic!("it runs no app");
         };
+        let id = World::Test(world.id.clone());
+        let rows = self.live.point(&id).unwrap();
+        let data = if rows.school().assignments == School::invented().assignments {
+            Data::School
+        } else {
+            Data::LiveCopy
+        };
         let runs = match &serves {
             Serves::Everyone { release: of } => Runs {
                 version: None,
                 text: (*self.new_app.lock().unwrap()).to_owned(),
                 is_new: *of == release(NEW),
+                data,
             },
             Serves::Shared { version } => {
                 let record = run(self.ledger.version(version)).unwrap().unwrap();
@@ -387,18 +473,26 @@ impl Eyes {
                     text: text_of(&record),
                     is_new: record.build.as_ref().unwrap().release == release(NEW),
                     version: Some(record),
+                    data,
                 }
             }
             Serves::Private { .. } => panic!("all test people use the same machine"),
         };
-        let id = World::Test(world.id.clone());
-        let rows = self.live.point(&id).unwrap();
         let expected = release(if runs.is_new { NEW } else { OLD });
         assert_eq!(*rows.release(), expected, "another release is live in it");
         assert_eq!(rows.gate(), Gate::Open);
-        let all: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
         let changes = self.live.migrations(&id).unwrap();
-        assert_eq!(changes, if runs.is_new { all } else { vec![] });
+        match data {
+            Data::LiveCopy => {
+                let all: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
+                assert_eq!(changes, if runs.is_new { all } else { vec![] });
+            }
+            // It was made for its release. Nobody changes it a second time.
+            Data::School => {
+                assert_eq!(changes, [contract_2().id]);
+                assert_eq!(rows.last_switch(), None);
+            }
+        }
         let access = run(self.live.access(&id, who)).unwrap().unwrap();
         assert_eq!(*access.version(), serves.app_version(), "{who} uses it");
         runs
@@ -419,7 +513,8 @@ impl Eyes {
         false
     }
 
-    fn note(&self, what: String) {
+    fn note(&self, what: String, data: Data) {
+        self.asked_on.lock().unwrap().push((what.clone(), data));
         self.asked.lock().unwrap().push(what);
     }
 
@@ -439,13 +534,13 @@ impl Eyes {
             }
             return Err(our_failure());
         }
-        let own = runs.name();
+        let (own, label) = (runs.name(), looked_for(check));
         let is_compared = self.compared.lock().unwrap().contains(&world.id);
         assert!(!is_compared, "the comparison has left something there");
         if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
             assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
-            let label = looked_for(check);
-            self.note(format!("check of {wish}{label} without it, in {own}"));
+            let what = format!("check of {wish}{label} without it, in {own}");
+            self.note(what, runs.data);
             self.ran
                 .lock()
                 .unwrap()
@@ -460,10 +555,12 @@ impl Eyes {
             }
         }
         let (what, is_own) = match wish {
-            None => ("the owner's check".to_owned(), false),
+            None if only_reads(check) => (READS.to_owned(), false),
+            None => (TYPES.to_owned(), false),
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
         };
-        self.note(format!("{what}{} on {own}", looked_for(check)));
+        let owner_fails = *self.owner_fails.lock().unwrap() == Some((&*what, runs.data, own));
+        self.note(format!("{what}{label} on {own}"), runs.data);
         let mut ran = self.ran.lock().unwrap();
         let before = ran.iter().filter(|(id, _)| *id == world.id);
         let mut others = before.map(|(_, of)| of.as_ref()).filter(|of| *of != wish);
@@ -471,24 +568,21 @@ impl Eyes {
         let after_the_owner = others.any(|of| of.is_none());
         ran.push((world.id.clone(), wish.cloned()));
         drop(ran);
+        let counts = wish.is_some_and(|wish| self.counts.lock().unwrap().contains(wish));
+        let is_miscounted = counts && runs.data == Data::LiveCopy;
         let fails = match runs.text.as_str() {
-            // As the check runner says it.
-            HANGS_UP if is_own || own == "main" => {
-                let mut run = check_run(check, &[(1, 1, FailureReason::RequestFailed)]).unwrap();
-                if let StepRun::Failed(failure) = &mut run.steps[0] {
-                    failure.observed.status = None;
-                }
-                return Ok(run);
-            }
+            _ if is_miscounted || owner_fails => true,
+            HANGS_UP if is_own || own == "main" => return Ok(hung_up(check)),
             BROKEN => is_own,
+            TOO_LARGE => is_own || own == "main",
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
             HIDES => after_a_wish,
             DISTURBED => after_the_owner,
             _ => false,
         };
-        let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
-        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+        let planned = if fails { failure_of(&runs.text) } else { &[] };
+        Ok(check_run(check, planned).unwrap())
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
@@ -520,15 +614,11 @@ impl Eyes {
         assert_eq!(old_wish.name(), new_wish.name());
         assert_eq!([old.name(), again.name()], [new.name(); 2]);
         assert_ne!(new.name(), new_wish.name());
-        let labels = match [worlds.old_check, worlds.new_check].map(looked_for) {
-            [old, new] if old.is_empty() && new.is_empty() => String::new(),
-            [old, new] => format!(": old{old}, new{new}"),
-        };
-        self.note(format!(
-            "comparison of {} with {}{labels}",
-            new_wish.name(),
-            new.name()
-        ));
+        let sides = [new_wish.name(), new.name()].join(" with ");
+        let what = format!("comparison of {sides}{}", both_look_for(worlds));
+        let all_data = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.data);
+        assert_eq!(all_data, [new_wish.data; 5]);
+        self.note(what, new_wish.data);
         let verdict = match new_wish.text.as_str() {
             DIFFERS => Verdict::Failed,
             LOOKS_NEW | LOOKS_NEW_TOO => Verdict::LooksDifferent,
@@ -543,10 +633,13 @@ impl Eyes {
         let is_known = matches!(verdict, Verdict::Passed | Verdict::LooksDifferent);
         Compared {
             differs: (verdict == Verdict::LooksDifferent).then(two_pages),
-            not_seen: if is_known {
-                not_seen()
-            } else {
-                Default::default()
+            not_seen: NotSeen {
+                check_step: (new_wish.text == NOT_REACHED).then(first_step),
+                ..if is_known {
+                    not_seen()
+                } else {
+                    Default::default()
+                }
             },
             verdict,
             failure,
@@ -562,9 +655,10 @@ impl Eyes {
             for who in [TEACHER, PLAYER] {
                 let runs = self.look(world, &person(who));
                 assert_eq!((runs.name(), runs.is_new), ("main", true));
+                assert_eq!(runs.data, Data::LiveCopy);
             }
         }
-        self.note("the new app with itself".to_owned());
+        self.note("the new app with itself".to_owned(), Data::LiveCopy);
         Itself::Same
     }
 
@@ -619,7 +713,8 @@ impl Eyes {
         if takes_one(&self.trouble.records_unsure) {
             return Ok(Verdict::Unsure);
         }
-        self.note(format!("records of {} in {}", one.person, new.name()));
+        let what = format!("records of {} in {}", one.person, new.name());
+        self.note(what, new.data);
         let loses = match new.text.as_str() {
             LOSES => true,
             LOSES_ONE => *one.person == person("pupil-1"),
@@ -660,7 +755,13 @@ pub fn not_seen() -> NotSeen {
     NotSeen {
         pages: ["/messages".to_owned()].into(),
         journeys: [JourneyId::new("teacher").unwrap()].into(),
+        check_step: None,
     }
+}
+
+/// The first one that no world could do.
+pub fn first_step() -> String {
+    "journey check, step 2, on /assignments".to_owned()
 }
 
 pub fn another_page() -> LastFailure {
@@ -689,17 +790,25 @@ fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
 
 impl Stage {
     pub fn new(wishes: &[Wish]) -> Self {
-        let stage = run(Self::build());
+        Self::in_school(School::invented(), wishes)
+    }
+
+    /// The live school is this one, with a task that somebody has set since. No invented school has that.
+    pub fn in_school(mut school: School, wishes: &[Wish]) -> Self {
+        let mut task = school.assignments[0].clone();
+        task.id = 99.try_into().unwrap();
+        school.assignments.push(task);
+        let stage = run(Self::build(school));
         for wish in wishes {
             stage.add(wish);
         }
         stage
     }
 
-    async fn build() -> Self {
+    async fn build(school: School) -> Self {
         let platform = Arc::new(FakePlatform::default());
         let ledger = Arc::new(FakeLedger::default());
-        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let live = Arc::new(FakeLive::new(school, release(OLD)));
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.unwrap());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -731,6 +840,12 @@ impl Stage {
             kept: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
+            asked_on: eyes.asked_on,
+            counts: eyes.counts,
+            owner_fails: eyes.owner_fails,
+            slow: Arc::default(),
+            slow_without: Arc::default(),
+            opened: Arc::default(),
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
             without: eyes.without,
@@ -748,6 +863,20 @@ impl Stage {
         };
         stage.four_way.people.lock().unwrap().insert(person(PLAYER));
         stage
+    }
+
+    /// The new release gets a second check of the owner, which types nothing.
+    pub fn owner_also_reads(&self) {
+        let mut new = run(self.releases.release(&release(NEW))).unwrap();
+        new.owner_checks.push(check_of(TEACHER));
+        self.releases.add(new);
+    }
+
+    /// The only check of the owner in the new release opens a page and types nothing.
+    pub fn owner_only_reads(&self) {
+        let mut new = run(self.releases.release(&release(NEW))).unwrap();
+        new.owner_checks = vec![check_of(TEACHER)];
+        self.releases.add(new);
     }
 
     fn add(&self, wish: &Wish) {
@@ -928,8 +1057,7 @@ impl Stage {
                 seam(&places, self.written_first() as Arc<dyn BuildAgain>),
                 steps,
             ),
-            checks: self
-                .held::<dyn Checks>(seam(&places, self.checks.clone() as Arc<dyn Checks>), steps),
+            checks: self.held::<dyn Checks>(seam(&places, self.slow_checks()), steps),
             four_way: self.held::<dyn FourWay>(
                 seam(&places, self.four_way.clone() as Arc<dyn FourWay>),
                 steps,
@@ -1033,7 +1161,7 @@ impl Stage {
             database: database.clone(),
             fleet: fleet.clone(),
             connections: seam(places, Arc::new(connections)),
-            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            schools: seam(places, Arc::new(self.schools())),
             limit: Arc::new(NoLimit),
             one_pause: one_pause.clone(),
         });
@@ -1051,6 +1179,35 @@ impl Stage {
             one_pause,
         });
         (copier, switcher)
+    }
+
+    fn slow_checks(&self) -> Arc<dyn Checks> {
+        let (slow, ledger) = (self.slow.clone(), self.ledger.clone());
+        let slow_without = self.slow_without.clone();
+        Arc::new(SlowChecks {
+            inner: self.checks.clone(),
+            clock: self.clock.clone(),
+            slowness: Box::new(move |wish, world| {
+                let steps = Some(family("steps"));
+                let app = run(ledger.machine(&world.app)).unwrap().unwrap().purpose;
+                let runs = if let Purpose::App(Serves::Shared { version }) = app {
+                    run(ledger.version(&version)).unwrap().map(|row| row.family)
+                } else {
+                    None
+                };
+                if runs != steps {
+                    let pages = *slow_without.lock().unwrap();
+                    return pages.filter(|_| wish == steps.as_ref());
+                }
+                let (which, pages) = slow.lock().unwrap().clone()?;
+                (which.as_ref() == wish).then_some(pages)
+            }),
+            opened: self.opened.clone(),
+        })
+    }
+
+    fn schools(&self) -> FakeSchools {
+        FakeSchools(self.platform.clone(), self.database.clone())
     }
 
     fn written_first(&self) -> Arc<WrittenFirst> {

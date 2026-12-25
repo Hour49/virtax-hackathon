@@ -291,7 +291,8 @@ impl Updates {
                     "its check does not show whether it works, a page looks different from before, and the owner \
                      left it behind"
                 }
-                Some(Doubt::Page) | None => {
+                // To what they only read, there is no "no": `apply` refuses it.
+                Some(Doubt::Page | Doubt::NobodySaw) | None => {
                     "a page looks different from before, and the owner did not want that"
                 }
             };

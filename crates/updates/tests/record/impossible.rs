@@ -4,6 +4,7 @@ use crate::site::*;
 use serde_json::{Value, json};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::versions::VisitError;
+use yours_core::version::Verdict;
 use yours_updates::compare::NoPage;
 
 const LINK: &str = "<a href=\"/steps\">Steps</a>";
@@ -129,6 +130,43 @@ fn a_step_that_no_world_can_do_sends_nothing() {
         let asked = ["GET /", "GET /home?of=me", "GET /app.css", "GET /on"];
         assert_eq!(stage.asked(world), asked);
     }
+}
+
+/// The live school does not have what the check of the wish needs, for example a task that it follows. All five worlds
+/// are the same then, and the check itself has passed on the invented school. So the owner has to read that nobody has
+/// seen this part of the wish with live data. The steps behind the first one can't be done because of it.
+#[test]
+fn the_first_step_of_the_check_that_no_world_can_do_is_named() {
+    let steps = json!([{"open": "/"}, follow("Steps"), follow("On"), {"open": "/last"}]);
+    for can in [&[][..], &[A_PLUS], &[B_PLUS], &[A, A2, A_PLUS, B, B_PLUS]] {
+        let mut stage = stage(steps.clone());
+        stage.app.known_pages = ["/".to_owned()].into();
+        for page in ["GET /", "GET /on", "GET /last"] {
+            stage.all(page, html(""));
+        }
+        stage.all("GET /steps", html("<a href=\"/on\">On</a>"));
+        for world in can {
+            stage.at(*world, "GET /", html(LINK));
+        }
+        let compared = stage.compares().unwrap();
+        assert_eq!(compared.verdict, Verdict::Passed, "it is no fault");
+        let named = can
+            .is_empty()
+            .then(|| "journey check, step 2, on /".to_owned());
+        assert_eq!(compared.not_seen.check_step, named, "{can:?} can do it");
+    }
+}
+
+/// Such a step in a journey of the owner is about the whole app, and not about this wish.
+#[test]
+fn a_step_of_another_journey_is_not_named_there() {
+    let mut stage = stage(json!([{"open": "/"}]));
+    let steps = json!([{"open": "/"}, follow("Steps")]);
+    stage.app.journeys = vec![journey("day", &[("pupil-1", steps)])];
+    stage.all("GET /", html(""));
+    let compared = stage.compares().unwrap();
+    assert_eq!(compared.verdict, Verdict::Passed);
+    assert_eq!(compared.not_seen.check_step, None);
 }
 
 /// The address is the one that was asked for, and the step was possible. It is not the next world's turn.

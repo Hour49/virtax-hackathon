@@ -260,6 +260,10 @@ pub struct Settings {
     /// How long the code in `View::enter` works. (guess)
     pub code_life: Duration,
     pub form_life: Duration,
+    /// The app's own pages may run scripts. `false` for the class app: it has none, so one that runs there came
+    /// from what somebody typed. An app that needs scripts says so where it is started, and nothing that a
+    /// version answers can change it.
+    pub app_has_scripts: bool,
 }
 
 impl Settings {
@@ -279,6 +283,7 @@ impl Settings {
             session_requests: 16,
             code_life: Duration::from_secs(60),
             form_life: Duration::from_secs(24 * 60 * 60),
+            app_has_scripts: false,
         }
     }
 }

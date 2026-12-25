@@ -48,7 +48,7 @@ GOLDEN_3 = "evidence/golden-3/results/golden-3-*.txt"
 ATTACK_PAGE = (
     ("golden", "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"),
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
-    ("attacks", "evidence/attacks/results/offline-2026-12-24-1507.json"),
+    ("attacks", "evidence/attacks/results/offline-2026-12-24-2246.json"),
 )
 GOLDEN_1 = "evidence/golden-1/results/golden-1-*.txt"
 GOLDEN_2 = "evidence/golden-2/results/golden-2-*.txt"
@@ -59,6 +59,7 @@ TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
+THEIR_MERGES = "evidence/others/brun-2013-figure-4.json"
 FAULTS = "evidence/faults/results/2026-12-24-190301.json"
 # The last run without the rule about names, which we wrote for two of the faults that it missed.
 FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
@@ -189,7 +190,7 @@ def an_update(root, row):
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
     # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
-    looked = re.findall(r"^ +(\S+): (\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
+    looked = re.findall(r"^ +(\S+): (?:asked \"[^\"]*\", )?(\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
     named = only([steps for wish, _, steps in looked if wish == "missed-deadlines"], "what the owner did not see of missed-deadlines")
     pages = {step.rsplit(" on ", 1)[1] for step in named.split("; ")}
     runs = updates(root)
@@ -205,8 +206,9 @@ def an_update(root, row):
         Count("{} of the wishes needed the owner's yes", [(len(needed), "wishes that came along, that looked different and that the owner said yes to", run)]),
         Count("at most {} pairs of pages", [(max(int(pairs) for _, pairs, _ in looked), "pairs of pages that the owner got for one question, at most", run)]),
         Count("{} more that differ were only named", [(len(pages), "pages of the steps of missed-deadlines that were only named", run)]),
-        Count("{} run between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
-        Count("{} after them", [runs.did_not_pass("after", "after the last that passed")]),
+        Count("{} runs between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
+        # Only if there is one: the row has nothing to say of none, and then may not say it.
+        *([Count("{} after them", [runs.did_not_pass("after", "after the last that passed")])] if runs.after else []),
         Count("{} before them", [runs.did_not_pass("earlier", "before the first that passed")]),
         Count("{} runs with planted mistakes", [runs.with_mistakes()]),
     ]
@@ -307,7 +309,7 @@ def attack_scenes(root, _):
         Count("{} on virtax, {} without it", [(on_virtax, "cards that were recorded on virtax", names), (len(states) - on_virtax, "cards that were not", names)]),
         Count("{} stopped, and we show by what", [(states.count(page.STOPPED), "cards that are stopped", names)]),
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
-        Count("{} still works", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
+        Count("{} still work", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
         Count("{} hostile versions together", [(value(only(machines, "a number of machines in X11c")), "set, in the name of X11c", offline)]),
     ]
 
@@ -437,7 +439,7 @@ def planted_faults(root, _):
             (sum(row["with"].startswith("stops") for row in harmless), "harmless changes that the comparison stops", FAULTS),
             (len(harmless), "harmless changes", FAULTS),
         ]),
-        Count("{} fault slipped through", [(len(faults) - len(noticed), "faults that no test notices", FAULTS)]),
+        Count("a person is asked about {} more", [(sum(row["with"] == "asks" for row in harmless), "harmless changes about which the comparison asks a person", FAULTS)]),
     ]
 
 
@@ -496,18 +498,21 @@ def one_more_machine(root):
 
 def our_updates(root):
     runs = updates(root)
-    newest = max(runs.normal)
-    showed = newest.with_name(f"{newest.stem}-pages.txt")
+    failed = max(path for path in runs.normal if path not in runs.passed)
+    showed = failed.with_name(f"{failed.stem}-pages.txt")
     looks = [line.split()[3] for line in text(showed).splitlines()]
     pages = str(showed.relative_to(root))
     last = max(runs.passed)
     record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
         Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", str(last.relative_to(root)))]),
-        Count("The update failed {} between the {} passes", [
+        Count("The update failed {} between the {} passes: first", [
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
-        Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the newest run", pages), (len(looks), "pages of the newest run", pages)]),
+        Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the last run that did not pass", pages), (len(looks), "pages of the last run that did not pass", pages)]),
+        Count("{} normal run with the repair, and the ledger on another disk, has passed", [
+            (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one that did not, with the ledger on another disk", GOLDEN_2),
+        ]),
     ]
 
 
@@ -515,7 +520,7 @@ def our_ways(root):
     _, passed = ways(root)
     sentences = len({wish["words"] for run in passed for wish in wishes_of(run)})
     return [
-        Count("from a sentence to a yes {} times, and the update {}.", [
+        Count("from a sentence to a yes {} times, and the update {} times.", [
             (len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1), updates(root).that_passed(),
         ]),
         Count("Only these {} sentences have gone the whole way", [(sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json")]),
@@ -528,6 +533,47 @@ def our_tens(root):
         Count("{} of {} wishes survived an update", [moved.survived, moved.wishes]),
         Count("and the {} wishes by a test program", [ten_built(root).wishes]),
     ]
+
+
+class Merges(NamedTuple):
+    """What git alone made of the wishes of first test 2, before the AI was asked."""
+
+    wishes: tuple
+    without_conflict: tuple
+    unavailable: tuple
+    status: tuple
+
+
+def merges(root):
+    moves, name = [data(path) for path in files(root, f"{FIRST_TEST_2}/move/result.json")], f"{FIRST_TEST_2}/move/result.json"
+    clean = [move for move in moves if move["conflicts"] == []]
+    # The text of a failed merge has the step that failed, with the answer that the page gave.
+    texts = [move["merge"]["text"] for move in clean if "merge" in move]
+    answers = [json.JSONDecoder().raw_decode(said, said.index("{"))[0]["observed"]["status"] for said in texts]
+    broken = [status for status in answers if status >= 500]
+    return Merges(
+        (len(moves), "wishes", name),
+        (len(clean), "wishes that git merged without a conflict", name),
+        (len(broken), "of these: a page was unavailable after it", name),
+        (same(broken), "the answer of these pages, when they were unavailable", name),
+    )
+
+
+def our_merges(root):
+    git = merges(root)
+    return [Count("In containers, git alone merged {} of our {} wishes into a new release without a conflict, and in {} of these {} a page was unavailable ({})", [
+        git.without_conflict, git.wishes, git.unavailable, git.without_conflict, git.status,
+    ])]
+
+
+def their_merges(root):
+    """Of the merges of others. Not our measurement: the file has the rows of their figure."""
+    rows = data(root / THEIR_MERGES)["projects"].values()
+    broken = sum(row["clean, did not build"] + row["clean, failed a test"] for row in rows)
+    return [Count("{} of {} such merges did not build or failed a test", [
+        (broken, "merges without a conflict that did not build or failed a test, in the figure of others", THEIR_MERGES),
+        (broken + sum(row["clean, passed"] for row in rows), "merges without a conflict, in the figure of others", THEIR_MERGES),
+    ])]
 
 
 def our_faults(root):
@@ -557,11 +603,12 @@ def our_memory(root):
     fork = one_more_fork(root)
     return [
         Count("one more person added {} MiB against {}", [one_more_container(root), fork]),
-        Count("one more whole machine ({} MiB against {})", [fork, one_more_machine(root)]),
+        Count("each further one {} MiB and not {}, measured with a stand-in app", [fork, one_more_machine(root)]),
+        Count("A container needs less ({} MiB)", [one_more_container(root)]),
     ]
 
 
-OUTSIDE = (our_updates, our_ways, our_tens, our_faults, our_kills, our_copies, our_memory)
+OUTSIDE = (our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
 
 
 def the_pages_memory(root):
@@ -588,7 +635,15 @@ def the_pages_wishes(root):
     ]
 
 
-SITE = (the_pages_memory, the_pages_idle_forks, the_pages_wishes)
+def the_pages_merges(root):
+    git = merges(root)
+    return [
+        Count("{} of {} wishes: git alone merged them into the new release without a conflict", [git.without_conflict, git.wishes]),
+        Count("{} of these {} then had a page that was unavailable ({})", [git.unavailable, git.without_conflict, git.status]),
+    ]
+
+
+SITE = (the_pages_memory, the_pages_idle_forks, the_pages_wishes, the_pages_merges)
 
 
 # Comparing

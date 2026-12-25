@@ -152,7 +152,10 @@ fn may_send<'a, T: Typed + 'a>(
     new: &T,
     now: Time,
 ) -> Result<(), Refusal> {
-    let counts = |row: &&T| now.since(row.at().0.0) < SENDER_SECONDS;
+    let counts = |row: &&T| {
+        let at = row.at().0.0;
+        at <= now && now.since(at) < SENDER_SECONDS
+    };
     let sizes: Vec<_> = saved.filter(counts).map(Typed::size).collect();
     let size = sizes.iter().sum::<usize>() + new.size();
     if sizes.len() < MOST_SENT && size <= MOST_SENT_TEXT {

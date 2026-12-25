@@ -247,6 +247,7 @@ fn it_says_which_journeys_were_not_played() {
     let expected = NotSeen {
         pages: BTreeSet::new(),
         journeys: journeys.into(),
+        check_step: None,
     };
     assert_eq!(of(stage.compares().unwrap()), (Said::Passed, expected));
 

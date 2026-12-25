@@ -139,7 +139,7 @@ impl Updates {
         let mut found = OldLabel::Unclear;
         if let Some(proof) = Proof::of(before, &now) {
             let asked = (&proof.check, &old.family);
-            let ran = self.run_without(&going.record, (release, parent), asked);
+            let ran = self.run_without(&going.record, parent, asked);
             if let Some(run) = ran.await? {
                 found = proof.says(&run);
             }

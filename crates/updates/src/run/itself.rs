@@ -8,8 +8,8 @@ use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{Itself, NewRelease, Twice};
 
 impl Updates {
-    /// `one` is the world in which the new app has passed the owner's checks. Two more like it are made, in
-    /// which the people of the owner's journeys use the new app, too.
+    /// `one` is the new app on the live data, for everybody of the owner's checks. Two such worlds are made, in which the
+    /// people of the owner's journeys use the new app, too.
     pub(super) async fn next_to_itself(
         &self,
         going: &Going,
@@ -22,7 +22,7 @@ impl Updates {
         let two = [(); 2].map(|()| Wanted {
             app: one.app.clone(),
             people: people.iter().cloned().collect(),
-            new: one.new,
+            data: one.data.clone(),
         });
         let worlds = self.worlds(&going.record, &two).await;
         let worlds = worlds.map_err(|error| {

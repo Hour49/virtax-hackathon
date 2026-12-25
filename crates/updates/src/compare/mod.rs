@@ -141,6 +141,7 @@ fn state(run: &Run) -> Option<Gap> {
     match run.state {
         RunState::Complete => None,
         RunState::CutOff => Some(Gap::CutOffRun),
+        RunState::Full => Some(Gap::FullRun),
         RunState::Missing => Some(Gap::MissingRun),
     }
 }

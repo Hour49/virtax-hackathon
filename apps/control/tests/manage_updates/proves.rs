@@ -24,6 +24,10 @@ fn build() -> BuildHash {
 
 /// The wish `steps` waits for the owner, and its tests said this.
 async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
+    asks_and(own_check, comparison, NotSeen::default()).await
+}
+
+async fn asks_and(own_check: Verdict, comparison: Verdict, not_seen: NotSeen) -> Office {
     let question = Question {
         version: version("steps"),
         new: version("steps-new"),
@@ -43,7 +47,7 @@ async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
         .into(),
         records_of: [].into(),
         owner: None,
-        not_seen: NotSeen::default(),
+        not_seen: not_seen.clone(),
     };
     let tested = TestedVersion {
         tries: Some(Tries {
@@ -63,7 +67,7 @@ async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
         result: Some(VersionResult::NeedsPerson),
         tries: 1,
         failures: [].into(),
-        not_seen: NotSeen::default(),
+        not_seen,
         // Everything else is done, and nothing is known about the old version.
         asks: Some(Asks {
             question,
@@ -170,5 +174,30 @@ fn a_page_that_looks_different_says_nothing_about_the_check() {
         assert!(!list.contains(PROVES_NOTHING) && !text.contains(PROVES_NOTHING));
         assert!(text.contains("Not like this"), "{text}");
         assert_eq!(page.all("iframe", "src").len(), 2);
+    });
+}
+
+/// One yes counts for all of it, so the step that no world could do is there too, before the buttons.
+#[test]
+fn what_nobody_saw_with_live_data_is_on_the_page_of_the_question() {
+    play(async {
+        let step = "journey check, step 2, on /assignments";
+        for (own_check, comparison) in [
+            (Verdict::Passed, Verdict::LooksDifferent),
+            (Verdict::LooksDifferent, Verdict::Passed),
+            (Verdict::LooksDifferent, Verdict::LooksDifferent),
+        ] {
+            let not_seen = NotSeen {
+                check_step: Some(step.to_owned()),
+                ..NotSeen::default()
+            };
+            let office = asks_and(own_check, comparison, not_seen).await;
+            let page = looks(&office).await;
+            let (before, _) = page.html.split_once(FINE).unwrap();
+            assert!(before.contains(step), "{own_check:?}, {comparison:?}");
+
+            let office = asks(own_check, comparison).await;
+            assert!(!looks(&office).await.html.contains(step), "there is none");
+        }
     });
 }
