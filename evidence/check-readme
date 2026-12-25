@@ -66,6 +66,7 @@ FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 FAULT_LINES = "evidence/faults/lines.json"
 KILLS = "evidence/copy-switch/results/live-switch-*-saves.txt"
+OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/src/policy/tests.rs"
@@ -238,6 +239,37 @@ def planted_mistakes(root, row):
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("in {} run", [(len(passed), "runs with a planted mistake that ended with 0 and have no FAILED", GOLDEN_2)]),
         Count("{} earlier run", [(len(earlier), "stored runs with a planted mistake before it that did not pass", GOLDEN_2)]),
+    ]
+
+
+def kills_in_the_switch(root, name):
+    """A run in which the real server was killed in its own switch, for the row and for the front page."""
+    run, said = f"{name}.txt", text(root / f"{name}.txt")
+    log = page.log(root / run)
+    if log.failed or not said.endswith("\nended with: 0\n"):
+        raise Wrong(f"{run} did not pass")
+    ended = re.findall(r"^    ok  control ended by kill -9: wanted and got '137'$", said, re.M)
+    steps = set(re.findall(r'THE SCRIPT HOLDS THE DATABASE at the step "([^"]+)"', said))
+    back, forward = (int(only(re.findall(rf"^    ok  after going {way}: each of (\d+) answered saves is there once\b", said, re.M), f"the saves after going {way}")) for way in ("back", "forward"))
+    saved = sum(line.split()[-1] == "saved" for line in text(root / f"{name}-saves.txt").splitlines())
+    if saved != forward:
+        raise Wrong(f"{run} speaks of {forward} answered saves at its end, and {name}-saves.txt has {saved}")
+    return {
+        "kills": (len(ended), "times that control ended by kill -9", run),
+        "checks": [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)],
+        "saves": [(back, "answered saves after going back, each there once", run), (forward, "answered saves after going forward, each there once", f"{run}, {name}-saves.txt")],
+        "runs": (len(files(root, OWN_KILLS)), "stored runs", OWN_KILLS),
+        "steps": (len(steps), "steps at which the script held the database", run),
+    }
+
+
+def our_own_server(root, row):
+    seen_ = kills_in_the_switch(root, only(re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row), "a link to a run in evidence/kill-switch/results"))
+    return [
+        Count("killed {} in its switch", [seen_["kills"]]),
+        Count("{} of {} checks", seen_["checks"]),
+        Count("({} after the first kill, {} in all)", seen_["saves"]),
+        Count("{} run, at {} chosen steps", [seen_["runs"], seen_["steps"]]),
     ]
 
 
@@ -469,6 +501,7 @@ ROWS = {
     "An update from beginning to end": an_update,
     "The same update with {} mistakes that we planted": planted_mistakes,
     "From a sentence to an app of your own": a_sentence,
+    "Our own server, killed {} in its switch": our_own_server,
     "A hostile version": a_hostile_version,
     "{} attack scenes": attack_scenes,
     "{} wishes through our own builder": ten_wishes,
@@ -510,7 +543,7 @@ def our_last_update(root):
         raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
-    return [Count("In the last run on virtax, with {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
+    return [Count("In the last run on virtax, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
         wishes, (len(moved), "wishes whose new version runs at the end", f"{run}.txt"), wishes,
         (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
     ])]
@@ -540,9 +573,6 @@ def our_ways(root):
     _, passed = ways(root)
     sentences = len({wish["words"] for run in passed for wish in wishes_of(run)})
     return [
-        Count("from a sentence to a yes {} times, and the update {} times.", [
-            (len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1), updates(root).that_passed(),
-        ]),
         Count("Only these {} sentences have gone the whole way", [(sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json")]),
     ]
 
@@ -622,7 +652,6 @@ def our_copies(root):
 def our_memory(root):
     fork = one_more_fork(root)
     return [
-        Count("one more person added {} MiB against {}", [one_more_container(root), fork]),
         Count("each further one {} MiB and not {}, measured with a stand-in app", [fork, one_more_machine(root)]),
         Count("A container needs less ({} MiB)", [one_more_container(root)]),
     ]
@@ -685,7 +714,16 @@ def the_pages_merges(root):
     ]
 
 
-SITE = (the_pages_memory, the_pages_idle_forks, the_pages_sleeps, the_pages_wishes, the_pages_merges)
+def the_pages_kills(root):
+    own = kills_in_the_switch(root, str(max(files(root, OWN_KILLS)).relative_to(root)).removesuffix(".txt"))
+    return [
+        Count("our server was killed {} in the middle of its own switch", [own["kills"]]),
+        Count("{} after the first kill, {} in all", own["saves"]),
+        Count("Our script chose the {} steps", [own["steps"]]),
+    ]
+
+
+SITE = (the_pages_memory, the_pages_idle_forks, the_pages_sleeps, the_pages_wishes, the_pages_merges, the_pages_kills)
 
 
 # Comparing

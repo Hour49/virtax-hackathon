@@ -3,7 +3,7 @@
 An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
 Ask for a change in plain words, and an AI writes your own version of the app. When the app is updated, virtax takes a snapshot of the running database machine,
-with its memory. Every version is tried on forks of it, and nobody lands on one that failed. In the last run on virtax, with four wishes that had met this release before,
+with its memory. Every version is tried on forks of it, and nobody lands on one that failed. In the last run on virtax, with test programs as the people and four wishes that had met this release before,
 [3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-041815.txt), and each of 31 confirmed saves was there once. That every version comes along is our goal
 and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
@@ -17,9 +17,7 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 Mira tries it in a virtual machine of her own, and her yes changes her app only.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
-as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
-
-**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update five times. Once more, both ran in one installation.
+as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
@@ -38,6 +36,7 @@ our check types into the field "Deadline", and the release renamed it. In the la
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in three of three runs with two sentences, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-185024.txt)** (script and browser added up; [with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
 | **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed five times, last with [50 of 50 checks](evidence/golden-2/results/golden-2-2026-12-25-041815.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
+| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward: [34 of 34 checks](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt), with each answered save there once (51 after the first kill, 98 in all).** One run, at two chosen steps: our script held the database there and started the server again |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -79,9 +78,8 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts three times (`kill -9`), and our server once, while it
-repaired. Killed before the switch, the update went back, and killed right after it, it went forward, with each of 61 answered saves there once.
-[That run](evidence/copy-switch/README.md) passed. It is one run, and the two before it failed.
+place](crates/updates/tests/run/crash.rs). On virtax we killed our server (`kill -9`) on both sides of the switch, as the table says. [An earlier run](evidence/copy-switch/README.md), after two that failed,
+killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
@@ -109,9 +107,6 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
-
-**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md), with a stand-in app,
-in three runs with virtax 0.1.19 in a VM on a desktop PC.
 
 ## How it is built
 
@@ -147,8 +142,6 @@ More: [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.m
 - [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, still wrong sometimes
 
 ## Try it
-
-**With only a browser:** [before and after an update](https://wishtree.bogdantruta.com/), [End our server](https://wishtree.bogdantruta.com/end-it/), and [Try to break it](https://wishtree.bogdantruta.com/break-it): our attacks, from stored runs.
 
 **With Rust (rustup) and a C compiler (gcc),** on Linux, with git:
 

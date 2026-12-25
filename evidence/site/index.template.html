@@ -36,7 +36,7 @@ a{color:inherit}
 .pick label{cursor:pointer;border:2px solid var(--ink);border-radius:999px;padding:9px 20px;font-weight:650;font-size:17px}
 #before:checked~.pick label[for=before],#after:checked~.pick label[for=after]{background:var(--ink);color:var(--paper)}
 #before:focus-visible~.pick label[for=before],#after:focus-visible~.pick label[for=after]{outline:3px solid var(--ok);outline-offset:3px}
-.limits{margin:12px 0 0}
+.pick .limits{flex:1 1 30em;margin:0}
 #before:checked~* .a,#after:checked~* .b{display:none}
 
 /* the tree: the app is the trunk, each wish a branch */
@@ -117,8 +117,8 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <div class="pick">
     <label for="before">Before the update</label>
     <label for="after">After the update</label>
+    <p class="soft limits">Pictures of one run, nothing is live. We wrote the three sentences, an AI wrote the changes before this run, and {{known_words}}</p>
   </div>
-  <p class="soft limits">Pictures of one run, nothing is live. We wrote the three sentences, an AI wrote the changes before this run, and {{known_words}}</p>
 
   <div class="trunk"><span>The app, at one address</span><span><span class="b">release 1</span><span class="a">release 2: the menu has “Upcoming work” now</span></span></div>
   <div class="tree">
@@ -213,6 +213,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <p>{{runs_words}}</p>
   <p>{{wish_words}}</p>
   <p>{{wish_update_words}}</p>
+  <p>In one run on virtax, on 25 December 2026, our server was killed twice in the middle of its own switch. It went back to the old release after the first kill, and on to the new one after the second, and each answered save was there once: 51 after the first kill, 98 in all. Our script chose the two steps, held the database there, made the saves that were under way, and started the server again. Test programs were the people, and no AI wrote in it. That run says nothing about other steps or a power cut.</p>
 </section>
 
 <section data-block="no-conflict">
