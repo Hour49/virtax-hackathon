@@ -3,7 +3,7 @@
 An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
 Ask for a change in plain words, and an AI writes your own version of the app. When the app is updated, virtax takes a snapshot of the running database machine,
-with its memory. Every version is tried on forks of it, and nobody lands on one that failed. In the last run on virtax, with test programs as the people and four wishes that had met this release before,
+with its memory. Each version's pages and saves are compared on forks of it, and nobody lands on one that failed. In the last run on virtax, with test programs as the people and four wishes that had met this release before,
 [3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-041815.txt), and each of 31 confirmed saves was there once. That every version comes along is our goal
 and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
@@ -14,14 +14,15 @@ and not yet what we measured: in our first test, with scripts and before our pro
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
-Mira tries it in a virtual machine of her own, and her yes changes her app only.
+Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
+its check runs on invented data, and its pages and saves are compared on a copy of the live system.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
-*A real update, drawn by our own page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish a branch, each
+*A real update, drawn by our page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish a branch, each
 half circle a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
 A red cross is a try that did not pass, the number in a box is the try that passed, a blue leaf a machine that people can use.*
 
@@ -34,7 +35,7 @@ our check types into the field "Deadline", and the release renamed it. In the la
 | | Where it ran | Result |
 |---|---|---|
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in three of three runs with two sentences, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-185024.txt)** (script and browser added up; [with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
-| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed five times, last with [50 of 50 checks](evidence/golden-2/results/golden-2-2026-12-25-041815.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. In all these updates the wishes' checks still ran on the copy of the live system, not on invented data |
+| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed five times, last with [50 of 50 checks](evidence/golden-2/results/golden-2-2026-12-25-041815.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. In all our updates the wishes' checks still ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward: [34 of 34 checks](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt), with each answered save there once (51 after the first kill, 98 in all).** One run, at two chosen steps: our script held the database there and started the server again |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
@@ -65,7 +66,7 @@ Neither needs virtax. Of what ran there you have only the raw files.
 and in 3 of these 4 a page was unavailable (502): one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
 That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such merges](https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf) did not build or failed a test.
 
-**After an update every page may look different, so we must find out whose fault each difference is.** The same clicks run
+**After an update every page may differ, so we must find out whose fault that is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
 release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above.
@@ -78,17 +79,16 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we killed our server (`kill -9`) on both sides of the switch, as the table says. [An earlier run](evidence/copy-switch/README.md), after two that failed,
+place](crates/updates/tests/run/crash.rs). On virtax we killed our server (`kill -9`) on both sides of the switch (see the table). [An earlier run](evidence/copy-switch/README.md), after two that failed,
 killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 
-**An address alone doesn't say who is calling, because it is used again.** When a fork is removed, the next one [can get its address](spikes/live/README.md). So we
+**An address alone doesn't say who is calling: a new fork [can get a removed one's](spikes/live/README.md).** So we
 [ask virtax twice](apps/doorman/src/door.rs), before and after we read a request, and refuse if the answers differ.
 
-**If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may damage the new data. So on a copy, we [play the owner's checks and look around as that person](crates/updates/src/old_version/mod.rs). If
-the old version isn't safe, the person gets the normal app.
+**If a wish can't be built again, its person keeps the old version if that is safe, else gets the normal app.** An old version may damage the new data. So on a copy, we [play the owner's checks and look around as that person](crates/updates/src/old_version/mod.rs).
 
 **An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection. For each page it gets a signed pass that names person, version and machine, and ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
@@ -138,7 +138,7 @@ More: [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.m
 - [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, and what we do without a clear answer
 - [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking
 - [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): a copy of the live database wakes up with open connections and locks
-- [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): everybody moves at one moment, and our server can die at any point
+- [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): the moment when everybody moves
 - [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, still wrong sometimes
 
 ## Try it
