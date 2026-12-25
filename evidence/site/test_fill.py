@@ -156,7 +156,7 @@ class Filled:
             done = subprocess.run([sys.executable, "-B", HERE / "fill.py", "--run", folder / f"{named}.txt", "--break-it", folder / "break-it.html",
                                    "--template", folder / "template.html", "--out", folder / "index.html", *flags], capture_output=True, text=True)
             self.code, self.said = done.returncode, done.stdout + done.stderr
-            self.page = (folder / "index.html").read_text(encoding="utf-8") if (folder / "index.html").exists() else None
+            self.page, self.lost = ((folder / file).read_text(encoding="utf-8") if (folder / file).exists() else None for file in ("index.html", "404.html"))
 
 
 class Reads(unittest.TestCase):
@@ -381,6 +381,19 @@ class Writes(unittest.TestCase):
         for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Try it yourself</h3><p>Make a wish, try it, and keep it or not", "<pre>demo/start</pre>", "The test after that is real. Any other wish comes back at once, with the reason.", "Containers stand in for virtax, and our program's memory for the database, so it shows the product and nothing about isolation, memory or speed.", "<h3>Our tests and attacks</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>.", "<h3>The repository</h3>",
                       '<li class=""><b>33 of 33</b> saves that got an answer during the update were there afterwards, each once</li>'):
             self.assertIn(words, filled.page)
+
+    def test_a_page_for_unknown_addresses_is_written_beside_the_front_page_and_only_with_it(self):
+        filled = Filled(KEPT, shown=EVERY)
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("<h1>This address does not exist</h1>", filled.lost)
+        # It is served at any address, also below a folder: it loads nothing, and its one link begins at the top.
+        self.assertEqual(re.findall(r'(?:href|src|srcset|action)="([^"]*)"', filled.lost), ["/"])
+        self.assertNotRegex(filled.lost, r"<script|<link|<img|url\(|@import")
+        # The same colours as the front page, light and dark.
+        colours = [line for line in TEMPLATE.splitlines() if ":root{" in line]
+        self.assertEqual((len(colours), [line for line in filled.lost.splitlines() if ":root{" in line]), (2, colours))
+        refused = Filled(RUN_7, shown=EVERY)
+        self.assertEqual((refused.code, refused.page, refused.lost), (2, None, None), refused.said)
 
     def test_the_real_page_of_run_10_is_written_from_the_files_that_the_repository_has(self):
         """From the stored runs up to run 12, which did not pass: a run that is stored later does not change this test."""
