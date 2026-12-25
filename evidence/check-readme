@@ -64,8 +64,9 @@ FAULTS = "evidence/faults/results/2026-12-24-190301.json"
 # The last run without the rule about names, which we wrote for two of the faults that it missed.
 FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
+# What we wrote down before the forty ran.
+EXPECTED_FAULTS = "evidence/faults/EXPECTED-3.md"
 FAULT_LINES = "evidence/faults/lines.json"
-KILLS = "evidence/copy-switch/results/live-switch-*-saves.txt"
 OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
@@ -108,6 +109,7 @@ def module(name, path):
 
 page = module("page", "break-it/page")
 show = module("show", "faults/show.py")
+seen_by_people = module("seen_by_people", "history/check.py")
 fill = module("fill", "site/fill.py")
 memory = module("memory", "../spikes/live/summary.py")
 
@@ -190,6 +192,14 @@ def moved_of(run):
     return versions, [one for one in built if one.get("version") in at_the_end]
 
 
+def always_the_same(passed):
+    """How many wishes were in each of these runs, if all of them went to the same release."""
+    said = [json.loads(only(re.findall(r'^\{"id":.*\}$', text(run), re.M), f"the ledger's row of the update in {run.name}")) for run in passed]
+    if len({(row["from"], row["to"]) for row in said}) != 1:
+        raise Wrong("the runs that passed did not all go to the same release")
+    return len(set.intersection(*(set(row["versions"]) for row in said))), "wishes that are in the ledger's row of the update in each run that passed", GOLDEN_2
+
+
 def an_update(root, row):
     name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
     run, saves, looks = f"{name}.txt", f"{name}-saves.txt", f"{name}-looks.txt"
@@ -206,8 +216,8 @@ def an_update(root, row):
     pages = {step.rsplit(" on ", 1)[1].split(": ", 1)[0] for step in named.split("; ")}
     runs = updates(root)
     return [
-        Count("with {} wishes", [(len(versions), "wishes in the ledger's row of the update", run)]),
         Count("Passed {}", [runs.that_passed()]),
+        Count("always with the same {} wishes and release", [always_the_same(runs.passed)]),
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("{} of {} wishes came along", [
             (len(moved), "wishes whose new version runs at the end", run),
@@ -650,17 +660,33 @@ def our_faults(root):
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
     return [
         Count("has all {}", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
-        Count("of the {} mistakes with harmless changes", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
+        Count("of the {} mistakes above", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
     ]
 
 
-def our_kills(root):
-    saves = max(files(root, KILLS))
-    run = saves.with_name(saves.name.replace("-saves.txt", ".txt"))
-    answered = sum(line.split()[-1] == "saved" for line in text(saves).splitlines())
-    if not re.search(rf"^    ok  at the end: each of {answered} answered saves is there once\b", text(run), re.M):
-        raise Wrong(f"{run.name} doesn't say at its end that each of these {answered} saves is there once")
-    return [Count("with each of {} answered saves", [(answered, "saves that were saved in the newest run with kills", str(saves.relative_to(root)))])]
+def our_history(root):
+    """What the people of the last update saw, by the checker that the README tells a stranger to run on the same files."""
+    name = str(max(updates(root).passed).relative_to(root)).removesuffix(".txt")
+    if f"run={name}\n" not in text(root / "README.md"):
+        raise Wrong(f"the command that hides one save is not about the newest run that passed, {name}")
+    its = f"{name}-saves.txt, {name}-looks.txt"
+    history = seen_by_people.History(root / f"{name}-saves.txt", root / f"{name}-looks.txt")
+    if why := [" ".join(rule) for *rule, _ in history.broken()] + list(history.proves_nothing()):
+        raise Wrong(f"evidence/history/check.py says of {name}: {why[0]}")
+    _, times, across = history.numbers()
+    return [Count("one of the {} saves {} times, {} of them across the switch", [
+        (len({save for _, save in history.had_to_be_there()}), "different saves that had to be on a page", its),
+        (times, "times that a finished save had to be on a page", its), (across, "of these: finished before the switch, on a page after it", its),
+    ])]
+
+
+def our_guess(root):
+    before = [row for row in show.rows(data(root / FAULTS_BEFORE)) if row["id"].startswith("F")]
+    noticed, faults = only(re.findall(r"\bthat is (\d+) of (\d+)\.", text(root / EXPECTED_FAULTS)), "how many faults we expected to notice")
+    return [
+        Count("{} of {} planted faults will be noticed", [(int(noticed), "set, what we expected", EXPECTED_FAULTS), (int(faults), "set, what we expected", EXPECTED_FAULTS)]),
+        Count("wrong, it was {}", [(sum(any(row["seen"]) for row in before), "faults that some test noticed in the first run of the forty", FAULTS_BEFORE)]),
+    ]
 
 
 def our_copies(root):
@@ -710,7 +736,7 @@ def our_sleeps(root):
     ]
 
 
-OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory, our_sleeps)
+OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps)
 
 
 def the_pages_memory(root):
