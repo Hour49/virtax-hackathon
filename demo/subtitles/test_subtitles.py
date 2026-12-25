@@ -342,13 +342,18 @@ class Numbers(unittest.TestCase):
                       "165, the shot at 1:35, said", "165, the shot at 1:35, on the screen"):
             self.assertTrue(any(line.startswith(place) for line in found), (place, found))
 
-    def test_each_of_the_two_counts_is_counted_alone(self):
-        # One harmless change fewer is stopped, or one fewer is asked about, and the other count stays as the film says it.
-        for count, was in (("stopped", "failed"), ("asked", "asks")):
-            def one_fewer(result, was=was):
-                with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
-                next(overall for overall in with_journeys if overall["says"] == was)["says"] = "same"
-            with self.subTest(count=count), self.stored(one_fewer):
+    def test_each_of_the_three_counts_is_counted_alone(self):
+        # One harmless change fewer is stopped, or one fewer is asked about, or the one that came through is not in the run:
+        # each time the other two counts stay as the film says them.
+        def says(line):
+            return line["comparison_with_the_owners_journeys"]["overall"]
+
+        def first(result, was):
+            return next(line for line in result["lines"] if line["id"].startswith("H") and says(line)["says"] == was)
+        for count, change in (("stopped", lambda result: says(first(result, "failed")).update(says="same")),
+                              ("asked", lambda result: says(first(result, "asks")).update(says="same")),
+                              ("all", lambda result: result["lines"].remove(first(result, "same")))):
+            with self.subTest(count=count), self.stored(change):
                 found = self.failed()
                 self.assertTrue(any(line.startswith("film, the shot at 2:34, said") for line in found), found)
 
