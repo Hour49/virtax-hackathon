@@ -8,6 +8,9 @@ use tokio::time::sleep;
 
 const SAVES: &str = "DO $$ BEGIN FOR number IN 1..100000000 LOOP
     INSERT INTO one VALUES (number); INSERT INTO two VALUES (number); COMMIT; END LOOP; END $$";
+/// The longest time between two saves, in milliseconds.
+const LONGEST_WAIT: &str = "SELECT floor(extract(epoch FROM max(wait)) * 1000)::bigint
+    FROM (SELECT at - lag(at) OVER (ORDER BY number) AS wait FROM one) AS waits";
 
 /// Inside the container, by the socket of the server.
 async fn asks(database: &Container, sql: &'static str) -> Result<String, String> {
@@ -34,7 +37,8 @@ async fn a_point_is_of_one_moment_and_whoever_saves_goes_on() {
     let docker = Docker::new(name.clone(), setting("VX_UPDATE_GATEWAY"));
     let live = docker.create(&format!("{name}:postgres")).await;
     let live = docker.start(live, &ANSWERS).await;
-    let tables = "CREATE TABLE one (number int); CREATE TABLE two (number int)";
+    let tables = "CREATE TABLE one (number int, at timestamptz DEFAULT clock_timestamp());
+        CREATE TABLE two (number int)";
     asks(&live, tables).await.unwrap();
     let saves = tokio::spawn({
         let live = live.clone();
@@ -51,6 +55,14 @@ async fn a_point_is_of_one_moment_and_whoever_saves_goes_on() {
     let disk = docker.disk_of(&live).await;
     let after = saved(&live).await;
     more_than(after).await;
+    // Postgres would repair a copy that was made while somebody saves, so the rows alone don't show that nobody could.
+    let waited = asks(&live, LONGEST_WAIT).await.unwrap().parse();
+    let copied = docker.stood_still()[0].copy.as_millis();
+    let waited: u128 = waited.unwrap();
+    assert!(
+        waited >= copied,
+        "saves waited {waited} ms, the copy took {copied} ms"
+    );
 
     let copy = docker.create(&format!("{name}:postgres-empty")).await;
     docker.gets_disk(&copy, disk).await;

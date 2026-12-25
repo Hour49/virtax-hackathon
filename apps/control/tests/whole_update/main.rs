@@ -64,10 +64,6 @@ fn setting(name: &str) -> String {
     set.unwrap_or_else(|_| panic!("{name} is not set: start this with whole-update.sh"))
 }
 
-/// How long a database may stand still for a point here. On virtax it was 0.18 seconds at most (13 points). From 5 seconds
-/// on visitors get errors that say nothing about an update.
-const LONGEST_STILL: Duration = Duration::from_secs(2);
-
 /// After how long the browser loads this page again, if it is the one of a machine that still starts. No other
 /// failure counts, also not one that the browser would load again.
 fn still_starts(page: &str) -> Option<Duration> {
@@ -343,11 +339,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let page = open.sees(&visitor).await;
     assert!(page.contains(NEW) && !page.contains(FITS.says), "{page}");
 
-    let still = *server.virtax.docker.longest_still.lock().unwrap();
-    assert!(
-        still <= LONGEST_STILL,
-        "a database stood still for {still:?}"
-    );
+    server.virtax.docker.stood_still();
     // Only the live database is left of all the copies.
     assert_eq!(server.virtax.databases.lock().unwrap().len(), 1);
     open.stops().await;

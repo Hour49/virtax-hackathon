@@ -437,8 +437,8 @@ State them plainly. The README and the video script are written from this file.
   database has answered or ended it (after 10 seconds, or 15 if it says nothing at all). 16 such reads hold every connection, and a save waits behind them.
   The doorman ends it after 2 seconds, and the person reads "Was it saved?", also if nothing was saved. Saves have no connections of their own.
 - If the live database stands still for more than 5 seconds while a request is between two statements, Postgres ends that request's transaction as soon
-  as it goes on, and the person gets an error page (502). In a container it happened 3 times out of 3 with 7 seconds and never with 3
-  (`apps/control/tests/stands-still.sh`, 25 December). On virtax a client waited 0.18 seconds at most while a point was taken (13 points).
+  as it goes on, and the person can get an error page (502). In a container, Postgres ended it 3 times out of 3 with 7 seconds and never with 3
+  (`apps/control/tests/stands-still.sh`, 25 December). On virtax, no client waited nearly that long while a point was taken.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both

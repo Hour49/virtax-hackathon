@@ -11,11 +11,19 @@ IMAGE=$(sed -n 's/^FROM //p' infra/images/postgres/Dockerfile)
 LIMIT=$(grep -o "SET idle_in_transaction_session_timeout = '5s'" crates/adapters/postgres/src/v1/pool.rs)
 RUN=stands-still-$$
 work=$(mktemp -d)
-servers=()
+tries=()
+# Each try is a group of processes, so that all of it can be ended.
+set -m
 clean() {
-    local code=$?
+    local code=$? one left
     trap - EXIT
-    [ ${#servers[@]} = 0 ] || docker rm -fv "${servers[@]}" >/dev/null || code=1
+    for one in "${tries[@]}"; do kill -- "-$one" 2>/dev/null || true; done
+    for one in "${tries[@]}"; do
+        for _ in {1..50}; do pgrep -g "$one" >/dev/null || break; sleep 0.1; done
+        kill -KILL -- "-$one" 2>/dev/null || true
+    done
+    left=$(docker ps -aq --filter "name=^$RUN-")
+    [ -z "$left" ] || docker rm -fv $left >/dev/null || code=1
     rm -r "${work:?}"
     exit "$code"
 }
@@ -24,10 +32,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 still() { # SECONDS TRY
-    local server=$RUN-$1-$2 heard=$work/$1-$2 client said
-    until docker exec "$server" pg_isready -q -h 127.0.0.1; do sleep 0.3; done
+    local server=$RUN-$1-$2 heard=$work/$1-$2 client said since=$SECONDS
+    until docker exec "$server" pg_isready -q -h 127.0.0.1; do
+        [ $((SECONDS - since)) -lt 60 ] || { echo "$server does not start"; return 1; }
+        sleep 0.3
+    done
     printf '%s\n' "$LIMIT;" 'BEGIN READ ONLY;' "SELECT 'first';" '\! sleep 2' "SELECT 'second';" 'COMMIT;' |
-        timeout 60 docker run --rm -i --memory 100m --network "container:$server" -e PGPASSWORD=synthetic "$IMAGE" \
+        timeout --foreground 60 docker run --rm -i --name "$server-client" --memory 100m --network "container:$server" -e PGPASSWORD=synthetic "$IMAGE" \
             psql -h 127.0.0.1 -U postgres -qAt -v VERBOSITY=verbose >"$heard" 2>&1 &
     client=$!
     until grep -qs '^first$' "$heard"; do kill -0 "$client" 2>/dev/null || break; sleep 0.05; done
@@ -39,10 +50,8 @@ still() { # SECONDS TRY
 }
 
 for try in 1 2 3; do for seconds in 0 3 7; do
-    servers+=("$RUN-$seconds-$try")
     docker run -d --name "$RUN-$seconds-$try" --memory 100m --network none -e POSTGRES_PASSWORD=synthetic "$IMAGE" >/dev/null
 done; done
-tries=()
 for try in 1 2 3; do for seconds in 0 3 7; do still "$seconds" "$try" & tries+=($!); done; done
 code=0
 for one in "${tries[@]}"; do wait "$one" || code=1; done
