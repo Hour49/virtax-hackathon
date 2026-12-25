@@ -652,11 +652,16 @@ impl FakeFleet {
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
             let points = self.database.as_ref();
-            let kept = kept.or_else(|| points?.rows(&copy.database));
-            // A point that was taken with `Points::capture` has the rows of now.
-            let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
+            // Its gate is as it was: closed in a copy of the live database, and open in a test school.
+            let rows = match points.and_then(|points| points.rows(&copy.database)) {
+                Some(rows) => rows,
+                // A point that was taken with `Points::capture` has the rows of now.
+                None => {
+                    let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
+                    rows.map_err(store)?.with_gate(Gate::Closed)
+                }
+            };
             // As in the product: no world has them until somebody connects it to this machine.
-            let rows = rows.map_err(store)?.with_gate(Gate::Closed);
             live.leave_in(database.clone(), rows);
         }
         let app = Purpose::App(copy.serves.clone());

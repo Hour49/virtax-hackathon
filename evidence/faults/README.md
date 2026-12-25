@@ -30,6 +30,8 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
 - Our guesses were committed before the rule was built ([EXPECTED-6.md](EXPECTED-6.md)). All of them were right.
 - **Once more, with the names from the copy of the data** instead of our own list ([result](results/2026-12-24-203835.json), commit 236b0574): every line says exactly the same. That was
   the guess before the run. The people are the same ten here, so it shows only that nothing broke, and not how the rule does in another school.
+- **Once more on 25 December, with the owner's checks of #374** ([result](results/2026-12-25-002547.json), commit 71e54468). They read old rows on the pages of single tasks and type only in
+  the invented school. The table is the same in every line. F06 is noticed by `work.json` now and no longer by `pages.json`, which doesn't open that page any more.
 
 The part below is the run before, without the rule.
 

@@ -18,7 +18,9 @@ mod work;
 pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
-pub use standing::{Doubt, cannot_start, decision, doubt, left_behind, people, result, rounds};
+pub use standing::{
+    Doubt, cannot_start, decision, doubt, left_behind, nobody_saw, people, result, rounds,
+};
 pub(crate) use standing::{
     last_has_failed, last_try, no_is_final, old_version, waits_for_the_owner,
 };
@@ -180,8 +182,8 @@ pub enum VersionEvent {
         /// One hash of all their small records.
         had: Hash,
     },
-    /// The owner looked at this build, side by side with the old one. Who may answer is checked
-    /// before.
+    /// The owner looked at this build, side by side with the old one, or has read what nobody saw of it. Then
+    /// there is only a yes. Who may answer is checked before.
     OwnerSays {
         build: BuildHash,
         by: PersonId,
