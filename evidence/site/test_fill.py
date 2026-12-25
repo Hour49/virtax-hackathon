@@ -65,6 +65,7 @@ BOTH_WISHES = ("<p>Our server has taken a new wish from its sentence to the yes 
 NAME_THEN = "wish-update-2026-12-25-005217"
 THEN = (EVIDENCE / f"golden-1/results/{NAME_THEN}.txt").read_text(encoding="utf-8")
 EVENTS = (EVIDENCE / f"golden-1/results/{NAME_THEN}/events.json").read_text(encoding="utf-8")
+LEDGER = (EVIDENCE / f"golden-1/results/{NAME_THEN}-ledger.json").read_text(encoding="utf-8")
 MACHINES = re.compile(r'  <figure class="machines">.*?</figure>\n', re.S)
 THEN_WORDS = ("<p>Once, on 25 December 2026, a wish that our server had built went on through an update in the same installation on virtax: "
               "“Show me one page with what my child still has to hand in.” Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
@@ -124,9 +125,9 @@ class Filled:
     lies beside the run's file under its name with "-shown", or under the name `shown_as`. `beside` are other stored
     runs in the folder of this one: the name of each, and what it says. `wish` is what the run of golden path 1 says, and
     `its_wishes` what it stored beside it (None: no such file). A run called NAME_THEN gets the other files that it stored, with
-    `events` in the place of virtax's events if they are given."""
+    `events` in the place of virtax's events and `ledger` in that of our ledger if they are given."""
 
-    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES, events=None):
+    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES, events=None, ledger=None):
         with tempfile.TemporaryDirectory(prefix="fill-") as name:
             folder = pathlib.Path(name)
             (folder / f"{named}.txt").write_text(run, encoding="utf-8")
@@ -135,8 +136,8 @@ class Filled:
             if NAME_THEN in (beside or {}):
                 (folder / NAME_THEN).mkdir()
                 (folder / NAME_THEN / "events.json").write_text(EVENTS if events is None else events, encoding="utf-8")
-                for other in (f"{NAME_THEN}/owner.said", f"{NAME_THEN}-ledger.json"):
-                    (folder / other).write_bytes((EVIDENCE / "golden-1/results" / other).read_bytes())
+                (folder / f"{NAME_THEN}-ledger.json").write_text(LEDGER if ledger is None else ledger, encoding="utf-8")
+                (folder / NAME_THEN / "owner.said").write_bytes((EVIDENCE / f"golden-1/results/{NAME_THEN}/owner.said").read_bytes())
             shown_as = shown_as or f"{named}-shown"
             if wish is not None:
                 (folder / f"{NAME_WISH}.txt").write_text(wish, encoding="utf-8")
@@ -706,6 +707,15 @@ class Writes(unittest.TestCase):
                 filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={name: THEN}, events=events)
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
                 self.assertIn(why, filled.said)
+
+    def test_other_machines_left_than_those_that_the_drawings_name_write_nothing(self):
+        """The counts still fit: only what the ledger calls the new main app is something else, here the app of the old release."""
+        ledger = json.loads(LEDGER)
+        app, = (machine["purpose"]["app"] for machine in ledger["machines"] if machine["purpose"].get("app", {}).get("kind") == "everyone")
+        app["release"] = "release-1"
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN}, ledger=json.dumps(ledger))
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("the drawings name other machines than those that are left: the database; the app of everyone, release-1; the version of parent-1", filled.said)
 
     def test_a_wish_that_met_an_update_in_a_way_that_the_page_has_no_words_for_writes_nothing(self):
         def without(line):
