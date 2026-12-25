@@ -21,14 +21,26 @@
 //! `'2026-12-24'` is fine, also with more behind it. Of anything that is no fixed text, nobody can tell here, so it passes:
 //! `$me['now']`, `'2026-' . $month`.
 //!
+//! `mktime` and `gmmktime` ask the clock for every part behind the hour that is missing or `null`. So they are fine only with
+//! all six arguments, as in `mktime(0, 0, 0, $month, 1, $year)`, and without a fixed `null` among them, also one with a name,
+//! such as `year: null`. A comma behind the last argument adds none. Here too, what nobody can tell passes: `$year ?? null`,
+//! `...$parts`, and arguments that go on for longer than anybody writes by mistake.
+//!
 //! **Formats.** `createFromFormat` of the two classes, `date_create_from_format` and `date_create_immutable_from_format`
 //! take from the clock what the format leaves out: the time of day with `'Y-m-d'`, and today's date with `'H:i'`. A fixed
 //! format leaves nothing out if it has a `!`, a `|` or a `U`, or a year, a month, a day and a time of day. A letter behind a
 //! `\` is only a letter. What is no fixed text passes.
 //!
-//! **The list** stands here and nowhere else in this crate. It is that of `guests/class-app/tests/test_source.py`, without
-//! what stands in a text and not in code (`<script`, `style=`, `onclick=`). Every name counts that begins with `session_`
-//! or `apcu_`, and `fopen` only with a fixed mode that writes: it begins with `w`, `a`, `x` or `c`.
+//! **The list** stands here and nowhere else in this crate. It is that of `guests/class-app/tests/test_source.py`, and the
+//! calls that read a format. What stands in a text and not in code (`<script`, `style=`, `onclick=`) is left out. There, every
+//! name counts that begins with `session_` or `apcu_`. **Here only the functions of PHP 8.5 and of APCu do, each by its
+//! name,** as their manuals have them: a page may have a `session_row()` of its own. So the reason has no word that the AI
+//! chose, apart from the path of its file.
+//!
+//! `fopen` counts only with a fixed mode that writes: it begins with `w`, `a`, `x` or `c`. It is fine if its path is a fixed
+//! text that begins with `php://output`, `php://memory` or `php://temp`, in upper or lower case, because no file is written
+//! there. So a page can make a CSV text with `fputcsv`, which is not on the list. `fwrite` and `fputs` are on it, also for
+//! such a place.
 
 use Forbidden::{Clock, Format, Keeps, NoDate, Random, Waits};
 use std::collections::HashMap;
@@ -36,8 +48,8 @@ use std::ops::Range;
 use yours_core::files::quote;
 use yours_core::formats::change::{FilePath, SourceFile};
 
-/// A call that the app must not have, in a line that a change adds. The text goes to the AI with its next try, and nothing
-/// else of the code is in it.
+/// A call that the app must not have, in a line that a change adds. The text goes to the AI with its next try. The name in it
+/// comes from the list, so nothing of the code is in it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("`{call}()` in {file}: {why}")]
 pub struct ForbiddenCall {
