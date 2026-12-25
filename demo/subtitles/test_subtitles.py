@@ -430,6 +430,15 @@ class Program(unittest.TestCase):
         self.assertIn("ass=all.ass", (self.folder / "ffmpeg.said").read_text())
         self.assertFalse(list(self.folder.glob("*.part.mp4")))
 
+    def test_the_other_cut_shows_the_same_take_and_keeps_its_button_free_too(self):
+        made, _ = self.make("--pause", "switch=17,2.4", "--lost", 2, 90)
+        code, text = self.run_it("burn", "165", made / "film-165.srt", self.film, self.out)
+        self.assertEqual(code, 0, text)
+        given = (self.folder / "all.ass").read_text()
+        self.assertRegex(given, r"Dialogue: 0,0:00:35\.00,0:00:\d\d\.\d\d,beside,,0,0,0,,A test program plays a parent")
+        self.assertRegex(given, r",above,,0,0,0,,The AI writes the change")
+        self.assertEqual(given.count(",beside,,"), 1)
+
     def test_burn_begins_where_the_piece_of_film_begins(self):
         code, text = self.burnt("--from", 62)
         self.assertEqual(code, 0, text)
