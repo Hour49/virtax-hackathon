@@ -149,6 +149,9 @@ State them plainly. The README and the video script are written from this file.
   is there twice that can be something else than the label, such as two rows with the same words, or two buttons in a form that is found by
   its heading or its ID, it takes the label for gone. The wish is built all the same then, fails its own check and is left behind. The tries
   are paid, and the owner doesn't read which label it was.
+- If a try with a new label fails, and the next one ends because the old label is suddenly there again, the question to the AI after that
+  has neither reason. It takes a wish that is built on another wish, and that one has to answer differently the second time (found by
+  reading, not run).
 - If a wish has a field on a page of its own that is called like one of the app, and a release renames the app's field, the check of the wish
   looks for the new text there too. The page of the wish still has the old one, so the wish is left behind.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
