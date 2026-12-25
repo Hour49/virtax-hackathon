@@ -34,6 +34,8 @@ MOST_SECONDS = 120  # only for one that hangs. A run takes some seconds
 KINDS = ("machine", "point", "disk", "network")
 MIB = 1 << 20
 SLEEPS, EVERY = 60, 10
+# How far the three numbers move in the night, in MiB: held and used fall, stored rises. The margins are 8, 22 and 64.
+NIGHTS = {"just enough": (8, 22, 64), "one MiB too little": (7, 21, 63)}
 # Without a Python of their own: each only asks the fake in this process (`ASK` in ../test_live_run.py), by its own name.
 PROGRAMS = {
     **dict.fromkeys(("bin/vx", "bin/sleep", "bin/look", "bin/people", "target/debug/first-database", "target/debug/examples/everybody-home-live"), ASK),
@@ -62,7 +64,8 @@ while :; do read -r -t 1 <> <(:) || true; done
 case "$1 $2" in
 "saves "*)
     number=$5
-    until [ -e "$3.stop" ] || [ "$number" -gt "$6" ]; do
+    # The real one stops after its last number. This one goes on until somebody ends it, so that nobody can forget to.
+    until [ -e "$3.stop" ]; do
         people saves "$number" "${@:8}" >>"$3"
         number=$((number + 1))
         /bin/sleep 0.02
@@ -186,7 +189,8 @@ class Asked(Call):
         elif words[:3] == ["secret", "store", "remove"]:
             del fake.things[words[3]]
         elif words == ["cluster", "pool", "--json"]:
-            volumes = [{"used": (3000 + 256 * fake.night) * MIB}]
+            more = NIGHTS[fake.fault][2] if fake.fault in NIGHTS else 256
+            volumes = [{"used": (3000 + more * fake.night) * MIB}]
             if fake.night and fake.fault == "no storage":
                 volumes = []
             if fake.night and fake.fault == "storage without a number":
@@ -214,9 +218,13 @@ class Asked(Call):
         asleep = fake.night and awake == 0
         fake.looks += 1
         held = {"abi": 2, "in_memory": (500 + 64 * (4 if fake.fault == "it doesn't fall" else awake)) * MIB}
-        if asleep and (fake.fault == "it falls by 7 MiB" or fake.fault == "one look is high" and fake.looks % 5 == 0):
+        if asleep and fake.fault == "one look is high" and fake.looks % 5 == 0:
             held["in_memory"] = 749 * MIB
         available = 5000000 - 65536 * awake
+        if asleep and fake.fault in NIGHTS:
+            less_held, less_used, _ = NIGHTS[fake.fault]
+            held["in_memory"] = (756 - less_held) * MIB
+            available = 5000000 - 65536 * 4 + 1024 * less_used
         if fake.fault == "no tool" or asleep and fake.fault == "the tool fails":
             return 1
         if asleep and fake.fault == "no number":
@@ -364,7 +372,7 @@ GAP = ("apps/control/tests/in-the-vm.sh", "nothing_stops_the_cleanup() { trap",
 RUNS = {
     "good": {},
     **{fault: {"FAULT": fault} for fault in (
-        "it doesn't fall", "it falls by 7 MiB", "one look is high", "a shorter rule", "wakes a moment later", "never sleeps", "wakes in the night", "sleeps too early", "wakes by itself", "two machines",
+        "it doesn't fall", *NIGHTS, "one look is high", "a shorter rule", "wakes a moment later", "never sleeps", "wakes in the night", "sleeps too early", "wakes by itself", "two machines",
         "removed", "another machine", "all wake", "virtax did it by itself", "nobody can save", "no save before",
         "no save after", "lost in the database", "no tool", "the tool fails", "no number", "a word for a number",
         "nothing available", "no storage", "storage without a number", "no list", "an empty list")},
@@ -418,10 +426,16 @@ class EverybodyHome(unittest.TestCase):
         self.assertRegex(text, r"virtax's storage: 3000 MiB awake .*, 3256 MiB asleep .*\. It rose while they slept\n")
 
     def test_memory_that_does_not_fall_is_written_down_and_not_judged(self):
-        for name, asleep in (("it doesn't fall", r"756 MiB asleep \(756 to 756\)"), ("it falls by 7 MiB", r"749 MiB asleep \(749 to 749\)"),
-                             ("one look is high", r"500 MiB asleep \(500 to 749\)")):
+        for name, asleep in (("it doesn't fall", r"756 MiB asleep \(756 to 756\)"), ("one look is high", r"500 MiB asleep \(500 to 749\)")):
             with self.subTest(name):
                 self.assertRegex(self.green(name).said, rf"held by machines and points: 756 MiB awake .*, {asleep}, .*\. No clear change while")
+
+    def test_a_change_is_told_from_the_margin_on_that_was_fixed_before_the_run(self):
+        measures = ("held by machines and points", "used on the whole server", "virtax's storage")
+        for name, told in (("just enough", ("It fell", "It fell", "It rose")), ("one MiB too little", ("No clear change",) * 3)):
+            for measure, said in zip(measures, told):
+                with self.subTest(name, measure=measure):
+                    self.assertRegex(self.green(name).said, rf"{measure}: .*\. {said} while they slept\n")
 
     def test_everybody_has_to_sleep_by_our_rule(self):
         run = self.red("never sleeps", "not everybody sleeps in time", "parent-2=running")

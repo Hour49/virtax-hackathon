@@ -22,7 +22,8 @@ async fn main() {
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
         ["times"] => {
-            let sleeps = Settings::default().sleep_after;
+            // Each of the four sleeps for the first time.
+            let sleeps = Settings::default().costs.times(0).sleep_after;
             println!("{} {}", sleeps.as_secs(), Tidying::EVERY.as_secs());
         }
         [
