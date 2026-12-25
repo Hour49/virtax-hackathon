@@ -85,6 +85,8 @@ ready
 part "kill -9 before the mark, with the database changed already"
 points=$(count point "$RUN")
 # Three at a time, one save each 30 seconds: 19 minutes until nobody can take over. A person may send 48 in all.
+# What Élia writes is on Cai's page too, above the message that the film shows.
+! is_filmed || PEOPLE=${PEOPLE/pupil-3 /}
 # shellcheck disable=SC2086 # each person is a word
 save_with 30000 1 19 3 $PEOPLE
 some_saves 3
@@ -102,8 +104,6 @@ sql "$live" "DROP TRIGGER kill_holds ON release; DROP FUNCTION kill_holds()" || 
 
 part "kill -9 after the mark, before the saves are let in"
 kill_gets_ready
-# What Élia writes is on Cai's page too, and the film shows that page.
-! is_filmed || PEOPLE=${PEOPLE/pupil-3 /}
 # shellcheck disable=SC2086
 save_with 30000 20 38 3 $PEOPLE
 some_saves 3

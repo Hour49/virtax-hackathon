@@ -36,14 +36,19 @@ goes_to_the_end() { # WINDOW SELECTOR
 }
 # In the film with the wheel: after a key the app draws a frame around its page. Two more turns, so that the whole card is seen.
 turns_the_wheel() { DISPLAY=$SCREEN "$XDO" click 5; sleep 0.2; }
+# It is in the film, so more than MOST_TURNS (about 3 seconds) is a failed take: then something else is above the message.
+MOST_TURNS=10
 scrolls_down_to() { # WINDOW SELECTOR, with the pointer over the page
-    for _ in $(seq 40); do
-        ! can_be_pressed "$1" "$2" || break
+    local turns=0 began=${EPOCHREALTIME/./}
+    until can_be_pressed "$1" "$2"; do
+        [ "$turns" -lt "$MOST_TURNS" ] || gives_up "what the film shows is more than $MOST_TURNS turns of the wheel below"
+        turns=$((turns + 1))
         turns_the_wheel
     done
     turns_the_wheel
     turns_the_wheel
     waits 5 can_be_pressed "$1" "$2"
+    echo "         scrolled for $(((${EPOCHREALTIME/./} - began) / 1000)) ms, $((turns + 2)) turns of the wheel"
 }
 SEND='app:form button[type="submit"]:text-is("Send message")'
 # With the keyboard, in the real form. A press on a label gives it to the field, and in a closed list the first letters

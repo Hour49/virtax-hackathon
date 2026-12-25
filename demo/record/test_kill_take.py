@@ -112,9 +112,10 @@ class TheTake(unittest.TestCase):
     def test_a_message_below_the_window_is_scrolled_to_and_one_that_never_comes_is_a_failed_take(self):
         (code, does, _, _, said), (never, _, filmed, _, _) = together(lambda: take(BELOW="7"), lambda: take(BELOW="999"))
         self.assertEqual(code, 0, said)
+        self.assertIn("9 turns of the wheel", said)
         self.assertGreaterEqual(does[:does.index("take kill")].count("wheel"), 7)
         self.assertEqual(never, 1)
-        self.assertIn("not in time: can_be_pressed cai", filmed)
+        self.assertIn("more than 10 turns of the wheel below", filmed)
 
     def test_the_screen_says_in_one_line_that_our_script_holds_kills_moves_and_starts_again(self):
         _, does, _, _, said = take()

@@ -76,7 +76,9 @@ const does = {
       x: screenX + (outerWidth - innerWidth) / 2, y: screenY + outerHeight - innerHeight, scale: devicePixelRatio,
       wide: innerWidth, high: innerHeight }));
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    if (x < 0 || y < 0 || x >= window.wide || y >= window.high) throw new Error(`${words.join(" or ")} is outside of the window`);
+    // What the app has scrolled away lies behind our bar, above the frame.
+    const top = words.some((one) => APP.test(one)) ? (await (await (await inside(page)).frameElement()).boundingBox()).y : 0;
+    if (x < 0 || y < top || x >= window.wide || y >= window.high) throw new Error(`${words.join(" or ")} is outside of the window`);
     return `${Math.round((window.x + x) * window.scale)} ${Math.round((window.y + y) * window.scale)}`;
   },
   async shows(page, words) {
