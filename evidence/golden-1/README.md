@@ -27,7 +27,7 @@ The AI rebuilt the wish, as we had guessed after the rehearsal. The code that `p
 
 [Before the update](results/wish-update-2026-12-25-005217/shots/08-parent-1-before-the-update.png), [after it](results/wish-update-2026-12-25-005217/shots/09-parent-1-after-the-update.png), and [the other kept files](results/wish-update-2026-12-25-005217).
 
-The end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
+Before a run, the end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
 or the update stops. An update that stops because of trouble of the platform is a result too, and is counted, with the reason that the ledger gives. In each case
 six rules have to hold (`then-update.sh`): nobody else changes version, no answered save is lost, `parent-1` has an app that works, only what is on a short list
 is still there, our bar says what really happened and why, and the update has ended and is cleared up. One that never begins or never ends makes the run red.

@@ -19,7 +19,7 @@ again on a copy of the live system. The copy is a fork: virtax takes a snapshot 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
 
-**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. Once, both halves ran one after the other in one installation.
+**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. And once more, both ran one after the other in one installation.
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
