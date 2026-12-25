@@ -957,5 +957,72 @@ class Writes(unittest.TestCase):
         self.assertIn("{{saves_cuont}}", filled.said)
 
 
+class Tree(unittest.TestCase):
+    """The tree of run 8, and what stands at its red crosses."""
+
+    def told(self, run=lambda text: text, steps=lambda text: text, drawing=lambda text: text):
+        """What `tree` says of the stored files of run 8, each changed by one of these."""
+        with tempfile.TemporaryDirectory(prefix="tree-") as name:
+            golden = pathlib.Path(name)
+            for file, change in ((f"results/{NAME_8}.txt", run), (f"results/{NAME_8}-steps.txt", steps), ("tree/tree.svg", drawing)):
+                (golden / file).parent.mkdir(exist_ok=True)
+                (golden / file).write_text(change((EVIDENCE / "golden-2" / file).read_text(encoding="utf-8")), encoding="utf-8")
+            return fill.tree(golden)
+
+    def test_each_red_cross_opens_the_reason_that_the_run_stored(self):
+        page = html.unescape(Filled(KEPT, shown=EVERY).page)
+        figure, = re.findall(r'<figure class="why">.*?</figure>', page, re.S)
+        failures = json.loads(re.search(r'^\{"id":.*"versions":.*\}$', RUN_8, re.M)[0])["versions"]
+        wanted = [failures[wish]["failures"][number]["check_failed"] for wish, number in (("missed-deadlines", "1"), ("this-week", "1"), ("this-week", "2"), ("this-week", "3"))]
+        stored = [json.loads(one) for one in re.findall(r"<code>(\{.*?\})</code>", figure)]
+        self.assertEqual(stored, [{name: one[name] for name in ("scene", "step", "operation", "reason")} | {"status": one["observed"]["status"]} for one in wanted])
+        self.assertEqual(re.findall(r"</b> (.+?)</summary>", figure), [
+            "Mira's wish, try 1: a page was unavailable", "Cai's wish, try 1: a page was unavailable",
+            "Cai's wish, try 2: our check looked for an old name", "Cai's wish, try 3: our check looked for an old name"])
+        # A letter in the drawing leads to the text with the same letter.
+        self.assertEqual(re.findall(r'<a href="#cross-(\w)"[^>]*>(\w)</a>', figure), [(letter, letter) for letter in "abcd"])
+        self.assertEqual(re.findall(r'<b class="letter">(\w)</b>.*?<p id="cross-(\w)">', figure, re.S), [(letter, letter) for letter in "abcd"])
+        self.assertIn('<img src="tree.svg"', figure)
+
+    def test_the_page_says_that_the_tree_is_of_run_8_and_what_we_knew(self):
+        page = html.unescape(Filled(KEPT, shown=EVERY).page)
+        for words in ("Four tries failed in this update, and nobody was moved to one of them.", "Run 8, 24 December 2026: the first whole update that passed, and not the run of the four people above.",
+                      "We had tried these wishes with this release before, and a test program pressed the owner's buttons.",
+                      "It would have stopped a right version too. That fault is ours.", "After three tries our server stops trying. The old version was tested with the new data, and Cai keeps it."):
+            self.assertIn(words, page)
+        self.assertEqual(page.count("Its next try passed."), 1)
+        self.assertEqual(page.count("Its next try failed too."), 2)
+
+    def test_each_letter_stands_beside_a_red_cross_of_its_wish(self):
+        told, size = self.told(), (1320, 670)
+        crosses = [(branch, float(x) + 60, float(y)) for branch, _, _, x, y in fill.CROSS.findall((EVIDENCE / "golden-2/tree/tree.svg").read_text(encoding="utf-8"))]
+        near = []
+        for letter in "abcd":
+            place = [float(part) * whole / 100 for part, whole in zip(re.fullmatch(r"left:([\d.]+)%;top:([\d.]+)%", told[f"cross:{letter}:at"]).groups(), size)]
+            far, cross = min((((x - place[0]) ** 2 + (y - place[1]) ** 2) ** 0.5, at) for at, (_, x, y) in enumerate(crosses))
+            self.assertLess(far, 28)
+            near.append(cross)
+        self.assertEqual([crosses[at][0] for at in near], ["1", "2", "2", "2"])
+        self.assertEqual(len(set(near)), 4)
+
+    def test_what_the_page_has_no_words_for_writes_nothing(self):
+        cross = fill.CROSS.search((EVIDENCE / "golden-2/tree/tree.svg").read_text(encoding="utf-8"))[0]
+        last = re.search(r'"tries":\{"parent":null,"number":3,"last":\{"built":\{"version":"(\w+)"', (EVIDENCE / f"golden-2/results/{NAME_8}-steps.txt").read_text(encoding="utf-8"))[1]
+        for why, files in {
+            "the tree has its red crosses at the branches 2, 2, 2": {"drawing": lambda text: changed(text, cross, "")},
+            "has a failed check": {"run": lambda text: changed(text, "    ok  control stopped cleanly", "FAILED  control stopped cleanly: wanted '0' and got '1'").replace("42 checks, 0 failed", "42 checks, 1 failed")},
+            "did not end with 0": {"run": lambda text: changed(text, "\nended with: 0\n", "\nended with: 1\n")},
+            "somebody is on try 3 of this-week": {"run": lambda text: changed(text, '"kind":"private","version":"this-week","person":"parent-2"', f'"kind":"private","version":"{last}","person":"parent-2"')},
+            "don't say how try 1 of missed-deadlines was made": {"steps": lambda text: "".join(line for line in text.splitlines(keepends=True) if '"how":"carried_over"' not in line or " missed-deadlines " not in line)},
+            "why try 1 of missed-deadlines failed: rebuilt": {"steps": lambda text: re.sub(r'(?m)^(\d+ missed-deadlines .*)"how":"carried_over"', r'\1"how":"rebuilt"', text)},
+            "why try 1 of missed-deadlines failed: carried_over": {"run": lambda text: re.sub(r'("missed-deadlines":.*?"failures":\{"1":.*?"status":)502', r"\g<1>500", text, count=1)},
+            "why try 2 of this-week failed": {"run": lambda text: changed(text, '"2":{"check_failed":{"version":1,"scene":4,"step":2', '"2":{"check_failed":{"version":1,"scene":4,"step":3')},
+        }.items():
+            with self.subTest(why):
+                with self.assertRaises(fill.Missing) as said:
+                    self.told(**files)
+                self.assertIn(why, str(said.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
