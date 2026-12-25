@@ -119,5 +119,5 @@ Then look at `OUT/index.html` in two browsers, at 1280 and at 390, before and af
 
 - **Scripts that the server adds.** The page has no script of ours, and says only that. What reaches a browser
   depends on the server in front of it.
-- **The idle forks:** the row about them is fixed text in the template, from `docs/specs/01-fleet.md` (408 seconds)
-  and from two runs about the room that a sleep takes on the disk (`evidence/machines/tries/README.md`). No rule of `fill.py` reads them, and `evidence/check-readme` compares them with the raw files.
+- **The idle forks:** the row about them is fixed text in the template. The 379 seconds are what the rule gives with the server's own costs, for a fork that has never slept (`crates/fleet/tests/machines/idle.rs`, explained in `docs/specs/01-fleet.md`),
+  and the room that a sleep takes on the disk is from two runs (`evidence/machines/tries/README.md`). No rule of `fill.py` reads them, and `evidence/check-readme` compares the seconds and the run of 12 sleeps with these files.

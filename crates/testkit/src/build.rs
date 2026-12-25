@@ -263,6 +263,7 @@ impl Visitor {
             disk: DiskId::new("disk-1").unwrap(),
             network: NetworkId::new("network-1").unwrap(),
             last_used: self.now,
+            sleeps: 0,
         }
     }
 

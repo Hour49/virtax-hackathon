@@ -55,6 +55,7 @@ async fn stage(places: Places) -> Stage {
         operation: made_by.operation,
         network,
         last_used: school_time(),
+        sleeps: 0,
     };
     ledger.save_machine(&old).await.unwrap();
     let point = platform.capture(&old.id, &tag("the-switch")).await.unwrap();

@@ -438,7 +438,7 @@ fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
         Some(VersionResult::NeedsPerson) => match doubt {
             Doubt::Page => PAGE_DIFFERS,
             Doubt::NobodySaw => {
-                "It works with the new release in our tests. It waits until you have read what nobody saw."
+                "It works with the new release in our tests, but nobody has seen all of it with live data."
             }
             Doubt::Check => "Its check does not show whether it works with the new release.",
             Doubt::CheckAndPage => {

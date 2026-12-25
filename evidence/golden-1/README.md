@@ -54,6 +54,12 @@ At its end a run says for each wish what the wish's own test did without the cha
 `control` has stored: the ledger keeps a test only after two runs without the change in which it failed in the same way, with the link that was missing from the first page, and the log has a line for
 each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs below, so none of their outputs has it.
 
+## The cards
+
+At its end a run also says for each of the two wishes how many cards about the AI's own decisions it got, and why others are missing (spec 04, "What the AI decided for you").
+It is red if the question about them got no answer, or none that can be read: such a wish is built all the same, so nothing else would show it. It is red too if a card
+could not be tried because our own side was in trouble (`not_tried`). No card at all is fine if the AI was heard. This check came after the three runs below, and none of them had cards.
+
 ## The three runs of 24 December 2026
 
 ### The first: "Show me one page with everything for this week."

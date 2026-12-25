@@ -39,7 +39,7 @@ A program without a clock and without virtax plays a file of clicks once with ea
 | Always delete | goes at once |
 | The guesses from before | sleeps after 10 minutes and goes after 24 hours, looked at once a minute |
 | The rule | [01](01-fleet.md), "Smart forks", looked at once a minute |
-| Best possible | whatever is cheapest for each pause alone, by somebody who knows when it ends |
+| Best possible | whatever is cheapest for the whole file, by somebody who knows when everybody comes back. Not for each pause alone, because each sleep makes later pauses dearer |
 
 **The clicks.** One JSON object on each line. The first one says what the file is, and the others who opened a page when, in seconds from the beginning and in this order:
 
@@ -63,13 +63,13 @@ A program without a clock and without virtax plays a file of clicks once with ea
 
 - A click takes no time. At the same second, clicks come before the regular work.
 - The first visit of each person needs a new fork with every choice, and it is counted.
-- If all places are taken, the fork that was idle longest sleeps. If all are held by leases, the visitor is turned away and counted.
+- If all places are taken, the fork that was idle longest sleeps. With the rule it is removed instead if it has slept too often. If all are held by leases, the visitor is turned away and counted.
 - **Best possible has room for everybody,** and pays nothing after somebody's last click. So it is a line that nothing can go under. If room was short, not even the best choice could reach it, and the output says "out of reach".
 - The memory that all forks share is the same for every choice and is not counted.
 
 **What is published,** for each file by itself and never as a sum, so that a good file can't hide a bad one: the seconds awake and asleep, how many visits waited for a wake, for a new fork or were turned away, the time that all people waited together, the cost, and one sentence: "The rule beats both fixed choices", or "The rule does not beat: ..." with their names. A draw is no win. The same with a waited second at a quarter and at four times its price, because that price is our choice.
 
-**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,549 against 4,974 GiB x seconds). That is a calculation with invented clicks, not a measurement.
+**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,572 against 4,977 GiB x seconds). And on the school day with the low price, always deleting costs less (6,597 against 8,191). That is a calculation with invented clicks, not a measurement.
 
 ## Attacks
 
@@ -356,7 +356,9 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
-one, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
+one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
+"No run on virtax has shown it yet" (the pause) is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. **No test notices when it stops being true:**
+it goes from all three when a normal update with the pause has passed on virtax (planned for 30 December 2026), and the sentence before it when a kill run with the pause is shown.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
@@ -455,7 +457,7 @@ yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the 
 
 **Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
 
-**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
+**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 379 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
 All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
 
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the

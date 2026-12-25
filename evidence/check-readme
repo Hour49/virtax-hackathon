@@ -69,7 +69,7 @@ KILLS = "evidence/copy-switch/results/live-switch-*-saves.txt"
 OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
-IDLE = "crates/fleet/src/policy/tests.rs"
+IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
@@ -258,18 +258,33 @@ def kills_in_the_switch(root, name):
         "kills": (len(ended), "times that control ended by kill -9", run),
         "checks": [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)],
         "saves": [(back, "answered saves after going back, each there once", run), (forward, "answered saves after going forward, each there once", f"{run}, {name}-saves.txt")],
-        "runs": (len(files(root, OWN_KILLS)), "stored runs", OWN_KILLS),
-        "steps": (len(steps), "steps at which the script held the database", run),
+        "steps": sorted(steps),
+    }
+
+
+def all_kills_in_the_switch(root):
+    """What the stored runs of this kind have in common, and the answered saves of each, the oldest first. The texts
+    have words for two runs: with a third one their number turns red, and the words have to change."""
+    runs = [kills_in_the_switch(root, str(path.relative_to(root)).removesuffix(".txt")) for path in files(root, OWN_KILLS)]
+    if len({tuple(run["steps"]) for run in runs}) != 1:
+        raise Wrong("the script held the database at other steps in one run than in another")
+    return {
+        "kills": (same(run["kills"][0] for run in runs), "times that control ended by kill -9 in each run", OWN_KILLS),
+        "runs": (len(runs), "stored runs", OWN_KILLS),
+        "steps": (len(runs[0]["steps"]), "steps at which the script held the database, the same in each run", OWN_KILLS),
+        "saves": [run["saves"][1] for run in runs],
     }
 
 
 def our_own_server(root, row):
-    seen_ = kills_in_the_switch(root, only(re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row), "a link to a run in evidence/kill-switch/results"))
+    every = all_kills_in_the_switch(root)
+    linked = [kills_in_the_switch(root, name) for name in re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row)[:2]]
     return [
-        Count("killed {} in its switch", [seen_["kills"]]),
-        Count("{} of {} checks", seen_["checks"]),
-        Count("({} after the first kill, {} in all)", seen_["saves"]),
-        Count("{} run, at {} chosen steps", [seen_["runs"], seen_["steps"]]),
+        Count("killed {} in its switch", [every["kills"]]),
+        Count("in {} runs", [every["runs"]]),
+        Count("{} of {} and {} of {} checks", [number for run in linked for number in run["checks"]]),
+        Count("there once ({} and {})", [run["saves"][1] for run in linked]),
+        Count("at the same {} chosen steps", [every["steps"]]),
     ]
 
 
@@ -630,7 +645,7 @@ def our_faults(root):
     rows = list(show.rows(data(root / FAULTS)))
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
     return [
-        Count("has all {}, with the fault that nobody notices", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
+        Count("has all {}", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
         Count("of the {} mistakes with harmless changes", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
     ]
 
@@ -671,8 +686,9 @@ def the_pages_memory(root):
 
 
 def the_pages_idle_forks(root):
-    times = re.findall(r"^ +\(22, 256, \((\d+), [\d_]+\)\),$", text(root / IDLE), re.M)
-    return [Count("after {} seconds", [(int(only(times, "the times for 22 and 256 MiB")), "set, seconds until an idle fork sleeps, in the test of the rule", IDLE)])]
+    # With the costs that the server has if nobody sets others, for a fork that has never slept.
+    times = re.findall(r"= Settings::default\(\)\.costs\.times\(0\);\n.*\n +assert_eq!\(\(sleeps\.as_secs\(\), goes\.as_secs\(\)\), \((\d+), [\d_]+\)\);$", text(root / IDLE), re.M)
+    return [Count("after {} seconds", [(int(only(times, "the times with the server's own costs")), "set, seconds until an idle fork sleeps, in the test of the rule", IDLE)])]
 
 
 def the_pages_sleeps(root):
@@ -715,10 +731,10 @@ def the_pages_merges(root):
 
 
 def the_pages_kills(root):
-    own = kills_in_the_switch(root, str(max(files(root, OWN_KILLS)).relative_to(root)).removesuffix(".txt"))
+    own = all_kills_in_the_switch(root)
     return [
-        Count("our server was killed {} in the middle of its own switch", [own["kills"]]),
-        Count("{} after the first kill, {} in all", own["saves"]),
+        Count("In {} runs on virtax, on 25 December 2026, our server was killed {} in the middle of its own switch", [own["runs"], own["kills"]]),
+        Count("{} in the first run, {} in the second", own["saves"][:2]),
         Count("Our script chose the {} steps", [own["steps"]]),
     ]
 

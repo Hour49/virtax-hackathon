@@ -54,7 +54,8 @@ test_program=$(cargo test -q --locked -p control --test whole_update --no-run --
 docker build -q -t "$RUN:plain" infra/images/postgres >/dev/null
 # A point is a disk as after a power cut, so each copy recovers first. Postgres then syncs every file on its own, which
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
-printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
+# And its log has each ERROR too, which the image leaves out: after a red run they are printed (see clean).
+printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs", "-c", "log_min_messages=error"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN:postgres" | docker build -q -t "$RUN:postgres-empty" - >/dev/null
 for release in "release-1 class-app" "release-2 class-app-v2"; do
