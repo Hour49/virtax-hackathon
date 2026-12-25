@@ -10,7 +10,7 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 passed on virtax five times (runs 8, 10, 13, 14 and 15); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
+**Golden path 2 passed on virtax six times (runs 8, 10, 13, 14, 15 and 16); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
 Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not pass.
 
@@ -23,6 +23,37 @@ Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not
   new release (`-looks.txt`). Run 8 has no such file.
 - **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
   the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
+## Run 16, 25 December 2026, 09:25 (`results/golden-2-2026-12-25-072530*`, commit 961dfc8d)
+
+**48 checks, 0 failed.** The script ended by itself. Nothing was planted, and nothing was filmed: the film needs 12 GB of available memory, and there were 8.5. "Begin" and both yeses went through the owner's real pages, with
+requests to them and not with a browser. It is the first run with what was built after the film.
+
+- **The wishes** ended as in runs 8, 10, 13, 14 and 15: three of four came along. `handed-in` by git alone, `missed-deadlines` at the second try and `put-away` at the first with one answer of the AI each, both after the owner's yes to
+  four pairs of pages. `this-week` stayed on its old version, which was tested with the new data as safe.
+- **Why `this-week` stays behind, each time.** Its own check has a teacher who sets a task and types into the field "Deadline". Release 2 calls that field "Due date and time", so the step can't be done, whatever the AI writes
+  for the parent's page. The AI heard which step failed and that something was not found on `/new-assignment`. It did not hear which label, and gave the same text twice, as in runs 10 to 15. **So this is not the
+  AI's fault.** The check was right for release 1 and is out of date now, and the product can't take over a renamed label yet (#144). With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
+  step that failed, also if it was a 502 (but not if a page gave no answer at all), and for the AI's text it was this one. Git's version stopped earlier in those three runs, in the first scene, with a 502.
+  A check plays all its scenes, also after one has failed. So the last scene, which looks at the finished page, ran too, but we store only the first failure and not what that scene said. It can't have passed: it looks
+  for the task that the failed step should have set. So nobody has shown that the page is right to the end.
+- **New, and on virtax for the first time in an update:**
+  - *The live database stands still while the switch takes its point* (#381). The steps "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Eleven saves came during the switch, and none was refused or given back.
+  - *The tests of a wish are split* (#374). Its own check and the owner's checks ran in the invented school of the new release, and only the owner's checks that read ran on the copy of the live data too.
+  - *The owner's yes says that it also counts for what was not shown* (#446). Both yeses were given in these words.
+  - *The script asks the history checker itself* (#344). No rule broken in 165 pages with messages, 1,614 times a finished save had to be on one, 283 of them across the switch (`-history.txt`).
+- **Pages:** 620 looks of the five people. None was broken, and none took over 2 s. One of the five and the four who save were each told once that the app is newer now.
+- **Saves:** 32 were answered with "saved", and each is in the database once.
+- **The kept pages of the five people** (`-shown/`), compared as text with those of run 15: only the times and the test messages differ. Nobody looked at them in a browser this time.
+- **The AI:** four questions, 0.76 dollars at list prices.
+- **The computer:** no other job of ours ran beside it. Other programs of the computer's owner did (`-load.txt`).
+- **What it does not show:**
+  - A second copy for somebody who saves during the tests (#292). Nobody's small records changed meanwhile, so the update took one copy.
+  - "I have read this" (`/updates/have-read`). No wish needed it, so the button was never on the page.
+  - The warning before a yes to a wish (#436). That is golden path 1, and nobody has seen it on virtax yet.
+  - A wish that is built on another wish (#396). All four are built on the main app.
+  - That the pause was needed. It guards against a point whose disk is older than its memory, and nobody has seen one here.
+  - It is one run more with the same four wishes, whose ends we knew before.
 
 ## Run 15, the run of the film, 25 December 2026, 06:18 (`results/golden-2-2026-12-25-041815*`, commit e158c5e6)
 
@@ -80,7 +111,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 went through the owner's real pages, with requests to them and not with a browser. Nothing was planted.
 
 - **The wishes** ended as in runs 8 and 10: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe. Git alone moved 11. For wish 1 the version that git
-  had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI failed the wish's own check.
+  had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI were stopped by the wish's own check, which still looks for a label that release 2 has renamed (see run 16). Git's version has a broken page of its own too (the table of run 14).
 - **Pages:** 590 looks of the five people, none was broken and none took over 2 s. The slowest took 1.3 s. One of the five and the four who save were each told once that the app is newer now.
 - **The ledger:** 2,965 commits, half of them in 2 ms or less, 1 in 100 more than 15 ms, the longest 46 ms. In run 12 single ones took 315 to 817 ms. Two things are different since then, the repair and the
   disk that the ledger is on, so this run doesn't say which of them helped.

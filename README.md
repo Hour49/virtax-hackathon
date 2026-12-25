@@ -4,7 +4,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 Ask for a change in plain words, and an AI writes your own version of the app. When the app is updated, virtax takes a snapshot of the running database machine,
 with its memory. Each version's pages and saves are compared on forks of it, and nobody lands on one that failed. In the last run on virtax, with test programs as the people and four wishes that had met this release before,
-[3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-041815.txt), and each of 31 confirmed saves was there once. That every version comes along is our goal
+[3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), and each of 32 confirmed saves was there once. That every version comes along is our goal
 and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 <!-- MISSING: [![...](STILL)](LINK) -->
@@ -45,7 +45,7 @@ our check types into the field "Deadline", and the release renamed it. In the la
 | | Where it ran | Result |
 |---|---|---|
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in four of four runs with two sentences, last with [65 of 65 checks](evidence/golden-1/results/golden-1-2026-12-25-065015.txt)** (script and browser added up; [with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
-| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed five times, last with [50 of 50 checks](evidence/golden-2/results/golden-2-2026-12-25-041815.txt): 3 of 4 wishes came along, and each of 31 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. In all our updates on virtax the wishes' checks still ran on the copy of the live system, not on invented data |
+| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed six times, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. Before the last run, the wishes' checks ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again. The second was filmed |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
@@ -107,7 +107,7 @@ page. [Every data request is checked](crates/access/src/service.rs) against the 
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from it.
-In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point, so its machine stands still while that point is taken. The way back has run on virtax, but not yet with this pause, and not with a hard stop of that machine afterwards, which would show lost writes.
+In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point, so its machine stands still while that point is taken. One update on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
 
 | We need | We use | Code |
 |---|---|---|
@@ -178,7 +178,7 @@ It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 ## What doesn't work
 
 - No person has made a wish or an update on virtax yet, only test programs. We don't know how other wishes go.
-- The update failed [twice between the five passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. Three normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone.
+- The update failed [twice between the six passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. Four normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone.
 - A passed check shows that the app does what the AI understood, not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It needs a review first, because in a shared machine a hostile version can show one person's page to the next.
