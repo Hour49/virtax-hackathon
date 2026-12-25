@@ -121,8 +121,9 @@ Only the **first three** cards count. No fourth one steps in for one that is dro
 
 - it has another field, a step that is none, or a sentence that is empty, too long, or has a line break (also U+2028 or U+2029) or another control character
 - its sentence has a mark that turns the direction of the text, so that it could read backwards. The rule is the one for the words of a wish in our bar: `turns_the_text` in `core`
+- its sentence has a character that Unicode calls "default ignorable", such as U+200B or the tag characters: the person doesn't see it, and "Not like this" would put it into their next wish. This also drops a card with a joined emoji
 - its sentence has the name of a person or the title of an assignment from the test school. The person's own school has others. Real names can't be in it, because the AI never sees them
-- the **last scene** isn't by a test person with the role of whoever asked, or expects nothing there but an HTTP status. A version belongs to one person, so a card is about what this person sees. The false card of the first try, "This changes for every pupil, not only for you", ended with a parent. Everybody in our test worlds is on the version, so its steps passed, and it was wrong all the same
+- the **last scene** isn't by a test person with the role of whoever asked, or expects nothing there but an HTTP status or a saved value (`expect_record`, which asks the database and not the page). A version belongs to one person, so a card is about what this person sees. The false card of the first try, "This changes for every pupil, not only for you", ended with a parent. Everybody in our test worlds is on the version, so its steps passed, and it was wrong all the same
 - a step fails, or can't be played
 
 **It doesn't have to fail without the wish,** although that is the rule for a check. A decision can be to leave something as it is: "A task with only two short sentences is not split" named a wrong line, and it is true in the app without the wish, too.
@@ -177,6 +178,7 @@ After that button the person is at `/?again=ID&card=1`, the form for a wish. In 
 | What happens | Then |
 |---|---|
 | Any error of the AI, also `CapReached`, `Busy` and `Unavailable` | No cards. The wish doesn't wait, and nobody asks again |
+| The AI takes long to answer | The wish waits for this answer as long as for any other, at most 10 minutes. Then it goes on without cards |
 | The answer is no JSON of this form | No cards |
 | A card breaks a rule, or its steps don't pass | This card is missing |
 | A test world can't be made or reached | This card and the ones after it are missing. Those that passed before stay |
