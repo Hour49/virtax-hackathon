@@ -299,8 +299,9 @@ impl Facts {
         all.filter(|version| version.author == self.person)
     }
 
-    /// The app that they use is made from the wish of somebody else. **Nobody can build on one yet**, because a wish
-    /// doesn't keep the hashes of its parent's files (#41). A version that the ledger doesn't know is not theirs, either.
+    /// The app that they use is made from the wish of somebody else. **Nobody can build on one yet**: that is not
+    /// decided, and it needs tests of its own (spec 06, "Building on top"). A version that the ledger doesn't know is not
+    /// theirs, either.
     pub fn uses_another_wish(&self) -> bool {
         match self.access.version() {
             AppVersion::Main => false,

@@ -1,5 +1,5 @@
-//! Nobody can build on somebody else's wish yet (#50), because a wish doesn't keep the hashes of its parent's
-//! files (#41). **`Joins` may be connected only when this passes.** Until then nobody gets to use the version of
+//! Nobody can build on somebody else's wish yet (#50): that is not decided, and it needs tests of its own (spec 06,
+//! "Building on top"). **`Joins` may be connected only when this passes.** Until then nobody gets to use the version of
 //! somebody else, so nothing else stops such a wish.
 
 use crate::browser::Shown;
