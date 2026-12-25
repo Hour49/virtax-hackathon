@@ -514,7 +514,9 @@ class EverybodyHome(unittest.TestCase):
                 self.assertEqual(len(re.findall(r"^ +\S+ had their pages after \d+ ms$", run.said, re.M)), 4)
 
     def test_a_filmed_run_makes_every_check_of_one_without_a_film(self):
-        checks = {name: re.findall(r"^ +ok  (.+?): wanted", self.green(name).said, re.M) for name in ("good", "filmed")}
+        # How many saves there were depends on how busy this computer is.
+        said = {name: re.sub(r"each of \d+ answered", "each of the answered", self.green(name).said) for name in ("good", "filmed")}
+        checks = {name: re.findall(r"^ +ok  (.+?): wanted", text, re.M) for name, text in said.items()}
         more = ["the click in the film has woken Cai's machine and no other, virtax's list", "the film of this run"]
         self.assertGreater(len(checks["good"]), 20)
         self.assertEqual([one for one in checks["filmed"] if one not in more], checks["good"])
