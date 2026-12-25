@@ -3,6 +3,7 @@
 The browser is a stand-in that writes a stored picture where it is told to. So this says nothing about what the
 pictures look like: only which pages the browser is given, and what the command refuses.
 """
+import json
 import pathlib
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ ROOT = HERE.parents[1]
 RUN = "evidence/golden-2/results/golden-2-2026-12-24-173307.txt"
 PLANT = "evidence/golden-2/planted/plant.py"
 RESTS_ON = ("README.md", "docs/DEMO.md", "evidence/golden-1/results/golden-1-2026-12-24-185024.txt", RUN, PLANT, "evidence/first-test-2/RESULT.md", "spikes/live/README.md", "evidence/ten-wishes/README.md", "evidence/faults/README.md")
+FAULTS = "evidence/faults/results/2026-12-24-162200.json"
 NAMES = ["title", "code-line", "code-line-checks", "stored-sentence", "four-lines-1", "four-lines-2", "four-lines-3", "four-lines-4", "end"]
 BROWSER = """#!/usr/bin/env bash
 echo "$*" >>"$CALLS"
@@ -27,7 +29,7 @@ class TheWords(unittest.TestCase):
     def setUp(self):
         self.tree = pathlib.Path(tempfile.mkdtemp(prefix="film-words-"))
         self.addCleanup(shutil.rmtree, self.tree, True)
-        for name in ("evidence/film/draw-words", "evidence/film/words.html", "evidence/film/five-copies.png", *RESTS_ON):
+        for name in ("evidence/film/draw-words", "evidence/film/words.html", "evidence/film/five-copies.png", *RESTS_ON, FAULTS, "evidence/faults/show.py"):
             (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, self.tree / name)
         self.film, self.calls = self.tree / "evidence/film", self.tree / "calls"
@@ -75,8 +77,7 @@ class TheWords(unittest.TestCase):
         self.refused_before_the_browser("draw-words: the page does not say once: <b>Our target: 9 of 10 wishes survive an update. 6 did.</b>")
 
     def test_a_file_that_no_longer_says_what_the_page_rests_on_is_refused(self):
-        for name, old, new in (("evidence/faults/README.md", "stops 11 of 20 harmless changes by mistake, and asks a person about 8 more", "stops 9 of 20 harmless changes by mistake"),
-                               ("spikes/live/README.md", "14 MiB for one more, against 22 for a fork", "14 MiB for one more, against 19 for a fork"),
+        for name, old, new in (("spikes/live/README.md", "14 MiB for one more, against 22 for a fork", "14 MiB for one more, against 19 for a fork"),
                                ("evidence/ten-wishes/README.md", "2 or 3 of 10 wishes in\nevery line", "4 of 10 wishes in\nevery line"),
                                ("evidence/first-test-2/RESULT.md", "# First test 2: 6 of 10 wishes survived the update", "# First test 2: 8 of 10 wishes survived the update"),
                                ("README.md", "**From a sentence to an app of your own,** with a real AI", "**From a sentence to an app of your own,** with a stand-in for the AI"),
@@ -90,6 +91,30 @@ class TheWords(unittest.TestCase):
                 self.setUp()
                 self.change(name, old, new)
                 self.refused_before_the_browser(f"draw-words: {name} does not say ")
+
+    def test_the_fourth_result_is_counted_in_the_stored_run_of_its_day_and_not_in_the_readme(self):
+        # A later run changes the README's sentence. The picture names the day of its run, so it is drawn as before.
+        self.change("evidence/faults/README.md", "stops 11 of 20 harmless changes by mistake, and asks a person about 8 more", "stops 9 of 20 harmless changes by mistake, and asks a person about 10 more")
+        done = self.draw(self.tree / "out")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_stored_run_that_counts_otherwise_or_is_of_another_day_or_is_gone_is_refused(self):
+        def one_more_asked(result):
+            with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
+            next(overall for overall in with_journeys if overall["says"] in ("failed", "unsure"))["says"] = "asks"
+        for name, change, says in (("one more asked", one_more_asked, "harmless changes stopped by mistake, 9 more asked of a person"),
+                                   ("another day", lambda result: result.update(date="2026-12-23T16:22:00Z"), "<b>In a test on 23 December: 11 of 20"),
+                                   ("gone", None, f"draw-words: {FAULTS} can't be read")):
+            with self.subTest(name):
+                self.setUp()
+                file = self.tree / FAULTS
+                if change:
+                    result = json.loads(file.read_text(encoding="utf-8"))
+                    change(result)
+                    file.write_text(json.dumps(result), encoding="utf-8")
+                else:
+                    file.unlink()
+                self.refused_before_the_browser(says)
 
     def test_a_last_card_with_one_more_line_is_refused(self):
         self.change("evidence/film/words.html", '<p class="by">Written by AI agents.</p>', '<p class="by">Written by AI agents.</p><p>Read by a person.</p>')
@@ -154,7 +179,7 @@ class TheWords(unittest.TestCase):
         self.assertEqual((done.stdout, len(self.calls.read_text().splitlines())), ("", 1))
 
     def test_where_a_result_ran_is_compared_with_its_file_too(self):
-        for name, old in (("spikes/live/README.md", "Containers ran with podman in the same VM"), ("evidence/faults/README.md", "One run of all forty lines"),
+        for name, old in (("spikes/live/README.md", "Containers ran with podman in the same VM"), ("evidence/faults/README.md", "both releases of the class app in containers"),
                           ("evidence/ten-wishes/README.md", "ran in one container"), ("evidence/first-test-2/RESULT.md", "It ran in Docker with stand-ins, not on virtax")):
             with self.subTest(name):
                 self.setUp()

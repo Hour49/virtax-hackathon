@@ -13,10 +13,13 @@ window: CHROME, or the newest one that Playwright keeps. OUT also keeps the nine
 
 It refuses a folder that is there. It refuses, before the browser, a page that says something else than the file it
 rests on: for the title the plan's own words, the README's row about golden path 1 and the last stored run of it, the planted line of `plant.py` letter by letter with its second call marked, the two
-checks of that try in run 11 and the sentence that stopped it, for each of the four results the sentence of the file that is named under it, and for the last card the README's link to the page, its version of virtax and
+checks of that try in run 11 and the sentence that stopped it, for each of the first three results the sentence of the file that is named under it, for the fourth the count of its stored run and that run's day, and for the last card the README's link to the page, its version of virtax and
 its heading about AI agents.
 """
 import html
+import importlib.machinery
+import importlib.util
+import json
 import os
 import re
 import struct
@@ -30,6 +33,10 @@ PICTURES = (("title", "title"), ("code-line", "code"), ("code-line-checks", "che
             ("four-lines-1", "n1"), ("four-lines-2", "n2"), ("four-lines-3", "n3"), ("four-lines-4", "n4"), ("end", "end"))
 PLANT = "evidence/golden-2/planted/plant.py"
 CALL = "$api->sendMessage($body)"
+# The fourth result names the day of its test, so it is counted in the stored run of that day, as evidence/faults/show.py counts its rows,
+# and not looked up in a README that follows the newest run.
+FAULTS = "evidence/faults/results/2026-12-24-162200.json"
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 # What the page says, the file it rests on, and what that file has to say.
 TITLE = '<h1>Wishtree</h1><p id="says">You ask, and an AI writes<br>your own version of the app.</p>'
 # The last card, as one piece: nothing else may stand on it.
@@ -57,14 +64,31 @@ RESTS = (
     ("<b>Our builder: 9 of 10 wishes passed their check. 2 or 3 of the 10 were right in every line, depending on the judge.</b>"
      "<span>evidence/ten-wishes/README.md · in a container, without virtax</span>",
      "evidence/ten-wishes/README.md", ["9 of 10 wishes came out", "2 or 3 of 10 wishes in\nevery line", "ran in one container"]),
-    ("<b>11 of 20 harmless changes stopped by mistake, 8 more asked of a person</b><span>evidence/faults/README.md · in containers, one run</span>",
-     "evidence/faults/README.md", ["The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more",
-                                   "both releases of the class app in containers", "One run of all forty lines"]),
+    # The numbers of this line are counted, in fourth_line. Here only where it ran.
+    (f"<span>{FAULTS} · in containers, one run</span>", "evidence/faults/README.md", ["both releases of the class app in containers"]),
 )
 
 
 class Wrong(Exception):
     """Nothing is drawn. The text says why."""
+
+
+def fourth_line():
+    """The fourth result as the page has to say it: the day of the stored run, and its harmless changes that were stopped and asked about."""
+    try:
+        result = json.loads((ROOT / FAULTS).read_text(encoding="utf-8"))
+        loader = importlib.machinery.SourceFileLoader("show", str(ROOT / "evidence/faults/show.py"))
+        show = importlib.util.module_from_spec(importlib.util.spec_from_loader("show", loader))
+        sys.dont_write_bytecode = True
+        loader.exec_module(show)
+        harmless = [row for row in show.rows(result) if row["id"].startswith("H")]
+        _, month, day = (int(part) for part in result["date"][:10].split("-"))
+        stopped, asked = sum(row["with"].startswith("stops") for row in harmless), sum(row["with"] == "asks" for row in harmless)
+        return (f"<b>In a test on {day} {MONTHS[month - 1]}: {stopped} of {len(harmless)} harmless changes stopped by mistake, {asked} more asked of a person</b>"
+                f"<span>{FAULTS} · in containers, one run</span>")
+    # show.py ends with SystemExit when the two runs of a check don't agree.
+    except (OSError, ValueError, KeyError, TypeError, IndexError, SystemExit) as error:
+        raise Wrong(f"{FAULTS} can't be read: {error!r}") from None
 
 
 def checked(page):
@@ -78,6 +102,9 @@ def checked(page):
         for sentence in sentences:
             if sentence not in text:
                 raise Wrong(f"{file} does not say {sentence!r}, and the page rests on it")
+    line = fourth_line()
+    if page.count(line) != 1:
+        raise Wrong(f"the fourth line is not what {FAULTS} counts: {line}")
     planted = re.search(r'"sends-twice": \("([^"\n]+)",\n[^\n]*\n\s*"([^\n]*)"\),\n', (ROOT / PLANT).read_text(encoding="utf-8"))
     if not planted:
         raise Wrong(f"{PLANT} has no fault sends-twice in the form that is known here")

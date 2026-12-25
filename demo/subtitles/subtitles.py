@@ -456,10 +456,11 @@ COMPARED = (
     ("Our target: <target> of <all> wishes survive an update. <did> did", "<did> of <all> survived. Our target was <target>"),
     ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
     ("<passed> of <all> passed their check, at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
-    ("stops <stopped> of <all> harmless changes by mistake, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
-    ("stopped <stopped> of <all> harmless changes, and asked a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
-    ("<stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
-    ("<stopped> of <all> stopped, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    # None: not the README, but the stored run FAULTS (see there). `<day>` is the day that the film names with these numbers.
+    ("stopped <stopped> of <all> harmless changes by mistake, and asked a person about <asked> more", None),
+    ("In a test on <day> it also stopped <stopped> of <all> harmless changes, and asked a person about <asked> more", None),
+    ("In a test on <day>: <stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", None),
+    ("In a test on <day>: <stopped> of <all> stopped, <asked> more asked of a person", None),
     ("Saves sent up to <late> milliseconds", "saves sent up to <late> ms after the answer"),
     ("sent up to <late> ms after the answer", "saves sent up to <late> ms after the answer"),
     ("<runs> runs so far, with <wishes> different wishes", "Passed in <runs> of <runs> runs with <wishes> sentences"),
@@ -472,6 +473,12 @@ COMPARED = (
     ("The <copies>-copy comparison", "The same clicks run in <copies> worlds"),
     ("Built on virtax <version>", "with virtax <version> in a VM"),
 )
+# The harmless changes of the planted faults: the film says how many were stopped and asked about in the past tense and with the day of
+# one run. So these numbers are counted in that run's stored file, as evidence/faults/show.py counts its rows, and not looked up in the
+# README, which follows the newest run: a later run changes the README and leaves the film true.
+FAULTS = "evidence/faults/results/2026-12-24-162200.json"
+DAY = r"\d+ [A-Za-z]+"
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 # No results: what the picture itself shows at that moment, and the year of somebody else's program. The README has no such numbers.
 SCENE = ("Diffy, 2015", "four people", "Three of them have their own version", "Two of the", "those two")
 
@@ -484,7 +491,7 @@ def pattern(words):
         if part == ".*?":
             found.append(part)
         elif name:
-            found.append(f"(?P={name})" if name in seen else f"(?P<{name}>{NUMBER})")
+            found.append(f"(?P={name})" if name in seen else f"(?P<{name}>{DAY if name == 'day' else NUMBER})")
             seen.add(name)
         else:
             found.append(re.escape(part).replace(r"\ ", r"\s+"))
@@ -503,13 +510,32 @@ def readme_as_text(readme):
     return module.plain(readme)
 
 
+def stored_run():
+    """({all, stopped, asked, day} of the harmless changes in FAULTS, None), or (None, why it can't be counted)."""
+    try:
+        result = json.loads((ROOT / FAULTS).read_text(encoding="utf-8"))
+        loader = importlib.machinery.SourceFileLoader("show", str(ROOT / "evidence/faults/show.py"))
+        show = importlib.util.module_from_spec(importlib.util.spec_from_loader("show", loader))
+        sys.dont_write_bytecode = True
+        loader.exec_module(show)
+        harmless = [row for row in show.rows(result) if row["id"].startswith("H")]
+        _, month, day = (int(part) for part in result["date"][:10].split("-"))
+        counted = {"all": len(harmless), "stopped": sum(row["with"].startswith("stops") for row in harmless),
+                   "asked": sum(row["with"] == "asks" for row in harmless), "day": f"{day} {MONTHS[month - 1]}"}
+    # show.py ends with SystemExit when the two runs of a check don't agree.
+    except (OSError, ValueError, KeyError, TypeError, IndexError, SystemExit) as error:
+        return None, f"{FAULTS} can't be read: {error!r}"
+    return {name: str(one) for name, one in counted.items()}, None
+
+
 def numbers(plan, readme, forms):
-    """[(right, line)]: each number that is said, and those on the screen that COMPARED knows, against the README."""
+    """[(right, line)]: each number that is said, and those on the screen that COMPARED knows, against the README, or against the stored run FAULTS."""
     readme, found = readme_as_text(readme), []
+    stored, why_not = stored_run()
     every = [(cut, shot) for cut in CUTS for shot in shots(plan, cut, forms)]
     covered = {}
     for ours, theirs in COMPARED:
-        wanted, was_there = pattern(theirs).search(readme), False
+        wanted, was_there = pattern(theirs).search(readme) if theirs else None, False
         for cut, shot in every:
             for where, text in (("said", spoken(shot.said)), ("on the screen", shot.screen)):
                 for match in pattern(ours).finditer(text):
@@ -518,6 +544,11 @@ def numbers(plan, readme, forms):
                     own = {name: value(word) for name, word in match.groupdict().items()}
                     there = {name: value(word) for name, word in wanted.groupdict().items() if name in own} if wanted else None
                     place = f"{cut}, the shot at {shot.name}, {where}"
+                    if theirs is None:
+                        there = {name: stored[name] for name in own} if stored else None
+                        found.append((True, f"{place}: {' '.join(match[0].split())}") if own == there else
+                                     (False, f"{place}: {match[0]!r}, and {why_not or f'{FAULTS} has {there}'}"))
+                        continue
                     if own == there:
                         found.append((True, f"{place}: {' '.join(match[0].split())}"))
                     else:
