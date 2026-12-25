@@ -4,6 +4,9 @@ use std::fmt;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
+#[cfg(test)]
+mod hidden;
+
 const PROC: &str = "/proc";
 
 /// The value of the label. A process ID alone is used again after a while, so the start time is there too.
