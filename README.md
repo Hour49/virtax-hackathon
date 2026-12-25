@@ -21,11 +21,11 @@ demo/start
 ```
 
 It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test after that is real: the check has to fail without the wish and pass with it.
-Then you try it, and keep it or not. Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
+Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
-its check runs on invented data, and the comparison on forks of the live database.
+and its check runs on invented data.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
@@ -36,18 +36,18 @@ as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md)
 half circle a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
 A red cross is a try that did not pass, the number in a box is the try that passed, a blue leaf a machine that people can use.*
 
-**We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
-Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. Cai's first try had a page that was unavailable, and the other two failed [by our own fault](evidence/golden-2/README.md):
+**We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
+and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had a page that was unavailable, and the other two failed [by our own fault](evidence/golden-2/README.md):
 our check types into the field "Deadline", and the release renamed it. In the last run all three stopped there.
 
 ## What ran, and what didn't pass
 
 | | Where it ran | Result |
 |---|---|---|
-| **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in four of four runs with two sentences, last with [65 of 65 checks](evidence/golden-1/results/golden-1-2026-12-25-065015.txt)** (script and browser added up; [with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
-| **An update from beginning to end,** with four wishes and a real AI | virtax | **Passed six times, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. Before the last run, the wishes' checks ran on the copy of the live system, not on invented data |
+| **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in four of four runs with two sentences, last with [65 of 65 checks](evidence/golden-1/results/golden-1-2026-12-25-065015.txt)** ([with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
+| **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. Before the last run, the wishes' checks ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
-| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again. The second was filmed |
+| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again. |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -56,19 +56,34 @@ our check types into the field "Deadline", and the release renamed it. In the la
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
-The four wishes of the update in the table were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
+The update's four wishes were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
 
-Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): the wish about the child was written, tried and kept. Its code no longer worked on release 2, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
+Once, the wish about the child also [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code no longer worked on release 2, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
 
 ## Check us in five minutes
 
 1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts each number of the table,
-   and each result in digits outside of it, in the raw files. Change one, and it names the file that says otherwise.
+   and each result in digits outside of it, in the raw files.
    Only the lines of Rust may be five percent off.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq,
-   and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests (with Rust, Docker, uv and jq).
+   `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
+3. **Take one save out, and see if we notice.** In the last run, pages had to show one of the 32 saves 1,614 times, 283 of them across the switch, and always did.
+   In bash, with Python, this hides one save from one page:
 
-Neither needs virtax. Of what ran there you have only the raw files.
+   ```bash
+   run=evidence/golden-2/results/golden-2-2026-12-25-072530
+   python3 evidence/history/check.py $run-saves.txt <(sed '$s/"save-teacher-1-1",//' $run-looks.txt)
+   ```
+
+   It prints `WRONG missing parent-1 save-teacher-1-1`. Without the `sed`, nothing is wrong.
+
+None needs virtax. Of what ran there you have only the raw files.
+
+**What we expected, and where we were wrong.** Each guess was committed before its first run:
+
+- "[19 of 20 planted faults will be noticed](evidence/faults/EXPECTED-3.md)": **wrong, it was 17.** Two that named other pupils slipped through.
+- "[A rule about names stops these two, and no other answer changes](evidence/faults/EXPECTED-6.md)": **right,** but it was made for these two.
+- "[A better page for the owner has to meet three conditions, or we drop it](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md)": **it met one,** so [we dropped it](evidence/faults/README.md), though it was built.
 
 ## What was hard
 
@@ -77,7 +92,7 @@ and in 3 of these 4 a page was unavailable (502): one release, written by us, an
 That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such merges](https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf) did not build or failed a test.
 
 **After an update every page may differ, so we must find out whose fault that is.** The same clicks run
-in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
+in [five worlds](crates/updates/src/compare/step.rs): the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish, but still is when the
 release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above.
 
@@ -88,8 +103,7 @@ and found no other system that does.
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax, [a run](evidence/copy-switch/README.md) before the table's kills, after two that failed,
-killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
+place](crates/updates/tests/run/crash.rs).
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
@@ -115,7 +129,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | To know who is asking | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
-| Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) slept by this rule, and each person came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032, and it stayed there | [`policy`](crates/fleet/src/policy/mod.rs) |
+| Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) did, and each came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032, and it stayed there | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 ## How it is built
 
@@ -142,9 +156,6 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 
 More: [each part](docs/specs), [the plan](SPEC.md).
 
-**Ten minutes? Three files:** [a copy of the live database](crates/updates/src/copy/mod.rs) that wakes up with open connections and locks,
-[the moment when everybody moves](crates/updates/src/switch/mod.rs), and [whose fault a changed page is](crates/updates/src/compare/step.rs), still wrong sometimes.
-
 ## Try it on Linux
 
 **With Rust (rustup) and a C compiler (gcc):**
@@ -158,9 +169,7 @@ cargo test
 
 The first command runs our real update code with a fake app and fake machines: sign in as Mira Lumen,
 open "Updates", type `offline-2` and press "Begin". In a Debian 13 container
-with only git, curl, gcc and Rust we have tried only this command, and our page answered, before it needed `--features offline`.
-
-`cargo test` leaves a `control` with fakes: `cargo build -p control` makes the real one.
+with only git, curl, gcc and Rust, only this command was tried, before it needed `--features offline`: our page answered.
 
 **With Docker and Python 3:**
 
