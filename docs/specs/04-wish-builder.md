@@ -121,7 +121,7 @@ Only the **first three** cards count. No fourth one steps in for one that is dro
 
 - it has another field, a step that is none, or a sentence that is empty, too long, or has a line break (also U+2028 or U+2029) or another control character
 - its sentence has a mark that turns the direction of the text, so that it could read backwards. The rule is the one for the words of a wish in our bar: `turns_the_text` in `core`
-- its sentence has a character that Unicode calls "default ignorable", such as U+200B or the tag characters: the person doesn't see it, and "Not like this" would put it into their next wish. This also drops a card with a joined emoji
+- its sentence has a character that Unicode calls "default ignorable", such as U+200B or the tag characters: the person doesn't see it, and "Not like this" would put it into their next wish. This also drops a card with a joined emoji or with ⚠️, ❤️ or 1️⃣ (they have a variation selector), and probably most cards in Persian and some in Sinhala, because their normal spelling has U+200C or U+200D. The person then reads fewer cards or none, and nothing tells them why. The wish itself goes on
 - its sentence has the name of a person or the title of an assignment from the test school. The person's own school has others. Real names can't be in it, because the AI never sees them
 - the **last scene** isn't by a test person with the role of whoever asked, or expects nothing there but an HTTP status or a saved value (`expect_record`, which asks the database and not the page). A version belongs to one person, so a card is about what this person sees. The false card of the first try, "This changes for every pupil, not only for you", ended with a parent. Everybody in our test worlds is on the version, so its steps passed, and it was wrong all the same
 - a step fails, or can't be played
@@ -193,6 +193,7 @@ The question counts towards the common spend cap. So it can use up the money for
 
 ### What it can't do
 
+- **It drops some harmless cards.** Some emoji, and the normal spelling of Persian and Sinhala, have characters that nobody sees (see "The answer"). The person isn't told that such a card is missing.
 - **The steps prove themselves, and not the sentence.** The AI wrote both, and nobody checks that they belong together. A hostile answer can show true steps under a lie, and the page says so.
 - **It names what the AI thinks of.** Three of the seven wrong lines weren't named.
 - A decision that no step can show has no card. A second kind, "We couldn't try this: ...", isn't in the first version: none of the seven lines needed it, and a sentence without proof is what the false card was. The try can't settle it, because its question said that only shown cards count.
