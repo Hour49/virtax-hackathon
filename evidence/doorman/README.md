@@ -27,6 +27,6 @@ That one repeat, with the script unchanged, on the same virtax and the same comp
 - **Half a request that another machine ends (L3) was tested this time, once.** The next machine, F, had the address of C, the half request was still open at the doorman, and F sent the rest in time. F got 403, `control` never heard of the request, and the doorman's log says why: "the address changed its machine". The first run had been too late for that in each of its three tries, as we wrote.
 - The other checks were ok in both runs.
 
-After it the server was empty: no machine, disk, network or point.
+The script removed what it had made and says so in its last line. We also looked at the server by hand, less than a minute after the end: no machine, disk, network or point. That look is not in the stored files.
 
 **What the two runs do not show:** that the doorman gives its answers in time on a computer as busy as in the first run. There, 4 of 20 are missing.
