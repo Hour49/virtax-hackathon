@@ -24,13 +24,14 @@ stage_down() { echo stage_down >>"$LOG"; [ ! -s "${STAGE_RUN:-/none}/pids" ] || 
 stage_die() { echo "record: $*" >&2; exit 1; }
 remember() { echo "$1" >>"$STAGE_RUN/pids"; }
 back() { echo "back $1" >>"$LOG"; }
-point() { :; }
-status() { printf '%s' "$1" >"$LOG.strip"; }
-term() { local name=$1; shift 5; echo "term $name" >>"$LOG"; "$@" >"$LOG.terminal" 2>&1 & remember $!; }
+# As the real one, whole or not at all: its writer is ended in the middle of a line when the stage goes down.
+status() { printf '%s' "$1" >"$LOG.strip.tmp" && mv "$LOG.strip.tmp" "$LOG.strip"; }
+term() { local name=$1; echo "$STAGE_TERM_POINTS points, pointer $STAGE_POINTER" >"$LOG.looks"; shift 5; echo "term $name" >>"$LOG"; "$@" >"$LOG.terminal" 2>&1 & remember $!; }
 STAGE_TAKE=''
 take() {
     echo "take $1 $2" >>"$LOG"
     [ -z "${FILM_DIES:-}" ] || stage_die "the take $1 failed"
+    until [ -e "$LOG.strip" ]; do sleep 0.05; done # the strip has its line before the film begins
     echo film >"$STAGE_RUN/takes/$1.part.mp4"
     until [ -e "$3" ]; do sleep 0.05; done
     echo "the sign" >>"$LOG"
@@ -54,7 +55,8 @@ class Take:
         for name in ("switch-take.sh", "switch-lines"):
             shutil.copy(HERE / name, record)
         (record / "lib.sh").write_text(LIB)
-        (self.folder / "bin/sleep").write_text("#!/bin/sh\nexit 0\n")
+        # It returns at once, and writes down what it was asked.
+        (self.folder / "bin/sleep").write_text('#!/bin/sh\necho "$*" >>"$LOG.sleeps"\nexit 0\n')
         (self.folder / "bin/sleep").chmod(0o755)
         self.log = self.folder / "log"
         self.log.touch()
@@ -101,11 +103,15 @@ class TheTake(unittest.TestCase):
         limits = [line.removeprefix("back ") for line in take.done if line.startswith("back ")]
         self.assertEqual(take.done, ["stage_up", f"back {limits[0]}", "term lines", "take switch-terminal 60", "the sign", "stage_down"])
         # The words above the terminal are the plan's line for this shot, whole and in its order.
-        heads, the_run, its_saves = limits[0].partition("&s1=")[0], limits[0].partition("&s1=")[2].partition("&n2=")[0], limits[0].partition("&s2=")[2]
+        # The page behind the windows hides its clock at these last words (test_stage.py). Without them the picture has a
+        # running clock beside lines that come at our pace, and a viewer reads from it a time that nobody measured.
+        self.assertTrue(limits[0].endswith("&clock=no"), limits[0])
+        heads, the_run, its_saves = limits[0].partition("&s1=")[0], limits[0].partition("&s1=")[2].partition("&n2=")[0], limits[0].partition("&s2=")[2].removesuffix("&clock=no")
         self.assertEqual(heads, "n1=The run")
         self.assertEqual((ROOT / "docs/DEMO.md").read_text(encoding="utf-8").count(f"{the_run} {its_saves}"), 1)
         self.assertNotRegex(limits[0], r"[+%]", "the page behind the windows would change these")
-        self.assertEqual(limits[0].count("&"), 3)
+        self.assertEqual(limits[0].count("&"), 4)
+        self.assertEqual(take.read("log.looks"), ["24 points, pointer 0"])
         lines = subprocess.run(["bash", HERE / "switch-lines", ROOT / RUN], capture_output=True, text=True, check=True).stdout.splitlines()
         self.assertEqual(len(lines), 7)
         self.assertTrue(self.until(lambda: take.read("log.terminal")[-1:] == lines[-1:]), take.read("log.terminal"))
@@ -115,6 +121,34 @@ class TheTake(unittest.TestCase):
         self.assertEqual(take.read("stage/run.x/takes/switch-terminal.txt"), [
             "take:    switch-terminal.mp4", "script:  switch-take.sh", f"sha256:  {sums[0]}", f"run:     {RUN}", f"sha256:  {sums[1]}",
             "moments: 5.7 9 10 10.9 12.3 13.5 15", "printed:", *lines])
+
+    def test_no_word_from_outside_brings_the_clock_the_pointer_or_the_smaller_letters_back(self):
+        take = self.take(STAGE_TERM_POINTS="18", STAGE_POINTER="1", CLOCK="yes", clock="yes")
+        self.assertEqual(take.code, 0, take.said)
+        self.assertEqual([line[-9:] for line in take.done if line.startswith("back ")], ["&clock=no"])
+        self.assertEqual(take.read("log.looks"), ["24 points, pointer 0"])
+
+    def test_moments_from_outside_are_not_waited_for_before_the_stage_is_up(self):
+        # The film dies, so the terminal never prints: every pause that was asked for is one of the script's own waits.
+        take = self.take(FILM_DIES="1", MOMENTS="3.111 4.111 5.111 6.111 7.111 8.111 9.111")
+        self.assertEqual(take.code, 1, take.said)
+        self.assertEqual(take.done[:1], ["stage_up"])
+        self.assertEqual(sorted(set(take.read("log.sleeps")) - {"0.05", "1", "2"}), [])
+
+    def test_moments_that_the_terminal_or_the_film_can_not_keep_are_refused_before_the_stage(self):
+        for env, why in (({"MOMENTS": "1 2 3"}, "MOMENTS has 3 numbers, and there are 7 lines"),
+                         ({"MOMENTS": "1 2 3 4 5 6 7 8"}, "MOMENTS has 8 numbers, and there are 7 lines"),
+                         ({"MOMENTS": "1 2 3 4 5 6 soon"}, "a moment is a number of seconds like 12 or 12.5, not soon"),
+                         ({"MOMENTS": "1 2 3 4 5 6 30"}, "the line at 30 s would not be in a film of 18 s"),
+                         ({"MOMENTS": "1 2 3 4 5 6 18"}, "the line at 18 s would not be in a film of 18 s"),
+                         ({"SECONDS_OF_IT": "12"}, "the line at 12.3 s would not be in a film of 12 s"),
+                         ({"SECONDS_OF_IT": "long"}, "SECONDS_OF_IT is a number of seconds like 18 or 18.5, not long")):
+            with self.subTest(**env):
+                take = self.take(**env)
+                self.assertEqual(take.code, 1, take.said)
+                self.assertIn(why, take.said)
+                self.assertEqual(take.done, ["stage_down"])
+                self.assertEqual(take.read("log.sleeps"), [])
 
     def test_a_run_that_failed_a_check_is_not_filmed(self):
         take = self.take((ROOT / RUN).read_text().replace("51 checks, 0 failed", "51 checks, 1 failed"))

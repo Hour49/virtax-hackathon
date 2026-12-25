@@ -98,6 +98,9 @@ Beside a live run, so that the stage stays out of its way:
 - `STAGE_BROWSER_WORDS`: more words for every browser, split at spaces. With a debugging port among them, any program
   of this computer can drive that browser and read its cookies.
 
+For a take that is only read: `STAGE_TERM_POINTS`, the size of a terminal's letters (18 points, never fewer), and
+`STAGE_POINTER=0`, which keeps the pointer out of takes and pictures.
+
 **What it leaves:** a folder `run.*` in `STAGE` for each start, with the takes of that run and one browser profile
 for each window (in `STAGE_PROFILES`, if that is set). The profiles hold the cookies of the people who were signed in.
 Nothing removes these folders.
@@ -203,6 +206,12 @@ command `demo/record/switch-lines FILE` and the seven lines that it prints, each
 terminal stands the plan's line about that run, in two halves: that it is one run, who was killed, and what nobody
 learned about 9 saves. The strip says that the lines come from a stored file at the film's pace, without their times.
 
+This take has no clock and no pointer, and its letters are 24 points. The script sets all three itself, and no word
+from outside changes them. The lines come at our pace, so a running clock beside them would let a viewer read how long
+the server took to be ready again, and nobody measured that. `MOMENTS` (seven seconds, one for each line) and
+`SECONDS_OF_IT` (the take's length) are for the day the voice is recorded. Before the stage comes up the script refuses
+moments that are not one for each line, that are no numbers, or that would come after the take's end.
+
 `switch-lines` prints a line only as the file has it. It leaves the time out, with blanks where a time stood in front,
 and refuses a file in which one of the seven lines is missing or there twice, or whose last count is not "0 failed".
 
@@ -211,9 +220,10 @@ one take at d375f9ca, 18.55 s, 371 pictures where 371 fit. ffmpeg's scene filter
 the film's begin (the command) and at 5.8, 9.1, 12.4 and 13.6 s, where the script asks for lines at 5.7, 9, 12.3 and
 13.5; the three short lines at 10, 10.9 and 15 s change too little for that filter. One picture, at second 16, was
 looked at: all seven lines, the command and both halves of the line above. A take before it, at 0fab2536, had the
-pointer in the picture and a terminal 30 lines higher. The films are not in the repository.
+pointer in the picture and a terminal 30 lines higher. **Neither is for the film:** both show the stage's clock, and
+their letters are 18 points. The films are not in the repository.
 
-`python3 demo/record/test_switch_lines.py` (6 tests) and `python3 demo/record/test_switch_take.py` (3 tests) ran green.
+`python3 demo/record/test_switch_lines.py` (6 tests) and `python3 demo/record/test_switch_take.py` (6 tests) ran green.
 
 ## Rules for a take
 
@@ -223,6 +233,8 @@ They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
 - What stands in for virtax says so in the strip's yellow note for the whole take (`back "...&note=..."`).
 - The strip and the clock are on the screen from the first frame of a take to the last, and the strip's line ends with
   the time at which it asked. With the yellow note of a rehearsal beside it, the end of a long line is cut off.
-- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points), and each
-  person's browser at 150 %.
+  One take has no clock: the terminal with the switch run (`back "...&clock=no"`). It plays a stored file at the film's
+  pace, so a clock in it would show no time of the run.
+- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points, and `stage_up`
+  refuses fewer), and each person's browser at 150 %.
 - No take is sped up. A cut is shown by the clock.
