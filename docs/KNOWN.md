@@ -418,6 +418,9 @@ State them plainly. The README and the video script are written from this file.
     container of its own, and once (`--check`) with Docker Desktop 4.80.0. Also not tried: WSL, rootless Docker, SELinux, AppArmor.
   - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
     container for each person would end that. The demo plays only recorded answers, and we have read their code.
+  - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash
+    handler of the computer doesn't ask for that limit. The one of WSL doesn't (tried on 25 December). That of systemd does, by
+    [its manual](https://man7.org/linux/man-pages/man8/systemd-coredump.8.html).
   - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
     remote Docker.
   - After `kill -9`, the containers of the versions stay until the next start: four, and up to eight of wishes. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
