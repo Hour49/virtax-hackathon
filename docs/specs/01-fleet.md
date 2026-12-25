@@ -142,7 +142,7 @@ With these, a new fork sleeps after **379 seconds** (6 minutes) and goes after *
 | 22 MiB | nothing | 313 s | 8,736 s | 8,736 s | without a limit |
 | 8 MiB | 192 MiB | 1,655 s | 2,184 s | 869 s | once |
 
-So these times are worth as much as two runs on a busy computer. **Not for publishing** before it is measured again.
+So these times are worth as much as two runs on a busy computer. **They may be published only as what our rule gives with today's numbers,** never as something measured. The front page says it like that.
 
 **What the rule leaves out:** the work of writing a fork to the disk, and the visitor who comes while it is just falling asleep. Falling asleep took 2.7 to 6.7 s in six runs of our adapter, and 0.2 to 0.5 s with a tiny program.
 
