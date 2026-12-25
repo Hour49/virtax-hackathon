@@ -37,6 +37,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
+use yours_updates::compare::compare;
 use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
 use yours_updates::old_version::{self, Mixed};
 use yours_updates::pause::OnePause;
@@ -273,6 +274,7 @@ impl UpdateParts {
             observations: mounted.observations.clone(),
             names: live.store.clone(),
             clock: clock.clone(),
+            compare,
         };
         let records = Records {
             live: live.store.clone(),
