@@ -55,7 +55,7 @@ fn is_as_it_should_be(stage: &Stage, program: &Program) -> Option<bool> {
 }
 
 /// A program that begins the update and ends at this place. `false`: it came to the end before.
-fn first(stage: &Stage, place: usize) -> bool {
+pub fn first(stage: &Stage, place: usize) -> bool {
     let program = stage.start(Places::ending_at(place));
     until_it_ends(async {
         if program.updates.recover().await.is_ok() {
@@ -67,7 +67,7 @@ fn first(stage: &Stage, place: usize) -> bool {
 }
 
 /// Every place in one thread or another. Each answers for its own ones.
-fn at_every_place(check: impl Fn(usize) -> bool + Sync) {
+pub fn at_every_place(check: impl Fn(usize) -> bool + Sync) {
     std::thread::scope(|threads| {
         for start in 1..=THREADS {
             let check = &check;

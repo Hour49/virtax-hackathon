@@ -6,6 +6,7 @@ use crate::formats::{FormatOne, Label};
 use crate::text::{Few, Invalid};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::iter::zip;
 use std::mem;
 
 /// The check as it was frozen, and the labels that have another text in the release of its build. The frozen one
@@ -57,6 +58,27 @@ impl SavedCheck {
     /// What was put in, for the result.
     pub fn labels(&self) -> &BTreeMap<Label, Label> {
         &self.labels
+    }
+
+    /// For each step, in their order: the labels that it looks for and that have another text in `now`, as this check has
+    /// them. `now` is this one for another release, so it has the same steps.
+    pub fn renamed_in(&self, now: &Self) -> Vec<Vec<Label>> {
+        let of_steps = |check: &Check| {
+            let mut check = check.clone();
+            let scenes = check.scenes.as_mut_slice().iter_mut();
+            let steps = scenes.flat_map(|scene| scene.steps.as_mut_slice());
+            let labels = steps.map(|step| {
+                let labels = step.labels_looked_for().into_iter();
+                labels.map(|label| label.clone()).collect::<Vec<_>>()
+            });
+            labels.collect::<Vec<_>>()
+        };
+        let steps = zip(of_steps(&self.to_run), of_steps(&now.to_run));
+        let renamed = steps.map(|(before, now)| {
+            let both = zip(before, now).filter(|(before, now)| before != now);
+            both.map(|(before, _)| before).collect()
+        });
+        renamed.collect()
     }
 
     /// This check for the release that comes with this list. It is the same one if no step looks for a label of the

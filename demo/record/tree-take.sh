@@ -20,7 +20,9 @@ MOST_SECONDS=${MOST_SECONDS:-300}      # of the film, only for a run that never 
 RUN_SECONDS=${RUN_SECONDS:-3600}       # until the run is there: it builds first
 ASLEEP_SECONDS=${ASLEEP_SECONDS:-1800} # from `ready` until everybody sleeps
 PAGE_SECONDS=${PAGE_SECONDS:-60}       # until a page shows something
-CLICK_AFTER=${CLICK_AFTER:-24}         # seconds after the tree was loaded. What is left of the 30 is for the wake
+# Seconds after the tree was loaded. What is left of the 30 is for the pointer, about 1, and for the wake: in the run without
+# a film (evidence/everybody-home, 25 December 2026, 07:42 UTC) Cai had his pages 0.7 seconds after he came back.
+CLICK_AFTER=${CLICK_AFTER:-26}
 STAGE_BROWSER_WORDS="${STAGE_BROWSER_WORDS:-} --remote-debugging-port=0 --remote-debugging-address=127.0.0.1"
 STAGE_ARGUMENTS="with TAKE_FACTS=$TAKE_FACTS"
 FORKS=4 # as many people have a version in the run. A leaf that is missing is no sleeping one

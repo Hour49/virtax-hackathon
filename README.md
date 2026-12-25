@@ -34,11 +34,11 @@ as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md)
 
 *A real update, drawn by our page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish a branch, each
 half circle a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
-A red cross is a try that did not pass, the number in a box is the try that passed, a blue leaf a machine that people can use.*
+A red cross is a failed try, the number in a box the try that passed, a blue leaf a machine that people can use.*
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
-and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had a page that was unavailable, and the other two failed [by our own fault](evidence/golden-2/README.md):
-our check types into the field "Deadline", and the release renamed it. In the last run all three stopped there.
+and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, and the other two failed [by our own fault](evidence/golden-2/README.md):
+our check typed into "Deadline", a field that the release had renamed. In the last run all three stopped there. Now the check gets the new name, untried on virtax.
 
 ## What ran, and what didn't pass
 
@@ -47,22 +47,22 @@ our check types into the field "Deadline", and the release renamed it. In the la
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax | **Passed in four of four runs with two sentences, last with [65 of 65 checks](evidence/golden-1/results/golden-1-2026-12-25-065015.txt)** ([with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
 | **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes and 7 before them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. Before the last run, the wishes' checks ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
-| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again. |
+| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but 11 of 20 harmless changes were stopped by mistake, and a person is asked about 8 more.** These are 40 of 60 planned |
+| **Faults that we planted,** beside changes that do no harm | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but 11 of 20 harmless changes were stopped by mistake, and a person is asked about 8 more.** These 40 of 60 planned ran before the release named its new label |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
 The update's four wishes were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
 
-Once, the wish about the child also [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code no longer worked on release 2, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
+Once, the wish about the child also [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke on release 2, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
 
 ## Check us in five minutes
 
-1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts each number of the table,
+1. **Recount it.** `evidence/check-readme` needs only Python, git and the whole history. It counts each number of the table,
    and each result in digits outside of it, in the raw files.
    Only the lines of Rust may be five percent off.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests (with Rust, Docker, uv and jq).
@@ -93,8 +93,8 @@ That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such me
 
 **After an update every page may differ, so we must find out whose fault that is.** The same clicks run
 in [five worlds](crates/updates/src/compare/step.rs): the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
-two is noise. What the release changed for everybody should not be blamed on the wish, but still is when the
-release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above.
+two is noise. What the release changed for everybody should not be blamed on the wish, but a new page or an
+unannounced new label still is: that alone caused five of the eleven mistakes above.
 
 **None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
 compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),

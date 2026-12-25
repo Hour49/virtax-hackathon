@@ -8,8 +8,9 @@ State them plainly. The README and the video script are written from this file.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
-  looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
-  found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
+  looked for a label that the release had renamed. An update can give such a check the new text now, if the owner has confirmed it in the list
+  of the release (#144). Since 25 December release 2 has this entry. The ten wishes have not run again with it, so the number of this test stays. "Moved"
+  doesn't mean right: judges found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
@@ -135,6 +136,24 @@ State them plainly. The README and the video script are written from this file.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
   question for each such wish. A merge needs the old app, and the switch has removed its clean point, the only place where its
   files come from.
+- Whoever was left behind keeps the labels of the old release too, because the list of a release only says what changed since the one before.
+  So if a label was renamed in the update that left them behind, their check doesn't find it in the next one, and the wish stops there. If a
+  later release uses the old text for something else, the check finds the wrong thing.
+- If the owner confirms a wrong pair of labels, and the new text belongs to another field, a check types into the wrong field. An update notices
+  that only if a page or a save then differs. A step that only looks gets weaker too: if it says that a text is not in the field, it looks at
+  the other field, where that text never was, and always passes. So a broken version can come through if no page and no save differs. Whether
+  an entry is right, only the person who reads it can say.
+- Before a wish is built with a new label, an update asks the new app whether the old one is gone there. It doesn't notice every one that is
+  still there. Of two such labels in one form it asks only for the first. Once a form says that its label is gone, nothing more of that scene
+  is asked, so also no later form with the same label. It can't ask a form that only something of the wish finds. And if something in the step
+  is there twice that can be something else than the label, such as two rows with the same words, or two buttons in a form that is found by
+  its heading or its ID, it takes the label for gone. The wish is built all the same then, fails its own check and is left behind. The tries
+  are paid, and the owner doesn't read which label it was.
+- If a try with a new label fails, and the next one ends because the old label is suddenly there again, the question to the AI after that
+  has neither reason. It takes a wish that is built on another wish, and that one has to answer differently the second time (found by
+  reading, not run).
+- If a wish has a field on a page of its own that is called like one of the app, and a release renames the app's field, the check of the wish
+  looks for the new text there too. The page of the wish still has the old one, so the wish is left behind.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
 - The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
@@ -148,8 +167,10 @@ State them plainly. The README and the video script are written from this file.
   leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
-  although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
-  within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
+  although nothing is wrong with it. A wish that is being built for the first time ends if the last of its three questions about
+  the test, or about the code, got no answer, or one that was cut off. Its person reads that we got no answer that we could use, and
+  is asked to send the wish again. If the wish is too big for one answer, that can end in the same way, and the page doesn't say so.
+  A service that fails quickly can end a wish or leave a version behind within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
   question after a lost answer has neither the earlier failure nor the change so far (found by reading, not run).
 - Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
   blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
@@ -167,6 +188,8 @@ State them plainly. The README and the video script are written from this file.
   this (`evidence/golden-2/`). A yes counts for those too, and then the only yes says so: "Yes, also to what I have not seen".
 - An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
   don't replace the program in the middle of an update: let it end, or stop it, first.
+- A program from before renamed labels can't read the row of a version whose check got one. So after the first update with such a label,
+  nobody can go back to it.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
@@ -179,7 +202,7 @@ State them plainly. The README and the video script are written from this file.
   The test of an old version still opens all three with live data. In such a school no old version counts as safe, and its people get the main app until they
   have a new version. The update goes on for everybody else.
 - **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
-  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. All of this was measured before release 2 had its entry for the renamed label (#144). For two of the 19, names of other pupils on a page or
   in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
   "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
@@ -451,7 +474,7 @@ State them plainly. The README and the video script are written from this file.
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed six times (runs 8, 10, 13, 14, 15 and 16), with 42, 46, 47, 47, 50 and 48 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
   a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. Four normal runs with this repair have passed (runs 13, 14, 15 and 16, no page over 2 s). Their ledger was on another disk than that of run 12, so they don't show which of the two helped, or that the repair is enough on a slow disk. A page that wakes or starts a machine still waits for the disk. Six passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
-  buttons call, in runs 10, 11, 13, 14 and 16 it used the owner's pages, and in run 15, the filmed one, a script pressed the buttons there with a pointer in a browser. One of the four wishes stayed on its old version each time, as expected, in runs 8 and 10 to 16 at the same step. That is our gap and not the AI's: the wish's own check still types into the field "Deadline", which release 2 calls "Due date and time", and the product can't take over a renamed label yet (#144). The AI hears that a step failed, but not which label it looked for. With the AI's text the three scenes of the check before that step passed; git's version stopped in the first scene in runs 8, 10 and 11, with a 502. The last scene, which looks at the finished page, ran each time, but what it said is not stored. It can't have passed, because it looks for the task that the failed step should have set. So nobody has shown that the page is right to the end. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
+  buttons call, in runs 10, 11, 13, 14 and 16 it used the owner's pages, and in run 15, the filmed one, a script pressed the buttons there with a pointer in a browser. One of the four wishes stayed on its old version each time, as expected, in runs 8 and 10 to 16 at the same step. That was our gap and not the AI's: the wish's own check typed into the field "Deadline", which release 2 calls "Due date and time", and the product couldn't take over a renamed label then. Now it can, and release 2 names this one (#144), but no run on virtax has shown yet whether the wish comes along with it. The AI hears that a step failed, but not which label it looked for. With the AI's text the three scenes of the check before that step passed; git's version stopped in the first scene in runs 8, 10 and 11, with a 502. The last scene, which looks at the finished page, ran each time, but what it said is not stored. It can't have passed, because it looks for the task that the failed step should have set. So nobody has shown that the page is right to the end. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -601,7 +624,7 @@ State them plainly. The README and the video script are written from this file.
     a version, and every wish. A new start of the demo helps.
   - A `docker` command that hangs has no time limit. No new version comes then, and Ctrl-C waits for it too, so only `kill -9` ends the demo.
   - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
-  - If a recorded answer ever failed its test, the page would say "We tried three times and it didn't work." The demo has tried once and has no second answer.
+  - If a recorded answer ever failed its test, the page would say "We asked the AI three times and got no answer that we could use. Please ask again." Asking again would not help: the demo has one answer for each question, and no second one.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran

@@ -618,6 +618,10 @@ pub(super) fn ended<'a>(
         Stand::Read {
             last: Some(Unusable { answer: None, .. }),
             ..
+        }
+        | Stand::Frozen {
+            last: Some(Unusable { answer: None, .. }),
+            ..
         } => End::No(No::NoAnswer),
         Stand::Read { .. } => End::No(No::NoCheck),
         Stand::Frozen { .. } => End::No(No::NoCode),
