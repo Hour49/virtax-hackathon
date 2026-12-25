@@ -4,6 +4,7 @@
 #     evidence/faults/run.sh              all lines of lines.json
 #     evidence/faults/run.sh F01 H03      only these, and their wishes without a fault
 #     OLD_LABEL=1 evidence/faults/run.sh  the same with a release 2 that has not renamed the label "Deadline"
+#     ASK_ABOUT_NAMES=1 evidence/faults/run.sh  the same without the rule about names, so F13 and F14 ask a person and are not stopped
 #     KEEP=FILE evidence/faults/run.sh H10  also writes FILE, the recording of the page "Try to get a mistake past us" (spec 09)
 #
 # It needs Docker, uv and jq, and no virtax, no key and no AI. Each wish has a network of its own without a way out, so
@@ -96,7 +97,7 @@ one_wish() { # WISH
     mkdir "$work/said-$1"
     docker run --rm --name "$name-tests" --label "$LABEL" --network "$name" --network-alias data --memory 1g \
         --user "$(id -u):$(id -g)" -v "$ROOT:$ROOT:ro" -v "$program:$program:ro" -v "$plan:/plan.json:ro" -v "$work/said-$1:/said" \
-        -e OLD_LABEL="${OLD_LABEL:-}" -e FAULTS_PLAN=/plan.json -e FAULTS_SAID=/said/lines -e FAULTS_KEPT="${KEEP:+/said}" -w "$ROOT/apps/control" \
+        -e OLD_LABEL="${OLD_LABEL:-}" -e ASK_ABOUT_NAMES="${ASK_ABOUT_NAMES:-}" -e FAULTS_PLAN=/plan.json -e FAULTS_SAID=/said/lines -e FAULTS_KEPT="${KEEP:+/said}" -w "$ROOT/apps/control" \
         --entrypoint "$program" "$RUN:1" --ignored --nocapture >"$work/tests-$1" 2>&1 ||
         { echo "wish $1 failed:" >&2; tail -20 "$work/tests-$1" >&2; return 1; }
     echo "wish $1: $(wc -l <"$work/said-$1/lines") lines"
@@ -111,7 +112,7 @@ jq -r 'map(.wish) | unique[]' "$work/plan.json" | xargs -P "${AT_ONCE:-3}" -I{} 
 mkdir -p "$HERE/results"
 file=$HERE/results/$(date -u +%F-%H%M%S).json
 changed=$(not_committed)
-command="${OLD_LABEL:+OLD_LABEL=$OLD_LABEL }evidence/faults/run.sh${*:+ $*}" date=$(date -u +%FT%TZ)
+command="${OLD_LABEL:+OLD_LABEL=$OLD_LABEL }${ASK_ABOUT_NAMES:+ASK_ABOUT_NAMES=$ASK_ABOUT_NAMES }evidence/faults/run.sh${*:+ $*}" date=$(date -u +%FT%TZ)
 commit="$(git rev-parse HEAD)${changed:+ with changes that are not committed}"
 cat "$work"/said-*/lines | jq -s --arg command "$command" --arg date "$date" --arg commit "$commit" \
     '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", lines: sort_by(.id)}' >"$file"

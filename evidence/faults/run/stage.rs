@@ -472,7 +472,11 @@ impl Stage {
             new,
             new_with_wish,
         };
-        let input = recorder.record(&five).await.unwrap();
+        let mut input = recorder.record(&five).await.unwrap();
+        // Without them the rule about names knows nobody, so the owner is asked about F13 and F14.
+        if std::env::var("ASK_ABOUT_NAMES").is_ok_and(|set| !set.is_empty()) {
+            input.people.clear();
+        }
         for world in &worlds {
             self.copier.drop_world(&world.id).await.unwrap();
         }
