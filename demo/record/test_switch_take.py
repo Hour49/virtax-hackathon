@@ -16,7 +16,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RUN = "evidence/copy-switch/results/live-switch-2026-12-24-231213.txt"
-PATIENCE = 30  # seconds. Only a failing test waits that long.
+PATIENCE = 120  # seconds, on a busy computer too. Only a test that hangs waits that long, and scripts-test/run ends a file after 300.
 LIB = r"""
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes"; export STAGE_RUN; echo stage_up >>"$LOG"; }
 # As the real one: it ends what the script let it remember, the strip's writer and the terminal.

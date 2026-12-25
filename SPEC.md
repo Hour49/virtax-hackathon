@@ -137,6 +137,7 @@ Most people are idle most of the time. When a fork is idle, a rule decides what 
 - **An open page or an unsaved draft does not keep a fork awake.** Nobody can see an open tab. The draft is in the browser, so nothing is lost when the fork sleeps. The next click only waits a little longer.
 - **Later:** learn when each version is busy and have forks ready in time. We keep this only if it beats the simple rule on the same recorded clicks.
 - **The rule decides cost, never safety.** It cannot move anyone from a private fork to a shared VM.
+- **It has run on virtax once** (25 December 2026, test programs as four people): all four machines slept by this rule, and each person came back to their wish and the last save. **It saved little memory there:** machines and points held 365 MiB awake, 322 asleep and 402 when all were back. virtax's storage rose from 3,264 to 4,032 MiB and stayed so until the end of the run ([the run](evidence/everybody-home/README.md)).
 
 This is close to what serverless platforms do, and we say so. What is different is what runs on it: many versions of one app that must all survive its updates.
 

@@ -337,7 +337,7 @@ impl Shares {
         Ok(all)
     }
 
-    /// `control` calls it in the background, right after its start and then every minute. In this order:
+    /// `control` has to call it in the background, right after its start and then every minute. In this order:
     ///
     /// 1. It ends each operation of sharing that was cut off or had to wait.
     /// 2. A version whose row says `Shared` without an approval for its build becomes `OwnerRefused`, so that an

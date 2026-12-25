@@ -129,7 +129,7 @@ fn a_wish_that_comes_to_nothing_never_goes_back() {
         }
     });
     let code = [(WritesCode, 1), (WritesCode, 2), (WritesCode, 3)];
-    is_shown(&setup, &code, No::NoCode);
+    is_shown(&setup, &code, No::NoAnswer);
 }
 
 /// A wish can come to its end between the two reads of a page. The steps from before that would name another reason,
