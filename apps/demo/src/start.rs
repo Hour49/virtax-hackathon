@@ -369,7 +369,7 @@ impl Demo<'_> {
     fn tells(&mut self, why: &str) {
         let said = writeln!(
             self.says,
-            "\nTrouble with a new version: {why}.\nIts wish waits and is tried again. Everybody else goes on."
+            "\nTrouble with a new version: {why}.\nA wish that needs it waits and is tried again. Everybody else goes on."
         );
         let _ = said.and_then(|()| self.says.flush());
     }
