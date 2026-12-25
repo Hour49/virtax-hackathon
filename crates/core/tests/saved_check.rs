@@ -129,6 +129,22 @@ fn a_label_gets_its_new_text_where_a_step_looks_for_it_and_nowhere_else() {
     assert_eq!(*now.names(), everywhere().names, "the AI sees no change");
 }
 
+/// Whoever proves that the new app has the old text nowhere has to know at which steps that counts.
+#[test]
+fn each_step_says_which_of_its_labels_has_another_text_now() {
+    let saved = SavedCheck::from(everywhere());
+    let once = next(&saved, ("Colour", "Shade"));
+    let twice = next(&once, ("Shade", "Tone"));
+    for (before, now, text) in [(&saved, &once, "Colour"), (&once, &twice, "Shade")] {
+        let steps = before.renamed_in(now);
+        let numbers: Vec<_> = steps.iter().map(Vec::len).collect();
+        assert_eq!(numbers, [0, 0, 3, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0]);
+        let mut labels = steps.iter().flatten();
+        assert!(labels.all(|label| label.as_str() == text), "{steps:?}");
+    }
+    assert!(saved.renamed_in(&saved).iter().all(Vec::is_empty));
+}
+
 /// `renamed.py` changed the checks of first test 2 by hand, and the numbers from that are published. Its new text
 /// is that of a real release, so an invented one stands for it here.
 #[test]

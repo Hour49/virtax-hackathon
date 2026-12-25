@@ -433,7 +433,7 @@ class Kills(unittest.TestCase):
         text = page.one("data-part", "kills").text
         self.assertIn("A test program with the same code moved everybody", text)
         self.assertIn("does not show a pause that our switch has since then", text)
-        self.assertIn("No run on virtax has shown it yet", text)
+        self.assertIn("One update on virtax has had that pause, on 25 December 2026, and nothing was killed in it", text)
         self.assertNotIn("made without a run", text)
         self.assertNotIn("our controller", page.one("data-count", "kills").text)
 

@@ -550,7 +550,7 @@ impl Town {
     pub async fn where_a_wish_joins_the_list_later() -> Self {
         let was_asked = AtomicBool::new(false);
         let pages = FakeFourWay::new(move |worlds| {
-            let is_anas = *worlds.check == check_for("the wish steps works");
+            let is_anas = *worlds.old_check == check_for("the wish steps works");
             let asks = is_anas && !was_asked.swap(true, Ordering::SeqCst);
             Compared {
                 verdict: if asks {
