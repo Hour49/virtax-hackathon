@@ -2,6 +2,7 @@
 //! between the browser and the run is the real program. What each page shows has tests of its own in
 //! `manage_updates/` and `manage_map/`.
 
+use crate::owner::to_read;
 use crate::shell::status;
 use crate::town::{ANA, BEN, NOT_REACHED, OWNER, Town, VISITOR, ZOE, between};
 use std::collections::BTreeSet;
@@ -241,6 +242,12 @@ async fn a_wish_that_nobody_saw_with_live_data_goes_live_only_after_the_owner_ha
     // Before the button, or somebody presses it without having seen the list.
     let (list, _) = updates.split_once(&button).unwrap();
     assert_eq!(list.matches(NOT_REACHED).count(), 2, "{list}");
+    // The owner of the live run finds the same on this page, and nothing on one without a list.
+    let read = to_read(&updates).unwrap();
+    let mut wishes: Vec<_> = read.iter().map(|(wish, _)| wish.as_str()).collect();
+    wishes.sort_unstable();
+    assert_eq!(wishes, ["notes", "steps"]);
+    assert!(read.iter().all(|(_, step)| step == NOT_REACHED), "{read:?}");
     // There are no two pages to compare, and no page looks different.
     assert!(!updates.contains(&look("")), "{updates}");
     assert!(!updates.contains("looks different"), "{updates}");
@@ -255,6 +262,7 @@ async fn a_wish_that_nobody_saw_with_live_data_goes_live_only_after_the_owner_ha
     let said = "the owner has read what nobody saw.";
     assert_eq!(updates.matches(said).count(), 2, "{updates}");
     assert!(!updates.contains("The owner said yes"), "{updates}");
+    assert_eq!(to_read(&updates), Ok(vec![]));
     for name in [ANA, BEN] {
         assert!(town.sees(name).await.contains("the wish"), "{name}");
     }
