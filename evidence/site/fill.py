@@ -767,7 +767,7 @@ def tree(golden=pathlib.Path(__file__).resolve().parents[1] / "golden-2"):
 
     values, letters = {}, iter("abcdefgh")
     for branch, (wish, person) in TREE_BRANCHES.items():
-        crosses = [tuple(map(float, place)) for number, *place in drawn if number == branch]
+        crosses = sorted((tuple(map(float, place)) for number, *place in drawn if number == branch), key=lambda place: place[2])  # the letters read from left to right
         for number, place in zip(sorted(versions[wish]["failures"], key=int), crosses, strict=True):
             letter, built = next(letters), made.get((wish, int(number)))
             if built is None:
