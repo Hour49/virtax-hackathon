@@ -59,7 +59,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads,looks,got} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads,looks,got,history} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/"{answers,spent.jsonl} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     take_hears over "$code" || true
@@ -393,6 +393,7 @@ expect "nobody saw a broken page: of those who look, and of those who save" "0 0
 expect "no save was refused in the whole run" 0 "$(awk '$4 == "refused"' "$work/saves" | wc -l)"
 expect "each page with messages that the parent saw is a line in looks" "$(awk '$3 == "parent-1" && $4 == "page"' "$work/seen" | wc -l)" \
     "$(jq -s '[.[] | select(.who == "parent-1" and has("saves"))] | length' "$work/looks")"
+nobody_saw_it_lost
 # Whoever has the app open at the switch hears of it at the next click, once (spec 03, status 409).
 echo "            told of the update in the page that was open: $(awk '$4 == "told-of-the-update" { printf "%s after %d ms, ", $3, $2 - since }' since="$switches" "$work/seen")"
 expect "nobody was told of the update twice, or before the switch" 0 "$(awk -v since="$switches" \
