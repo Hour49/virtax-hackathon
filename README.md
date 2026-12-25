@@ -19,7 +19,7 @@ its check runs on invented data, and its pages and saves are compared on a copy 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
 
-**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. And once more, both ran one after the other in one installation.
+**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. Once more, both ran in one installation.
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
@@ -69,8 +69,7 @@ That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such me
 **After an update every page may look different, so we must find out whose fault each difference is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
-release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above. The rest is judged
-[step by step](crates/updates/src/compare/step.rs), on pages and saves.
+release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above.
 
 **None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
 compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
