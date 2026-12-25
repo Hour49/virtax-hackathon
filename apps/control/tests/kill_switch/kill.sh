@@ -87,8 +87,9 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
     # A statement ends after 10 seconds. If this one had, control would have gone on to something else before the kill.
     expect "its statement still waited after the kill" 1 "$(of_the_lock "$live" 'NOT granted')"
     echo "            the database was held for $((ended - at)) ms, until the kill was over"
-    cp "$work"/live.ledger* "$work/killed/"
-    expect "the ledger was at this step" "$2: started" "$(python3 "$FOLDER/ledger.py" "$work/killed/live.ledger" step)"
+    mkdir "$work/killed/$1" # one folder for each kill
+    cp "$work"/live.ledger* "$work/killed/$1/"
+    expect "the ledger was at this step" "$2: started" "$(python3 "$FOLDER/ledger.py" "$work/killed/$1/live.ledger" step)"
     lets_go "$live"
 }
 

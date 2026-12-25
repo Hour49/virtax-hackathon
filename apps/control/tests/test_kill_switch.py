@@ -74,6 +74,7 @@ def run(commands, control="trap 'exit 0' TERM; echo ready; while :; do sleep 0.0
         shutil.copy(shutil.which("bash"), work / "bin/control")
         (work / "live.json").write_text(control)
         ledger(work / "live.ledger", at)
+        ledger(work / "later.ledger", "let saves in")
         done = subprocess.run(["bash", "-c", f"{SCRIPT}{commands}\necho \"failed: $failed\"", "bash", str(HERE), str(work)], text=True, timeout=60,
                               env={"PATH": "/usr/bin:/bin", "ROW": "release-1 f 1 0"} | env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         calls = work / "calls"
@@ -95,6 +96,18 @@ class Kill(unittest.TestCase):
         said, calls = run('begins_and_is_killed after "let saves in" "release-2 f 1 0"', at="let saves in", ROW="release-2 f 1 0")
         self.assertIn("failed: 0\n", said)
         self.assertIn("trigger on gate in db-1", calls)
+
+    def test_the_ledger_of_each_kill_is_kept(self):
+        # Between the two kills the ledger comes to the second step, as in the live run.
+        said, _ = run(f"""{BEFORE}
+starts_again
+stop_answers
+cp "$work/later.ledger" "$work/live.ledger"
+rm "$work/begun"
+ROW="release-2 f 1 0"
+begins_and_is_killed after "let saves in" "release-2 f 1 0"
+for one in before after; do echo "$one: $(python3 "$HERE/kill_switch/ledger.py" "$work/killed/$one/live.ledger" step)"; done""")
+        self.assertIn("before: switch: started\nafter: let saves in: started\nfailed: 0\n", said)
 
     def test_a_kill_somewhere_else_is_red(self):
         for why, red, options in (("another row", "the columns of this step", {"ROW": "release-1 t 0 1"}),
