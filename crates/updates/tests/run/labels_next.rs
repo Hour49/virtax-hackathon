@@ -8,12 +8,14 @@ use yours_core::ports::versions::LastFailure;
 use yours_testkit::answers::check_run;
 use yours_testkit::build::looks_for;
 
-/// Only a reason that names a label of the list stays with the owner.
+/// Only a reason that names a label of the list stays with the owner. "check" is a label here and also a word in the reason,
+/// and that names none.
 #[test]
 fn a_failure_that_names_no_label_still_reaches_the_next_question() {
     for (fault, is_of_its_check) in [(BROKEN, true), (BREAKS_APP, false)] {
         let tries: &'static [&'static str] = vec![fault, GOOD].leak();
         let stage = school(&[steps(tries)], &["steps"]);
+        stage.renames(&[("Colour", "Shade"), ("check", "test")]);
         let program = stage.updates();
         assert!(stage.check(&program), "it {fault}");
         let orders = stage.builds.orders();
