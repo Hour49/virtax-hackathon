@@ -329,7 +329,7 @@ class Numbers(unittest.TestCase):
 
     def test_the_harmless_changes_are_counted_in_the_stored_run_of_their_day_and_not_in_the_readme(self):
         # A later run changes the README's sentence. The film names the day of its run, so nothing of it turns red.
-        readme = changed(changed(README, "but 11 of 20 harmless", "but 10 of 20 harmless"), "asked about 8 more", "asked about 9 more")
+        readme = changed(changed(README, "but 7 of 20 harmless", "but 6 of 20 harmless"), "asked about 12 more", "asked about 13 more")
         self.assertEqual(self.failed(readme=readme), [])
 
     def test_a_stored_run_that_counts_otherwise_is_red_wherever_the_film_has_its_numbers(self):

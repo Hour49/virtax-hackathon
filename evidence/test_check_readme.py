@@ -152,6 +152,15 @@ def forget(line):
     return change
 
 
+def now_says(line, word):
+    """The comparison comes to another end about this line. Its steps stay, so a fault is still noticed."""
+    def change(result):
+        its = next(one for one in result["lines"] if one["id"] == line)
+        for kind in ("comparison", "comparison_with_the_owners_journeys"):
+            its[kind]["overall"] = {"says": word}
+    return change
+
+
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
 GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-2246.json"
@@ -553,6 +562,11 @@ CHANGES = {
     "a fault less was noticed before the rule": ([FAULTS], lambda: with_json(faults_before(), forget("F01")), [-1, 1]),
     "no harmless change is stopped": ([FAULTS], lambda: with_json(faults(), no_harmless_change_is_stopped), []),
     "a planned fault less": ([FAULTS], one_planned_fault_less, [-1]),
+    "one faulty version is not stopped any more": ([FAULTS], lambda: with_json(faults(), now_says("F14", "asks")), [-1]),
+    "the run is from another day": ([FAULTS], lambda: with_json(faults(), lambda result: result.update(date="2026-12-26T09:00:00Z")), [1]),
+    "the film's run stopped one more": ([FAULTS], lambda: with_json(faults_before(), now_says("H01", "failed")), [1]),
+    "the film's run asked about one more": ([FAULTS], lambda: with_json(faults_before(), now_says("H01", "asks")), [1]),
+    "the film's run is from another day": ([FAULTS], lambda: with_json(faults_before(), lambda result: result.update(date="2026-12-23T16:22:00Z")), [-1]),
     "the wish is gone in one run": ([PIXELFED_ROW], lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
     "another check of one run failed": ([PIXELFED_ROW], lambda: once(PIXELFED, ANSWERED, ANSWERED.replace("ok  ", "FAILED  ")), [-1]),
     "two wishes": ([PIXELFED_ROW], two_wishes_laid_over_the_release, [1]),

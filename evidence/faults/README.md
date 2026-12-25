@@ -16,6 +16,29 @@ python3 evidence/faults/test_show.py    # the counting itself
 comparison, and the checks and journeys of the owner. Fakes: virtax and the database. The versions are the ones that the AI built in
 [first test 2](../first-test-2/RESULT.md).
 
+## The newest run: all forty lines, 25 December 2026
+
+**19 of 20 faults are noticed by at least one test. The comparison stops 7 of 20 harmless changes by mistake, and asks a person about 12 more.** Only H01 goes through without a person.
+One run ([result](results/2026-12-25-084023.json), commit e281e17f), with the entry for the renamed label that the owner of release 2 has signed (#144), and with the change for H11 (#260). The README of the project
+has the numbers of this run. The film shows those of 24 December, with their day: 11 and 8.
+
+| Test | Sees, of 20 faults | Stops, of 20 harmless changes | Asks a person about, of these 20 |
+|---|---|---|---|
+| The app's own checks | 3 | 2 | |
+| The check of the wish | 8 | 3 | |
+| The comparison, with the steps of the check alone | 12 | 5 | 14 |
+| The comparison, with the owner's journeys too | 17 | 7 | 12 |
+
+- **The price:** our tests stop 18 of the 20 faulty versions and no longer 19. F17 was stopped only by accident, because of the renamed label. Now a person is asked about it, at the same steps as about
+  the right version of its wish. And a version that forgets one piece of a list, such as the tasks of the second class, was stopped for its reads before. On a page that the wish changes, only a person is
+  asked now, and they have to notice it. None of the twenty faults forgets a piece, so no number here shows how often somebody would.
+- **Four of the eleven false alarms below are gone:** H03, H05 and H16, which came only from the label, and H11, which has a rule of its own now. We had seen all four before we made these changes, as with
+  F13 and F14. So this run is no proof for changes that we have not seen.
+- **What is left,** by the causes in the table further down: the page that is new in the release (H07 and H18), and the change itself (H10, H12, H17, H20 and H21).
+- The right versions of three wishes are stopped as soon as release 2 comes, without any change of ours: 5, 7 and 10. Before, it was five, with 2 and 4.
+- **Our guesses** ([EXPECTED-9.md](EXPECTED-9.md)) were committed before the run, and all of them were right, down to the single steps. Against the run with the made-up entry (073226, in the next part), 11 steps have
+  another answer, the ones that we had named: 3 of H11, and step 10 of both teachers in the four versions of wish 10. A person is asked at all of them now. No other step of the two comparisons has moved.
+
 ## H03, H05 and F05, each side with the label of its own release, 25 December 2026
 
 **The comparison no longer stops H03 and H05. It asks a person about both.** One run of these three lines and of the right versions of their wishes
@@ -41,8 +64,7 @@ every step ([result](results/2026-12-25-082201.json), commit 39a6d459, one run).
   by accident, because of this label. Now a person is asked about it, at the same steps as about the right version of its wish.
   [EXPECTED-8.md](EXPECTED-8.md) was committed before the run, and all of it came out, with the answer at each of the 3,757 steps that it decides. Of the 75 steps that it left open, 16 are stopped, all for
   their reads: steps 8 and 10 of both teachers, in the four lines of wish 10.
-- **The numbers of the forty lines below are without an entry,** and stay as they are until all forty have run with the one of the release, which the owner has signed: 11 of 20 harmless
-  changes are stopped there, and 10 with the change for H11. Three of them (H03, H05 and H16) are stopped only because of this label.
+- **The runs of all forty lines further down are without an entry.** Three of their false alarms (H03, H05 and H16) come only from this label.
 
 ## The same forty with the rule about names, 24 December 2026
 
@@ -84,7 +106,7 @@ every step ([result](results/2026-12-25-082201.json), commit 39a6d459, one run).
   - *H11 is the only line that changes sides.* We knew it, and the rule was made for it. So this is no proof for changes that we have not seen.
   - *19 steps have another answer,* the same ones that we had named before the run ([EXPECTED-9.md](EXPECTED-9.md)): 3 of H11, and 16 of the four versions of wish 10. There the right version has
     no finding at two steps any more, and at the other 14 the reason is the page and no longer the reads.
-  - *It ran without an entry for the new label* (#144). Release 2 got its entry right after this run. What EXPECTED-9.md says about the forty lines with an entry is still a guess.
+  - *It ran without an entry for the new label* (#144). Release 2 got its entry right after this run. The newest run, at the top, has it.
 
 The part below is the run before, without the rule.
 
@@ -127,7 +149,8 @@ happen. Our guesses for the thirty new ones ([EXPECTED-3.md](EXPECTED-3.md)) wer
 The right versions of five wishes are stopped as soon as release 2 comes, without any change of ours: 2 and 4 only by the label, 5 only by the new page, 7 and 10 by both.
 
 **With the old label kept** ([result](results/2026-12-24-162410.json)) the comparison stops 8 and asks about 9, and at least one test notices 19 of 20 faults, all but F17. So this one label hides F13 and F14 from
-us and makes three of the false alarms. This run explains the first one and doesn't replace it. When it ran, the product couldn't change a label in a check (#144).
+us and makes three of the false alarms. **The price:** our tests stop 16 of the 20 faulty versions there, and 17 with the new label. A person is asked about F03, F13, F14 and F17.
+This run explains the first one and doesn't replace it. When it ran, the product couldn't change a label in a check (#144).
 
 **Where our guesses for the thirty were wrong**
 
@@ -221,8 +244,9 @@ F04 showed that nobody looks as the person who asked for the wish. So whoever ma
 ## Limits
 
 - "Without a fault" means the version that the AI built. Judges found something wrong in some of them ([RESULT.md](../first-test-2/RESULT.md)).
-- The checks of six wishes (2, 3, 4, 5, 7 and 10) fill in the renamed field. In every run up to commit 71e54468 (25 December) they had one label on both sides: the new one, put in by hand as in
-  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Since then each side looks for the label of its own release, as in an update (#144). **The new one is from the entry
+- The checks of six wishes (2, 3, 4, 5, 7 and 10) fill in the renamed field. In most runs, also in some of 25 December, they had one label on both sides: the new one, put in by hand as in
+  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Only the runs at e8ca3546, 8bfc198c, 39a6d459 and e281e17f have the code of #144.
+  There each side looks for the label of its own release, as in an update. **The new one is from the entry
   in the `release.json` of release 2, if its owner has signed it. Else [versions.py](versions.py) makes one up in memory,** as in the runs at e8ca3546 and 8bfc198c, from before release 2 had one.
   The run says which of the two it has, and so does `new_labels` in its result.
 - F04 is built from what the check does, which is the worst case that the list describes.

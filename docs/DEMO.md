@@ -155,8 +155,10 @@ If the speaker needs air, these go first: "A fork needs more memory than a conta
   comparison passed the next answer: both checks passed and the comparison said "looks different", so the owner decided, and said yes
   (a test program on the owner's pages). That the comparison finds every mistake (of 20
   planted faults, 19 were noticed by at least one of our tests, two of them by a rule that we wrote after we had seen them slip
-  through, and before it 17; `evidence/faults/README.md`, in `next`. Never the 19 without the 11 of 20
-  harmless changes that the comparison stops by mistake, and never the 11 without the 8 more that a person is asked about) or is always right. "All five at the
+  through, and before it 17; `evidence/faults/README.md`, in `next`. Never the 19 without what the
+  comparison did with the 20 harmless changes on the same day: on 24 December, which the film shows, it stopped 11 by mistake and asked a person about 8 more;
+  on 25 December, after we had repaired four that we knew, it was 7 and 12. And never the 7 without its price: our tests stop 18 of the 20 faulty versions and no longer 19, and a version that
+  forgets a piece of a list is only asked about) or is always right. "All five at the
   same moment": it goes step by step, and no copy begins a step before the others are done. A count for a copy that the run did not
   store (run 11 stored how often each copy saved a message at that step). That every cross on the tree is a planted mistake: two of
   the six are. "A copy of what people do": we wrote the day, and the school is invented.
