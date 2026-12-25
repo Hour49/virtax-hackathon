@@ -212,8 +212,9 @@ F04 showed that nobody looks as the person who asked for the wish. So whoever ma
 
 - "Without a fault" means the version that the AI built. Judges found something wrong in some of them ([RESULT.md](../first-test-2/RESULT.md)).
 - The checks of six wishes (2, 3, 4, 5, 7 and 10) fill in the renamed field. In every run up to commit 71e54468 (25 December) they had one label on both sides: the new one, put in by hand as in
-  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Since then each side looks for the label of its own release, as in an update (#144). **[run/stage.rs](run/stage.rs)
-  makes up the entry in memory,** because release 2 had no list of labels when it was written. The release has the same entry now, signed by the owner. No run has read that one yet.
+  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Since then each side looks for the label of its own release, as in an update (#144). **The new one is from the entry
+  in the `release.json` of release 2, if its owner has signed it. Else [versions.py](versions.py) makes one up in memory,** as in the runs at e8ca3546 and 8bfc198c, from before release 2 had one.
+  The run says which of the two it has, and so does `new_labels` in its result.
 - F04 is built from what the check does, which is the worst case that the list describes.
 - H02, H03 and H04 change a copy of release 2, because it has no such change itself. Its list has blocks already, so in H03 it becomes a table. In H05 the new name
   is that of setting a task and not of handing in, because that is the one that release 2 has.
