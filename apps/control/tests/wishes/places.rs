@@ -46,6 +46,7 @@ fn passed_without(parts: &[(u8, &str, &[u8])], not_looked_at: &[u8]) -> Trying {
         not_noticed: parts.collect(),
         not_looked_at: not_looked_at.to_vec(),
         cards: vec![],
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     }
 }
 
