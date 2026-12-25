@@ -14,6 +14,8 @@
 //                          this release. Our own pages in that frame ("One moment, we are updating") are neither
 //                          A selector that begins with "app:" is looked for in the app, inside of our frame. It is not
 //                          scrolled there: our frame runs no scripts, and the wait for the scrolling would never end
+//   count SELECTOR         how many of them somebody can see
+//   reload                 "X Y" of the browser's own button, in a window with an address bar
 //   scrolls SELECTOR       brings the first of them to the top of the window, as slowly as a person does
 //   value SELECTOR         what is typed there
 //   tells                  one line of JSON for the notes of the take
@@ -39,6 +41,7 @@ async function windowOf(name) {
   return windows.get(name);
 }
 const APP = /^app:/;
+const RELOAD = { x: 88, above: 20 };
 async function first(page, selectors) {
   for (const one of selectors) {
     const place = APP.test(one) ? await inside(page) : page;
@@ -73,12 +76,26 @@ const does = {
       x: screenX + (outerWidth - innerWidth) / 2, y: screenY + outerHeight - innerHeight, scale: devicePixelRatio,
       wide: innerWidth, high: innerHeight }));
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    if (x < 0 || y < 0 || x >= window.wide || y >= window.high) throw new Error(`${words.join(" or ")} is outside of the window`);
+    // What the app has scrolled away lies behind our bar, above the frame.
+    const top = words.some((one) => APP.test(one)) ? (await (await (await inside(page)).frameElement()).boundingBox()).y : 0;
+    if (x < 0 || y < top || x >= window.wide || y >= window.high) throw new Error(`${words.join(" or ")} is outside of the window`);
     return `${Math.round((window.x + x) * window.scale)} ${Math.round((window.y + y) * window.scale)}`;
   },
   async shows(page, words) {
     const seen = ["old", "new"].includes(words[0]) ? (await release(page)) === words[0] : await first(page, words);
     return seen ? "yes" : "no";
+  },
+  async count(page, words) {
+    const place = APP.test(words[0]) ? await inside(page) : page;
+    if (!place) return 0;
+    let seen = 0;
+    for (const one of await place.locator(words[0].replace(APP, "")).all()) if (await one.isVisible()) seen += 1;
+    return seen;
+  },
+  // No page can be asked where the browser's button is. It is the third one of the bar, right above the page.
+  async reload(page) {
+    const window = await page.evaluate(() => ({ x: screenX, y: screenY + outerHeight - innerHeight, scale: devicePixelRatio }));
+    return `${Math.round((window.x + RELOAD.x) * window.scale)} ${Math.round((window.y - RELOAD.above) * window.scale)}`;
   },
   async scrolls(page, words) {
     const found = await first(page, words);
