@@ -13,9 +13,18 @@ and not yet what we measured: in our first test, with scripts and before our pro
 **See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures), and
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
 
+**Make a wish yourself,** without virtax or an AI key, on Linux with Docker, Rust and a C compiler:
+
+```bash
+demo/start
+```
+
+It says what to open, and plays what an AI answered to [three wishes](docs/DEMO.md) on 24 December. The test after that is real: the check has to fail without the wish and pass with it.
+Then you try it, and keep it or not. Containers stand in for virtax, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
+
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
-its check runs on invented data, and its pages and saves are compared on a copy of the live system.
+and its check runs on invented data, not on those forks.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
@@ -77,8 +86,7 @@ or let [an AI rewrite a patch](https://github.com/with-fh/forkhub) for each rele
 and found no other system that does.
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
-[only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
-everything can be taken back, after it nothing. Tests on fakes [end our program at every
+[only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Tests on fakes [end our program at every
 place](crates/updates/tests/run/crash.rs). On virtax, [a run](evidence/copy-switch/README.md) before the table's kills, after two that failed,
 killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
 
@@ -129,21 +137,19 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 - For most traits [the same tests](crates/testkit/src/suite) run
   against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. Until 24 December a kinder fake hid that our server could not build any wish.
 - An attack has to work without its defence, or stopping it proves nothing.
-- The AI proposes and the code decides. The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
+- The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
 More: [one text for each part](docs/specs), and [the plan](SPEC.md).
 
-**Ten minutes? Five files:**
+**Ten minutes? Three files:**
 
-- [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks
-- [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking
 - [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): a copy of the live database wakes up with open connections and locks
 - [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): the moment when everybody moves
 - [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, still wrong sometimes
 
 ## Try it
 
-**With Rust (rustup) and a C compiler (gcc),** on Linux, with git:
+**With Rust (rustup) and a C compiler (gcc),** on Linux:
 
 ```bash
 # our server on fakes. Then open http://app.localhost:8080
@@ -152,22 +158,20 @@ cargo run -p control --features offline -- apps/control/profiles/offline.json
 cargo test
 ```
 
-The first command shows our page with the closed frame, but its app is a fake. Sign in as Mira Lumen, the owner there,
-open "Updates", type `offline-2` and press "Begin": the real update runs on fake machines. On an empty computer we have tried only this command, before it needed
-`--features offline`: in a Debian 13 container with only git, curl, gcc and Rust, our page answered.
+The first command is for an update by our real code, with a fake app and fake machines: sign in as Mira Lumen,
+open "Updates", type `offline-2` and press "Begin". On an empty computer (a Debian 13 container
+with only git, curl, gcc and Rust) we have tried only this command, before it needed `--features offline`.
 
 `cargo test` leaves a `control` with fakes in it: `cargo build -p control` makes the real one again.
 
 **With Docker and Python 3,** on Linux:
 
 ```bash
-# the school app alone. It prints its address
-guests/class-app/test --serve
 # the attacks that need no virtax. Needs Rust, a C compiler, jq and the browsers of evidence/browser too
 evidence/attacks/run.sh
 ```
 
-Both make Docker networks: with Tailscale, name lookups can stop for a moment.
+It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
 `evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update
