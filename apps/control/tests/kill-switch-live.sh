@@ -6,7 +6,7 @@
 # after the mark, before the saves are let in: the next start has to go forward.
 #
 # **The script holds the database at both steps, so that the kill hits them, and it starts `control` again.** Neither happens by
-# itself. How: kill_switch/kill.sh. These are two of the ten steps of a switch, one on each side of the mark, and nothing here
+# itself. How: kill_switch/kill.sh. These are two of the twelve steps of a switch, one on each side of the mark, and nothing here
 # says anything about a kill at another one. The owner is a test program that sends the requests of their pages, without a browser. crates/updates/tests/run/crash.rs has them all, on fakes.
 #
 # TAKE_FACTS is an empty folder, for a run whose second kill is filmed: demo/record/kill-take.sh, started beside this with the same
