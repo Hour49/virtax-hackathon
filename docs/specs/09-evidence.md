@@ -174,7 +174,7 @@ demo/start --check      # the same without waiting. Ends with 0 only if every ch
 demo/start --port 8090  # when 8080 is taken
 ```
 
-**Only on Linux for now, and it has never run on a usual Linux computer.** Everything that we tried on 24 December ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
+**Only on Linux for now.** On 25 December, step 1 ran on one usual Linux computer, and not by its authors: Debian 13 with kernel 7.3.4 and Docker 29.10.2. `demo/test` passed in its one run, and the three places were right in Firefox 153.9 and Chromium 156, both without a visible window. Step 2, and everything else that we tried, ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
 
 **What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
 
@@ -242,7 +242,7 @@ Containers stand in for virtax's machines, so this shows the product and not the
   ok  the hostile version got nothing of Ana's
 
 Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
-  1  a normal window     choose Ana Mără     the task "Keep a field notebook" has steps to tick
+  1  a normal window     choose Ana Mără     under "Assignments", the task "Keep a field notebook" has steps to tick
   2  a private window    choose Mira Lumen   the menu has "Missed deadlines"
   3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
 

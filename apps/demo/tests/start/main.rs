@@ -105,7 +105,7 @@ fn what_to_open(port: u16) -> String {
     format!(
         "
 Open http://app.localhost:{port} in three places. All private windows of one browser share their sign-in, so the third needs another browser:
-  1  a normal window     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick
+  1  a normal window     choose Ana Mără     under \"Assignments\", the task \"Keep a field notebook\" has steps to tick
   2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"
   3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
 

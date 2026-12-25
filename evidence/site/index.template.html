@@ -202,7 +202,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
       <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
       <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
       <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
-      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>
+      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: each sleep took more room there. In one run of 12 sleeps virtax gave a part back twice, both times while the fork was awake; removing the fork gave back all.</td></tr>
     </tbody>
   </table>
   <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
