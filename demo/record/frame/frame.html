@@ -23,6 +23,8 @@ function clock() { const d = new Date(); document.getElementById("clock").textCo
 async function layout() {
   try {
     const q = new URLSearchParams(await (await fetch("layout.txt", {cache: "no-store"})).text());
+    // clock=no: a take whose lines come at the film's pace shows no clock, or a viewer would read times from it.
+    document.getElementById("clock").hidden = q.get("clock") === "no";
     const top = document.getElementById("top"), want = q.toString();
     if (top.dataset.is !== want) {
       top.dataset.is = want; top.replaceChildren();

@@ -1,5 +1,6 @@
 //! The owner looks at the two pages of a question side by side, and answers (spec 03, "Two pages side by side").
 
+use super::have_read;
 use super::shown::{Address, SANDBOX, Side, Which};
 use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
 use super::{
@@ -51,6 +52,8 @@ impl UpdatePages {
         // The run knows a question that it waits for, also without the results.
         let stands = results.as_deref().unwrap_or(&[]);
         let open = open_questions(update, &standing, stands).into_iter();
+        // What the owner only reads has no pages, and stands on the page of the update.
+        let open = open.filter(|one| one.doubt(update) != Doubt::NobodySaw);
         let mut questions = open.map(|one| one.question);
         let question = questions.find(|one| one.version.as_str() == version);
         match (question, results) {
@@ -66,7 +69,7 @@ impl UpdatePages {
     }
 
     /// In place of a page that can be there: nobody knows now whether something is asked.
-    fn not_read(
+    pub(super) fn not_read(
         &self,
         session: &Session,
         version: Option<&str>,
@@ -111,7 +114,7 @@ impl UpdatePages {
         let words = wish(&asked.question.version, versions.as_ref().ok());
         let doubt = doubt_about(asked.update, &asked.question.version);
         let (shown, frames) = match doubt {
-            Doubt::Check => (format!("<p>{NO_PAGE}</p>"), vec![]),
+            Doubt::Check | Doubt::NobodySaw => (format!("<p>{NO_PAGE}</p>"), vec![]),
             Doubt::Page | Doubt::CheckAndPage => self.pairs(&asked, &differs),
         };
         let Texts {
@@ -131,9 +134,10 @@ impl UpdatePages {
         let body = format!(
             "{}<main><p><a href=\"{UPDATES}\">Back to the update</a></p><h1>{title}</h1>\
              <blockquote class=\"said wish\" dir=\"auto\">{words}</blockquote>\
-             <p>{why}</p>{shown}{}\
+             <p>{why}</p>{}{shown}{}\
              <div class=\"act\">{}</div><p>{}</p></main>",
             frame.manage_bar(session, LOOK),
+            have_read::step_of(asked.update, &asked.question.version),
             left_out(&differs.left_out),
             answers.concat(),
             after_a_no(&asked, doubt)
@@ -284,7 +288,8 @@ struct Texts {
 fn texts(doubt: Doubt) -> Texts {
     let differs = "This wish works with the new release, but it looks different there.";
     let why = match doubt {
-        Doubt::Page => {
+        // `asked` leaves the second one out.
+        Doubt::Page | Doubt::NobodySaw => {
             return Texts {
                 title: "Is the new page fine?",
                 why: differs.to_owned(),

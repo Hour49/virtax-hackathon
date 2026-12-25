@@ -2,9 +2,9 @@
 
 use crate::Answer;
 use crate::files::MadeOf;
-use crate::formats::check::Check;
-use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
-use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
+use crate::formats::check::{Check, SavedCheck};
+use crate::formats::release::{AppSource, ContractVersion, LabelRename, Migration, Rename};
+use crate::ids::{FamilyId, PersonId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::kept_pages::Differs;
 use crate::ports::live::StoreError;
@@ -39,6 +39,8 @@ pub struct NewRelease {
     pub keeps: Vec<ContractVersion>,
     /// What has another name than in the release before. A person has read each one.
     pub renames: Vec<Rename>,
+    /// The labels that have another text than in the release before. A person has read each one.
+    pub label_renames: Vec<LabelRename>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -75,7 +77,8 @@ pub enum YesNotWritten {
 /// One try to bring a wish to the new release (spec 05, "Build every version again"). `updates::rebuild`
 /// does it, and the run of the update asks for it.
 ///
-/// **What a try is:** a new fork of the new parent, the change in it, and a clean point.
+/// **What a try is:** a new fork of the new main app, the files of every wish on the way and of the change in it, and a
+/// clean point.
 /// - Try 1 carries the change over with a three-way merge. If it does not fit, the same try asks the AI.
 /// - Tries 2 and 3 always ask the AI, because what the try before made did not pass.
 ///
@@ -97,9 +100,11 @@ pub trait BuildAgain: Send + Sync {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TryOrder {
-    /// The version as it runs now. Its build has the change, the locked check and the clean point of the
-    /// app **with** the wish.
+    /// The version as it runs now. Its build has the change and the clean point of the app **with** the wish.
     pub old: VersionRecord,
+    /// The check of the new build, with everything that was frozen in it. It is that of `old`, and where the release
+    /// has given a label another text, it looks for that one. The question to the AI never shows a new text.
+    pub check: SavedCheck,
     /// What `old` was built on: the app **without** the wish, for the merge. `None`: something of it is gone,
     /// because an earlier update left this version on its old release. Then try 1 asks the AI too.
     pub old_parent: Option<MadeOf>,
@@ -120,16 +125,16 @@ pub struct TryOrder {
 pub struct NewParent {
     pub version: AppVersion,
     pub on: BuiltOn,
-    /// The new version is published from here. If it is another wish, its machine can say anything about its
-    /// files, so they come from `made_of`.
-    pub point: PointId,
+    /// The new version starts from `made_of.main`, with the files of these builds. If the parent is another wish, its
+    /// own machine can say anything about its files, and nobody needs it.
     pub made_of: MadeOf,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuiltAgain {
-    /// It has the old check, unchanged. `hash` is `BuildHash::of` the parent's `on`, `files` and the
-    /// check. `clean_point` was published as `order.version`. No check ran on it yet.
+    /// It has `order.check`, unchanged. `files` are those of its own change, also if more were published. `hash` is
+    /// `BuildHash::of` the parent's `on`, `files` and that check. `clean_point` was published as `order.version`. No
+    /// check ran on it yet.
     pub build: Build,
     pub how: How,
 }
@@ -139,7 +144,7 @@ pub enum NoBuild {
     /// It costs a try, because the same one would end the same way or be paid again:
     /// - the answer of the AI breaks the format or does not fit the files, or what it makes does not start,
     /// - a question that may have been paid got no answer (`ModelError`),
-    /// - the new parent is another wish, and its machine does not start or does not give its files,
+    /// - the new parent is another wish, and what is published with its files does not get ready,
     /// - a build on the way to the new parent does not make the files that it names,
     /// - the AI has to be asked, and a file of the new app is no UTF-8 text with LF line ends.
     ///
@@ -147,17 +152,22 @@ pub enum NoBuild {
     /// data. After the last try, the owner reads it.
     #[error("nothing usable came out: {why}")]
     NotUsable { why: String },
-    /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, the money for
-    /// the AI is used up, or what this try left could not be removed. The same try comes again later, and
-    /// pays for nothing twice.
+    /// We don't know. It costs no try: the new version could not be published, the AI refused the question, or
+    /// a main app can't be read for a reason that stays the same however often we ask. The same try comes again
+    /// later, and pays for nothing twice.
     ///
     /// Something hostile in a version can cause this too, and nobody here can tell. So the run looks whether
     /// the plain new app can be built and tested now. If it can, this counts against the version.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
-    /// As `NotNow`, and certainly not because of this version: the AI is busy, the money for it is used up, or
-    /// nobody can ask it now (`Unavailable`). It never counts against the version, so it has no limit. A question
-    /// that the AI refuses is `NotNow`, because what is in the version can be why.
+    /// As `NotNow`, and certainly not because of this version. It never counts against the version, so it has no
+    /// limit (spec 05, "Whose fault is it?"):
+    /// - the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`),
+    /// - a main app can't be read, and that can be over a moment later: no code of a wish runs in its machine,
+    /// - the ledger failed or the fleet had no room when the new version was published,
+    /// - what this try left could not be removed.
+    ///
+    /// A question that the AI refuses is `NotNow`, because what is in the version can be why.
     #[error("it cannot be built now, and that is not because of the version: {why}")]
     Ours { why: String },
 }

@@ -132,6 +132,7 @@ impl Door {
         match said {
             Ok(Ok(machine)) => Ok(machine),
             Ok(Err(IdentityError::Nobody)) => Err(Failure::Refused("no machine has this address")),
+            // Its reason stays out of the log on purpose: it could hold what the worker said.
             Ok(Err(IdentityError::NoAnswer { .. })) => {
                 Err(Failure::Refused("the worker did not say who is calling"))
             }

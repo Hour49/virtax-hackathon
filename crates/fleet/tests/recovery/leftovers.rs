@@ -54,6 +54,7 @@ fn a_row_that_is_gone_keeps_nothing() {
             disk: stage.platform.disk(&old.machine).unwrap(),
             network: stage.platform.network(&old.machine).unwrap(),
             last_used: stage.clock.now(),
+            sleeps: 0,
             id: old.machine,
         };
         stage.ledger.save_machine(&row).await.unwrap();

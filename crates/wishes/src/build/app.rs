@@ -3,12 +3,12 @@
 use super::{NotUsable, Ports};
 use crate::change::{apply, parse};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use yours_core::files::MadeOf;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
-use yours_core::ids::{PointId, ReleaseId};
-use yours_core::ports::fleet::FleetError;
-use yours_core::ports::ledger::Ledger;
-use yours_core::serves::AppVersion;
+use yours_core::ids::{Hash, PointId, ReleaseId};
+use yours_core::lease::Lease;
+use yours_core::ports::platform::PlatformError;
 
 /// Every file of an app with its text, in the order of the paths.
 pub(super) type Files = BTreeMap<FilePath, String>;
@@ -17,36 +17,54 @@ pub(super) type Files = BTreeMap<FilePath, String>;
 #[derive(Serialize, Deserialize)]
 pub(super) struct App {
     pub release: ReleaseId,
-    /// The clean point of the version without the wish.
+    /// The clean point of the version without the wish. It only says which build of that one the files are from.
     pub parent: PointId,
     /// The database with the test school.
     pub school: PointId,
     pub files: Files,
+    /// `None`: an older program wrote this row (`Job::start_of`).
+    #[serde(default)]
+    pub start: Option<Start>,
+}
+
+impl App {
+    /// Has it every file that a build on the way names, as the last build that names it has made it? The files in a row of
+    /// an older program can be what the machine of the wish below said, and that can be anything.
+    pub(super) fn has_all_of(&self, made_of: &MadeOf) -> bool {
+        let named = made_of.builds.iter().flat_map(|build| &build.files);
+        // Of two builds with the same file, the later one stays.
+        let named: BTreeMap<_, _> = named.collect();
+        named.into_iter().all(|(path, hash)| {
+            let text = self.files.get(path);
+            text.is_some_and(|text| Hash::of(text.as_bytes()) == *hash)
+        })
+    }
+}
+
+/// What each test world starts from, and what comes in before the change.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Start {
+    /// The clean point of the main app.
+    pub main: PointId,
+    /// Which files of the app are those of the wishes below.
+    pub below: BTreeSet<FilePath>,
+}
+
+impl From<MadeOf> for Start {
+    fn from(made_of: MadeOf) -> Self {
+        Self {
+            below: made_of.named(),
+            main: made_of.main,
+        }
+    }
 }
 
 /// In bytes, all files together. The AI gets all of them: to choose some, we would need a rule for what
 /// matters, and a silent choice makes wrong code.
 const LARGEST_APP: usize = 200 * 1024;
 
-/// `NotBuilt` if there is none, or not any more.
-pub(super) async fn clean_point(
-    ledger: &dyn Ledger,
-    app: &AppVersion,
-    release: &ReleaseId,
-) -> Result<PointId, FleetError> {
-    let point = match app {
-        AppVersion::Main => ledger.base(release).await?.map(|base| base.point),
-        AppVersion::Wish(id) => {
-            let build = ledger.version(id).await?.and_then(|version| version.build);
-            build.map(|build| build.clean_point)
-        }
-    };
-    point.ok_or(FleetError::NotBuilt)
-}
-
-/// Reads the files in a machine of its own.
-pub(super) async fn read(ports: &Ports, point: &PointId) -> Result<Vec<SourceFile>, FleetError> {
-    let lease = ports.fleet.workspace(point).await?;
+/// Every file in this machine. It is given back before this answers, so none waits while the AI thinks.
+pub(super) async fn read(ports: &Ports, lease: Lease) -> Result<Vec<SourceFile>, PlatformError> {
     let files = ports.workspace.read_all(lease.machine()).await?;
     lease.finish();
     Ok(files)
@@ -99,9 +117,7 @@ pub(super) fn read_change(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use yours_testkit::build::{asked, file, release, wish};
-    use yours_testkit::ledger::FakeLedger;
-    use yours_testkit::run;
+    use yours_testkit::build::file;
 
     #[test]
     fn the_ai_gets_a_small_app_of_texts_or_nothing() {
@@ -122,16 +138,6 @@ mod tests {
         for content in [&b"a\r\n"[..], b"a\0\n", b"\xff\n", b"a"] {
             let why = "pages/home.php is not UTF-8 text with LF line ends.";
             assert_eq!(as_text(vec![page(content)]), Err(NotUsable(why.to_owned())));
-        }
-    }
-
-    #[test]
-    fn a_version_that_is_not_built_has_no_clean_point() {
-        let ledger = FakeLedger::default();
-        run(ledger.save_version(&asked("asked"))).unwrap();
-        for app in [AppVersion::Main, wish("asked"), wish("nobodys")] {
-            let point = run(clean_point(&ledger, &app, &release("release-1")));
-            assert_eq!(point, Err(FleetError::NotBuilt), "{app}");
         }
     }
 }

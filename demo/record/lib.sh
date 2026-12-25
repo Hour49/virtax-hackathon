@@ -10,11 +10,14 @@
 #                       command and length. With SIGN, a file, it ends as soon as that file is there, and SECONDS is the
 #                       most that it waits: a take that ends without its sign fails. STAGE_TAKE is the take's path
 #   still NAME          one picture of the screen, takes/NAME.png
-#                       Both end the script if they fail, and refuse a name that is there: nothing is ever replaced
+#                       Both end the script if they fail, and refuse a name that is there: nothing is ever replaced.
+#                       A take that was started with & ends only its own shell: wait for it by its number, and look
+#                       at how it ended
 #   click X Y, type_in "TEXT", key NAME       the pointer and the keyboard of that screen. A click gives a browser the keyboard
 #   to_term             gives the keyboard to the terminal
 #   shut NAME           ends that window or terminal
-#   stage_down          ends what stage_up, win and term started, and nothing else
+#   stage_down          ends what stage_up, win and term started, and nothing else. It and shut work only in the shell
+#                       that called stage_up: in a pipe or in ( ) they end nothing, say so and fail
 #                       Both return when the programs are gone. One that has not ended STAGE_PATIENCE seconds (10)
 #                       after its TERM is killed, and a line says so
 #
@@ -28,6 +31,10 @@
 #   STAGE_RATE          pictures a second of a take (20), and STAGE_PRESET, x264's preset (ultrafast)
 #   STAGE_BROWSER_WORDS more words for every browser, split at spaces. A debugging port among them lets any program
 #                       of this computer drive that browser
+#
+# For a take that is only read:
+#   STAGE_TERM_POINTS   the size of a terminal's letters in points (18, which are 24 px, and never less)
+#   STAGE_POINTER       0: takes and pictures are without the pointer (1)
 #
 # Known limit: `back` hands its words to the page as a query, so a sentence with & or + or % in it is cut or changed.
 #
@@ -44,6 +51,8 @@ STAGE_PORT=${STAGE_PORT:-18970}
 STAGE_RATE=${STAGE_RATE:-20}
 STAGE_PRESET=${STAGE_PRESET:-ultrafast}
 STAGE_PATIENCE=${STAGE_PATIENCE:-10}
+STAGE_TERM_POINTS=${STAGE_TERM_POINTS:-18}
+STAGE_POINTER=${STAGE_POINTER:-1}
 STAGE_TAKE=''
 # Never the run of another stage that the shell knows: stage_down would end that one if our start fails.
 STAGE_RUN=''
@@ -64,10 +73,15 @@ stage_up() {
     [[ $SCREEN =~ ^:[0-9]+$ ]] || stage_die "SCREEN has to be a colon and a number, like :97, not $SCREEN"
     [[ $STAGE_RATE =~ ^[1-9][0-9]?$ ]] || stage_die "STAGE_RATE has to be a whole number of pictures a second, not $STAGE_RATE"
     [[ $STAGE_PATIENCE =~ ^[0-9]+$ ]] || stage_die "STAGE_PATIENCE has to be a whole number of seconds, not $STAGE_PATIENCE"
+    # 18 points are 24 px at the 96 dpi of the screen, and no letter of a take is smaller.
+    [[ $STAGE_TERM_POINTS =~ ^[1-9][0-9]$ ]] && [ "$STAGE_TERM_POINTS" -ge 18 ] || stage_die "STAGE_TERM_POINTS has to be a whole number of points from 18 to 99, not $STAGE_TERM_POINTS"
+    [[ $STAGE_POINTER =~ ^[01]$ ]] || stage_die "STAGE_POINTER has to be 0 or 1, not $STAGE_POINTER"
     [ ! -e "/tmp/.X11-unix/X${SCREEN#:}" ] || stage_die "screen $SCREEN is taken. Another rehearsal? Set SCREEN"
     mkdir -p "$STAGE"
     STAGE_RUN=$(mktemp -d -p "$STAGE" run.XXXXXX)
     export STAGE_RUN
+    # Only this shell has the stage's programs in its list of children, so only it can end them.
+    STAGE_SHELL=$BASHPID
     # Each run has its own takes: a run whose takes fail can't end with the files of the one before.
     mkdir "$STAGE_RUN/takes"
     # The page behind the windows is served from the run's own folder, beside the two files that it reads.
@@ -106,6 +120,9 @@ win() { # NAME X Y W H URL [app|bar] [SCALE]
     # A browser writes to its profile all the time. Beside a live run that must not be the disk of the run's ledger.
     profile=${STAGE_PROFILES:+$STAGE_PROFILES/${STAGE_RUN##*/}}
     profile=${profile:-$STAGE_RUN}/profile-$name
+    # The profiles have the cookies of the people. The run's own folder is closed to others (mktemp -d), and so is
+    # the one that it gets in STAGE_PROFILES.
+    if [ -n "${STAGE_PROFILES:-}" ] && [ ! -d "${profile%/*}" ]; then mkdir -p "$STAGE_PROFILES" && mkdir -m 700 "${profile%/*}"; fi
     mkdir -p "$profile"
     # shellcheck disable=SC2086
     DISPLAY=$SCREEN own "$CHROME" --user-data-dir="$profile" --no-first-run --no-default-browser-check --disable-sync \
@@ -126,7 +143,7 @@ has_window() { DISPLAY=$SCREEN "$XDO" search --onlyvisible --pid "$1" 2>/dev/nul
 shut() { # NAME
     local pid
     pid=$(cat "$STAGE_RUN/win-$1.pid") || return 0
-    stage_end "$pid"
+    stage_end "$pid" || return 1
     grep -vx "$pid" "$STAGE_RUN/pids" >"$STAGE_RUN/pids.tmp" || true
     mv "$STAGE_RUN/pids.tmp" "$STAGE_RUN/pids"
 }
@@ -134,7 +151,7 @@ shut() { # NAME
 term() { # NAME X Y COLS ROWS COMMAND...
     local name=$1 x=$2 y=$3 cols=$4 rows=$5; shift 5
     # Without a history file: the owner's commands must not come up with the arrow key, and ours must not go there.
-    DISPLAY=$SCREEN HISTFILE='' own xterm -geometry "${cols}x${rows}+${x}+${y}" -fa 'DejaVu Sans Mono' -fs 18 -bg '#141412' -fg '#ece8de' -b 14 \
+    DISPLAY=$SCREEN HISTFILE='' own xterm -geometry "${cols}x${rows}+${x}+${y}" -fa 'DejaVu Sans Mono' -fs "$STAGE_TERM_POINTS" -bg '#141412' -fg '#ece8de' -b 14 \
         +sb -T "$name" -e "$@" >"$STAGE_RUN/term-$name.txt" 2>&1 &
     remember $!
     echo "$!" >"$STAGE_RUN/win-$name.pid"
@@ -156,10 +173,12 @@ status() { jq -cn --arg words "$1" --argjson at "$(date +%s%3N)" '{words: $words
 take() { # NAME SECONDS [SIGN]
     local to=$STAGE_RUN/takes/$1 sign=${3:-} film code=0 signed='' least=$2 length
     STAGE_TAKE=$to.mp4
+    # ffmpeg reads 1:00 as a minute, and the comparison of the length below reads it as a word: a film of 7 s got its name.
+    [[ $2 =~ ^[1-9][0-9]*$ ]] || stage_die "the take $1 wants a whole number of seconds, not '$2'"
     [ ! -e "$to.mp4" ] || stage_die "the take $1 is there already: nothing is replaced"
     # A sign of an earlier take would end this one after its first pictures, and they would get the take's name.
     [ -z "$sign" ] || [ ! -e "$sign" ] || stage_die "the sign of the take $1 is there before the take begins: $sign"
-    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -framerate "$STAGE_RATE" -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -t "$2" \
+    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -framerate "$STAGE_RATE" -video_size 1920x1080 -draw_mouse "$STAGE_POINTER" -i "$SCREEN" -t "$2" \
         -c:v libx264 -preset "$STAGE_PRESET" -crf 18 -pix_fmt yuv420p -g "$((STAGE_RATE * 2))" \
         -movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1 "$to.part.mp4" &
     film=$!
@@ -189,7 +208,7 @@ take() { # NAME SECONDS [SIGN]
 still() { # NAME
     local to=$STAGE_RUN/takes/$1
     [ ! -e "$to.png" ] || stage_die "the picture $1 is there already: nothing is replaced"
-    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -video_size 1920x1080 -draw_mouse 1 -i "$SCREEN" -frames:v 1 "$to.part.png" || stage_die "the picture $1 failed"
+    ffmpeg -nostdin -hide_banner -loglevel error -xerror -y -f x11grab -video_size 1920x1080 -draw_mouse "$STAGE_POINTER" -i "$SCREEN" -frames:v 1 "$to.part.png" || stage_die "the picture $1 failed"
     mv "$to.part.png" "$to.png"
 }
 click() { DISPLAY=$SCREEN "$XDO" mousemove "$1" "$2" click 1; } # X Y
@@ -207,6 +226,12 @@ stage_runs() { case $'\n'$(jobs -pr)$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac;
 # EXIT trap, for ever.
 stage_end() { # PID...
     local pid left
+    # In a pipe or in ( ) bash's list of children is empty: every program would count as gone, and nothing would get
+    # its TERM. That must not look like an end.
+    if [ "$BASHPID" != "${STAGE_SHELL:-$BASHPID}" ]; then
+        echo "record: stage_down and shut end nothing in a pipe or in ( ): call them in the shell that called stage_up" >&2
+        return 1
+    fi
     for pid in "$@"; do ! stage_runs "$pid" || kill "$pid" 2>/dev/null || true; done
     for _ in $(seq $((STAGE_PATIENCE * 5))); do
         left=''

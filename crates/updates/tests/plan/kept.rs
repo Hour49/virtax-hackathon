@@ -123,6 +123,7 @@ fn not_seen(page: &str) -> NotSeen {
     NotSeen {
         pages: [page.to_owned()].into(),
         journeys: [JourneyId::new("teacher").unwrap()].into(),
+        check_step: None,
     }
 }
 

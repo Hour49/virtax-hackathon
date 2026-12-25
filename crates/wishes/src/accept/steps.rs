@@ -3,16 +3,16 @@
 use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
-use crate::build::{Checked, NotNoticed};
-use crate::change::apply;
+use crate::build::{Card, Checked, NotNoticed};
 use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use yours_core::Answer;
 use yours_core::access::PersonAccess;
+use yours_core::files::{MadeOf, NoWay, changed_by, files_of, made_of, on_the_main_app};
 use yours_core::formats::change::{Change, FilePath, SourceFile};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::{Check, SavedCheck};
 use yours_core::ids::{
     BuildHash, Epoch, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId,
 };
@@ -49,7 +49,7 @@ pub(super) struct Asked {
     pub wish: VersionId,
     /// What the person used when they made the wish.
     parent: AppVersion,
-    /// The clean point of the parent.
+    /// The clean point of the parent. It only says which build of that one the wish was checked on.
     point: PointId,
     release: ReleaseId,
     change: Change,
@@ -59,6 +59,9 @@ pub(super) struct Asked {
     says: String,
     not_noticed: Vec<NotNoticed>,
     not_looked_at: Vec<u8>,
+    /// An older start doesn't have them.
+    #[serde(default)]
+    cards: Vec<Card>,
 }
 
 impl Asked {
@@ -76,6 +79,7 @@ impl Asked {
             says: checked.says,
             not_noticed: checked.not_noticed,
             not_looked_at: checked.not_looked_at,
+            cards: checked.cards.shown,
         }
     }
 
@@ -90,6 +94,7 @@ impl Asked {
             says: self.says.clone(),
             not_noticed: self.not_noticed.clone(),
             not_looked_at: self.not_looked_at.clone(),
+            cards: self.cards.clone(),
         }
     }
 }
@@ -177,10 +182,10 @@ impl From<PlatformError> for Stop {
 impl From<FleetError> for Stop {
     fn from(error: FleetError) -> Self {
         match error {
-            // The clean point of the parent is gone.
+            // The clean point of the main app is gone.
             FleetError::NotBuilt => Self::Ends(Reason::Changed),
             FleetError::Platform(error) => error.into(),
-            // This is about the parent. It says nothing about the wish.
+            // This is about the main app or about us. It says nothing about the wish.
             FleetError::CannotStart { .. }
             | FleetError::Full
             | FleetError::StillStarting
@@ -191,9 +196,9 @@ impl From<FleetError> for Stop {
 }
 
 impl Stop {
-    /// Why there is no machine of the parent. Nothing of the wish would be in it yet, so a refusal is about
-    /// the parent or about us: virtax called its start off, say, or does not take our key.
-    fn without_the_parent(error: FleetError) -> Self {
+    /// Why there is no machine of the main app. Nothing of any wish is in it, so a refusal is about us: virtax called
+    /// its start off, say, or does not take our key.
+    fn without_the_main_app(error: FleetError) -> Self {
         if matches!(error, FleetError::Platform(PlatformError::Refused { .. })) {
             return Self::Waits(later(error));
         }
@@ -308,14 +313,19 @@ impl Job {
         if !self.is_same_app(&row).await? {
             return Err(Stop::Ends(Reason::Changed));
         }
-        let on = self.built_on().await?;
-        let hash = BuildHash::of(&on, &asked.files, &asked.check).map_err(later)?;
-        let files = self.files().await?;
+        let made_of = self.made_of().await?;
+        let on = match made_of.builds.last() {
+            Some(parent) => BuiltOn::Version(parent.hash.clone()),
+            None => BuiltOn::Release(asked.release.clone()),
+        };
+        let check = SavedCheck::from(asked.check.clone());
+        let hash = BuildHash::of(&on, &asked.files, &check).map_err(later)?;
+        let files = self.files(&made_of).await?;
         // An earlier run can have made a point that nobody knows.
         ports.retire(asked).await?;
         let new = NewBuild {
             version: asked.wish.clone(),
-            parent: asked.point.clone(),
+            parent: made_of.main,
             files,
         };
         let clean_point = match ports.fleet.publish(&new).await {
@@ -330,7 +340,7 @@ impl Job {
             release: asked.release.clone(),
             change: asked.change.clone(),
             files: asked.files.clone(),
-            check: asked.check.clone(),
+            check,
             clean_point,
             made_by: asked.made_by.clone(),
         };
@@ -345,34 +355,52 @@ impl Job {
         Ok(ports.save(record, ready).await?)
     }
 
-    async fn built_on(&self) -> Result<BuiltOn, Stop> {
-        let AppVersion::Wish(parent) = &self.asked.parent else {
-            return Ok(BuiltOn::Release(self.asked.release.clone()));
-        };
-        let parent = self.ports.ledger.version(parent).await.map_err(later)?;
-        match parent.and_then(|parent| parent.build) {
-            Some(build) => Ok(BuiltOn::Version(build.hash)),
-            None => Err(Stop::Ends(Reason::Changed)),
+    /// What the parent is made of, if it still is the build that the wish was checked on.
+    async fn made_of(&self) -> Result<MadeOf, Stop> {
+        let Asked {
+            parent,
+            point,
+            release,
+            ..
+        } = &self.asked;
+        let made_of = made_of(&*self.ports.ledger, parent, release).await;
+        let made_of = made_of.map_err(|error| match error {
+            NoWay::Ledger(error) => Stop::Waits(later(error)),
+            NoWay::NoBase(_) => Stop::Ends(Reason::Changed),
+            // An update has built the parent again. It never does that with one below it alone.
+            NoWay::NotBuilt(id) if *parent == AppVersion::Wish(id.clone()) => {
+                Stop::Ends(Reason::Changed)
+            }
+            error @ NoWay::NotBuilt(_) => {
+                let (reason, why) = (ForOwner::BelowIsGone, error.to_string());
+                Stop::Ends(Reason::Owner { reason, why })
+            }
+        })?;
+        // With another build in the row, people would get files that nobody has tested together.
+        if made_of.point() != point {
+            return Err(Stop::Ends(Reason::Changed));
         }
+        Ok(made_of)
     }
 
-    /// The changed files, made again from the parent. They have to be the ones that passed the check.
-    async fn files(&self) -> Result<Vec<SourceFile>, Stop> {
-        let reason = ForOwner::OtherFiles;
-        let owner = |why: String| Stop::Ends(Reason::Owner { reason, why });
-        let lease = self.ports.fleet.workspace(&self.asked.point).await;
-        let lease = lease.map_err(Stop::without_the_parent)?;
-        let files = self.ports.workspace.read_all(lease.machine()).await?;
+    /// All that a fresh machine of the main app has to get. The files are made again from the main app and the ledger,
+    /// because the machine of another wish could say anything about its own. Those of the change have to be the ones that
+    /// passed the check.
+    async fn files(&self, made_of: &MadeOf) -> Result<Vec<SourceFile>, Stop> {
+        let owner = |reason, why: String| Stop::Ends(Reason::Owner { reason, why });
+        let lease = self.ports.fleet.workspace(&made_of.main).await;
+        let lease = lease.map_err(Stop::without_the_main_app)?;
+        let main = self.ports.workspace.read_all(lease.machine()).await?;
         lease.finish();
-        let files = apply(&files, self.asked.change.as_slice());
-        let files = files.map_err(|error| owner(error.to_string()))?;
-        let hashes = files.iter();
-        let hashes = hashes.map(|file| (file.path.clone(), Hash::of(&file.content)));
-        if hashes.collect::<BTreeMap<_, _>>() != self.asked.files {
-            let why = "The change makes other files than the ones that passed the check.";
-            return Err(owner(why.to_owned()));
-        }
-        Ok(files)
+        let app = files_of(main, &made_of.builds)
+            .map_err(|error| owner(ForOwner::BelowHasOtherFiles, error.to_string()))?;
+        let changed = changed_by(&app, &self.asked.change, &self.asked.files);
+        // Its text repeats no line of the code.
+        let changed = changed.map_err(|why| {
+            let why = format!("The change does not make the files that passed the check: {why}.");
+            owner(ForOwner::OtherFiles, why)
+        })?;
+        Ok(on_the_main_app(&app, &made_of.named(), &changed))
     }
 
     /// The epoch of the trial. An earlier run can have begun it, and the person can have saved something in

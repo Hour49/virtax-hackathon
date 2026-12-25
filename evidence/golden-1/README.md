@@ -21,7 +21,13 @@ python3 evidence/golden-1/test_then_update.py    # the six rules, each with worl
 `parent-1` writes "Show me one page with what my child still has to hand in.", tries it and says yes. In the same installation the owner
 then begins release 2 on their own page, people save meanwhile, and `parent-1` opens the app again.
 
-**Not run on virtax yet.** The end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
+**Run on virtax once,** at commit `42a5c81f`, on 25 December 2026 from 00:52:17 UTC, 319 seconds: 49 checks of the script and 34 in Chromium, 0 failed ([output](results/wish-update-2026-12-25-005217.txt)). The AI got 4 questions, 0.59 dollars at list prices.
+
+The AI rebuilt the wish, as we had guessed after the rehearsal. The code that `parent-1` had tried did not work on release 2: it reads the field `deadline`, which release 2 calls `due_at`, and the wish's own test got an error (502) in the place of the page. The AI got one try, and it passed. A page looked different, and the owner, who is a program, said yes to it. `parent-1` then opened release 2 with the page of their wish in it, and our bar said "The app was updated, and your version came along." Each of 17 answered saves was there once.
+
+[Before the update](results/wish-update-2026-12-25-005217/shots/08-parent-1-before-the-update.png), [after it](results/wish-update-2026-12-25-005217/shots/09-parent-1-after-the-update.png), and [the other kept files](results/wish-update-2026-12-25-005217).
+
+Before a run, the end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
 or the update stops. An update that stops because of trouble of the platform is a result too, and is counted, with the reason that the ledger gives. In each case
 six rules have to hold (`then-update.sh`): nobody else changes version, no answered save is lost, `parent-1` has an app that works, only what is on a short list
 is still there, our bar says what really happened and why, and the update has ended and is cleared up. One that never begins or never ends makes the run red.
@@ -47,6 +53,12 @@ what the four people saw (`-saw.json`) and the last look into the ledger (`-ledg
 At its end a run says for each wish what the wish's own test did without the change and with it, and is red if that is not "failed" and "passed twice". Both come from what
 `control` has stored: the ledger keeps a test only after two runs without the change in which it failed in the same way, with the link that was missing from the first page, and the log has a line for
 each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs below, so none of their outputs has it.
+
+## The cards
+
+At its end a run also says for each of the two wishes how many cards about the AI's own decisions it got, and why others are missing (spec 04, "What the AI decided for you").
+It is red if the question about them got no answer, or none that can be read: such a wish is built all the same, so nothing else would show it. It is red too if a card
+could not be tried because our own side was in trouble (`not_tried`). No card at all is fine if the AI was heard. This check came after the three runs below, and none of them had cards.
 
 ## The three runs of 24 December 2026
 

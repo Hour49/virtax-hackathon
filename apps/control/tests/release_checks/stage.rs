@@ -61,6 +61,8 @@ pub enum Breaks {
     HidesTheChildsMessages,
     /// A pupil's message is for everybody, whatever the pupil chose.
     ForgetsTheChoice,
+    /// The menu has no such link for people of this role.
+    HidesLink(&'static str, &'static str),
 }
 
 pub fn role_of(person: &str) -> &str {
@@ -137,6 +139,19 @@ fn change_main(page: &mut Page, change: impl FnOnce(&str) -> String) {
     page.body = format!("{before}<main{tag}>{}</main>{after}", change(inside)).into_bytes();
 }
 
+fn without_link(page: &mut Page, link: &str) {
+    let text = String::from_utf8(page.body.clone()).unwrap();
+    let (before, rest) = text.split_once("<nav").unwrap();
+    let (menu, after) = rest.split_once("</nav>").unwrap();
+    let end = format!(">{link}</a>");
+    let kept = menu.lines().map(|line| match line.rfind("<a ") {
+        Some(start) if line.ends_with(&end) => &line[..start],
+        _ => line,
+    });
+    let kept: Vec<_> = kept.collect();
+    page.body = format!("{before}<nav{}</nav>{after}", kept.join("\n")).into_bytes();
+}
+
 /// Without the messages that a pupil wrote. These two are the teachers.
 fn without_pupils(inside: &str) -> String {
     let mut parts = inside.split("<li class=\"panel\" id=\"message-");
@@ -207,6 +222,11 @@ impl Observations for Meddler {
                 if (breaks, role, path) == (Breaks::HidesTheChildsMessages, "parent", "/messages") {
                     change_main(&mut seen.page, without_pupils);
                 }
+                if let Breaks::HidesLink(of, link) = breaks
+                    && of == role
+                {
+                    without_link(&mut seen.page, link);
+                }
             }
             Ok(seen)
         })
@@ -273,6 +293,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         contract: serde_json::from_value(part(&contract["version"])).unwrap(),
         keeps: serde_json::from_value(part(&contract["keeps"])).unwrap(),
         renames: serde_json::from_value(part(&manifest["operation_renames"])).unwrap(),
+        label_renames: vec![],
     }
 }
 
@@ -300,7 +321,7 @@ async fn copier(
         database: database.clone(),
         fleet: fleet.clone(),
         connections: Arc::new(connections),
-        schools: seam(Arc::new(FakeSchools(platform.clone()))),
+        schools: seam(Arc::new(FakeSchools(platform.clone(), database.clone()))),
         limit: Arc::new(NoLimit),
         one_pause: OnePause::default(),
     })
@@ -311,7 +332,7 @@ impl Stage {
         Self::in_school(School::invented()).await
     }
 
-    /// An update tests on a copy of the live data, so the owner's checks run in this school.
+    /// The live school is this one, and each world is a copy of it.
     pub async fn in_school(school: School) -> Self {
         let platform = Arc::new(FakePlatform::default());
         let ledger = Arc::new(FakeLedger::default());
@@ -375,6 +396,21 @@ impl Stage {
     /// Every form that somebody sent to the app: who, and the address.
     pub fn sent(&self) -> Vec<(String, String)> {
         self.observations.sent.lock().unwrap().clone()
+    }
+
+    /// What an update to this release says about its plain app if the live school is this one. All of the owner's checks
+    /// run on the invented school, and those that only read run on a copy of the live data too (spec 05, "Which data a
+    /// test has").
+    pub async fn update_fails(id: &str, live: School) -> Option<String> {
+        let in_the_school = Self::new().await.fails(id, Breaks::Nothing).await;
+        let mut stage = Self::in_school(live).await;
+        for release in [&mut stage.old, &mut stage.new] {
+            let checks = &mut release.owner_checks;
+            checks.retain(|check| !check.is_only_for_the_school());
+        }
+        assert!(!stage.release(id).owner_checks.is_empty(), "nothing reads");
+        let on_live_data = stage.fails(id, Breaks::Nothing).await;
+        in_the_school.or(on_live_data)
     }
 
     /// Runs the checks of this release, one after the other, on its plain app in a fresh world. `Some`: what

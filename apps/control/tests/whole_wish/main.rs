@@ -54,10 +54,14 @@ const CHILD: &str = "Ana Mără";
 /// Of the author's other child, from 18 December 2026. Their week is over for good.
 const OLD_TASK: &str = "Count the garden birds";
 const OLD_MESSAGE: &str = "There is no task due this week.";
-/// What the two stored answers cost.
+/// What the stored answers cost: the test and the code, and then what the AI decided.
 const STORED: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../evidence/ten-wishes/run/wish-03/result.json"
+);
+const DECIDED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../evidence/ten-wishes/cards/run/wish-03-product/result.json"
 );
 /// The pages of a wish that somebody still works on.
 const NOT_YET: [&str; 2] = ["Your wish is in line", "We are working on your wish"];
@@ -160,12 +164,25 @@ fn costs(server: &Server) -> Vec<u64> {
         .collect()
 }
 
+fn stored(file: &str) -> serde_json::Value {
+    serde_json::from_slice(&fs::read(file).unwrap()).unwrap()
+}
+
 fn stored_prices() -> Vec<u64> {
-    let result = fs::read(STORED).unwrap();
-    let result: serde_json::Value = serde_json::from_slice(&result).unwrap();
-    let questions = result["questions"].as_array().unwrap().iter();
-    questions
+    let (built, decided) = (stored(STORED), stored(DECIDED));
+    [&built["questions"], &decided["question"]]
+        .into_iter()
+        .flat_map(|questions| questions.as_array().unwrap())
         .map(|one| one["list_price_micro_dollars"].as_u64().unwrap())
+        .collect()
+}
+
+/// What the AI said that it decided about this very code.
+fn stored_cards() -> Vec<String> {
+    let decided = stored(DECIDED);
+    let cards = decided["cards"].as_array().unwrap().iter();
+    cards
+        .map(|card| card["says"].as_str().unwrap().to_owned())
         .collect()
 }
 
@@ -246,8 +263,12 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
 
     let page = sends_the_wish(&mut author, &mut others).await;
     assert_eq!(page.heading(), READY, "{}", page.text());
-    assert_eq!(asked(&server), ["wish-check-2", "wish-code-3"]);
+    let questions = ["wish-check-2", "wish-code-3", "wish-cards-1"];
+    assert_eq!(asked(&server), questions);
     assert_eq!(costs(&server), stored_prices());
+    // Our check runner has played the steps of each one on this version, or it would not be there.
+    let decided = page.texts("li > p > bdi");
+    assert_eq!(decided, stored_cards(), "{}", page.text());
 
     let trial = author.follows(&page, "Try it").await;
     assert_eq!(trial.heading(), "You are trying a new version");
@@ -429,4 +450,5 @@ where
         server.says_why(&database).await;
         std::panic::resume_unwind(failed.into_panic());
     }
+    server.virtax.docker.stood_still();
 }

@@ -21,6 +21,7 @@ fn not_tried(parts: &[Block], numbers: &[u8]) -> Unsure {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: numbers.to_vec(),
+        cards: vec![],
     };
     unsure(&Few::new(parts.to_vec()).unwrap(), &trying)
 }

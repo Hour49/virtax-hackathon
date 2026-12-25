@@ -38,6 +38,7 @@ fn trying(id: &str) -> Stands {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        cards: vec![],
     }))
 }
 
@@ -171,6 +172,8 @@ fn an_app_for_an_older_release_is_no_choice() {
         versions: [].into(),
         used_before: [].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up: true,
     };

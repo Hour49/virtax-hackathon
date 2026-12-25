@@ -171,6 +171,7 @@ impl Program {
             disk: disks.into_iter().next().unwrap().id,
             network,
             last_used: SystemClock.now(),
+            sleeps: 0,
         };
         (row, point)
     }

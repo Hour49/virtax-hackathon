@@ -37,6 +37,8 @@ pub struct World {
     pub members: Vec<Member>,
     /// A disk stays unready until `settle_disks`.
     pub slow_disks: bool,
+    /// For each of these calls, one answer gets lost: virtax did what was asked, and we never hear of it.
+    pub lost_answers: Vec<&'static str>,
     /// What every new disk says about itself once it is ready.
     pub doubtful_disks: Option<String>,
     /// A disk from an image was asked for while another one was still being made.
@@ -57,6 +59,11 @@ impl World {
     fn named(&mut self, described: Option<model::Described>) {
         let name = described.and_then(|described| described.name);
         self.names.push(name.unwrap_or_default());
+    }
+
+    fn loses_the_answer(&mut self, call: &str) -> bool {
+        let lost = self.lost_answers.iter().position(|one| *one == call);
+        lost.map(|at| self.lost_answers.remove(at)).is_some()
     }
 }
 
@@ -166,6 +173,14 @@ impl Fake {
     /// Waits until the stand-in is as asked.
     pub async fn until(&self, mut so: impl FnMut(&World) -> bool) {
         self.shared.until(|world| so(world).then_some(())).await;
+    }
+
+    /// The machine gets to where it is wanted.
+    pub fn settle_machine(&self) {
+        self.shared.change(|world| {
+            let machine = world.machine.as_mut().unwrap();
+            machine.phase = machine.wanted;
+        });
     }
 
     pub fn settle_disks(&self) {
@@ -291,6 +306,8 @@ async fn answer(shared: &Arc<Shared>, request: Request<Incoming>) -> Response<Bo
         "fs" | "inside" => inside_machine(shared, &call),
         _ => about_the_rest(shared, &call, &asked),
     };
+    let is_lost = shared.world().loses_the_answer(&call);
+    let said = if is_lost { Said::Nothing } else { said };
     let response = Response::builder().header("content-type", "application/grpc");
     let messages = match said {
         Said::All(messages) => messages,
@@ -380,6 +397,9 @@ async fn about_disks(shared: &Shared, call: &str, asked: &[u8]) -> Said {
                 disk
             }))
         }
+        "disk.Disk/List" => one(&disk::ListAnswer {
+            disks: shared.world().disks.clone(),
+        }),
         "disk.Disk/Remove" => {
             let disk = disk::RemoveRequest::decode(asked).unwrap().disk;
             shared.change(|world| world.disks.retain(|one| one.id != disk));
@@ -432,6 +452,9 @@ fn about_machine(shared: &Shared, call: &str, asked: &[u8]) -> Said {
                 ..Wanted::default()
             })
         }
+        "machine.Machine/Pause" => goes(shared, &now, Phase::Running, Phase::Paused),
+        "machine.Machine/Resume" => goes(shared, &now, Phase::Paused, Phase::Running),
+        "machine.Machine/Start" => goes(shared, &now, Phase::Stopped, Phase::Running),
         "machine.Machine/Remove" if shared.world().never_settles => {
             let phase = Phase::Stopped.into();
             let detail = model::WrongPhase {
@@ -450,6 +473,24 @@ fn about_machine(shared: &Shared, call: &str, asked: &[u8]) -> Said {
         }
         _ => panic!("the stand-in does not know {call}"),
     }
+}
+
+/// As virtax does it: only from this phase, and not while the machine is on its way.
+fn goes(shared: &Shared, now: &Placed, from: Phase, to: Phase) -> Said {
+    if (now.phase(), now.wanted()) != (from, from) {
+        let detail = model::WrongPhase {
+            phase: now.phase,
+            toward: (now.phase != now.wanted).then_some(now.wanted),
+        };
+        let name = "virtax.machine.WrongPhase";
+        return no(tonic::Code::FailedPrecondition, name, &detail);
+    }
+    shared.change(|world| world.machine = Some(placed(to, to)));
+    one(&Wanted {
+        machine: now.id.clone(),
+        wanted: to.into(),
+        ..Wanted::default()
+    })
 }
 
 fn inside_machine(shared: &Shared, call: &str) -> Said {

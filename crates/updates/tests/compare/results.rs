@@ -21,7 +21,7 @@ fn only_the_version_has(body: Vec<u8>) -> CompareInput {
 }
 
 fn too_much() -> Vec<u8> {
-    vec![b' '; 600 * 1024]
+    vec![b' '; 4 << 20]
 }
 
 /// Failed counts most, then unsure, then a person, then the same.
@@ -93,6 +93,7 @@ fn what_is_missing_is_never_the_same() {
         for (state, gap) in [
             (RunState::Missing, Gap::MissingRun),
             (RunState::CutOff, Gap::CutOffRun),
+            (RunState::Full, Gap::FullRun),
         ] {
             let without_steps = after(&|run| {
                 run.state = state;

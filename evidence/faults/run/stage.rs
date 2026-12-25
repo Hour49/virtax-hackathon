@@ -132,6 +132,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         contract: read(&manifest["data_contract"]["version"]),
         keeps: read(&manifest["data_contract"]["keeps"]),
         renames: read(&manifest["operation_renames"]),
+        label_renames: vec![],
     }
 }
 
@@ -189,7 +190,7 @@ async fn copier(
     connections.starts_with(World::Live, database.machine().await.unwrap());
     let log: Arc<dyn OperationLog> = ledger.clone();
     let schools = Seam {
-        inner: Arc::new(FakeSchools(platform.clone())),
+        inner: Arc::new(FakeSchools(platform.clone(), database.clone())),
         places: Arc::new(Places::default()),
     };
     Copier::new(copy::Parts {
@@ -292,7 +293,7 @@ impl Stage {
         its.clean_point = self.fleet.publish(&build).await.unwrap();
         its.release = release.id.clone();
         if let Some(check) = &line.check {
-            its.check = check.clone();
+            its.check = check.clone().into();
         }
         self.ledger.save_version(&row).await.unwrap();
     }

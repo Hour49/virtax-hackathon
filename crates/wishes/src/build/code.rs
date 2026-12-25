@@ -68,7 +68,7 @@ impl Job {
             happened: why,
         };
         let question = about.question(settings, try_number);
-        let answer = match self.ask(&question, "Make a smaller change.").await? {
+        let answer = match self.ask(app, &question, "Make a smaller change.").await? {
             Ok(answer) => answer,
             Err(done) => return Ok(done),
         };
@@ -138,7 +138,7 @@ impl Job {
                     No::Owner { reason, why }
                 }));
             };
-            checks.push((family, build.check));
+            checks.push((family, build.check.to_run().clone()));
             version = parent;
         }
         Ok(checks)

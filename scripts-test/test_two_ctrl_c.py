@@ -17,12 +17,15 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODES = {"HUP": 129, "INT": 130, "TERM": 143}
 # What the cleanup must have called, for each script: the function's name, and the call.
 SCRIPTS = {
+    "apps/control/tests/stands-still.sh": ("clean", "docker ps -aq --filter name=^mine-"),
     "apps/control/tests/whole-update.sh": ("clean", "docker network rm mine"),
     "apps/control/tests/whole-wish.sh": ("clean", "docker network rm mine-wrong"),
     "crates/adapters/postgres/tests/run-postgres.sh": ("cleanup", "docker rm -fv one"),
     "crates/adapters/postgres/tests/run-postgres.sh, one part": ("remove_container", "docker rm -fv one"),
+    "demo/record/break-it-take.sh": ("ends", "stage_down"),
+    "demo/record/pointer.sh": ("ends", "stage_down"),
     "demo/record/rehearse.sh": ("ends", "stage_down"),
-    "demo/record/update-take.sh": ("ends", "stage_down"),
+    "demo/record/switch-take.sh": ("ends", "stage_down"),
     "evidence/faults/run.sh": ("clean", "remove mine"),
     "evidence/golden-1/rehearse-update.sh": ("clean", "stop_both"),
     "experiments/pixelfed/vm/shared.sh": ("at_the_end", "remove_labelled mine"),
@@ -31,8 +34,8 @@ SCRIPTS = {
 FAKES = """
 folder=$1 signal=$2 work=$1/work
 mkdir "$work"
-RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=()
-machines=(one) remove_label=mine RAW=a-file KEEP='' film='' said='' step='a step' STAGE_RUN=$1
+RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=() tries=()
+machines=(one) remove_label=mine RAW=a-file KEEP='' film='' moves='' said='' step='a step' STAGE_RUN=$1
 called() {
     echo "$*" >>"$folder/calls"
     [ -e "$folder/middle" ] || { touch "$folder/middle"; kill "-$signal" $$; }
@@ -94,6 +97,15 @@ class TwoCtrlC(unittest.TestCase):
         for script, (function, call) in SCRIPTS.items():
             with self.subTest(script):
                 self.check(cleanup_of(script, function), call)
+
+    def test_a_shell_that_a_take_has_just_started_ends_and_cleans_up_nothing(self):
+        """For a moment after the fork such a shell still has the script's traps. A TERM must end it, or its moves go on."""
+        for script in ("demo/record/break-it-take.sh", "demo/record/pointer.sh", "demo/record/switch-take.sh"):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                just_started = '(ends 143; echo "it went on") || echo "ended with $?"\ntrap - EXIT\n'
+                ended = run(FAKES + cleanup_of(script, "ends") + just_started, folder, "TERM")
+                self.assertEqual((ended.stdout, ended.stderr), ("ended with 143\n", ""))
+                self.assertFalse(pathlib.Path(folder, "calls").exists(), "it cleaned up too")
 
     def test_the_scripts_for_virtax_clean_up(self):
         self.check(IN_THE_VM + CLEAN, "clean_vm")

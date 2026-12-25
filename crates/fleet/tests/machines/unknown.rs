@@ -175,7 +175,9 @@ fn going_to_sleep() {
     with_every_call_lost(
         async |stage| {
             stage.visit(&fork_of("ana")).await.unwrap();
-            stage.clock.pass(Settings::default().sleep_after.as_secs());
+            stage
+                .clock
+                .pass(Settings::default().costs.times(0).sleep_after.as_secs());
         },
         async |stage| drop(stage.fleet.tidy().await),
         ana_is_answered,
@@ -205,12 +207,16 @@ fn a_machine_that_may_be_asleep_is_looked_up() {
         runtime().block_on(async {
             let stage = Stage::new().await;
             let machine = stage.visit(&fork_of("ana")).await.unwrap();
-            stage.clock.pass(Settings::default().sleep_after.as_secs());
+            stage
+                .clock
+                .pass(Settings::default().costs.times(0).sleep_after.as_secs());
             let calls = {
                 let other = Stage::new().await;
                 other.visit(&fork_of("ana")).await.unwrap();
                 let before = other.watch.calls().len();
-                other.clock.pass(Settings::default().sleep_after.as_secs());
+                other
+                    .clock
+                    .pass(Settings::default().costs.times(0).sleep_after.as_secs());
                 other.fleet.tidy().await.unwrap();
                 other.watch.calls().split_off(before)
             };
@@ -358,7 +364,9 @@ fn removing_an_idle_fork() {
     with_every_call_lost(
         async |stage| {
             stage.visit(&fork_of("ana")).await.unwrap();
-            stage.clock.pass(Settings::default().remove_after.as_secs());
+            stage
+                .clock
+                .pass(Settings::default().costs.times(0).remove_after.as_secs());
         },
         async |stage| drop(stage.fleet.tidy().await),
         async |stage| {
@@ -390,7 +398,9 @@ fn a_restarted_fleet_takes_care_of_forks_that_nobody_visits() {
     drop(second);
     let stage = stage.restart();
     runtime().block_on(async {
-        stage.clock.pass(Settings::default().remove_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).remove_after.as_secs());
         stage.fleet.tidy().await.unwrap();
         assert_eq!(stage.rows().await, []);
         assert_nothing_is_left(&stage).await;

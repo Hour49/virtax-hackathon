@@ -225,7 +225,7 @@ class Built(unittest.TestCase):
         self.assertEqual(made.returncode, 0, made.stderr[-500:])
         said = page.text("data-virtax")
         [counts] = re.findall(r"^\s*(\d+ checks, \d+ failed)", text, re.M)
-        for words in ("This part of our server", "virtax", "2026-12-24", counts, "a fixture for test_page.py"):
+        for words in ("This part of our server", "virtax", "2026-12-24", counts, "a fixture for test_page.py", "does not show a pause that our switch has since then", "No run on virtax has shown it yet"):
             with self.subTest(words=words):
                 self.assertIn(words, said)
         self.assertIn("/break-it", [link.get("href") for link in page.tags("a")])

@@ -32,6 +32,14 @@ impl LiveDatabase for Live {
         })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        unreachable!("the recovery never stops the live database")
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        unreachable!("the recovery never stops the live database")
+    }
+
     fn go_back<'a>(&'a self, _: &'a PointId, _: &'a Tag) -> Answer<'a, (), StepError> {
         unreachable!("the recovery never goes back")
     }
@@ -315,11 +323,15 @@ impl Work {
             }
             Self::PutToSleep => {
                 stage.visit(&fork_of("ana")).await.unwrap();
-                stage.clock.pass(settings.sleep_after.as_secs());
+                stage
+                    .clock
+                    .pass(settings.costs.times(0).sleep_after.as_secs());
             }
             Self::RemoveIdle => {
                 stage.visit(&fork_of("ana")).await.unwrap();
-                stage.clock.pass(settings.remove_after.as_secs());
+                stage
+                    .clock
+                    .pass(settings.costs.times(0).remove_after.as_secs());
             }
             Self::RetireMachines | Self::RetireOldForks => {
                 stage.visit(&fork_of("ana")).await.unwrap();

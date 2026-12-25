@@ -91,7 +91,7 @@ struct State {
     /// The machines of the live world.
     machines: BTreeMap<Serves, MachineId>,
     /// Each with what its app machine runs.
-    worlds: BTreeMap<TestWorldId, (TestWorld, Serves)>,
+    worlds: BTreeMap<TestWorldId, (TestWorld, WorldCopy)>,
     open: BTreeMap<MachineId, u32>,
     last_lease: BTreeMap<MachineId, u64>,
     given_back: Vec<(MachineId, GivenBack)>,
@@ -238,6 +238,12 @@ impl FakeFleet {
         state.open.get(machine).copied().unwrap_or_default()
     }
 
+    /// What this test world was made of. `None`: there is no such world, or not any more.
+    pub fn copy_of(&self, world: &TestWorldId) -> Option<WorldCopy> {
+        let state = lock(&self.state);
+        state.worlds.get(world).map(|(_, copy)| copy.clone())
+    }
+
     /// How every lease ended, in order.
     pub fn given_back(&self) -> Vec<(MachineId, GivenBack)> {
         lock(&self.state).given_back.clone()
@@ -374,6 +380,7 @@ impl FakeFleet {
             disk,
             network: place.network.clone(),
             last_used: self.clock.now(),
+            sleeps: 0,
         };
         Ok(self.ledger.save_machine(&record).await?)
     }
@@ -532,9 +539,9 @@ impl FakeFleet {
         serves: &Serves,
     ) -> Result<MachineId, FleetError> {
         let known = lock(&self.state).worlds.get(id).cloned();
-        let (world, runs) = known.ok_or(FleetError::NotBuilt)?;
+        let (world, copy) = known.ok_or(FleetError::NotBuilt)?;
         let second = world.beside.filter(|second| second.serves == *serves);
-        let first = (runs == *serves).then_some(world.app);
+        let first = (copy.serves == *serves).then_some(world.app);
         let machine = first.or(second.map(|second| second.app));
         let machine = machine.ok_or(FleetError::NotBuilt)?;
         if self.is_usable(&machine).await? {
@@ -646,11 +653,16 @@ impl FakeFleet {
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
             let points = self.database.as_ref();
-            let kept = kept.or_else(|| points?.rows(&copy.database));
-            // A point that was taken with `Points::capture` has the rows of now.
-            let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
+            // Its gate is as it was: closed in a copy of the live database, and open in a test school.
+            let rows = match points.and_then(|points| points.rows(&copy.database)) {
+                Some(rows) => rows,
+                // A point that was taken with `Points::capture` has the rows of now.
+                None => {
+                    let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
+                    rows.map_err(store)?.with_gate(Gate::Closed)
+                }
+            };
             // As in the product: no world has them until somebody connects it to this machine.
-            let rows = rows.map_err(store)?.with_gate(Gate::Closed);
             live.leave_in(database.clone(), rows);
         }
         let app = Purpose::App(copy.serves.clone());
@@ -888,7 +900,7 @@ impl Fleet for FakeFleet {
             let world = world.inspect_err(|_| self.platform.discard(&operation))?;
             let done = OperationState::Done;
             self.ledger.set_state(&operation, done).await?;
-            let known = (world.clone(), copy.serves.clone());
+            let known = (world.clone(), copy.clone());
             lock(&self.state).worlds.insert(id, known);
             Ok(world)
         }))

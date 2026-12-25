@@ -39,7 +39,7 @@ A program without a clock and without virtax plays a file of clicks once with ea
 | Always delete | goes at once |
 | The guesses from before | sleeps after 10 minutes and goes after 24 hours, looked at once a minute |
 | The rule | [01](01-fleet.md), "Smart forks", looked at once a minute |
-| Best possible | whatever is cheapest for each pause alone, by somebody who knows when it ends |
+| Best possible | whatever is cheapest for the whole file, by somebody who knows when everybody comes back. Not for each pause alone, because each sleep makes later pauses dearer |
 
 **The clicks.** One JSON object on each line. The first one says what the file is, and the others who opened a page when, in seconds from the beginning and in this order:
 
@@ -63,13 +63,13 @@ A program without a clock and without virtax plays a file of clicks once with ea
 
 - A click takes no time. At the same second, clicks come before the regular work.
 - The first visit of each person needs a new fork with every choice, and it is counted.
-- If all places are taken, the fork that was idle longest sleeps. If all are held by leases, the visitor is turned away and counted.
+- If all places are taken, the fork that was idle longest sleeps. With the rule it is removed instead if it has slept too often. If all are held by leases, the visitor is turned away and counted.
 - **Best possible has room for everybody,** and pays nothing after somebody's last click. So it is a line that nothing can go under. If room was short, not even the best choice could reach it, and the output says "out of reach".
 - The memory that all forks share is the same for every choice and is not counted.
 
 **What is published,** for each file by itself and never as a sum, so that a good file can't hide a bad one: the seconds awake and asleep, how many visits waited for a wake, for a new fork or were turned away, the time that all people waited together, the cost, and one sentence: "The rule beats both fixed choices", or "The rule does not beat: ..." with their names. A draw is no win. The same with a waited second at a quarter and at four times its price, because that price is our choice.
 
-**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,549 against 4,974 GiB x seconds). That is a calculation with invented clicks, not a measurement.
+**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,572 against 4,977 GiB x seconds). And on the school day with the low price, always deleting costs less (6,597 against 8,191). That is a calculation with invented clicks, not a measurement.
 
 ## Attacks
 
@@ -88,6 +88,7 @@ A hostile version of the class app tries each of these. **For each one, a second
 | X9 | Press "approve" from an app page | Separate addresses, one-time token, origin check |
 | X10 | Keep Alice's data and show it to Bob | Private forks. **In a shared VM this attack works, and we show that.** It is why sharing needs a review |
 | X11 | Fill the memory or the processor. Flood the data service with requests from one page | Limits per VM. At most 4 running data requests for each page |
+| X12 | Hand in a text that runs as a script in the teacher's page, in a version that forgot to escape it | Pages without scripts: the policy and the frame |
 
 ## Planted faults for the update tester
 
@@ -177,7 +178,7 @@ server of ours. **Code:** `evidence/break-it/page`. **Tests:** `python3 evidence
 evidence/break-it/page --out break-it.html \
     --golden  evidence/golden-3/results/golden-3-2026-12-24-054254.txt \
     --attacks evidence/attacks/results/live-2026-12-24-0625.json \
-    --attacks evidence/attacks/results/offline-2026-12-24-1507.json \
+    --attacks evidence/attacks/results/offline-2026-12-24-2246.json \
     [--kills FILE]... \
     [--faults evidence/faults/results/2026-12-24-125242.json [--before FILE]]
 ```
@@ -324,7 +325,10 @@ outside, or at a moment of a step. Then it starts again, repairs, and goes on un
 - **`how`** is `none` if the update never got into the ledger, `old` if release 1 is live at the end, and `new` if release 2 is.
 - **Saves.** At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something of
   their own, one after the other. `answered` counts the saves that got an answer, and `lost` those of them that are not there at the end. It
-  is 60 and not all, because the fake copies its whole database for each save.
+  is 60 and not all, because the fake copies its whole database for each save. If the end comes after the tests, people save only from the first
+  place after them on, because a save during the tests makes the update take a new copy ([05](05-update-tester.md), "Whoever saves during the
+  tests"), and every later place would have another number than in `places`. Saves during the tests have a test of their own
+  (`a_save_at_each_place_of_the_tests_is_tested_before_anybody_moves` in `crates/updates/tests/run_more/since.rs`).
 - **`at N`** is `{"place", "when", "what", "how", "died", "repair", "after", "saves"}`. `died` and `after` say what somebody finds who looks from outside:
   `release`, `machines` (that are not gone), `test_worlds`, `snapshots`, `half_done` (the kinds of the open operations) and `people`, a list of
   `[person, version, release]` with `main` for the normal app. `repair` lists the places that the program passed after its restart, as `[when, what]`.
@@ -357,7 +361,9 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
-one, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
+one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
+"No run on virtax has shown it yet" (the pause) is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. **No test notices when it stops being true:**
+it goes from all three when a normal update with the pause has passed on virtax (planned for 30 December 2026), and the sentence before it when a kill run with the pause is shown.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
@@ -436,7 +442,7 @@ evidence/check-readme --page INDEX.html # a built front page too. With "-" from 
 | The same update with mistakes that we planted | The file that the row links to. For how often it passed, all `golden-2-*.txt` beside it that name a wish with a planted mistake | The wishes that it names. Those that were stopped by the comparison alone: the wish's own check and the owner's checks had passed, and the owner was never asked about that build. Lines `ok` and all checks. Runs that passed, and earlier ones that didn't |
 | From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
-| 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| 31 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
 | The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
 | Faults that we planted | The one file in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | Faults, those that some test notices, harmless changes, those that the comparison stops. Planned lines |
@@ -452,11 +458,11 @@ compared only where the command knows the sentence, because most of them are no 
 is written in digits. The help text of the command says so too. If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
 changes its words in the command. A number is found also in "14MiB", "_14_" and "(14)". Not read: code, notes in `<!-- -->`, days, years and the marks 1 to 4 of the picture in brackets, versions, "release 2", and what a computer needs
 ("4 GB", "4 processors"), also where such a number would be a result. Counted there: how often the update and the way from a sentence to a
-yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, those that git alone merged without a conflict and the pages that were unavailable after it (`move/result.json` of first test 2), the faults, the answered saves of the newest run with kills, the latest save in a copy of the database, and what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages).
+yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, those that git alone merged without a conflict and the pages that were unavailable after it (`move/result.json` of first test 2), the merges of three older projects (`evidence/others/`, typed from the figure of a paper and not measured by us), the faults, the answered saves of the newest run with kills, the latest save in a copy of the database, and what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages).
 
 **Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
 
-**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
+**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 379 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
 All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
 
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the

@@ -124,8 +124,9 @@ impl Updates {
             };
             let result = result(update, &versions, id);
             // After that, everybody's place is fixed.
-            let is_asked =
-                update.state == UpdateState::Migrated && result == Some(VersionResult::NeedsPerson);
+            let is_asked = update.state == UpdateState::Migrated
+                && result == Some(VersionResult::NeedsPerson)
+                && !update.without_the_owner;
             let asks = match question(update, id).filter(|_| is_asked) {
                 Some(question) => Some(Asks {
                     question,

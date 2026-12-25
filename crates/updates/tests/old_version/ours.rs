@@ -111,3 +111,17 @@ fn wherever_the_program_ends_the_end_of_the_update_removes_all() {
     }
     panic!("it never comes to an end");
 }
+
+/// It answers each page just in time. Nobody knows then if it is safe, and the update doesn't wait for 200 of them.
+#[test]
+fn a_check_on_a_slow_old_version_ends_after_two_minutes() {
+    let stage = Stage::new(|plan| {
+        plan.slow_own_check = Some(200);
+        plan.room = crate::stage::OF_A_WORLD;
+    });
+    stage.assert_unknown();
+    let opened = stage.opened.lock().unwrap().clone();
+    let most = 120 / crate::outside::SLOW_PAGE + 1;
+    assert!(!opened.is_empty());
+    assert!(opened.iter().all(|pages| *pages <= most), "{opened:?}");
+}
