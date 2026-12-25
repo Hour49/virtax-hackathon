@@ -539,9 +539,29 @@ State them plainly. The README and the video script are written from this file.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 - **Many of our tests with Docker make networks of their own and remove them:** `guests/class-app/test` (also with `--serve`), `releases/test`,
-  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others, and so does the demo. On a computer with Tailscale, each network that is
+  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others. On a computer with Tailscale, each network that is
   made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
   result). `docker build`, and a container on Docker's default bridge, did not do that.
+- **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
+  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
+  - **It has run on one usual Linux computer only:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by its authors. `demo/test` passed
+    in its one run without the wishes and in its one run with them. A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and
+    kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we tried ran in containers on a Windows PC: with Docker
+    Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried WSL, a Mac, rootless Docker or SELinux.
+  - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
+    container for each person would end that. The demo plays only recorded answers, and we have read their code.
+  - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash
+    handler of the computer doesn't ask for that limit. The one of WSL doesn't (tried on 25 December). That of systemd does, by
+    [its manual](https://man7.org/linux/man-pages/man8/systemd-coredump.8.html).
+  - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
+    remote Docker.
+  - After `kill -9`, the containers of the versions stay until the next start: four, and up to eight of wishes. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
+  - If the relay beside a version turns bad, the demo gives that version up. The relay itself runs on until the demo ends, with half a processor at most.
+  - If one of the first four containers dies, nobody makes it again, and the terminal says nothing. If it is the one of the normal app, that hits everybody without
+    a version, and every wish. A new start of the demo helps.
+  - A `docker` command that hangs has no time limit. No new version comes then, and Ctrl-C waits for it too, so only `kill -9` ends the demo.
+  - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
+  - If a recorded answer ever failed its test, the page would say "We tried three times and it didn't work." The demo has tried once and has no second answer.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran

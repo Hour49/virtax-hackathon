@@ -1,7 +1,7 @@
 # The demo: the story, the film and one command
 
-Written on 24 December 2026. This is a plan. A scene goes into the video only after it has really run, and the command
-`demo/start` below is not built yet. What works today, and what doesn't, is
+Written on 24 December 2026. This is a plan. A scene goes into the video only after it has really run. Of the command
+`demo/start` below, steps 1 and 2 are built. What works today, and what doesn't, is
 in [KNOWN.md](KNOWN.md).
 
 **The scene in short:** three people have the same address open and see three different apps. The app gets a new release, for everybody at one
@@ -29,6 +29,7 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 | If | Then |
 |---|---|
 | Reviewed renames (#144) are in, and Ana's wish passes live | Ana moves too, with her ticks. The one who fails is a version with a planted fault, and the video says "we broke this one on purpose" |
+| Ana's wish passes its check on release 2 because of #144 | That is a passed check and no more: the two judges looked at the frozen versions, and nobody judged this one. Somebody who did not write it looks at it on release 2, line by line, before the video says that it works |
 | Her old version turns out not to be safe with the new data | She gets the normal app with our notice, and the sentence is "her wish and her ticks are kept" |
 | Golden path 2 doesn't run on virtax by the freeze | The scene is recorded without virtax, and that stands on the screen the whole time |
 
@@ -246,10 +247,10 @@ No kill is in it, unless a run of the real kill that passed is stored by then. N
 
 ## One command
 
-A text for [spec 09](specs/09-evidence.md), ready for tests.
+Steps 1 and 2 have their exact text in [spec 09](specs/09-evidence.md#the-demo-without-virtax). Where the two differ, spec 09 is right.
 
 ```bash
-demo/start              # without virtax. Needs Docker and Rust
+demo/start              # without virtax. Needs Docker, Rust and a C compiler
 demo/start --virtax     # everything real. Needs the VM of infra/
 ```
 
@@ -262,18 +263,18 @@ profiles: the demo without virtax is a program of its own (`apps/demo`) that use
 | | Without virtax | With `--virtax` |
 |---|---|---|
 | Router, frame, access rules, wishes, update | Ours, real | Ours, real |
-| The class app, both releases | Real PHP in containers, one for each set of files | In forks |
+| The class app, in steps 1 and 2 the first release only | Real PHP in containers, one for each set of files | In forks |
 | Machines, points, sleep | The fake fleet. **It shows nothing about isolation, memory or speed** | virtax |
-| Who is asking for data | The address of the container | The doorman and `WhoIs` |
+| Who is asking for data | A pipe of its own to each container, and no network. Linux only | The doorman and `WhoIs` |
 | Database | In memory, gone at the end | Postgres in a machine |
-| The AI | The stored answers of first test 2, marked "recorded" | The same. `--ai` asks `claude -p`, and says before what it can cost |
+| The AI | Three recorded answers of 24 December, played word for word and marked "recorded". Any other wish is given back | The same. `--ai` asks `claude -p`, and says before what it can cost |
 
-On every page of the demo without virtax, our bar says **"Demo without virtax: containers stand in for its machines"**.
+Every page of ours in the demo without virtax says **"Demo without virtax: containers stand in for its machines, and recorded answers for the AI"**.
 
 ### What it prints
 
 ```text
-Apps that become yours: demo without virtax
+Wishtree: demo without virtax
 Containers stand in for virtax's machines, so this shows the product and not the isolation.
 
   ok  Docker answers, 16 GB free, ports 8080 and 8081 are free
@@ -282,10 +283,10 @@ Containers stand in for virtax's machines, so this shows the product and not the
   ok  the same address gives three different pages
   ok  the hostile version got nothing of Ana's
 
-Open these, each in a window of its own (a private window keeps the sign-ins apart):
-  1  http://app.localhost:8080     choose Ana Mără     her long task has steps to tick
-  2  http://app.localhost:8080     choose Mira Lumen   the menu has "Missed deadlines"
-  3  http://app.localhost:8080     choose Toma Brin    the normal app
+Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
+  1  a normal window     choose Ana Mără     under "Assignments", the task "Keep a field notebook" has steps to tick
+  2  a private window    choose Mira Lumen   the menu has "Missed deadlines"
+  3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
 Then: http://manage.localhost:8080/updates as the owner (Mira), release-2
 
 Ctrl-C ends it and removes everything.
@@ -300,14 +301,16 @@ what to do, and nothing left behind.
    port that is taken is named, with the way to choose another one.
 2. **It installs nothing and changes nothing outside its own things.** If the VM is not there, it prints the commands of
    [infra](../infra/README.md) and ends. It never makes the VM by itself.
-3. **It opens ports on 127.0.0.1 only.** The hostile version runs in a container on a network without a way out, also in the demo.
-4. **Everything it makes has the label `yours-demo=<run>`,** and it removes only that. It cleans up after Ctrl-C, after a closed terminal and
-   after a failure. After `kill -9`, the next start finds the leftovers of runs whose program has ended, names them and removes them. It never
-   touches a run that is still going, or anything without the label.
+3. **It opens ports on 127.0.0.1 only.** No version has a network, and the hostile one runs like the others.
+4. **Every container it makes has the label `yours-demo=<run>`,** and it removes only those. The image of the app has no label and stays, so
+   that the next start is quick. It cleans up after Ctrl-C, after a closed terminal and after a failure. After `kill -9`, the containers
+   of the versions stay until the next start, which removes what belongs to runs whose program has ended. By hand:
+   `docker rm -f $(docker ps -aq --filter label=yours-demo)`. It never touches a run that is still going, or anything without the label.
 5. **It asks no AI and spends nothing** without `--ai`.
 6. **What is recorded says so,** on the page where it is seen.
 7. **A second start is quick:** it uses the images again. Target, not measured: under 15 s to the last "ok".
-8. **`demo/start --check`** does all of it without waiting for anybody, ends, and looks whether anything is left. This is what CI runs.
+8. **`demo/start --check`** does all of it without waiting for anybody, ends, and looks whether anything is left. It needs
+   Docker, and CI doesn't run it: we run it by hand.
 
 ### In three steps
 
@@ -315,8 +318,8 @@ Each step can be shown to somebody by itself.
 
 | Step | What a visitor can do | Needs | Size |
 |---|---|---|---|
-| **1** | Three people, one address, three apps. Save, sign out, come back. The hostile version | By reading, nothing that is not on `next`. The way to real PHP is in `apps/control/tests/release_checks/wire.rs`, and the versions are in `evidence/first-test-2`. Not tried | M |
-| **2** | Make a wish, follow it, try it, say yes or no | #39, #146, #147 | S |
+| **1** | Three people, one address, three apps. Save, sign out, come back. The hostile version | Built: `apps/demo`. What it does is in [spec 09](specs/09-evidence.md#the-demo-without-virtax) | M |
+| **2** | Make one of three wishes, follow it, try it, say yes or no. Any other wish comes back with the reason | Built, in the same place. The answers of the AI are recorded | M |
 | **3** | Begin the update and see the scene | #41, #131 with #142, #44, the owner's page connected (#117) | M |
 | `--virtax` | The same on virtax | Step 1, and `apps/control/tests/live-helpers.sh`, which has start and cleanup. Live time | M |
 

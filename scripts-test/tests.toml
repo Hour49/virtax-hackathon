@@ -48,6 +48,7 @@
 "crates/adapters/llm/src/tests/claude/through.sh" = "no test: the Rust tests of this crate start it"
 "crates/adapters/postgres/tests/run-postgres.sh" = "needs Docker: run by the CI job postgres"
 "crates/adapters/sqlite/tests/run.sh" = "starts Rust tests, which `cargo test` runs too"
+"demo/test" = "needs Docker: by hand, results in the PR"
 "evidence/browser/package.json" = "needs a build and the browsers of Playwright: `npm test` and its other scripts by hand (README.md beside it)"
 "evidence/end-it/test_build.py" = "builds the page with Rust for wasm32-wasip1, in release: by hand"
 "evidence/what-is-left/test-scan.py" = "needs Docker: by hand"
