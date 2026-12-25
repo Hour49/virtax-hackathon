@@ -491,16 +491,28 @@ mod tests {
             r#""${a["}"]} time (UTC)""#,
             r#""{$a(function () { return "}"; })} time (UTC)""#,
             r#""{$a["{$b["c"]} time (UTC)"]} time (UTC)""#,
+            r#""{$a(function () { return 1; }, "it's")} time (UTC)""#,
+            r#""${a["time (UTC)"]}""#,
+            "'{$a'",
+            "`echo time (UTC)`",
             r#"`echo "It's time (UTC)"`"#,
             "<<<A\n{$a[\"it's\"]} time (UTC)\nA",
             "<<<A\nNo A time (UTC)\nA",
+            "<<< A\nWhat time (UTC)?\nA",
+            "<<<'A'\n{$a\nA",
         ] {
             let code = format!("<?php\n$x = {text};\n");
             assert_eq!(found(&code), None, "{code}");
             let more = format!("{code}time();\n");
             assert_eq!(found(&more).as_deref(), Some("time"), "{more}");
         }
-        assert_eq!(found("<p>It's time (UTC)</p>\n<?php\n"), None);
+        for text in [
+            "<p>What time (UTC)?</p>\n<?php\n",
+            "<?phpx time() ?>\n<?php\n",
+            "<?php\nx2time();\n",
+        ] {
+            assert_eq!(found(text), None, "{text}");
+        }
     }
 
     #[test]
@@ -508,10 +520,24 @@ mod tests {
         for (code, is_found) in [
             ("fopen(path($a, 'r'), 'w');", true),
             ("fopen(path($a, 'w'), 'r');", false),
-            ("$a = [fopen(...), path($b, 'w')];", false),
+            ("fopen(\"{$a['x']}/b\", 'w');", true),
+            ("$a = [fopen(...), 'w'];", false),
         ] {
             let found = found(&format!("<?php\n{code}\n"));
             assert_eq!(found.is_some(), is_found, "{code}");
+        }
+    }
+
+    #[test]
+    fn a_date_has_its_digits_and_its_signs() {
+        for (text, is_found) in [
+            ("'noon-or-so'", true),
+            ("'2026 12 24'", true),
+            // Nobody can tell here.
+            ("\"{$day} 10:00\"", false),
+        ] {
+            let found = found(&format!("<?php\nstrtotime({text});\n"));
+            assert_eq!(found.is_some(), is_found, "{text}");
         }
     }
 
