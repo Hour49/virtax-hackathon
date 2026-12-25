@@ -44,6 +44,26 @@ def counted(text):
     return re.sub(r"^\d+(?= checks, )", str(checks), text, flags=re.M)
 
 
+RUN_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
+
+
+def only_read(text, *wishes, parts=("line", "record")):
+    """The run as it would be if every test of these wishes had passed, and nobody could do their checks to the end with live data: the
+    owner's line as apps/control/tests/golden_2/live/owner.rs writes it, and the update's record as the ledger keeps it."""
+    pressed = 'left "I have read this" to the pointer' if text == FILMED else 'pressed "I have read this" 1 times'
+    row = re.search(r'^\{"id":.*"versions":.*\}$', text, re.M)[0]
+    record = json.loads(row)
+    for wish in wishes:
+        line = f"            {wish}: ASKED TO READ that nobody saw it with live data (journey check, step 2, on /messages), {pressed}\n"
+        if "line" in parts:
+            text, times = re.subn(rf"^ +{wish}: asked .*\n", lambda _: line, text, flags=re.M)
+            text = text if times else re.sub(r"^(?= +missed-deadlines: asked )", lambda _: line, text, count=1, flags=re.M)
+        built = record["versions"][wish]["tries"]["last"]["built"]
+        built["found"]["comparison"], built["owner"] = "passed", {"by": "teacher-2", "is_fine": True}
+        built["not_seen"]["check_step"] = "journey check, step 2, on /messages"
+    return changed(text, row, json.dumps(record, ensure_ascii=False, separators=(",", ":"))) if "record" in parts else text
+
+
 # Run 8, saying what a run says that kept each person's page (the lines as golden-2-live.sh prints them since).
 KEPT = counted(changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
                "    ok  it has switched, and everything is cleared up\n",
@@ -468,15 +488,46 @@ class Writes(unittest.TestCase):
             self.assertEqual(filled.code, 2 if words else 0, filled.said)
             self.assertIn(words or "", filled.said)
 
-    def test_a_run_in_which_a_wish_was_only_read_writes_nothing(self):
-        """The page would count it as a version that looked different (#451)."""
-        run_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
-        for text, pressed in ((run_13, 'pressed "I have read this" 1 times'), (FILMED, 'left "I have read this" to the pointer')):
-            asked = re.search(r"^ +put-away: (asked .*)$", text, re.M)[1]
-            read = f"ASKED TO READ that nobody saw it with live data (journey check, step 2, on /messages), {pressed}"
-            filled = Filled(changed(text, asked, read), "--draft")
+    def test_a_wish_that_was_only_read_is_not_told_as_one_that_looked_different(self):
+        """Made from two stored runs (#451): no run on virtax has had such a wish yet."""
+        looked, whole = " It looked different from the old version, so it needed the owner's yes, and a test program gave it.", "whose whole check nobody could do with the live data"
+        card = " With the live data nobody could do its whole check, so the owner had to read that first, and a test program pressed the button."
+        for run in (RUN_13, FILMED):
+            one, both = (Filled(only_read(run, *wishes), "--draft") for wishes in (("missed-deadlines",), ("missed-deadlines", "put-away")))
+            self.assertEqual((one.code, both.code), (0, 0), one.said + both.said)
+            one, both = html.unescape(one.page), html.unescape(both.page)
+            self.assertIn(", and the yes when the owner was asked about one version that looked different, and “I have read this” about one version " + whole + ".", one)
+            self.assertIn("“Begin”, and “I have read this” about 2 versions " + whole + ".", both)
+            self.assertEqual((one.count(card), one.count(looked), both.count(looked)), (1, 0, 0))
+            self.assertNotIn("that looked different", both)
+            self.assertNotIn(card, html.unescape(Filled(run, "--draft").page))
+
+    def test_a_wish_that_came_along_by_itself_can_be_only_read_too(self):
+        text = only_read(RUN_13, "handed-in").replace("asks-the-owner missed-deadlines put-away\n", "asks-the-owner handed-in missed-deadlines put-away\n")
+        filled = Filled(text, "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("nobody asked the AI. With the live data nobody could do its whole check, so the owner had to read that first,", html.unescape(filled.page))
+
+    def test_a_page_that_looked_different_too_stays_a_question_and_is_not_only_read(self):
+        row = re.search(r'^\{"id":.*"versions":.*\}$', RUN_13, re.M)[0]
+        record = json.loads(row)
+        record["versions"]["missed-deadlines"]["tries"]["last"]["built"]["not_seen"]["check_step"] = "journey check, step 2, on /missed-deadlines"
+        filled = Filled(changed(RUN_13, row, json.dumps(record, ensure_ascii=False, separators=(",", ":"))), "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("about 2 versions that looked different.", filled.page)
+        self.assertNotIn("I have read this", filled.page)
+
+    def test_nothing_is_written_if_lines_and_record_name_other_wishes_or_nobody_pressed(self):
+        lines, records = (only_read(RUN_13, "put-away", parts=(part,)) for part in ("line", "record"))
+        both, pointer = only_read(RUN_13, "put-away"), only_read(FILMED, "put-away")
+        said = "    ok  the owner has said yes on their page, with the pointer of the take: put-away: wanted and got 'teacher-2 true'\n"
+        for text, words in ((lines, "by its record the owner had to read about no wish, and by its lines about put-away"),
+                            (records, "by its record the owner had to read about put-away, and by its lines about no wish"),
+                            (changed(both, ', pressed "I have read this" 1 times', ""), "said yes to: missed-deadlines"),
+                            (counted(changed(pointer, said, "")), "said yes to: missed-deadlines")):
+            filled = Filled(text, "--draft")
             self.assertEqual((filled.code, filled.page), (2, None), filled.said)
-            self.assertIn("the owner had to read that nobody saw put-away with live data", filled.said)
+            self.assertIn(words, filled.said)
 
     def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
         run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
