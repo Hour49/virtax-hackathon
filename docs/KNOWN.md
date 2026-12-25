@@ -149,7 +149,8 @@ State them plainly. The README and the video script are written from this file.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
-  within seconds. If it only says that it is busy, nothing is paid and we wait.
+  within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
+  question after a lost answer has neither the earlier failure nor the change so far (found by reading, not run).
 - Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
   blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
   the check of a wish opens, that wish does not come along, and the reason blames its code.
@@ -195,10 +196,11 @@ State them plainly. The README and the video script are written from this file.
   That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
   (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
-- **Somebody can say yes to a wish that can't come along to the next release, and we don't tell them.** When a wish is made, nobody runs the
-  owner's checks on it. An update does, and it refuses a version that fails one. Then its people get the old version if that is safe with the
-  new data, otherwise the normal app. One of our ten wishes is like that: wish 5 writes "tomorrow" in place of a date, and a check of the owner looks
-  for the date. The checks of release 2 refused its right version in containers (`evidence/faults/README.md`, "Why, in the first run", point 5).
+- **Whether a new wish will come along at the next update is only a guess.** Before the yes, the owner's checks of today's release run on it, and
+  if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
+  warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
+  tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
+  This was tested on fakes only, not on virtax, and how much longer a wish takes with it is not measured.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -545,9 +547,12 @@ State them plainly. The README and the video script are written from this file.
 - **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
   a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
   - **It has run on one usual Linux computer only:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by its authors. `demo/test` passed
-    in its one run without the wishes and in its one run with them. A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and
-    kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we tried ran in containers on a Windows PC: with Docker
-    Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried WSL, a Mac, rootless Docker or SELinux.
+    in its one run without the wishes and in its two runs with them, the second one merged with `next` (e9f37183 with ad55508c). A script found the three places right
+    in Firefox 153.9 and Chromium 156, and it made, tried and kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we
+    tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried
+    WSL, a Mac, rootless Docker or SELinux.
+  - The pages of a wish don't show "What the AI decided for you" ([spec 04](specs/04-wish-builder.md#what-the-ai-decided-for-you)). The AI is asked for that separately,
+    and the demo has no recorded answer to this question.
   - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
     container for each person would end that. The demo plays only recorded answers, and we have read their code.
   - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash

@@ -3,7 +3,7 @@
 use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
-use crate::build::{Card, Checked, NotNoticed};
+use crate::build::{Card, Checked, NotNoticed, OwnerChecks};
 use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -62,6 +62,9 @@ pub(super) struct Asked {
     /// An older start doesn't have them.
     #[serde(default)]
     cards: Vec<Card>,
+    /// Older rows don't have it.
+    #[serde(default)]
+    owner_checks: OwnerChecks,
 }
 
 impl Asked {
@@ -80,6 +83,7 @@ impl Asked {
             not_noticed: checked.not_noticed,
             not_looked_at: checked.not_looked_at,
             cards: checked.cards.shown,
+            owner_checks: checked.owner_checks,
         }
     }
 
@@ -95,6 +99,7 @@ impl Asked {
             not_noticed: self.not_noticed.clone(),
             not_looked_at: self.not_looked_at.clone(),
             cards: self.cards.clone(),
+            owner_checks: self.owner_checks.clone(),
         }
     }
 }

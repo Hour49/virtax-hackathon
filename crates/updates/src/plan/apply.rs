@@ -243,9 +243,7 @@ impl Change<'_> {
             VersionEvent::TryFails { number, why } => {
                 fails(row, self.current(*number)?.number, why);
             }
-            VersionEvent::TryBegins { parent, number } => {
-                begins(row, self.begin(parent, *number)?);
-            }
+            VersionEvent::TryBegins { parent, number } => begins(row, self.begin(parent, *number)?),
             VersionEvent::GoBegins { number, go } => {
                 self.is_running(*number)?;
                 may_begin(*go, row.goes, MOST_GOES, &GO)?;
@@ -258,6 +256,7 @@ impl Change<'_> {
             VersionEvent::NotUsable { number } => {
                 row.tries = Some(self.end(*number, Try::NotUsable)?);
             }
+            VersionEvent::NoAnswer { number } => self.no_answer(*number, row)?,
             VersionEvent::Built {
                 number,
                 version,
@@ -482,6 +481,14 @@ impl Change<'_> {
             last,
             ..tries.clone()
         })
+    }
+
+    /// `last_failure` stays as it was: that there was no answer is nothing that the next try can repair.
+    fn no_answer(&self, number: u8, row: &mut TestedVersion) -> Result<(), Refused> {
+        row.tries = Some(self.end(number, Try::NotUsable)?);
+        let why = "There was no answer.".to_owned();
+        row.failures.insert(number, LastFailure::NotUsable { why });
+        Ok(())
     }
 
     fn built(

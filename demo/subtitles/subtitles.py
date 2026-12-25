@@ -13,7 +13,7 @@ FORMS: some sentences may be said only under a condition of the plan. If you don
   --with NAME            it is met. Names: kill, mark, red-check, leaf, all-stored, run-stored (the README says what each one asks for)
   --lost N M             the run that we recorded lost N of M answered saves (cut of 165 seconds)
   --not-ended            or: it lost none, but did not get to its end
-  --pause NAME=AT,LONG   a pause of the take: page-back (in the shot at 0:00) or switch (at 1:00). AT is the second of its shot in which it
+  --pause NAME=AT,LONG   a pause of the take: page-back (in the shot at 0:05) or switch (at 1:00). AT is the second of its shot in which it
                          begins, LONG how many seconds it lasts. No shot gets longer or shorter by it: the plan's table cuts the film
 `make` writes them into forms.json beside the files, and `check` and `burn` read them there.
 
@@ -41,7 +41,7 @@ PACE = 14.5
 # A shot with few words doesn't stretch them: they come at least as fast as this, and then nobody speaks.
 SLOWEST = 10.0
 # The shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover. A shot's name is its beginning in the plan.
-STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
+STRIPS = {"film": ("0:05", "0:20", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
 # "Send my wish" is pressed 3.3 s into the wish's take (docs/DEMO.md, row 0:31: the form is held for 3.3 s), and the button
 # stands in the lines above the strip, from the left to x=617. A subtitle that begins before the press stands right of it.
 # The cut of 165 seconds shows the same take from its first picture, at 0:35 (vx-ai). The 3.3 s belong to this take:
@@ -63,17 +63,15 @@ SENTENCES = (
     ("mark", "film", "1:00", "Killed before this mark, it goes back. After it, forward.", ""),
     ("red-check", "film", "0:31", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
     ("red-check", "165", "0:35", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
-    ("leaf", "film", "0:50", "It can sleep until they come back.", ""),
+    ("leaf", "film", "0:50", "It can sleep while nobody uses it.", ""),
     ("all-stored", "film", "2:54", "What we showed is in the repository.", "The raw output is in the repository."),
     ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
 )
 LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we recorded did not get to its end."
-# Without the kill the film opens with its name and what it is, and then the planted mistake, which has other words there, and the four
-# windows don't say the name any more. OTHER_KILL stands at the mistake's old place. The title's five seconds: one is the windows' second
-# for the name, and four are the mistake's, whose words are fewer when it comes after the title.
-KILL, WINDOWS, MISTAKE = "0:00", "0:17", "1:43"
-NAME = "Wishtree."
-TITLE, TITLE_SECONDS, FROM_THE_MISTAKE = "Wishtree. You ask, and an AI writes your own version of the app.", 5, 4
+# The film opens with its name and what it is, and then the real kill. Without the kill the planted mistake stands at the kill's place,
+# in the kill's seconds and with other words, which need no shot before them, and OTHER_KILL stands at the mistake's place.
+KILL, MISTAKE = "0:05", "1:43"
+TITLE = "Wishtree. You ask, and an AI writes your own version of the app."
 OPENING = "We planted a mistake in one: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. In one, a message was saved twice. That stopped it."
 OTHER_KILL = "A test program made of our server's parts updates a running app. We kill it. The real server repairs. We kill that too. Its second try works. At the end, each answered save was there once."
 # The name of each pause, and the plan's note where it is.
@@ -177,12 +175,11 @@ def shots(plan, cut, forms):
         last = [*found][-1]
         found[last] = instead(found[last], LOST, NOT_ENDED if forms.not_ended else lost(forms))
     elif "kill" not in forms.on:
-        kill, mistake, windows = (found.pop(name) for name in (KILL, MISTAKE, WINDOWS))
-        name = kill._replace(name="the title", end=kill.start + TITLE_SECONDS, said=f'"{TITLE}"', screen="", place="low")
-        windows = instead(windows, f'"{NAME} ', '"')._replace(end=windows.end - (TITLE_SECONDS - FROM_THE_MISTAKE))
-        first = [name, mistake._replace(said=f'"{OPENING}"', end=mistake.end - FROM_THE_MISTAKE), windows]
-        found[MISTAKE] = kill._replace(said=f'"{OTHER_KILL}"', screen="")  # A take too, with its line in the strip.
-        found = dict(enumerate([*first, *(found[name] for name in sorted(found))]))
+        kill, mistake = found[KILL], found[MISTAKE]
+        other = {KILL: mistake._replace(said=f'"{OPENING}"', end=mistake.start + kill.end - kill.start),
+                 # A take too, with its line in the strip.
+                 MISTAKE: kill._replace(said=f'"{OTHER_KILL}"', screen="", end=kill.start + mistake.end - mistake.start)}
+        found = dict(enumerate(other.get(name, shot) for name, shot in found.items()))
     now, placed = 0.0, []
     for shot in found.values():
         length = shot.end - shot.start
@@ -460,7 +457,7 @@ COMPARED = (
     ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
     ("<passed> of <all> passed their check, at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
     ("stops <stopped> of <all> harmless changes by mistake, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
-    ("stops <stopped> of <all> harmless changes, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    ("stopped <stopped> of <all> harmless changes, and asked a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("<stopped> of <all> stopped, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("Saves sent up to <late> milliseconds", "saves sent up to <late> ms after the answer"),

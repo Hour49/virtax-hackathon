@@ -331,7 +331,9 @@ async fn makes_and_keeps(browser: &Browser, role: Role, path: &str, sees: &str) 
     let wish = wishes.iter().find(|wish| wish.role == role).unwrap();
     let answer = browser.wishes(&wish.words).await;
     assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
-    browser.waits_for("/trial/yes").await;
+    let page = browser.waits_for("/trial/yes").await;
+    // The owner's real checks have passed on it. Otherwise it stands there, also if nobody could run them.
+    assert!(!page.contains("At the next update"), "{page}");
     let (now, tried) = (browser.app_page(path).await, browser.tried_page(path).await);
     assert!(!now.contains(sees), "before the yes: {now}");
     assert!(tried.contains(sees), "{tried}");

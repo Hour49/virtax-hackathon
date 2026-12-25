@@ -7,8 +7,10 @@ use crate::kind::HasKind;
 use crate::owner::ForOwner;
 use std::collections::BTreeSet;
 use std::future::poll_fn;
+use std::slice;
 use std::task::Poll;
 use std::time::Duration;
+use yours_core::Answer;
 use yours_core::files::on_the_main_app;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
@@ -19,6 +21,7 @@ use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::ports::platform::PlatformError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::time::Time;
 
 /// How often a run is tried while our own side fails.
 const RUNS: u8 = 3;
@@ -33,7 +36,37 @@ const LIMITS: Limits = Limits {
     bytes: 64 << 10,
 };
 
+/// What a test world is made of.
+pub(super) struct Fresh<'a> {
+    pub copy: WorldCopy,
+    /// All of them go into the main app. Those of the wishes below are among them.
+    pub files: Vec<SourceFile>,
+    /// Those of the change. Only they say if it is in the app.
+    pub changed: &'a [SourceFile],
+}
+
 impl Job {
+    /// The app with these changed files, or without the wish if there are none.
+    pub(super) async fn fresh<'a>(
+        &self,
+        app: &App,
+        changed: &'a [SourceFile],
+    ) -> Result<Fresh<'a>, Stop> {
+        let Start { main, below } = self.start_of(app).await?;
+        let version = self.asked.wish.version.clone();
+        Ok(Fresh {
+            copy: WorldCopy {
+                made_for: self.made_for(),
+                app: main,
+                serves: Serves::Shared { version },
+                database: app.school.clone(),
+                beside: None,
+            },
+            files: on_the_main_app(&sources(&app.files), &below, changed),
+            changed,
+        })
+    }
+
     /// The check in the app with these changed files, or without the wish if there are none. The family is
     /// the one that the check was made for.
     pub(super) async fn run(
@@ -43,17 +76,8 @@ impl Job {
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let Start { main, below } = self.start_of(app).await?;
-        let files = on_the_main_app(&sources(&app.files), &below, changed);
-        let version = self.asked.wish.version.clone();
-        let copy = WorldCopy {
-            made_for: self.made_for(),
-            app: main,
-            serves: Serves::Shared { version },
-            database: app.school.clone(),
-            beside: None,
-        };
-        let run_once = || self.run_once(&copy, &files, changed, family, check);
+        let fresh = self.fresh(app, changed).await?;
+        let run_once = || self.run_once(&fresh, family, check);
         let mut run = run_once().await;
         let mut is_silent = matches!(run, Err(Stop::NoAnswer { .. }));
         for _ in 1..RUNS {
@@ -66,7 +90,9 @@ impl Job {
         // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever, and every wish on
         // top of it. One run or two can still be our own trouble. Without any file, it is the app that people use.
         let (kind, why) = match run {
-            Err(Stop::NoAnswer { kind, why }) if is_silent && !files.is_empty() => (kind, why),
+            Err(Stop::NoAnswer { kind, why }) if is_silent && !fresh.files.is_empty() => {
+                (kind, why)
+            }
             run => return run,
         };
         let (wish, with_the_change) = (&self.asked.wish.version, !changed.is_empty());
@@ -88,24 +114,47 @@ impl Job {
 
     async fn run_once(
         &self,
-        copy: &WorldCopy,
-        files: &[SourceFile],
-        changed: &[SourceFile],
+        fresh: &Fresh<'_>,
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let run = match self.tools.ports.fleet.copy_world(copy).await {
-            Ok(world) => match self.tools.databases.connect(&copy.made_for, &world).await {
-                Ok(()) => self.run_in(&world, files, changed, family, check).await,
-                Err(error) => Err(later(error)),
-            },
-            // No file of any wish is in it yet, so this is our own trouble.
-            Err(error) => Err(error.into()),
+        let run = match self.new_world(fresh, slice::from_ref(check)).await {
+            Ok(world) => {
+                let is_with_it = !fresh.changed.is_empty();
+                self.run_in(&world, is_with_it, family, check).await
+            }
+            Err(stop) => Err(stop),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
         // machines with it.
         self.remove_worlds().await?;
         run
+    }
+
+    /// A test world with this app in it, and everybody in these checks may use it. Whoever asks for it calls
+    /// `remove_worlds`, also after an error.
+    pub(super) async fn new_world(
+        &self,
+        fresh: &Fresh<'_>,
+        checks: &[Check],
+    ) -> Result<TestWorld, Stop> {
+        let Fresh {
+            copy,
+            files,
+            changed,
+        } = fresh;
+        let ports = &self.tools.ports;
+        // No file of any wish is in it yet, so an error is our own trouble.
+        let world = ports.fleet.copy_world(copy).await?;
+        let connected = self.tools.databases.connect(&copy.made_for, &world).await;
+        connected.map_err(later)?;
+        if !files.is_empty() {
+            let written = ports.workspace.write(&world.app, files).await;
+            written.map_err(later)?;
+            self.starts(&world.app, changed).await?;
+        }
+        self.let_in(&world.id, checks).await?;
+        Ok(world)
     }
 
     fn made_for(&self) -> MadeFor {
@@ -123,36 +172,36 @@ impl Job {
         disconnected.map_err(left)
     }
 
-    /// All `files` go into the main app. Those of the wishes below are among them, so only `changed` says if the change
-    /// is in it.
-    async fn run_in(
+    /// `None`: it is over `LONGEST_RUN` since `started`.
+    pub(super) async fn in_time(
         &self,
-        world: &TestWorld,
-        files: &[SourceFile],
-        changed: &[SourceFile],
-        family: &FamilyId,
-        check: &Check,
-    ) -> Result<CheckRun, Stop> {
-        let ports = &self.tools.ports;
-        let is_with_it = !changed.is_empty();
-        if !files.is_empty() {
-            let written = ports.workspace.write(&world.app, files).await;
-            written.map_err(later)?;
-            self.starts(&world.app, changed).await?;
-        }
-        self.let_in(&world.id, check).await?;
-        let clock = &ports.clock;
-        let started = clock.now();
-        let mut run = ports.checks.run(check, Some(family), world);
-        let ended = poll_fn(|context| {
+        started: Time,
+        mut run: Answer<'_, CheckRun, CheckError>,
+    ) -> Option<Result<CheckRun, CheckError>> {
+        let clock = &self.tools.ports.clock;
+        poll_fn(|context| {
             if clock.now().since(started) > LONGEST_RUN {
                 return Poll::Ready(None);
             }
             run.as_mut().poll(context).map(Some)
-        });
+        })
+        .await
+    }
+
+    async fn run_in(
+        &self,
+        world: &TestWorld,
+        is_with_it: bool,
+        family: &FamilyId,
+        check: &Check,
+    ) -> Result<CheckRun, Stop> {
+        let ports = &self.tools.ports;
+        let started = ports.clock.now();
+        let run = ports.checks.run(check, Some(family), world);
+        let ended = self.in_time(started, run).await;
         let steps = check.count_steps();
         let stops = |kind, why| Err(Stop::Visit { kind, why });
-        match ended.await {
+        match ended {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
                 let results = run.steps.len();
@@ -251,14 +300,14 @@ impl Job {
         Err(NotUsable(why).into())
     }
 
-    /// Everybody in the check may use the version, and save. In a new test world the gate is closed, and
+    /// Everybody in the checks may use the version, and save. In a new test world the gate is closed, and
     /// all people are on the main app. This takes the ID of a test world, so it can never be the live
     /// one.
-    async fn let_in(&self, world: &TestWorldId, check: &Check) -> Result<(), Stop> {
+    async fn let_in(&self, world: &TestWorldId, checks: &[Check]) -> Result<(), Stop> {
         let ports = &self.tools.ports;
         let world = World::Test(world.clone());
         ports.release.open_gate(&world).await.map_err(later)?;
-        let scenes = check.scenes.as_slice().iter();
+        let scenes = checks.iter().flat_map(|check| check.scenes.as_slice());
         let people: BTreeSet<_> = scenes.map(|scene| &scene.person).collect();
         let change = AccessChange::MoveTo(AppVersion::Wish(self.asked.wish.version.clone()));
         for person in people {

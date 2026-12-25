@@ -158,6 +158,7 @@ fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&s
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
     };

@@ -39,6 +39,7 @@ fn trying(id: &str) -> Stands {
         not_noticed: vec![],
         not_looked_at: vec![],
         cards: vec![],
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     }))
 }
 

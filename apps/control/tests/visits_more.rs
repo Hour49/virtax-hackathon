@@ -231,6 +231,7 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
             workspace: stage.platform.clone(),
             dialer: dialer.clone(),
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
+            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
             clock: stage.clock.clone(),
             ids: Arc::new(FakeIds::default()),
             runner: Arc::new(Runner::new(stage.ledger.clone(), Arc::new(NoHook))),

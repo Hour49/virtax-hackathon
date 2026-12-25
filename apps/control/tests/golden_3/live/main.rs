@@ -104,8 +104,16 @@ async fn play<P: Platform>(platform: Arc<P>, data: TcpListener) -> bool {
     pass_key[16..].copy_from_slice(&SystemIds.random());
     let key = Secret::new(setting("GOLDEN3_DOORMAN_KEY"));
     let release = release("release-1");
-    let (town, switches, shell) =
-        town::open(program.live.ports(), doors, key, pass_key, release).await;
+    let (town, switches, shell) = town::open(
+        program
+            .live
+            .ports(Arc::new(yours_testkit::updates::FakeReleases::default())),
+        doors,
+        key,
+        pass_key,
+        release,
+    )
+    .await;
     let is_good = scenes::prints(&town.plays_every_scene(&switches).await);
     let cut_off = shell.stop().await;
     println!("        stopped, {} requests cut off", cut_off.requests);

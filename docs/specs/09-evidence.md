@@ -102,6 +102,11 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
 
+## Everybody goes home
+
+Four people's own machines go to sleep by our rule ([01](01-fleet.md), "Smart forks"), and wake one after the other by a visit of their person, who finds their wish and
+their last save. The memory is written down and never judged. What makes the run red, and what it can't show: [evidence/everybody-home](../../evidence/everybody-home/README.md).
+
 ## One history, one checker
 
 At the end of a live update we count that each answered save is in the database once. That shows that nothing was lost. **It doesn't show that nobody saw it lost:** a page in between could have
@@ -174,7 +179,7 @@ demo/start --check      # the same without waiting. Ends with 0 only if every ch
 demo/start --port 8090  # when 8080 is taken
 ```
 
-**Only on Linux for now.** On 25 December, both steps ran on one usual Linux computer, and not by their authors: Debian 13 with kernel 7.3.4 and Docker 29.10.2. `demo/test` passed in its one run of each step. A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and kept Iona's wish in Firefox, all without a visible window. Everything else that we tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
+**Only on Linux for now.** On 25 December, both steps ran on one usual Linux computer, and not by their authors: Debian 13 with kernel 7.3.4 and Docker 29.10.2. `demo/test` passed in its one run of step 1 and in its two runs with step 2, the second one merged with `next` (e9f37183 with ad55508c). A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and kept Iona's wish in Firefox, all without a visible window. Everything else that we tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
 
 **What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
 
@@ -285,7 +290,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 **What stands in for the AI** (`demo::recorded`) looks at the words and at who asks, and gives the recorded answer. It changes one thing: where the recording has the family of the wish (`7c1e4b90d2a64f3c8e5b17a9f0c3d682`), it puts the family of this one, because the data service refuses every other. If the test refuses an answer and the builder asks again, there is none (`NoText`), so the wish ends as "not built" and doesn't wait for ever.
 
-**Everything after the answer is real:** the check has to fail without the wish and pass with it, twice, against real PHP in a container. Nothing is slowed down to look like work. It is quicker than with an AI, and the page doesn't say otherwise.
+**Everything after the answer is real:** the check has to fail without the wish and pass with it, twice, against real PHP in a container. Then the owner's three checks of release 1 run on it, as everywhere ([04](04-wish-builder.md), "What the owner's checks say about it"). A test world has the invented school and not the demo's with its other words, so the checks are taken as they are. Nothing is slowed down to look like work. It is quicker than with an AI, and the page doesn't say otherwise.
 
 **One wish at a time.** Two pupils' wishes together could need ten containers for new files, more than the program keeps, and would take each other's away. So the demo sets `at_once` to 1, and the next wish is begun when the one before it can be tried, was not built or has to wait. Whoever comes second reads that on the page of their wish, in the words that `control` has for it: "Your wish is in line" and "1 wish of somebody else comes first."
 
@@ -587,6 +592,134 @@ Everything can be done with the keyboard: on the strip, the arrows go one place,
 **To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: before the first click, after it, after "Try every place", and
 the same without the rule. **Not tried yet:** Safari and a real phone.
 
+## The page "Try to get a mistake past us"
+
+**Job:** a stranger changes a word or a save in an updated app and sees whether our comparison notices. So they see what the comparison can do, and where it is wrong. **It shows nothing about
+virtax,** and says so. Address: `/past-us/`.
+
+**What runs there** is `compare` of `crates/updates`, the function that decides in an update, without a change, compiled for the browser. The pages and the saves come from a recording: the class app in containers,
+in five worlds, as `evidence/faults/run.sh` plays them. In the product these five are five forks of one point of the running database.
+
+| Part | Where |
+|---|---|
+| The program `past-us`: a command in, one JSON line out | `crates/updates/tests/past_us/answers.rs`, started by `show/main.rs` as an example of the package `yours-updates` |
+| The form in which a recording is kept, for the program and for the stage that records | `crates/updates/tests/past_us/kept.rs` |
+| The recording | `evidence/past-us/recorded.json`, in git |
+| The page | `evidence/past-us/`. `wasi.js` and `worker.js` are those of `evidence/end-it/`: `build` copies them, and there is no second one in git |
+| Tests | `cargo test -p yours-updates --test past_us`, `python3 evidence/past-us/test_page.py` (no Rust), `python3 evidence/past-us/test_build.py`, `npm run past-us` in `evidence/browser` |
+
+`crates/updates/src` stays as it is. `CompareInput` gets no serde: `kept.rs` has a form of its own and turns it into one.
+
+### The recording
+
+```bash
+KEEP=evidence/past-us/recorded.json evidence/faults/run.sh H10    # needs Docker, uv and jq. No virtax, no AI
+```
+
+It is Mira's wish, "Missed deadlines" (wish 1 of first test 2), in two of the thirty steps of its comparison:
+
+| Step on the page | Step of the recording | What the comparison says without a change |
+|---|---|---|
+| 1, a teacher sends a message. The wish doesn't touch this page | `day-of-teacher-1`, 12 | Same |
+| 2, the page of the wish | `check`, 2 | A person decides: it looks different |
+
+- **Without `KEEP`** `run.sh` does what it did before. With it, the stage also writes the `CompareInput` of both lines, W01 and H10, cut down to the two steps. If one of the steps isn't there, the run fails.
+- **H10** is a version that reads the same data pupil by pupil and not all at once. Its page is the same, and the comparison stops it by mistake. Of H10 only the world "the new app with the wish" is kept.
+- **In the file:** `command`, `date` and `commit`, as in a result of `run.sh`, and `said`: what the comparison said about these two steps when they were recorded, for `W01` and `H10`. A recording from changes that are not
+  committed is not used.
+- **If the comparison changes** and says something else about one of the three known changes, the test is red. Then somebody looks at why, and the words of the page change with it.
+
+### The program
+
+| Command | Says |
+|---|---|
+| `shown` | What the page shows, see below |
+| `compare` | The answer about the recorded five |
+| `compare CHANGES` | The answer with these changes in the world "the new app with the wish" |
+| `compare harmless` | The answer about the recorded five with H10 in their last world |
+
+- **`shown`** is `{"people", "steps"}`. `people` has the ten names by ID. A step is `{"number", "journey", "step", "person", "address", "html", "operations"}`: `html` has the five pages as they were sent, by `old`, `old_again`, `old_with_wish`,
+  `new` and `new_with_wish`; `operations` has those of the last world, each as `{"number", "kind", "operation", "fields"}` with `kind` `read` or `write` and the names of its fields. The values are not there: a recording has only their hashes.
+- **`CHANGES`** is a JSON list with at most one entry for each step: `{"step": 1, "html": "...", "operations": [{"recorded": 2}, {"recorded": 2, "set": {"text": "..."}}]}`. `html` or `operations` can be missing, and then they are as recorded.
+  `operations` is the whole new list: a number twice is an operation done twice, and one that isn't there was not done. `set` gives a field of that operation another value, a text.
+  The hash is made as our data service makes it, so the text that was really typed gives the recorded save again.
+- **The answer** is `{"overall": VERDICT, "steps": [VERDICT, VERDICT]}`. A verdict is `{"says", "why", "place"}` with `says` `same`, `asks`, `unsure` or `failed`, and `why` as in `evidence/faults/results`. `same` has only `says`. `overall` also has the `step` that it is about, 1 or 2, or `null`.
+- **Refused,** with code 2, a sentence on stderr and nothing on the standard output: another command, a step, a number or a field that isn't there, a step twice, a name that no change has, an entry without a change, more than 100 operations in a step, and
+  `CHANGES` with more than 120,000 bytes as a whole. Linux takes no word longer than 131,071 bytes in a command, and the same command has to run here and in the browser.
+
+### Making the page
+
+```bash
+evidence/past-us/build --out FOLDER --faults FILE --before FILE [--wasm FILE]
+python3 -m http.server -d FOLDER                     # then open http://localhost:8000/past-us/
+```
+
+As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_headers` with the same rule for `/past-us/` and `/past-us/*` and for nothing else, all or nothing, and the command installs nothing. Code 0: it is written. Code 2: nothing is written, and the reason names what is wrong.
+
+- **`--faults` and `--before`** are the results that the page "Try to break it" takes, read by the same code. Without them there is no page, because then nothing would say what the comparison gets wrong. No number of them is in the template.
+- **`--wasm`** takes a program that is compiled already. Then no Rust is needed.
+- The style files of the recording come into the folder too. The shown pages get theirs from there and load nothing else, and not again when somebody presses something: by then there may be no network.
+
+### What the page says and does
+
+1. The name at the top leads to the front page. The title is "Try to get a mistake past us". The first sentence says that this is **the comparison of an update**, and that it runs in the visitor's browser. Not that it decides alone: the checks and the owner do too. It also says up there that
+   the five pages are a recording, so that nobody thinks five apps run here.
+2. **Five pages** stand there: the old app, the old app again, the old app with the wish, the new app, the new app with the wish. Two buttons choose the step. Only the last page can be changed: the visitor types into it. Nothing in the pages can be followed or sent, and no
+   script runs in them. What somebody fills into a form of the last page is no change, because nothing sends it: that stands under the page, and in the answer, with the place where a save is changed.
+3. **The last page as source** is one press away, for changes that nobody sees. It is what will be compared, byte for byte. As long as nothing was typed, it is the recorded page.
+4. **The saves and reads** of the last page stand under it, each with its name and buttons: once more, leave it out, and for a save another text in one of its fields.
+   Beside the reads stands: `Our comparison does not count how often something is read, or in which order`. So a read once more gets past it by a rule of ours, and that is no find.
+5. **"Compare"** gives the answer for both steps, and says of each: `Same`, `A person decides`, `Not finished` or `Stopped`, and why in a sentence of ours. There is a sentence for every reason that `compare` can give (`Look`, `Gap` and `Fault` in `compare/types.rs`), each as `Name: "sentence"` in `page.js`.
+   **It says what the program says, and never nicer.** A new change takes the answer away. The whole answer comes into the window, also on a laptop.
+   **If the program refuses the change or breaks,** the page says `We could not compare this`, and why: the first line that the program wrote, or, if it broke (every code but 0 and 2), that the comparison itself broke and that this
+   is a fault of ours. Then it has no verdict and no word of 6 and of the four answers, and nothing of an older answer. The change stays, and the next press works again.
+6. **Whether it noticed,** by the rule of `evidence/faults/show.py`: at a changed step the verdict or its reason is another one than without the change. The place doesn't count.
+   **One sentence for each changed step,** which begins with `Step 1` or `Step 2`. So nobody reads that a change was noticed when only the other one was.
+   - Noticed: `Our comparison noticed your change`.
+   - Not noticed, and `Same`: `You got it past this comparison`.
+   - Not noticed, and a person is asked anyway: `Our comparison did not notice your change. A person is asked here with and without it`.
+   - It never calls a change a mistake or harmless. Only the visitor knows that.
+7. **Three buttons with a known answer:**
+
+| Button | Does | Answer |
+|---|---|---|
+| As recorded | Takes every change away and compares | Step 1 same, step 2 a person decides |
+| Send the message twice | The save of step 1 once more | Step 1 stopped, for its saves. This is the mistake that we planted in an update on virtax too |
+| Something harmless | H10 | Step 2 stopped, for its reads. The page says that **this is a false alarm of ours**, and what the version does |
+
+8. **Beside the answers, always to be seen without a press:** how many of the planted faults all our tests together noticed, how many of these only by a rule that we wrote afterwards, and how many before it; how many the comparison alone noticed; how many harmless changes it stopped by mistake, and about how many more it asks a person;
+   and that this page has the comparison alone, on two steps, so it misses more than an update does. The numbers are counted from the two files.
+   **It claims no rate:** we chose the forty changes ourselves, so it shows what kind of thing goes wrong, and not how often. Each planted fault that no test noticed stands there in the words of `evidence/faults/words.json`, and the run
+   with its date and its commit.
+9. **"What is real here"** and what is not: the comparison is ours and unchanged, the pages were recorded from the class app in containers with a stand-in for the database, the people are invented, and nothing on this page is virtax. Running the old app twice to know the noise is the idea of Twitter's Diffy (2015).
+10. Nothing is sent anywhere, also not on a server that doesn't send the rule of `_headers`: `build` writes it into the page too, without `frame-ancestors`, which a page can't set. Once it is open, the page needs no network. If the program can't start, the page says so and has no answer.
+11. Under the text stand the commit it was made from, as in "End our server", and the date and the commit of the recording.
+
+Everything can be done with the keyboard, and at 390 px without scrolling sideways, except inside the row of pages.
+
+**Marks for the tests,** so that the look stays free:
+
+| Mark | On | Says |
+|---|---|---|
+| `data-engine` | `main` | `loading`, `ready` or `failed` |
+| `data-step` | the two buttons that choose the step | `1` or `2`, and `aria-pressed` |
+| `data-world` | the five frames | `old`, `old_again`, `old_with_wish`, `new`, `new_with_wish` |
+| `data-source`, `data-open-source` | the text field with the source, and the button that opens it | nothing |
+| `data-operation` | a line of 4 | its number in the list as it is now, and `data-kind` `read` or `write` |
+| `data-again`, `data-leave-out` | its buttons | nothing |
+| `data-set` | its text fields | the name of the field |
+| `data-compare` | the button | nothing |
+| `data-try` | the three buttons | `recorded`, `twice` or `harmless` |
+| `data-answer` | the answer. Hidden if there is none | the word of `overall`: `same`, `asks`, `unsure` or `failed`. `none` if the program refused or broke |
+| `data-verdict` | the line of a step in it | `1` or `2`, with `data-says` and `data-why` as in the program |
+| `data-noticed` | each sentence of 6 | `yes` or `no`, with the step in `data-about`. If there is no change, one sentence with `unchanged` and without `data-about` |
+| `data-rule` | the sentence beside the reads | `reads` |
+| `data-form` | the sentence about forms under the last page. Hidden if that page has none | nothing |
+| `data-counts`, `data-real`, `data-commit`, `data-recorded` | the texts of 8, 9 and 11 | nothing |
+
+**To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: as opened, after each of the three buttons, and with a word typed. That `said` in the recording is what the stored result
+`evidence/faults/results/2026-12-24-203835.json` says about the same steps.
+
 ## The numbers in the README
 
 **Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
@@ -661,3 +794,4 @@ count in the last line. They are checked without the table too, and the table wi
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
 - [ ] The page "End our server" is made by one command. Its program says the same natively and in the browser, no answered save is lost at any
       place, and without the rule some are.
+- [ ] The page "Try to get a mistake past us" is made by one command. Its program says the same natively and in the browser, and each of its three buttons gives the answer that stands beside it.
