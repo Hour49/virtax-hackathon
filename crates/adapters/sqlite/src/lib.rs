@@ -71,7 +71,12 @@ impl SqliteLedger {
     /// Create a missing file, or validate and open an existing file. One in format 1 is brought to format 2.
     /// Invalid files are rejected without changing them or adding sidecar files.
     pub async fn open(path: &Path) -> Result<Self, OpenError> {
-        Self::start(path, None).await
+        Self::start(path, true, None).await
+    }
+
+    /// The same, but a file in format 1 is refused with `OldFormat`, and stays as it is.
+    pub async fn open_without_upgrade(path: &Path) -> Result<Self, OpenError> {
+        Self::start(path, false, None).await
     }
 
     /// Same storage path and transactions as `open`, with the deterministic test seam.
@@ -79,11 +84,15 @@ impl SqliteLedger {
         path: &Path,
         probe: Arc<dyn WriteProbe>,
     ) -> Result<Self, OpenError> {
-        Self::start(path, Some(probe)).await
+        Self::start(path, true, Some(probe)).await
     }
 
-    async fn start(path: &Path, probe: Option<Arc<dyn WriteProbe>>) -> Result<Self, OpenError> {
-        let thread = Thread::start(path, probe).await?;
+    async fn start(
+        path: &Path,
+        upgrades: bool,
+        probe: Option<Arc<dyn WriteProbe>>,
+    ) -> Result<Self, OpenError> {
+        let thread = Thread::start(path, upgrades, probe).await?;
         Ok(Self(thread, Memory::default()))
     }
 

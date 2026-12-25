@@ -71,7 +71,8 @@ fn remove(own: &Path) -> Result<(), OpenError> {
     Ok(())
 }
 
-pub fn open(path: &Path) -> Result<Connection, OpenError> {
+/// `upgrades`: is a file of an older format brought to ours? Otherwise it is refused.
+pub fn open(path: &Path, upgrades: bool) -> Result<Connection, OpenError> {
     // Closing a file ends all locks that this process holds on it, so while one opening reads the
     // file without SQLite (`look_at_copy`), no other one may be in the middle of its recovery.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
@@ -85,6 +86,10 @@ pub fn open(path: &Path) -> Result<Connection, OpenError> {
     look(path)?;
     let connection = connect(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     check(&connection)?;
+    let (found, supported) = (format(&connection)?, FORMAT);
+    if found < supported && !upgrades {
+        return Err(OpenError::OldFormat { found, supported });
+    }
     if connection.is_readonly(MAIN_DB).map_err(sql)? {
         return Err(OpenError::ReadOnly {
             why: "we may not write to the file".to_owned(),

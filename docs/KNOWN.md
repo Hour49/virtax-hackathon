@@ -284,8 +284,10 @@ State them plainly. The README and the video script are written from this file.
   says so in place of the form, with a way back to the normal app.
 - When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
   the same patterns of keys. We don't compare what is in a record. Otherwise they start empty, and the old records stay.
-- A live database that was made before #185 (the rules for sharing) was in has no place for the trial of a shared version, and `control` can't read
-  its people any more. It needs `ALTER TABLE access ADD trial_copies_from text, ADD trial_copies_to text`, or has to be made again.
+- **An installation from before the rules for sharing (#185) can't be brought along.** Its live database and the stored point of the invented
+  school have an old table of people, and nobody can change a point. Only a new ledger together with a new live database helps, and that begins
+  without the old data. `control` and `first-database` refuse a ledger file of the older format at the start, say so, and leave the file as it is.
+  An older `control` can go on with it. It can't open a ledger that the new one has made.
 - "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
   If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
 - What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.

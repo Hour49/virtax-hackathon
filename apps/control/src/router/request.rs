@@ -121,7 +121,10 @@ impl Visit {
                 .give_back(GivenBack::FormOver)
                 .unwrap_or(OurPage::Refused),
             ViewError::NoTrial => self.moved(),
-            ViewError::Store(_) | ViewError::Ledger(_) => self.failed(),
+            ViewError::Store(_) | ViewError::Ledger(_) => {
+                tracing::error!(%error, "we can't say which version a page is for");
+                self.failed()
+            }
         }
     }
 

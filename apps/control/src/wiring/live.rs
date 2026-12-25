@@ -20,7 +20,7 @@ use std::time::Duration;
 use tokio::time::sleep;
 use yours_adapter_llm as llm;
 use yours_adapter_postgres::v1::Postgres;
-use yours_adapter_sqlite::SqliteLedger;
+use yours_adapter_sqlite::{OpenError, SqliteLedger};
 use yours_adapter_virtax::{App, Virtax};
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -409,9 +409,16 @@ pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
     })
 }
 
+/// A ledger of an older format has a live database and a stored school of that time, and this program can't read the
+/// people in either. The ledger alone could be upgraded, and then every page would fail.
 async fn open_ledger(file: &Path) -> Result<Arc<SqliteLedger>, WiringError> {
-    let ledger = SqliteLedger::open(file).await;
-    let ledger = ledger.map_err(|error| not_connected("the ledger")(&error))?;
+    let ledger = SqliteLedger::open_without_upgrade(file).await;
+    let ledger = ledger.map_err(|error| match error {
+        OpenError::OldFormat { .. } => WiringError::OldLedger {
+            file: file.to_owned(),
+        },
+        error => not_connected("the ledger")(&error),
+    })?;
     Ok(Arc::new(ledger))
 }
 

@@ -62,13 +62,17 @@ fn stopped() -> LedgerError {
 }
 
 impl Thread {
-    pub async fn start(path: &Path, probe: Option<Arc<dyn WriteProbe>>) -> Result<Self, OpenError> {
+    pub async fn start(
+        path: &Path,
+        upgrades: bool,
+        probe: Option<Arc<dyn WriteProbe>>,
+    ) -> Result<Self, OpenError> {
         let path = path.to_owned();
         let (calls, waiting) = mpsc::channel::<Call>();
         let (answer, opened) = oneshot::channel();
         let thread = std::thread::Builder::new().name("ledger".to_owned());
         let run = move || {
-            let connection = match open::open(&path) {
+            let connection = match open::open(&path, upgrades) {
                 Ok(connection) => connection,
                 Err(error) => {
                     // Nobody listens if the caller was cancelled.

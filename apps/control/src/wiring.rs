@@ -446,6 +446,13 @@ pub enum WiringError {
         file.display(), lock.display()
     )]
     LedgerInUse { file: PathBuf, lock: PathBuf },
+    #[error(
+        "the ledger {} is from an older control, and so are its databases. This one can't read them, and has changed \
+         nothing. Go on with the older control, or begin again without the old data: name a new file in \
+         `ledger_file` and start first-database.",
+        file.display()
+    )]
+    OldLedger { file: PathBuf },
     #[error("cannot lock the ledger {}: {why}", file.display())]
     LedgerNotLocked { file: PathBuf, why: String },
     /// Only the image of the first release is in the settings.
