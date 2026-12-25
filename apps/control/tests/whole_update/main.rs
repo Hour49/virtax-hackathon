@@ -9,6 +9,7 @@ mod apps;
 mod browser;
 mod docker;
 mod film;
+mod points;
 mod virtax;
 #[allow(dead_code)]
 #[path = "../release_checks/wire.rs"]
@@ -338,6 +339,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let page = open.sees(&visitor).await;
     assert!(page.contains(NEW) && !page.contains(FITS.says), "{page}");
 
+    server.virtax.docker.stood_still();
     // Only the live database is left of all the copies.
     assert_eq!(server.virtax.databases.lock().unwrap().len(), 1);
     open.stops().await;

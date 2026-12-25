@@ -51,6 +51,8 @@ docker build -q -t "$RUN-$first:plain" infra/images/postgres >/dev/null
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
 printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:postgres" - >/dev/null
+# For a copy, which gets the data of a point.
+printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
 docker build -q -t "$RUN-$first:plain" guests/class-app >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null

@@ -21,7 +21,7 @@ use yours_core::formats::check::{
 };
 use yours_core::formats::{FormatOne, Label};
 use yours_core::ports::model::ModelError;
-use yours_core::text::{Few, Text, turns_the_text};
+use yours_core::text::{Few, Text, is_never_seen};
 
 /// One line of the AI. Its steps passed on the version. Nobody checked that they fit the sentence.
 pub type Card = Text<160>;
@@ -179,9 +179,9 @@ fn by_the_rules(
 ) -> Option<(Card, Check)> {
     let Proposed { says, scenes } = object(card)?;
     let sentence = says.as_str();
-    // It could look like two lines, or read backwards.
+    // It could look like two lines, read backwards, or say something that the person doesn't see.
     let is_no_letter =
-        |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || turns_the_text(c);
+        |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || is_never_seen(c);
     if sentence.trim().is_empty()
         || sentence.contains(is_no_letter)
         || known.names_somebody(sentence)
@@ -189,10 +189,11 @@ fn by_the_rules(
         return None;
     }
     // Everybody in a test world is on the version, and outside only the person who asked is. So a card ends with what
-    // somebody like them sees.
+    // somebody like them sees. A saved value is asked from the database, and not from the page.
     let last = scenes.as_slice().last()?;
     let shows_something = |step: &Step| match step {
-        Step::Do(_) | Step::Expect(Expectation::ExpectStatus(_)) => false,
+        Step::Do(_)
+        | Step::Expect(Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }) => false,
         Step::Expect(_) => true,
     };
     if known.role(&last.person) != Some(role) || !last.steps.as_slice().iter().any(shows_something)

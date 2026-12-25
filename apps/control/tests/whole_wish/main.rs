@@ -400,6 +400,7 @@ async fn is_cleared(
         );
         sleep(Duration::from_secs(1)).await;
     }
+    server.virtax.docker.stood_still();
     let Way::Claude { scratch, .. } = &server.real().ai.as_ref().unwrap().way else {
         panic!("the profile has another way to an AI")
     };
