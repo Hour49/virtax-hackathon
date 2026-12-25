@@ -172,6 +172,51 @@ fn call<'a>(
     }
 }
 
+/// All functions that PHP 8.5 has for sessions.
+const SESSIONS: &[&str] = &[
+    "session_abort",
+    "session_cache_expire",
+    "session_cache_limiter",
+    "session_commit",
+    "session_create_id",
+    "session_decode",
+    "session_destroy",
+    "session_encode",
+    "session_gc",
+    "session_get_cookie_params",
+    "session_id",
+    "session_module_name",
+    "session_name",
+    "session_regenerate_id",
+    "session_register_shutdown",
+    "session_reset",
+    "session_save_path",
+    "session_set_cookie_params",
+    "session_set_save_handler",
+    "session_start",
+    "session_status",
+    "session_unset",
+    "session_write_close",
+];
+
+/// All functions of APCu.
+const APCU: &[&str] = &[
+    "apcu_add",
+    "apcu_cache_info",
+    "apcu_cas",
+    "apcu_clear_cache",
+    "apcu_dec",
+    "apcu_delete",
+    "apcu_enabled",
+    "apcu_entry",
+    "apcu_exists",
+    "apcu_fetch",
+    "apcu_inc",
+    "apcu_key_info",
+    "apcu_sma_info",
+    "apcu_store",
+];
+
 /// The list: why the app must not have this call, if it must not.
 fn forbidden(call: &str, arguments: &[Piece]) -> Option<Forbidden> {
     match call {
@@ -205,34 +250,6 @@ fn forbidden(call: &str, arguments: &[Piece]) -> Option<Forbidden> {
         "setcookie" | "setrawcookie" | "file_put_contents" | "fwrite" | "fputs" | "mkdir"
         | "unlink" | "rename" | "touch" | "copy" | "move_uploaded_file" | "pfsockopen"
         | "mysqli_connect" | "pg_pconnect" | "curl_init" | "new PDO" => Some(Keeps),
-        // All that PHP 8.5 has.
-        "session_abort"
-        | "session_cache_expire"
-        | "session_cache_limiter"
-        | "session_commit"
-        | "session_create_id"
-        | "session_decode"
-        | "session_destroy"
-        | "session_encode"
-        | "session_gc"
-        | "session_get_cookie_params"
-        | "session_id"
-        | "session_module_name"
-        | "session_name"
-        | "session_regenerate_id"
-        | "session_register_shutdown"
-        | "session_reset"
-        | "session_save_path"
-        | "session_set_cookie_params"
-        | "session_set_save_handler"
-        | "session_start"
-        | "session_status"
-        | "session_unset"
-        | "session_write_close" => Some(Keeps),
-        // All that APCu has.
-        "apcu_add" | "apcu_cache_info" | "apcu_cas" | "apcu_clear_cache" | "apcu_dec"
-        | "apcu_delete" | "apcu_enabled" | "apcu_entry" | "apcu_exists" | "apcu_fetch"
-        | "apcu_inc" | "apcu_key_info" | "apcu_sma_info" | "apcu_store" => Some(Keeps),
         "fopen" => {
             let (arguments, _) = split(arguments);
             let [path, mode, ..] = arguments.as_slice() else {
@@ -242,6 +259,7 @@ fn forbidden(call: &str, arguments: &[Piece]) -> Option<Forbidden> {
             (writes && !fixed(path).is_some_and(is_no_file)).then_some(Keeps)
         }
         "sleep" | "usleep" => Some(Waits),
+        _ if SESSIONS.contains(&call) || APCU.contains(&call) => Some(Keeps),
         _ => None,
     }
 }
@@ -653,6 +671,11 @@ mod tests {
         for (code, is_found) in [
             ("mktime(0, 0, 0, max(...$days), 7);", true),
             ("day(mktime(0, 0, 0, 3, 7), 2019);", true),
+            ("mktime(0, 0, 0, $a['month'], 1, $a['year']);", false),
+            (
+                "mktime(0, 0, 0, match ($a) { 1 => 3, 2 => 4 }, 1, $year);",
+                false,
+            ),
             // Whatever the others are, this one comes from the clock.
             ("mktime(0, null, ...$rest);", true),
             // Nobody can tell what it will get.
