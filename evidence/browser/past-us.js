@@ -228,6 +228,43 @@ const TESTS = {
     await page.end();
   },
 
+  async "the page looks the same whether one can type into it or not"({ browser, url }) {
+    const page = await open(browser, url);
+    for (const number of [1, 2]) {
+      await page.step(number);
+      const [typed, plain] = await page.last.locator("body").evaluate((body) => {
+        const typed = body.scrollHeight, was = body.contentEditable;
+        body.contentEditable = "false";
+        const plain = body.scrollHeight;
+        body.contentEditable = was;
+        return [typed, plain];
+      });
+      // Chromium shows every line break of the source in a text that is "plaintext-only".
+      assert.equal(typed, plain, `step ${number} is ${typed} px high, and ${plain} px if nobody can type`);
+    }
+    await page.end();
+  },
+
+  async "typed spaces stay spaces, and what is pasted leaves its looks behind"({ browser, url }) {
+    const page = await open(browser, url);
+    await page.type(" for you");
+    const typed = await page.source.inputValue();
+    assert.ok(typed.includes("Messages for you</h1>"), typed.match(/<h1.*?<\/h1>/s)?.[0]);
+    // A heading, copied into the sentence below it.
+    await page.last.locator("main h1").first().click({ clickCount: 3 });
+    await page.tab.keyboard.press("Control+c");
+    await page.last.locator("main .lead").first().click();
+    await page.tab.keyboard.press("End");
+    await page.tab.keyboard.press("Control+b");
+    await page.tab.keyboard.press("Control+v");
+    const pasted = await page.source.inputValue();
+    const count = (text, what) => text.split(what).length - 1;
+    assert.equal(count(pasted, "Messages for you"), 2, "nothing was pasted");
+    for (const looks of ["<h1", "style=", "<b>", "<span"]) assert.equal(count(pasted, looks), count(typed, looks), `${looks} came along`);
+    assert.deepEqual(page.wrong, []);
+    await page.end();
+  },
+
   async "a word that is typed and taken away again is no difference"({ browser, url }) {
     const recorded = said("compare");
     for (const number of [1, 2]) {

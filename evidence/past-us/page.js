@@ -184,6 +184,10 @@ function written(page) {
   return [...page.childNodes].map((node) => node.outerHTML ?? (node.nodeType === Node.COMMENT_NODE ? `<!--${node.data}-->` : `<!doctype ${node.name}>`)).join("");
 }
 
+/** Chromium shows every line break of the source where a text is "plaintext-only", and the page gets twice as long. This
+ * takes that away, and with it that a paste is plain there: `onlyText` sees to it. Firefox needs neither. */
+const TYPED_INTO = "body { -webkit-user-modify: read-write }";
+
 /** An empty page that follows the standards, as those of the class app do, and has the styles of its world. */
 async function prepare(frame) {
   const page = frame.contentDocument;
@@ -191,11 +195,13 @@ async function prepare(frame) {
   page.write("<!doctype html><html><head></head><body></body></html>");
   page.close();
   const { CSSStyleSheet } = page.defaultView;
-  page.adoptedStyleSheets = await Promise.all(frame.dataset.styles.split(" ").map(async (name) => {
-    const [style, file] = [new CSSStyleSheet(), await get(name)];
-    style.replaceSync(await file.text());
-    return style;
-  }));
+  const style = (text) => {
+    const one = new CSSStyleSheet();
+    one.replaceSync(text);
+    return one;
+  };
+  const styles = frame.dataset.styles.split(" ").map(async (name) => style(await (await get(name)).text()));
+  page.adoptedStyleSheets = [style(TYPED_INTO), ...(await Promise.all(styles))];
 }
 
 /** Shows this page in a frame, without what is in its head. The frame is never loaded again. Gives back the page as a document. */
@@ -214,7 +220,7 @@ function paintLast() {
   try {
     body.contentEditable = "plaintext-only";
   } catch {
-    // An older browser. What is pasted there brings its looks along.
+    // An older browser.
     body.contentEditable = "true";
   }
   // Only what somebody types is a change, and not what stands here now.
@@ -230,6 +236,15 @@ const typing = new MutationObserver(() => {
   source.value = now[chosen].html;
   takeAway();
 });
+
+/** What is pasted or dropped comes in without its looks, and nothing gets bold. */
+function onlyText(event) {
+  if (event.inputType.startsWith("format")) event.preventDefault();
+  if (!/^insertFrom(Paste|Drop)$/.test(event.inputType)) return;
+  const text = event.dataTransfer?.getData("text/plain");
+  event.preventDefault();
+  if (text) frames[LAST].contentDocument.execCommand("insertText", false, text);
+}
 
 function choose(step) {
   chosen = step;
@@ -340,6 +355,7 @@ async function start() {
   await Promise.all(Object.values(frames).map(prepare));
   reset();
   typing.observe(frames[LAST].contentDocument, { subtree: true, childList: true, characterData: true });
+  frames[LAST].contentDocument.addEventListener("beforeinput", onlyText);
   choose(1);
   listen();
   hint.textContent = usualHint();
