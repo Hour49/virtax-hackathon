@@ -317,6 +317,9 @@ State them plainly. The README and the video script are written from this file.
 - **If nobody finishes a way back of the live database, the disk of the old one stays.** The program repeats such a way back until it is through,
   and removes the old disk only then. But if somebody ends that switch by hand in the ledger, the disk stays until the next way back removes it.
   That is on purpose: until the new database runs, it is the only place beside the snapshot that has what people saved. Tested on fakes only.
+- **If the new database machine of a way back ends before we are connected to it, nobody gets in until a person helps.** Every later try asks for the
+  same machine and starts no other one, and a restart of `control` doesn't change that. Nothing is lost: the snapshot and the old disk are still
+  there. Once that machine's row in the ledger says `gone`, the next try starts another one. Seen on fakes only, not on virtax.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets
