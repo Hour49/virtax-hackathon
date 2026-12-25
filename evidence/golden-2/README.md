@@ -33,7 +33,7 @@ requests to them and not with a browser. It is the first run with what was built
   four pairs of pages. `this-week` stayed on its old version, which was tested with the new data as safe.
 - **Why `this-week` stays behind, each time.** Its own check has a teacher who sets a task and types into the field "Deadline". Release 2 calls that field "Due date and time", so the step can't be done, whatever the AI writes
   for the parent's page. The AI heard which step failed and that something was not found on `/new-assignment`. It did not hear which label, and gave the same text twice, as in runs 10 to 15. **So this is not the
-  AI's fault.** The check was right for release 1 and is out of date now, and the product can't take over a renamed label yet (#144). With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
+  AI's fault.** The check was right for release 1 and out of date for release 2, and the product couldn't take over a renamed label then. Now release 2 names the new label, and an update gives such a check the new text (#144). No run on virtax has shown yet whether the wish comes along with it. With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
   step that failed, also if it was a 502 (but not if a page gave no answer at all), and for the AI's text it was this one. Git's version stopped earlier in those three runs, in the first scene, with a 502.
   A check plays all its scenes, also after one has failed. So the last scene, which looks at the finished page, ran too, but we store only the first failure and not what that scene said. It can't have passed: it looks
   for the task that the failed step should have set. So nobody has shown that the page is right to the end.
@@ -111,7 +111,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 went through the owner's real pages, with requests to them and not with a browser. Nothing was planted.
 
 - **The wishes** ended as in runs 8 and 10: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe. Git alone moved 11. For wish 1 the version that git
-  had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI were stopped by the wish's own check, which still looks for a label that release 2 has renamed (see run 16). Git's version has a broken page of its own too (the table of run 14).
+  had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI were stopped by the wish's own check, which still looked for a label that release 2 had renamed (see run 16). Git's version has a broken page of its own too (the table of run 14).
 - **Pages:** 590 looks of the five people, none was broken and none took over 2 s. The slowest took 1.3 s. One of the five and the four who save were each told once that the app is newer now.
 - **The ledger:** 2,965 commits, half of them in 2 ms or less, 1 in 100 more than 15 ms, the longest 46 ms. In run 12 single ones took 315 to 817 ms. Two things are different since then, the repair and the
   disk that the ledger is on, so this run doesn't say which of them helped.
