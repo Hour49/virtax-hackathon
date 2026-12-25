@@ -79,7 +79,7 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax, [an earlier run](evidence/copy-switch/README.md) than the table's, after two that failed,
+place](crates/updates/tests/run/crash.rs). On virtax, [a run](evidence/copy-switch/README.md) before the table's two kills, after two that failed,
 killed a test program made of the same parts three times, and our server once, while it repaired, with each of 61 answered saves there once.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
@@ -194,7 +194,7 @@ Coding agents wrote most of the code, tests and texts. People set the goals and 
 
 Our rule: an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
-<!-- MISSING: what a person has read (ask the owner) -->
+<!-- MISSING: what a person has read (ask owner) -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
 ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
 

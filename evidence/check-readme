@@ -630,7 +630,7 @@ def our_faults(root):
     rows = list(show.rows(data(root / FAULTS)))
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
     return [
-        Count("has all {}, with the fault that nobody notices", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
+        Count("has all {}", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
         Count("of the {} mistakes with harmless changes", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
     ]
 
