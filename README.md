@@ -48,7 +48,7 @@ our check types into the field "Deadline", and the release renamed it.
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
 The four wishes of the update in the table were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
 
-Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): the second of these sentences was written, tried and kept, and then release 2 came. Its code no longer worked there, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
+Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): the wish about what a child still has to hand in was written, tried and kept, and then release 2 came. The wish's code no longer worked there, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
 
 ## Check us in five minutes
 
@@ -137,7 +137,7 @@ in three runs with virtax 0.1.19 in a VM on a desktop PC.
 - An attack has to work without its defence, or stopping it proves nothing.
 - The AI proposes and the code decides. The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
-More: [one text for each part](docs/specs), and [the plan](SPEC.md).
+More: [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
 **Ten minutes? Five files:**
 
@@ -149,7 +149,7 @@ More: [one text for each part](docs/specs), and [the plan](SPEC.md).
 
 ## Try it
 
-**With only a browser:** the two pages named at the top, and [Try to break it](https://wishtree.bogdantruta.com/break-it): our attacks, from stored runs.
+**With only a browser:** [before and after an update](https://wishtree.bogdantruta.com/), [End our server](https://wishtree.bogdantruta.com/end-it/), and [Try to break it](https://wishtree.bogdantruta.com/break-it): our attacks, from stored runs.
 
 **With Rust (rustup) and a C compiler (gcc),** on Linux, with git:
 
