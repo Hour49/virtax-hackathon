@@ -48,7 +48,7 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **The figure with every machine of that run:** the numbers above and below it come from `evidence/every-machine/count.py`, which counts virtax's events and compares them with our
   ledger. The two drawings are stored beside it, and `pictures.sh` copies them as `machines-wide.svg` and `machines-narrow.svg`. The narrow one is for screens up to 1,100 px, because letters
   that get smaller with the drawing can't be read there. Nothing is written if the counts don't fit, if the drawings are of another run, or if other machines are left than the three that the
-  caption names. Without such a run the page has no figure.
+  drawings name. Without such a run the page has no figure.
 - **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
   are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
   runs that passed, those that failed between the first and the last of them, and those before the first. "By a

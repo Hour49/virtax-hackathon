@@ -462,12 +462,11 @@ def machines(file):
     except (every.CantRead, every.DoesNotFit) as error:
         raise Missing(f"the machines of {run.stem}: {error}") from error
     if not re.fullmatch(r"the database; the app of everyone, release-2; the version of \S+", "; ".join(found.names)):
-        raise Missing("the page has no words for the machines that are left: " + "; ".join(found.names))
+        raise Missing("the drawings name other machines than those that are left: " + "; ".join(found.names))
     return {"machines_made": str(found.made), "machines_left": str(found.left), "machines_words": (
-        f"Each line is a machine that virtax told us of, in the run of {on(wish_day(run.read_text(encoding='utf-8')))} that is told below, and not in the one above. At “Begin” the owner starts the update. "
-        f"Up to {found.most_running} ran at once. The {found.left} at the end are those of our ledger: the database, the new main app and one person's version. "
-        "We counted virtax's own events, which can leave out a machine that was gone quickly. "
-        "The lines stand in order, not in time, and the events don't say what each machine was for.")}
+        f"Each line is a machine that virtax told us of in one run, told below and not the one above ({on(wish_day(run.read_text(encoding='utf-8')))}). "
+        f"At “Begin” the owner starts the update. Up to {found.most_running} ran at once, and the {found.left} at the end are those of our ledger. "
+        "The lines stand in order, not in time. virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.")}
 
 
 def wish_update_words(file):

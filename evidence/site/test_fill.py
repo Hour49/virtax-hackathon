@@ -690,10 +690,9 @@ class Writes(unittest.TestCase):
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN})
         figure, = MACHINES.findall(html.unescape(filled.page))
         for words in ("One run with a wish and an update: 101 machines made, 3 left.", 'srcset="machines-narrow.svg"', '<img src="machines-wide.svg"',
-                      "<figcaption>Each line is a machine that virtax told us of, in the run of 25 December 2026 that is told below, and not in the one above. At “Begin” the owner starts the update. Up to 16 ran at once. "
-                      "The 3 at the end are those of our ledger: the database, the new main app and one person's version. "
-                      "We counted virtax's own events, which can leave out a machine that was gone quickly. "
-                      "The lines stand in order, not in time, and the events don't say what each machine was for.</figcaption>"):
+                      "<figcaption>Each line is a machine that virtax told us of in one run, told below and not the one above (25 December 2026). At “Begin” the owner starts the update. "
+                      "Up to 16 ran at once, and the 3 at the end are those of our ledger. The lines stand in order, not in time. "
+                      "virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.</figcaption>"):
             self.assertIn(words, figure)
         # Without that run there is no figure, and no picture of it is asked for.
         self.assertNotIn("machines-", Filled(KEPT, shown=EVERY, wish=WISH).page)
