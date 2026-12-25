@@ -167,8 +167,10 @@ State them plainly. The README and the video script are written from this file.
   leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
-  although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
-  within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
+  although nothing is wrong with it. A wish that is being built for the first time ends if the last of its three questions about
+  the test, or about the code, got no answer, or one that was cut off. Its person reads that we got no answer that we could use, and
+  is asked to send the wish again. If the wish is too big for one answer, that can end in the same way, and the page doesn't say so.
+  A service that fails quickly can end a wish or leave a version behind within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
   question after a lost answer has neither the earlier failure nor the change so far (found by reading, not run).
 - Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
   blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
@@ -622,7 +624,7 @@ State them plainly. The README and the video script are written from this file.
     a version, and every wish. A new start of the demo helps.
   - A `docker` command that hangs has no time limit. No new version comes then, and Ctrl-C waits for it too, so only `kill -9` ends the demo.
   - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
-  - If a recorded answer ever failed its test, the page would say "We tried three times and it didn't work." The demo has tried once and has no second answer.
+  - If a recorded answer ever failed its test, the page would say "We asked the AI three times and got no answer that we could use. Please ask again." Asking again would not help: the demo has one answer for each question, and no second one.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran

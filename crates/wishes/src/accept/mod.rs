@@ -53,8 +53,8 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last four come from `Checked`. Don't log it: `Debug` shows
-/// what the AI wrote.
+/// All that the page shows before a yes. All but the first two come from `Checked`. Don't log it: `Debug`
+/// shows what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
     pub wish: VersionId,
