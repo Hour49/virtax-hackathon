@@ -195,7 +195,8 @@ pub enum No {
          which page."
     )]
     NoCheck,
-    /// So it says nothing about their words. Also if the last answer was cut off.
+    /// The last question about the test or the code got no answer, or one that was cut off. So it says nothing about
+    /// their words.
     #[error("We asked the AI three times and got no answer that we could use. Please ask again.")]
     NoAnswer,
     #[error("We tried three times and it didn't work.")]
