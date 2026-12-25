@@ -453,6 +453,57 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
     drop(third);
 }
 
+/// Its databases are from that program too. This one can't read the people in them, so each page would fail.
+#[test]
+fn a_ledger_of_an_older_program_stops_the_start_and_stays_as_it_is() {
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("ledger.sqlite");
+    let format_1 = include_str!("../../../crates/adapters/sqlite/src/schema.sql");
+    let old = rusqlite::Connection::open(&ledger).unwrap();
+    old.execute_batch(format_1).unwrap();
+    old.close().unwrap();
+    let before = fs::read(&ledger).unwrap();
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-old-ledger.json", &settings);
+    for program in [
+        env!("CARGO_BIN_EXE_control"),
+        env!("CARGO_BIN_EXE_first-database"),
+    ] {
+        let mut command = Command::new(program);
+        command.arg(&profile).env_clear();
+        let output = with_secrets(command).output().unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(1), "{program}: {error}");
+        assert_eq!(output.stdout, b"", "{program} is not ready");
+        let sentence = format!("the ledger {} is from an older control", ledger.display());
+        // And what to do.
+        for part in [sentence.as_str(), "`ledger_file`", "first-database"] {
+            assert!(error.contains(part), "{part}: {program}: {error}");
+        }
+        assert!(fs::read(&ledger).unwrap() == before, "{program} changed it");
+        assert!(silent.virtax.accept().is_err(), "{program} asked virtax");
+    }
+}
+
+/// No `control` has ever made such a file: `ledger_file` names a wrong one.
+#[test]
+fn a_file_of_another_program_is_not_called_an_older_ledger() {
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("notes.sqlite");
+    let other = rusqlite::Connection::open(&ledger).unwrap();
+    other.execute_batch("CREATE TABLE notes (text)").unwrap();
+    other.close().unwrap();
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-not-a-ledger.json", &settings);
+    let output = with_secrets(control(&profile)).output().unwrap();
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{error}");
+    assert!(error.contains("no connection to the ledger"), "{error}");
+    assert!(!error.contains("older control"), "{error}");
+}
+
 #[test]
 fn a_wrong_start_names_the_setting() {
     let text = OFFLINE.replace("\"host\"", "\"hots\"");

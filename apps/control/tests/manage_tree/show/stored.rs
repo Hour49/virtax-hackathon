@@ -20,11 +20,10 @@ fn why<E: Display>(what: impl Display) -> impl FnOnce(E) -> String {
 }
 
 pub async fn room(ledger: &Path, path: &Path, live: &str) -> Result<MapRoom, String> {
-    // `open` makes a new one if there is none.
     if !ledger.is_file() {
         return Err(format!("{}: there is no such ledger", ledger.display()));
     }
-    let stored = SqliteLedger::open(ledger);
+    let stored = SqliteLedger::open_to_read(ledger);
     let stored = stored.await.map_err(why(ledger.display()))?;
     let versions = stored.versions().await.map_err(why("the ledger"))?;
     let machines = stored.machines().await.map_err(why("the ledger"))?;

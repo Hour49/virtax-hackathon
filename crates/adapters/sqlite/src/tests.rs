@@ -12,7 +12,9 @@ use yours_core::machine::MachineState;
 use yours_core::operation::PlannedStep;
 use yours_core::ports::ledger::{Change, change_version};
 use yours_core::version::{UpdateState, WishState};
-use yours_testkit::build::{Visitor, asked, at, machine, operation, person, release, version};
+use yours_testkit::build::{
+    Visitor, asked, at, built, machine, operation, person, release, version,
+};
 
 fn place() -> (TempDir, PathBuf) {
     let folder = tempfile::tempdir().unwrap();
@@ -416,7 +418,8 @@ async fn a_refused_file_and_what_lies_beside_it_stay_as_they_are() {
         "PRAGMA user_version = 0",
         "PRAGMA user_version = 1",
         "PRAGMA user_version = 2",
-        "PRAGMA user_version = 2; PRAGMA journal_mode = WAL",
+        "PRAGMA user_version = 3",
+        "PRAGMA user_version = 3; PRAGMA journal_mode = WAL",
     ] {
         let (_folder, path) = place();
         let raw = Connection::open(&path).unwrap();
@@ -493,4 +496,112 @@ async fn a_number_comes_back_as_it_was() {
     plan.input = json!([51.248178375505404, 1e17, 5e-324, u64::MAX, i64::MIN, 0.1]);
     ledger.add_operation(&plan).await.unwrap();
     assert_eq!(ledger.operation(&plan.id).await, Ok(Some(plan)));
+}
+
+/// The file as the program before this one left it: without shared wishes.
+async fn in_format_1(path: &Path) {
+    let ledger = seeded(path).await;
+    let row = VersionRecord {
+        sharing: Sharing::WaitingForOwner,
+        ..built("steps")
+    };
+    ledger.save_version(&row).await.unwrap();
+    drop(ledger);
+    let raw = Connection::open(path).unwrap();
+    raw.execute_batch("DROP TABLE IF EXISTS shared_wishes; PRAGMA user_version = 1")
+        .unwrap();
+}
+
+fn format(path: &Path) -> u32 {
+    let raw = Connection::open(path).unwrap();
+    raw.pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_ledger_in_format_1_keeps_its_rows_and_can_share() {
+    let (folder, path) = place();
+    in_format_1(&path).await;
+    for _ in 0..2 {
+        let ledger = SqliteLedger::open(&path).await.unwrap();
+        assert_eq!(ledger.shared_wishes().await, Ok(vec![]));
+        let both = vec![a_machine("bad"), a_machine("good")];
+        assert_eq!(ledger.machines().await, Ok(both));
+        let row = ledger.version(&version("steps")).await.unwrap().unwrap();
+        assert_eq!(row.sharing, Sharing::WaitingForOwner);
+        drop(ledger);
+        assert_eq!(format(&path), 2);
+        assert_eq!(names(&folder), ["ledger.sqlite"]);
+    }
+}
+
+/// Its program may have been killed in the middle of a write. That one has to find everything as it was.
+#[tokio::test]
+async fn without_an_upgrade_a_ledger_in_format_1_and_its_journal_stay_as_they_are() {
+    let (_folder, path) = place();
+    in_format_1(&path).await;
+    let (folder, path) = interrupted(&path, "UPDATE machines SET state = 'gone' WHERE id = 'bad'");
+    assert_eq!(names(&folder), ["ledger.sqlite", "ledger.sqlite-journal"]);
+    let before = content(&folder);
+    let opened = SqliteLedger::open_without_upgrade(&path).await;
+    let old = OpenError::OldFormat {
+        found: 1,
+        supported: 2,
+    };
+    assert_eq!(opened.err(), Some(old));
+    assert!(content(&folder) == before, "{:?}", names(&folder));
+}
+
+/// It is for evidence.
+#[tokio::test]
+async fn opened_to_read_nothing_is_made_or_changed() {
+    let (folder, path) = place();
+    let opened = SqliteLedger::open_to_read(&path).await;
+    assert!(matches!(opened, Err(OpenError::Io { .. })), "{opened:?}");
+    assert_eq!(names(&folder), [""; 0]);
+
+    in_format_1(&path).await;
+    let before = content(&folder);
+    let ledger = SqliteLedger::open_to_read(&path).await.unwrap();
+    let both = vec![a_machine("bad"), a_machine("good")];
+    assert_eq!(ledger.machines().await, Ok(both));
+    ledger.save_machine(&a_machine("new")).await.unwrap_err();
+    drop(ledger);
+    assert!(content(&folder) == before, "{:?}", names(&folder));
+
+    let (folder, path) = interrupted(&path, "UPDATE machines SET state = 'gone' WHERE id = 'bad'");
+    let before = content(&folder);
+    SqliteLedger::open_to_read(&path).await.unwrap_err();
+    assert!(content(&folder) == before, "{:?}", names(&folder));
+}
+
+/// Two programs can start at the same moment. Neither may find a half-changed file.
+#[test]
+fn two_opens_at_once_bring_a_ledger_to_format_2() {
+    for _ in 0..20 {
+        let (_folder, path) = place();
+        run(in_format_1(&path));
+        let start = std::sync::Barrier::new(2);
+        let open = || {
+            start.wait();
+            run(async {
+                SqliteLedger::open(&path)
+                    .await?
+                    .shared_wishes()
+                    .await
+                    .map_err(io)
+            })
+        };
+        let (one, two) = std::thread::scope(|threads| {
+            let (one, two) = (threads.spawn(open), threads.spawn(open));
+            (one.join().unwrap(), two.join().unwrap())
+        });
+        assert_eq!((one, two), (Ok(vec![]), Ok(vec![])));
+        assert_eq!(format(&path), 2);
+    }
+}
+
+fn io(error: LedgerError) -> OpenError {
+    let why = error.to_string();
+    OpenError::Io { why }
 }

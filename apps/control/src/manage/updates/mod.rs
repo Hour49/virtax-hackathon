@@ -36,6 +36,8 @@ pub const GO_ON: &str = "/updates/go-on";
 pub const LOOK: &str = "/updates/look";
 /// `POST` with the field `VERSION`: the new page is fine.
 pub const FINE: &str = "/updates/fine";
+/// The same, and in place of it if something of the question could not be shown: the yes is to that too.
+pub const FINE_UNSEEN: &str = "/updates/fine-unseen";
 /// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left. Not if its check
 /// proves nothing: another build has the same one.
 pub const NOT_FINE: &str = "/updates/not-fine";
@@ -44,6 +46,10 @@ pub const NOT_FINE: &str = "/updates/not-fine";
 pub const HAVE_READ: &str = "/updates/have-read";
 /// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
+/// The button of `FINE_UNSEEN`.
+pub const YES_UNSEEN: &str = "Yes, also to what I have not seen";
+/// In the list, after such a yes.
+pub const SAID_YES_UNSEEN: &str = "The owner said yes, also to pages that could not be shown.";
 /// What they read there if the question is only about the check of the wish.
 pub const NO_PAGE: &str = "The comparison found no page that looks different.";
 /// At each pair with a step that reads a list in smaller pieces, because no page shows that.
@@ -232,7 +238,10 @@ impl Site for UpdatePages {
             let path = request.uri().path();
             let button = match (request.method(), path) {
                 (&Method::GET, UPDATES | LOOK) => None,
-                (&Method::POST, BEGIN | STOP | GO_ON | FINE | NOT_FINE | HAVE_READ) => Some(path),
+                (
+                    &Method::POST,
+                    BEGIN | STOP | GO_ON | FINE | FINE_UNSEEN | NOT_FINE | HAVE_READ,
+                ) => Some(path),
                 _ => return frame.manage_has_no_such_page(),
             };
             // Before anything is read, so nobody else can tell that there is such a page.
@@ -246,7 +255,7 @@ impl Site for UpdatePages {
             match button {
                 None if path == LOOK => self.look(&request, &session, &rows).await,
                 None => self.page(&session, &rows).await,
-                Some(button @ (FINE | NOT_FINE)) => {
+                Some(button @ (FINE | FINE_UNSEEN | NOT_FINE)) => {
                     self.answers(&request, &session, &rows, button).await
                 }
                 Some(HAVE_READ) => self.have_read(&request, &session, &rows).await,

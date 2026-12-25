@@ -23,7 +23,9 @@ There is no SRT file in the repository yet: the times of the takes are not known
 | The whole | 178 seconds | The rules of the hackathon allow 180, and an upload can round a film up |
 | Words | Those of the plan, each once and in their order | docs/DEMO.md |
 | Times | Each subtitle inside of its shot, as the plan's table has it (without `kill`: as the plan's "Else" has it), and none in a measured pause. So a file is red when the plan changes after it was made | docs/DEMO.md |
-| Numbers | Each number that is said, and those on the screen that `COMPARED` knows, is the one in the README. A number that is said and that nobody compares is red | README.md |
+| Numbers | Each number that is said, and those on the screen that `COMPARED` knows, is the one in the README. A number that is said and that nobody compares is red. One exception, below | README.md, and one stored run |
+
+**Compared with a stored run, and not with the README:** how many of the twenty harmless changes the comparison stopped and asked a person about (at 1:43 and 2:34, and at 1:35 in the cut of 165 seconds), and the day that the film names with them. The film says them in the past tense, as the numbers of a test on 24 December, so they are counted in `evidence/faults/results/2026-12-24-162200.json` as [show.py](../../evidence/faults/show.py) counts its rows. The README follows the newest run: other numbers there leave the film true, and turn nothing red. Another count or another day in that file is red, and so is a file that is not there.
 
 **Not compared with the README,** because it doesn't have them: "60 of 60", "0 of 60" and "20 of 20" on the drawings, which [draw.py](../drawings/draw.py) counts in the raw files; the line over the
 tree; numbers of a run that stand in its own picture. N and M of `--lost` come from you, and `make` says so.

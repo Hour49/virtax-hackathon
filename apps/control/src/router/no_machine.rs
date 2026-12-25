@@ -1,9 +1,11 @@
-//! What the log says when somebody sees "The app is starting" in place of a page. The page is the same for each
-//! reason, and only the log can tell them apart. It gets our own words and nothing of the request.
+//! What the log says when somebody sees "The app is starting" in place of a page, or that we can't show it because the
+//! database or the ledger can't be read. The page is the same for each reason, and only the log can tell them apart. It
+//! gets our own words or a code, and nothing of the request.
 //!
 //! Everybody can come at once, so each reason gets a line at once, and then at most one in `BETWEEN_LINES`, with the
 //! number of those that got none.
 
+use super::ViewError;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 use yours_core::time::Time;
@@ -19,6 +21,9 @@ pub(super) enum Why {
     StillStarting,
     /// The fleet has no room for one more.
     Full,
+    /// Nobody knows which version the page is for.
+    NoDatabase,
+    NoLedger,
 }
 
 /// When each reason had its last line, and how many came since then.
@@ -29,6 +34,18 @@ impl NoMachine {
     pub fn say(&self, why: Why, now: Time) {
         if let Some(unsaid_before) = self.count(why, now) {
             tracing::warn!(?why, unsaid_before, "no machine for a page");
+        }
+    }
+
+    /// The two others are no trouble of ours.
+    pub fn say_failed(&self, error: &ViewError, now: Time) {
+        let why = match error {
+            ViewError::Store(_) => Why::NoDatabase,
+            ViewError::Ledger(_) => Why::NoLedger,
+            ViewError::NoSession | ViewError::NoTrial => return,
+        };
+        if let Some(unsaid_before) = self.count(why, now) {
+            tracing::error!(%error, unsaid_before, "we can't say which version a page is for");
         }
     }
 

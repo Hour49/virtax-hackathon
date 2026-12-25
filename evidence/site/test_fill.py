@@ -44,6 +44,26 @@ def counted(text):
     return re.sub(r"^\d+(?= checks, )", str(checks), text, flags=re.M)
 
 
+RUN_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
+
+
+def only_read(text, *wishes, parts=("line", "record")):
+    """The run as it would be if every test of these wishes had passed, and nobody could do their checks to the end with live data: the
+    owner's line as apps/control/tests/golden_2/live/owner.rs writes it, and the update's record as the ledger keeps it."""
+    pressed = 'left "I have read this" to the pointer' if text == FILMED else 'pressed "I have read this" 1 times'
+    row = re.search(r'^\{"id":.*"versions":.*\}$', text, re.M)[0]
+    record = json.loads(row)
+    for wish in wishes:
+        line = f"            {wish}: ASKED TO READ that nobody saw it with live data (journey check, step 2, on /messages), {pressed}\n"
+        if "line" in parts:
+            text, times = re.subn(rf"^ +{wish}: asked .*\n", lambda _: line, text, flags=re.M)
+            text = text if times else re.sub(r"^(?= +missed-deadlines: asked )", lambda _: line, text, count=1, flags=re.M)
+        built = record["versions"][wish]["tries"]["last"]["built"]
+        built["found"]["comparison"], built["owner"] = "passed", {"by": "teacher-2", "is_fine": True}
+        built["not_seen"]["check_step"] = "journey check, step 2, on /messages"
+    return changed(text, row, json.dumps(record, ensure_ascii=False, separators=(",", ":"))) if "record" in parts else text
+
+
 # Run 8, saying what a run says that kept each person's page (the lines as golden-2-live.sh prints them since).
 KEPT = counted(changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
                "    ok  it has switched, and everything is cleared up\n",
@@ -156,7 +176,7 @@ class Filled:
             done = subprocess.run([sys.executable, "-B", HERE / "fill.py", "--run", folder / f"{named}.txt", "--break-it", folder / "break-it.html",
                                    "--template", folder / "template.html", "--out", folder / "index.html", *flags], capture_output=True, text=True)
             self.code, self.said = done.returncode, done.stdout + done.stderr
-            self.page = (folder / "index.html").read_text(encoding="utf-8") if (folder / "index.html").exists() else None
+            self.page, self.lost = ((folder / file).read_text(encoding="utf-8") if (folder / file).exists() else None for file in ("index.html", "404.html"))
 
 
 class Reads(unittest.TestCase):
@@ -378,9 +398,22 @@ class Writes(unittest.TestCase):
         self.assertEqual(filled.code, 0, filled.said)
         for words in ('class="draft"', 'class="wait"', "waits for", "The film", "served from containers", "{{"):
             self.assertNotIn(words, filled.page)
-        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Try it yourself</h3><p>Make a wish, try it, and keep it or not", "<pre>demo/start</pre>", "Containers stand in for virtax, and our program's memory for the database, so it shows the product and nothing about isolation, memory or speed.", "<h3>Our tests and attacks</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>.", "<h3>The repository</h3>",
+        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Try it yourself</h3><p>Make a wish, try it, and keep it or not", "<pre>demo/start</pre>", "The test after that is real. Any other wish comes back at once, with the reason.", "Containers stand in for virtax, and our program's memory for the database, so it shows the product and nothing about isolation, memory or speed.", "<h3>Our tests and attacks</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>.", "<h3>The repository</h3>",
                       '<li class=""><b>33 of 33</b> saves that got an answer during the update were there afterwards, each once</li>'):
             self.assertIn(words, filled.page)
+
+    def test_a_page_for_unknown_addresses_is_written_beside_the_front_page_and_only_with_it(self):
+        filled = Filled(KEPT, shown=EVERY)
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("<h1>This address does not exist</h1>", filled.lost)
+        # It is served at any address, also below a folder: it loads nothing, and its one link begins at the top.
+        self.assertEqual(re.findall(r'(?:href|src|srcset|action)="([^"]*)"', filled.lost), ["/"])
+        self.assertNotRegex(filled.lost, r"<script|<link|<img|url\(|@import")
+        # The same colours as the front page, light and dark.
+        colours = [line for line in TEMPLATE.splitlines() if ":root{" in line]
+        self.assertEqual((len(colours), [line for line in filled.lost.splitlines() if ":root{" in line]), (2, colours))
+        refused = Filled(RUN_7, shown=EVERY)
+        self.assertEqual((refused.code, refused.page, refused.lost), (2, None, None), refused.said)
 
     def test_the_real_page_of_run_10_is_written_from_the_files_that_the_repository_has(self):
         """From the stored runs up to run 12, which did not pass: a run that is stored later does not change this test."""
@@ -454,6 +487,47 @@ class Writes(unittest.TestCase):
             filled = Filled(text, "--draft")
             self.assertEqual(filled.code, 2 if words else 0, filled.said)
             self.assertIn(words or "", filled.said)
+
+    def test_a_wish_that_was_only_read_is_not_told_as_one_that_looked_different(self):
+        """Made from two stored runs (#451): no run on virtax has had such a wish yet."""
+        looked, whole = " It looked different from the old version, so it needed the owner's yes, and a test program gave it.", "whose whole check nobody could do with the live data"
+        card = " With the live data nobody could do its whole check, so the owner had to read that first, and a test program pressed the button."
+        for run in (RUN_13, FILMED):
+            one, both = (Filled(only_read(run, *wishes), "--draft") for wishes in (("missed-deadlines",), ("missed-deadlines", "put-away")))
+            self.assertEqual((one.code, both.code), (0, 0), one.said + both.said)
+            one, both = html.unescape(one.page), html.unescape(both.page)
+            self.assertIn(", and the yes when the owner was asked about one version that looked different, and “I have read this” about one version " + whole + ".", one)
+            self.assertIn("“Begin”, and “I have read this” about 2 versions " + whole + ".", both)
+            self.assertEqual((one.count(card), one.count(looked), both.count(looked)), (1, 0, 0))
+            self.assertNotIn("that looked different", both)
+            self.assertNotIn(card, html.unescape(Filled(run, "--draft").page))
+
+    def test_a_wish_that_came_along_by_itself_can_be_only_read_too(self):
+        text = only_read(RUN_13, "handed-in").replace("asks-the-owner missed-deadlines put-away\n", "asks-the-owner handed-in missed-deadlines put-away\n")
+        filled = Filled(text, "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("nobody asked the AI. With the live data nobody could do its whole check, so the owner had to read that first,", html.unescape(filled.page))
+
+    def test_a_page_that_looked_different_too_stays_a_question_and_is_not_only_read(self):
+        row = re.search(r'^\{"id":.*"versions":.*\}$', RUN_13, re.M)[0]
+        record = json.loads(row)
+        record["versions"]["missed-deadlines"]["tries"]["last"]["built"]["not_seen"]["check_step"] = "journey check, step 2, on /missed-deadlines"
+        filled = Filled(changed(RUN_13, row, json.dumps(record, ensure_ascii=False, separators=(",", ":"))), "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("about 2 versions that looked different.", filled.page)
+        self.assertNotIn("I have read this", filled.page)
+
+    def test_nothing_is_written_if_lines_and_record_name_other_wishes_or_nobody_pressed(self):
+        lines, records = (only_read(RUN_13, "put-away", parts=(part,)) for part in ("line", "record"))
+        both, pointer = only_read(RUN_13, "put-away"), only_read(FILMED, "put-away")
+        said = "    ok  the owner has said yes on their page, with the pointer of the take: put-away: wanted and got 'teacher-2 true'\n"
+        for text, words in ((lines, "by its record the owner had to read about no wish, and by its lines about put-away"),
+                            (records, "by its record the owner had to read about put-away, and by its lines about no wish"),
+                            (changed(both, ', pressed "I have read this" 1 times', ""), "said yes to: missed-deadlines"),
+                            (counted(changed(pointer, said, "")), "said yes to: missed-deadlines")):
+            filled = Filled(text, "--draft")
+            self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+            self.assertIn(words, filled.said)
 
     def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
         run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
@@ -810,6 +884,11 @@ class Writes(unittest.TestCase):
             self.assertEqual([one for one in around if "/end-it/" in one],
                              ['<p><a href="/end-it/">End our server at any moment</a>: our update code in your browser, virtax and the database are stand-ins there.</p>'])
             self.assertEqual(filled.page.count("/end-it"), 1)
+            # The same for "Try to get a mistake past us", which is no virtax either.
+            self.assertEqual([one for one in around if "/past-us/" in one],
+                             ['<p><a href="/past-us/">Try to get a mistake past us</a>: change a page or a save, and the comparison of our updates runs in your browser. '
+                              'The pages are a recording from containers with a stand-in for the database, and nothing there is virtax.</p>'])
+            self.assertEqual(filled.page.count("/past-us"), 1)
             self.assertNotIn("<script", filled.page)
             self.assertIn("This page has no script of ours.</footer>", filled.page)
 

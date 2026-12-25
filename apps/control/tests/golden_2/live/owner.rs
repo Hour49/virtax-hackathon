@@ -4,7 +4,8 @@
 use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
 use control::manage::updates::{
-    BEGIN, FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES, VERSION, WHAT_ELSE,
+    BEGIN, FINE, FINE_UNSEEN, HAVE_READ, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES,
+    VERSION, WHAT_ELSE,
 };
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -110,6 +111,39 @@ impl Owner {
         }
         answer.or_why()?;
         Ok(presses)
+    }
+
+    /// Reads the list of what nobody saw with live data, if the page has one, and presses its only button. Gives a line
+    /// for each wish on it. There is no "no" there, so a build with a planted mistake ends the run.
+    async fn reads_the_list(
+        &mut self,
+        updates: &Page,
+        mistaken: &[&str],
+        presses: Presses,
+    ) -> Result<Vec<String>, String> {
+        let list = to_read(&updates.text)?;
+        if let Some((wish, _)) = list.iter().find(|(wish, _)| mistaken.contains(&&**wish)) {
+            return Err(format!(
+                "{wish}: a build with the mistake that we planted waits only to be read"
+            ));
+        }
+        if list.is_empty() {
+            return Ok(vec![]);
+        }
+        let done = match presses {
+            Presses::Program => {
+                let shown = form_of(&updates.text, HAVE_READ).and_then(|form| hidden(form, LIST));
+                let shown = shown.ok_or("the list does not say which builds are on it")?;
+                let form = format!("{}&{LIST}={}", updates.field(HAVE_READ)?, encoded(shown));
+                let times = self.presses(HAVE_READ, &form).await?;
+                format!("pressed \"I have read this\" {times} times")
+            }
+            Presses::Pointer => "left \"I have read this\" to the pointer".to_owned(),
+        };
+        let line = |(wish, step)| {
+            format!("{wish}: ASKED TO READ that nobody saw it with live data ({step}), {done}")
+        };
+        Ok(list.into_iter().map(line).collect())
     }
 
     /// How many pairs of pages the question shows. Each of them is opened and looked at.
@@ -223,10 +257,59 @@ fn not_shown(look: &str) -> String {
     }
 }
 
+/// The hidden field of `HAVE_READ` with the builds that are on the list: WISH:BUILD, and a space between two.
+const LIST: &str = "list";
+
+fn form_of<'a>(page: &'a str, action: &str) -> Option<&'a str> {
+    between(page, &format!("action=\"{action}\""), "</form>")
+}
+
+fn hidden<'a>(form: &'a str, name: &str) -> Option<&'a str> {
+    between(form, &format!("name=\"{name}\" value=\""), "\"")
+}
+
+fn encoded(text: &str) -> String {
+    text.bytes().map(|byte| format!("%{byte:02X}")).collect()
+}
+
+/// The wishes that the button `HAVE_READ` counts for, each with the step that the owner reads about it. Empty if the page
+/// does not ask for it. The list above the button has to show these wishes and no others, in this order.
+pub fn to_read(page: &str) -> Result<Vec<(String, String)>, String> {
+    let Some(form) = form_of(page, HAVE_READ) else {
+        return Ok(vec![]);
+    };
+    let list = hidden(form, LIST).ok_or("the list does not say which builds are on it")?;
+    let wishes = list.split_whitespace();
+    let wishes: Vec<_> = wishes.filter_map(|one| one.split(':').next()).collect();
+    // A person reads what is above the button.
+    let above = page.split(&format!("action=\"{HAVE_READ}\"")).next();
+    let items = above.unwrap_or_default().split("<li data-wish=\"").skip(1);
+    let shown: Vec<_> = items
+        .filter_map(|item| {
+            let (wish, says) = item.split_once('"')?;
+            Some((wish, between(says, CAN_NOT_SEE, "<")?.trim()))
+        })
+        .collect();
+    if wishes.is_empty() || !shown.iter().map(|(wish, _)| wish).eq(&wishes) {
+        return Err(format!(
+            "\"I have read this\" counts for {wishes:?}, and the owner reads about {shown:?}"
+        ));
+    }
+    let all = shown.iter();
+    Ok(all
+        .map(|(wish, step)| ((*wish).to_owned(), (*step).to_owned()))
+        .collect())
+}
+
+/// Before the step where its own check ends.
+const CAN_NOT_SEE: &str = "With live data, nobody could do its own check from here on:";
+
 /// Opens each question with its pairs of pages, if it is about pages, and says yes. Gives a line for each, with what
 /// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen.
 ///
 /// A version in `mistaken` gets a no: its build has a mistake that we planted, and no test has stopped it.
+///
+/// Before that, it reads the list of what nobody saw with live data, if there is one: that is on the first page.
 ///
 /// `Presses::Pointer`: it looks at the same things in the same way, and leaves each button to somebody at the page.
 pub async fn answers(
@@ -245,7 +328,7 @@ pub async fn answers(
         .into_iter()
         .map(|(version, _)| version.to_owned())
         .collect();
-    let mut lines = Vec::new();
+    let mut lines = owner.reads_the_list(&page, mistaken, presses).await?;
     for version in asked {
         let path = format!("{LOOK}?{VERSION}={version}");
         let look = owner.opens(&manage, &path).await?.or_why()?;
@@ -260,6 +343,8 @@ pub async fn answers(
                 NOT_FINE,
                 "NO, because this build has the mistake that we planted",
             )
+        } else if look.field(FINE_UNSEEN).is_ok() {
+            (FINE_UNSEEN, "yes, also to what was not shown")
         } else {
             (FINE, "yes")
         };

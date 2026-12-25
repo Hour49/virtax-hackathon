@@ -12,6 +12,7 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 |---|---|
 | `fill.py` | `--run RESULT.txt --break-it PAGE.html --template index.template.html --out index.html [--shown FOLDER] [--wish-run FILE] [--draft]` |
 | `index.template.html` | The page, with a mark `{{name}}` for each value. `{{#draft}}...{{/draft}}` stays only in a draft, `{{^draft}}...{{/draft}}` only in the real page |
+| `404.html` | The page for every address that does not exist. `fill.py` writes a copy beside the front page. Without it, Cloudflare Pages answers an unknown address with the front page and 200, so a dead link looks alive. Below `/end-it/` and `/past-us/` a stricter rule allows no style in a page, so there it is plain text |
 | `pictures.sh` | `SHOWN OUT`: the eight pictures of the page from the pages that a run stored, and a copy of `no-conflict/no-conflict.png` |
 | `no-conflict/` | The block "Git said: no conflict": `make.py OUT` merges the ten wishes of first test 2 with git and opens the merged pages in containers (Docker and uv, no virtax, no AI). `said.txt`, `page.html` and `page.css` are what it gave on 24 December 2026. `picture.sh OUT` makes the page's picture of them, and `film.png` for the video |
 | `preview.sh` | `OUT`: `preview.png`, 1200 by 630, the picture that a shared link shows. It is the top of the filled page after "After the update", as a browser shows it |
@@ -26,7 +27,8 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   the page says "they ended the same way" only if that is so for each of them. A wish that is not in it writes nothing. Élia's card says that we chose her
   wish (`CHOSEN`). A card of somebody who keeps the old version says when our check would have stopped a right version too, by our own fault: at a step of the
   frozen check that looks for something the release has renamed (`OUR_CHECK`). The small text under the four numbers says that this was not all: git's version had a broken page too, in this run
-  if the run stored it, or in earlier runs with the same build (`GITS_VERSION_BROKE`); if neither is so, nothing is written. A card of a version that looked different says that it needed the owner's yes and who gave it.
+  if the run stored it, or in earlier runs with the same build (`GITS_VERSION_BROKE`); if neither is so, nothing is written. A card of a version that looked different says that it needed the owner's yes and who gave it. A card of a version whose check nobody could do to its end with the live data ("I have read this", [spec 05](../../docs/specs/05-update-tester.md))
+  says that the owner had to read that, and it is not counted as one that looked different. Nothing is written if the run's lines and the update's record name other wishes.
 - **Nobody in the run made a wish.** We wrote the sentences, the versions were built before the run and outside of
   our server, and a test program put them in (`apps/control/tests/golden-2-live.sh`). The page says so at its top.
 - **Whether our server can build a new wish:** without `--wish-run` the page says "Our server can't build a new wish

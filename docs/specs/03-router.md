@@ -288,6 +288,8 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 It shows the words of the wish, and for each pair its place, the page as people have it now, and the page with the new release. Next to each other if there is room, and otherwise the old one first. Under them are the two answers: "It is fine", and "Not like this", which builds the version again if a try is left.
 
+- **If something could not be shown, there is another yes in place of "It is fine":** "Yes, also to what I have not seen". That is so if steps were left out, and if there is no pair because the pages are missing, damaged or can't be read. It has an address of its own, so its form can't be used for the other yes, nor the other way round. It counts for what was on the page then, also if the pages can be read a moment later. In the list of the versions it says afterwards: "The owner said yes, also to pages that could not be shown."
+- **We don't know whether a frame has opened.** Each frame reads its page again a moment after the question was made. If that fails, the frame says "We can't show you this page now", but "It is fine" is still under it, and that yes is stored like any other.
 - **There is no answer without this page.** The list only leads here.
 - **An answer counts for the build that was shown.** The form ID follows from the update, the version and the build. After another try the old button does nothing (403).
 - **If the pages are too large, missing, damaged or can't be read, the page says so, and the owner can still answer.** What was left out is named, under "What else is different". The update must not wait for something that nobody has any more.
@@ -302,7 +304,7 @@ It shows the words of the wish, and for each pair its place, the page as people 
 | In the list of what waits for the owner, for each wish, and on the page of the question | "Without this wish, its check does not fail in the way that it should. Perhaps the new app does this by itself now, or the check does not see the difference." |
 | How the version stands | "Its check does not show whether it works with the new release." After a yes: "It comes along, because the owner said yes." After a no: "It stays behind, because the owner said no." |
 | In place of the two pages, if the comparison says that none looks different | "The comparison found no page that looks different." |
-| The two answers | "Take it along", and "Leave it behind" |
+| The two answers | "Take it along", and "Leave it behind". If a page looks different too and something of it could not be shown, the yes is "Yes, also to what I have not seen" |
 | Under them | "If you leave it behind, we don't build it again: its check would say the same. Its people keep the old version if it is safe with the new data. Otherwise they get the normal app. The wish is kept." |
 
 **The pages are hostile,** because a version wrote them. So nothing of them is on `manage`:

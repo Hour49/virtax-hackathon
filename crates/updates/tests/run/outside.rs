@@ -42,8 +42,11 @@ use yours_core::ports::versions::{
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
+use yours_core::sharing::{FactoryReport, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, OldVersionSafety, UpdateRecord, Verdict, VersionRecord};
+use yours_core::version::{
+    Approval, Base, OldVersionSafety, Sharing, UpdateRecord, Verdict, VersionRecord,
+};
 use yours_testkit::answers::FakeApp;
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
@@ -171,6 +174,12 @@ through!(Ledger for FakeLedger {
     #[plain] approve(approval: &'a Approval) -> (), LedgerError;
     #[plain] take_back(build: &'a BuildHash, at: Time) -> (), LedgerError;
     #[plain] approval(build: &'a BuildHash) -> Option<Approval>, LedgerError;
+    set_sharing(version: &'a VersionId, from: Sharing, to: Sharing) -> (), LedgerError;
+    add_shared_wish(wish: &'a SharedWish) -> (), LedgerError;
+    shared_wish(family: &'a FamilyId) -> Option<SharedWish>, LedgerError;
+    shared_wishes() -> Vec<SharedWish>, LedgerError;
+    set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError;
+    add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError;
     save_update(update: &'a UpdateRecord) -> (), LedgerError;
     replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
     #[plain] update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;

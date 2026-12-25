@@ -20,7 +20,9 @@ CREATE TABLE release (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleto
 CREATE TABLE gate (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), open boolean NOT NULL);
 CREATE TABLE access (
     person text PRIMARY KEY, version text NOT NULL, epoch bigint NOT NULL, last_epoch bigint NOT NULL,
-    trial_version text, trial_epoch bigint, trial_until bigint
+    trial_version text, trial_epoch bigint, trial_until bigint,
+    -- Both or none: whose records the trial looks through to, and where a yes copies them.
+    trial_copies_from text, trial_copies_to text
 );
 CREATE TABLE extras (family text, person text, key text, value jsonb NOT NULL, PRIMARY KEY (family, person, key));
 -- SQL NULL is the trial tombstone; a JSON null is a present value.

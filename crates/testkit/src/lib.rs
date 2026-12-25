@@ -17,6 +17,7 @@ pub mod orders;
 pub mod places;
 pub mod platform;
 pub mod school;
+pub mod sharing;
 pub mod suite;
 pub mod system;
 pub mod updates;

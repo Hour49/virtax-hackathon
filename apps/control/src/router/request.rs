@@ -114,7 +114,10 @@ impl Visit {
             .map_or_else(|| self.failed(), |typed| OurPage::TooManySaves { typed })
     }
 
-    fn route_error(&self, error: ViewError) -> OurPage {
+    fn route_error(&self, router: &Router, error: &ViewError) -> OurPage {
+        router
+            .no_machine
+            .say_failed(error, router.outside.clock.now());
         match error {
             // The session has ended. The text goes back, and nothing else does.
             ViewError::NoSession => self
@@ -227,7 +230,7 @@ impl Router {
             Ok(_) => {}
             // While a switch goes back, the database can be away. Whoever waits is asked again.
             Err(ViewError::Store(_)) if self.gate.is_closed() => {}
-            Err(error) => return self.our_page(visit.route_error(error)),
+            Err(error) => return self.our_page(visit.route_error(self, &error)),
         }
         if self.view_is_over(&visit.grant) {
             return self.our_page(visit.moved());
@@ -286,7 +289,7 @@ impl Router {
     async fn prepare(&self, visit: &Visit) -> Result<Ready, OurPage> {
         let route = match self.route(&visit.grant.session, visit.grant.show).await {
             Ok(route) => route,
-            Err(error) => return Err(visit.route_error(error)),
+            Err(error) => return Err(visit.route_error(self, &error)),
         };
         if route.session.person != visit.grant.person {
             return Err(OurPage::Refused);
@@ -334,7 +337,7 @@ impl Router {
                 return self.our_page(visit.over(self, &route).await);
             }
             Ok(_) => {}
-            Err(error) => return self.our_page(visit.route_error(error)),
+            Err(error) => return self.our_page(visit.route_error(self, &error)),
         }
         // Only now, so that somebody who hears "try again" can.
         let Some(cookie) = self.use_code(&visit.grant, code) else {

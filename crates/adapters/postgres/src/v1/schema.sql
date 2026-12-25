@@ -50,7 +50,10 @@ CREATE TABLE access (
     last_epoch bigint NOT NULL,
     trial_version text,
     trial_epoch bigint,
-    trial_until bigint
+    trial_until bigint,
+    -- Both or none: whose records the trial looks through to, and where a yes copies them.
+    trial_copies_from text,
+    trial_copies_to text
 );
 
 -- Small records of wishes: the accepted ones, and what a running trial saved.

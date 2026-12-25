@@ -71,6 +71,19 @@ red_then_green() { # LEDGER-FILE PERSON...
         expect "the own test of $who's wish was red without the change, and green twice with it" "red, true true" "${red%%, and*}, $(green_with "$version")"
     done
 }
+# At the end too. A check that fails is a warning to the person and never a no (spec 04), so only a wish about which nobody
+# got a clear answer is red.
+the_owners_checks_ran() { # LEDGER-FILE PERSON...
+    local who version said clear
+    for who in "${@:2}"; do
+        version=$(cut -d ' ' -f 1 "$work/build-$who") || version=none
+        said=$(owner_checks_of "$1" "$version")
+        echo "            the owner's checks on $who's wish, before the yes: $said"
+        clear=$said
+        case $said in "all passed" | "one fails, "*) clear=yes ;; esac
+        expect "the owner's checks ran on $who's wish before the yes, and have a clear answer" yes "$clear"
+    done
+}
 # At the end too. A wish without a card is fine if the AI was heard.
 the_cards_came() { # LEDGER-FILE PERSON...
     local who version cards

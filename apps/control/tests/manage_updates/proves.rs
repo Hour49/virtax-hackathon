@@ -23,7 +23,7 @@ fn build() -> BuildHash {
 }
 
 /// The wish `steps` waits for the owner, and its tests said this.
-async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
+pub async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
     asks_and(own_check, comparison, NotSeen::default()).await
 }
 
@@ -78,14 +78,14 @@ async fn asks_and(own_check: Verdict, comparison: Verdict, not_seen: NotSeen) ->
     office
 }
 
-async fn looks(office: &Office) -> Shown {
+pub async fn looks(office: &Office) -> Shown {
     let path = format!("{LOOK}?{VERSION}=steps");
     let page = office.person(OWNER).await.open(MANAGE, &path).await;
     assert_eq!(page.status, 200, "{}", page.html);
     page
 }
 
-async fn keeps_a_page(office: &Office) {
+pub async fn keeps_a_page(office: &Office, left_out: &[&str]) {
     let page = |text: &str| KeptPage {
         address: yours_core::formats::Route::new("/messages").unwrap(),
         html: format!("<p>{text}</p>"),
@@ -102,7 +102,7 @@ async fn keeps_a_page(office: &Office) {
                 new: page("after"),
                 in_pieces: false,
             }],
-            left_out: vec![],
+            left_out: left_out.iter().map(|place| (*place).to_owned()).collect(),
             in_pieces: false,
         },
     };
@@ -155,7 +155,7 @@ fn the_answers_say_what_happens_to_the_wish() {
 fn a_page_that_looks_different_too_is_shown_beside_it() {
     play(async {
         let office = asks(Verdict::LooksDifferent, Verdict::LooksDifferent).await;
-        keeps_a_page(&office).await;
+        keeps_a_page(&office, &[]).await;
         let page = looks(&office).await;
         let text = page.text();
         assert!(text.contains(PROVES_NOTHING), "{text}");
@@ -176,7 +176,7 @@ fn a_list_that_is_read_in_pieces_is_said_beside_it() {
         let office = asks(Verdict::LooksDifferent, Verdict::LooksDifferent).await;
         let text = looks(&office).await.text();
         assert!(text.contains(NOT_SHOWN) && text.contains(&either), "{text}");
-        keeps_a_page(&office).await;
+        keeps_a_page(&office, &[]).await;
         let text = looks(&office).await.text();
         assert!(text.contains(&looks_different), "{text}");
         assert!(!text.contains("smaller pieces"), "{text}");
@@ -200,7 +200,7 @@ fn a_list_that_is_read_in_pieces_is_said_beside_it() {
 fn a_page_that_looks_different_says_nothing_about_the_check() {
     play(async {
         let office = asks(Verdict::Passed, Verdict::LooksDifferent).await;
-        keeps_a_page(&office).await;
+        keeps_a_page(&office, &[]).await;
         let list = office.page().await.text();
         let page = looks(&office).await;
         let text = page.text();

@@ -4,8 +4,8 @@ use super::have_read;
 use super::shown::{Address, SANDBOX, Side, Which};
 use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
 use super::{
-    FINE, IN_PIECES, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION,
-    Versions, WHAT_ELSE,
+    FINE, FINE_UNSEEN, IN_PIECES, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages,
+    VERSION, Versions, WHAT_ELSE, YES_UNSEEN,
 };
 use crate::frame::{ManagePage, Says, escape};
 use crate::router::field;
@@ -124,7 +124,7 @@ impl UpdatePages {
             yes,
             no,
         } = texts(doubt, differs.in_pieces);
-        let answers = [(FINE, yes), (NOT_FINE, no)].map(|(action, text)| {
+        let answers = [the_yes(doubt, &differs, yes), (NOT_FINE, no)].map(|(action, text)| {
             let id = frame.deed_field(session, &asked.deed(action));
             let version = escape(asked.question.version.as_str());
             format!(
@@ -247,7 +247,8 @@ impl UpdatePages {
             version: question.version,
             build: question.build,
             by: session.person.clone(),
-            is_fine: button == FINE,
+            is_fine: button != NOT_FINE,
+            also_unseen: button == FINE_UNSEEN,
         };
         let done = self.outside.work.owner_says(&answer).await;
         self.done(session, done.err().map(|error| words::not_answered(&error)))
@@ -268,6 +269,22 @@ impl UpdatePages {
                 self.says(session, Says::NotNow, "One moment", &main, None)
             }
         }
+    }
+}
+
+/// The button for a yes, and its text. If the question is about a page that the owner can't see here, it is another
+/// one. Without a pair they see none.
+fn the_yes(doubt: Doubt, differs: &Differs, text: &'static str) -> (&'static str, &'static str) {
+    let is_unseen = match doubt {
+        Doubt::Check | Doubt::NobodySaw => false,
+        Doubt::Page | Doubt::CheckAndPage => {
+            differs.pairs.is_empty() || !differs.left_out.is_empty()
+        }
+    };
+    if is_unseen {
+        (FINE_UNSEEN, YES_UNSEEN)
+    } else {
+        (FINE, text)
     }
 }
 

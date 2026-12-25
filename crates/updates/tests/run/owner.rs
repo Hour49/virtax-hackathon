@@ -6,7 +6,7 @@ use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{OldVersionSafety, UpdateState};
 use yours_testkit::run;
 use yours_updates::plan::Refused;
-use yours_updates::run::NotDone;
+use yours_updates::run::{NotDone, OwnerSays};
 
 const fn asks(old: OldVersionSafety) -> [Wish; 2] {
     [
@@ -46,6 +46,24 @@ fn the_update_waits_for_the_owner_also_after_a_restart() {
     assert!(stage.check(&program));
     assert_eq!(stage.uses("pupil-1"), "steps, new");
     assert_eq!(stage.builds.orders().len(), 2);
+}
+
+/// Whoever asks later why it came along has to find that the owner did not see everything.
+#[test]
+fn the_row_says_if_the_yes_was_also_to_something_unseen() {
+    for also_unseen in [true, false] {
+        let stage = Stage::new(&asks(Unsafe));
+        let program = stage.program();
+        stage.begins(&program);
+        let question = program.questions().remove(0);
+        let yes = OwnerSays {
+            also_unseen,
+            ..answer(&question, true)
+        };
+        assert_eq!(run(program.updates.owner_says(&yes)), Ok(()));
+        let said = stage.candidate("steps").unwrap().owner.unwrap();
+        assert_eq!((said.is_fine, said.also_unseen), (true, also_unseen));
+    }
 }
 
 #[test]

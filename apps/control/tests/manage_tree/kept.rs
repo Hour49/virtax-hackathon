@@ -79,6 +79,26 @@ fn a_kept_run_gives_the_same_page_as_the_run_itself() {
     });
 }
 
+/// The runs up to 25 December are in format 1. `control` refuses such a ledger, and looking at it must still work.
+#[test]
+fn a_kept_run_of_an_older_program_gives_the_same_page_and_stays_as_it_is() {
+    play(async {
+        let run = room(&twelve(), 5, None, 131).await;
+        let kept = Kept::of("older", &run).await;
+        let older = rusqlite::Connection::open(&kept.ledger).unwrap();
+        older
+            .execute_batch("DROP TABLE shared_wishes; PRAGMA user_version = 1")
+            .unwrap();
+        older.close().unwrap();
+        let before = std::fs::read(&kept.ledger).unwrap();
+        let again = stored::room(&kept.ledger, &kept.people, "release-5").await;
+        let page = again.unwrap().page_at("/map/tree?words").await;
+        assert_eq!(page.html, run.page_at("/map/tree?words").await.html);
+        let after = std::fs::read(&kept.ledger).unwrap();
+        assert!(before == after, "evidence was changed by looking at it");
+    });
+}
+
 /// Drawn from a copy: SQLite puts files beside a ledger that it opens.
 #[test]
 fn the_picture_in_the_readme_is_what_the_page_draws_from_the_ledger() {

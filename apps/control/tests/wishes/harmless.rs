@@ -102,6 +102,7 @@ fn lists() -> Page {
             words: text(NASTY),
             became: Became::NotKept,
         }],
+        on_another_wish: false,
     }
 }
 
@@ -135,6 +136,7 @@ fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
         ("yes?", made(&yes)),
         ("no?", made(&no)),
         ("one at a time", made(&Shows::OneAtATime { typed })),
+        ("another wish", made(&Shows::OnAnotherWish { typed })),
         ("not sent", made(&not_sent)),
         ("signed out", made(&Shows::SignedOut { typed })),
         ("no session", made(&Shows::NoAnswer { typed })),
@@ -201,6 +203,7 @@ fn typed_words_come_back_to_the_letter() {
             why: NotSent::TooOld,
         }),
         made(&Shows::OneAtATime { typed }),
+        made(&Shows::OnAnotherWish { typed }),
         made(&Shows::SignedOut { typed }),
         made(&Shows::NoAnswer { typed }),
         made(&Shows::NoAi { typed }),

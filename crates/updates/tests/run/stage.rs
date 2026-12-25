@@ -1541,6 +1541,7 @@ pub fn answer(question: &Question, is_fine: bool) -> OwnerSays {
         build: question.build.clone(),
         by: person(OWNER),
         is_fine,
+        also_unseen: false,
     }
 }
 

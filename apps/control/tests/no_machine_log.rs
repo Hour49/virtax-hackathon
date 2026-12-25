@@ -1,4 +1,4 @@
-//! What the log says when a page gets "The app is starting". A process of its own, for the same reason as `log.rs`.
+//! What the log says when a page gets "The app is starting", or fails before a machine is asked. A process of its own, for the same reason as `log.rs`.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -24,6 +24,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tracing_subscriber::filter::LevelFilter;
 use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::ledger::{LedgerCall, LedgerFault};
+use yours_testkit::live::{LiveCall, LiveFault};
 
 #[derive(Clone, Default)]
 struct Log(Arc<Mutex<Vec<u8>>>);
@@ -108,4 +110,73 @@ fn many_at_once_get_one_line_for_each_reason_and_the_rest_is_counted() {
         later.contains("why=StillStarting unsaid_before=50"),
         "{later}"
     );
+}
+
+/// The page is the same for each reason, so without this nobody could find out that the database can't be read.
+#[test]
+fn the_log_says_why_the_database_or_the_ledger_failed_a_page() {
+    let lines = lines(async {
+        let stage = Stage::new().await;
+        stage.moves_to(ANA, "steps").await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let body = format!("_form_id={}&text=hello", tab.form().await);
+        let failed = |typed| OurPage::Failed {
+            offers_normal_app: true,
+            typed,
+        };
+        stage.live.faults.next(LiveCall::Access, LiveFault::Fails);
+        let answer = tab.post("/", &body).await;
+        assert_eq!(stage.ours(&answer), failed(hello()));
+        stage
+            .ledger
+            .faults
+            .next(LedgerCall::Read, LedgerFault::Fails);
+        assert_eq!(stage.ours(&tab.get("/").await), failed(None));
+    });
+    let [database, ledger] = &lines[..] else {
+        panic!("{lines:#?}")
+    };
+    assert!(
+        database.contains("error=the database failed: "),
+        "{database}"
+    );
+    assert!(ledger.contains("error=the ledger: "), "{ledger}");
+    for line in [database, ledger] {
+        assert!(!line.contains("hello") && !line.contains(ANA), "{line}");
+    }
+}
+
+/// Whoever loads a broken page again and again must not fill the disk.
+#[test]
+fn a_page_that_fails_again_and_again_gets_one_line_in_ten_seconds() {
+    let lines = lines(async {
+        let stage = Stage::new().await;
+        stage.moves_to(ANA, "steps").await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let database_fails = async || {
+            stage.live.faults.next(LiveCall::Access, LiveFault::Fails);
+            tab.get("/").await;
+        };
+        for _ in 0..50 {
+            database_fails().await;
+        }
+        // The ledger has a line of its own.
+        stage
+            .ledger
+            .faults
+            .next(LedgerCall::Read, LedgerFault::Fails);
+        tab.get("/").await;
+        stage.clock.pass(9);
+        database_fails().await;
+        stage.clock.pass(1);
+        database_fails().await;
+    });
+    let [first, ledger, later] = &lines[..] else {
+        panic!("{lines:#?}")
+    };
+    assert!(first.contains("the database failed"), "{first}");
+    assert!(first.contains("unsaid_before=0"), "{first}");
+    assert!(ledger.contains("the ledger"), "{ledger}");
+    assert!(ledger.contains("unsaid_before=0"), "{ledger}");
+    assert!(later.contains("unsaid_before=50"), "{later}");
 }

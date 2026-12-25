@@ -33,6 +33,15 @@ pub struct Trial {
     pub version: VersionId,
     pub epoch: Epoch,
     pub until: Time,
+    /// For joining a shared version: the person's small records of their old wish, as they are at every
+    /// moment of the trial, count in it as records of the new one. The yes copies them.
+    pub copies: Option<CopyRecords>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyRecords {
+    pub from: FamilyId,
+    pub to: FamilyId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -41,6 +50,8 @@ pub enum AccessError {
     NoSuchTrial,
     #[error("the trial has run out")]
     TrialOver,
+    #[error("the person is trying another version")]
+    OtherTrial,
     #[error("the row does not fit together")]
     BadRow,
     #[error("no epoch is left")]
@@ -102,14 +113,29 @@ impl PersonAccess {
         self.trial.as_ref().filter(|trial| now < trial.until)
     }
 
-    /// The current version keeps working. A trial that is already there is replaced.
-    pub fn start_trial(&self, version: VersionId, until: Time) -> Result<Self, AccessError> {
+    /// The current version keeps working. A new trial of the same version takes the place of the old one, and
+    /// so does any other when the time of the old one is up. Nobody loses a running trial of another version:
+    /// more than one part of the program starts trials, and only here can they not miss each other.
+    pub fn start_trial(
+        &self,
+        version: VersionId,
+        copies: Option<CopyRecords>,
+        until: Time,
+        now: Time,
+    ) -> Result<Self, AccessError> {
+        if self
+            .trial_at(now)
+            .is_some_and(|trial| trial.version != version)
+        {
+            return Err(AccessError::OtherTrial);
+        }
         let epoch = self.next_epoch()?;
         Ok(Self {
             trial: Some(Trial {
                 version,
                 epoch,
                 until,
+                copies,
             }),
             last_epoch: epoch,
             ..self.clone()

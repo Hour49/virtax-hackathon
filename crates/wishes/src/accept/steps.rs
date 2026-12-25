@@ -433,6 +433,7 @@ impl Job {
                 let start = AccessChange::StartTrial {
                     version: wish.clone(),
                     until: self.ports.clock.now().plus(LONGEST),
+                    copies: None,
                 };
                 self.ports.change(person, &start).await.map_err(refused)?
             }

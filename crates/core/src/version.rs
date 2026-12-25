@@ -321,6 +321,10 @@ pub enum Verdict {
 pub struct OwnerAnswer {
     pub by: PersonId,
     pub is_fine: bool,
+    /// The yes was also to pages that could not be shown. False is left out, as in the rows of an older program,
+    /// which did not write it down.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub also_unseen: bool,
 }
 
 /// The test of the old version with the new data. It counts for this build only.

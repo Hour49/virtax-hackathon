@@ -26,6 +26,7 @@ Fakes for every port of `crates/core`, the test suites for the ports, and test d
 | `Model` | `model::FakeModel`, with recorded replies |
 | `Checks`, `Rebuild`, `Observations` | `answers`, with the answers of your test |
 | `Releases`, `BuildAgain`, `FourWay`, `OldWithNew` | `updates`, with the answers of your test |
+| `Factory` | `sharing::FakeFactory`, with the answers of your test |
 | `Clock`, `Ids` | `system::FakeClock`, `system::FakeIds` |
 
 ## Where the fakes are kinder than the real thing
