@@ -74,7 +74,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 
 ### Next on virtax, one user at a time (vx-access)
 
-1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317: done, both passed in the night to 25 December (#368). 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328, by 29 December), once its second rehearsal has passed.
+1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317: done, both passed in the night to 25 December (#368). 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328): done, it passed on 25 December, 02:52, in one run at 42a5c81f. The AI rebuilt the wish (`evidence/golden-1/README.md`).
 6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. **The filmed update, Saturday, 26 December, about 14:00,** after the power cuts, at e158c5e6: one full normal run with the film. If it is good, it is the film. Sunday, 27 December, from 10:00, is the reserve.
    Without a good one by Sunday, 16:00, the film uses the stored pages of run 10. A real kill of `control` on camera (#387) comes only after it and by Sunday, 18:00, else it is not in the opening.
 9. What the memory in the database's point buys (#327). 10. Golden path 3 and the live attacks again, 30 December. No day yet: #209, and two forks. #334 needs one more normal update run.
@@ -98,7 +98,6 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 | Who | PRs |
 |---|---|
 | vx-core, vx-story | #339 (one script films the update), #209 (kills after a row of delays; a draft unless it runs before the freeze) |
-| vq-engine | #328 (a wish made in the product goes through an update) |
 | vx-share | #297, #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185), #344 (the live update asks the checker of #248 itself; only after the filmed run) |
 | vx-join | #185 (approve and join; after #290) |
 | vx-data | #292 with #262 (whoever saves while an update is tested; one must is open; by 29 December or a known limit) |
