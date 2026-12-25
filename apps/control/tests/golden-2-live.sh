@@ -7,7 +7,7 @@
 #
 # Everything is `control` with its own wiring, and nothing stands in for a part of it. A test program starts it
 # (golden_2/live/desk.rs), so that the script can look into its ledger. The owner presses "Begin" and "It is fine" on
-# their real pages, over HTTP (golden_2/live/owner.rs). The script keeps everything it says in evidence/golden-2/results. The times are of a nested
+# their real pages, or "Yes, also to what I have not seen" if steps were left out, over HTTP (golden_2/live/owner.rs). The script keeps everything it says in evidence/golden-2/results. The times are of a nested
 # VM and not for publishing.
 #
 # AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
@@ -20,7 +20,7 @@
 # with one mistake that only the comparison can see). It needs AI=claude: the AI gets the reason and one more try.
 #
 # TAKE_FACTS is an empty folder, for a run that is filmed: demo/record/update-take.sh, started beside this with the same
-# folder, presses "Begin" and "It is fine" with a pointer in a browser (take-hooks.sh).
+# folder, presses "Begin" and the same yes with a pointer in a browser (take-hooks.sh).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
