@@ -2,8 +2,8 @@
 //! release.
 
 use super::Found;
-use super::became::MAX_WORDS;
-use super::lists::{Item, Order, Reading, begins_right, same_difference, value_fits};
+use super::became::{MAX_WORDS, Way, Word};
+use super::lists::{Item, Looks, Order, Reading, begins_right, same_difference, value_fits};
 use super::types::{Fault, Gap};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -120,17 +120,18 @@ impl<'a> Item for Operation<'a> {
         Some(self.name)
     }
 
-    /// No field has a space in its name.
-    fn words(&self) -> Vec<(&str, &str)> {
+    /// Each value with its name, so a save needs no ways. No field has a space in its name.
+    fn words(&self, _: &Looks) -> Vec<Word<'_>> {
         let fields = self.content.iter();
-        let fields = fields.map(|(name, value)| (name.as_str(), value.as_str()));
+        let fields = fields.map(|(name, value)| [name.as_str(), value.as_str()]);
         let people = self
             .about
             .iter()
-            .map(|person| ("a person", person.as_str()));
-        let classes = self.classes.iter().map(|class| ("a class", class.as_str()));
-        let words = people.chain(classes).chain(fields);
-        words.take(MAX_WORDS).collect()
+            .map(|person| ["a person", person.as_str()]);
+        let classes = self.classes.iter().map(|class| ["a class", class.as_str()]);
+        let words = people.chain(classes).chain(fields).take(MAX_WORDS);
+        let way = Way::default();
+        words.map(|bare| Word { way, bare }).collect()
     }
 
     /// Each change in its own field. Whom it is about and in which class are two more of them.
@@ -211,9 +212,9 @@ fn judge_saves(
     }
     let four = [a, a_plus, b, b_plus];
     let fits = if is_cut_off {
-        begins_right(four)
+        begins_right(four, &Looks::default())
     } else {
-        same_difference(four)
+        same_difference(four, &Looks::default())
     };
     let place = |before| Some(format!("save {}", before + 1));
     fits.err()

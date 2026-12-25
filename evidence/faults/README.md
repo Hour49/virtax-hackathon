@@ -66,6 +66,9 @@ this again.
   above. Both ran on the code of #334 (commit 12897f60), and no published number comes from them.
 - **The same code without the rule about names,** `ASK_ABOUT_NAMES=1`, as something to compare with ([result](results/2026-12-25-061216.json), commit 699c7350, without the change above): only F13 and F14
   have another answer than with the rule. A person is asked about them, and nothing stops them. In F07 one step has another reason, and it is stopped both times.
+- **Once more on 25 December, with the comparison of [#336](https://github.com/Hour49/virtax-hackathon/pull/336),** which tells the rows and columns of a changed table apart better (commit 7107eb81):
+  with the rule about names ([result](results/2026-12-25-065029.json)) and without it ([result](results/2026-12-25-065517.json)). Every line says exactly the same as in the run of #374 and in
+  the one just above. None of the forty has a mark at another row or column, so these two runs show only that nothing broke.
 
 The part below is the run before, without the rule.
 

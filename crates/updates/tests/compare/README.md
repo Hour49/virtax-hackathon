@@ -74,16 +74,88 @@ Their tests are in `../compare_more`. Run them with `cargo test -p yours-updates
 
 | Rule | Tests |
 |---|---|
-| **Which row became which one** is known by its ID, or else by its words: the two have more words in common than each of them has with any other changed one of its kind, and no word has moved: if the two have lost one and the others have it more often now, or the other way round, nobody knows. A word that is gone everywhere or new everywhere is no question. If there is only one on each side, it is taken for the same one. If nobody knows, then what both sides change there is never the same | `an_id_says_which_of_two_equal_items_was_changed`, `a_mark_at_another_record_is_never_the_same`, `a_place_does_not_say_which_record_it_is`, `a_mark_does_not_go_to_the_row_that_took_over_the_words_of_its_own`, `a_change_in_another_save_is_never_the_same`, `a_changed_save_does_not_take_over_the_wish_of_another_one`, `a_value_that_only_one_save_has_lost_is_no_question` |
+| **Which row became which one** is known by its ID, or else by its words: the two have more words in common than each of them has with any other changed one of its kind, and no word has moved: if the two have lost one and the others have it more often now, or the other way round, nobody knows. A word that is gone everywhere or new everywhere is no question. **Only words that stand at the same place in their rows are the same word:** see "Which words are the same" below. If there is only one on each side, it is taken for the same one. If nobody knows, then what both sides change there is never the same | `an_id_says_which_of_two_equal_items_was_changed`, `a_mark_at_another_record_is_never_the_same`, `a_place_does_not_say_which_record_it_is`, `a_mark_does_not_go_to_the_row_that_took_over_the_words_of_its_own`, `a_change_in_another_save_is_never_the_same`, `a_changed_save_does_not_take_over_the_wish_of_another_one`, `a_value_that_only_one_save_has_lost_is_no_question` |
+| **In a table the column belongs to the place of a word.** A column of the new rows is known by its words and not by its number alone: see "Columns" below | `the_column_belongs_to_the_place_of_a_word`, `a_column_is_known_by_its_words_and_not_by_its_number`, `unclear_columns_never_take_a_mark_to_another_row` |
+| **Where nobody is asked although the mark stands at another record:** nobody wants that, and the tests only hold what happens today. KNOWN.md names these cases | `known_limits_where_nobody_is_asked` |
 | **Something new belongs to what stands beside it.** If the other side has taken away or moved what stood right before it or right after it, nobody knows where it belongs. If the neighbour only changed, that is no question. A space or an empty line is no neighbour | `something_new_does_not_stay_without_what_stood_beside_it`, `a_mark_stays_with_its_record_in_a_flat_list`, `a_save_does_not_stay_without_the_one_beside_it` |
-| **Two new things at one place of a page** may come in either order only if both are the same kind of element, such as two links in a menu. Otherwise one can be a mark and the other one a new record, and nobody knows at which record the mark belongs, so a person decides. An empty line, a dot between two links, a style and a script are neither of the two, but a star is a mark. If one side adds nothing else than these, there is no question, and of styles and scripts the wish's comes last. Saves may come in either order, because a save says itself what it is about | `a_mark_at_a_new_record_is_for_a_person`, `one_style_is_enough_for_the_wish_to_come_last` |
+| **Two new things at one place of a page** may come in either order only if both are the same kind of element, such as two links in a menu. Otherwise one can be a mark and the other one a new record, and nobody knows at which record the mark belongs, so a person decides. An empty line, a dot between two links, a style and a script are neither of the two, but a star is a mark. If one side adds nothing else than these, there is no question, and of styles and scripts the wish's comes last. **Two cells of a table (`td`, `th`) are never of one kind,** even if one is empty: only its place says to which column a cell belongs, and each row could have the two in another order. **The price:** if both add a column at one place, a person decides about a right version too. The same if both add one set of several kinds, such as a label and a field each. Saves may come in either order, because a save says itself what it is about | `a_mark_at_a_new_record_is_for_a_person`, `a_new_column_on_both_sides_is_for_a_person`, `one_style_is_enough_for_the_wish_to_come_last` |
 | **The price for saves:** where nobody knows, a person decides about a page, but nobody can look at a save, so it has failed. If a release drops or moves a save right beside one that the wish adds, a right version fails too, and so it does if values move from one save of a step to another one and the wish changes these saves. No new try repairs that | `a_save_does_not_stay_without_the_one_beside_it`, `a_change_in_another_save_is_never_the_same`, `a_changed_save_does_not_take_over_the_wish_of_another_one` |
 | **How often something is there:** at most as often as in the one of A+ and B that has it more often, and at least as often as in the other one. So what the new app does by itself now is not done twice | `what_both_change_is_for_a_person`, `a_save_that_the_new_app_does_by_itself_now_is_not_done_twice`, `a_save_that_both_still_do_is_not_lost` |
+| **All that is looked at on one page has a limit.** Each list has one of its own, but a page can have many lists, and they can stand inside each other. So the pairs of items, the words and the letters count for the whole page, with the parts that all pages share. Each style file and the saves of a step have such a limit of their own. Above the limit nobody finds out what is right there, and a person decides about each part of the page that both sides change, also if the version is right. It goes by a number and not by a clock, so the same pages always get the same answer | `a_page_with_too_many_long_lists_is_for_a_person` |
 | **What a page runs, loads or opens by itself** can show anything, and nobody has recorded it: a script, a picture, a film, a refresh, what a style loads. If the version has it and the new app doesn't have it on this page, or not so often, a person decides. For that alone it never fails. What our policy blocks doesn't count, such as frames | `what_nobody_has_recorded_is_never_the_same`, `what_the_new_app_does_by_itself_is_no_question`, `what_a_style_file_loads_is_never_the_same_either` |
 | A part that all pages share is compared on its own only if it is surely the same one: there is one of it, and if an ID stood around it, it is the same ID. All others stay in their place, and the page is compared as a whole | `the_id_around_a_shared_part_says_whose_it_is`, `a_shared_part_is_not_known_by_its_number_alone`, `a_shared_part_that_is_there_twice_now_is_for_a_person` |
 | Of two fields with one name the wish's comes last, because PHP takes the last one | `of_two_fields_with_one_name_the_wishs_comes_last` |
 | **A name that nobody expects:** if the version names somebody of the test school at a step where neither A+ nor B does, it has failed, also if the name is only in the source | `compare_more/names.rs`, and `record/names.rs` for where the names come from |
 | Headers are compared by their names, so their order means nothing | `headers_can_come_in_another_order` |
+
+### Which words are the same
+
+To know which row became which one, we count the words that two rows have in common. But a number can mean two things: the 7
+of "Homework 7" is not the 7 of "7 January". So each word has a **way**: the names of all elements around it, from the row
+itself to the one right around the word. The way also says if the word stands in a text, in a comment or in an attribute, and in
+which attribute. Two words are the same only if their ways are the same too.
+
+| A row of the old app | The way of its words |
+|---|---|
+| `<li><h2><a>Homework 7</a></h2>` | `li h2 a`, in a text |
+| `<p><a title="soon">7 January</a></p></li>` | `li p a`, in a text. "soon" has `li p a` too, but in the attribute `title` |
+
+**If the release has replaced exactly one way by a new one, the two count as one.** Otherwise a title would count for nothing as
+soon as a release puts all titles into another element. We look at all changed rows of one kind together, and at texts, at
+comments and at each attribute on its own. One way is replaced if exactly one way of the old rows is in no new row, and exactly
+one way of the new rows was in no old row. In all other cases nobody knows which one became which, and each way stays what it is.
+
+| Texts in the old rows | Texts in the new rows | So |
+|---|---|---|
+| Titles in `li b`, days in `li i` | Titles in `li h3`, days in `li i` | One is gone and one is new: `li h3` counts as `li b`, and "Homework 7" is the same in both |
+| The same | Titles in `li u`, days in `li em` | Two are gone and two are new. No word of the old rows is in a new one |
+| The same | A new line in `li em`, titles in `li h3`, days in `li i` | One is gone and two are new. Only the words in `li i` can be the same |
+
+**Whether a word has moved is asked twice, with its way and without it.** If one of the two answers is yes, nobody knows which row
+is which. In both examples every day moves by one:
+
+- **Without it:** in the last line of the table only the days say which row is which. The new row of "Map" has the day that the
+  old row of "Poem" had. But the word "Poem" is in another new row, so it has moved, although its way is a new one.
+- **With it:** "Homework 4" was due on 5 January and "Homework 6" on 4 January. The new row of "Homework 6" has the day that
+  "Homework 4" had. The 4 of the title has moved to another row, but without the ways nobody sees that: the others had a 4 as a day
+  before, and have one in a title now.
+
+**The price:** if a release changes the elements of its rows in more than one place, a person decides more often.
+
+### Columns
+
+All cells of a row are a `td`, so their names alone would make the 7 of a title and the 7 of a day the same word again. Here the wish
+has marked "Homework 7", and the release moves every day by one:
+
+| | Title | Day | State |
+|---|---|---|---|
+| Old rows | Homework 6 | 6 January | Open |
+| | Homework 7 | 6 January | Open, **soon** |
+| New rows | Homework 6 | 7 January | Open |
+| | Homework 7 | 7 January | Open |
+
+Without the columns, the old row of "Homework 7" has more words in common with the new row of "Homework 6" (Homework, 6, 7, January,
+Open) than with its own. So the way of a word in a `td` or `th` has the column too.
+
+**The number of a column doesn't say which one it is.** If a release puts a new column in front, each old one gets another number, and the
+old days would be compared with the new titles. So the words of all changed rows together say it:
+
+1. **The old and the new column with the most words in common are the same one,** then the next two, and so on. What is left over is gone
+   or new.
+2. **If two fit equally well, nobody knows which row is which,** and a person decides. One example is a new column that names the next
+   task: it has the same words as the titles.
+3. **But if the columns with words have the same numbers as before, and each one fits its own place as well as any other, all of them
+   have stayed.** Without this, two columns with days would often be such a case.
+
+**The price:** if a release adds a column with the same words as another one, a person decides about every mark in that table, unless its
+rows have IDs. It is more often so if every cell has the same class, because then all columns have a word in common: in 11,318 random
+tables of that kind, 5,889 right marks were "the same" without this rule, and 4,681 are with it. The class app has no such table.
+If a release puts the text of every cell into another element, a person is asked as well, because then more than one way is replaced: of
+2,034 such right marks in our random tables, 52 were "the same" without this rule, and 1 is with it.
+
+**Each cell counts as one column,** also if it spans several columns (`colspan`) or several rows (`rowspan`). What stands after it, or in
+the rows below it, then has a smaller number than the rest of its column. With `rowspan` a mark can still stand at another row, but
+rarely.
 
 ## The planted faults
 
