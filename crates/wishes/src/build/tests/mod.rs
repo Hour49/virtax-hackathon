@@ -10,6 +10,7 @@ mod no_database;
 mod no_start;
 mod on_a_wish;
 mod other_build;
+mod other_files;
 mod reasons;
 mod rebuild;
 mod runs;

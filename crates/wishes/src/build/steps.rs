@@ -459,13 +459,14 @@ impl Job {
     }
 
     /// What the test worlds start from. A row of an older program doesn't say that. Then the ledger has to, and only if
-    /// the parent still has the build that the files are from: another one can name other files.
+    /// the parent still has the build that the files are from: another one can name other files. These have to be the ones
+    /// of the ledger, too, or the tests would run with other files than people get.
     pub(super) async fn start_of(&self, app: &App) -> Result<Start, Stop> {
         if let Some(start) = &app.start {
             return Ok(start.clone());
         }
         let made_of = self.made_of(&app.release).await?;
-        if *made_of.point() != app.parent {
+        if *made_of.point() != app.parent || !app.has_all_of(&made_of) {
             return Err(Stop::No(No::Updated));
         }
         Ok(made_of.into())
@@ -474,9 +475,12 @@ impl Job {
     /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.
     pub(super) async fn ask(
         &self,
+        app: &App,
         question: &Question,
         advice: &str,
     ) -> Result<Result<String, Done>, Stop> {
+        // If that ends the wish, nobody has to pay for the answer first.
+        self.start_of(app).await?;
         let why = match self.tools.ports.model.ask(question).await {
             Ok(reply) => return Ok(Ok(reply.text)),
             Err(ModelError::CutOff) => {
@@ -507,7 +511,7 @@ impl Job {
             last,
         };
         let question = about.question(settings, try_number);
-        let answer = match self.ask(&question, "Write a shorter test.").await? {
+        let answer = match self.ask(app, &question, "Write a shorter test.").await? {
             Ok(answer) => answer,
             Err(done) => return Ok(done),
         };

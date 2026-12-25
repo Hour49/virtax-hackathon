@@ -309,6 +309,10 @@ State them plainly. The README and the video script are written from this file.
   three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
+- **A slow wish can hold up a new wish that is built on it:** if a run of the test takes over 120 seconds without the new change,
+  the new wish waits until the next release is live. While it is tried again, it holds one of these two places and the memory of
+  its test worlds. An update doesn't wait for it, but on a server with just enough room that memory can make it say "not now".
+  Found by reading, not run.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
@@ -455,8 +459,8 @@ State them plainly. The README and the video script are written from this file.
 
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
-- A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
-  because that can be our own trouble. So a version that is silent now and then can still pass.
+- A wish counts as checked when its check passes twice. If the version's machine is gone, the run is done again up to two times,
+  because that can be our own trouble. So a version that ends its machine now and then can still pass. If a page hangs, the check fails.
 - **Which stored runs show a real AI,** always through `claude -p` and with one model (`claude-opus-5-6`):
   - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
     app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.

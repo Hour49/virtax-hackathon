@@ -60,6 +60,8 @@ fn silent() -> Bad {
     Bad::Start(Err(DialError::NoAnswer { why: why() }))
 }
 
+/// The port allows this, but the real check runner never says it: a page that hangs is a failed step there
+/// (`crates/checks/src/run.rs`). Of `DialError` only `NotReached` comes back, for a machine that is gone.
 fn hangs_up() -> Bad {
     Bad::Page(DialError::NoAnswer { why: why() })
 }
