@@ -33,6 +33,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | One try of a version | `TryBegins` with its number, and `GoBegins`, because one try can begin up to three times. The build of the try before is removed first, because the row forgets it now | the same try again. The go that was cut off is used up. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
 | One round of tests | `TestsBegin` with its number, and the two pages before "a person decides" | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
 | The question to the owner | nothing. It follows from the answer of the comparison | the same question. No answer never switches |
+| Who has saved something since the copy? | who is tested again, in the same step as the number of the new copy. The copy is taken after that | the same people without an answer. If the copy with this number is not there, it is taken first |
 | Go to the switch | who uses which version now | `ready` |
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held. If the new main app can't be had, or the point takes too long, the answer is "not now", and the switch comes again after the usual pause. The owner sees why and can stop the update |
 | Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
@@ -51,7 +52,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and hears nothing about a version, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
 
-**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. Whatever people save after the copy was taken is not in these tests. That is looked for at the end of them ("Whoever saves during the tests").
 
 **A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because one round never has two of these worlds at once. Other versions can have theirs meanwhile ("What runs side by side").
 
@@ -231,6 +232,32 @@ In the fifth live run, 335 and 479 s went into the tests of two old versions who
 
 **After a crash** the answer is there or not, as it was stored. A yes that is stored keeps the test from beginning again, and the worlds are removed at the start, as always.
 
+### Whoever saves during the tests
+
+The tests of a version can take many minutes, and the owner can take hours to answer. People go on saving meanwhile. After the switch all of it is there, but nobody has looked whether the new version still shows it. So we know least about those who use their wish most.
+
+**Before the tests are over, the run asks the live database who has other small records now than in the copy that they were tested in.** Only these people are tested again, in a new copy.
+
+- **When:** nothing is left to build or to test, and no question is open. So it comes after the owner's answer, and also after "go on without an answer".
+- **Who:** each real person of a version whose people would go to the new one. We compare all their accepted small records of this wish, the keys and the values: in the live database now, and in the copy, before anybody opened a page there. A record that is new, changed or gone counts.
+- **Never by the time of a save.** A yes makes records count that were saved in the trial, perhaps long before the copy. And our clock can be set back.
+- **What is stored** is one SHA-256 for each person and build, in the update's row. No key and no value, because a key can say something about a person.
+- **Nobody has other records:** the tests are over, as before. No second copy is taken.
+- **Somebody has:** their answers are taken back, and a new copy takes the place of the old one. That holds saves once more, for as short a time as the first copy. Then they are tested as before ("Extras of real people"): both worlds are made from the new copy, and nobody else is tested again. All other answers stay: the checks, the comparison, what the owner said.
+- **The rounds of this build begin again,** because it had passed. Otherwise a version that needed all three would be left behind only because somebody saved.
+- **What comes of it counts as always.** If the new version doesn't find a record, this try has failed for everybody who uses it, and the next one begins. If that one looks different, the owner is asked. Whoever said "go on without an answer" is not asked again in this update.
+- **Then the run asks again,** because people save during this test too. **At most three copies are taken in one update** (starting value). Otherwise somebody who saves all the time could hold up the update for everybody.
+
+**It never happens during the switch.** While pages are held, nothing is tested and nothing is compared.
+
+**What remains.** Three times somebody comes along although their last saves are in no test:
+
+- They save after the last look. That is the time of one last question to the database, and then until the pages are held. If the switch is put off, it is longer: from `ready` on, nobody looks again.
+- They save during each of the three looks.
+- They save something that no page of either version shows. That is no loss that anybody sees, as in the first test.
+
+**After a crash** the row says which copy is the newest one. If it is not there yet, it is taken before anything is tested. A world is never made from an older one, and the old one goes away as soon as the new one is ready.
+
 ### Who calls the run
 
 `OwnersUpdate` (`apps/control/src/updates/`) is background work that calls `go_on` until the update is over. The owner begins an update, answers, or stops it, and everything else goes on by itself, also after a restart: the ledger has the update, so nobody has to begin it again.
@@ -248,7 +275,7 @@ In the fifth live run, 335 and 479 s went into the tests of two old versions who
 
 **Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
 
-- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up.
+- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up. **A new copy may be taken in this time too ("Whoever saves during the tests"), and people wait for it.** So that copy ends first, and the piece is dropped right after it.
 - In every other state, the piece ends first. It takes seconds, and in the copy and the switch people are waiting. If the switch has begun, the stop comes too late, and the owner is told so. We do the same if we can't read the state.
 - **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
 - If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there sees the failure and can press the button again.
@@ -694,6 +721,7 @@ A version that stops for another reason doesn't count as caught. Then the real A
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
 - [ ] An old version that does work with the new data is found to be safe. Otherwise "unsafe" would prove nothing.
 - [ ] A rebuilt wish that no longer finds a real person's record fails, and neither the reason nor a log says whose record it was.
+- [ ] Somebody saves during the tests, or while the owner thinks, and the new version can't read it: they are not moved to it. Without such a save, no second copy is taken.
 - [ ] A release with a rename that nobody has read, or with a wrong field name or label, is refused before anything starts.
 - [ ] A hostile version that ends its own machine each time it is built again is left behind, and everybody else comes along.
 - [ ] While the platform or the database is away, no version loses anything, however long it takes.

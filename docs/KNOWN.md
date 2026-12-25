@@ -113,8 +113,10 @@ State them plainly. The README and the video script are written from this file.
   each time (80 tries).
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
-- **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
-  wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
+- **What people save in the last moment before a switch is in no test.** The new version of a wish is tested in a copy of the live data. Before the tests are over, the
+  update asks once more who has other small records now, and tests only these people again in a new copy, at most three copies in one update. Whoever saves after the last
+  look, or during each of the three, comes along although nobody has looked whether the new version still shows that. If a switch is put off, that time gets longer.
+  All of it is still there after the switch. How long a second copy holds the saves on virtax is not measured.
 - **Somebody else's data can take a wish away.** The check of a wish is written on our invented school, but an update runs it in a copy of the live
   data. If it counts or orders a whole page or list, one new task or message from somebody else can make it fail although the version is right. The
   test of the old version runs the same check, so it fails too, and its person gets the main app. A later release asks the same check again, so it

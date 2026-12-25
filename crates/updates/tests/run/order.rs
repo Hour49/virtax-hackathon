@@ -423,7 +423,7 @@ fn a_try_that_cannot_begin_now_costs_nothing() {
 }
 
 /// A person who starts to use a version during the tests goes on with it. What they saved is newer than
-/// the copy, as everything is that anybody saves from then on.
+/// the first copy, so they are looked for once more, in the next one.
 #[test]
 fn somebody_who_joins_during_the_tests_is_tested_too() {
     let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
@@ -437,6 +437,10 @@ fn somebody_who_joins_during_the_tests_is_tested_too() {
     stage.moves("pupil-2", "steps");
     assert!(stage.saves("pupil-2", "steps", "kept"));
     assert_eq!(program.goes_on(), Now::NoUpdate);
-    assert_eq!(stage.times_asked("records of pupil-2 in steps"), 1);
+    assert_eq!(
+        stage.in_the_copies("pupil-2"),
+        [vec![], vec!["kept".to_owned()]]
+    );
+    assert_eq!(stage.times_asked("records of pupil-1 in steps"), 1);
     assert_eq!(stage.uses("pupil-2"), "steps, new");
 }

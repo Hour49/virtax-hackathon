@@ -18,6 +18,11 @@ impl OnePause {
         let is_taken = self.0.swap(true, Ordering::AcqRel);
         (!is_taken).then(|| Pausing(Arc::clone(&self.0)))
     }
+
+    /// Somebody pauses now.
+    pub fn is_taken(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
 }
 
 impl Drop for Pausing {
