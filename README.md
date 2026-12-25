@@ -19,7 +19,7 @@ again on a copy of the live system. The copy is a fork: virtax takes a snapshot 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
 
-**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times.
+**Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. Once, both halves ran one after the other in one installation.
 
 ![A tree: the app is the trunk, four wishes are its branches, and two half circles are release 1 and release 2](evidence/golden-2/tree/tree.svg)
 
@@ -46,7 +46,9 @@ our check types into the field "Deadline", and the release renamed it.
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
-The wishes of the update were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
+The four wishes of the update in the table were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
+
+Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): "Show me one page with what my child still has to hand in." was written, tried and kept, and then release 2 came. Its code no longer worked there, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
 
 ## Check us in five minutes
 

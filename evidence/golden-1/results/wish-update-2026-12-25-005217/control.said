@@ -1,0 +1,15 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="65ce627ab9b5" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=28602 output_tokens=2093 cost_micro_dollars=156268 spent_micro_dollars=156268
+ INFO yours_adapter_llm: asked the AI question="a82c54f6e351" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27717 output_tokens=1454 cost_micro_dollars=139948 spent_micro_dollars=296216
+ INFO yours_wishes::build::code: a test ran with the change wish=b25c914193292e49bf4a2fbf7f8fa459 try_number=1 own=true steps=25 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=b25c914193292e49bf4a2fbf7f8fa459 try_number=1 own=true steps=25 passed=true
+ INFO yours_adapter_llm: asked the AI question="65ce627ab9b5" prompt="wish-check" prompt_version=2 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=296216
+ INFO yours_adapter_llm: asked the AI question="5f5c0bce92ce" prompt="wish-code" prompt_version=3 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=27712 output_tokens=1644 cost_micro_dollars=143728 spent_micro_dollars=439944
+ INFO yours_wishes::build::code: a test ran with the change wish=9266416f67927753161a2bdac491f86f try_number=1 own=true steps=25 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=9266416f67927753161a2bdac491f86f try_number=1 own=true steps=25 passed=true
+ INFO control::updates: an update begins update=728092deda6a2d6e67ff61abdbb323e4 release=release-2
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=b25c914193292e49bf4a2fbf7f8fa459 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="b132f3717d97" prompt="wish-code" prompt_version=3 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=32582 output_tokens=1094 cost_micro_dollars=152208 spent_micro_dollars=592152
+ INFO control::updates: the update waits for the owner update=728092deda6a2d6e67ff61abdbb323e4 state=Migrated questions=1
+ INFO control::updates: the update goes on update=728092deda6a2d6e67ff61abdbb323e4
+ INFO control::updates: the update is over update=728092deda6a2d6e67ff61abdbb323e4 switched=true
