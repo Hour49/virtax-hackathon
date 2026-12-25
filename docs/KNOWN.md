@@ -149,8 +149,9 @@ State them plainly. The README and the video script are written from this file.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built for the first time ends if the last of its three questions about
-  the test, or about the code, got no answer, and its person reads that and can ask again. A service that fails quickly can do that
-  within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
+  the test, or about the code, got no answer, or one that was cut off. Its person reads that we got no answer that we could use, and
+  is asked to send the wish again. If the wish is too big for one answer, that can end in the same way, and the page doesn't say so.
+  A service that fails quickly can end a wish or leave a version behind within seconds. If it only says that it is busy, nothing is paid and we wait. While a wish is built for the first time, the
   question after a lost answer has neither the earlier failure nor the change so far (found by reading, not run).
 - Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
   blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only

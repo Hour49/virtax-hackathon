@@ -806,5 +806,8 @@ fn the_wishes_that_wait_can_be_found() {
     }
     let end = run(setup.builder.go_on(&wish().version));
     assert_eq!(end, Ok(End::No(No::NoAnswer)));
+    // Only a question about the code has this part.
+    let what = "WHAT HAPPENED ===\nThere was no answer.\n";
+    assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
     assert_eq!(waiting(), Ok(vec![]));
 }

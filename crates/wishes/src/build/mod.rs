@@ -195,8 +195,8 @@ pub enum No {
          which page."
     )]
     NoCheck,
-    /// The last question about the test or the code got no answer, or one that was cut off. So it says nothing about
-    /// their words.
+    /// The last question about the test or the code got no answer, or one that was cut off, so nothing of that try was
+    /// tested. A cut-off one can mean that the wish is too big for one answer. Then asking again can end in the same way.
     #[error("We asked the AI three times and got no answer that we could use. Please ask again.")]
     NoAnswer,
     #[error("We tried three times and it didn't work.")]
