@@ -234,31 +234,20 @@ fn the_recorded_wishes_are_the_real_ones() {
     assert_eq!(ours.len(), 3);
 }
 
-/// All of release 1, in its order, but for the one text that is another one in the demo's school. If that stayed, two of
-/// the three would fail in the normal app, and no wish of the demo would hear what they say.
+/// All of release 1, in its order, and not a word changed. The demo's own school has another text in one message, and a
+/// test world has the invented school with the text that they look for.
 #[test]
-fn the_owners_checks_are_those_of_release_1_with_the_texts_of_our_school() {
+fn the_owners_checks_are_those_of_release_1() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../releases/release-1");
     let read = |path: &str| std::fs::read_to_string(format!("{folder}/{path}")).unwrap();
     let release: serde_json::Value = serde_json::from_str(&read("release.json")).unwrap();
     let files = release["owner_checks"].as_array().unwrap().iter();
-    let files: Vec<_> = files
-        .map(|one| read(one["path"].as_str().unwrap()))
-        .collect();
-    let old = "\"Display this as text: <script>alert('hello')</script>\"";
-    let new = "\"Please bring a ruler tomorrow. We measure leaves in the garden.\"";
-    let with_it = files.iter().filter(|text| text.contains(old));
-    assert_eq!(with_it.count(), 2);
-    let wanted = files.iter().map(|text| text.replace(old, new));
-    let wanted: Vec<Check> = wanted
+    let files = files.map(|one| read(one["path"].as_str().unwrap()));
+    let files: Vec<Check> = files
         .map(|text| serde_json::from_str(&text).unwrap())
         .collect();
-    assert_eq!(owner_checks().unwrap(), wanted);
-    let messages = school().messages;
-    let ours = messages
-        .iter()
-        .filter(|one| new.contains(one.text.as_str()));
-    assert_eq!(ours.count(), 1);
+    assert_eq!(files.len(), 3);
+    assert_eq!(owner_checks().unwrap(), files);
 }
 
 /// A question as the builder writes it, with the parts that say what it is about.

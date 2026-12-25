@@ -4,6 +4,7 @@
 use crate::docker::{Event, Shared, Trick, Way};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use control::frame::escape;
 use demo::cast::{WORK_OF_ANA, WORK_OF_DORIAN};
 use demo::docker::NewContainer;
 use std::sync::Arc;
@@ -198,10 +199,28 @@ impl App {
         if path == "/" {
             page += &self.of_wishes();
         }
+        if path == "/messages" {
+            page += &self.messages(pass).await;
+        }
         (
             200,
             format!("<!doctype html><title>App</title><main>{page}</main>"),
         )
+    }
+
+    /// Each one under its ID, as on the real page. So a real check of the owner can look for one, and finds what the
+    /// school of this world has.
+    async fn messages(&self, pass: &str) -> String {
+        let got = self.asks(&self.line, "/v1/messages", Some(pass)).await;
+        let (status, body) = got.expect("our data service answers");
+        assert_eq!(status, 200, "{body}");
+        let list: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let messages = list["items"].as_array().unwrap().iter();
+        let messages = messages.map(|one| {
+            let text = escape(one["text"].as_str().unwrap());
+            format!("<p id=\"message-{}\">{text}</p>", one["id"])
+        });
+        messages.collect()
     }
 
     /// What the recorded wishes of the tests add to the first page: a new file each.

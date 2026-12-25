@@ -9,6 +9,7 @@ use crate::program::{Demo, PARROT, alive, begin, on_top, owner_check, recorded, 
 use control::manage::wishes::work::Wishing;
 use demo::cast::{ANA, DORIAN, IONA, LOOKS, MIRA, TOMA};
 use demo::docker::Thing;
+use demo::owner_checks::owner_checks;
 use demo::recorded::{FAMILY, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS};
 use demo::start::Settings;
 use std::collections::BTreeSet;
@@ -102,6 +103,29 @@ async fn the_owners_checks_run_on_a_wish_and_say_nothing_if_they_pass() {
         let page = iona.manage(path).await;
         assert!(!page.contains(WARNING), "{path}: {page}");
     }
+    demo.stops().await.unwrap();
+}
+
+/// The first of the real checks looks for a message that has other words in the demo's own school. So this step passes only
+/// if the check and the test worlds of the demo mean the same school. `demo/test` plays all three with the real app.
+#[tokio::test]
+async fn a_real_check_finds_the_message_of_the_school_in_a_test_world() {
+    let mut check = serde_json::to_value(&owner_checks().unwrap()[0]).unwrap();
+    let scene = &mut check["scenes"][0];
+    let steps = scene["steps"].as_array().unwrap().clone();
+    let opens = steps.iter().position(|step| step["open"] == "/messages");
+    let opens = opens.expect("it opens the messages");
+    let looks = &steps[opens..=opens + 1];
+    assert_eq!(looks[1]["expect_text"]["target"]["data_id"], "message-1");
+    scene["steps"] = looks.into();
+    check["scenes"] = [scene.clone()].as_slice().into();
+    let mut settings = settings(alive());
+    settings.owner_checks = vec![serde_json::from_value(check).unwrap()];
+    let (mut demo, public, _) = ready(StandIn::default(), settings).await;
+    let iona = Browser::sign_in(public, IONA).await;
+    makes(&iona, Role::Parent).await;
+    let page = iona.manage("/").await;
+    assert!(!page.contains(WARNING), "{page}");
     demo.stops().await.unwrap();
 }
 
