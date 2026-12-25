@@ -28,7 +28,8 @@ where 60 were asked, so on a busy computer pictures are missing. No program has 
 the kill after the limit has run on stand-ins only, and no real take here was longer than 7 s.
 `strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax.
 **25 December 2026:** one shot of the film is recorded on this stage, the page "Try to break it" (below). It needs no
-virtax. No other second of the film is recorded here.
+virtax. The terminal with the stored switch run is recorded here too (below): it shows a file, and no run. No other second of
+the film is recorded here.
 
 ## What it is
 
@@ -71,6 +72,9 @@ one take, without a cut, and it can be made again from a commit.
 | `test_stage.py`, `test_rehearse.py`, `test_strip.py` | The three above on stand-ins: no screen, no browser, no virtax |
 | `break-it-take.sh` | Films the page "Try to break it" as it is online, for the shot at 2:02: one browser with its address bar, a script that turns the wheel and presses one switch, each move at its own second of the film. It can't see the page, so every take is looked at |
 | `test_break_it_take.py` | It on stand-ins: no screen, no browser, no network |
+| `switch-lines` | Prints seven lines of the stored switch run that passed, as the file has them, without their times. It prints nothing for a run that failed a check |
+| `switch-take.sh` | Films a terminal that runs `switch-lines`, under the limits of that run, for the film's 17 seconds about the kill. No browser, no virtax |
+| `test_switch_lines.py`, `test_switch_take.py` | The two above: the first on the real stored file, the second on stand-ins for the stage |
 
 ## What it needs
 
@@ -93,6 +97,9 @@ Beside a live run, so that the stage stays out of its way:
   `ultrafast` leave the processors to the run.
 - `STAGE_BROWSER_WORDS`: more words for every browser, split at spaces. With a debugging port among them, any program
   of this computer can drive that browser and read its cookies.
+
+For a take that is only read: `STAGE_TERM_POINTS`, the size of a terminal's letters (18 points, never fewer), and
+`STAGE_POINTER=0`, which keeps the pointer out of takes and pictures.
 
 **What it leaves:** a folder `run.*` in `STAGE` for each start, with the takes of that run and one browser profile
 for each window (in `STAGE_PROFILES`, if that is set). The profiles hold the cookies of the people who were signed in.
@@ -187,6 +194,40 @@ the stage down; and a second ctrl+c does not end the clean-up in its middle (vx-
 shell was found by the tests: a shell that bash has just forked still has the script's
 traps for a moment, and one that was ended in that moment took the stage down a second time.
 
+## The terminal with the switch run
+
+```bash
+STAGE=/somewhere/outside demo/record/switch-take.sh
+```
+
+The film's 17 seconds about the kill show the one stored run of `copy-switch-live.sh switch` that passed
+(`evidence/copy-switch/results/live-switch-2026-12-24-231213.txt`). Nothing runs again for them. A terminal shows the
+command `demo/record/switch-lines FILE` and the seven lines that it prints, each at its second of the film. Above the
+terminal stands the plan's line about that run, in two halves: that it is one run, who was killed, and what nobody
+learned about 9 saves. The strip says that the lines come from a stored file at the film's pace, without their times.
+
+This take has no clock and no pointer, and its letters are 24 points. The script sets all three itself, and no word
+from outside changes them. The lines come at our pace, so a running clock beside them would let a viewer read how long
+the server took to be ready again, and nobody measured that. `MOMENTS` (seven seconds, one for each line) and
+`SECONDS_OF_IT` (the take's length) are for the day the voice is recorded. Before the stage comes up the script refuses
+moments that are not one for each line, that are no numbers, or that would come after the take's end.
+
+`switch-lines` prints a line only as the file has it. It leaves the time out, with blanks where a time stood in front,
+and refuses a file in which one of the seven lines is missing or there twice, or whose last count is not "0 failed".
+
+**What ran, 25 December 2026,** on a desktop PC with 16 cores (load 20 before, 28 after), real Xvfb, xterm and ffmpeg:
+one take at 3023e104, 18.65 s, 371 pictures where 373 fit. ffmpeg's scene filter saw the picture change 0.2 s after
+the film's begin (the command) and at 6.0, 9.3, 10.3, 11.2, 12.6 and 13.8 s, where the script asks for lines at 5.7,
+9, 10, 10.9, 12.3 and 13.5: each about 0.3 s late. The last line, at 15 s, changes too little for that filter. One
+picture, at second 16, was looked at and measured: all seven lines, the command and both halves of the line above, no
+clock and no pointer. The command, the longest line, is 1,774 px wide (1,335 at 18 points), the rows are 39 px apart,
+and the terminal ends at line 866, above the subtitles' line 896.
+
+Two takes before it, at d375f9ca and 0fab2536, **are not for the film:** both show the stage's clock, and their letters
+are 18 points. The films are not in the repository.
+
+`python3 demo/record/test_switch_lines.py` (6 tests) and `python3 demo/record/test_switch_take.py` (6 tests) ran green.
+
 ## Rules for a take
 
 They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
@@ -195,6 +236,8 @@ They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
 - What stands in for virtax says so in the strip's yellow note for the whole take (`back "...&note=..."`).
 - The strip and the clock are on the screen from the first frame of a take to the last, and the strip's line ends with
   the time at which it asked. With the yellow note of a rehearsal beside it, the end of a long line is cut off.
-- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points), and each
-  person's browser at 150 %.
+  One take has no clock: the terminal with the switch run (`back "...&clock=no"`). It plays a stored file at the film's
+  pace, so a clock in it would show no time of the run.
+- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points, and `stage_up`
+  refuses fewer), and each person's browser at 150 %.
 - No take is sped up. A cut is shown by the clock.
