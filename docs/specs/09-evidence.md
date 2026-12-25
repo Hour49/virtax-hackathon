@@ -336,9 +336,9 @@ Updates, release 2 (it gets its school in another format), a real AI, virtax, ma
 
 ### Done when
 
-- [ ] The tests of `apps/demo` pass, and `demo/test` passes with real containers. Both say so in the PR, with the version of Docker.
-- [ ] Somebody has opened the three windows in a real browser, ticked a step as Ana, signed out and in again, and looked at the pictures.
-- [ ] Step 2: the same person has made Iona's wish, tried it and kept it, and has sent another wish and got it back.
+- [x] The tests of `apps/demo` pass, and `demo/test` passes with real containers. Both say so in the PR, with the version of Docker.
+- [ ] Somebody has opened the three windows in a real browser, ticked a step as Ana, signed out and in again, and looked at the pictures. So far only a script has done it, in headless Chrome, and an agent has looked at the pictures (25 December).
+- [ ] Step 2: the same person has made Iona's wish, tried it and kept it, and has sent another wish and got it back. So far only the script and the agent, too.
 
 ## The page "Try to break it"
 
