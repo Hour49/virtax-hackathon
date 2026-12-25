@@ -614,7 +614,7 @@ class Writes(unittest.TestCase):
 
     def test_the_sentence_about_the_owners_buttons_follows_the_lines_of_the_run(self):
         asked = ", and the yes when the owner was asked about 2 versions that looked different."
-        for run, words in ((RUN_8, "A test program pressed the owner's buttons: “Begin”" + asked),
+        for run, words in ((RUN_8, "A test program called what the owner's buttons call: “Begin”" + asked),
                            (PAGES, "A test program sent the clicks through the owner's real pages: “Begin”" + asked),
                            (FILMED, "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”" + asked)):
             with self.subTest(words[:50]):
@@ -989,7 +989,8 @@ class Tree(unittest.TestCase):
     def test_the_page_says_that_the_tree_is_of_run_8_and_what_we_knew(self):
         page = html.unescape(Filled(KEPT, shown=EVERY).page)
         for words in ("Four tries failed in the update that this tree shows, and nobody was moved to one of them.", "Run 8, 24 December 2026: the first whole update that passed, and not the run of the four people above.",
-                      "We had tried these wishes with this release before, and a test program pressed the owner's buttons.",
+                      "We had tried these wishes with this release before, and a test program began the update and gave the owner's yes, not through the owner's pages.",
+                      "The letters are ours: the drawing doesn't say which cross is which try.",
                       "It would have stopped a right version too. That fault is ours.", "After three tries our server stops trying. The old version was tested with the new data, and Cai keeps it."):
             self.assertIn(words, page)
         self.assertEqual(page.count("Its next try passed."), 1)

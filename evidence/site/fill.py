@@ -706,7 +706,7 @@ def marks(run, past, wish, draft_because):
             + planted_words(past["planted"], past["stopped"])),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
         "wish_words": wish, "known_words": known_words(run), "gits_words": gits_words(run),
-        "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
+        "owner_words": {"call": "A test program called what the owner's buttons call: “Begin”",
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
                         "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
@@ -784,8 +784,8 @@ def tree(golden=pathlib.Path(__file__).resolve().parents[1] / "golden-2"):
     return values | {
         "crosses": count(len(drawn)).capitalize(),
         "tree_words": f"Run {TREE_NUMBER}, {run['day']}: the first whole update that passed, and not the run of the four people above. The owner's page of our server drew the tree afterwards, from what the server had stored. "
-                      "Each branch is a wish, each half circle a release. The number in a box is the try that passed, a blue leaf a machine that people could use. The letters are ours. "
-                      "We had tried these wishes with this release before, and a test program pressed the owner's buttons.",
+                      "Each branch is a wish, each half circle a release. The number in a box is the try that passed, a blue leaf a machine that people could use. The letters are ours: the drawing doesn't say which cross is which try. "
+                      "We had tried these wishes with this release before, and a test program began the update and gave the owner's yes, not through the owner's pages.",
     }
 
 
