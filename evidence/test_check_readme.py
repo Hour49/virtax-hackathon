@@ -2,17 +2,30 @@
 
 Nothing here names a number of the README, so a new run needs no new test. The tests change one thing in a tree of
 links to this repository: a number in the table, or what the raw files say. The sentence about the first commit and the
-lines of Rust has a small repository of its own. See docs/specs/09-evidence.md."""
+lines of Rust has a small repository of its own. See docs/specs/09-evidence.md.
+
+There are hundreds of trees, and most of a start is Python, its modules and git. So the command is loaded once and called in
+this process. All of its own code runs for each tree, and reads each raw file there. Only what git says of the history is
+kept, because all trees have the same one. Some tests start it too, as a person does, and have to get the same."""
+import contextlib
+import faulthandler
 import functools
+import importlib.machinery
+import importlib.util
+import io
 import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
+import traceback
 import unittest
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND = ROOT / "evidence/check-readme"
@@ -23,6 +36,8 @@ NUMBER = re.compile(rf"\]\([^)]*\)|\brelease \d+|\b(\d+(?:,\d{{3}})*|{'|'.join(W
 LINE = re.compile(r"(    ok|FAILED)  (\S+)  (\S+)  (.+)")
 SENTENCE = re.compile(r"The first commit is from (.+?), and on the evening of (.+?) there were about ([\d,]+) lines of Rust,(?:\*\*)? about ([\d,]+) of them tests and fakes")
 ITS_LINES = "Written by AI agents"
+COMMIT = re.compile(r"[0-9a-f]{40}\b")
+MOST_SECONDS = 60
 OUTSIDE = "Outside of the table"
 
 
@@ -66,21 +81,95 @@ def tree(folder, changes):
     return folder
 
 
-def check(changes=None):
-    """(exit code, what it says) with these files changed."""
+def asked_once(git):
+    """The command's own way to ask git, but a question about the history of this repository is asked once, because each tree has
+    our .git: a `log`, or a `show` or `grep` that names a commit. One about a folder or another repository is asked each time."""
+    known = {}
+
+    def ask(root, *words, **more):
+        about_the_history = words[0] == "log" or words[0] in ("show", "grep") and any(map(COMMIT.match, words))
+        if not about_the_history or (Path(root) / ".git").resolve() != (ROOT / ".git").resolve():
+            return git(root, *words, **more)
+        if words not in known:
+            known[words] = git(root, *words, **more)
+        return known[words]
+
+    return ask
+
+
+@functools.cache
+def command():
+    """evidence/check-readme as a module, loaded as if somebody had started it for a tree."""
     if not COMMAND.exists():
         raise AssertionError("evidence/check-readme is not built yet")
-    with tempfile.TemporaryDirectory() as folder:
-        root = ["--root", str(tree(folder, changes))] if changes else []
-        done = subprocess.run([COMMAND, *root], capture_output=True, text=True, timeout=60, cwd="/")
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader("check_readme", str(COMMAND))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_readme", loader))
+    # spikes/live/summary.py looks at the arguments when it is loaded.
+    with mock.patch.object(sys, "argv", [str(COMMAND), "--root", "/"]):
+        loader.exec_module(module)
+    module.git = asked_once(module.git)
+    return module
+
+
+def call(*arguments):
+    """(exit code, what it says) in this process. If it hangs, the tests end and say where."""
+    main, said = command().main, io.StringIO()
+    faulthandler.dump_traceback_later(MOST_SECONDS, exit=True)
+    try:
+        with contextlib.redirect_stdout(said), contextlib.chdir("/"):
+            code = main(list(arguments))
+    except SystemExit as end:
+        code = end.code
+    except Exception:
+        raise AssertionError(traceback.format_exc()) from None
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+    return code, said.getvalue()
+
+
+def start(*arguments):
+    """The same for somebody who starts it."""
+    done = subprocess.run([COMMAND, *arguments], capture_output=True, text=True, timeout=MOST_SECONDS, cwd="/")
     if "Traceback" in done.stderr:
         raise AssertionError(done.stderr)
     return done.returncode, done.stdout
 
 
+def both(*arguments):
+    """The same if both ways agree."""
+    called, started = call(*arguments), start(*arguments)
+    if called != started:
+        raise AssertionError(f"called in this process: {called}\nstarted: {started}")
+    return started
+
+
+@functools.cache
+def as_it_is():
+    """What it says about this repository."""
+    return call()
+
+
+def check(changes=None, ask=call):
+    """(exit code, what it says) with these files changed."""
+    if not changes:
+        return as_it_is()
+    with tempfile.TemporaryDirectory() as folder:
+        return ask("--root", str(tree(folder, changes)))
+
+
+WORK = []
+
+
+def its_work(thing):
+    return WORK[0](thing)
+
+
 def side_by_side(work, things):
-    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
-        return list(zip(things, pool.map(work, things), strict=True))
+    """In a few processes. Each begins as a copy of this one, so it knows `work` and what git has said."""
+    as_it_is()
+    with ProcessPoolExecutor(min(8, os.cpu_count() or 1), get_context("fork"), WORK.append, (work,)) as pool:
+        return list(zip(things, pool.map(its_work, things), strict=True))
 
 
 def of_the_table(said):
@@ -639,7 +728,7 @@ class CheckReadme(unittest.TestCase):
     maxDiff = None
 
     def test_the_readme_says_what_the_raw_files_say(self):
-        code, said = check()
+        code, said = both()
         self.assertEqual((code, failed(said)), (0, []), said)
 
     def test_each_number_of_the_table_has_a_line_and_a_raw_file(self):
@@ -753,7 +842,10 @@ class CheckReadme(unittest.TestCase):
         self.each_raw_file_is_red("[")
 
     def each_raw_file_is_red(self, text):
-        for name, (code, said) in side_by_side(lambda name: check(dict.fromkeys(CHANGES[name][1](), text)), list(CHANGES)):
+        files = {name: tuple(CHANGES[name][1]()) for name in CHANGES}
+        # Several changes are in the same files, and without them it is the same tree.
+        without = dict(side_by_side(lambda names: check(dict.fromkeys(names, text)), list(dict.fromkeys(files.values()))))
+        for name, (code, said) in ((name, without[files[name]]) for name in CHANGES):
             with self.subTest(file_of=name):
                 self.assertEqual(code, 1, said)
                 red = [where for where, _ in failed(said)]
@@ -827,7 +919,7 @@ class CheckReadme(unittest.TestCase):
 
     def test_a_number_that_nobody_counts_is_red(self):
         (_, end), _ = numbers()[-1]
-        code, said = check({"README.md": README[:end] + ", and 77 people liked it" + README[end:]})
+        code, said = check({"README.md": README[:end] + ", and 77 people liked it" + README[end:]}, both)
         self.assertEqual(code, 1, said)
         self.assertEqual(len(failed(said)), 1, said)
         self.assertIn("  77  ", failed(said)[0][1])
@@ -835,7 +927,7 @@ class CheckReadme(unittest.TestCase):
     def test_a_readme_without_the_table_is_red(self):
         for text in (README.replace(HEADING, "## Something else\n"), "", None):
             with self.subTest(text=text and text[:20]):
-                code, said = check({"README.md": text})
+                code, said = check({"README.md": text}, both)
                 self.assertEqual(code, 1, said)
                 self.assertTrue(failed(said), said)
 
@@ -854,15 +946,13 @@ class TheSentence(unittest.TestCase):
         cls.small.mkdir()
         small_repository(cls.small)
 
-    def said(self, readme, root=None):
+    def said(self, readme, root=None, ask=call):
         """What the command says about the sentence in this README."""
         root = root or self.small
         (root / "README.md").write_text(readme, encoding="utf-8")
-        done = subprocess.run([COMMAND, "--root", str(root)], capture_output=True, text=True, timeout=60, cwd="/") if COMMAND.exists() else None
-        self.assertIsNotNone(done, "evidence/check-readme is not built yet")
-        self.assertNotIn("Traceback", done.stderr)
-        self.assertEqual(done.returncode, 1, "the table is missing here")
-        return in_its_lines(done.stdout)
+        code, said = ask("--root", str(root))
+        self.assertEqual(code, 1, "the table is missing here")
+        return in_its_lines(said)
 
     def red(self, **changes):
         """Which of its three lines are red."""
@@ -874,7 +964,7 @@ class TheSentence(unittest.TestCase):
         self.assertEqual(len(SENTENCE.findall(README)), 1)
 
     def test_what_was_true_on_its_day_is_right(self):
-        lines = self.said(a_sentence())
+        lines = self.said(a_sentence(), ask=both)
         self.assertEqual([line[:3] for line in lines], [
             (True, "2026-12-23", "2026-12-23"), (True, "1,000", "1000"), (True, "400", "400"),
         ])
