@@ -50,7 +50,7 @@ exec {nothing}<><(:)
 # Nobody else ends a take whose test is gone: it is in a session of its own, where ctrl+c does not reach it.
 sleep() {
     kill -0 "$TEST" 2>/dev/null || exit 1
-    case $1 in 0.*) ;; *) echo "sleep $1" >>"$LOG" ;; esac
+    case $1 in 0.*) ;; *) echo "sleep $1" >>"$LOG"; [ -e "$TAKE_FACTS/ready" ] || echo "before ready: sleep $1" >>"$LOG" ;; esac
     case $1 in 0.2) read -rt 0.01 -u "$nothing" ;; 1) read -rt 0.5 -u "$nothing" ;; esac
     return 0
 }
@@ -240,6 +240,17 @@ class TheTake(unittest.TestCase):
         film = take.does.index("take update")
         self.assertEqual(sum(line.startswith("press ") for line in take.does[:film]), 5)
         self.assertIn("stage_down", take.does[film:])
+
+    def test_the_film_begins_with_twelve_seconds_in_which_nothing_moves(self):
+        take = Take(whole)
+        self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
+        # Everybody is signed in, the film runs, and the run has not heard "ready" yet: it does nothing until then.
+        self.assertEqual(take.does.count("before ready: sleep 12"), 1, take.does)
+        film, quiet = take.does.index("take update"), take.does.index("before ready: sleep 12")
+        moves = [i for i, line in enumerate(take.does) if line.startswith(("press ", "scroll ", "type ", "size ", "up ", "win "))]
+        self.assertLess(film, quiet)
+        self.assertEqual([take.does[i] for i in moves if film < i < quiet], [])
+        self.assertEqual(take.does[min(i for i in moves if i > quiet)], "press owner #release")
 
     def test_the_screen_says_who_moves_the_pointer_and_what_stands_in_for_virtax(self):
         # At the top, because a note takes its place from the strip's line, and on virtax that is about 100 letters long.

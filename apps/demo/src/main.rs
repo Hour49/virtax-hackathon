@@ -2,6 +2,7 @@
 
 use demo::MOST_NEW;
 use demo::docker::Cli;
+use demo::owner_checks::owner_checks;
 use demo::recorded::recorded;
 use demo::run::Run;
 use demo::start::{Failed, Settings, run};
@@ -99,6 +100,9 @@ async fn start(words: Words) -> Result<(), Failed> {
         "linux" => Failed::NotKnown("when it was started"),
         other => Failed::NotLinux(other),
     })?;
+    let owner_checks = owner_checks();
+    let owner_checks = owner_checks
+        .map_err(|why| Failed::Broken(format!("the owner's checks can't be read: {why}")))?;
     let settings = Settings {
         run: this,
         port: words.port,
@@ -109,6 +113,7 @@ async fn start(words: Words) -> Result<(), Failed> {
             .ok()
             .and_then(|text| free_memory(&text)),
         recorded: recorded(),
+        owner_checks,
         most_new: MOST_NEW,
     };
     run(settings, Arc::new(Cli), &mut io::stdout(), stop).await

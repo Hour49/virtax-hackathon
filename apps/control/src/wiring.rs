@@ -48,7 +48,7 @@ use yours_core::ports::model::Model;
 use yours_core::ports::platform::Capacity;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
-use yours_core::ports::updates::OpenYeses;
+use yours_core::ports::updates::{OpenYeses, Releases};
 use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
@@ -69,6 +69,8 @@ pub struct Ports {
     pub dialer: Arc<dyn Dialer>,
     /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
     pub kept: Arc<dyn KeptPages>,
+    /// The owner's checks of the live release also run on each new wish.
+    pub releases: Arc<dyn Releases>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
     /// The one of the whole program, or two could work on the same operation.
@@ -333,6 +335,7 @@ impl Made {
             store: ports.live.clone(),
             release: ports.release.clone(),
             ledger: ports.ledger.clone(),
+            releases: ports.releases.clone(),
             clock: ports.clock.clone(),
             runner: ports.runner.clone(),
         };

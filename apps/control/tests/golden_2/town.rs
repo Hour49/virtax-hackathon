@@ -359,6 +359,7 @@ impl Outside {
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             kept: self.kept.clone(),
+            releases: Arc::new(FakeReleases::default()),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             runner: Arc::new(Runner::new(self.ledger.clone(), Arc::new(NoHook))),

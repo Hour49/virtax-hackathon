@@ -13,6 +13,7 @@ use control::updates::OwnersUpdate;
 use control::wiring::alone::Alone;
 use control::wiring::databases::Databases;
 use control::wiring::live::{self, Live};
+use control::wiring::releases::ReleaseFolder;
 use control::wiring::{Ports, mount, visitors};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -206,7 +207,11 @@ impl Server {
             );
         }
         let ai = self.real().ai.as_ref().map(|ai| live::ai(ai).unwrap());
-        let ports = Ports { ai, ..live.ports() };
+        let releases = ReleaseFolder::new(self.real().releases.clone());
+        let ports = Ports {
+            ai,
+            ..live.ports(Arc::new(releases))
+        };
         let router = visitors(&self.settings, 1);
         let mounted = mount(ports, router, vec![], [0; 32]).await.unwrap();
         for wish in mounted.builder.waiting().await.unwrap() {

@@ -199,7 +199,7 @@ pub struct TestedVersion {
     /// Where a new build gave no answer. If another round ends in the same place, it has failed.
     #[serde(default)]
     pub silent: BTreeMap<Part, Silence>,
-    /// Why the last try did not pass, for the next one.
+    /// What last went wrong with the change, for the next try. A try whose question got no answer leaves it as it was.
     #[serde(default)]
     pub last_failure: Option<LastFailure>,
     /// Why each try did not pass, by its number, for the owner. Like the tries, it begins again when the

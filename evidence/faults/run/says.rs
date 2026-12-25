@@ -49,7 +49,7 @@ pub fn comparison(input: &CompareInput, found: &Comparison) -> Value {
     })
 }
 
-fn verdict(verdict: &Verdict) -> Value {
+pub fn verdict(verdict: &Verdict) -> Value {
     fn why<Kind: Debug>(says: &str, reason: &Reason<Kind>) -> Value {
         json!({ "says": says, "why": format!("{:?}", reason.kind), "place": reason.place })
     }
