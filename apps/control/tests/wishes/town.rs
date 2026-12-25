@@ -358,7 +358,8 @@ async fn a_small_app(stage: &Stage) {
     let image = format!("small-app@sha256:{}", "c".repeat(64));
     let reference = ImageRef::new(image).unwrap();
     let app = AppSource::Image { reference };
-    let home = file("pages/home.php", "<h1>Home</h1>\n");
+    // For a check, "the page" is what stands in `main`.
+    let home = file("pages/home.php", "<main>\n<h1>Home</h1>\n</main>\n");
     let inside = Inside {
         files: [(home.path, home.content)].into(),
         ..Inside::default()

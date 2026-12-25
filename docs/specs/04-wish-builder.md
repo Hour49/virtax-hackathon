@@ -115,7 +115,7 @@ It stands on "Your wish is ready to try" and on "Keep this version?", above what
 
 - **Cost:** no question to the AI and no money. One more test world for each wish, and a second one if a check fails, one after the other, so no more memory. A wish that changes one place has four today. The time on virtax is not measured.
 - **If the check is the outdated one:** if it doesn't fit the live release, it fails in the normal app too, and nobody is warned. If the owner changes it for the next release, the warning was wrong, so it says "probably". An update asks only the checks of the new release.
-- **"What the AI decided for you" (#221):** the cards come after this and hear nothing of it. The warning stands above them. It runs inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
+- **"What the AI decided for you" (#391):** the cards come after this and hear nothing of it. The warning stands above them. It runs inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
 - **The check that a version keeps (#345)** is the wish's own. The owner's checks are read from the release each time and are in no build, so no label has to be exchanged in them.
 - **What it can't do:** an update also runs checks of the owner on a copy of the live data ([05](05-update-tester.md) says which), so one can still fail there. The comparison and people's records can stop a version too. The person hears of the first failure only, and the owner hears nothing.
 

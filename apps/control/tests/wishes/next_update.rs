@@ -39,3 +39,24 @@ fn a_person_reads_it_before_the_yes_and_can_say_yes_all_the_same() {
         assert_eq!(town.row(BEN).await.version(), &AppVersion::Wish(wish));
     });
 }
+
+#[test]
+fn a_version_that_passes_them_all_hears_nothing_of_it() {
+    play(async {
+        // The owner's check of the town looks for "Home", and this wish leaves it there.
+        let town = Town::new().await;
+        let mut ben = town.signs_in(BEN).await;
+        let page = ben.opens("/").await;
+        ben.sends(&page, NOTES).await;
+        town.builds().await;
+
+        for (path, heading) in [
+            ("/", "Your wish is ready to try"),
+            ("/trial/yes", "Keep this version?"),
+        ] {
+            let text = read(&ben.opens(path).await.html);
+            assert!(text.contains(heading), "{path}:\n{text}");
+            assert!(!text.contains("At the next update"), "{path}:\n{text}");
+        }
+    });
+}
