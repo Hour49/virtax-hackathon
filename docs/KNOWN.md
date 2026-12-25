@@ -288,6 +288,8 @@ State them plainly. The README and the video script are written from this file.
   school have an old table of people, and nobody can change a point. Only a new ledger together with a new live database helps, and that begins
   without the old data. `control` and `first-database` refuse a ledger file of the older format at the start, say so, and leave the file as it is.
   An older `control` can go on with it. It can't open a ledger that the new one has made.
+  After a new beginning, the machines, disks and points of the old installation stay on virtax until somebody removes them by hand: they have
+  the mark of the old ledger, and the new `control` never touches them.
 - "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
   If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
 - What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
