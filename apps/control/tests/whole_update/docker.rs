@@ -1,6 +1,7 @@
 //! Containers in place of what runs in the machines. Each name begins with the one of the run, so that
 //! `whole-update.sh` finds what is left.
 
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -32,6 +33,17 @@ async fn docker(words: Vec<String>) -> Result<String, String> {
     Ok(String::from_utf8(said).unwrap().trim().to_owned())
 }
 
+fn is_paused(name: &str) -> bool {
+    let said = run(&["inspect", "-f", "{{.State.Paused}}", name]).unwrap();
+    said.trim_ascii() == b"true"
+}
+
+fn note(all: &Mutex<Vec<Still>>, name: &str, still: Still) {
+    let (whole, copy) = (still.whole.as_millis(), still.copy.as_millis());
+    println!("{name} stood still for a point: {whole} ms, the copy took {copy}");
+    all.lock().unwrap().push(still);
+}
+
 fn words(all: &[&str]) -> Vec<String> {
     all.iter().map(|word| (*word).to_owned()).collect()
 }
@@ -43,6 +55,8 @@ pub struct Docker {
     gateway: String,
     number: AtomicUsize,
     still: Arc<Mutex<Vec<Still>>>,
+    /// The containers that `holds` has paused: since when, and how long their data was copied meanwhile.
+    held: Arc<Mutex<BTreeMap<String, (Instant, Duration)>>>,
 }
 
 /// How long a database stood still for a point, and how long its data was copied meanwhile.
@@ -68,6 +82,7 @@ impl Docker {
             gateway,
             number: AtomicUsize::new(0),
             still: Arc::default(),
+            held: Arc::default(),
         })
     }
 
@@ -112,22 +127,35 @@ impl Docker {
     /// its data goes into memory. `docker commit` writes to the disk meanwhile, and on a busy computer that took 7
     /// seconds and more. After 5, Postgres ends whoever is in the middle of a transaction, and a visitor gets an error
     /// (`stands-still.sh`). On virtax no client waited nearly that long.
+    ///
+    /// If somebody else holds the container already, only they let it go on.
     pub async fn disk_of(&self, container: &Container) -> Disk {
-        let (name, all) = (container.name.clone(), self.still.clone());
+        let (name, all, held) = (
+            container.name.clone(),
+            self.still.clone(),
+            self.held.clone(),
+        );
         // All of it on a thread of its own, so that the container goes on also if nobody waits for the point any more.
         let copy = tokio::task::spawn_blocking(move || {
+            let is_held = is_paused(&name);
             let since = Instant::now();
-            run(&["pause", &name]).unwrap();
+            if !is_held {
+                run(&["pause", &name]).unwrap();
+            }
             let begins = Instant::now();
             let disk = run(&["cp", "-a", &format!("{name}:{DATA}"), "-"]);
             let copy = begins.elapsed();
-            // Fails if it did not stand still until now.
-            run(&["unpause", &name]).unwrap();
-            let whole = since.elapsed();
-            let still = Still { whole, copy };
-            let (whole, copy) = (still.whole.as_millis(), still.copy.as_millis());
-            println!("{name} stood still for a point: {whole} ms, the copy took {copy}");
-            all.lock().unwrap().push(still);
+            if is_held {
+                assert!(is_paused(&name), "{name} went on while it was copied");
+                if let Some((_, copied)) = held.lock().unwrap().get_mut(&name) {
+                    *copied += copy;
+                }
+            } else {
+                // Fails if it did not stand still until now.
+                run(&["unpause", &name]).unwrap();
+                let whole = since.elapsed();
+                note(&all, &name, Still { whole, copy });
+            }
             disk
         });
         Arc::new(copy.await.unwrap().unwrap())
@@ -162,7 +190,15 @@ impl Docker {
 
     /// `pause` or `unpause`. Its connections stay open meanwhile.
     pub async fn holds(&self, container: &Container, how: &str) {
-        docker(words(&[how, &container.name])).await.unwrap();
+        let (name, since) = (&container.name, Instant::now());
+        docker(words(&[how, name])).await.unwrap();
+        let mut held = self.held.lock().unwrap();
+        if how == "pause" {
+            held.insert(name.clone(), (since, Duration::ZERO));
+        } else if let Some((since, copy)) = held.remove(name) {
+            let whole = since.elapsed();
+            note(&self.still, name, Still { whole, copy });
+        }
     }
 
     pub async fn remove(&self, container: &Container) {
