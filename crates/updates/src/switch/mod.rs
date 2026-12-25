@@ -5,7 +5,7 @@
 //! the lock of the switch, so its answer is final: it happened, or it can't happen any more. Reads
 //! without that lock, such as `everyone`, prove nothing, and neither does the ledger.
 //!
-//! `steps.rs` has the ten steps in their order (`ALL`). The one moment is `Does::Switch` there: one transaction in the
+//! `steps.rs` has the twelve steps in their order (`ALL`). The one moment is `Does::Switch` there: one transaction in the
 //! live database.
 //!
 //! Until the switch, everything can be taken back. After it, nothing goes back to the point any

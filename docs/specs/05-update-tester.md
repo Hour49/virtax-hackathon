@@ -33,11 +33,12 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | One try of a version | `TryBegins` with its number, and `GoBegins`, because one try can begin up to three times. The build of the try before is removed first, because the row forgets it now | the same try again. The go that was cut off is used up. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
 | One round of tests | `TestsBegin` with its number, and the two pages before "a person decides" | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
 | The question to the owner | nothing. It follows from the answer of the comparison | the same question. No answer never switches |
+| Who has saved something since the copy? | who is tested again, in the same step as the number of the new copy. The copy is taken after that | the same people without an answer. If the copy with this number is not there, it is taken first |
 | Go to the switch | who uses which version now | `ready` |
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held. If the new main app can't be had, or the point takes too long, the answer is "not now", and the switch comes again after the usual pause. The owner sees why and can stop the update |
 | Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
 
-**The worlds.** Each world of an update is a fresh copy. In one with the new app, the run changes the database and makes the new release live there, while its gate is still closed. The switch in that world also gives the test people of the check the version that runs there, and then the gate opens. In a world with the old app nothing is switched. There the gate opens first, because nobody can be moved while it is closed, and then the test people are moved. No world is used for two versions, and none is there when the piece is over.
+**The worlds.** Each world of an update is a fresh copy, nearly always of the live data. Only checks have the invented school, those of wishes and those of the owner ("Which data a test has"). In a world with the live data and the new app, the run changes the database and makes the new release live there, while its gate is still closed. The switch in that world also gives the test people of the check the version that runs there, and then the gate opens. In a world with the old app nothing is switched. There the gate opens first, because nobody can be moved while it is closed, and then the test people are moved. No world is used for two versions, and none is there when the piece is over.
 
 **Which versions come along.** The ledger says who may return to a version, and not the person's row. Whoever said yes to a version can go back to it, also when they use the main app or another wish today. So an update carries over:
 
@@ -51,9 +52,45 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and hears nothing about a version, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
 
-**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. Whatever people save after the copy was taken is not in these tests. That is looked for at the end of them ("Whoever saves during the tests").
 
 **A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because one round never has two of these worlds at once. Other versions can have theirs meanwhile ("What runs side by side").
+
+**Which data a test has.** The check of a wish was written and frozen on the invented school ([04](04-wish-builder.md)). It may count a whole page, or say in which order the tasks stand. On live data that is wrong as soon as somebody else sets a task or writes a message, although the version is right. So other people's data could keep somebody's version from coming along (found by reading, 25 December 2026; three of our ten wishes have such a check). Every release has an invented school of its own, because its base is made with it, and its data have the shape of the new release. The checks of wishes run there:
+
+| Test of a new version | Data |
+|---|---|
+| Its own check, the same check without the wish, the checks of its parents | The invented school of the new release |
+| The owner's checks, all of them, on the plain new app and on each version | The invented school of the new release |
+| Those of the owner's checks that only read, once more | The copy of the live data |
+| The comparison, the new app next to itself, people's saved records | The copy of the live data |
+
+- **How such a world is made.** From the school's point (`Base::school`) in place of the update's point. It is on the new release already, so the run changes no data there and switches nothing. It opens the gate, moves the test people of the check to the version that runs there, and the check begins. It belongs to the update like every other world, so the same calls remove it, also after a crash.
+- **Its gate is open from the start.** Nobody paused that school before its point was taken (`schema.sql` opens the gate). "Saving is not paused in the copy" (`NotPaused`) is a rule for the copy of the live data only: there it proves that no save was cut in half. A world of the invented school must not ask for it: the fakes keep that gate open too, because a fake that closes it would hide this until the first run on virtax.
+- **Why the owner's checks too:** anybody who can write a message could stop every update for everybody (found by reading, 25 December 2026). Our check for messages expects that one sentence is not there, and the repository is public. And a test world has the fixed time of the invented school, so whoever has sent 50 messages since then can send none in a copy of the live data, and the check that sends one failed. That needs no bad intent.
+- **Which of the owner's checks run on both.** The code decides it from the steps, and nobody sets a mark. A check that types something, counts, says an order or expects that something is not there runs in the invented school only. So does one that finds a link, a heading or a row by its text: the title of a task is a link and a heading, so a second one can fit. A label is the app's own, and a number (`data_id`) is there once. One without any such step only reads what was there before, and nobody can change or delete that in the app. It runs in both, first in the invented school, and has to pass in both. In each of the two, the owner's checks share one world, and the first world is gone before the second is made.
+- **Why a reading check stays on the live data:** nothing else notices a database change that spoils old rows. The plain new app shows the damage as well, so the comparison takes it for what the release does, and the new app next to itself shows it twice. So a release needs a check that only reads old rows, by their numbers. Ours is `pages.json`.
+- **It opens addresses, and follows no link by its text.** The list of tasks has a link with the title of each task, so a task called "Messages" made two links fit. The links of the menu are followed in the checks that type.
+- **If the plain new app fails one of them, the update stops,** and the owner reads which one: its number in the release, scene and step, the page that it opened last, and on which data. "check 2, scene 1, step 9, on /messages, in the copy of the live data". After a link or a form nobody knows the address, so the page is left out.
+- **An old row can fall out of its list** when 1,000 newer ones or 400 KiB of newer text are there ([02](02-data-service.md), "Long lists"). A reading check that looks for it there fails on the live data then, and the update stops. On the page that looks the same as a row that the database change has lost. So the owner looks. If the row is only too old, the release gets a check that no longer looks into the full list, but where nothing falls out: another invented person can have a shorter list. The hand-ins of one task are never cut either, but their page also looks for the task in the list of tasks. A check that names newer rows doesn't help, because it also runs in the invented school, and that has only the rows of `contracts/seed.json`. One person needs six days for it, and with six days of long messages they can stop an update anyway (`docs/KNOWN.md`). **Later:** compare the old rows in the database itself, before and after the change, without the app.
+- **A check on live data opens no page that loads all hand-ins of a person** (found by reading, 25 December 2026). That list is refused over 1,000 items or 5 MiB, and nobody can delete a hand-in, so every update from then on would stop. Two classes of 25 pupils are there after 21 tasks. In our app these pages are "Assignments", "Upcoming work" and "Submissions". `pages.json` reads the same old rows on the pages of single tasks (`/assignment?id=N`), which load the hand-ins of one task. `work.json` opens the three pages in the invented school. **The price:** nobody notices if one of the three breaks only with live data.
+- **What is lost for the owner's checks:** a page that works with invented data and breaks with live data only when somebody types there. The comparison plays the same steps for each wish and for the new app next to itself, but it does not know what is right.
+- **The look at the plain new app** ("Whose fault is it?") runs the owner's checks by the same rule. Otherwise the same message would turn each trouble into a "not now" without end.
+- **The proof for a new label** (#144) asks the check as it was on the app that the new version is built on, like the check without the wish. So it runs in the invented school too, and has the 120 seconds.
+- **If a page breaks only on live data,** the check does not see it. The comparison does: it plays the steps of the same check in the copy of the live data, in all five worlds, and an error page or another text in place of the right one is a failure there. It sees less than the check did in one case: a step that needs something of the invented school, such as the title of a task, can't be done in a school without it. Then no world does it, and the page that it leads to is not compared. That is no difference, but nobody has seen this part of the wish with live data ("What nobody saw with live data"). And what a check saves in that copy has the fixed time of the invented school. In a list that is full it is older than all the rest, so no world shows it, and nobody reads that.
+- **Both versions wrong in the same way** is no difference, so nobody notices it. That is so today for every page that the check does not look at.
+- **What the next try hears** stays as it is: the step, the reason and the page, and no text of a page. With invented data the text could be told, as when a wish is built. That is a change of its own.
+- **Somebody of the check is not in the live school.** The check itself no longer needs them. The comparison and the test of the old version do, and they stay unsure without them. The owner's checks need theirs even before that. So a school without our invented people still can't be updated with these checks.
+- **The old version** ("Is the old version still safe?") is still tested on the copy of the live data only, with its own check and with the owner's checks of both releases. A check that counts can fail there and call a safe version unsafe. Then its people get the main app, which is the harmless mistake. In the invented school nobody would notice that the old code can't read somebody's real data after the change, because this test has no comparison.
+  The price: the same message makes every old version unsafe or unknown. Then everybody whose new version did not pass gets the main app until it does. No update stops for it, and nobody loses a wish.
+- **What it costs:** for the checks of wishes as many worlds as before, one after the other. For the owner's checks one world more, on the plain new app, in each round of a version and in each look. The worlds of the invented school save the database change and the switch. No new point is made.
+
+**What nobody saw with live data** (decided 25 December 2026, with both sides). If no world could do a step of the wish's own check, all tests can pass, and still nobody has opened that page of the wish with live data. The verdict of the comparison stays "the same", because nothing is different. But the version goes live only after the owner has read it:
+
+- **The recorder names the first such step** of the journey `check`, in our own words: "journey check, step 2, on /assignments" (`NotSeen::check_step`). The steps behind it can't be done because of it, so they are not named. Steps of the owner's journeys never are: they are about the app, and not about this wish.
+- **The version waits, as with a question.** Its result is "needs a person" until the owner has read it, so its people, its old version, a restart and "go on without an answer" are as with every question. The answer is stored with the build. There is no "no", and the run refuses one: another try would have the same check. Whoever does not want it goes on without an answer or stops the update.
+- **The owner reads one list.** The page of the update names each such wish with its step, and has one button for all of them, "I have read this". It is no question for each wish: whoever answers ten times "I can't see anything wrong" soon reads none of them. The button counts for the list that was shown, so the form says which builds were on it. A wish that has joined it meanwhile still waits, and the owner reads the new list. A wish that is built on one of them is tested after the yes, so it can come in a second list.
+- **If a page looks different too,** or the check proves nothing, the owner is asked about that as always, and reads the step there as well.
 
 **An error page can be our own silence.** The class app says 502 when it gets no answer from our data service, and also when the code of a wish breaks. If our doorman gave up before `control` had the request, `control` knows nothing about it, so nobody can tell the two apart (found on 24 December 2026). So a page with one of these three statuses counts like no answer: the first one proves nothing, and a second round that ends at the same place counts.
 
@@ -64,7 +101,16 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **The price:** a version whose code breaks a page needs one more round in each try before it has failed. And if the plain new app always shows such an error on a page that it links to, the update says "not now" again and again, until the owner stops it. The owner reads that a page of the plain new app gave no answer. And a wish that repairs such a page of the app stays unsure, because its check without the wish ends on the error each time.
 - **Only pages of an app.** Our own pages never count here, also not "The app is starting" (503): a test visit goes to the machine and not through the router. A machine that does not run yet is not reached, which is the first row of the table.
 
-**Does the check still prove something?** The check of a wish was frozen because it failed on the app without the wish ([04](04-wish-builder.md)). A new release can change that: it does the thing by itself now, or it shows the words that the check looks for. Then the check passes on every rebuilt version, also on one that has lost the wish. So after its own check has passed, the run asks the same check once more **without the wish**: in a fresh world with the new data and the app that the new version is built on, which is the plain new app or the new version of its parent. Only both answers together are "its own check has passed", and only then it is stored.
+**A whole check has 120 seconds** (the number of the first build, [04](04-wish-builder.md)). A version can answer each page just before the limit for one page, and a check has up to 200 steps. That would be 97 minutes for one check, and everybody would wait for their version. So every check that an update runs ends after 120 seconds. The clock is asked whenever the check goes on, so it is at most one page late.
+
+| Where the time is over | Then |
+|---|---|
+| Its own check, one of its parents or the owner's, on the new version | As no answer in time: unsure the first time, if our server is quick enough. The second round fails this part, and the next try hears that the pages are too slow |
+| The check without the wish | Unsure |
+| On the old version | Nobody knows if it is safe |
+| The owner's checks on the plain new app | "Not now" |
+
+**Does the check still prove something?** The check of a wish was frozen because it failed on the app without the wish ([04](04-wish-builder.md)). A new release can change that: it does the thing by itself now, or it shows the words that the check looks for. Then the check passes on every rebuilt version, also on one that has lost the wish. So after its own check has passed, the run asks the same check once more **without the wish**: in a fresh world with the invented school and the app that the new version is built on, which is the plain new app or the new version of its parent. Only both answers together are "its own check has passed", and only then it is stored.
 
 | The check without the wish | Then |
 |---|---|
@@ -231,6 +277,32 @@ In the fifth live run, 335 and 479 s went into the tests of two old versions who
 
 **After a crash** the answer is there or not, as it was stored. A yes that is stored keeps the test from beginning again, and the worlds are removed at the start, as always.
 
+### Whoever saves during the tests
+
+The tests of a version can take many minutes, and the owner can take hours to answer. People go on saving meanwhile. After the switch all of it is there, but nobody has looked whether the new version still shows it. So we know least about those who use their wish most.
+
+**Before the tests are over, the run asks the live database who has other small records now than in the copy that they were tested in.** Only these people are tested again, in a new copy.
+
+- **When:** nothing is left to build or to test, and no question is open. So it comes after the owner's answer, and also after "go on without an answer".
+- **Who:** each real person of a version whose people would go to the new one. We compare all their accepted small records of this wish, the keys and the values: in the live database now, and in the copy, before anybody opened a page there. A record that is new, changed or gone counts.
+- **Never by the time of a save.** A yes makes records count that were saved in the trial, perhaps long before the copy. And our clock can be set back.
+- **What is stored** is one SHA-256 for each person and build, in the update's row. No key and no value, because a key can say something about a person.
+- **Nobody has other records:** the tests are over, as before. No second copy is taken.
+- **Somebody has:** their answers are taken back, and a new copy takes the place of the old one. That holds saves once more, for as short a time as the first copy. Then they are tested as before ("Extras of real people"): both worlds are made from the new copy, and nobody else is tested again. All other answers stay: the checks, the comparison, what the owner said.
+- **The rounds of this build begin again,** because it had passed. Otherwise a version that needed all three would be left behind only because somebody saved.
+- **What comes of it counts as always.** If the new version doesn't find a record, this try has failed for everybody who uses it, and the next one begins. If that one looks different, the owner is asked. Whoever said "go on without an answer" is not asked again in this update.
+- **Then the run asks again,** because people save during this test too. **At most three copies are taken in one update** (starting value). Otherwise somebody who saves all the time could hold up the update for everybody.
+
+**It never happens during the switch.** While pages are held, nothing is tested and nothing is compared.
+
+**What remains.** Three times somebody comes along although their last saves are in no test:
+
+- They save after the last look. That is the time of one last question to the database, and then until the pages are held. If the switch is put off, it is longer: from `ready` on, nobody looks again.
+- They save during each of the three looks.
+- They save something that no page of either version shows. That is no loss that anybody sees, as in the first test.
+
+**After a crash** the row says which copy is the newest one. If it is not there yet, it is taken before anything is tested. A world is never made from an older one, and the old one goes away as soon as the new one is ready.
+
 ### Who calls the run
 
 `OwnersUpdate` (`apps/control/src/updates/`) is background work that calls `go_on` until the update is over. The owner begins an update, answers, or stops it, and everything else goes on by itself, also after a restart: the ledger has the update, so nobody has to begin it again.
@@ -248,7 +320,7 @@ In the fifth live run, 335 and 479 s went into the tests of two old versions who
 
 **Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
 
-- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up.
+- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up. **A new copy may be taken in this time too ("Whoever saves during the tests"), and people wait for it.** So that copy ends first, and the piece is dropped right after it.
 - In every other state, the piece ends first. It takes seconds, and in the copy and the switch people are waiting. If the switch has begun, the stop comes too late, and the owner is told so. We do the same if we can't read the state.
 - **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
 - If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there sees the failure and can press the button again.
@@ -416,7 +488,7 @@ Every world has the same fixed time. `Observations` takes care of that.
 | No answer in time, or a run was cut off for another reason | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
-**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
+**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. And the first step of the wish's check that no world could do ("What nobody saw with live data"). They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
 
 ### Side by side
 
@@ -530,8 +602,10 @@ Three things about an app nobody can work out from a version, because a version 
 3. **`releases/make --to FOLDER`** puts both releases into the folder that `Releases` reads, each with every file that it names. `--image ID=REFERENCE` names an image in place of the tar, because `Fleet` makes a base only from an image today. If the folder has the same ID with other content, it fails and changes nothing. Doing it twice is fine.
 4. **The renames are proposals,** without their reason. The data service proposes those of operations (`crates/adapters/postgres/src/v2/renames.json`), and the app those of labels (`guests/class-app-v2/label-renames.json`). `make` never writes who has read one, and a proposal that says it itself is an error. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again. If the app proposes no label, the manifest does not mention labels at all, so its hash stays. A missing file is an error, and not an empty list.
 5. **The owner has read both renames of operations** on 24 December 2026 (#124), so the second release can be used. The app proposes no label yet (#144).
-6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
+6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when a link of the menu is gone. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
 7. **They leave room for each other.** The checks of two releases run in one database, in both orders. So a pupil hands in work only for an assignment that the same check has set, and every title, instruction, answer and message that they write has 8 characters or more, is written only once, and is not in the test school.
+
+8. **They pass whatever people write in the live school, as long as no list is full:** a message with the words that a check looks for, 50 messages in a day, a task with the name of a page. A full list can make them fail ("An old row can fall out of its list"). And they fail if an old message, an old title or an old hand-in is not as it was ("Which data a test has").
 
 ## 5. Decide
 
@@ -558,7 +632,7 @@ A pure function, for each version:
 2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running page views end and wait too. Running saves get 5 seconds.
 3. Close the gate in the database and stop background jobs.
 4. **Write down open yeses** (`OpenYeses`; the wish builder does it). A yes is given in the live database first, and somebody may have said it a moment ago. Now nobody can say yes any more. If this fails, there is no switch: otherwise a wish could end as refused although the person said yes. Such a version was in no test, so the person gets the main app, and the wish is kept for the next update. The step reads who uses what before it writes anything, and each yes is one row, so nothing is half written. What is written stays also when the switch goes back, because it is true. If the live database can't be reached for the reading, that is a lost switch, as in step 6.
-5. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 6 could end up in it. **This may take 8 seconds** (starting value). After that the switch is taken back, the pages go on in the old release, and the update is `ready` again: nothing is wrong with it, so nothing that was tested is lost. Why 8: the router holds a page for 10 seconds, and on virtax a point took 1.2 to 3.7 seconds, and once more than 5. The time begins when the running saves are over, because a version whose saves hang could use it up otherwise. Database changes are not cut off: half of them could be done.
+5. Let the machine of the live database **stand still**, take a point of it, the way back, wait until it is **ready**, and let the machine go on ("The database stands still for its point"; tested on fakes, not yet run on virtax). Without the wait, the changes of step 6 could end up in the point. **This may take 8 seconds** (starting value). After that the switch is taken back, the pages go on in the old release, and the update is `ready` again: nothing is wrong with it, so nothing that was tested is lost. Why 8: the router holds a page for 10 seconds, and on virtax a point took 1.2 to 3.7 seconds, and once more than 5. The time begins when the running saves are over, before the machine is asked to stand still, because a version whose saves hang could use it up otherwise. It does not cut off the machine's going on: without that, nothing else can go on either. Database changes are not cut off: half of them could be done.
 6. Run the database changes. **If the live database can't be reached here or in step 3 or 4,** or doesn't answer in time (`StoreError::Failed`), nothing is wrong with the update: the switch is taken back as always, the update is `ready` again with everything that was tested, and the switch comes again after the usual pause. Unlike a slow point this holds everybody's pages each time, and after step 6 the old database starts again from the point. So the third such switch of an update ends it (starting value, `MOST_LOST_SWITCHES`), and the owner reads why, with the reason of the last one: `Failed` can also be a full disk, a lock that somebody else holds, or a save that is still running. The count is in the update's row (`lost_switches`). If Postgres refuses a change (`Refused`), the update stops at once.
 7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan. **If the database can't be reached here,** the switch counts as lost, as in step 6, in two cases: the people could not be read, so nothing was sent; or the transaction gave no success, and the look under its lock says that it never happened. As long as that look gets no answer, nothing is counted and nothing goes back. If it says that the switch did happen, we go forward. If the database answers that the plan is wrong, the update stops at once.
 8. Open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
@@ -568,7 +642,7 @@ A pure function, for each version:
 
 | What the database says | What we do |
 |---|---|
-| Still the old release | Go back: stop this database, start one from the point if step 6 had begun, and open again |
+| Still the old release | Go back: let the database's machine go on if it stands still, start one from the point in its place if step 6 had begun, and open again |
 | The new release | Go forward from step 8. **Never go back,** because newer saves could be lost |
 | No clear answer | Stay closed and tell the owner |
 
@@ -579,6 +653,35 @@ A crash before the switch stops the update, also while it waits for the point: w
 **"Still the old release" must be final.** The switch may still be running in the database when we look, and finish a moment later. So the question first takes the same lock as the switch and waits for it. Only when the switch did not happen **and can't happen any more** may we go back. If the new release is live through our own switch, that is a success, also when we never got the answer.
 
 People who stay on their old version get a fresh fork of it.
+
+### The database stands still for its point
+
+**Why.** In virtax 0.1.11 to 0.1.19, a point can be `ready` although its disk is older than its memory, and nothing in the point says so ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). It can happen when the worker is busy with
+another change while a **running** machine is captured. The report saw it in 3 of 150 such captures. After step 6, the way back starts the live database from this point, for good. It looks right at first, because it answers from memory. No new save falls between the two moments, because the
+saves are paused. But Postgres still writes older saves to their place then: the memory counts such a page as written, and the older disk does not have it. After the next checkpoint nothing writes it again, so an answered save can be missing after a later restart.
+
+**What we do** is the workaround of that report: the machine is paused before the capture and goes on when the point is ready. Nothing in a machine that stands still writes, so its disk and its memory can't differ. The report had 200 good captures that way, on 0.1.17. We have not measured it.
+
+1. The machine stands still after step 4, because writing down the yeses needs the database, and goes on before step 6. "It stands still" is virtax's answer that it does, and not only that it was asked. It goes on only when the point is ready: before that, nobody knows whether the capture is over.
+2. Whoever asks the database meanwhile gets no answer until it goes on. The pages are held already. Our own pages (`manage`, sign-in) are not, and wait for as long as the point takes. In a container, Postgres ended a transaction that was open for more than 5 seconds meanwhile.
+   Whoever had it gets an error, and nothing that was answered is lost, because it was not committed. Whether that time passes in a machine of virtax that stands still, we do not know.
+3. **Every way back lets the machine go on before it asks the database anything.** `control` can end while the machine stands still, and nobody else wakes it. This belongs to the same step as opening the database's gate, and is repeated with it: a pause whose answer got lost can still come after the
+   machine was seen running, and then the gate does not open. Once the gate has opened, the switch no longer looks. A pause that came even later would be found at the next start of `control`.
+4. **`control` lets the live database go on at its start, before it connects to it.** Otherwise the connection waits for its time limit (15 seconds), the way back finds no database, and the next try comes a minute later. It does no harm if the machine runs.
+5. If the server goes down in the pause, virtax 0.1.19 can leave the machine stopped, where it starts one that ran (read in its source, `transitioned` in `cluster/src/apply.rs`, not tried). So "go on" also starts a machine that is stopped, from its disk. It runs before its Postgres answers, and `control` asks only once, so its first start can still fail then, and the next one works.
+6. If the pause or the going on fails, the switch goes back, and the update ends as it does today when the point itself is refused.
+7. The switch gets new steps by this, so a new `control` can't end a switch that an older one left open. It is put in place only when no switch is open.
+
+**Only the switch does this.** A copy for the test worlds lets people read meanwhile, and its worlds live for minutes. So a test world can have the fault, and then a test could see something wrong. No live data comes from there.
+
+**What only a run on virtax can show:**
+- One normal update passes with the pause (planned for 30 December), and its output says how long the machine stood still and how long the pages waited.
+- The connections that were open before the pause still work after it, and the clock in the machine is right again. We have found nothing about the clock in virtax's docs.
+- `control` is killed with -9 while the machine stands still: the next start lets it go on, and every answered save is there.
+- **After a way back, the new live database is stopped by force, started again, and the answered saves are counted.** Until now, every run has read them from the running machine, so none could have noticed the fault. One good run does not show that the fault is gone, because it is rare. It shows that the disk
+  of a way back can be used alone. `copy-switch-live.sh` has everything else for it. This one runs after the film.
+
+If this has not run once on virtax by 30 December, it stays out, and [KNOWN.md](../KNOWN.md) keeps the limit.
 
 **After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
 
@@ -666,6 +769,7 @@ A version that stops for another reason doesn't count as caught. Then the real A
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
 - [ ] An old version that does work with the new data is found to be safe. Otherwise "unsafe" would prove nothing.
 - [ ] A rebuilt wish that no longer finds a real person's record fails, and neither the reason nor a log says whose record it was.
+- [ ] Somebody saves during the tests, or while the owner thinks, and the new version can't read it: they are not moved to it. Without such a save, no second copy is taken.
 - [ ] A release with a rename that nobody has read, or with a wrong field name or label, is refused before anything starts.
 - [ ] A hostile version that ends its own machine each time it is built again is left behind, and everybody else comes along.
 - [ ] While the platform or the database is away, no version loses anything, however long it takes.

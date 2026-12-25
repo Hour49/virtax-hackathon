@@ -101,6 +101,16 @@ pub trait Machines: Send + Sync {
     /// Done when the machine runs.
     fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError>;
 
+    /// The machine stands still and keeps its memory: nothing in it runs until `resume`. Done when it does.
+    /// It still takes its room. `phase` has no word for it and answers `NotNow`. A point can be taken of it, and
+    /// a machine that starts from that point runs. One that sleeps or is stopped can't stand still: `NotNow`.
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError>;
+
+    /// The machine goes on after `pause`. Done when it runs, also if it ran already. It waits for a pause that is
+    /// still on its way. If the server went down meanwhile, the machine may be stopped: then it starts from its
+    /// disk. One that sleeps is not woken: `NotNow`.
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError>;
+
     /// Stops the machine if it runs, and removes it. Its disk and network stay.
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError>;
 

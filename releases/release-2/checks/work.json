@@ -2,7 +2,9 @@
   "version": 1,
   "names": {
     "links": [
-      "View hand-ins"
+      "View hand-ins",
+      "New assignment",
+      "Upcoming work"
     ],
     "headings": [],
     "labels": [
@@ -164,6 +166,171 @@
               "data_id": "person-pupil-5"
             },
             "contains": "A bicycle bell, a dog and somebody whistling."
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Assignments"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-1"
+            },
+            "contains": "Observe the winter sky"
+          }
+        },
+        {
+          "follow": {
+            "link": "Upcoming work"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-6"
+            },
+            "contains": "A short reflection"
+          }
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "message-1"
+            },
+            "contains": "Display this as text: <script>alert('hello')</script>"
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Assignments"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
+        },
+        {
+          "follow": {
+            "link": "Upcoming work"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-8"
+            },
+            "contains": "Plan next week's walk"
+          }
+        },
+        {
+          "follow": {
+            "link": "Submissions"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-4"
+            },
+            "contains": "This work arrived one hour late."
+          }
+        },
+        {
+          "follow": {
+            "link": "New assignment"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Title",
+            "value": ""
+          }
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "message-2"
+            },
+            "contains": "May I use a drawing in my answer?"
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Assignments"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
+        },
+        {
+          "follow": {
+            "link": "Upcoming work"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-8"
+            },
+            "contains": "Plan next week's walk"
+          }
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "message-5"
+            },
+            "contains": "May I draw the birds for our next walk?"
           }
         }
       ]

@@ -52,7 +52,8 @@ one take, without a cut, and it can be made again from a commit.
   left alone. What has not ended 10 seconds after its TERM (`STAGE_PATIENCE`, for all of them together) is killed,
   and a line says which. A browser that hangs can't hold the script, or its end.
 - Nothing is ever replaced. A take or a picture refuses a name that is there, has its name only when it is complete,
-  and ends the script when it fails. Each run has a folder of its own for its takes, and beside each take a small
+  and ends the script when it fails (a take that was started with `&` ends only its own shell: wait for it by its
+  number). The seconds of a take are a whole number. Each run has a folder of its own for its takes, and beside each take a small
   file says the commit, the command and the length.
 - A take ends after its seconds, or at a sign: `take NAME SECONDS SIGN` ends as soon as the file SIGN is there, and
   SECONDS is then the most that it waits. Without its sign it fails, and what there is stays `NAME.part.mp4`. A sign
@@ -92,9 +93,12 @@ one take, without a cut, and it can be made again from a commit.
 Beside a live run, so that the stage stays out of its way:
 
 - `STAGE_PROFILES`: a folder on another disk than the run's ledger. The browsers write to their profiles all the
-  time. Each run gets a folder of its own there, under the name of its `run.*`.
+  time. Each run gets a folder of its own there, under the name of its `run.*`, closed to others (mode 700), as the run's
+  own folder is.
 - `STAGE_RATE` and `STAGE_PRESET`: pictures a second of a take (20) and x264's preset (`ultrafast`). 15 to 20 and
-  `ultrafast` leave the processors to the run.
+  `ultrafast` take less from the run. Nobody has measured how much.
+- `stage_down` and `shut` work only in the shell that called `stage_up`. In a pipe or in `( )` they end nothing, say
+  so and fail: bash's list of the programs that a shell started is empty there.
 - `STAGE_BROWSER_WORDS`: more words for every browser, split at spaces. With a debugging port among them, any program
   of this computer can drive that browser and read its cookies.
 

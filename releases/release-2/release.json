@@ -29,11 +29,11 @@
   "owner_checks": [
     {
       "path": "checks/pages.json",
-      "sha256": "6bb9997bb372a3ac1dd9555a57bd7d644ca2a9b9b4b0397bf8e73ead99438e62"
+      "sha256": "29f6f2b8a93b98e981c737e8274ed68eb6b6a7fd46a04b16f7c2e875b18c04e5"
     },
     {
       "path": "checks/work.json",
-      "sha256": "202fd1b62bbc9407c70257e7eae96b6489e63fdd404518abaf9b8d798c622286"
+      "sha256": "7d89ba4a93d8ebeec643359d7eda66fd7c87780d222c8bd4b556f7a3baf61b67"
     },
     {
       "path": "checks/messages.json",

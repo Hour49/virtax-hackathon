@@ -3,6 +3,7 @@
 //!   sleeps keeps its address.
 //! - Creating a machine returns before it runs, and capturing one before the point can be used.
 //! - A machine that sleeps gives back its memory. Waking it needs room again.
+//! - A machine that stands still keeps its memory, its address and its room, and a point can be taken of it.
 //! - Removing a machine leaves its disk and its network. Both refuse to go while a machine has them.
 //!   A point can go at any time, and its forks stay.
 //!
@@ -35,6 +36,8 @@ pub enum PlatformCall {
     Arrived,
     Sleep,
     Wake,
+    Pause,
+    Resume,
     RemoveMachine,
     ListMachines,
     Capture,
@@ -69,11 +72,11 @@ pub enum PlatformFault {
     LostButDone,
 }
 
-/// Something is made, but not as it was asked for. For calls that create something.
+/// Something is made, but not as it was asked for. For calls that create something, and `Late` for a pause too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Strange {
     /// No answer. It counts for the room at once, but nobody sees it before
-    /// `FakePlatform::late_things_appear`.
+    /// `FakePlatform::late_things_appear`. A pause can be late too: the machine runs until then.
     Late,
     /// It exists twice, with the same labels, if there is room for both. The answer names the first
     /// one. Two forks have a disk each.
@@ -179,6 +182,8 @@ impl<Id: Ord + Clone, T> Table<Id, T> {
 
 struct Machine {
     phase: Phase,
+    /// It is `Running` for the room and its address, but nothing in it runs.
+    still: bool,
     size: Size,
     disk: DiskId,
     network: NetworkId,
@@ -187,8 +192,22 @@ struct Machine {
 
 struct Point {
     ready: bool,
+    of: MachineId,
+    /// The machine stood still when the point was asked for, and when it was ready.
+    of_one_moment: bool,
     size: Size,
     guest: Guest,
+}
+
+impl Machine {
+    /// Nothing can be said about one that stands still, and it doesn't get anywhere.
+    fn goes(&self) -> Result<(), PlatformError> {
+        if self.still {
+            Err(not_now("the machine stands still"))
+        } else {
+            Ok(())
+        }
+    }
 }
 
 #[derive(Default)]
@@ -209,6 +228,7 @@ struct State {
     /// They are there, but no machine can start from them.
     spoiled: BTreeSet<PointId>,
     never_sleep: BTreeSet<MachineId>,
+    late_pauses: BTreeSet<MachineId>,
 }
 
 /// The fake of all ports in `core::ports::platform`, and of `Workspace`, `Dialer` and `Identity`.
@@ -406,6 +426,11 @@ impl FakePlatform {
         state.points.0.values_mut().for_each(|r| r.late = false);
         state.networks.0.values_mut().for_each(|r| r.late = false);
         state.disks.0.values_mut().for_each(|r| r.late = false);
+        for machine in std::mem::take(&mut state.late_pauses) {
+            if let Some(row) = state.machines.0.get_mut(&machine) {
+                row.value.still = row.value.phase == Phase::Running;
+            }
+        }
     }
 
     /// Somebody else's machine, which runs, without our mark. No list shows it, but it takes room, an address,
@@ -438,6 +463,8 @@ impl FakePlatform {
         let from = state.machines.any(machine)?;
         let point = Point {
             ready: true,
+            of: machine.clone(),
+            of_one_moment: false,
             size: from.size,
             guest: from.guest.copy(from.guest.address),
         };
@@ -474,6 +501,16 @@ impl FakePlatform {
         state.machines.any(machine)?;
         state.never_sleep.insert(machine.clone());
         Ok(())
+    }
+
+    pub fn stands_still(&self, machine: &MachineId) -> Result<bool, PlatformError> {
+        Ok(lock(&self.state).machines.any(machine)?.still)
+    }
+
+    /// Whether the machine stood still from the call that took the point until the point was ready. If not, the
+    /// disk in a point of virtax 0.1.19 can be older than its memory, and nothing in the point says so.
+    pub fn is_of_one_moment(&self, point: &PointId) -> Result<bool, PlatformError> {
+        Ok(lock(&self.state).points.any(point)?.of_one_moment)
     }
 
     pub fn address(&self, machine: &MachineId) -> Result<IpAddr, PlatformError> {
@@ -521,7 +558,7 @@ impl FakePlatform {
     pub(crate) fn running(&self, machine: &MachineId) -> Result<Guest, PlatformError> {
         let state = lock(&self.state);
         let machine = state.machines.get(machine)?;
-        if machine.phase == Phase::Running {
+        if machine.phase == Phase::Running && !machine.still {
             Ok(machine.guest.clone())
         } else {
             Err(not_now("the machine does not run"))
@@ -618,6 +655,7 @@ fn create_machine(
     state.needs_room(size)?;
     let machine = Machine {
         phase: Phase::Moving,
+        still: false,
         size,
         disk: state.add_disk(labels.clone(), late, Disk::default())?,
         network: network.clone(),
@@ -672,6 +710,7 @@ impl Machines for FakePlatform {
                 };
                 let machine = Machine {
                     phase: Phase::Moving,
+                    still: false,
                     size,
                     disk,
                     network: network.clone(),
@@ -688,6 +727,7 @@ impl Machines for FakePlatform {
     fn phase<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, Phase, PlatformError> {
         Box::pin(async move {
             self.call(PlatformCall::Phase, |state| {
+                state.machines.get(machine)?.goes()?;
                 let phase = state.machines.get(machine)?.phase;
                 state.settle(machine)?;
                 Ok(phase)
@@ -698,6 +738,7 @@ impl Machines for FakePlatform {
     fn arrived<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
             self.call(PlatformCall::Arrived, |state| {
+                state.machines.get(machine)?.goes()?;
                 match state.settle(machine)? {
                     Phase::Running => Ok(()),
                     Phase::Moving => Err(too_late()),
@@ -718,7 +759,10 @@ impl Machines for FakePlatform {
                         machine.phase = Phase::Moving;
                         return Err(too_late());
                     }
-                    Phase::Running | Phase::Asleep => machine.phase = Phase::Asleep,
+                    Phase::Running | Phase::Asleep => {
+                        machine.phase = Phase::Asleep;
+                        machine.still = false;
+                    }
                     Phase::Moving | Phase::Stopped | Phase::Failed => {
                         return Err(not_now("the machine does not run"));
                     }
@@ -731,6 +775,7 @@ impl Machines for FakePlatform {
     fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
             self.call(PlatformCall::Wake, |state| {
+                state.machines.get(machine)?.goes()?;
                 let Machine { phase, size, .. } = state.machines.get(machine)?;
                 match phase {
                     Phase::Running => return Ok(()),
@@ -740,6 +785,41 @@ impl Machines for FakePlatform {
                     }
                 }
                 state.machines.get_mut(machine)?.phase = Phase::Running;
+                Ok(())
+            })
+        })
+    }
+
+    fn pause<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async move {
+            let is_late = self.strange.take(&PlatformCall::Pause).is_some();
+            self.call(PlatformCall::Pause, |state| {
+                let row = state.machines.get_mut(machine)?;
+                if row.phase != Phase::Running {
+                    return Err(not_now("the machine does not run"));
+                }
+                if is_late {
+                    state.late_pauses.insert(machine.clone());
+                    return Err(no_answer());
+                }
+                row.still = true;
+                Ok(())
+            })
+        })
+    }
+
+    fn resume<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async move {
+            self.call(PlatformCall::Resume, |state| {
+                let row = state.machines.get_mut(machine)?;
+                match row.phase {
+                    Phase::Running => row.still = false,
+                    // The server went down while the machine stood still.
+                    Phase::Stopped => row.phase = Phase::Running,
+                    Phase::Moving | Phase::Asleep | Phase::Failed => {
+                        return Err(not_now("the machine does not stand still"));
+                    }
+                }
                 Ok(())
             })
         })
@@ -778,6 +858,8 @@ impl Points for FakePlatform {
                 }
                 let point = Point {
                     ready: false,
+                    of: machine.clone(),
+                    of_one_moment: from.still,
                     size: from.size,
                     guest: from.guest.copy(from.guest.address),
                 };
@@ -797,7 +879,13 @@ impl Points for FakePlatform {
     fn ready<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
             self.call(PlatformCall::PointReady, |state| {
-                state.points.get_mut(point)?.ready = true;
+                let of = state.points.get(point)?.of.clone();
+                let is_still = state.machines.any(&of).is_ok_and(|of| of.still);
+                let one = state.points.get_mut(point)?;
+                if !one.ready {
+                    one.of_one_moment &= is_still;
+                }
+                one.ready = true;
                 state.usable(point).map(|_| ())
             })
         })

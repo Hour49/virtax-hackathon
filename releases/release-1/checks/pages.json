@@ -1,9 +1,7 @@
 {
   "version": 1,
   "names": {
-    "links": [
-      "New assignment"
-    ],
+    "links": [],
     "headings": [],
     "labels": [],
     "records": []
@@ -24,22 +22,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Assignments"
-          }
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "assignment-1"
-            },
-            "contains": "Observe the winter sky"
-          }
-        },
-        {
-          "follow": {
-            "link": "Messages"
-          }
+          "open": "/messages"
         },
         {
           "expect_text": {
@@ -51,6 +34,14 @@
         },
         {
           "open": "/assignment?id=1"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-1"
+            },
+            "contains": "Observe the winter sky"
+          }
         },
         {
           "expect_text": {
@@ -85,35 +76,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Assignments"
-          }
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "assignment-7"
-            },
-            "contains": "Count the garden birds"
-          }
-        },
-        {
-          "follow": {
-            "link": "Submissions"
-          }
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "person-pupil-4"
-            },
-            "contains": "This work arrived one hour late."
-          }
-        },
-        {
-          "follow": {
-            "link": "New assignment"
-          }
+          "open": "/new-assignment"
         },
         {
           "expect_field": {
@@ -122,9 +85,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Messages"
-          }
+          "open": "/messages"
         },
         {
           "expect_text": {
@@ -152,6 +113,28 @@
             },
             "contains": "My ruler showed nine centimetres."
           }
+        },
+        {
+          "open": "/assignment?id=1"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "submission-8"
+            },
+            "contains": "This work arrived one hour late."
+          }
+        },
+        {
+          "open": "/assignment?id=7"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
         }
       ]
     },
@@ -178,22 +161,7 @@
           }
         },
         {
-          "follow": {
-            "link": "Assignments"
-          }
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "assignment-7"
-            },
-            "contains": "Count the garden birds"
-          }
-        },
-        {
-          "follow": {
-            "link": "Messages"
-          }
+          "open": "/messages"
         },
         {
           "expect_text": {
@@ -205,6 +173,14 @@
         },
         {
           "open": "/assignment?id=7"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
         },
         {
           "expect_text": {

@@ -43,7 +43,7 @@ impl Stand {
             virtax::Phase::Hibernated => Ok(Phase::Asleep),
             virtax::Phase::Stopped if self.failed() => Ok(Phase::Failed),
             virtax::Phase::Stopped => Ok(Phase::Stopped),
-            // We never pause a machine, so somebody else did.
+            // Only the live database is paused, while a switch takes its point.
             virtax::Phase::Paused => Err(not_now("the machine is paused")),
             other => Err(unknown(format!("a phase that we do not know: {other}"))),
         }
