@@ -11,7 +11,10 @@ use super::rounds::other_test;
 use super::tries::build_of;
 use std::iter::zip;
 use yours_core::formats::Label;
-use yours_core::formats::check::{Action, Check, FailureReason, SavedCheck, Scene, Step, Submit};
+use yours_core::formats::check::{
+    Action, Check, Expectation, FailureReason, Field, FormTarget, SavedCheck, Scene, Step, Submit,
+    Target,
+};
 use yours_core::formats::release::LabelRename;
 use yours_core::ports::updates::NewRelease;
 use yours_core::ports::versions::{CheckRun, LastFailure, StepRun};
@@ -67,16 +70,23 @@ impl Proof {
         Some(Self { check, labels })
     }
 
-    /// A step that answers for a label has to find nothing, if the check comes that far. Only `NotFound` says so: with every
-    /// other answer, something on the page has the old label. What is missing after a step without an answer can be missing
-    /// because of that step, so nobody knows then. What comes after the last of these steps says nothing about a label.
+    /// A step that answers for a label has to find nothing, if the check comes that far. Only `NotFound` says so. If something
+    /// is there twice that need not be the label, the step says nothing. With every other answer, something on the page has the
+    /// old label. What is missing after a step without an answer can be missing because of that step, so nobody knows then.
+    /// What comes after the last of these steps says nothing about a label.
     fn says(&self, run: &CheckRun) -> OldLabel {
         let last = self.labels.iter().rposition(Option::is_some);
         let asked = last.map_or(0, |last| last + 1);
-        for (step, label) in zip(&run.steps, &self.labels).take(asked) {
-            match step {
+        let scenes = self.check.scenes.as_slice().iter();
+        let steps = scenes.flat_map(|scene| scene.steps.as_slice());
+        for (ran, (step, label)) in zip(&run.steps, zip(steps, &self.labels)).take(asked) {
+            match ran {
                 StepRun::Failed(failure) if is_silent(failure) => return OldLabel::Unclear,
                 StepRun::Failed(failure) if failure.reason == FailureReason::NotFound => {}
+                // Two rows or two forms, and not the label.
+                StepRun::Failed(failure)
+                    if failure.reason == FailureReason::AmbiguousTarget
+                        && !matches!(label, Some(label) if twice_is_the_label(step, label)) => {}
                 StepRun::NotReached => {}
                 StepRun::Failed(_) | StepRun::Passed => {
                     if let Some(label) = label {
@@ -104,6 +114,36 @@ fn with_only(label: &Label, form: &Submit) -> Option<Submit> {
         fields: Few::new(field.into_iter().cloned().collect()).ok()?,
         button: button.cloned(),
     })
+}
+
+/// Is the label there for sure if this step finds something twice? Not if it looks for a row before it (`within`), or for a form
+/// by its heading, its ID or another label: these can be there twice, too. A label that finds the form itself is there,
+/// whatever comes after it.
+fn twice_is_the_label(step: &Step, label: &Label) -> bool {
+    match step {
+        Step::Do(action) => matches!(
+            action,
+            Action::Submit(Submit {
+                form: FormTarget::Label {
+                    label: found_by,
+                    within: None,
+                },
+                ..
+            }) if found_by == label
+        ),
+        Step::Expect(expectation) => matches!(
+            expectation,
+            Expectation::ExpectField(Field { within: None, .. })
+                | Expectation::ExpectText {
+                    target: Target::Label { within: None, .. },
+                    ..
+                }
+                | Expectation::ExpectAbsent {
+                    target: Target::Label { within: None, .. },
+                    ..
+                }
+        ),
+    }
 }
 
 /// Such a reason is for the owner. The next question to the AI doesn't get it, because it would show the list. Our sentences
