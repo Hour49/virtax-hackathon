@@ -46,6 +46,11 @@ pub const HAVE_READ: &str = "/updates/have-read";
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
 /// What they read there if the question is only about the check of the wish.
 pub const NO_PAGE: &str = "The comparison found no page that looks different.";
+/// At each pair with a step that reads a list in smaller pieces, because no page shows that.
+pub const IN_PIECES: &str = "The two pages can look the same. This version reads a list in smaller pieces now, so please look \
+                             if anything is missing.";
+/// Over the places of what could not be shown. If a list is read in smaller pieces there, that page can look the same.
+pub const WHAT_ELSE: &str = "What else is different";
 /// The field with the ID of the version that people use now.
 pub const VERSION: &str = "version";
 /// The field with the ID of the release.

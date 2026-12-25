@@ -100,8 +100,10 @@ async fn keeps_a_page(office: &Office) {
                 place: "journey check, step 1, on /messages".to_owned(),
                 old: page("before"),
                 new: page("after"),
+                in_pieces: false,
             }],
             left_out: vec![],
+            in_pieces: false,
         },
     };
     office.kept.keep(&pages).await.unwrap();

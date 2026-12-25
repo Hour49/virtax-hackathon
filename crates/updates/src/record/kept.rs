@@ -30,7 +30,12 @@ pub(super) fn differs(input: &CompareInput, comparison: &Comparison) -> Differs 
         let more = old.bytes() + new.bytes();
         if all.pairs.len() < MOST_KEPT_PAIRS && bytes + more <= MOST_KEPT_BYTES {
             bytes += more;
-            all.pairs.push(PagePair { place, old, new });
+            all.pairs.push(PagePair {
+                place,
+                old,
+                new,
+                in_pieces: false,
+            });
         } else {
             all.left_out.push(place);
         }
