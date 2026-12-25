@@ -48,6 +48,15 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
 - **Once more on 25 December, with the comparison of [#336](https://github.com/Hour49/virtax-hackathon/pull/336),** which tells the rows and columns of a changed table apart better (commit 7107eb81):
   with the rule about names ([result](results/2026-12-25-065029.json)) and without it ([result](results/2026-12-25-065517.json)). Every line says exactly the same as in the run of #374 and in
   the one just above. None of the forty has a mark at another row or column, so these two runs show only that nothing broke.
+- **Once more on 25 December, with the change for H11** ([#260](https://github.com/Hour49/virtax-hackathon/issues/260), [result](results/2026-12-25-074610.json), commit 9e59ff80). If a version
+  reads a list in smaller pieces, such as the tasks of each class and not all at once, a person is asked now, and that alone doesn't stop it any more. **In one run the comparison stops 10 of 20
+  harmless changes by mistake, and asks a person about 9 more.**
+  - *The price:* a version that forgets one of the pieces, such as the tasks of the second class, was stopped for its reads before. On a page that the wish changes, only a person is asked now,
+    and they have to notice it. None of the twenty faults forgets a piece, so this run can't show how often somebody would.
+  - *H11 is the only line that changes sides.* We knew it, and the rule was made for it. So this is no proof for changes that we have not seen.
+  - *19 steps have another answer,* the same ones that we had named before the run ([EXPECTED-9.md](EXPECTED-9.md)): 3 of H11, and 16 of the four versions of wish 10. There the right version has
+    no finding at two steps any more, and at the other 14 the reason is the page and no longer the reads.
+  - *It ran without an entry for the new label* (#144), so it is about the app of today. What EXPECTED-9.md says about the forty lines with an entry is still a guess.
 
 The part below is the run before, without the rule.
 
