@@ -9,6 +9,7 @@ pub mod docker;
 mod door;
 mod files;
 mod homes;
+pub mod owner_checks;
 mod product;
 pub mod recorded;
 mod remove;
