@@ -37,6 +37,14 @@ impl Data<'_> {
             Self::School(_) => "the invented school",
         }
     }
+
+    /// Every world has a copy of one of the two.
+    fn copied(&self) -> &'static str {
+        match self {
+            Self::Live | Self::Changed(_) => "the live school",
+            Self::School(_) => "the invented school",
+        }
+    }
 }
 
 pub(super) struct Wanted<'a> {
@@ -59,8 +67,8 @@ pub(super) enum NoWorld {
     NotStarted { serves: Serves, why: String },
     #[error("a database change of the new release failed: {why}")]
     DatabaseChange { why: String },
-    #[error("a check is about somebody who is not in the copy")]
-    NobodyThere,
+    #[error("a check is about somebody who is not in the copy of {school}")]
+    NobodyThere { school: &'static str },
     #[error("there is no test world: {why}")]
     Ours { why: String },
 }
@@ -188,7 +196,9 @@ impl Updates {
             let now = self.parts.clock.now();
             let moved = self.parts.live.change_access(world, person, &to, now);
             moved.await.map_err(|error| match error {
-                ChangeError::NoSuchPerson => NoWorld::NobodyThere,
+                ChangeError::NoSuchPerson => NoWorld::NobodyThere {
+                    school: wanted.data.copied(),
+                },
                 ChangeError::GateClosed
                 | ChangeError::NotAllowed(_)
                 | ChangeError::TooManyRecords
@@ -217,7 +227,9 @@ impl Updates {
         let everyone = self.parts.live.everyone(world).await.map_err(ours)?;
         let is_there = |person: &PersonId| everyone.iter().any(|(id, _)| id == person);
         if !wanted.people.iter().all(is_there) {
-            return Err(NoWorld::NobodyThere);
+            return Err(NoWorld::NobodyThere {
+                school: wanted.data.copied(),
+            });
         }
         let goes_to = |(person, access): (PersonId, PersonAccess)| {
             let version = if wanted.people.contains(&person) {
