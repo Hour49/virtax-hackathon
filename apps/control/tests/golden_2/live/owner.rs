@@ -4,8 +4,8 @@
 use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
 use control::manage::updates::{
-    BEGIN, FINE, FINE_UNSEEN, HAVE_READ, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES,
-    VERSION, WHAT_ELSE,
+    BEGIN, FINE, FINE_UNSEEN, HAVE_READ, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, OR_IN_PIECES, RELEASE,
+    UPDATES, VERSION, WHAT_ELSE,
 };
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -257,6 +257,15 @@ fn not_shown(look: &str) -> String {
     }
 }
 
+/// The row of the update has one word for both, so `evidence/site/fill.py` and `evidence/check-readme` know such a question
+/// only by this line, and refuse the run.
+fn in_pieces(version: &str, look: &str) -> Option<String> {
+    let is_there = look.contains(OR_IN_PIECES);
+    is_there.then(|| {
+        format!("{version}: LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES, and our page can't say which")
+    })
+}
+
 /// The hidden field of `HAVE_READ` with the builds that are on the list: WISH:BUILD, and a space between two.
 const LIST: &str = "list";
 
@@ -305,7 +314,8 @@ pub fn to_read(page: &str) -> Result<Vec<(String, String)>, String> {
 const CAN_NOT_SEE: &str = "With live data, nobody could do its own check from here on:";
 
 /// Opens each question with its pairs of pages, if it is about pages, and says yes. Gives a line for each, with what
-/// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen.
+/// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen. If the page can't say
+/// whether the version looks different or only reads a list in smaller pieces, there is a second line.
 ///
 /// A version in `mistaken` gets a no: its build has a mistake that we planted, and no test has stopped it.
 ///
@@ -359,6 +369,7 @@ pub async fn answers(
         lines.push(format!(
             "{version}: asked \"{question}\", {pairs} pairs of pages with content, {done}, and it counts without being shown for {unseen}"
         ));
+        lines.extend(in_pieces(&version, &look.text));
     }
     Ok(lines)
 }

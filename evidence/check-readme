@@ -194,12 +194,15 @@ def an_update(root, row):
     run, saves, looks = f"{name}.txt", f"{name}-saves.txt", f"{name}-looks.txt"
     log = page.log(root / run)
     versions, moved = moved_of(root / run)
+    if in_pieces := fill.IN_PIECES.findall(text(root / run)):
+        raise Wrong(f"{', '.join(in_pieces)} may only have read a list in smaller pieces, and the row would say that it differed")
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
     # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
     looked = re.findall(r"^ +(\S+): (?:asked \"[^\"]*\", )?(\d+) pairs of pages with content, (?:said yes|left the button to the pointer), .*? counts without being shown for (.+)$", text(root / run), re.M)
     named = only([steps for wish, _, steps in looked if wish == "missed-deadlines"], "what the owner did not see of missed-deadlines")
-    pages = {step.rsplit(" on ", 1)[1] for step in named.split("; ")}
+    # Since H11 (#260) a step can have more words behind its page.
+    pages = {step.rsplit(" on ", 1)[1].split(": ", 1)[0] for step in named.split("; ")}
     runs = updates(root)
     return [
         Count("with {} wishes", [(len(versions), "wishes in the ledger's row of the update", run)]),
