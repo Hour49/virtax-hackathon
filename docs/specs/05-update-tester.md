@@ -75,7 +75,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **A check on live data opens no page that loads all hand-ins of a person** (found by reading, 25 December 2026). That list is refused over 1,000 items or 5 MiB, and nobody can delete a hand-in, so every update from then on would stop. Two classes of 25 pupils are there after 21 tasks. In our app these pages are "Assignments", "Upcoming work" and "Submissions". `pages.json` reads the same old rows on the pages of single tasks (`/assignment?id=N`), which load the hand-ins of one task. `work.json` opens the three pages in the invented school. **The price:** nobody notices if one of the three breaks only with live data.
 - **What is lost for the owner's checks:** a page that works with invented data and breaks with live data only when somebody types there. The comparison plays the same steps for each wish and for the new app next to itself, but it does not know what is right.
 - **The look at the plain new app** ("Whose fault is it?") runs the owner's checks by the same rule. Otherwise the same message would turn each trouble into a "not now" without end.
-- **The proof for a new label** (#144) asks the check as it was on the app that the new version is built on, like the check without the wish. So it runs in the invented school too, and has the 120 seconds.
+- **The proof for a new label** (#144) asks the check with its old labels on the app that the new version is built on, like the check without the wish. So it runs in the invented school too, and has the 120 seconds.
 - **If a page breaks only on live data,** the check does not see it. The comparison does: it plays the steps of the same check in the copy of the live data, in all five worlds, and an error page or another text in place of the right one is a failure there. It sees less than the check did in one case: a step that needs something of the invented school, such as the title of a task, can't be done in a school without it. Then no world does it, and the page that it leads to is not compared. That is no difference, but nobody has seen this part of the wish with live data ("What nobody saw with live data"). And what a check saves in that copy has the fixed time of the invented school. In a list that is full it is older than all the rest, so no world shows it, and nobody reads that.
 - **Both versions wrong in the same way** is no difference, so nobody notices it. That is so today for every page that the check does not look at.
 - **What the next try hears** stays as it is: the step, the reason and the page, and no text of a page. With invented data the text could be told, as when a wish is built. That is a change of its own.
@@ -106,7 +106,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 |---|---|
 | Its own check, one of its parents or the owner's, on the new version | As no answer in time: unsure the first time, if our server is quick enough. The second round fails this part, and the next try hears that the pages are too slow |
 | The check without the wish | Unsure |
-| The check as it was, before a try that gets a new label | No clear answer ("The proof") |
+| The check with its old labels, before a try that gets a new label | No clear answer ("The proof") |
 | On the old version | Nobody knows if it is safe |
 | The owner's checks on the plain new app | "Not now" |
 
@@ -139,7 +139,7 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 
 **The list counts only for the release before.** A version that is still on an older release keeps its check as it is.
 
-**The proof.** The list can be wrong: the new app still has the old label on another page. So before every try whose check gets a new label, the run asks the check **as it was**, in the app that the new version will be built on and without the wish ("Which data a test has"). At each step that gets a new label it has to find nothing (`not_found`), if it comes that far.
+**The proof.** The list can be wrong: the new app still has the old label on another page. So before every try whose check gets a new label, the run asks the check **with its old labels**, in the app that the new version will be built on and without the wish ("Which data a test has"). At each step that gets a new label it has to find nothing (`not_found`), if it comes that far.
 
 **A form says only what is wrong first,** and that can be something else: a choice or a field that only the wish has. So in front of each form that gets a new label stands the same form with this one label alone, and only this copy answers for the label. It looks only into that form, so the old text elsewhere on the page doesn't count. The whole form still comes after it, because a later step can follow a link by a text that was typed there. A copy that finds nothing ends its scene, so of two new labels in one form only the first one is asked.
 
