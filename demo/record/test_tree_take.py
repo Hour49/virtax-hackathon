@@ -114,7 +114,7 @@ class TheTake(unittest.TestCase):
         self.assertGreaterEqual(int(clicks(does)[0].split()[-1]), 1000)
 
     def test_a_tree_that_does_not_show_everybody_asleep_is_not_filmed(self):
-        some = ("1 3 0 0", "0 3 1 0", "0 3 0 1", "0 0 0 0")
+        some = ("1 3 0 0", "0 3 1 0", "0 3 0 1", "0 3 0 0", "0 0 0 0")
         for (code, does, filmed, facts, said), before in zip(together(*(lambda one=one: take(BEFORE=one) for one in some)), some):
             with self.subTest(before):
                 self.assertEqual(code, 1, said)
@@ -122,7 +122,7 @@ class TheTake(unittest.TestCase):
                 self.assertEqual((clicks(does), "take tree" in does, "clicked" in facts), ([], False, False))
 
     def test_the_film_is_complete_only_when_one_leaf_is_awake_and_the_others_sleep(self):
-        some = ("0 4 0 0", "2 2 0 0", "1 2 0 1", "1 2 1 0")
+        some = ("0 4 0 0", "2 2 0 0", "1 2 0 0", "1 2 0 1", "1 2 1 0")
         for (code, _, filmed, facts, said), after in zip(together(*(lambda one=one: take(AFTER=one) for one in some)), some):
             with self.subTest(after):
                 self.assertEqual(code, 1, said)

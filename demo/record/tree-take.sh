@@ -22,6 +22,7 @@ PAGE_SECONDS=${PAGE_SECONDS:-60}       # until a page shows something. The tree 
 CLICK_AFTER=${CLICK_AFTER:-26}         # seconds after the tree was loaded
 STAGE_BROWSER_WORDS="${STAGE_BROWSER_WORDS:-} --remote-debugging-port=0 --remote-debugging-address=127.0.0.1"
 STAGE_ARGUMENTS="with TAKE_FACTS=$TAKE_FACTS"
+FORKS=4 # as many people have a version in the run. A leaf that is missing is no sleeping one
 . "$HERE/lib.sh"
 TAKE=tree
 . "$HERE/pointer.sh"
@@ -61,15 +62,15 @@ says "waiting until everybody sleeps"
 waits "$ASLEEP_SECONDS" told asleep
 # The run has looked at virtax and at our records, and the tree shows our records.
 pages owner goes "$manage/map/tree?words" >/dev/null || gives_up "the tree does not open"
-asleep=$(leaves asleep) loaded=$(pages owner born) || gives_up "the tree can't be read"
-[ "${asleep:-0}" -gt 0 ] && tree_has 0 "$asleep" || gives_up "the tree does not show that everybody sleeps"
+loaded=$(pages owner born) || gives_up "the tree can't be read"
+tree_has 0 "$FORKS" || gives_up "the tree does not show that everybody sleeps"
 loaded=${loaded%.*}
 
 says "the film begins"
 take tree "$MOST_SECONDS" "$STAGE_RUN/film-is-over" &
 film=$!
 waits 30 test -s "$STAGE_RUN/takes/tree.part.mp4"
-notes "asleep: $asleep leaves"
+notes "all $FORKS leaves are asleep"
 it_is_time() { [ "$(now)" -ge $((loaded + CLICK_AFTER * 1000)) ]; }
 waits $((CLICK_AFTER + 10)) it_is_time
 [ "$(pages owner born | cut -d . -f 1)" = "$loaded" ] || gives_up "the tree has loaded itself again before the click"
@@ -81,8 +82,8 @@ notes "Cai has his page $(($(now) - clicked)) ms after the pointer began to move
 tells clicked "$(now)"
 
 says "waiting for his leaf"
-waits "$PAGE_SECONDS" tree_has 1 $((asleep - 1))
-notes "one leaf is awake $(($(now) - clicked)) ms after the pointer began to move, and $((asleep - 1)) sleep"
+waits "$PAGE_SECONDS" tree_has 1 $((FORKS - 1))
+notes "one leaf is awake $(($(now) - clicked)) ms after the pointer began to move, and $((FORKS - 1)) sleep"
 sleep 4 # to be seen
 
 says "the film ends"
