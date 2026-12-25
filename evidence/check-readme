@@ -28,6 +28,7 @@ import sys
 from datetime import date, datetime
 from itertools import zip_longest
 from pathlib import Path
+from statistics import mode
 from typing import NamedTuple
 
 HEADING = "## What ran, and what didn't pass"
@@ -192,12 +193,24 @@ def moved_of(run):
     return versions, [one for one in built if one.get("version") in at_the_end]
 
 
-def always_the_same(passed):
-    """How many wishes were in each of these runs, if all of them went to the same release."""
-    said = [json.loads(only(re.findall(r'^\{"id":.*\}$', text(run), re.M), f"the ledger's row of the update in {run.name}")) for run in passed]
-    if len({(row["from"], row["to"]) for row in said}) != 1:
-        raise Wrong("the runs that passed did not all go to the same release")
-    return len(set.intersection(*(set(row["versions"]) for row in said))), "wishes that are in the ledger's row of the update in each run that passed", GOLDEN_2
+def always_the_same(root, passed):
+    """How many wishes each of these runs had, if all had the same ones and went to the same release. If not all had the same, it is a number that is not the usual one:
+    of those that all had, or of those that any had.
+
+    A release can change and keep its name. So its file is read as it was at the commit of each run, without the owner's checks:
+    they are ours, and were written again between the runs."""
+    wishes, releases = [], []
+    for run in passed:
+        said = text(run)
+        row = json.loads(only(re.findall(r'^\{"id":.*\}$', said, re.M), f"the ledger's row of the update in {run.name}"))
+        commit = only(re.findall(r"^commit: +([0-9a-f]{40})$", said, re.M), f"the commit of {run.name}")
+        release = json.loads(git(root, "show", f"{commit}:releases/{row['to']}/release.json"))
+        wishes.append(set(row["versions"]))
+        releases.append({name: value for name, value in release.items() if name != "owner_checks"})
+        if other := sorted(name for name in releases[0].keys() | release.keys() - {"owner_checks"} if releases[0].get(name) != release.get(name)):
+            raise Wrong(f"{run.name} did not go to the same release as {passed[0].name}: another {', '.join(other)}")
+    each, some = len(set.intersection(*wishes)), len(set.union(*wishes))
+    return each if each != mode(map(len, wishes)) else some, "wishes in the ledger's row of the update, the same ones in each run that passed", GOLDEN_2
 
 
 def an_update(root, row):
@@ -214,7 +227,7 @@ def an_update(root, row):
     runs = updates(root)
     return [
         Count("Passed {}", [runs.that_passed()]),
-        Count("always with the same {} wishes and release", [always_the_same(runs.passed)]),
+        Count("always with the same {} wishes and release", [always_the_same(root, runs.passed)]),
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("{} of {} wishes came along", [
             (len(moved), "wishes whose new version runs at the end", run),
@@ -679,9 +692,11 @@ def our_history(root):
 
 def our_guess(root):
     before = [row for row in show.rows(data(root / FAULTS_BEFORE)) if row["id"].startswith("F")]
-    noticed, faults = only(re.findall(r"\bthat is (\d+) of (\d+)\.", text(root / EXPECTED_FAULTS)), "how many faults we expected to notice")
+    guess = text(root / EXPECTED_FAULTS)
+    noticed, faults = map(int, only(re.findall(r"\bthat is (\d+) of (\d+)\.", guess), "how many faults we expected to notice"))
     return [
-        Count("{} of {} planted faults will be noticed", [(int(noticed), "set, what we expected", EXPECTED_FAULTS), (int(faults), "set, what we expected", EXPECTED_FAULTS)]),
+        Count("{} of {} planted faults will be noticed", [(noticed, "set, what we expected", EXPECTED_FAULTS), (faults, "set, what we expected", EXPECTED_FAULTS)]),
+        Count("({} had run before)", [(faults - len(re.findall(r"^\| F\d+,", guess, re.M)), "of these faults have no row in our guess", EXPECTED_FAULTS)]),
         Count("wrong, it was {}", [(sum(any(row["seen"]) for row in before), "faults that some test noticed in the first run of the forty", FAULTS_BEFORE)]),
     ]
 
