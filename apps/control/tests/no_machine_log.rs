@@ -145,3 +145,38 @@ fn the_log_says_why_the_database_or_the_ledger_failed_a_page() {
         assert!(!line.contains("hello") && !line.contains(ANA), "{line}");
     }
 }
+
+/// Whoever loads a broken page again and again must not fill the disk.
+#[test]
+fn a_page_that_fails_again_and_again_gets_one_line_in_ten_seconds() {
+    let lines = lines(async {
+        let stage = Stage::new().await;
+        stage.moves_to(ANA, "steps").await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let database_fails = async || {
+            stage.live.faults.next(LiveCall::Access, LiveFault::Fails);
+            tab.get("/").await;
+        };
+        for _ in 0..50 {
+            database_fails().await;
+        }
+        // The ledger has a line of its own.
+        stage
+            .ledger
+            .faults
+            .next(LedgerCall::Read, LedgerFault::Fails);
+        tab.get("/").await;
+        stage.clock.pass(9);
+        database_fails().await;
+        stage.clock.pass(1);
+        database_fails().await;
+    });
+    let [first, ledger, later] = &lines[..] else {
+        panic!("{lines:#?}")
+    };
+    assert!(first.contains("the database failed"), "{first}");
+    assert!(first.contains("unsaid_before=0"), "{first}");
+    assert!(ledger.contains("the ledger"), "{ledger}");
+    assert!(ledger.contains("unsaid_before=0"), "{ledger}");
+    assert!(later.contains("unsaid_before=50"), "{later}");
+}
