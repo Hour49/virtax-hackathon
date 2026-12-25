@@ -28,7 +28,8 @@ why=$(timeout 20 docker version 2>&1 >/dev/null) ||
 # The browsers are the last part, and one can miss a library of the system. So each starts once.
 timeout 60 node --input-type=module -e 'import { BROWSERS } from "./evidence/browser/browsers.js";
     for (const start of Object.values(BROWSERS)) await (await start()).close();' ||
-    stop "A browser does not start, see above. In evidence/browser: npx playwright-core install chromium firefox"
+    stop "A browser does not start, see above. In evidence/browser: npx playwright-core install chromium firefox" \
+        "If shared libraries are missing, there too: npx playwright-core install-deps chromium firefox"
 
 work=$(mktemp -d)
 clean() {

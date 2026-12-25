@@ -121,8 +121,10 @@ class LooksFirst(unittest.TestCase):
 
     def test_the_attacks_start_the_browsers_once_before_they_build(self):
         """They are the last part. A browser that nobody has installed, or that misses a library of the system, would be found after minutes."""
-        why = "Host system is missing dependencies to run browsers."
-        self.assertIn(why, self.is_said("evidence/attacks/run.sh", "A browser does not start", node=f"echo '{why}' >&2; exit 1"))
+        why = "chrome-headless-shell: error while loading shared libraries: libnspr4.so: cannot open shared object file"
+        said = self.is_said("evidence/attacks/run.sh", "A browser does not start", node=f"echo '{why}' >&2; exit 1")
+        for part in (why, "playwright-core install chromium firefox", "playwright-core install-deps chromium firefox"):
+            self.assertIn(part, said)
 
 
 if __name__ == "__main__":
