@@ -110,6 +110,10 @@ pub enum CheckError {
     /// one can repair that.
     #[error("the check cannot be used on this page: {why}")]
     NotTyped { why: String },
+    /// Something of ours failed before anybody opened a page, so no version can have caused it. The comparison
+    /// says this if it can't learn who is in the school.
+    #[error(transparent)]
+    NotBegun(StoreError),
     #[error(transparent)]
     Visit(#[from] VisitError),
 }
@@ -169,7 +173,8 @@ pub struct Rebuilt {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RebuildError {
-    /// The answer breaks the format, or one of its blocks does not fit. It counts as a try.
+    /// The answer breaks the format, or one of its blocks does not fit. Or nobody was asked: the files of the new
+    /// parent can't be made again, are too large for the AI, or are no text. It counts as a try.
     #[error("the change cannot be used: {why}")]
     NotUsable { why: String },
     /// `ModelError` says which of them count as a try.

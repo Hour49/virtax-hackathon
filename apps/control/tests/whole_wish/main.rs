@@ -11,8 +11,11 @@
 mod apps;
 #[path = "../whole_update/docker.rs"]
 mod docker;
+#[path = "../golden_1/live/line.rs"]
+mod line;
 mod person;
 mod stage;
+mod stands;
 #[path = "../whole_update/virtax.rs"]
 mod virtax;
 #[allow(dead_code)]
@@ -398,6 +401,13 @@ async fn a_change_that_fails_the_wishs_own_test_is_never_ready_to_try() {
     on_the_stage(fails_its_own_test).await;
 }
 
+/// For the people and the owner of `evidence/golden-1`, who are other programs: a wish, and then release 2.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh, and whoever asks it"]
+async fn a_wish_goes_through_an_update_while_the_script_asks() {
+    on_the_stage(stands::answers).await;
+}
+
 async fn on_the_stage<F>(path: impl FnOnce(Arc<Server>, Arc<Open>) -> F)
 where
     F: Future<Output = ()> + Send + 'static,
@@ -419,4 +429,5 @@ where
         server.says_why(&database).await;
         std::panic::resume_unwind(failed.into_panic());
     }
+    server.virtax.docker.stood_still();
 }

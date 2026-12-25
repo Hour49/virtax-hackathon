@@ -10,6 +10,7 @@ mod http1;
 mod pages;
 mod passes;
 mod postgres;
+mod pupil_text;
 mod room;
 mod store;
 mod town;
@@ -40,6 +41,10 @@ pub enum Defence {
     FormId,
     /// Everybody has a machine of their own.
     OwnMachine,
+    /// The policy of each page of the app forbids scripts.
+    PagePolicy,
+    /// And so does the frame around it.
+    ClosedFrame,
 }
 
 #[derive(Serialize)]

@@ -214,8 +214,14 @@ impl Router {
             },
             |show| self.outer_origin(show),
         );
+        // Also without the frame around it, for example in a tab of its own.
+        let scripts = if self.settings.app_has_scripts {
+            "'self' 'unsafe-inline'"
+        } else {
+            "'none'"
+        };
         let policy = format!(
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; frame-ancestors {parent}"
+            "default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; frame-ancestors {parent}"
         );
         let policy = HeaderValue::from_str(&policy).unwrap_or_else(|_| HeaderValue::from_static(
             "default-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'; frame-ancestors 'none'"));
@@ -240,6 +246,9 @@ impl Router {
         if html.len() > 2 * self.settings.request_bytes + MARKUP_BYTES {
             page = match page {
                 OurPage::SaveUnknown { .. } => OurPage::SaveUnknown {
+                    typed: Typed(Vec::new()),
+                },
+                OurPage::TooManySaves { .. } => OurPage::TooManySaves {
                     typed: Typed(Vec::new()),
                 },
                 OurPage::Refused

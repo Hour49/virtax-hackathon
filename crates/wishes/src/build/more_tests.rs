@@ -3,6 +3,8 @@
 
 use super::steps::{Asked, plan};
 use super::{Builder, End, NewWish, No, NotYet, Ports, Settings};
+use crate::owner::ForOwner;
+use crate::versions::Machines;
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
@@ -15,7 +17,7 @@ use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
-use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
@@ -26,7 +28,7 @@ use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
-    built, family, file, operation, person, release, school_time, version, wish as version_of,
+    family, file, operation, person, release, school_time, version, wish as version_of,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault};
@@ -167,21 +169,9 @@ impl Setup {
 
     /// A version on top of another one, as it is after its wish was accepted.
     fn add_version(&self, id: &str, parent: AppVersion) -> VersionRecord {
-        let row = run(async {
-            let base = self.ledger.base(&release("release-1")).await.unwrap();
-            let build = NewBuild {
-                version: version(id),
-                parent: base.unwrap().point,
-                files: vec![],
-            };
-            let mut row = built(id);
-            let point = self.fleet.publish(&build).await.unwrap();
-            row.build.as_mut().unwrap().clean_point = point;
-            row
-        });
-        let row = VersionRecord { parent, ..row };
-        run(self.ledger.save_version(&row)).unwrap();
-        row
+        let page = format!("CHANGE 1\nNEW pages/{id}.php\nCONTENT\nPage of {id}\nEND\nDONE");
+        let machines = Machines::new(&self.fleet, &self.platform, &self.ledger);
+        machines.add_version(id, parent, "release-1", &page)
     }
 
     /// The program ends in the middle of the first `copy_world`: one machine is there, and nobody has
@@ -360,8 +350,9 @@ fn a_wish_needs_the_check_of_every_earlier_one() {
     retired(&first);
     let asked = setup.model.asked().len();
     let end = run(setup.builder.start(on_second("late")));
+    let reason = ForOwner::EarlierCheck;
     let why = "The check of the earlier wish first is gone.".to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     assert_eq!(setup.model.asked().len(), asked);
 }
 
@@ -425,8 +416,9 @@ fn a_field_that_takes_no_text_uses_up_the_try() {
 
     // No other try comes, so the owner has to see that the check was refused.
     let (end, setup) = refused_until(5);
+    let reason = ForOwner::NoTextField;
     let why = NOT_TYPED.to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     assert_eq!(setup.state(), WishState::NotBuilt);
 }
 
@@ -695,8 +687,9 @@ fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
         _ => Ok(check_run(check, &[(1, 2, AmbiguousTarget)]).unwrap()),
     });
     let end = run(setup.builder.start(wish()));
+    let reason = ForOwner::MoreThanOneFits;
     let why = "Scene 1, step 2: more than one thing on the page fits.".to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     // Until then, the writer of the code had its three tries.
     assert_eq!(setup.model.asked().len(), 4);
     assert_eq!(setup.state(), WishState::NotBuilt);
@@ -713,6 +706,48 @@ fn an_app_that_cannot_be_read_is_for_the_owner() {
     assert_eq!(setup.state(), WishState::NotBuilt);
     assert_eq!(setup.model.asked(), []);
     assert_eq!(setup.platform.everything(), setup.before);
+}
+
+/// Nothing of any wish is in it yet. So this is about us: virtax has called its start off, say, or doesn't take our key.
+/// As for the owner, it would end every new wish for as long as it lasts.
+#[test]
+fn a_main_app_whose_start_is_refused_only_delays_a_new_wish() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    for call in [PlatformCall::Fork, PlatformCall::Arrived] {
+        let setup = with_runs(&answers, |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            _ => passes(check),
+        });
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        let end = run(setup.builder.start(wish()));
+        assert!(
+            matches!(end, Err(NotYet::Later { .. })),
+            "{call:?}: {end:?}"
+        );
+        assert_eq!(setup.model.asked(), [], "{call:?}");
+        assert_eq!(setup.platform.everything(), setup.before, "{call:?}");
+        let end = run(setup.builder.go_on(&wish().version));
+        assert!(matches!(end, Ok(End::Checked(_))), "{call:?}: {end:?}");
+    }
+}
+
+/// It can be our key or a full disk, and then nobody has to look for a large file.
+#[test]
+fn a_refusal_of_virtax_is_no_fault_of_the_files() {
+    let refused = |call| {
+        let setup = setup();
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        run(setup.builder.start(wish()))
+    };
+    // No machine starts, so the wish waits.
+    let end = refused(PlatformCall::Fork);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    // It runs, and its files can't be read.
+    let end = refused(PlatformCall::Files);
+    let Ok(End::No(No::Owner { reason, .. })) = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!(reason, ForOwner::AppNotRead);
 }
 
 /// Its code is for the older release, and the test school is the one of the live release.

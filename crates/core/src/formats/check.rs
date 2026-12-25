@@ -453,6 +453,8 @@ pub enum FailureReason {
     /// one control two names.
     AmbiguousTarget,
     RequestFailed,
+    /// An answer came, and it is over a limit of the page reader or of the visit. Nobody knows what stands on it.
+    PageTooLarge,
     RecordNotFound,
     InvalidFieldValue,
 }

@@ -8,6 +8,8 @@
     "shown": "node shown.js",
     "starting": "node starting.js",
     "bar": "node bar.js",
+    "programs": "node programs.js",
+    "end-it": "node end-it.js",
     "slow": "node slow.js",
     "tree": "node tree.js"
   },

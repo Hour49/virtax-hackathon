@@ -6,6 +6,7 @@ use super::question::AboutCode;
 use super::rebuild::made_by;
 use super::steps::{Asked, Done, Job, LAST_TRY, Stop, Unusable, later, used_up};
 use super::{No, NotUsable};
+use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -74,7 +75,8 @@ impl Job {
         let built = match self.build(app, &checks, &question, &answer).await {
             // No other try comes, so the owner has to see that the check was refused.
             Err(Stop::NotTyped { why }) if try_number == LAST_TRY => {
-                Err(Stop::No(No::Owner { why }))
+                let reason = ForOwner::NoTextField;
+                Err(Stop::No(No::Owner { reason, why }))
             }
             Err(Stop::NotTyped { .. }) => Err(NotUsable(TEXT_FIELD.to_owned()).into()),
             built => built,
@@ -131,11 +133,12 @@ impl Job {
                 return Err(Stop::No(if checks.is_empty() {
                     No::Updated
                 } else {
+                    let reason = ForOwner::EarlierCheck;
                     let why = format!("The check of the earlier wish {id} is gone.");
-                    No::Owner { why }
+                    No::Owner { reason, why }
                 }));
             };
-            checks.push((family, build.check));
+            checks.push((family, build.check.to_run().clone()));
             version = parent;
         }
         Ok(checks)
@@ -153,7 +156,8 @@ fn what_failed(run: &CheckRun, note: &str, is_last_try: bool) -> Stop {
         Some(failure) if is_last_try && failure.reason == FailureReason::AmbiguousTarget => {
             let place = place(failure);
             let why = format!("{note}{place}: more than one thing on the page fits.");
-            Stop::No(No::Owner { why })
+            let reason = ForOwner::MoreThanOneFits;
+            Stop::No(No::Owner { reason, why })
         }
         Some(failure) => NotUsable(format!("{note}{}", json!(failure))).into(),
         None => later("a run neither passed nor failed"),

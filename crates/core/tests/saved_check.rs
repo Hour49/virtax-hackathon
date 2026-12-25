@@ -260,10 +260,10 @@ fn a_check_never_gets_more_names_than_it_can_have() {
     assert_eq!(count(&next(&last, ("Shade", "Tone"))), 32);
 }
 
-/// As `BuildHash::of` makes it.
+/// Of the build with this check.
 fn hash(check: &SavedCheck) -> Hash {
     let (on, files) = build();
-    Hash::of(&serde_json::to_vec(&(on, files, check)).unwrap())
+    BuildHash::of(&on, &files, check).unwrap().0
 }
 
 fn build() -> (BuiltOn, BTreeMap<FilePath, Hash>) {
@@ -282,9 +282,10 @@ fn without_a_new_text_a_build_keeps_its_row_and_its_hash() {
     let read: SavedCheck = serde_json::from_str(&row).unwrap();
     assert_eq!(read, saved);
     assert_eq!(*read.to_run(), check);
+    // As it was counted while a build had only the frozen check.
     let (on, files) = build();
-    let as_before = BuildHash::of(&on, &files, &check).unwrap();
-    assert_eq!(hash(&saved), as_before.0);
+    let as_before = serde_json::to_vec(&(on, files, check)).unwrap();
+    assert_eq!(hash(&saved), Hash::of(&as_before));
 }
 
 /// The value was counted by another program (Python's `json` and `hashlib`). If it changes, every yes to a build

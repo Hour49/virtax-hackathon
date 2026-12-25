@@ -44,11 +44,11 @@ async fn ends_for_the_owner(town: &Town) -> [(String, String); 2] {
     let (builder, trials) =
         town.program(|program| (program.builder.clone(), program.trials.clone()));
     let not_read = match builder.look(&made[0].id).await {
-        Ok(Look::Ended(End::No(No::Owner { why }))) => why,
+        Ok(Look::Ended(End::No(No::Owner { why, .. }))) => why,
         other => panic!("{other:?}"),
     };
     let not_started = match trials.look(&made[1].author, &made[1].id).await {
-        Err(Problem::Owner { why }) => why,
+        Err(Problem::Owner { why, .. }) => why,
         other => panic!("{other:?}"),
     };
     [

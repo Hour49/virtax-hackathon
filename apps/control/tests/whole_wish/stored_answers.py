@@ -7,6 +7,12 @@ file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pa
 compare the app and the test school: whether the answers fit those is what the wish's own test finds out.
 
 With a file `wrong` in that folder, the code gives its page another link than the wish's own test looks for.
+
+It has the answers to a second sentence too, for `whole-wish.sh update`: those of the run of golden path 1 on virtax on
+24 December 2026, 18:31 UTC. That code reads the field `deadline` of a task, which release 2 calls `due_at`: git can move it, but its page
+is an error then. When the update asks for it again, the answer is the same code with the new names of release 2. **We have changed those names, and
+no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
+git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
 """
 import hashlib
 import json
@@ -15,7 +21,10 @@ import re
 import sys
 from pathlib import Path
 
-STORED = Path(__file__).resolve().parents[4] / "evidence/ten-wishes/run/wish-03"
+EVIDENCE = Path(__file__).resolve().parents[4] / "evidence"
+STORED = EVIDENCE / "ten-wishes/run/wish-03"
+SECOND = "Show me one page with what my child still has to hand in."
+SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
 MODEL = "claude-opus-5-6"
 # The files crates/wishes/src/build/prompts/NAME.md of the run on 24 December 2026. After a change of a prompt, the AI
 # has to be asked again: don't put a new number here for an old answer.
@@ -28,6 +37,13 @@ AGAIN = {"YOUR LAST ANSWER", "WHY IT CANNOT BE USED", "AN EARLIER CHANGE", "WHAT
 
 # In the stored code, once.
 LINK, WRONG_LINK = "'menu' => 'This week'", "'menu' => 'That week'"
+# In pages/home.php of release 1. Release 2 has other words there.
+SHARED = "        . '<p>All the work shared with you, in deadline order.</p>'"
+COLLIDES = f"CHANGE 1\nFILE pages/home.php\nSEARCH\n{SHARED}\nREPLACE\n{SHARED.replace('order.', 'order, for you.')}\nEND\n"
+
+
+# In the stored code of the second sentence: what release 2 has renamed.
+RENAMED = {"['deadline']": "['due_at']", "Deadline: ": "Due date and time: "}
 
 
 class Unknown(Exception):
@@ -42,34 +58,59 @@ def parts(question):
     return dict(zip(pieces[2::3], pieces[3::3]))
 
 
-def answer(instructions, model, question, is_wrong):
+def stored(sentence, prompt):
+    """The role that the stored answer to this sentence was for, the answer, its tokens and its price."""
+    kind, version = prompt.rsplit("-", 1)
+    if sentence == SECOND:
+        lines = [json.loads(line) for line in (SECOND_RUN / "spent.jsonl").read_text(encoding="utf-8").splitlines()]
+        first = next(line for line in lines if (line.get("prompt"), line.get("prompt_version")) == (kind, int(version)))
+        [paid] = [line for line in lines if line.get("call") == first["call"] and "cost" in line]
+        text = json.loads((SECOND_RUN / "answers" / f"{first['question']}.json").read_text(encoding="utf-8"))["text"]
+        return "parent", text, paid["input_tokens"], paid["output_tokens"], paid["cost"]
+    result = json.loads((STORED / "result.json").read_text(encoding="utf-8"))
+    if sentence != result["words"]:
+        raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r} or {SECOND!r}")
+    [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
+    text = (STORED / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+    return result["role"], text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
+
+
+def answer(instructions, model, question, is_wrong=False, collides=False):
     """Which question it is, and what `claude --output-format json` would print."""
     prompt = PROMPTS.get(hashlib.sha256(instructions).hexdigest())
     if not prompt:
         raise Unknown("the instructions are none of those that the stored answers were for")
     if model != MODEL:
         raise Unknown(f"{prompt}: the stored answers are from {MODEL}, and not from {model}")
-    result = json.loads((STORED / "result.json").read_text(encoding="utf-8"))
     about = parts(question)
-    for name, wanted in (("THE WISH", result["words"]), ("WHO ASKS", result["role"])):
-        if about.get(name, "").strip() != wanted:
-            raise Unknown(f"{prompt}: {name} is {about.get(name)!r}, and not {wanted!r}")
-    if again := AGAIN & about.keys():
+    sentence = about.get("THE WISH", "").strip()
+    role, text, read, written, price = stored(sentence, prompt)
+    again = AGAIN & about.keys()
+    # An update asks without the role: the earlier change shows for whom it is.
+    is_code = prompt.startswith("wish-code-")
+    is_the_update = is_code and sentence == SECOND and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about
+    if about.get("WHO ASKS", "").strip() != role and not is_the_update:
+        raise Unknown(f"{prompt}: WHO ASKS is {about.get('WHO ASKS')!r}, and not {role!r}")
+    if again and not is_the_update:
         # What was wrong with the first answer is in there, and nobody else will say it.
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
-    [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
-    kind = prompt.rsplit("-", 1)[0]
-    text = (STORED / f"{kind}-try-1.txt").read_text(encoding="utf-8")
-    if is_wrong and kind == "wish-code":
+    if collides and is_code and sentence == SECOND:
+        text = COLLIDES + text.removeprefix("CHANGE 1\n")
+    elif is_the_update:
+        for old, new in RENAMED.items():
+            if old not in text:
+                raise Unknown(f"{prompt}: the stored code has no {old}")
+            text = text.replace(old, new)
+    if is_wrong and is_code:
         if text.count(LINK) != 1:
             raise Unknown(f"{prompt}: the stored code has no link to make wrong")
         text = text.replace(LINK, WRONG_LINK)
-    tokens = {"inputTokens": asked["input_tokens"], "outputTokens": asked["output_tokens"],
+    tokens = {"inputTokens": read, "outputTokens": written,
               "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}
     return prompt, {
         "type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "stop_reason": "end_turn",
         "api_error_status": None, "result": text,
-        "total_cost_usd": asked["list_price_micro_dollars"] / 1e6, "modelUsage": {model: tokens},
+        "total_cost_usd": price / 1e6, "modelUsage": {model: tokens},
     }
 
 
@@ -84,7 +125,8 @@ def main():
     said = config / "asked"
     try:
         instructions = Path(after("--system-prompt-file")).read_bytes()
-        prompt, line = answer(instructions, after("--model"), sys.stdin.read(), (config / "wrong").exists())
+        prompt, line = answer(instructions, after("--model"), sys.stdin.read(),
+                              *((config / name).exists() for name in ("wrong", "collides")))
     except Unknown as why:
         with said.open("a", encoding="utf-8") as file:
             file.write(f"REFUSED {' '.join(str(why).split())}\n")

@@ -6,11 +6,13 @@ pub mod facts;
 mod installation;
 pub mod kept_pages;
 pub mod live;
+#[cfg(feature = "offline")]
 mod offline;
+pub mod offline_command;
 mod passes;
-mod people;
 pub mod recovering;
 pub mod releases;
+pub mod school;
 pub mod system;
 pub mod tidying;
 
@@ -29,7 +31,6 @@ use crate::updates::{Connected, OwnersUpdate};
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Method, Request, Response};
-use people::invented_people;
 use std::fmt::Display;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -50,7 +51,7 @@ use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
-use yours_testkit::school::School;
+use yours_core::time::Time;
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
 use yours_wishes::accept::{self, Trials};
@@ -198,11 +199,12 @@ pub async fn mount_with(
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
     let access = access(&ports, pass_key);
-    let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    let school = school::invented().map_err(|why| WiringError::School(why.to_string()))?;
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, school.people);
     pages.owners.clone_from(&owners);
     pages.sentence = sentence;
     pages.has_ai = ports.ai.is_some();
-    let observations = visits_to_test_worlds(&ports, access.clone());
+    let observations = visits_to_test_worlds(&ports, access.clone(), school.now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
     made.write_down_yeses().await;
@@ -280,8 +282,9 @@ fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
     ))
 }
 
-/// `access` is the one of the data endpoint, or every page would be refused.
-fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
+/// `access` is the one of the data endpoint, or every page would be refused. Every test world has the time of the
+/// invented school.
+fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>, fixed_time: Time) -> Arc<Visits> {
     let outside = visits::Outside {
         live: ports.live.clone(),
         release: ports.release.clone(),
@@ -291,8 +294,6 @@ fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
         clock: ports.clock.clone(),
         ids: ports.ids.clone(),
     };
-    // Every test world has the time of the invented school.
-    let fixed_time = School::invented().now.0;
     Arc::new(Visits::new(outside, visits::Settings::new(fixed_time)))
 }
 
@@ -460,6 +461,11 @@ pub enum WiringError {
     Randomness,
     #[error("invalid offline seed")]
     OfflineSeed,
+    #[error("contracts/seed.json can't be read: {0}")]
+    School(String),
+    /// It was built without the feature `offline`.
+    #[error("this program has no fakes in it, so it can't run the offline profile")]
+    NoFakes,
 }
 
 /// `port` is where the public listener really is: the settings may leave the choice to the system.
@@ -470,6 +476,9 @@ pub async fn connect(
     steps: &StartSteps,
 ) -> Result<Parts, WiringError> {
     match &settings.outside {
+        #[cfg(not(feature = "offline"))]
+        Outside::Fakes => Err(WiringError::NoFakes),
+        #[cfg(feature = "offline")]
         Outside::Fakes => {
             let owners = settings.owners.clone();
             offline::connect(visitors(settings, port), owners, settings.school).await

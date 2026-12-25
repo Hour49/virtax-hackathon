@@ -56,6 +56,12 @@ fn pages(typed: Option<Typed>) -> Vec<(OurPage, &'static str)> {
             "We don't know whether this was saved. Please look before you send it again.",
         ),
         (
+            OurPage::TooManySaves {
+                typed: must.clone(),
+            },
+            "This version has saved too much today. Your last change was not saved.",
+        ),
+        (
             given_back(GivenBack::AppUpdated),
             "The app was updated, please check and send again.",
         ),
@@ -128,7 +134,10 @@ fn the_page_about_slow_data_has_one_title_of_its_own() {
 fn only_the_pages_that_know_say_that_nothing_was_saved() {
     for (page, _) in pages(Some(typed())) {
         let says = text(&html(&page)).contains("Nothing was saved");
-        let knows = !matches!(page, OurPage::SaveUnknown { .. });
+        let knows = !matches!(
+            page,
+            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+        );
         assert_eq!(says, knows, "{page:?}");
     }
 }
@@ -148,15 +157,19 @@ fn only_the_page_that_loads_itself_again_says_so() {
     }
 }
 
-/// We don't have the text any more, but the browser usually does.
+/// We don't have the text, and not every browser keeps it: Firefox forgets it, because our pages are `no-store`.
 #[test]
-fn a_save_that_was_not_read_says_so_and_how_to_get_the_text_back() {
+fn a_save_that_was_not_read_says_so_and_promises_nothing_about_the_text() {
     for page in [OurPage::TooLarge, OurPage::TooSlow] {
         let html = html(&page);
         let text = text(&html).to_lowercase();
         assert!(text.contains("nothing was saved"), "{page:?}: {html}");
-        assert!(text.contains("go back"), "{page:?}: {html}");
-        assert!(text.contains("usually"), "{page:?}: {html}");
+        let who_has_it =
+            "if you go back, some browsers still have what you typed, and others don't.";
+        assert!(text.contains(who_has_it), "{page:?}: {html}");
+        assert!(!text.contains("usually"), "{page:?}: {html}");
+        let next_time = "copy it before you send it again.";
+        assert!(text.contains(next_time), "{page:?}: {html}");
     }
 }
 

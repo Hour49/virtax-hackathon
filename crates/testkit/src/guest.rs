@@ -5,6 +5,7 @@ use crate::platform::{FakePlatform, PlatformCall};
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use yours_core::Answer;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::ids::MachineId;
@@ -36,8 +37,21 @@ pub struct Visit<'a> {
 pub trait GuestApp: Send + Sync {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError>;
 
+    /// What this request costs. Whoever waits less gets no answer.
+    fn needs(&self, _: &Inside, _: &PageRequest) -> Needs {
+        Needs::default()
+    }
+
     /// `Workspace::run`.
     fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult;
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Needs {
+    /// It has the one processor of the machine for so long, also when nobody waits for the answer any more.
+    pub computes: Duration,
+    /// It only waits for so long, and others can go on.
+    pub waits: Duration,
 }
 
 #[derive(Clone)]
@@ -45,6 +59,8 @@ pub(crate) struct Guest {
     pub address: IpAddr,
     app: Arc<dyn GuestApp>,
     inside: Arc<Mutex<Inside>>,
+    /// The work that is left of the requests that nobody waits for any more.
+    left: Arc<Mutex<Duration>>,
 }
 
 impl Guest {
@@ -53,7 +69,23 @@ impl Guest {
             address: IpAddr::from([0, 0, 0, 0]),
             app,
             inside: Arc::new(Mutex::new(inside)),
+            left: Arc::default(),
         }
+    }
+
+    /// One request after the other gets the processor, as if everybody asked only when the one before is answered or
+    /// given up. `false`: the time is over before the answer is there.
+    fn is_in_time(&self, request: &PageRequest, time: Duration) -> bool {
+        let Needs { computes, waits } = self.app.needs(&lock(&self.inside), request);
+        let mut left = lock(&self.left);
+        let work = *left + computes;
+        let is_in_time = work + waits <= time;
+        *left = if is_in_time {
+            Duration::ZERO
+        } else {
+            work.saturating_sub(time)
+        };
+        is_in_time
     }
 
     /// Another machine, which goes on from the same state. `clone` is the same machine.
@@ -68,6 +100,19 @@ impl Guest {
 
 /// The text that breaks a `PlainApp` in any of its files.
 pub const BROKEN: &str = "SYNTAX ERROR";
+
+/// The health page of a `PlainApp` with this in one of its files computes for so many seconds.
+pub fn computes(seconds: u64) -> String {
+    format!("{COMPUTES}{seconds}")
+}
+
+/// The same, but it only waits.
+pub fn waits(seconds: u64) -> String {
+    format!("{WAITS}{seconds}")
+}
+
+const COMPUTES: &str = "SECONDS THAT THE HEALTH PAGE COMPUTES: ";
+const WAITS: &str = "SECONDS THAT THE HEALTH PAGE WAITS: ";
 
 /// A small app without data. `/` shows the file `pages/home.php` as it is, and `/steps` shows
 /// `pages/steps.php`. It remembers what was sent to a page and shows it below. `/health` says if all
@@ -127,6 +172,23 @@ impl PlainApp {
 impl GuestApp for PlainApp {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
         Box::pin(async move { Ok(Self::page(&visit)) })
+    }
+
+    fn needs(&self, inside: &Inside, request: &PageRequest) -> Needs {
+        if request.path != "/health" {
+            return Needs::default();
+        }
+        let seconds = |what: &str| {
+            let texts = inside.files.values().filter_map(|text| {
+                let text = String::from_utf8_lossy(text);
+                text.strip_prefix(what)?.parse::<u64>().ok()
+            });
+            Duration::from_secs(texts.sum())
+        };
+        Needs {
+            computes: seconds(COMPUTES),
+            waits: seconds(WAITS),
+        }
     }
 
     fn command(&self, inside: &mut Inside, _: &[String]) -> CommandResult {
@@ -257,6 +319,10 @@ impl Dialer for FakePlatform {
                 request,
                 inside: &guest.inside,
             };
+            if !guest.is_in_time(request, limits.time) {
+                let why = "the time limit".to_owned();
+                return Err(DialError::NoAnswer { why });
+            }
             // The app may ask other fakes, and this one too, so nothing is locked while it works.
             let page = guest.app.answer(visit).await?;
             if let Some(lost) = lost {

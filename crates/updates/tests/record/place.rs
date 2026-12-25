@@ -143,6 +143,7 @@ fn a_failure_says_what_and_where() {
         Fault::Headers,
         Fault::Styles,
         Fault::Content,
+        Fault::Names,
         Fault::Reads,
         Fault::Saves,
         Fault::Status,

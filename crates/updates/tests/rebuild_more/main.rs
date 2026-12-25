@@ -91,8 +91,11 @@ fn answers(story: &Story, number: u8, broken: Broken) -> Result<How, NoBuild> {
     let answer = stage.tries(&order).map(|made| made.how);
     if let Err(error) = &answer {
         assert_eq!(stage.left(), NOTHING);
-        let is_ours = matches!(error, NoBuild::NotNow { .. });
-        assert!(is_ours || !error.to_string().contains(WORDS), "{error}");
+        let goes_to_the_ai = matches!(error, NoBuild::NotUsable { .. });
+        assert!(
+            !goes_to_the_ai || !error.to_string().contains(WORDS),
+            "{error}"
+        );
     }
     stage.breaks(Broken::default());
     stage.retire(&order.version);
@@ -157,16 +160,17 @@ fn a_machine_that_ends_itself_holds_up_nobody() {
             let answer = answers(story, 1, start(app, error.clone()));
             assert_eq!(answer, Ok(How::CarriedOver), "{app:?}: {error:?}");
         }
-        // When the new version is published from it, and at the look of `Rebuild`.
-        let looks = [
-            start(App::NewParent, error.clone()),
-            Broken {
-                answer: Some(error.into()),
-                ..Broken::default()
-            },
-        ];
-        for broken in looks {
-            only_a_wish_as_parent_costs_a_try(2, &broken);
+        // When the new version is published from it.
+        let broken = start(App::NewParent, error.clone());
+        only_a_wish_as_parent_costs_a_try(2, &broken);
+        // `Rebuild` starts only main apps, so this is never about the parent.
+        let broken = Broken {
+            answer: Some(error.into()),
+            ..Broken::default()
+        };
+        for story in [&on_a_wish, &on_the_main_app] {
+            let answer = answers(story, 2, broken.clone());
+            assert!(!costs_a_try(&answer), "{broken:?}: {answer:?}");
         }
     }
     // While the fork for the new version starts, with and without a question before it.
@@ -198,9 +202,9 @@ fn a_short_trouble_with_the_old_main_app_pays_no_question() {
             let stage = Stage::new(&story);
             let order = stage.order(1);
             stage.breaks(broken.clone());
-            let answer = stage.tries(&order);
-            let waits = matches!(answer, Err(NoBuild::NotNow { .. }));
-            assert!(waits, "{broken:?}: {answer:?}");
+            let answer = stage.tries(&order).map(|made| made.how);
+            // Which of the two it is, `rebuild/trouble.rs` says.
+            assert!(!costs_a_try(&answer), "{broken:?}: {answer:?}");
             // The trouble is over, and the same try comes again.
             stage.breaks(Broken::default());
             assert_eq!(stage.good(&order).how, How::CarriedOver);

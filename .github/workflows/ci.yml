@@ -36,6 +36,9 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      # `--all-targets` turns the feature `offline` on, so the program that people install is looked at by itself.
+      - name: Clippy for the program without the fakes
+        run: cargo clippy --locked -p control --bins -- -D warnings
       - name: Install cargo-deny
         run: |
           cd "$RUNNER_TEMP"
@@ -47,10 +50,11 @@ jobs:
       - name: Licences and known security problems
         run: cargo deny --locked check
 
-  # A job of its own: without a cache, it alone takes about 8 minutes.
+  # A job of its own. Without a cache we expect 10 to 17 minutes on 2 processors (calculated on 24 December 2026
+  # from a run elsewhere: 572 processor seconds to build and 193 to test).
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,9 +64,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked
-      - name: Room left on the disk
+      # After the tests: both write the same program file.
+      - name: The program without the fakes
+        run: apps/control/tests/without-the-fakes.sh
+      - name: The runner, and the room left on its disk
         if: always()
         run: |
+          nproc
+          free -g
           df -h .
           du -sh target
 
@@ -104,9 +113,11 @@ jobs:
         run: bash crates/adapters/postgres/tests/run-postgres.sh
 
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
+  # Its limit is longer than a build without a cache (5 to 10 minutes, calculated) and the time that whole-update.sh
+  # gives itself (17 minutes), so that the script can still say what hangs.
   live-profile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash # with pipefail, so that tee doesn't hide a failure
@@ -231,9 +242,10 @@ jobs:
           test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  # It builds all of `control` too: 5 to 10 minutes without a cache (calculated), and its tests may take 5.
   release-checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash

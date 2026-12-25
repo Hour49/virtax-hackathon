@@ -6,7 +6,8 @@
 # SHOWN is the folder that the run kept beside its result file (golden-2-<time>-shown/): for each person
 # <person>-before.html and <person>-after.html, the page as it came through the router, and beside each the style
 # sheet that this page asked for (<person>-before.css, <person>-after.css). OUT gets <person>-before.png and
-# <person>-after.png, 520 by 700, for the four people of the page. These are the names that index.template.html uses.
+# <person>-after.png, 520 by 700, for the four people of the page, and copies of what is stored: no-conflict.png and the two
+# drawings of every machine. These are the names that index.template.html uses.
 #
 # Nothing here asks a server: each page is opened from a file, with its own style sheet beside it. It refuses if a
 # file is missing or a picture is there already, and then it makes no picture at all. Run 10 of 24 December 2026 was
@@ -20,6 +21,13 @@ PEOPLE="pupil-3 teacher-1 parent-2 teacher-2"
 die() { echo "pictures: $*" >&2; exit 2; }
 
 [ -d "$shown" ] || die "no folder $shown"
+# These pictures of the page aren't of the run. They are stored, and only copied: the name on the page, and where it lies.
+here=$(cd "$(dirname "$0")" && pwd)
+declare -A stored=([no-conflict.png]=$here/no-conflict/no-conflict.png [machines-wide.svg]=$here/../every-machine/wide.svg [machines-narrow.svg]=$here/../every-machine/narrow.svg)
+for name in "${!stored[@]}"; do
+    [ -s "${stored[$name]}" ] || die "no picture ${stored[$name]}"
+    [ ! -e "$out/$name" ] || die "$out/$name is there already: nothing is replaced"
+done
 for person in $PEOPLE; do
     for when in before after; do
         for kind in html css; do
@@ -51,4 +59,5 @@ done
 for person in $PEOPLE; do
     for when in before after; do mv "$work/$person-$when.png" "$out/$person-$when.png"; done
 done
-echo "pictures: 8 in $out, from $shown"
+for name in "${!stored[@]}"; do cp "${stored[$name]}" "$out/$name"; done
+echo "pictures: 8 in $out, from $shown, and no-conflict.png, machines-wide.svg and machines-narrow.svg"
