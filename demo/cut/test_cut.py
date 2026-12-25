@@ -2,6 +2,7 @@
 to make and what it refuses, and nothing about what a picture looks like."""
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -178,6 +179,20 @@ class Cut(unittest.TestCase):
             # No moment between two lines of a row is without it either.
             self.assertEqual([begin for begin, _ in spans[1:]], [end for _, end in spans[:-1]], row["name"])
             self.assertAlmostEqual(spans[-1][1], row["end"] - row["start"])
+
+    def test_what_stands_on_the_filmed_update_is_in_the_plan_word_for_word_with_its_count_of_signs(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(HERE))
+        import cut
+        rows = [row for row in cut.read((HERE / "film.txt").read_text(encoding="utf-8")) if row.get("source", "").endswith("/update.mp4")]
+        plan = (HERE.parents[1] / "docs/DEMO.md").read_text(encoding="utf-8")
+        ours = sorted({part for row in rows for *_, words in row["lines"] for part in words.split("|")})
+        self.assertGreater(len(ours), 3)
+        self.assertEqual([part for part in ours if f'"{part}"' not in plan], [])
+        # Where the plan counts a line's signs right after it, that is the line's length: it said 104 for one of 108.
+        counted = [(part, int(count)) for part in ours for count in re.findall(re.escape(f'"{part}"') + r" \((\d+) signs", plan)]
+        self.assertGreater(len(counted), 1)
+        self.assertEqual([(part, count, len(part)) for part, count in counted if count != len(part)], [])
 
 
 if __name__ == "__main__":
