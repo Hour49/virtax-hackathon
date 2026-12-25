@@ -19,6 +19,7 @@ mod refusals;
 mod shows;
 #[path = "../router/stage.rs"]
 mod stage;
+mod unseen;
 #[path = "../router/watch.rs"]
 mod watch;
 mod who;

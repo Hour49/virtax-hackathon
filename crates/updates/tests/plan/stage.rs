@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    How, OldVersionSafety, Part, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
+    How, OldVersionSafety, OwnerAnswer, Part, Try, UpdateRecord, UpdateState, Verdict,
+    VersionResult,
 };
 use yours_testkit::build::{operation, person, release, update, version, wish};
 use yours_updates::plan::{
@@ -286,8 +287,11 @@ pub fn records(build: &BuildHash, name: &str, verdict: Verdict) -> V {
 pub fn owner(build: &BuildHash, is_fine: bool) -> V {
     V::OwnerSays {
         build: build.clone(),
-        by: person("owner-1"),
-        is_fine,
+        answer: OwnerAnswer {
+            by: person("owner-1"),
+            is_fine,
+            also_unseen: false,
+        },
     }
 }
 

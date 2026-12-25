@@ -116,9 +116,10 @@ take_hears_the_switch() {
     take_hears switched "$keep"
 }
 
-# A film that is not complete is red. The other checks of the run still count, so it goes on.
+# A film that is not complete is red. The other checks of the run still count, so it goes on. A take that was given up is red
+# whatever it says: nobody has checked what its pointer did after that.
 take_is_over() {
     is_filmed || return 0
     (soon "$TAKE_END_SECONDS" take_has_ended) || true
-    expect "the film of this run" complete "$(cat "$TAKE_FACTS/filmed" 2>/dev/null || echo "no word from it")"
+    expect "the film of this run" complete "${take_is_lost:+the run went on without it. It says: }$(cat "$TAKE_FACTS/filmed" 2>/dev/null || echo "no word from it")"
 }

@@ -531,6 +531,7 @@ def faults_html(group):
     note = f'\n<p class="wrong">{escape(group.note)}</p>' if group.note else ""
     newline = "\n"
     return f"""<p>We break good versions on purpose, one small thing at a time, and look which of our tests notice it. A test that stops everything would notice every fault, too, so changes that do no harm stand beside them. This shows what kind of thing goes wrong, and not how often.</p>
+<p><a href="/past-us/">Try to get a mistake past us</a>: change a page or a save, and the comparison of our updates runs in your browser. The pages are a recording from containers with a stand-in for the database, and nothing there is virtax.</p>
 <div data-source="{escape(group.file)}">
 <p class="recorded" data-recorded><b>{escape(where)}</b> {escape(rest)}</p>{note}
 <p class="recorded">On the left, a wall means that a test noticed the fault. On the right, the line should come through, and a red wall is a false alarm. At a dashed wall, a person is asked. "Also without this change" means that the version gets the same answer if we change nothing.</p>

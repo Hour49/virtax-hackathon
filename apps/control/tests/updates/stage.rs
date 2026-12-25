@@ -248,6 +248,7 @@ pub fn is_fine() -> OwnerSays {
         build: build(),
         by: person("owner-1"),
         is_fine: true,
+        also_unseen: false,
     }
 }
 

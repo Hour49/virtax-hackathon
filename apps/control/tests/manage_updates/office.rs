@@ -87,8 +87,12 @@ impl Run for Script {
                 build,
                 by,
                 is_fine,
+                also_unseen,
             } = answer;
-            self.answers(format!("{by} says {is_fine} to {version}, {build:?}"))
+            let unseen = if *also_unseen { ", also unseen" } else { "" };
+            self.answers(format!(
+                "{by} says {is_fine} to {version}, {build:?}{unseen}"
+            ))
         })
     }
 

@@ -10,8 +10,9 @@ and not yet what we measured: in our first test, with scripts and before our pro
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
 
-**See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures), and
-[end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
+**See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures),
+[end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
+[try to get a mistake past our comparison](https://wishtree.bogdantruta.com/past-us/) (recorded pages; no virtax, no real database).
 
 **Make a wish yourself,** without virtax or an AI key, on Linux with Docker, Rust and a C compiler:
 
@@ -19,8 +20,8 @@ and not yet what we measured: in our first test, with scripts and before our pro
 demo/start
 ```
 
-It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. Any other wish comes back. The test after that is real: the check has to fail without the wish and pass with it.
-Then you try it, and keep it or not. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
+It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test after that is real: the check has to fail without the wish and pass with it.
+Then you try it, and keep it or not. Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
@@ -62,7 +63,7 @@ Once, a wish and an update went through one installation on virtax ([output](evi
 ## Check us in five minutes
 
 1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts each number of the table,
-   and each result in digits outside of it, in the raw files. Change one and run it again: it names the file that says otherwise.
+   and each result in digits outside of it, in the raw files. Change one, and it names the file that says otherwise.
    Only the lines of Rust may be five percent off.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq,
    and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
@@ -147,9 +148,9 @@ More: [each part](docs/specs), [the plan](SPEC.md).
 - [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): the moment when everybody moves
 - [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, still wrong sometimes
 
-## Try it
+## Try it on Linux
 
-**With Rust (rustup) and a C compiler (gcc),** on Linux:
+**With Rust (rustup) and a C compiler (gcc):**
 
 ```bash
 # our server on fakes. Then open http://app.localhost:8080
@@ -158,13 +159,13 @@ cargo run -p control --features offline -- apps/control/profiles/offline.json
 cargo test
 ```
 
-The first command is for an update by our real code, with a fake app and fake machines: sign in as Mira Lumen,
-open "Updates", type `offline-2` and press "Begin". On an empty computer (a Debian 13 container
-with only git, curl, gcc and Rust) we have tried only this command, and our page answered, before it needed `--features offline`.
+The first command runs our real update code with a fake app and fake machines: sign in as Mira Lumen,
+open "Updates", type `offline-2` and press "Begin". In a Debian 13 container
+with only git, curl, gcc and Rust we have tried only this command, and our page answered, before it needed `--features offline`.
 
 `cargo test` leaves a `control` with fakes: `cargo build -p control` makes the real one.
 
-**With Docker and Python 3,** on Linux:
+**With Docker and Python 3:**
 
 ```bash
 # the attacks that need no virtax. Needs Rust, a C compiler, jq and the browsers of evidence/browser too
@@ -173,7 +174,7 @@ evidence/attacks/run.sh
 
 It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 
-**On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
+**On real virtax:** [infra](infra/README.md) puts it into a VM on Linux with KVM and about 11 GiB of free memory. Then
 `evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update
 (`AI=claude` lets the AI build wishes again), and `apps/control/tests/golden_3/live.sh` the hostile version.
 
@@ -188,7 +189,7 @@ It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - The way to the AI through `claude -p` is for the owner's own wishes. A public demo needs a key.
 
-More is in [docs/KNOWN.md](docs/KNOWN.md).
+More: [docs/KNOWN.md](docs/KNOWN.md).
 
 ## Written by AI agents
 
@@ -196,16 +197,16 @@ Coding agents wrote most of the code, tests and texts. People set the goals and 
 **The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
 (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`).
 
-Our rule: an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
+Our rule: an agent other than the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
 <!-- MISSING: read by whom -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
-ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
+ones in `docs/` were adapted from rules older than the event. No code was brought in.
 
 ## Licences
 
 Our own code is under [Apache-2.0](LICENSE). The virtax server is not open source:
 [PolyForm Noncommercial](https://github.com/boxd-sh/virtax/blob/main/LICENSE), with an exception for small companies.
 
-Everything in `experiments/pixelfed`, our own scripts there too, is under [Pixelfed](https://github.com/pixelfed/pixelfed)'s
-[AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the examples are invented.
+Everything in `experiments/pixelfed`, our own scripts too, is under [Pixelfed](https://github.com/pixelfed/pixelfed)'s
+[AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the app are invented.

@@ -186,7 +186,12 @@ fn put<Key: Ord + Clone>(
 
 fn says(is_fine: bool) -> Option<OwnerAnswer> {
     let by = person("owner-1");
-    Some(OwnerAnswer { by, is_fine })
+    let also_unseen = false;
+    Some(OwnerAnswer {
+        by,
+        is_fine,
+        also_unseen,
+    })
 }
 
 /// The reason follows from what the ledger has about the tests, so it is there after a restart too. If a
