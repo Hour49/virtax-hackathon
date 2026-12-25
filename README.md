@@ -21,11 +21,11 @@ as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md)
 
 **Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update four times. And once more, both ran one after the other in one installation.
 
-![A tree: the app is the trunk, four wishes are its branches, and two half circles are release 1 and release 2](evidence/golden-2/tree/tree.svg)
+![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
 *A real update, drawn by our own page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish a branch, each
 half circle a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
-Toma asked for nothing and has the normal app. A red cross is a try that did not pass, the number in a box is the try that passed, a blue leaf a machine that people can use.*
+A red cross is a try that did not pass, the number in a box is the try that passed, a blue leaf a machine that people can use.*
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
 Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. Cai's last two tries failed [by our own fault](evidence/golden-2/README.md):
@@ -48,7 +48,7 @@ our check types into the field "Deadline", and the release renamed it.
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
 The four wishes of the update in the table were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
 
-Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): "Show me one page with what my child still has to hand in." was written, tried and kept, and then release 2 came. Its code no longer worked there, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
+Once, a wish and an update went through one installation on virtax ([output](evidence/golden-1/results/wish-update-2026-12-25-005217.txt)): the wish about what a child still has to hand in was written, tried and kept, and then release 2 came. The wish's code no longer worked there, and the AI rebuilt it. We chose the sentence and knew the release. The people and the owner were test programs.
 
 ## Check us in five minutes
 
@@ -133,11 +133,11 @@ in three runs with virtax 0.1.19 in a VM on a desktop PC.
 - Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait, real and fake.
   [A test](crates/layers/src/lib.rs) fails if a crate depends on something the [architecture](docs/ARCHITECTURE.md) doesn't allow.
 - For most traits [the same tests](crates/testkit/src/suite) run
-  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. A kinder fake hid from us until 24 December that our server could not build any wish.
-- An attack has to work once its defence is switched off, or the test that stops it proves nothing.
+  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. Until 24 December a kinder fake hid that our server could not build any wish.
+- An attack has to work without its defence, or stopping it proves nothing.
 - The AI proposes and the code decides. The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
-There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
+More: [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
 **Ten minutes? Five files:**
 
@@ -149,8 +149,7 @@ There is [one text for each part](docs/specs), and [the plan as we wrote it](SPE
 
 ## Try it
 
-**With only a browser:** [End our server at any moment](https://wishtree.bogdantruta.com/end-it/) runs our update code in the page. It dies where you press, and you see what it repairs.
-[Try to break it](https://wishtree.bogdantruta.com/break-it) shows our attacks, from stored runs.
+**With only a browser:** [before and after an update](https://wishtree.bogdantruta.com/), [End our server](https://wishtree.bogdantruta.com/end-it/), and [Try to break it](https://wishtree.bogdantruta.com/break-it): our attacks, from stored runs.
 
 **With Rust (rustup) and a C compiler (gcc),** on Linux, with git:
 
@@ -170,7 +169,7 @@ open "Updates", type `offline-2` and press "Begin": the real update runs on fake
 **With Docker and Python 3,** on Linux:
 
 ```bash
-# the school app alone. It prints an address, where you choose one of ten people
+# the school app alone. It prints its address
 guests/class-app/test --serve
 # the attacks that need no virtax. Needs Rust, a C compiler, jq and the browsers of evidence/browser too
 evidence/attacks/run.sh
@@ -197,9 +196,9 @@ More is in [docs/KNOWN.md](docs/KNOWN.md).
 
 ## Written by AI agents
 
-Coding agents wrote most of the code, the tests and the texts. People set the goals and took the large decisions.
+Coding agents wrote most of the code, tests and texts. People set the goals and took the large decisions.
 **The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
-(`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). That is more than anybody can read.
+(`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`).
 
 Our rule: an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
@@ -209,8 +208,8 @@ ones in `docs/` were adapted from working rules that existed before the event. N
 
 ## Licences
 
-Our own code is under [Apache-2.0](LICENSE), like virtax's SDK, which it uses. The virtax server is not open source: it has
-[its own licence](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies.
+Our own code is under [Apache-2.0](LICENSE). The virtax server is not open source:
+[PolyForm Noncommercial](https://github.com/boxd-sh/virtax/blob/main/LICENSE), with an exception for small companies.
 
-Everything in `experiments/pixelfed`, our own scripts there too, is under the licence of [Pixelfed](https://github.com/pixelfed/pixelfed),
+Everything in `experiments/pixelfed`, our own scripts there too, is under [Pixelfed](https://github.com/pixelfed/pixelfed)'s
 [AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the examples are invented.
