@@ -711,7 +711,7 @@ class Writes(unittest.TestCase):
     def test_other_machines_left_than_those_that_the_drawings_name_write_nothing(self):
         """The counts still fit: only what the ledger calls the new main app is something else, here the app of the old release."""
         ledger = json.loads(LEDGER)
-        app, = (machine["purpose"]["app"] for machine in ledger["machines"] if machine["purpose"].get("app", {}).get("kind") == "everyone")
+        app, = (machine["purpose"]["app"] for machine in ledger["machines"] if machine["purpose"] != "database" and machine["purpose"]["app"]["kind"] == "everyone")
         app["release"] = "release-1"
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN}, ledger=json.dumps(ledger))
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)
