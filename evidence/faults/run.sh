@@ -27,8 +27,8 @@ remove_images() { # LABEL
     docker images -q --filter "label=$1" | sort -u | xargs -r docker rmi -f >/dev/null
 }
 export -f remove
-clean() {
-    local code=$? containers
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} containers
     trap '' INT TERM HUP
     trap - EXIT
     set +e
@@ -44,8 +44,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 echo "== build. Raw output: $work"
 uv run -q "$HERE/versions.py" "$work" "$@"
