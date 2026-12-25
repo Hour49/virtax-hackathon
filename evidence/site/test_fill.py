@@ -53,18 +53,19 @@ PAGES = changed(changed(RUN_8, "    ok  it has begun\n", '    ok  the owner pres
 NAME_WISH = "golden-1-2026-12-24-174950"
 WISH = (EVIDENCE / f"golden-1/results/{NAME_WISH}.txt").read_text(encoding="utf-8")
 WISHES = (EVIDENCE / f"golden-1/results/{NAME_WISH}-wishes.json").read_text(encoding="utf-8")
-# The second one, with another sentence. It sets new tasks before each look at the wish's page.
+# The second one, with another sentence.
 NAME_WISH_2 = "golden-1-2026-12-24-183109"
 WISH_2 = (EVIDENCE / f"golden-1/results/{NAME_WISH_2}.txt").read_text(encoding="utf-8")
 WISHES_2 = (EVIDENCE / f"golden-1/results/{NAME_WISH_2}-wishes.json").read_text(encoding="utf-8")
 BOTH_WISHES = ("<p>Our server has taken a new wish from its sentence to the yes in two of two runs on virtax, all on 24 December 2026, with two sentences: "
                "“Show me one page with everything for this week.” and “Show me one page with what my child still has to hand in.” "
                "In each run two people asked for the wish: one kept it, and one said no and stayed on the main app. An AI wrote each change, and test programs made the clicks. "
-               "In one of them new tasks were set while it ran, and the page of the wish was looked at four times: a new open task was on it each time, and the tasks that were handed in were not. "
                "None of them is the run of this page, and two runs say little about other wishes.</p>")
 # The stored run in which a wish of our own server then met an update. It lies in the folder of the runs above.
 NAME_THEN = "wish-update-2026-12-25-005217"
 THEN = (EVIDENCE / f"golden-1/results/{NAME_THEN}.txt").read_text(encoding="utf-8")
+EVENTS = (EVIDENCE / f"golden-1/results/{NAME_THEN}/events.json").read_text(encoding="utf-8")
+MACHINES = re.compile(r'  <figure class="machines">.*?</figure>\n', re.S)
 THEN_WORDS = ("<p>Once, on 25 December 2026, a wish that our server had built went on through an update in the same installation on virtax: "
               "“Show me one page with what my child still has to hand in.” Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
               "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.</p>")
@@ -122,14 +123,20 @@ class Filled:
     """One call of the program, as somebody would type it. `shown` are the files in the folder of stored pages, which
     lies beside the run's file under its name with "-shown", or under the name `shown_as`. `beside` are other stored
     runs in the folder of this one: the name of each, and what it says. `wish` is what the run of golden path 1 says, and
-    `its_wishes` what it stored beside it (None: no such file)."""
+    `its_wishes` what it stored beside it (None: no such file). A run called NAME_THEN gets the other files that it stored, with
+    `events` in the place of virtax's events if they are given."""
 
-    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES):
+    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES, events=None):
         with tempfile.TemporaryDirectory(prefix="fill-") as name:
             folder = pathlib.Path(name)
             (folder / f"{named}.txt").write_text(run, encoding="utf-8")
             for other, said in (beside or {}).items():
                 (folder / (other if other.endswith(".json") else f"{other}.txt")).write_text(said, encoding="utf-8")
+            if NAME_THEN in (beside or {}):
+                (folder / NAME_THEN).mkdir()
+                (folder / NAME_THEN / "events.json").write_text(EVENTS if events is None else events, encoding="utf-8")
+                for other in (f"{NAME_THEN}/owner.said", f"{NAME_THEN}-ledger.json"):
+                    (folder / other).write_bytes((EVIDENCE / "golden-1/results" / other).read_bytes())
             shown_as = shown_as or f"{named}-shown"
             if wish is not None:
                 (folder / f"{NAME_WISH}.txt").write_text(wish, encoding="utf-8")
@@ -648,24 +655,10 @@ class Writes(unittest.TestCase):
                       "Four wishes were made in them: three were kept, and one was refused by the person who had asked, who stayed on the main app. "
                       "An AI wrote each change, and test programs made the clicks. "
                       "None of them is the run of this page, and two runs say little about other wishes.</p>", html.unescape(filled.page))
-        # The two runs that are stored: the second one looked four times whether the wish's page shows the right tasks.
+        # The two runs that are stored.
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: WISH_2, f"{NAME_WISH_2}-wishes.json": WISHES_2})
         self.assertEqual(filled.code, 0, filled.said)
         self.assertIn(BOTH_WISHES, html.unescape(filled.page))
-        # A look of which the run does not say that it was right is not told.
-        fewer = WISH_2.replace("the page of parent-2's wish shows", "the page of parent-2's wish was open and shows", 1)
-        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: fewer, f"{NAME_WISH_2}-wishes.json": WISHES_2})
-        self.assertIn("the page of the wish was looked at three times:", html.unescape(filled.page))
-        # A run that lets a handed-in task be on the page says nothing about handed-in tasks: only its open tasks are told.
-        either = re.sub(r', "Draw a cloud, no\. \d, [0-9:]+"$', "", WISH_2.replace("may be on its page: never", "may be on its page: either"), flags=re.M)
-        self.assertEqual((either.count("Draw a cloud"), either.count("may be on its page: either")), (0, 1))
-        third = "golden-1-2026-12-24-200000"
-        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: WISH_2, f"{NAME_WISH_2}-wishes.json": WISHES_2, third: either, f"{third}-wishes.json": WISHES_2})
-        self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("In two of them new tasks were set while it ran, and the page of the wish was looked at 8 times in all: a new open task was on it each time. "
-                      "In one of these runs a task that was handed in was not allowed on the page, and at its four looks it was not there. None of them", html.unescape(filled.page))
-        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={third: either, f"{third}-wishes.json": WISHES_2})
-        self.assertIn("looked at four times: a new open task was on it each time. None of them", html.unescape(filled.page))
         # The same sentence twice on one day is told once.
         same = "golden-1-2026-12-24-200000"
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH, f"{same}-wishes.json": WISHES})
@@ -686,12 +679,33 @@ class Writes(unittest.TestCase):
         page = html.unescape(filled.page)
         self.assertIn(THEN_WORDS, page)
         # It is no fourth run from a sentence to a yes: everything else stays as it is.
-        self.assertEqual(page.replace(THEN_WORDS, "<p></p>"), without)
+        self.assertEqual(MACHINES.sub("  \n", page.replace(THEN_WORDS, "<p></p>")), without)
         # The day and the sentence are those of its file.
         other = changed(changed(THEN, "date:     2026-12-25T", "date:     2026-12-26T"),
                         '== three people, and the wish "Show me one page with what my child still has to hand in."', '== three people, and the wish "Show me <b>my</b> week."')
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: other})
         self.assertIn("Once, on 26 December 2026, a wish that our server had built went on through an update in the same installation on virtax: “Show me &lt;b&gt;my&lt;/b&gt; week.” Its code", filled.page)
+
+    def test_the_figure_with_every_machine_has_the_numbers_of_virtaxs_events_of_that_run(self):
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_THEN: THEN})
+        figure, = MACHINES.findall(html.unescape(filled.page))
+        for words in ("One run with a wish and an update: 101 machines made, 3 left.", 'srcset="machines-narrow.svg"', '<img src="machines-wide.svg"',
+                      "<figcaption>Each line is a machine that virtax told us of in one run, on 25 December 2026. It is not the run above; its story is further down. At “Begin” the owner starts the update. "
+                      "Up to 16 ran at once, and the 3 at the end are those of our ledger. The lines stand in order, not in time. "
+                      "virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.</figcaption>"):
+            self.assertIn(words, figure)
+        # Without that run there is no figure, and no picture of it is asked for.
+        self.assertNotIn("machines-", Filled(KEPT, shown=EVERY, wish=WISH).page)
+
+    def test_without_events_that_fit_the_ledger_or_with_drawings_of_another_run_nothing_is_written(self):
+        first = next(line for line in EVENTS.splitlines(keepends=True) if '"what":"machine-removed"' in line)
+        for name, events, why in ((NAME_THEN, changed(EVENTS, first, ""), "virtax still has this machine, and our ledger doesn't"),
+                                  (NAME_THEN, EVENTS[:-1], "is cut off"),
+                                  ("wish-update-2026-12-30-120000", None, f"is drawn from {NAME_THEN}, and the page tells wish-update-2026-12-30-120000")):
+            with self.subTest(why):
+                filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={name: THEN}, events=events)
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(why, filled.said)
 
     def test_a_wish_that_met_an_update_in_a_way_that_the_page_has_no_words_for_writes_nothing(self):
         def without(line):
