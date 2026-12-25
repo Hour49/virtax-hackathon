@@ -1,20 +1,35 @@
 //! Containers in place of what runs in the machines. Each name begins with the one of the run, so that
 //! `whole-update.sh` finds what is left.
 
-use std::process::Command;
-use std::sync::Arc;
+use std::ffi::OsStr;
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
-/// `docker` with these words. What it says is trimmed.
-async fn docker(words: Vec<String>) -> Result<String, String> {
-    let done = tokio::task::spawn_blocking(move || Command::new("docker").args(words).output());
-    let done = done.await.unwrap().unwrap();
+/// The folder with the data of a database, and the one around it.
+const DATA: &str = "/var/lib/postgresql/ours";
+const AROUND_IT: &str = "/var/lib/postgresql";
+
+/// What a database had on its disk at one moment: the folder with its data, as an archive.
+pub type Disk = Arc<Vec<u8>>;
+
+/// `docker` with these words, and what it writes out.
+pub fn run(words: &[impl AsRef<OsStr>]) -> Result<Vec<u8>, String> {
+    let done = Command::new("docker").args(words).output().unwrap();
     if !done.status.success() {
         return Err(String::from_utf8_lossy(&done.stderr).into_owned());
     }
-    Ok(String::from_utf8(done.stdout).unwrap().trim().to_owned())
+    Ok(done.stdout)
+}
+
+/// The same, for somebody who waits. What it says is trimmed.
+async fn docker(words: Vec<String>) -> Result<String, String> {
+    let done = tokio::task::spawn_blocking(move || run(&words));
+    let said = done.await.unwrap()?;
+    Ok(String::from_utf8(said).unwrap().trim().to_owned())
 }
 
 fn words(all: &[&str]) -> Vec<String> {
@@ -27,6 +42,8 @@ pub struct Docker {
     /// Where the apps find "data".
     gateway: String,
     number: AtomicUsize,
+    /// How long a database stood still for a point, at most.
+    pub longest_still: Arc<Mutex<Duration>>,
 }
 
 #[derive(Debug, Clone)]
@@ -41,6 +58,7 @@ impl Docker {
             run,
             gateway,
             number: AtomicUsize::new(0),
+            longest_still: Arc::default(),
         })
     }
 
@@ -81,23 +99,47 @@ impl Docker {
         panic!("{name} does not start")
     }
 
-    /// Everything that is on its disk now, as after a power cut. The container stands still meanwhile.
-    pub async fn commit(&self, container: &Container, point: &str) -> String {
-        let image = format!("{}:{point}", self.run);
-        docker(words(&["commit", &container.name, &image]))
-            .await
-            .unwrap();
-        image
+    /// Everything that is on the disk of this database now, as after a power cut. The container stands still only while
+    /// its data goes into memory. `docker commit` writes to the disk meanwhile, and on a busy computer that took 7
+    /// seconds and more. After 5, Postgres ends whoever is in the middle of a transaction, and a visitor gets an error
+    /// (`stands-still.sh`). On virtax a client waited 0.18 seconds at most.
+    pub async fn disk_of(&self, container: &Container) -> Disk {
+        let (name, longest) = (container.name.clone(), self.longest_still.clone());
+        // All of it on a thread of its own, so that the container goes on also if nobody waits for the point any more.
+        let copy = tokio::task::spawn_blocking(move || {
+            let since = Instant::now();
+            run(&["pause", &name]).unwrap();
+            let disk = run(&["cp", "-a", &format!("{name}:{DATA}"), "-"]);
+            // Fails if it did not stand still until now.
+            run(&["unpause", &name]).unwrap();
+            let still = since.elapsed();
+            println!("{name} stood still for a point: {} ms", still.as_millis());
+            let mut longest = longest.lock().unwrap();
+            *longest = still.max(*longest);
+            disk
+        });
+        Arc::new(copy.await.unwrap().unwrap())
+    }
+
+    /// Before the container starts. Its image has no data of its own.
+    pub async fn gets_disk(&self, container: &Container, disk: Disk) {
+        let to = format!("{}:{AROUND_IT}", container.name);
+        let copy = tokio::task::spawn_blocking(move || {
+            let copy = Command::new("docker")
+                .args(["cp", "-a", "-", &to])
+                .stdin(Stdio::piped())
+                .spawn();
+            let mut copy = copy.unwrap();
+            // Ends its input too.
+            copy.stdin.take().unwrap().write_all(&disk).unwrap();
+            assert!(copy.wait().unwrap().success(), "no data in {to}");
+        });
+        copy.await.unwrap();
     }
 
     pub async fn remove(&self, container: &Container) {
         docker(words(&["rm", "-fv", &container.name]))
             .await
             .unwrap();
-    }
-
-    pub async fn forget(&self, image: &str) {
-        // A machine that was made from it can still be there. The script removes the rest.
-        let _ = docker(words(&["image", "rm", image])).await;
     }
 }

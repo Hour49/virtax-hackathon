@@ -5,7 +5,8 @@
 # A take that gives up or is too slow does not end the run: the test program presses then, as in a run without a film,
 # and the check of the film is red. Without TAKE_FACTS nothing here does anything.
 #
-#   the run writes    run.json  who it is: its address, its owner, whose windows are filmed, and its work folder
+#   the run writes    run.json  who it is: its address, its owner, whose windows are filmed, and its work folder. `opens` is
+#                               the entry of a wish in the menu of the app: it is pressed after the switch
 #                     begin     now the owner may press "Begin". People save already, and only for about a minute
 #                     asks      the wishes of the questions that are open. Every check of them is over
 #                     switched  the update is done, and who keeps their old version ("unknown": the database did not say)
@@ -59,8 +60,8 @@ take_gets_ready() {
     take_hears run.json "$(jq -n --arg public "$PUBLIC" --arg owner "$OWNER" --arg mark "$RUN" --arg work "$work" '{public: $public, owner: $owner,
         release: "release-2", mark: $mark, work: $work, people: [
             {person: "pupil-3", name: "Élia Vânt, pupil", says: "“…tell me how many of my tasks I have handed in.”"},
-            {person: "teacher-1", name: "Mira Lumen, teacher", says: "“Show me who has missed two deadlines in a row.”"},
-            {person: "parent-2", name: "Cai Vânt, parent", says: "“Show me one page with everything for this week.”"},
+            {person: "teacher-1", name: "Mira Lumen, teacher", says: "“Show me who has missed two deadlines in a row.”", opens: "Missed deadlines"},
+            {person: "parent-2", name: "Cai Vânt, parent", says: "“Show me one page with everything for this week.”", opens: "This week"},
             {person: "teacher-2", name: "Toma Brin, teacher", says: "asked for nothing"}]}')"
     take_waits "$TAKE_READY_SECONDS" "it was ready" take_is_ready || return 0
     echo "            the take is ready, and the film runs"

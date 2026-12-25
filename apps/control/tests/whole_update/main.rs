@@ -9,6 +9,7 @@ mod apps;
 mod browser;
 mod docker;
 mod film;
+mod points;
 mod virtax;
 #[allow(dead_code)]
 #[path = "../release_checks/wire.rs"]
@@ -19,6 +20,7 @@ use apps::{ClassApp, source};
 use browser::Browser;
 use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
+use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{LiveSchool, Outside, Real, Settings};
 use control::shell::site::Public;
@@ -34,6 +36,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 use virtax::Virtax;
 use wire::Line;
 use wishes::{ASKS, ASKS_TOO, FITS, FITS_NOT, Wish, puts_in};
@@ -62,6 +66,10 @@ fn setting(name: &str) -> String {
     let set = std::env::var(name);
     set.unwrap_or_else(|_| panic!("{name} is not set: start this with whole-update.sh"))
 }
+
+/// How long a database may stand still for a point here. On virtax it was 0.18 seconds at most (13 points). From 5 seconds
+/// on visitors get errors that say nothing about an update.
+const LONGEST_STILL: Duration = Duration::from_secs(2);
 
 /// After how long the browser loads this page again, if it is the one of a machine that still starts. No other
 /// failure counts, also not one that the browser would load again.
@@ -283,6 +291,8 @@ fn only_a_machine_that_still_starts_is_loaded_again() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the images of whole-update.sh"]
 async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_others_safe() {
+    // As in the program, so that a run that fails can be read.
+    log(LevelFilter::INFO, std::io::stderr).init();
     let server = Server::new().await;
     let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
     let database = live::first_database(server.real(), LiveSchool::Test, platform, streams).await;
@@ -338,6 +348,11 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let page = open.sees(&visitor).await;
     assert!(page.contains(NEW) && !page.contains(FITS.says), "{page}");
 
+    let still = *server.virtax.docker.longest_still.lock().unwrap();
+    assert!(
+        still <= LONGEST_STILL,
+        "a database stood still for {still:?}"
+    );
     // Only the live database is left of all the copies.
     assert_eq!(server.virtax.databases.lock().unwrap().len(), 1);
     open.stops().await;

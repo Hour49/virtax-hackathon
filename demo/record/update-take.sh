@@ -8,8 +8,8 @@
 # ends nothing of the run, and it reaches it only through its pages, as a person does.
 #
 # Before the film each window signs in on the real page. In the film a pointer moves and presses what is on the pages:
-# "Begin", each question's yes under its two pages, and "Open again" in each window, once shortly before the yes and once
-# after the switch. Each window has to show the app then, in the release that its person has, and not a page of ours.
+# "Begin", each question's yes under its two pages, "Open again" in each window, once shortly before the yes and once
+# after the switch, and then the page of a wish in the app's menu, if the person has one (`opens` in run.json). Each window has to show the app then, in the release that its person has, and not a page of ours.
 # pages.mjs says where a button is, and presses nothing. The screen says that a script moves the pointer, all the time.
 #
 # It says "complete" to the run only when the film is whole and its windows are closed. If anything fails it says what,
@@ -129,6 +129,14 @@ opens_again() { # WINDOW old|new
     done
     gives_up "$1 does not show the $2 release"
 }
+# The page of a wish, after the switch. One press: a menu entry that is not there or opens something else is a failed take.
+opens_from_the_menu() { # WINDOW ENTRY
+    presses "$1" "app:nav[aria-label=\"Main\"] a:text-is(\"$2\")"
+    waits "$PAGE_SECONDS" shows "$1" "app:nav[aria-label=\"Main\"] a[aria-current=\"page\"]:text-is(\"$2\")"
+    waits "$PAGE_SECONDS" shows "$1" "app:h1:text-is(\"$2\")"
+    # Away from the link, or the browser writes its address over the page. Down there is the strip.
+    moves 960 1048
+}
 signs_in() { # WINDOW PERSON
     presses "$1" "form[action=\"/sign-in\"] button[value=\"$2\"]"
     waits "$PAGE_SECONDS" shows "$1" old
@@ -139,6 +147,14 @@ is_high() { # HEIGHT
     id=$(DISPLAY=$SCREEN "$XDO" search --onlyvisible --pid "$(<"$STAGE_RUN/win-owner.pid")" | tail -1) && [ -n "$id" ] &&
         DISPLAY=$SCREEN "$XDO" windowsize "$id" 1920 "$1" windowraise "$id"
 }
+# The four windows over the owner's: what the wishes show has to be above the subtitles.
+are_high() {
+    local i id
+    for i in 0 1 2 3; do
+        id=$(DISPLAY=$SCREEN "$XDO" search --onlyvisible --pid "$(<"$STAGE_RUN/win-one$i.pid")" | tail -1) && [ -n "$id" ] &&
+            DISPLAY=$SCREEN "$XDO" windowmove "$id" $((i * 480)) 96 windowsize "$id" 480 920 windowraise "$id" || return 1
+    done
+}
 notes() { echo "$1 $2 $(pages "$2" tells)" >>"$STAGE_RUN/takes/update.notes.txt"; } # WHEN WINDOW
 
 says "waiting for the run"
@@ -146,6 +162,7 @@ waits "$RUN_SECONDS" told run.json
 public=$(fact .public) owner=$(fact .owner) release=$(fact .release) work=$(fact .work) mark=$(fact .mark) || gives_up "run.json can't be read"
 port=${public##*:} stands_in=$(jq -r '.stands_in // empty' "$TAKE_FACTS/run.json")
 mapfile -t people < <(jq -r '.people[].person' "$TAKE_FACTS/run.json")
+mapfile -t entries < <(jq -r '.people[] | .opens // ""' "$TAKE_FACTS/run.json")
 [ "${#people[@]}" = 4 ] || gives_up "there have to be four people in run.json"
 
 says "the stage"
@@ -228,11 +245,19 @@ says "waiting for the switch"
 waits 600 told switched
 read -ra keep <"$TAKE_FACTS/switched"
 [ "${keep[*]}" != unknown ] || gives_up "the database did not say who keeps the old version"
+# Their page offers the next update only when this one is over. Nothing happens in that window any more, so it may go.
+waits "$PAGE_SECONDS" shows owner 'form[action="/updates/begin"]'
+sleep 2 # to be seen
+are_high || gives_up "the four windows can't be made higher"
 for i in 0 1 2 3; do
     wanted=new
     [[ " ${keep[*]} " != *" ${people[i]} "* ]] || wanted=old
     says "window $i opens the app again after the switch, and has to show the $wanted release"
     opens_again "one$i" "$wanted"
+    if [ -n "${entries[i]}" ]; then
+        says "window $i opens \"${entries[i]}\" in the menu of the app"
+        opens_from_the_menu "one$i" "${entries[i]}"
+    fi
     notes after "one$i"
 done
 sleep 4 # to be seen
