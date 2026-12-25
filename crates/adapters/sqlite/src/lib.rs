@@ -83,6 +83,8 @@ impl SqliteLedger {
     }
 
     /// Every write goes this way, so that no row stays in memory that is another one by now.
+    /// It forgets the row `key` and the list of `table`, and nothing else. So `change` changes no other row: that one
+    /// would stay in memory as it was, and no test sees it.
     fn write<'a, T: Send + 'static>(
         &'a self,
         table: &'static Table,

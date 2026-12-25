@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).parent
-OFFLINE = HERE / "results/offline-2026-12-24-1507.json"
+OFFLINE = HERE / "results/offline-2026-12-24-2246.json"
 ON_VIRTAX = HERE / "results/live-2026-12-24-0625.json"
 FAILED = HERE / "results/live-2026-12-24-0417.json"  # the processor attack didn't work without its defence
 PLAIN = {key: value for key, value in os.environ.items() if key not in ("NO_COLOR", "TERM")} | {"TERM": "xterm"}
@@ -46,19 +46,19 @@ class Table(unittest.TestCase):
         for button in ("sign out", "Use this"):
             self.assertRegex(line(got, f'X9   Press our "{button}"'), r"stopped by origin or form check +works without both$")
         self.assertRegex(line(got, "older messages out"), r"stopped by the sender limit +works without it$")
-        self.assertIn("14 attacks. 12 stopped", got.stdout)
+        self.assertIn("16 attacks. 13 stopped", got.stdout)
         self.assertNotIn("!!", got.stdout)
 
     def test_what_still_works_and_what_is_not_shown_stand_in_the_table_and_in_the_sum(self):
         got = show(OFFLINE)
         self.assertRegex(line(got, "X11c "), r"^-> X11c .*STILL WORKS")
         self.assertRegex(line(got, "X4b "), r"^-> X4b .*NOT TRIED")
-        self.assertIn("-> 1 STILL WORKS.", got.stdout)
+        self.assertIn("-> 2 STILL WORK.", got.stdout)
         self.assertRegex(line(show(ON_VIRTAX), "X7b "), r"^-> X7b .*no off switch")
 
     def test_it_says_where_and_when(self):
         without = show(OFFLINE).stdout
-        for text in ("without virtax: a fake", "Ryzen", "2026-12-24T15:07:09Z", "46b9eaefd4b1", OFFLINE.name):
+        for text in ("without virtax: a fake", "Ryzen", "2026-12-24T22:46:38Z", "8eb954ade3cf", OFFLINE.name):
             self.assertIn(text, without)
         real = show(ON_VIRTAX).stdout
         for text in ("on virtax: vx 0.1.19", "in a VM", "2026-12-24T06:25:41Z", "1ee96c1636d8", ON_VIRTAX.name):
@@ -80,7 +80,7 @@ class NotAsExpected(unittest.TestCase):
         got = changed(through)
         self.assertEqual(got.returncode, 1)
         self.assertRegex(line(got, "X3b  "), r"^!! X3b .*IT GOT THROUGH THE DEFENCE")
-        self.assertIn("11 stopped", got.stdout)
+        self.assertIn("12 stopped", got.stdout)
         self.assertIn("!! 1 GOT THROUGH THE DEFENCE.", got.stdout)
         self.assertIn("!! NOT AS EXPECTED\n!! X3b, a save with a pass", got.stdout)
 

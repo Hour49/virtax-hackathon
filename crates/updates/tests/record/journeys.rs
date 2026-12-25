@@ -137,6 +137,7 @@ fn a_journey_that_cannot_be_used_is_refused_at_the_start() {
         stage.app.journeys = journeys;
         let outside = Outside {
             observations: stage.observations(),
+            names: stage.names(),
             clock: stage.clock(),
             compare: all_same,
         };

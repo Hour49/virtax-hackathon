@@ -1,0 +1,56 @@
+command:  ./crates/adapters/virtax/live.sh live_guest
+commit:   511fe74041023f2b3848dfff32d6339bbcf27b45
+date:     2026-12-24T22:05:59Z
+computer: as in evidence/first-call/results/first-call-2026-12-24-215803.txt, some minutes later. Load 27 at the start and 44 at the end. Times are not for publishing
+          (These lines were written afterwards, because the script keeps no file. What follows is its whole output.)
+
+# 2026-12-25 00:05:59 guest at 511fe74041023f2b3848dfff32d6339bbcf27b45, connections of this computer at the start: 4404, load 26.93 36.69 55.67
+    Finished `test` profile [unoptimized] target(s) in 0.46s
+  Executable unittests src/lib.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/7354ee233cd1e1fe/out/yours_adapter_virtax-7354ee233cd1e1fe)
+  Executable tests/live_first_call.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/40c7fef4da778131/out/live_first_call-40c7fef4da778131)
+  Executable tests/live_guest.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/d3a5ad158ba3d22b/out/live_guest-d3a5ad158ba3d22b)
+  Executable tests/live_image.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/f4082285c7db6c8d/out/live_image-f4082285c7db6c8d)
+  Executable tests/live_platform.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/e03d9ef446fb3dcd/out/live_platform-e03d9ef446fb3dcd)
+  Executable tests/live_stream.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/96cd2258b874b843/out/live_stream-96cd2258b874b843)
+  Executable tests/live_suite.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/233be4bc73f662b2/out/live_suite-233be4bc73f662b2)
+  Executable tests/misbehaving.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/359923361967b702/out/misbehaving-359923361967b702)
+    Finished `test` profile [unoptimized] target(s) in 0.11s
+     Running tests/live_image.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/f4082285c7db6c8d/out/live_image-f4082285c7db6c8d)
+
+running 1 test
+test machines_from_a_new_image_can_be_made_at_the_same_moment ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 49.91s
+
+    Finished `test` profile [unoptimized] target(s) in 0.44s
+     Running tests/live_guest.rs (/data/virtax/target/real-limits-run/debug/build/yours-adapter-virtax/d3a5ad158ba3d22b/out/live_guest-d3a5ad158ba3d22b)
+
+running 8 tests
+case: a_written_file_is_shown_at_once
+test an_app_that_does_not_listen_is_not_reached ... ok
+test a_form_arrives_whole ... ok
+test the_first_request_goes_to_the_right_fork ... ok
+test a_link_does_not_lead_out_of_the_app ... ok
+exit code 255, output: "[24-Dec-2026 22:07:08 UTC] PHP Parse error:  syntax error, unexpected token \";\", expecting \"]\" in pages/broken.php on line 3\nErrors parsing pages/broken.php\n"
+test a_syntax_error_says_where_it_is ... ok
+case: files_are_read_and_removed
+test a_hostile_page_ends_at_the_limits ... ok
+case: a_command_says_how_it_ended
+case: an_answer_over_the_limit_is_an_error
+case: a_machine_that_does_not_run_is_not_reached
+test the_adapter_passes_the_guest_suite ... ok
+adapter: answered: 52 requests, 52 of them arrived
+adapter: no whole answer: nothing whole within 3s: 4 requests, 4 of them arrived
+adapter: no whole answer: the machine's worker, or init in the machine, does not answer (machine mch_84a473632985c5e92ae6): 4 requests, 4 of them arrived
+adapter: not sent: not now: the machine does not run: 5626 requests, 0 of them arrived
+tunnel: answered: 67 requests, 67 of them arrived
+tunnel: broken: the machine's worker, or init in the machine, does not answer: 16 requests, 5 of them arrived
+tunnel: not sent: no such machine: 812 requests, 0 of them arrived
+tunnel: not sent: the machine cannot do this in the phase it is in: 2473 requests, 0 of them arrived
+tunnel: too late: 4 requests, 4 of them arrived
+test what_was_not_sent_never_arrives ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.62s
+
+nothing of this run is left in the VM
+exit 0

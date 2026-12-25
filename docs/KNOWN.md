@@ -2,6 +2,8 @@
 
 State them plainly. The README and the video script are written from this file.
 
+## Wishes, their checks and hostile pages
+
 - The numbers in SPEC.md are targets, not results.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
@@ -11,48 +13,80 @@ State them plainly. The README and the video script are written from this file.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
+- **Why 7 to 10 of these 40 lines are wrong** (read from the stored runs by the agent that works on the builder, not by a judge): three are our fault alone, because
+  our check never looked at a child without a task, and no rule of ours says that what one puts away must come back. Seven need something that the
+  sentence doesn't say, such as on which page, or if late work counts as missed. In two of the seven the code has a mistake of its own too. So better
+  prompts alone can't get all 40 right: the person has to look, and say it another way.
+- **We tried three more rules in the prompts, and they are not in the product.** Wishes 1, 3 and 9, one run each, 24 December: two of the three known faults were
+  gone, the one in wish 1 was not, and two things got worse: in wish 3 the tasks of two children were no longer in one
+  order by deadline, and in wish 1 only the latest two missed tasks stood beside a name, also if there were three. No judge has looked. Branch `w3-45-prompt-edges`.
 - **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
   the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
   list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
-  All of them also count late work as missed. The page says that, the wish means it otherwise.
+  All of them also count late work as missed. The page says that; the lines that we wrote down for this wish mean it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
-- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
-  believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
-  one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
+- **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
+  browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
+  open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
+  Chromium and Firefox, on 25 December. It needs that click, and can only do what the teacher may do. A style in the text can hide or
+  cover parts of the page. The AI is told to escape every text, and nothing of ours looks for one that a version forgot.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
+  believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
+- At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
+  has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
+  them need 528 worlds.
+- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, twice, by git and
+  without the AI (25 December, one pair, with a stand-in for virtax): each time the user had both wishes on release 2 (`apps/control/tests/whole-update.sh`).
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
+- **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
+  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
+  may see and do. It will matter more when versions can be shared. Found by reading, not run.
+
+## Power cuts, virtax and memory
+
 - Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
   once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
 - **If the whole server loses its power, answered saves can be lost.** On virtax, a flush inside a machine waits for no disk: its docs say that a
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **No run on virtax with `kill -9` around the switch has passed yet.** Two are stored (24 December, `evidence/copy-switch/`), and both failed. The first one stopped early, by mistakes of our script.
-  The second one got to its end. Three times a test program made of `control`'s parts was killed around the switch, and the real `control` did the repair: it went back after a kill before the
-  switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 90 answered saves was there once. A save that was under way at a
-  kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survived. For a while the app of an update that had gone back was left over, until the next
-  start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. No test shows that yet. On fakes, tests end the program at each step of the
-  switch.
+- **Only one run on virtax with `kill -9` around the switch has passed** (25 December, 4100bce4, `evidence/copy-switch/`). Three times a test program made of `control`'s parts was killed around the switch, and the real
+  `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
+  there once. A save that was under way at a kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survives a kill. We did not see an answer of virtax get lost, so the
+  repair for that (#364) is not proven there. The two stored runs before it (24 December) failed. The first one stopped early, by mistakes of our script. The second one got to its end, with each of 90 answered saves there
+  once, but for a while the app of an update that had gone back was left over, until the next start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. The script
+  lets `control` clear up each one now. A test shows this only on a small model of `control` (`apps/control/tests/test_switch_clears_up.py`). On fakes, tests end the program at each step of the switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
+- **We work around a mistake of virtax 0.1.19.** When two disks need the same new image at the same moment, it sometimes writes the
+  image's layer twice, and then no machine can read it. So we make one disk from an image at a time (the lock `image` in
+  `crates/adapters/virtax/src/lib.rs`). By its title and its code, a change in 0.1.20 (`193b39dd`) seems to repair this. We haven't
+  tried it, and we stay on 0.1.19 until the event is over, because all our runs were made with it.
+  If virtax never says clearly that it is done with such a disk, the lock stays: a new machine from an image waits and ends as `Unknown`, so
+  no new release can be prepared, until virtax answers clearly or our program starts again. Machines that run and forks go on. We found this
+  by reading and have never seen it on virtax.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
   person added 22 MiB as a fork, 14 as a container and 175 as a whole machine (middle of three runs). One more run,
   which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
   about as much as a whole machine, because its point has to be in memory. What a fork gives for that is its own
   kernel and its own network. We never claim that forks save memory against containers.
-- A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
-  earlier can hang, because the fork still has the address of the machine it was copied from. We ask again instead
-  of waiting.
+- A new fork answers about 150 ms after virtax calls it running (middle of 40, seen in a nested VM, no measure of
+  virtax's speed). A call that starts earlier can hang, because the fork still has the address of the
+  machine it was copied from. We ask again instead of waiting.
 - virtax's worker mostly says within a millisecond which machine is calling. While it makes and removes forks, a single
   answer took up to 0.58 s (nested VM, three runs, `apps/doorman/results/`). The doorman waits 1.5 s for its two
   questions together and then says 504. So on a very busy server an honest page can fail. Nothing is saved then, but a
   person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
+
+## Saves and updates
+
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
   older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
@@ -73,6 +107,17 @@ State them plainly. The README and the video script are written from this file.
   saved.
 - **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
   wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
+- **Somebody else's data can take a wish away.** The check of a wish is written on our invented school, but an update runs it in a copy of the live
+  data. If it counts or orders a whole page or list, one new task or message from somebody else can make it fail although the version is right. The
+  test of the old version runs the same check, so it fails too, and its person gets the main app. A later release asks the same check again, so it
+  can fail there for the same reason. Making the wish again gives it a new check, and that one can break in the same way at a later update.
+  Three of the ten wishes have such a check (4, 7 and 9, `evidence/ten-wishes/run/`). In a school without our invented people no such check can
+  run, and it ends the same way. This is read in the code (`run/worlds.rs`, `old_version/mod.rs` and `rebuild/mod.rs` in `crates/updates/src`)
+  and not tried. Our updates on virtax didn't show it: the checks of their wishes count and order nothing.
+- **One person's messages can stop every update.** The owner's checks run in a copy of the live data too. One of them fails if a parent sees a certain
+  text, and a pupil can send exactly that text. The checks also send messages themselves, and their clock always says 23 December 2026: if a person
+  whom they send as has sent 50 messages (or 72 KiB) since the day before, the daily limit refuses the check's own message, at every update. That can
+  happen without any bad intention, and nobody can delete a message. A repair is planned after the film. Found by reading, not run.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
@@ -104,16 +149,28 @@ State them plainly. The README and the video script are written from this file.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
 - When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
-  and 2 MiB are kept. The others are only named.
+  and 2 MiB are kept. The others are only named. **The four are the first ones in order, not the most telling ones:** for Mira's wish, 28 steps
+  looked different. Her four pairs showed two pages, and six other pages that also differ were only named, in all three stored runs that list
+  this (`evidence/golden-2/`). A yes counts for those too.
 - An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
   don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of 20 planted faults, 17 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
-  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. Nobody notices the names of other pupils on a page that the wish changes anyway, the same names out of sight in its source, and a
-  wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
+- **The comparison does not notice what a release itself does to old data.** If a database change spoils old rows, the new app and the rebuilt version
+  show the same damage, and that counts as right. What notices it today is the owner's check that reads old tasks, messages and hand-ins by their
+  number, in the copy of the live data (`checks/pages.json` of a release). It sees only the rows that it names. Found by reading, not run.
+- **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
+  in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+  "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
+  compare with. Counted without it, our tests stop 19 of the 20 faulty versions and 11 of the 20 harmless ones, and ask a person about 1 and 8 more.
+- **A rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place,** and that can be wrong:
+  if the old version wrote the same name in another way (only the first name, or a tag or `&nbsp;` in the middle), a right version is stopped, too.
+- **That rule takes the names from the copy of the live data that the test runs in,** so it knows whoever is in the school. If somebody
+  there has an ordinary word as a name, a version that writes this word is stopped although it is right. If the names can't be read, the
+  update says "not now". Nobody notices if a page names somebody whose name is a part of the reader's own (Maria Pop, if Ana Maria Pop reads). It looks for mistakes: whoever wants to hide a name can. This ran on fakes only: our own test school and the one of the demo have the same ten people.
 - **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
@@ -121,6 +178,10 @@ State them plainly. The README and the video script are written from this file.
   That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
   (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
+- **Somebody can say yes to a wish that can't come along to the next release, and we don't tell them.** When a wish is made, nobody runs the
+  owner's checks on it. An update does, and it refuses a version that fails one. Then its people get the old version if that is safe with the
+  new data, otherwise the normal app. One of our ten wishes is like that: wish 5 writes "tomorrow" in place of a date, and a check of the owner looks
+  for the date. The checks of release 2 refused its right version in containers (`evidence/faults/README.md`, "Why, in the first run", point 5).
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -186,6 +247,21 @@ State them plainly. The README and the video script are written from this file.
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
   happened, the update still stops the first time.
+- **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
+  ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
+  changed, the live database goes on from a snapshot, and that one could have the fault. It shows only after a restart, when the database has
+  nothing but its disk. New saves are held while the snapshot is taken, which makes a loss less likely. But Postgres still writes older saves to
+  their place then, so one of them could be missing after such a restart. We have not tested it.
+- **If somebody's app has over 200 addresses, an update can't finish the search for the records that their version saved.** It opens at most 200,
+  and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
+  the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
+  main app. Found by reading, not run.
+- **A version that is slow only while it is tested holds up the update for everybody.** One page may take 30 seconds. In an update, a wish's own
+  check has up to 200 steps and no limit for all of them together, so it can take over an hour. The owner can only stop the whole update. A limit is
+  planned. Found by reading, not run.
+- **A repaired security hole doesn't reach whoever stays on their old version.** The test of an old version asks only whether it works with the new
+  data, and a release can't say that it has to reach everybody. A page of a wish that copied the old lines keeps the hole on the new release
+  too. Found by reading, not run.
 - A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
   looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
@@ -199,6 +275,9 @@ State them plainly. The README and the video script are written from this file.
 - Without an AI, a wish comes along to a new release only if git can carry it over. Otherwise its person stays on the old version while that one is
   safe, or gets the normal app. In our `live` profile the AI is off.
 - With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
+
+## The pages for people, Pixelfed, and what has run on virtax
+
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
@@ -207,7 +286,7 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax three times, with a real AI and one sentence each, and a test program made the clicks (golden path 1, below).
+- The pages for wishes have run on virtax four times, with a real AI and one sentence each, and a test program made the clicks: three times as golden path 1 (below), and once with an update after it.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
@@ -216,6 +295,17 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
+- **A wish can wait without an end because of the spend cap.** Before each question to the AI, we set aside the most that
+  it can cost. Through `claude -p` that is almost 2 dollars, while the 19 questions of our run of ten wishes cost 0.11 to
+  0.22 each. If the answer gets lost, all of it stays counted, because we can't know what was paid. When the next question
+  doesn't fit under the cap any more, the wish waits and tries again, and that never ends by itself. The page says only
+  that the wish has to wait. Only a higher cap helps, and that is for the owner to decide.
+- **A version whose health page computes for more than about 5 seconds can pass its test and then not start for the
+  trial.** The test asks that page once and waits 10 seconds. A start asks twice with 0.3 seconds and then with 10 seconds
+  each, for 30 seconds in all, and the machine goes on with each question that we gave up. With the class app
+  in a container (1 processor, 256 MB, 24 December 2026), a page that computes for 3 seconds started after 9.1 to 9.4
+  seconds and one that computes for 5 seconds after 26.9 to 28.4, in four runs each. With 6 seconds it never started, in
+  three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
@@ -270,10 +360,10 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 12), and never by a person in a browser.
-- The building again of wishes by the AI has run on virtax six times to the end (runs 5, 7, 8, 10, 11 and 12), with the same three wishes. Two came along each time, and the third
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 14, and the run with a wish made just before), and never by a person in a browser.
+- The building again of wishes by the AI has run on virtax eight times to the end (runs 5, 7, 8 and 10 to 14), with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In the eight runs, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It passed a fourth wish by itself, in runs 8, 10, 11 and 12 too. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
+  the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 14. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
@@ -292,12 +382,15 @@ State them plainly. The README and the video script are written from this file.
   was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
-- An update was started on virtax thirteen times on 24 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+- **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
+  chose, a release that we knew, and programs as the people and the owner. It says nothing about other wishes: `evidence/golden-1/README.md`.
+- An update was started on virtax fifteen times on 24 and 25 December, two of them with planted mistakes. This does not count one more update on 25 December, in the installation where a wish
+  had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
-  **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version that nobody is writing no longer waits for the commits of others. That is tested without virtax only, and no run there has shown yet that it is enough. A page that wakes or starts a machine still waits for the disk. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
-  buttons call, and in runs 10 and 11 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
+  **It passed four times (runs 8, 10, 13 and 14), with 42, 46, 47 and 47 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
+  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. Two normal runs with this repair have passed (runs 13 and 14, no page over 2 s). Their ledger was on another disk than that of run 12, so they don't show which of the two helped, or that the repair is enough on a slow disk. A page that wakes or starts a machine still waits for the disk. Four passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  buttons call, and in runs 10, 11, 13 and 14 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -313,6 +406,9 @@ State them plainly. The README and the video script are written from this file.
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, output not stored, not for publishing). The cleanup and the start of a machine still read them all, and
   everybody else who needs the ledger waits for that long.
+
+## Sleeping machines, limits and safety
+
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
 - An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
@@ -328,8 +424,14 @@ State them plainly. The README and the video script are written from this file.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
+- **One person can still stop an update for everybody with long messages.** All pages that our tests open in one copy may have 32 MiB together.
+  A list that one person has filled in six days (see above) can be a page of 2.5 MiB, if the text is all quotation marks, which take six bytes
+  each on a page. About 13 such pages are over the limit. The update then stops and the owner reads why, but nobody gets the new release until
+  the limit or the app is changed. This is a calculation, not a run.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
+- **One person can probably make the main app slow for the whole school.** It is one machine with four workers, one session may have 16 requests
+  open at once, and nothing keeps a worker free for the others. How slow it gets isn't measured. Found by reading, not run.
 - A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
   missing hand-in would look like "not handed in". A pupil hands in once for each task, so with the worst text one pupil
   needs more than 50 tasks for that, and several pupils together need fewer.
@@ -339,6 +441,9 @@ State them plainly. The README and the video script are written from this file.
 - When the database stands still, saves wait too. A read that we give up after 1.5 seconds keeps its connection until the
   database has answered or ended it (after 10 seconds, or 15 if it says nothing at all). 16 such reads hold every connection, and a save waits behind them.
   The doorman ends it after 2 seconds, and the person reads "Was it saved?", also if nothing was saved. Saves have no connections of their own.
+- If the live database stands still for more than 5 seconds while a request is between two statements, Postgres ends that request's transaction as soon
+  as it goes on, and the person can get an error page (502). In a container, Postgres ended it 3 times out of 3 with 7 seconds and never with 3
+  (`apps/control/tests/stands-still.sh`, 25 December). On virtax, no client waited nearly that long while a point was taken.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
@@ -350,6 +455,9 @@ State them plainly. The README and the video script are written from this file.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
   person. Sessions that have run out count too, and are deleted only when newer ones push them out.
+
+## The AI and our tests
+
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
@@ -358,8 +466,8 @@ State them plainly. The README and the video script are written from this file.
   - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
     app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.
   - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7),
-    `-150835*` (run 8), `-163738*` (run 10), `-173307*` (run 11, with two planted answers before the real ones) and `-181506*` (run 12), 24 December, four questions each. Two of three rebuilt wishes came along each time.
-    Only runs 8 and 10 count as passed, and run 11 apart from them, as the one with planted mistakes.
+    `-150835*` (run 8), `-163738*` (run 10), `-173307*` (run 11, with two planted answers before the real ones), `-181506*` (run 12), `-210426*` (run 13) and `-232151*` (run 14), 24 and 25 December, four questions each. Two of three rebuilt wishes came along each time.
+    Only runs 8, 10, 13 and 14 count as passed, and run 11 apart from them, as the one with planted mistakes.
     In `-135925*`, the first run with the same two planted answers, the real AI repaired both too, but that run did not get to the switch.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.

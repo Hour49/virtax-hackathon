@@ -108,7 +108,7 @@ fn order() -> RebuildOrder {
         release: release("release-2"),
         words: old.words,
         old_change: build.change,
-        names: build.check.names,
+        names: build.check.names().clone(),
         try_number: 1,
         last_failure: None,
     }

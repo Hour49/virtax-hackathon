@@ -55,7 +55,7 @@ fn a_second_wish_is_built_on_the_first() {
     );
     let [first, build] = ["steps", "plans"].map(|id| stage.record(id).build.unwrap());
     let on = BuiltOn::Version(first.hash);
-    let hash = BuildHash::of(&on, &checked.files, &checked.check);
+    let hash = BuildHash::of(&on, &checked.files, &checked.check.into());
     assert_eq!(build.hash, hash.unwrap());
 
     // The first one stays, and they can go back to it.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>drawing: one point, five copies</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; background: #141412; color: #ece8de; font-family: "DejaVu Sans", sans-serif; overflow: hidden; }
+  .mark { position: absolute; left: 60px; top: 48px; font-size: 34px; letter-spacing: 2px; border: 2px solid #ece8de; padding: 8px 22px; }
+  .point { position: absolute; left: 610px; top: 60px; width: 700px; height: 150px; box-sizing: border-box; border: 3px solid #ece8de; border-radius: 75px;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1f1f1b; }
+  .point b { font-size: 34px; } .point span { font-size: 28px; color: #c9c4b6; margin-top: 6px; }
+  svg { position: absolute; left: 0; top: 0; }
+  .row { position: absolute; left: 60px; top: 430px; width: 1800px; display: flex; justify-content: space-between; }
+  .copy { width: 336px; height: 520px; box-sizing: border-box; border: 3px solid #8d897c; border-radius: 14px; background: #1f1f1b; display: flex; flex-direction: column; align-items: center; }
+  .copy h2 { margin: 0; width: 100%; box-sizing: border-box; padding: 18px 0; text-align: center; font-size: 32px; border-bottom: 3px solid #8d897c; }
+  .copy .step { font-size: 26px; color: #c9c4b6; text-align: center; margin-top: 34px; line-height: 1.45; }
+  .copy .count { font-size: 170px; font-weight: bold; line-height: 1; margin-top: 34px; }
+  .copy .what { font-size: 26px; color: #c9c4b6; margin-top: 14px; text-align: center; }
+  .noise { position: absolute; left: 60px; top: 972px; width: 1056px; text-align: center; font-size: 28px; color: #c9c4b6; border-top: 3px solid #8d897c; padding-top: 12px; }
+  body.red .copy.last { border-color: #ff5a4d; } body.red .copy.last h2 { border-color: #ff5a4d; }
+  body.red .copy.last .count, body.red .copy.last .what { color: #ff5a4d; }
+</style></head>
+<body class="STATE">
+<div class="mark">drawing</div>
+<div class="point"><b>one point</b><span>the running database, with its memory</span></div>
+<svg width="1920" height="1080" fill="none" stroke="#8d897c" stroke-width="3">
+  <path d="M960 210 L228 430"/><path d="M960 210 L594 430"/><path d="M960 210 L960 430"/><path d="M960 210 L1326 430"/><path d="M960 210 L1692 430"/>
+</svg>
+<div class="row">
+  <div class="copy"><h2>OLD</h2><div class="step">day-of-teacher-2<br>step 12, on /messages</div><div class="count">1</div><div class="what">message saved</div></div>
+  <div class="copy"><h2>OLD AGAIN</h2><div class="step">day-of-teacher-2<br>step 12, on /messages</div><div class="count">1</div><div class="what">message saved</div></div>
+  <div class="copy"><h2>OLD + WISH</h2><div class="step">day-of-teacher-2<br>step 12, on /messages</div><div class="count">1</div><div class="what">message saved</div></div>
+  <div class="copy"><h2>NEW</h2><div class="step">day-of-teacher-2<br>step 12, on /messages</div><div class="count">1</div><div class="what">message saved</div></div>
+  <div class="copy last"><h2>NEW + WISH</h2><div class="step">day-of-teacher-2<br>step 12, on /messages</div><div class="count">2</div><div class="what">messages saved</div></div>
+</div>
+</body></html>

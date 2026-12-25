@@ -36,6 +36,7 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
             | Gap::NothingToCompare
             | Gap::MissingStep
             | Gap::CutOffRun
+            | Gap::FullRun
             | Gap::MissingRun
             | Gap::ControlsDiffer
             | Gap::TooMuch
@@ -69,10 +70,11 @@ pub fn itself(input: &CompareInput, comparison: &Comparison) -> Result<Itself, C
         Verdict::Unsure(reason) => {
             let (is_lasting, what) = match reason.kind {
                 Gap::ControlsDiffer => (true, "it does something else the second time"),
-                Gap::TooMuch => (true, "the page is too large"),
+                Gap::TooMuch => (true, "the page is too large for our tests"),
                 Gap::Unreadable => (true, "the page is not UTF-8"),
                 Gap::NotShown => (true, "nobody would see this answer"),
                 Gap::NoAnswer | Gap::SilentVersion => (false, "no answer in time"),
+                Gap::FullRun => (true, "all pages together are too large for our tests"),
                 Gap::MissingStep | Gap::CutOffRun | Gap::MissingRun => (false, "it was cut off"),
                 Gap::BadRenames => return Err(ours("the list of renames of the release")),
                 Gap::BadSelector => return Err(ours("the list of shared parts of the app")),
@@ -110,6 +112,7 @@ fn words(fault: Fault) -> &'static str {
         Fault::Headers => "other headers",
         Fault::Styles => "another style file",
         Fault::Content => "other content",
+        Fault::Names => "it names a person, maybe only in its source, whom nobody else names here",
         Fault::Reads => "it reads other data",
         Fault::Saves => "it saves something else",
         Fault::Status => "another status",

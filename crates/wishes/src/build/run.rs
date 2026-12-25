@@ -11,8 +11,8 @@ use std::task::Poll;
 use std::time::Duration;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
-use yours_core::ids::{FamilyId, MachineId, TestWorldId};
-use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
+use yours_core::ids::{FamilyId, MachineId, PointId, TestWorldId};
+use yours_core::ports::fleet::{FleetError, MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
 use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::ports::platform::PlatformError;
@@ -44,12 +44,23 @@ impl Job {
     ) -> Result<CheckRun, Stop> {
         let mut run = self.run_once(app, files, family, check).await;
         let mut is_silent = matches!(run, Err(Stop::NoAnswer { .. }));
+        let mut never_starts = matches!(run, Err(Stop::NoStart { .. }));
         for _ in 1..RUNS {
-            if !matches!(run, Err(Stop::Visit { .. } | Stop::NoAnswer { .. })) {
+            if !matches!(
+                run,
+                Err(Stop::Visit { .. } | Stop::NoAnswer { .. } | Stop::NoStart { .. })
+            ) {
                 break;
             }
             run = self.run_once(app, files, family, check).await;
             is_silent &= matches!(run, Err(Stop::NoAnswer { .. }));
+            never_starts &= matches!(run, Err(Stop::NoStart { .. }));
+        }
+        if let Err(Stop::NoStart { why, .. }) = &run
+            && never_starts
+        {
+            let no = self.below_never_starts(app, why).await?;
+            return Err(Stop::Below(no));
         }
         // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
         // or two can still be our own trouble.
@@ -75,27 +86,63 @@ impl Job {
         family: &FamilyId,
         check: &Check,
     ) -> Result<CheckRun, Stop> {
-        let version = &self.asked.wish.version;
-        let copy = WorldCopy {
-            made_for: self.made_for(),
-            app: app.parent.clone(),
-            serves: Serves::Shared {
-                version: version.clone(),
-            },
-            database: app.school.clone(),
-            beside: None,
-        };
+        let copy = self.world_with(app.parent.clone(), app);
         let run = match self.tools.ports.fleet.copy_world(&copy).await {
             Ok(world) => match self.tools.databases.connect(&copy.made_for, &world).await {
                 Ok(()) => self.run_in(&world, files, family, check).await,
                 Err(error) => Err(later(error)),
             },
-            Err(error) => Err(error.into()),
+            Err(error) => Err(self.no_world(error)),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
         // machines with it.
         self.remove_worlds().await?;
         run
+    }
+
+    /// A test world with the app from this clean point, and with the test school.
+    fn world_with(&self, app: PointId, App { school, .. }: &App) -> WorldCopy {
+        let version = self.asked.wish.version.clone();
+        WorldCopy {
+            made_for: self.made_for(),
+            app,
+            serves: Serves::Shared { version },
+            database: school.clone(),
+            beside: None,
+        }
+    }
+
+    /// Whoever made the version below can let its app hang or end its machine. Nobody can do that with the main app, so
+    /// a wish on that one just waits.
+    fn no_world(&self, error: FleetError) -> Stop {
+        let can_be_the_parent = matches!(
+            error,
+            FleetError::CannotStart { .. } | FleetError::Platform(PlatformError::Refused { .. })
+        );
+        if can_be_the_parent && self.asked.wish.parent != AppVersion::Main {
+            let (kind, why) = (error.kind(), error.to_string());
+            return Stop::NoStart { kind, why };
+        }
+        error.into()
+    }
+
+    /// `why` is what the fleet said the last time. It can be our own side as well: virtax doesn't take our key, say, or
+    /// the database of the world doesn't start. So the same world is made once with the main app in it. If that works, it
+    /// is the version below, and the wish ends.
+    async fn below_never_starts(&self, app: &App, why: &str) -> Result<No, Stop> {
+        let ports = &self.tools.ports;
+        let base = ports.ledger.base(&app.release).await.map_err(later)?;
+        let main = base.ok_or(FleetError::NotBuilt)?.point;
+        let made = ports.fleet.copy_world(&self.world_with(main, app)).await;
+        self.remove_worlds().await?;
+        made?;
+        let below = &self.asked.wish.parent;
+        let why = format!(
+            "The version {below}, which it is built on, started in none of {RUNS} test worlds, and the main app \
+             did. The last time: {why}"
+        );
+        let reason = ForOwner::BelowDoesNotWork;
+        Ok(No::Owner { reason, why })
     }
 
     fn made_for(&self) -> MadeFor {
@@ -138,6 +185,7 @@ impl Job {
             run.as_mut().poll(context).map(Some)
         });
         let steps = check.count_steps();
+        let stops = |kind, why| Err(Stop::Visit { kind, why });
         match ended.await {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
@@ -167,10 +215,8 @@ impl Job {
             Some(Err(CheckError::Visit(error @ VisitError::NotShown { .. }))) if is_with_it => {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
-            Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
-                kind: error.kind(),
-                why: error.to_string(),
-            }),
+            Some(Err(CheckError::NotBegun(error))) => stops(error.kind(), error.to_string()),
+            Some(Err(CheckError::Visit(error))) => stops(error.kind(), error.to_string()),
             None if is_with_it => Err(NotUsable(format!(
                 "The test did not end within {LONGEST_RUN} seconds. The pages are too slow."
             ))

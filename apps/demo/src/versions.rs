@@ -5,7 +5,7 @@ use crate::files::below;
 use std::io;
 use std::path::Path;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::SavedCheck;
 use yours_core::ids::{BuildHash, FamilyId, Hash, PersonId, PointId, ReleaseId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::text::{Invalid, Text};
@@ -133,7 +133,7 @@ impl Wish {
     }
 }
 
-fn build_of(change: Change, check: Check, files: &[SourceFile]) -> Result<Build, String> {
+fn build_of(change: Change, check: SavedCheck, files: &[SourceFile]) -> Result<Build, String> {
     let release = ReleaseId::new(RELEASE).map_err(|why| why.to_string())?;
     let files = files.iter();
     let files = files

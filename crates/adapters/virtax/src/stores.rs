@@ -60,7 +60,9 @@ impl Virtax {
 impl Networks for Virtax {
     fn create<'a>(&'a self, tag: &'a Tag) -> Answer<'a, NetworkId, PlatformError> {
         Box::pin(within(self.short, async move {
-            let network = self.client.networks().create().labels(self.labels(tag));
+            let network = self.client.networks().create();
+            let network = network.name(labels::name("network", tag));
+            let network = network.labels(self.labels(tag));
             let network = network.await.map_err(platform)?;
             labels::own_id(network.id.to_string(), NetworkId::new)
         }))
@@ -95,6 +97,7 @@ impl Disks for Virtax {
     fn create<'a>(&'a self, bytes: u64, tag: &'a Tag) -> Answer<'a, DiskId, PlatformError> {
         Box::pin(within(self.long, async move {
             let disk = self.client.disks().create(Bytes::new(bytes));
+            let disk = disk.name(labels::name("disk", tag));
             let disk = disk.labels(self.labels(tag)).await.map_err(platform)?;
             self.ready_disk(&disk.id).await
         }))
