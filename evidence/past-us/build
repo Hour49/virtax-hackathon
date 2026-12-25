@@ -1,0 +1,157 @@
+#!/usr/bin/env -S python3 -I
+"""The page "Try to get a mistake past us" (docs/specs/09-evidence.md):
+
+evidence/past-us/build --out FOLDER --faults FILE --before FILE [--wasm FILE]
+
+FOLDER must be new or empty. It gets `past-us/`, with everything the page needs, and `_headers`, with the rules for that
+address. Look at it with `python3 -m http.server -d FOLDER`, at http://localhost:8000/past-us/
+
+--faults and --before are two results of evidence/faults/run.sh, as for evidence/break-it/page: how often our tests are right
+and wrong now, and before we wrote a rule. It needs Rust with the target wasm32-wasip1 and installs nothing. With --wasm it
+takes a program that is compiled already, and needs no Rust.
+
+Exit code: 0 if the page is written, 2 if nothing is written."""
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+import shutil
+import sys
+import tempfile
+from html import escape
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+END_IT = HERE.parent / "end-it"
+ADDRESS = "past-us"
+OURS, SHARED = ("page.css", "page.js"), ("wasi.js", "worker.js")
+# The marks of the frames, and the names of the five worlds in the recording.
+WORLDS = {"old": "a", "old_again": "a2", "old_with_wish": "a_plus", "new": "b", "new_with_wish": "b_plus"}
+
+
+def module(name, path):
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    made = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(made)
+    return made
+
+
+# What both pages need: how a program is compiled for the browser, the rules of the address, and the line about the commit.
+end_it = module("end_it", END_IT / "build")
+NotMade = end_it.NotMade
+HEADERS = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-Policy: {end_it.POLICY}\n" for address in (f"/{ADDRESS}/", f"/{ADDRESS}/*"))
+
+
+def counts(faults, before):
+    """How often our tests were right and wrong, in the numbers of the two results."""
+    other = end_it.other_page()
+    groups = []
+    for path in (faults, before):
+        try:
+            groups.append(other.faults(path))
+        except other.Refused as error:
+            raise NotMade(f"{path} can't be used: {error}") from error
+    try:
+        now = other.since(*groups)
+    except other.Refused as error:
+        raise NotMade(f"{before} can't be used: {error}") from error
+    rows = list(other.show("faults/show.py").rows(json.loads(faults.read_text(encoding="utf-8"))))
+    planted = [row for row in rows if row["id"].startswith("F")]
+    harmless = [(row["alone"], row["with"]) for row in rows if row["id"].startswith("H")]
+    of = "\N{NO-BREAK SPACE}of\N{NO-BREAK SPACE}"
+    noticed = f'{sum(any(row["seen"]) for row in planted)}{of}{len(planted)}'
+    alone = f'{sum(any(row["seen"][2:]) for row in planted)}{of}{len(planted)}'
+    stopped = [any(word.startswith("stops") for word in said) for said in harmless]
+    asked = sum("asks" in said and not stops for said, stops in zip(harmless, stopped, strict=True))
+    note = f"<p>{escape(now.note)}</p>\n" if now.note else ""
+    return f"""<div class="counts" data-counts>
+<h2>How often it is right, and how often wrong</h2>
+<ul>
+<li><b>{noticed}</b> mistakes that we planted were noticed by all our tests together, {escape(now.later)}.</li>
+<li><b>{alone}</b> were noticed by the comparison alone.</li>
+<li class="bad"><b>{sum(stopped)}{of}{len(stopped)}</b> harmless changes were stopped by the comparison, by mistake. It asks a person about {asked} more.</li>
+</ul>
+{note}<p>This page has only the comparison, on two steps. An update also has the checks and the owner, and many more steps. So more gets past this page than past an update.</p>
+</div>"""
+
+
+def recording():
+    """`recorded.json`, the line about it, and its style files: the names of each world, and what is in each file."""
+    path = HERE / "recorded.json"
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+        styles, files = {}, {}
+        for mark, world in WORLDS.items():
+            found = {}
+            for step in kept[world]["steps"]:
+                for address, style in step["styles"].items():
+                    # Whatever is no text is kept as numbers.
+                    body = style.encode() if isinstance(style, str) else bytes(style)
+                    if found.setdefault(address, body) != body:
+                        raise NotMade(f"{path} has two styles for {address} in the world {world}, and a frame gets its styles only once")
+            styles[mark] = [files.setdefault(body, f"style-{len(files) + 1}.css") for body in found.values()]
+        line = (f'<p data-recorded>The pages and the saves were recorded on {escape(kept["date"][:10])}, from commit {escape(kept["commit"][:12])}, '
+                f'with <code>{escape(kept["command"])}</code>.</p>')
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise NotMade(f"{path} can't be used: {error!r}") from error
+    if not all(styles.values()):
+        raise NotMade(f"{path} has a world without a style")
+    return line, styles, {name: body for body, name in files.items()}
+
+
+def filled(marks, styles):
+    """The template with these texts in the place of its marks, and the style files at each frame."""
+    page = (HERE / "index.html").read_text(encoding="utf-8")
+    texts = {f"<!--{mark}-->": text for mark, text in marks.items()}
+    texts |= {f'data-world="{world}"': f'data-world="{world}" data-styles="{" ".join(names)}"' for world, names in styles.items()}
+    for mark, text in texts.items():
+        if page.count(mark) != 1:
+            raise NotMade(f"index.html has {mark} {page.count(mark)} times")
+        page = page.replace(mark, text)
+    return page
+
+
+def write(out, page, styles, wasm):
+    """Everything or nothing."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as made:
+        site = Path(made) / "site"
+        folder = site / ADDRESS
+        folder.mkdir(parents=True)
+        (site / "_headers").write_text(HEADERS, encoding="utf-8")
+        (folder / "index.html").write_text(page, encoding="utf-8")
+        for where, names in ((HERE, OURS), (END_IT, SHARED)):
+            for name in names:
+                shutil.copyfile(where / name, folder / name)
+        for name, body in styles.items():
+            (folder / name).write_bytes(body)
+        shutil.copyfile(wasm, folder / "past-us.wasm")
+        site.replace(out)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--out", type=Path, required=True, metavar="FOLDER")
+    parser.add_argument("--faults", type=Path, required=True, metavar="FILE")
+    parser.add_argument("--before", type=Path, required=True, metavar="FILE")
+    parser.add_argument("--wasm", type=Path, metavar="FILE")
+    words = parser.parse_args()
+    out = words.out.absolute()
+    try:
+        if out.exists() and (not out.is_dir() or any(out.iterdir())):
+            raise NotMade(f"{out} is not an empty folder")
+        if words.wasm and not words.wasm.is_file():
+            raise NotMade(f"{words.wasm} is not there")
+        line, worlds, styles = recording()
+        page = filled({"counts": counts(words.faults, words.before), "commit": end_it.commit(), "recorded": line}, worlds)
+        write(out, page, styles, words.wasm or end_it.program("past-us"))
+    except NotMade as error:
+        print(f"evidence/past-us/build: {error}", file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
