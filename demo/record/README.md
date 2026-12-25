@@ -69,7 +69,7 @@ one take, without a cut, and it can be made again from a commit.
 | `lib.sh` | Source it: `stage_up`, `win`, `term`, `back`, `status`, `take`, `still`, `click`, `point`, `type_in`, `key`, `to_term`, `shut`, `stage_down`. Its head says what each one takes. Never source it in a live script |
 | `frame/frame.html` | The page behind the windows |
 | `rehearse.sh` | The four layouts of the film (four people, the kill, the update, one page), a picture and a short take of each, with apps that already run |
-| `strip-live.sh` | The strip on virtax: the release and the gate by `psql` inside the database's machine, machines and points by `vx`, "answered N, found once N" from the file of the people who save and from the database. It only reads, and never asks our own program. **Never run on virtax** |
+| `strip-live.sh` | The strip on virtax: the release and the gate by `psql` inside the database's machine, machines and points by `vx`, "answered N, found once N" from the file of the people who save and from the database. It only reads, and never asks our own program. It stood in the two filmed runs of 25 December 2026, started by `update-take.sh` and `kill-take.sh` |
 | `test_stage.py`, `test_rehearse.py`, `test_strip.py` | The three above on stand-ins: no screen, no browser, no virtax |
 | `break-it-take.sh` | Films the page "Try to break it" as it is online, for the shot at 2:02: one browser with its address bar, a script that turns the wheel and presses one switch, each move at its own second of the film. It can't see the page, so every take is looked at |
 | `test_break_it_take.py` | It on stand-ins: no screen, no browser, no network |
@@ -138,9 +138,11 @@ What those rehearsals showed, and four mistakes that they found:
 stage. It finds our VM by itself (`use_our_vm`). It ends when `WORK` or `FRAME` is gone, when `WORK/strip.stop` is
 there, or when the program that started it is gone, and it writes nothing into `WORK`. Start it while there is one
 database and no test world: it keeps the live database by its id, and shows `?` when it does not know or gets no
-answer. **Not seen on virtax:** how long one round takes, and whether its one question a second gets in the way when
-`control` starts and ends the other sessions of the live database. That is why it has to be read once more, and
-tried alone on the VM, before it runs beside a run that counts.
+answer. **On virtax** it stood in the two filmed runs of 25 December 2026: the update
+(`evidence/golden-2/results/golden-2-2026-12-25-041815.txt`, "50 checks, 0 failed") and the kill
+(`evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt`, "35 checks, 0 failed"). **Not measured:** how long
+one round takes, and whether its one question a second gets in the way when `control` starts and ends the other
+sessions of the live database. Two runs that passed with it don't show that it never does.
 
 ## A take from the film of one tab
 

@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""evidence/film/draw-words OUT: the film's pictures that are only words, as eight pictures of 1920x1080 in the new folder OUT.
+"""evidence/film/draw-words OUT: the film's pictures that are only words, as nine pictures of 1920x1080 in the new folder OUT.
 
     title.png                              "Wishtree" and under it what the film's voice says there
     code-line.png, code-line-checks.png    the line of the mistake that we planted, its second call marked, then with
                                            the two checks that passed
     stored-sentence.png                    the sentence with which the comparison stopped that try, as run 11 stored it
     four-lines-1.png ... four-lines-4.png  four results, one more in each picture, each with its file under it
+    end.png                                the last card: the name, the page's address, the version of virtax, who wrote it
 
-All eight are one page, words.html, with one word in its `body` changed. It needs a Chromium that can run without a
-window: CHROME, or the newest one that Playwright keeps. OUT also keeps the eight pages and the browser's profile.
+All nine are one page, words.html, with one word in its `body` changed. It needs a Chromium that can run without a
+window: CHROME, or the newest one that Playwright keeps. OUT also keeps the nine pages and the browser's profile.
 
 It refuses a folder that is there. It refuses, before the browser, a page that says something else than the file it
 rests on: for the title the plan's own words, the README's row about golden path 1 and the last stored run of it, the planted line of `plant.py` letter by letter with its second call marked, the two
-checks of that try in run 11 and the sentence that stopped it, and for each of the four results the sentence of the file that is named under it.
+checks of that try in run 11 and the sentence that stopped it, for each of the four results the sentence of the file that is named under it, and for the last card the README's link to the page, its version of virtax and
+its heading about AI agents.
 """
 import html
 import os
@@ -25,12 +27,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PICTURES = (("title", "title"), ("code-line", "code"), ("code-line-checks", "checks"), ("stored-sentence", "sentence"),
-            ("four-lines-1", "n1"), ("four-lines-2", "n2"), ("four-lines-3", "n3"), ("four-lines-4", "n4"))
+            ("four-lines-1", "n1"), ("four-lines-2", "n2"), ("four-lines-3", "n3"), ("four-lines-4", "n4"), ("end", "end"))
 PLANT = "evidence/golden-2/planted/plant.py"
 CALL = "$api->sendMessage($body)"
 # What the page says, the file it rests on, and what that file has to say.
 TITLE = '<h1>Wishtree</h1><p id="says">You ask, and an AI writes<br>your own version of the app.</p>'
+# The last card, as one piece: nothing else may stand on it.
+END = ('<section class="end"><h1>Wishtree</h1><p class="address">wishtree.bogdantruta.com</p><p class="built">Built on virtax 0.1.19</p>'
+       '<p class="by">Written by AI agents.</p></section>')
 RESTS = (
+    (END, "README.md", ["](https://wishtree.bogdantruta.com/) (stored pictures)", "with virtax 0.1.19 in a VM", "## Written by AI agents\n"]),
     # The picture and the voice say the same. What it rests on: a test program asked in one sentence, and the AI wrote the code.
     (TITLE, "docs/DEMO.md", ['"Wishtree. You ask, and an AI writes your own version of the app."']),
     (TITLE, "README.md", ["# Wishtree: ", "**From a sentence to an app of your own,** with a real AI, and test programs as the people"]),

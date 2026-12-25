@@ -15,7 +15,7 @@ ROOT = HERE.parents[1]
 RUN = "evidence/golden-2/results/golden-2-2026-12-24-173307.txt"
 PLANT = "evidence/golden-2/planted/plant.py"
 RESTS_ON = ("README.md", "docs/DEMO.md", "evidence/golden-1/results/golden-1-2026-12-24-185024.txt", RUN, PLANT, "evidence/first-test-2/RESULT.md", "spikes/live/README.md", "evidence/ten-wishes/README.md", "evidence/faults/README.md")
-NAMES = ["title", "code-line", "code-line-checks", "stored-sentence", "four-lines-1", "four-lines-2", "four-lines-3", "four-lines-4"]
+NAMES = ["title", "code-line", "code-line-checks", "stored-sentence", "four-lines-1", "four-lines-2", "four-lines-3", "four-lines-4", "end"]
 BROWSER = """#!/usr/bin/env bash
 echo "$*" >>"$CALLS"
 for word; do case $word in --screenshot=*) cp "$STORED" "${word#--screenshot=}" ;; esac; done
@@ -52,7 +52,7 @@ class TheWords(unittest.TestCase):
         self.assertFalse(self.calls.exists())
         self.assertFalse((self.tree / "out").exists())
 
-    def test_eight_pictures_of_one_page_with_one_word_changed(self):
+    def test_nine_pictures_of_one_page_with_one_word_changed(self):
         out = self.tree / "out"
         done = self.draw(out)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -64,11 +64,11 @@ class TheWords(unittest.TestCase):
             shot, _, rest = after.partition('">')
             self.assertEqual(before + body + 'SHOT">' + rest, page)
             shots.append(shot)
-        self.assertEqual(shots, ["title", "code", "checks", "sentence", "n1", "n2", "n3", "n4"])
+        self.assertEqual(shots, ["title", "code", "checks", "sentence", "n1", "n2", "n3", "n4", "end"])
         # Each word that is put into the body shows something: the page's style knows it.
         for shot in shots:
             self.assertIn(f"body.{shot} ", page)
-        self.assertEqual(len(self.calls.read_text().splitlines()), 8)
+        self.assertEqual(len(self.calls.read_text().splitlines()), 9)
 
     def test_a_number_on_the_page_that_its_file_does_not_have_is_refused(self):
         self.change("evidence/film/words.html", "6 did.", "7 did.")
@@ -81,11 +81,19 @@ class TheWords(unittest.TestCase):
                                ("evidence/first-test-2/RESULT.md", "# First test 2: 6 of 10 wishes survived the update", "# First test 2: 8 of 10 wishes survived the update"),
                                ("README.md", "**From a sentence to an app of your own,** with a real AI", "**From a sentence to an app of your own,** with a stand-in for the AI"),
                                ("docs/DEMO.md", '"Wishtree. You ask, and an AI writes your own version of the app."', '"Wishtree. Apps that become yours."'),
+                               # The last card: the page's address, the version of virtax, and that agents wrote it.
+                               ("README.md", "](https://wishtree.bogdantruta.com/) (stored pictures)", "](https://example.org/) (stored pictures)"),
+                               ("README.md", "with virtax 0.1.19 in a VM", "with virtax 0.1.20 in a VM"),
+                               ("README.md", "## Written by AI agents\n", "## Who wrote it\n"),
                                ("evidence/golden-1/results/golden-1-2026-12-24-185024.txt", "ok  the AI was asked for the code, and an answer has a cost", "FAILED  the AI was asked for the code, and an answer has a cost")):
             with self.subTest(name):
                 self.setUp()
                 self.change(name, old, new)
                 self.refused_before_the_browser(f"draw-words: {name} does not say ")
+
+    def test_a_last_card_with_one_more_line_is_refused(self):
+        self.change("evidence/film/words.html", '<p class="by">Written by AI agents.</p>', '<p class="by">Written by AI agents.</p><p>Read by a person.</p>')
+        self.refused_before_the_browser('draw-words: the page does not say once: <section class="end">')
 
     def test_checks_that_did_not_pass_in_the_stored_run_are_refused(self):
         self.change(RUN, 'try 2, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}', 'try 2, {"own_check":"passed","owner_checks":"failed"}')
