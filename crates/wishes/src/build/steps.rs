@@ -161,7 +161,7 @@ impl Stop {
             | Self::Visit { kind, .. }
             | Self::NoAnswer { kind, .. }
             | Self::Left { kind, .. } => kind,
-            // These end a try or the wish, so none of them gets here.
+            // These end a try or the wish. Only the owner's checks bring one here: they end nothing.
             Self::Unusable(_) | Self::No(_) | Self::NotTyped { .. } => "builder: no end for a try",
         }
     }

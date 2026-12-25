@@ -7,6 +7,7 @@ use super::support::{NOTHING, app};
 use super::trouble::{FOR_EVER, Slow, crash_everywhere};
 use crate::build::{Checked, End, Misses, NewWish, NotYet, OwnerChecks};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::access::Role;
@@ -193,6 +194,13 @@ fn it_is_the_app_that_the_wishs_own_check_saw() {
     assert_eq!(owners.len(), 1);
     assert_eq!(owners[0].files, own.files);
     assert_eq!(owners[0].serves, own.serves);
+    // Every world of this wish starts from the main app's clean point.
+    let from: BTreeSet<_> = machines
+        .worlds()
+        .into_iter()
+        .map(|world| world.from)
+        .collect();
+    assert_eq!(from.len(), 1);
 }
 
 /// The check is out of date, or our test school is another one than it needs. The wish is not why.
@@ -204,6 +212,20 @@ fn a_check_that_fails_on_the_normal_app_too_says_nothing() {
         with_checks(&setup, &[shows("teacher-1", text)]);
         assert_eq!(checked(setup.start()).owner_checks, expected, "{text}");
     }
+}
+
+/// Only the check that fails with the wish counts there. One before it can have been out of date for long, and pass by
+/// chance with the wish.
+#[test]
+fn another_check_that_fails_on_the_normal_app_takes_no_warning_away() {
+    let setup = setup(NO_DATES);
+    with_checks(
+        &setup,
+        &[shows("teacher-1", "My notes"), shows("teacher-2", "one")],
+    );
+    assert_eq!(checked(setup.start()).owner_checks, no_date());
+    let owners = of_the_owner(&setup);
+    assert_eq!(owners.len(), 4);
 }
 
 /// An earlier wish can be why a check fails. Then the new one, which is built on it, won't come along either.
@@ -439,6 +461,39 @@ fn an_error_page_that_can_be_ours_warns_nobody() {
         let checks = Arc::new(Shows(setup.checks(), status));
         let made = checked(run(setup.builder_over(checks).start(wish())));
         assert_eq!(made.owner_checks, expected, "{status}");
+    }
+}
+
+/// The runs of the owner's checks end like this, whatever they found.
+struct EndsWith(Arc<dyn Checks>, fn(&mut CheckRun));
+
+impl Checks for EndsWith {
+    fn run<'a>(
+        &'a self,
+        check: &'a Check,
+        family: Option<&'a FamilyId>,
+        world: &'a TestWorld,
+    ) -> Answer<'a, CheckRun, CheckError> {
+        Box::pin(async move {
+            let mut run = self.0.run(check, family, world).await?;
+            if family.is_none() {
+                self.1(&mut run);
+            }
+            Ok(run)
+        })
+    }
+}
+
+/// Nothing failed in it, and it proves nothing all the same.
+#[test]
+fn a_run_that_was_cut_off_warns_nobody() {
+    let cut_off: fn(&mut CheckRun) = |run| run.steps.truncate(1);
+    let not_reached: fn(&mut CheckRun) = |run| run.steps[1] = StepRun::NotReached;
+    for (what, end) in [("no result", cut_off), ("not reached", not_reached)] {
+        let setup = setup(CODE);
+        let checks = Arc::new(EndsWith(setup.checks(), end));
+        let made = checked(run(setup.builder_over(checks).start(wish())));
+        assert_eq!(made.owner_checks, OwnerChecks::NotTried, "{what}");
     }
 }
 

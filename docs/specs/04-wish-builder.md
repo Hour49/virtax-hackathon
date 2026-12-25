@@ -89,15 +89,15 @@ This does not make a check complete. A page that simply prints the expected name
 
 ## What the owner's checks say about it
 
-*Text and tests, not built yet.*
+*Built on 25 December, and tested on fakes only, not on virtax.*
 
-**Why.** An update refuses a version that fails a check of the owner. When a wish is made, nobody runs these checks, so a person can say yes to a version that will not come along. Wish 5 of our ten is like that: it writes "tomorrow" in place of a date, and the owner's check looks for the date ([faults](../../evidence/faults/README.md), "Why, in the first run", point 5).
+**Why.** An update refuses a version that fails a check of the owner. Before this was built, nobody ran these checks when a wish was made, so a person could say yes to a version that will not come along. Wish 5 of our ten is like that: it writes "tomorrow" in place of a date, and the owner's check looks for the date ([faults](../../evidence/faults/README.md), "Why, in the first run", point 5).
 
 **What runs.** After the wish has passed its own check, the owner's checks of the live release run on the app with the wish, in their order, in the test school, up to the first that fails. **They share one fresh world, and it is not the one of the wish's check.** It is made in the same way and by the same function as that one, so the person is warned about the very app that they get. A wish that puts a message away would otherwise be warned wrongly ([05](05-update-tester.md), "A check leaves nothing behind for the next one").
 
 **It warns and never refuses.** The wish loses no try, and the AI hears nothing: it could print the date beside "tomorrow", only for the check.
 
-**Is it the wish?** If one fails, the same checks up to this one run in a second fresh world with the normal app, without any wish, also if this wish is built on another one.
+**Is it the wish?** If one fails, the same checks up to this one run in a second fresh world with the normal app, without any wish, also if this wish is built on another one. If one before it fails there too, the warning stays: that one can be out of date and pass by chance with the wish.
 
 | What came out | `OwnerChecks` | The page before the yes |
 |---|---|---|
@@ -123,7 +123,7 @@ It stands on "Your wish is ready to try" and on "Keep this version?", above what
 
 - **Cost:** no question to the AI and no money. One more test world for each wish, and a second one if a check fails, one after the other, so no more memory. A wish that changes one place has four today. The time on virtax is not measured.
 - **If the check is the outdated one:** if it doesn't fit the live release, it fails in the normal app too, and nobody is warned. If the owner changes it for the next release, the warning was wrong, so it says "probably". An update asks only the checks of the new release.
-- **"What the AI decided for you" (#391):** the cards come after this and hear nothing of it. The warning stands above them. It runs inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
+- **"What the AI decided for you" (#391):** the cards come after this and hear nothing of it. The warning stands above them. The owner's checks run inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
 - **The check that a version keeps (#345)** is the wish's own. The owner's checks are read from the release each time and are in no build, so no label has to be exchanged in them.
 - **What it can't do:** an update also runs checks of the owner on a copy of the live data ([05](05-update-tester.md) says which), so one can still fail there. The comparison and people's records can stop a version too. The person hears of the first failure only, and the owner hears nothing.
 

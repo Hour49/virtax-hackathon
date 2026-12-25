@@ -1179,6 +1179,31 @@ fn every_failed_check_of_the_owner_has_its_sentence() {
     }
 }
 
+/// It is about the whole version, and the cards are about parts of it.
+#[test]
+fn the_warning_stands_above_what_the_ai_decided() {
+    let both = || Trying {
+        cards: decided().cards,
+        ..no_date()
+    };
+    let unsure = &Unsure::default();
+    let question = made(&Shows::Yes {
+        words: &steps(),
+        trying: &both(),
+        unsure,
+        problem: None,
+    });
+    for page in [
+        made(&first(&alone(ready(both(), unsure.clone())))),
+        question,
+    ] {
+        let text = read(&page.body);
+        let at = |heading: &str| text.find(heading).unwrap_or_else(|| panic!("{text}"));
+        let warning = at("## At the next update");
+        assert!(warning < at("## What the AI decided for you"), "{text}");
+    }
+}
+
 #[test]
 fn every_no_has_its_sentence() {
     let send = full("{send}");

@@ -188,10 +188,11 @@ State them plainly. The README and the video script are written from this file.
   That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
   (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
-- **Somebody can say yes to a wish that can't come along to the next release, and we don't tell them.** When a wish is made, nobody runs the
-  owner's checks on it. An update does, and it refuses a version that fails one. Then its people get the old version if that is safe with the
-  new data, otherwise the normal app. One of our ten wishes is like that: wish 5 writes "tomorrow" in place of a date, and a check of the owner looks
-  for the date. The checks of release 2 refused its right version in containers (`evidence/faults/README.md`, "Why, in the first run", point 5).
+- **Whether a new wish will come along at the next update is only a guess.** Before the yes, the owner's checks of today's release run on it, and
+  if one fails, its person reads that the version will probably not come along. The next release brings its own checks, so a wish without a
+  warning can still be refused, and a warning can be wrong. An update also compares pages and looks at people's saved records, and that isn't
+  tried before the yes. If one of our own parts is in trouble, the page says that we couldn't find out. The owner hears nothing of it.
+  This was tested on fakes only, not on virtax, and how much longer a wish takes with it is not measured.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
