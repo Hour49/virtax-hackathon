@@ -194,6 +194,9 @@ State them plainly. The README and the video script are written from this file.
 - If a rebuilt wish reads all tasks class by class, a person is asked, and often no page looks different. The page of the question says why. But the
   list of the update, the map and what people hear after it still say that a page looks different. And if the kept pages can't be read, the question
   can only say that it is one of the two.
+- **If a rebuilt wish forgets a class on a page that it changes, the comparison no longer stops it and only asks a person.** It can't tell such a version from one
+  that reads all classes one by one. So the owner has to notice what is missing. None of the faults that we planted forgets a class, so we don't know how often
+  somebody would.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - **A rebuilt wish that is right is stopped if a page that is new in the release looks different with it,** because the old app has no such page to compare with.
