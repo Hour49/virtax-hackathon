@@ -17,33 +17,47 @@ from test_update_take import HERE, LIB, together
 MORE = r"""
 win() { echo "win $1 $2 $3 $4 $5 ${8:-1.5}" >>"$LOG"; echo 7 >"$STAGE_RUN/win-$1.pid"; }
 """
-# The tree has four leaves. After Cai's click one is on its way for three looks, and then it is awake: AFTER says
-# what the tree shows from then on (awake asleep moving no-answer), and BEFORE what it shows until the click.
+# The tree has four leaves, and what it shows changes only with a load, as on the real page. BEFORE is what it shows first (awake
+# asleep moving no-answer), and LOADS has the later ones: how many ms after the first, and what they show. A load comes
+# after every tenth question about the owner's window since the click, and is not drawn yet for two questions. With LATE the first
+# one of them comes while the pointer is on its way to the click.
 NODE = r'''#!/usr/bin/env -S python3 -IS
 import os, pathlib, sys, time
-facts, last, clicked, looks, asked = pathlib.Path(os.environ["TAKE_FACTS"]), "", False, 0, 0
+facts, last, clicked, asked, moves, since, drawn = pathlib.Path(os.environ["TAKE_FACTS"]), "", False, 0, 0, 0, 0
+loads = [one.split(":") for one in os.environ.get("LOADS", "30000:1 3 0 0").split(";")]
+tree, begun = os.environ.get("BEFORE", "0 4 0 0").split(), 0
 born = {"owner": 1000.5, "cai": 1.0}
 def log(text):
     with open(os.environ["LOG"], "a") as out: out.write(text + "\n")
-def leaves(name):
-    global looks
-    if not clicked: numbers = os.environ.get("BEFORE", "0 4 0 0")
-    else:
-        looks += name == "awake"
-        numbers = "0 3 1 0" if looks <= 3 else os.environ.get("AFTER", "1 3 0 0")
-    return numbers.split()[["awake", "asleep", "moving", "no-answer"].index(name)]
+def load():
+    global tree, drawn
+    if loads:
+        later, shows = loads.pop(0)
+        tree, drawn, born["owner"] = shows.split(), 2, begun + int(later)
+def leaves(word):
+    global drawn
+    drawn -= 1
+    if drawn >= 0: return 0
+    names = ["awake", "asleep", "moving", "no-answer"]
+    return sum(int(tree[i]) for i, name in enumerate(names) if f'="{name}"' in word or "=" not in word)
 for line in sys.stdin:
     number, name, what, *words = line.rstrip("\n").split("\t")
     word, answer = " ".join(words), ""
-    if what == "where": last, answer = (name, word), "10 20"
+    if clicked and name == "owner":
+        since += 1
+        if since % 10 == 0: load()
+    if what == "where":
+        last, answer = (name, word), "10 20"
+        moves += "This week" in word
+        if moves == 2 and os.environ.get("LATE"): load()
     elif what == "pressed":
         who, button = last
-        since = int(time.time() * 1000 - born["owner"])
-        log(f"press {who} {button}" + (f" after {since}" if "This week" in button else ""))
+        ms = int(time.time() * 1000 - born["owner"])
+        log(f"press {who} {button}" + (f" after {ms}" if "This week" in button else ""))
         clicked = clicked or "This week" in button
     elif what == "shows": answer = "yes"
-    elif what == "count": answer = leaves(word.split('"')[1])
-    elif what == "goes": log(f"goes {name} {word}, asleep: {(facts / 'asleep').exists()}"); born[name] = time.time() * 1000
+    elif what == "count": answer = leaves(word)
+    elif what == "goes": log(f"goes {name} {word}, asleep: {(facts / 'asleep').exists()}"); born[name] = begun = time.time() * 1000
     elif what == "born":
         asked += 1
         answer = born[name] + (30000 if asked > 1 and os.environ.get("TOO_LATE") else 0)
@@ -122,12 +136,30 @@ class TheTake(unittest.TestCase):
                 self.assertEqual((clicks(does), "take tree" in does, "clicked" in facts), ([], False, False))
 
     def test_the_film_is_complete_only_when_one_leaf_is_awake_and_the_others_sleep(self):
-        some = ("0 4 0 0", "2 2 0 0", "1 2 0 0", "1 2 0 1", "1 2 1 0")
-        for (code, _, filmed, facts, said), after in zip(together(*(lambda one=one: take(AFTER=one) for one in some)), some):
+        some = ("0 4 0 0", "2 2 0 0", "1 2 0 1", "1 2 1 0")
+        for (code, _, filmed, facts, said), after in zip(together(*(lambda one=one: take(LOADS=f"30000:{one}") for one in some)), some):
             with self.subTest(after):
                 self.assertEqual(code, 1, said)
-                self.assertIn("not in time: tree_has 1 3", filmed)
+                self.assertIn("the first tree after the click does not show his leaf awake", filmed)
                 self.assertIn("clicked", facts, "Cai has his page, so the run may go on")
+
+    def test_a_leaf_that_sleeps_on_beside_cais_open_app_until_a_second_load_is_no_complete_film(self):
+        awake = "1 3 0 0"
+        some = {
+            "the click came late": ({"LOADS": f"30000:0 4 0 0;60000:{awake}", "LATE": "1"}, "does not show his leaf awake"),
+            "it woke slowly": ({"LOADS": f"30000:0 3 1 0;60000:{awake}"}, "does not show his leaf awake"),
+            "his page took over a whole load": ({"LOADS": f"60000:{awake}"}, "loaded itself again more than once"),
+        }
+        takes = together(*(lambda env=env: take(**env) for env, _ in some.values()))
+        for (code, _, filmed, _, said), (name, (_, why)) in zip(takes, some.items()):
+            with self.subTest(name):
+                self.assertEqual(code, 1, said)
+                self.assertIn(why, filmed)
+
+    def test_a_late_click_is_fine_if_the_tree_shows_the_leaf_awake_all_the_same(self):
+        # The load came between the click and the first question after it.
+        code, _, filmed, _, said = take(LOADS="30000:1 3 0 0", LATE="1")
+        self.assertEqual((code, filmed), (0, "complete"), said)
 
     def test_a_tree_that_loads_itself_again_before_the_click_ends_the_take(self):
         code, does, filmed, _, said = take(TOO_LATE="1")

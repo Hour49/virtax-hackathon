@@ -9,17 +9,18 @@
 # both are signed in, `clicked` when Cai has his page, and `filmed` at the end. From `ready` to the click it asks for
 # nothing in Cai's name: each page of his app would start the time of our rule again.
 #
-# The tree loads itself again every 30 seconds. So nobody presses anything for the picture: the click comes CLICK_AFTER seconds
-# after a load, and the next load shows the leaf. If the leaf is not awake by then, the film goes on to the load after
-# it, and the notes have both times.
+# The tree changes only when it loads itself again, every 30 seconds. So nobody presses anything for the picture: the click
+# comes CLICK_AFTER seconds after a load, and the next load has to show the leaf awake. If it does not, because the click came
+# late or the machine woke slowly, the film would show a sleeping leaf beside Cai's open app until the load after it.
+# Such a take is not complete.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 : "${STAGE:?a folder outside the repository}" "${TAKE_FACTS:?the empty folder that the run has too}" "${PLAYWRIGHT:?a folder with node_modules/playwright-core}"
 MOST_SECONDS=${MOST_SECONDS:-300}      # of the film, only for a run that never ends
 RUN_SECONDS=${RUN_SECONDS:-3600}       # until the run is there: it builds first
 ASLEEP_SECONDS=${ASLEEP_SECONDS:-1800} # from `ready` until everybody sleeps
-PAGE_SECONDS=${PAGE_SECONDS:-60}       # until a page shows something. The tree may need two loads
-CLICK_AFTER=${CLICK_AFTER:-26}         # seconds after the tree was loaded
+PAGE_SECONDS=${PAGE_SECONDS:-60}       # until a page shows something
+CLICK_AFTER=${CLICK_AFTER:-24}         # seconds after the tree was loaded. What is left of the 30 is for the wake
 STAGE_BROWSER_WORDS="${STAGE_BROWSER_WORDS:-} --remote-debugging-port=0 --remote-debugging-address=127.0.0.1"
 STAGE_ARGUMENTS="with TAKE_FACTS=$TAKE_FACTS"
 FORKS=4 # as many people have a version in the run. A leaf that is missing is no sleeping one
@@ -32,6 +33,9 @@ leaves() { pages owner count "svg[data-tree] [data-machine=\"$1\"]"; } # awake|a
 tree_has() { # AWAKE ASLEEP
     [ "$(leaves awake) $(leaves asleep) $(leaves moving) $(leaves no-answer)" = "$1 $2 0 0" ]
 }
+# When the tree was loaded that the owner's window shows now, if it is another one than the one before the click.
+is_loaded_again() { shown=$(pages owner born) && shown=${shown%.*} && [ "$shown" != "$loaded" ]; }
+is_drawn() { [ "$(pages owner count 'svg[data-tree] [data-machine]')" = "$FORKS" ]; }
 now() { date +%s%3N; }
 notes() { echo "$(date +%T) $*" >>"$STAGE_RUN/takes/tree.notes.txt"; }
 
@@ -82,8 +86,11 @@ notes "Cai has his page $(($(now) - clicked)) ms after the pointer began to move
 tells clicked "$(now)"
 
 says "waiting for his leaf"
-waits "$PAGE_SECONDS" tree_has 1 $((FORKS - 1))
-notes "one leaf is awake $(($(now) - clicked)) ms after the pointer began to move, and $((FORKS - 1)) sleep"
+waits 45 is_loaded_again
+[ $((shown - loaded)) -lt 45000 ] || gives_up "Cai's page took so long that the tree has loaded itself again more than once"
+waits 5 is_drawn
+tree_has 1 $((FORKS - 1)) || gives_up "the first tree after the click does not show his leaf awake and the others asleep"
+notes "one leaf is awake $((shown - clicked)) ms after the pointer began to move, and $((FORKS - 1)) sleep"
 sleep 4 # to be seen
 
 says "the film ends"
