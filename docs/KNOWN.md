@@ -479,10 +479,12 @@ State them plainly. The README and the video script are written from this file.
 - Each time a fork sleeps, it takes more room on the disk, and removing the fork gives back all of it. So we count the sleeps: a fork sleeps at
   most seven times, and then it is removed, and its person gets a new one. Nothing of theirs is in a fork.
 - We take 192 MiB for each sleep. That is an estimate for a fork that writes little: four forks in two runs took it when they had answered one page
-  since the last sleep. It is too low for a fork that writes a lot: after 80 MiB of writing, a sleep took 256
+  since the last sleep. A third run, everybody-home, read only the sum: 768 MiB for four sleeps. It is too low for a fork that writes a lot: after 80 MiB of writing, a sleep took 256
   (`evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json`). Such a fork is kept longer than it is worth. And it is too high
   where virtax gives a part back by itself while the fork is awake: 320 MiB, twice in twelve sleeps, in one run with one fork
   (`evidence/machines/tries/often-2026-12-25-5f44be55.json`). Then we remove a fork sooner than we would have to.
+- **Sleeping has saved little memory in the one run with people's machines** (25 December 2026, `evidence/everybody-home/README.md`): four machines slept by our rule, and each person, a test program, came back to their wish and the last save.
+  Machines and points held 365 MiB awake, 322 asleep and 402 when all were back, more than before. virtax's storage rose from 3,264 to 4,032 MiB and stayed there. The main app and the database stayed awake, and it was one short night.
 - **We don't know if waking is really faster than a new fork,** and the rule rests on that: 112 against 294 ms, from other runs. In our first run of
   sleeping forks, waking took longer for two of three: 4,239 ms against 2,473 for a new one, 5,612 against 3,831, and 1,441 against 2,067 the
   other way round. In the second, one fork woke eleven times in 277 to 308 ms, and five new ones took 332 to 393. But after half an hour asleep it
