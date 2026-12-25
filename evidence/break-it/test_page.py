@@ -305,7 +305,7 @@ class Recorded(unittest.TestCase):
                 self.assertFalse(name.startswith("on"), f"{element.tag} {name}")
                 self.assertNotIn(name, ("style", "src", "srcset", "action", "formaction", "ping"), element.tag)
                 if name == "href":
-                    self.assertTrue(value.startswith("#") or (element.tag == "a" and value in ("/", "/end-it/")), value)
+                    self.assertTrue(value.startswith("#") or (element.tag == "a" and value in ("/", "/end-it/", "/past-us/")), value)
         self.assertEqual(len(made.page.tags("style")), 1)
         self.assertNotRegex(made.html, r"(?i)url\(|@import|https?://|javascript:")
 
@@ -316,11 +316,14 @@ class Recorded(unittest.TestCase):
         self.assertEqual([title.text for title in page.tags("title")], ["Try to break it · Wishtree"])
         self.assertEqual([heading.text for heading in page.tags("h1")], ["Try to break it"])
 
-    def test_it_leads_to_the_front_page_and_to_the_page_where_a_stranger_ends_our_server(self):
-        for made in (everything(), Made("--golden", GOLDEN, "--attacks", OFFLINE)):
+    def test_it_leads_to_the_front_page_and_to_the_two_pages_where_a_stranger_tries_something(self):
+        past_us = ("/past-us/", "Try to get a mistake past us")
+        for made, faults in ((everything(), [past_us]), (Made("--golden", GOLDEN, "--attacks", OFFLINE), [])):
             links = [(link.attributes["href"], link.text) for link in made.page.tags("a") if not link.attributes["href"].startswith("#")]
-            self.assertEqual(links, [("/", "Wishtree"), ("/end-it/", "End our server at any moment")])
+            self.assertEqual(links, [("/", "Wishtree"), ("/end-it/", "End our server at any moment"), *faults])
             self.assertIn("our update code in your browser, virtax and the database are stand-ins there", made.page.text)
+            # Never the link without what is no virtax there.
+            self.assertEqual(made.page.text.count("The pages are a recording from containers, and nothing there is virtax."), len(faults))
 
 
 class GoldenPathThree(unittest.TestCase):
