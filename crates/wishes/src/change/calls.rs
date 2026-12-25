@@ -2,8 +2,9 @@
 //! connects to somebody (spec 07, "Safe to fork"). The prompt forbids it, and this finds where the AI forgot that.
 //!
 //! **It finds an honest mistake and protects nobody.** `$f = 'ti' . 'me'; $f()` gets through, and so does a call inside of
-//! a string, as in `"{$a[time()]}"`. So do `$_SERVER['REQUEST_TIME']`, `new DateTime(null)`, and code behind `<?` alone, which
-//! the image runs. What protects people are the walls around a version.
+//! a string, as in `"{$a[time()]}"`. So do `$_SERVER['REQUEST_TIME']`, `new DateTime(null)`, `new DateTime(timezone: $zone)`,
+//! `new Random\Randomizer`, and code behind `<?` alone, which the image runs. What protects people are the walls around a
+//! version.
 //!
 //! **What a call is.** Only `.php` files are read, and as PHP. No code is what stands outside `<?php` and `<?=`, or in a
 //! string, a heredoc or a comment. If one of these has no end, it goes on to the end of the file. A call is a name and then
@@ -210,10 +211,14 @@ fn fixed<'a>(arguments: &[Piece<'a>]) -> Option<&'a [u8]> {
     }
 }
 
+/// So many pieces of code are looked at for the end of a first argument. With no limit, each `fopen(` in a long row of them
+/// would look at all that follow. (guess)
+const MOST_PIECES: usize = 1_000;
+
 /// The code from the second argument on.
 fn second<'a>(arguments: &'a [Piece<'a>]) -> Option<&'a [Piece<'a>]> {
     let mut open = 0;
-    for (place, piece) in arguments.iter().enumerate() {
+    for (place, piece) in arguments.iter().enumerate().take(MOST_PIECES) {
         let Piece::Other(sign) = piece else { continue };
         match *sign {
             b"(" | b"[" | b"{" => open += 1,
@@ -393,8 +398,13 @@ impl<'a> Reader<'a> {
             }
             [b'<', b'<', b'<', rest @ ..] => {
                 let (_, rest) = rest.split_at(count(rest, is_blank));
-                let (quote, rest) = rest.split_at(count(rest, |byte| matches!(byte, b'\'' | b'"')));
+                let quotes = count(rest, |byte| matches!(byte, b'\'' | b'"'));
+                let (quote, rest) = rest.split_at(quotes.min(1));
                 let (label, rest) = rest.split_at(count(rest, is_name));
+                // For PHP, this is no heredoc.
+                if label.first().is_none_or(u8::is_ascii_digit) {
+                    return None;
+                }
                 let rest = rest.strip_prefix(quote)?.strip_prefix(b"\n")?;
                 let from = self.code.len() - rest.len();
                 (from, End::Label(label), quote == b"'")
@@ -442,17 +452,17 @@ impl<'a> Reader<'a> {
 
     /// How long the end of this text is, if it stands here.
     fn end_of(&self, text: &Text) -> Option<usize> {
-        let rest = self.rest();
+        let (before, rest) = self.code.split_at_checked(self.at)?;
         match text.end {
             End::Quote(quote) => rest.starts_with(&[quote]).then_some(1),
-            // It is the first word in its line, and the whole word.
-            End::Label(label) => {
-                let behind = rest.strip_prefix(label)?.first();
-                let mut before = self.code.get(..self.at)?.iter().rev();
-                let is_first = before.find(|byte| !is_blank(**byte)) == Some(&b'\n');
+            // It is the first word in its line, and the whole word. So each line is looked at once, where it begins.
+            End::Label(label) if before.ends_with(b"\n") => {
+                let blanks = count(rest, is_blank);
+                let behind = rest.get(blanks..)?.strip_prefix(label)?.first();
                 let is_whole = !behind.is_some_and(|byte| is_name(*byte));
-                (is_first && is_whole).then_some(label.len())
+                is_whole.then_some(blanks + label.len())
             }
+            End::Label(_) => None,
         }
     }
 }
@@ -474,7 +484,8 @@ fn is_name(byte: u8) -> bool {
 /// What the tests of the rule (`calls_tests.rs`) don't reach.
 #[cfg(test)]
 mod tests {
-    use super::no_forbidden_call;
+    use super::{MOST_PIECES, no_forbidden_call};
+    use yours_core::formats::change::MAX_CHANGE;
     use yours_testkit::build::file;
 
     fn found(file_text: &str) -> Option<String> {
@@ -510,8 +521,38 @@ mod tests {
             "<p>What time (UTC)?</p>\n<?php\n",
             "<?phpx time() ?>\n<?php\n",
             "<?php\nx2time();\n",
+            // The label at the end of a heredoc is no name.
+            "<?php\n<<<time\nx\ntime();\n",
+            "<?php\n<<<a_time\nx\n    a_time();\n",
         ] {
             assert_eq!(found(text), None, "{text}");
+        }
+    }
+
+    /// For PHP, only the last two of these begin a heredoc. Behind the others, code goes on.
+    #[test]
+    fn a_label_is_one_only_if_php_takes_it() {
+        for (begin, is_found) in [
+            ("<<<", true),
+            ("<<< \t", true),
+            ("<<<1A", true),
+            ("<<<''A''", true),
+            ("<<<A ", true),
+            ("<<<_1A", false),
+            ("<<<\t\"ș1\"", false),
+        ] {
+            let found = found(&format!("<?php\n$x = {begin}\ntime();\n"));
+            assert_eq!(found.is_some(), is_found, "{begin}");
+        }
+    }
+
+    /// Each of these is as large as an answer can be, and written to keep the search busy: at each blank a look back over all
+    /// blanks before it, at each call a look for its end up to the end of the file, a text in a text in a text.
+    #[test]
+    fn no_answer_can_hold_or_crash_the_search() {
+        for (begin, again) in [("$x = <<<\nx", " "), ("", "fopen("), ("", "\"{$a[")] {
+            let more = again.repeat(MAX_CHANGE / again.len());
+            assert_eq!(found(&format!("<?php\n{begin}{more}")), None, "{again}");
         }
     }
 
@@ -525,6 +566,16 @@ mod tests {
         ] {
             let found = found(&format!("<?php\n{code}\n"));
             assert_eq!(found.is_some(), is_found, "{code}");
+        }
+    }
+
+    /// Nobody writes such a path by mistake.
+    #[test]
+    fn the_mode_is_not_looked_for_behind_a_path_without_an_end() {
+        for (pieces, is_found) in [(MOST_PIECES - 1, true), (MOST_PIECES, false)] {
+            let path = "$a ".repeat(pieces);
+            let found = found(&format!("<?php\nfopen({path}, 'w');\n"));
+            assert_eq!(found.is_some(), is_found, "{pieces}");
         }
     }
 
