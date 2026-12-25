@@ -36,6 +36,8 @@ real page, and {{#machines}}...{{/machines}} only if there is a run whose machin
 The pictures are not made here: pictures.sh beside this file makes them from the pages that a run stored. The real
 page says that they are those pages, so it is refused unless the run's file says that it kept them, and FOLDER is
 the folder beside that file (RESULT-shown) and has <person>-before.html and <person>-after.html for each of the four.
+
+Beside the page goes a copy of 404.html. Without that file in its folder, Cloudflare Pages answers every unknown address with the front page and 200.
 """
 import argparse
 import datetime
@@ -717,6 +719,9 @@ def fill(template, values, draft):
     return page, sorted(set(values) - used)
 
 
+LOST = "404.html"  # Cloudflare Pages looks for this name
+
+
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--run", required=True, type=pathlib.Path)
@@ -737,10 +742,12 @@ def main(arguments):
         values = (marks(run, history(options.run), wish_words(options.wish_run), why) | {"wish_update_words": wish_update_words(options.wish_run)}
                   | machines(options.wish_run) | attacks(options.break_it.read_text(encoding="utf-8"), template))
         page, unused = fill(template, values, options.draft)
+        lost = (pathlib.Path(__file__).parent / LOST).read_text(encoding="utf-8")
     except (Missing, OSError) as error:
         print(f"fill: nothing written: {error}", file=sys.stderr)
         return 2
     options.out.write_text(page, encoding="utf-8")
+    options.out.with_name(LOST).write_text(lost, encoding="utf-8")
     print(f"fill: {options.out} from the run of {run['date']}" + (f", as a draft ({'; '.join(why) or 'asked for'})" if options.draft else "")
           + (f". Not used by the template: {', '.join(unused)}" if unused else ""))
     return 0
