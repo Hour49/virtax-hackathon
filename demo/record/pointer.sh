@@ -4,8 +4,9 @@
 step='the start' film='' said=''
 says() { echo "$(date +%T) $*"; step=$*; }
 tells() { printf '%s\n' "$2" >"$TAKE_FACTS/$1.tmp" && mv "$TAKE_FACTS/$1.tmp" "$TAKE_FACTS/$1"; } # NAME TEXT
-ends() {
-    local code=$?
+ends() { # [CODE]: the exit code after a signal
+    local code=${1:-$?}
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
     # With the screen the film ends too, and it keeps the name of a film that is not complete.
     stage_down
@@ -15,8 +16,10 @@ ends() {
     exit "$code"
 }
 trap ends EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+# Not `exit 130`: a second ctrl+c just after the first would end it without a cleanup.
+trap 'ends 130' INT
+trap 'ends 143' TERM
+trap 'ends 129' HUP
 gives_up() { step="$step: $*"; exit 1; }
 
 # Before each wait and each press, so nothing is pressed that nobody films.

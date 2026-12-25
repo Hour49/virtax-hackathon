@@ -65,6 +65,23 @@ pub struct Machines {
     starts: Mutex<BTreeMap<PointId, VecDeque<Start>>>,
     /// The clean point of each app machine that somebody wanted.
     wanted: Mutex<Vec<PointId>>,
+    worlds: Mutex<Vec<Made>>,
+    published: Mutex<Vec<NewBuild>>,
+}
+
+/// A test world as it was made.
+#[derive(Debug, Clone)]
+pub struct Made {
+    /// The clean point that its app was started from.
+    pub from: PointId,
+    pub app: MachineId,
+    /// What was written into its app, one list for each call.
+    pub written: Vec<Vec<SourceFile>>,
+}
+
+fn sorted(mut files: Vec<SourceFile>) -> Vec<SourceFile> {
+    files.sort_by(|one, other| one.path.cmp(&other.path));
+    files
 }
 
 /// `Ok`: as always.
@@ -86,6 +103,8 @@ impl Machines {
             asked: Mutex::default(),
             starts: Mutex::default(),
             wanted: Mutex::default(),
+            worlds: Mutex::default(),
+            published: Mutex::default(),
         })
     }
 
@@ -184,6 +203,16 @@ impl Machines {
         wanted.iter().filter(|point| *point == from).count()
     }
 
+    /// Every test world so far, also those that are gone, in this order. Files are in the order of their paths.
+    pub fn worlds(&self) -> Vec<Made> {
+        self.worlds.lock().unwrap().clone()
+    }
+
+    /// What the fleet was asked to publish so far, in this order. Files are in the order of their paths.
+    pub fn published(&self) -> Vec<NewBuild> {
+        self.published.lock().unwrap().clone()
+    }
+
     fn start(&self, from: &PointId) -> Start {
         self.wanted.lock().unwrap().push(from.clone());
         let mut starts = self.starts.lock().unwrap();
@@ -226,6 +255,11 @@ impl Workspace for Machines {
         machine: &'a MachineId,
         files: &'a [SourceFile],
     ) -> Answer<'a, (), PlatformError> {
+        for world in self.worlds.lock().unwrap().iter_mut() {
+            if world.app == *machine {
+                world.written.push(sorted(files.to_vec()));
+            }
+        }
         self.platform.write(machine, files)
     }
 
@@ -269,6 +303,11 @@ impl Fleet for Machines {
 
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
         Box::pin(async move {
+            let files = sorted(build.files.clone());
+            self.published.lock().unwrap().push(NewBuild {
+                files,
+                ..build.clone()
+            });
             self.start(&build.parent)?;
             self.fleet.publish(build).await
         })
@@ -281,7 +320,13 @@ impl Fleet for Machines {
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
         Box::pin(async move {
             self.start(&copy.app)?;
-            self.fleet.copy_world(copy).await
+            let world = self.fleet.copy_world(copy).await?;
+            self.worlds.lock().unwrap().push(Made {
+                from: copy.app.clone(),
+                app: world.app.clone(),
+                written: vec![],
+            });
+            Ok(world)
         })
     }
 

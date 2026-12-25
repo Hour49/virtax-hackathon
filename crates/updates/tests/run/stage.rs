@@ -316,6 +316,7 @@ type Ran = Arc<Mutex<Vec<(TestWorldId, Option<FamilyId>)>>>;
 struct Eyes {
     ledger: Arc<FakeLedger>,
     live: Arc<FakeLive>,
+    fleet: Arc<FakeFleet>,
     new_app: Arc<Mutex<&'static str>>,
     asked: Asked,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
@@ -350,10 +351,11 @@ fn count_worlds(ledger: &FakeLedger) -> usize {
 }
 
 impl Eyes {
-    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>) -> Self {
+    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>, fleet: &Arc<FakeFleet>) -> Self {
         Self {
             ledger: ledger.clone(),
             live: live.clone(),
+            fleet: fleet.clone(),
             new_app: Arc::new(Mutex::new(GOOD)),
             asked: Asked::default(),
             joined_later: Arc::default(),
@@ -364,7 +366,9 @@ impl Eyes {
         }
     }
 
-    /// The world is ready for a visit of this person.
+    /// The world is ready for a visit of this person. A version in it is a fresh fork of the one that people get, or the
+    /// tests say nothing about that one. The plain new app can be another build of itself: the run makes one to see
+    /// whether that works now.
     fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
         let row = run(self.ledger.machine(&world.app)).unwrap().unwrap();
         let Purpose::App(serves) = row.purpose else {
@@ -378,9 +382,13 @@ impl Eyes {
             },
             Serves::Shared { version } => {
                 let record = run(self.ledger.version(version)).unwrap().unwrap();
+                let build = record.build.as_ref().unwrap();
+                let copy = self.fleet.copy_of(&world.id).unwrap();
+                let published = &build.clean_point;
+                assert_eq!(copy.app, *published, "{version} starts elsewhere");
                 Runs {
                     text: text_of(&record),
-                    is_new: record.build.as_ref().unwrap().release == release(NEW),
+                    is_new: build.release == release(NEW),
                     version: Some(record),
                 }
             }
@@ -703,7 +711,7 @@ impl Stage {
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
         drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
-        let eyes = Eyes::new(&ledger, &live);
+        let eyes = Eyes::new(&ledger, &live, &fleet);
         let [checks, compares, records, looks_twice] = std::array::from_fn(|_| eyes.clone());
         let speed = Arc::<Mutex<Speed>>::default();
         let stage = Self {

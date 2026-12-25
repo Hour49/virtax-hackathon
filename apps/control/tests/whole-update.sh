@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Golden path 2 with everything real except virtax: `control` in its `live` wiring, a real Postgres for each
-# machine with a database, both releases of the real class app, and three wishes. Three to nine minutes when built,
-# and under 300 MB.
+# machine with a database, both releases of the real class app, three wishes, and one that is built on another wish.
+# Three to nine minutes when built, and under 300 MB.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
 #
@@ -19,10 +19,11 @@ cd "$ROOT"
 work=$(mktemp -d)
 program=''
 part='the build'
-clean() {
-    local code=$? left
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} left
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
-    # First of all, or it could still make a container. `timeout` ends its whole group.
+    # Before the rest, or it could still make a container. `timeout` ends its whole group.
     if [ -n "$program" ]; then kill "$program" 2>/dev/null && wait "$program" || true; fi
     # Our page after a failed read says nothing about why, and neither does the log of `control`. Postgres does.
     if [ "$code" != 0 ]; then
@@ -41,8 +42,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 echo "== build"
 # Its path, and not `cargo test` again below: that could wait for another build while the time limit runs.

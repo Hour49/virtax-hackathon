@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""evidence/film/draw-words OUT: the film's pictures that are only words, as eight pictures of 1920x1080 in the new folder OUT.
+
+    title.png                              "Wishtree" and the README's first line
+    code-line.png, code-line-checks.png    the line of the mistake that we planted, its second call marked, then with
+                                           the two checks that passed
+    stored-sentence.png                    the sentence with which the comparison stopped that try, as run 11 stored it
+    four-lines-1.png ... four-lines-4.png  four results, one more in each picture, each with its file under it
+
+All eight are one page, words.html, with one word in its `body` changed. It needs a Chromium that can run without a
+window: CHROME, or the newest one that Playwright keeps. OUT also keeps the eight pages and the browser's profile.
+
+It refuses a folder that is there. It refuses, before the browser, a page that says something else than the file it
+rests on: the README's first line, the planted line of `plant.py` letter by letter with its second call marked, the two
+checks of that try in run 11 and the sentence that stopped it, and for each of the four results the sentence of the file that is named under it.
+"""
+import html
+import os
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+PICTURES = (("title", "title"), ("code-line", "code"), ("code-line-checks", "checks"), ("stored-sentence", "sentence"),
+            ("four-lines-1", "n1"), ("four-lines-2", "n2"), ("four-lines-3", "n3"), ("four-lines-4", "n4"))
+PLANT = "evidence/golden-2/planted/plant.py"
+CALL = "$api->sendMessage($body)"
+# What the page says, the file it rests on, and what that file has to say.
+RESTS = (
+    ('<h1>Wishtree</h1><p id="first-line">apps that become yours</p>', "README.md", ["# Wishtree: apps that become yours\n"]),
+    ("its own check: <b>passed</b>", "evidence/golden-2/results/golden-2-2026-12-24-173307.txt",
+     ['missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}']),
+    ("the owner's checks: <b>passed</b>", "evidence/golden-2/results/golden-2-2026-12-24-173307.txt",
+     ['missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}']),
+    ('<code id="sentence">journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)</code>\n'
+     '  <div class="from grey">evidence/golden-2/results/golden-2-2026-12-24-173307.txt</div>', "evidence/golden-2/results/golden-2-2026-12-24-173307.txt",
+     ['missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}, old one not tested, last failure '
+      '{"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}']),
+    ("<b>Our target: 9 of 10 wishes survive an update. 6 did.</b><span>evidence/first-test-2/RESULT.md · in containers, with stand-ins</span>",
+     "evidence/first-test-2/RESULT.md", ["6 of 10 wishes survived the update", "The target was 9 of 10", "It ran in Docker with stand-ins, not on virtax"]),
+    ("<b>One more fork needs 22 MiB of memory, one more container 14.</b><span>spikes/live/README.md · in one nested VM, the fork on virtax, with a stand-in app</span>",
+     "spikes/live/README.md", ["14 MiB for one more, against 22 for a fork", "Containers ran with podman in the same VM", "in a nested VM on a desktop PC",
+                               "The PHP app is a stand-in"]),
+    ("<b>Our builder: 9 of 10 wishes passed their check. 2 or 3 of the 10 were right in every line, depending on the judge.</b>"
+     "<span>evidence/ten-wishes/README.md · in a container, without virtax</span>",
+     "evidence/ten-wishes/README.md", ["9 of 10 wishes came out", "2 or 3 of 10 wishes in\nevery line", "ran in one container"]),
+    ("<b>11 of 20 harmless changes stopped by mistake, 8 more asked of a person</b><span>evidence/faults/README.md · in containers, one run</span>",
+     "evidence/faults/README.md", ["The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more",
+                                   "both releases of the class app in containers", "One run of all forty lines"]),
+)
+
+
+class Wrong(Exception):
+    """Nothing is drawn. The text says why."""
+
+
+def checked(page):
+    """Refuses a page that says something else than the files it rests on."""
+    if page.count('<body class="SHOT">') != 1:
+        raise Wrong("the page has not its one SHOT")
+    for says, file, sentences in RESTS:
+        if page.count(says) != 1:
+            raise Wrong(f"the page does not say once: {says}")
+        text = (ROOT / file).read_text(encoding="utf-8")
+        for sentence in sentences:
+            if sentence not in text:
+                raise Wrong(f"{file} does not say {sentence!r}, and the page rests on it")
+    planted = re.search(r'"sends-twice": \("([^"\n]+)",\n[^\n]*\n\s*"([^\n]*)"\),\n', (ROOT / PLANT).read_text(encoding="utf-8"))
+    if not planted:
+        raise Wrong(f"{PLANT} has no fault sends-twice in the form that is known here")
+    file, line = planted.group(1), planted.group(2).strip()
+    on_page = re.search(r'<div class="file grey" id="file">([^<]*)</div>\s*<code id="line">(.*?)</code>', page, re.S)
+    shown = html.unescape(re.sub(r"</?mark>", "", on_page.group(2))) if on_page else None
+    if not on_page or on_page.group(1) != file or shown != line:
+        raise Wrong(f"the page's line is not the planted one of {PLANT}, in {file}: {line}")
+    before, marked = on_page.group(2).partition("<mark>")[0], re.findall(r"<mark>(.*?)</mark>", on_page.group(2))
+    if [html.unescape(one) for one in marked] != [CALL] or html.unescape(before).count(CALL) != 1 or line.count(CALL) != 2:
+        raise Wrong(f"the page does not mark the second {CALL} of the line, and only that")
+
+
+def main(arguments):
+    if len(arguments) != 1:
+        print("usage: evidence/film/draw-words OUT (a folder that is not there yet)", file=sys.stderr)
+        return 2
+    out = Path(arguments[0])
+    if out.exists():
+        print(f"draw-words: {out} is there already: nothing is replaced", file=sys.stderr)
+        return 2
+    try:
+        page = (HERE / "words.html").read_text(encoding="utf-8")
+        checked(page)
+        kept = sorted(Path.home().glob(".cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"),
+                      key=lambda one: [int(n) for n in re.findall(r"\d+", one.parts[-3])])
+        chrome = os.environ.get("CHROME") or (str(kept[-1]) if kept else "")
+        if not chrome or not os.access(chrome, os.X_OK):
+            raise Wrong("there is no Chromium, set CHROME")
+        out.mkdir(parents=True)
+        out = out.resolve()
+        for name, shot in PICTURES:
+            (out / f"{name}.html").write_text(page.replace('<body class="SHOT">', f'<body class="{shot}">'), encoding="utf-8")
+            done = subprocess.run([chrome, "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={out / 'profile'}",
+                                   "--window-size=1920,1080", f"--screenshot={out / f'{name}.png'}", f"file://{out / f'{name}.html'}"],
+                                  capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            (out / f"{name}.said").write_text(done.stdout + done.stderr, encoding="utf-8")
+            if done.returncode:
+                raise Wrong(f"the browser failed at {name}: {(done.stdout + done.stderr).strip()[-600:]}")
+            picture = out / f"{name}.png"
+            head = picture.read_bytes()[:24] if picture.is_file() else b""
+            size = struct.unpack(">II", head[16:24]) if len(head) == 24 and head[:8] == b"\x89PNG\r\n\x1a\n" else None
+            if size != (1920, 1080):
+                raise Wrong(f"{name}.png is {size} and not (1920, 1080)")
+            print(picture)
+        return 0
+    except (Wrong, OSError) as error:
+        print(f"draw-words: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

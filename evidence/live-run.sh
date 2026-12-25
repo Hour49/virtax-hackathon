@@ -63,7 +63,7 @@ the_end() { # [CODE]: the exit code after a signal
     local code=${1:-$?} try left=unknown containers
     trap '' HUP INT TERM PIPE # once it cleans up, nothing stops it
     trap - EXIT
-    set +e
+    set +e +m # cut off inside of `in_background`, job control is still on, and an older bash then reports each job that ends
     exec >&"$said" 2>&1
     echo "== cleanup"
     end_of $(jobs -rp)

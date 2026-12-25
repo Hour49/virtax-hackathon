@@ -34,11 +34,16 @@ State them plainly. The README and the video script are written from this file.
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
   Chromium and Firefox, on 25 December. It needs that click, and can only do what the teacher may do. A style in the text can hide or
   cover parts of the page. The AI is told to escape every text, and nothing of ours looks for one that a version forgot.
-- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
-  believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. Only
+  its files get there: each such machine starts from the main app, and gets the files of all wishes on the way from the ledger. What
+  is only in the memory of a wish's machine stays there.
 - At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
   has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
-  them need 528 worlds.
+  them need 528 worlds. For each new version the ledger keeps all files of the wishes below it, whole. Nobody has measured how much
+  that is, nor how much memory a fork shares now that it starts from the main app and not from the wish below.
+- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, three times, by git and
+  without the AI (25 December, one pair, with a stand-in for virtax): each time the user had both wishes on release 2 (`apps/control/tests/whole-update.sh`).
+  Only in the third run did the new versions start from the main app, as they do now.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
@@ -54,12 +59,12 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **No run on virtax with `kill -9` around the switch has passed yet.** Two are stored (24 December, `evidence/copy-switch/`), and both failed. The first one stopped early, by mistakes of our script.
-  The second one got to its end. Three times a test program made of `control`'s parts was killed around the switch, and the real `control` did the repair: it went back after a kill before the
-  switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 90 answered saves was there once. A save that was under way at a
-  kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survived. For a while the app of an update that had gone back was left over, until the next
-  start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. No test shows that yet. On fakes, tests end the program at each step of the
-  switch.
+- **Only one run on virtax with `kill -9` around the switch has passed** (25 December, 4100bce4, `evidence/copy-switch/`). Three times a test program made of `control`'s parts was killed around the switch, and the real
+  `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
+  there once. A save that was under way at a kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survives a kill. We did not see an answer of virtax get lost, so the
+  repair for that (#364) is not proven there. The two stored runs before it (24 December) failed. The first one stopped early, by mistakes of our script. The second one got to its end, with each of 90 answered saves there
+  once, but for a while the app of an update that had gone back was left over, until the next start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. The script
+  lets `control` clear up each one now. A test shows this only on a small model of `control` (`apps/control/tests/test_switch_clears_up.py`). On fakes, tests end the program at each step of the switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **We work around a mistake of virtax 0.1.19.** When two disks need the same new image at the same moment, it sometimes writes the
@@ -148,7 +153,7 @@ State them plainly. The README and the video script are written from this file.
   not read the data, no normal journey shows it.
 - When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
   and 2 MiB are kept. The others are only named. **The four are the first ones in order, not the most telling ones:** for Mira's wish, 28 steps
-  looked different. Her four pairs showed two pages, and six other pages that also differ were only named, in all three stored runs that list
+  looked different. Her four pairs showed two pages, and six other pages that also differ were only named, in all six stored runs that list
   this (`evidence/golden-2/`). A yes counts for those too.
 - An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
   don't replace the program in the middle of an update: let it end, or stop it, first.
@@ -284,7 +289,7 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax three times, with a real AI and one sentence each, and a test program made the clicks (golden path 1, below).
+- The pages for wishes have run on virtax four times, with a real AI and one sentence each, and a test program made the clicks: three times as golden path 1 (below), and once with an update after it.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
@@ -306,6 +311,10 @@ State them plainly. The README and the video script are written from this file.
   three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
+- **A slow wish can hold up a new wish that is built on it:** if a run of the test takes over 120 seconds without the new change,
+  the new wish waits until the next release is live. While it is tried again, it holds one of these two places and the memory of
+  its test worlds. An update doesn't wait for it, but on a server with just enough room that memory can make it say "not now".
+  Found by reading, not run.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
@@ -358,10 +367,10 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 12), and never by a person in a browser.
-- The building again of wishes by the AI has run on virtax six times to the end (runs 5, 7, 8, 10, 11 and 12), with the same three wishes. Two came along each time, and the third
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 14, and the run with a wish made just before), and never by a person in a browser.
+- The building again of wishes by the AI has run on virtax eight times to the end (runs 5, 7, 8 and 10 to 14), with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In the eight runs, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It passed a fourth wish by itself, in runs 8, 10, 11 and 12 too. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
+  the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 14. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
@@ -380,12 +389,15 @@ State them plainly. The README and the video script are written from this file.
   was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
-- An update was started on virtax fourteen times on 24 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+- **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
+  chose, a release that we knew, and programs as the people and the owner. It says nothing about other wishes: `evidence/golden-1/README.md`.
+- An update was started on virtax sixteen times on 24 and 25 December, two of them with planted mistakes. This does not count one more update on 25 December, in the installation where a wish
+  had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
-  **It passed three times (runs 8, 10 and 13), with 42, 46 and 47 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. One normal run with this repair has passed (run 13: the slowest page took 1.3 s, the longest commit 46 ms). Its ledger was on another disk than that of run 12, so it doesn't show which of the two helped, or that the repair is enough on a slow disk. A page that wakes or starts a machine still waits for the disk. Three passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
-  buttons call, and in runs 10, 11 and 13 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
+  **It passed five times (runs 8, 10, 13, 14 and 15), with 42, 46, 47, 47 and 50 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
+  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. Three normal runs with this repair have passed (runs 13, 14 and 15, no page over 2 s). Their ledger was on another disk than that of run 12, so they don't show which of the two helped, or that the repair is enough on a slow disk. A page that wakes or starts a machine still waits for the disk. Five passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  buttons call, in runs 10, 11, 13 and 14 it used the owner's pages, and in run 15, the filmed one, a script pressed the buttons there with a pointer in a browser. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -437,8 +449,8 @@ State them plainly. The README and the video script are written from this file.
   database has answered or ended it (after 10 seconds, or 15 if it says nothing at all). 16 such reads hold every connection, and a save waits behind them.
   The doorman ends it after 2 seconds, and the person reads "Was it saved?", also if nothing was saved. Saves have no connections of their own.
 - If the live database stands still for more than 5 seconds while a request is between two statements, Postgres ends that request's transaction as soon
-  as it goes on, and the person gets an error page (502). In a container it happened 3 times out of 3 with 7 seconds and never with 3
-  (`apps/control/tests/stands-still.sh`, 25 December). On virtax a client waited 0.18 seconds at most while a point was taken (13 points).
+  as it goes on, and the person can get an error page (502). In a container, Postgres ended it 3 times out of 3 with 7 seconds and never with 3
+  (`apps/control/tests/stands-still.sh`, 25 December). On virtax, no client waited nearly that long while a point was taken.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
@@ -455,14 +467,14 @@ State them plainly. The README and the video script are written from this file.
 
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
-- A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
-  because that can be our own trouble. So a version that is silent now and then can still pass.
+- A wish counts as checked when its check passes twice. If the version's machine is gone, the run is done again up to two times,
+  because that can be our own trouble. So a version that ends its machine now and then can still pass. If a page hangs, the check fails.
 - **Which stored runs show a real AI,** always through `claude -p` and with one model (`claude-opus-5-6`):
   - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
     app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.
   - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7),
-    `-150835*` (run 8), `-163738*` (run 10), `-173307*` (run 11, with two planted answers before the real ones), `-181506*` (run 12) and `-210426*` (run 13), 24 December, four questions each. Two of three rebuilt wishes came along each time.
-    Only runs 8, 10 and 13 count as passed, and run 11 apart from them, as the one with planted mistakes.
+    `-150835*` (run 8), `-163738*` (run 10), `-173307*` (run 11, with two planted answers before the real ones), `-181506*` (run 12), `-210426*` (run 13), `-232151*` (run 14) and `golden-2-2026-12-25-041815*` (run 15), 24 and 25 December, four questions each. Two of three rebuilt wishes came along each time.
+    Only runs 8, 10, 13, 14 and 15 count as passed, and run 11 apart from them, as the one with planted mistakes.
     In `-135925*`, the first run with the same two planted answers, the real AI repaired both too, but that run did not get to the switch.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.

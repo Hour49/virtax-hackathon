@@ -1,0 +1,122 @@
+This head was written afterwards. The output of the script begins at the first "==".
+command:  apps/doorman/live.sh
+commit:   28955c4ad208dd705af1d30bb594862635b69269
+date:     2026-12-25T00:41:54Z to 00:43:38Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB) on a desktop PC with 16 processors, load 21.96 at the start, 7774 connections. Times are not for publishing
+beside:   other programs of this computer's owner. One build place and the places for light jobs of ours were free for others. No merge check: this run held heavy-1 and three of the four build places
+ended with: 0
+
+== build and install
+== L1: two forks of one point, both calling all the time
+│ Waiting for the disk dsk_064b270f945f8d7515a9…
+│ Creating machine mch_4430e19c70c9ea40cc7d
+grep: /dev/shm/calls: No such file or directory
+│ Waiting for the point pnt_2701515d1be4c0a52694…
+│ Waiting for the disk dsk_2fd4c85f66146fcc44e8…
+│ Creating machine mch_51c697004c67f271896a
+│ Waiting for the disk dsk_a5af86813c46e965df0e…
+│ Creating machine mch_054e00861a579f4d1375
+    ok  fork 1 is told apart, its lies are not passed on: wanted and got '200'
+    ok  fork 2 is told apart, its lies are not passed on: wanted and got '200'
+    ok  control heard fork 1: wanted and got 'mch_51c697004c67f271896a 200'
+    ok  control heard fork 2: wanted and got 'mch_054e00861a579f4d1375 200'
+    ok  the worker names fork 1: wanted and got 'mch_51c697004c67f271896a'
+    ok  the worker names fork 2: wanted and got 'mch_054e00861a579f4d1375'
+        mch_4430e19c70c9ea40cc7d: begun as source 886; ended as source 200 886; 
+        mch_51c697004c67f271896a: begun as one 105; begun as source 21; ended as one 200 105; ended as source 200 20; ended as source nothing 1; 
+        mch_054e00861a579f4d1375: begun as two 83; begun as source 21; ended as source 200 20; ended as two 200 83; ended as source nothing 1; 
+    ok  no call in a loop has the wrong machine or something of the caller's: wanted and got ''
+        control heard 1074 calls of the loops, 0 of them by a fork under the name it had at the point
+== L2: another machine gets the address
+│ Waiting for the point pnt_b0b94af55b55ec197816…
+│ Waiting for the disk dsk_bbc83ba5602b7659f277…
+│ Creating machine mch_6b5f672f316cf88a29f5
+    ok  A gets its data: wanted and got '200'
+│ Waiting for the disk dsk_edc7a31b073f8c4198b6…
+│ Creating machine mch_2dd9f913eab5976d5334
+    ok  B has the address of A: wanted and got '10.64.0.5'
+    ok  B is refused with the pass of A: wanted and got '403'
+    ok  control was told that it is B: wanted and got 'mch_2dd9f913eab5976d5334 403'
+    ok  B gets its data with its own pass: wanted and got '200'
+    ok  nobody has the address now: wanted and got '5 no%20machine%20on%20this%20worker%20has%20this%20address'
+    ok  nobody has an address that was never given: wanted and got '5 no%20machine%20on%20this%20worker%20has%20this%20address'
+│ Waiting for the disk dsk_3a4c21f4261aae4ee3e6…
+│ Creating machine mch_155cb306a3614ef9d4a0
+│ Waiting for the disk dsk_022b8c29bc8d8910c57b…
+│ Creating machine mch_8a9ccf23782d81700bed
+    ok  after a question in between, C is C: wanted and got '200'
+    ok  C is refused with the pass of B: wanted and got '403'
+    ok  C is refused with the pass of D, which runs: wanted and got '403'
+    ok  D is refused with the pass of C, which runs: wanted and got '403'
+│ Hibernating machine mch_155cb306a3614ef9d4a0
+    ok  the worker knows no machine that sleeps: wanted and got '5 no%20machine%20on%20this%20worker%20has%20this%20address'
+│ Waiting for the disk dsk_74738efe86f1e7e8779f…
+│ Creating machine mch_44d3016dc010e66f7192
+    ok  but nobody else gets its address: wanted and got ''
+│ Waking machine mch_155cb306a3614ef9d4a0
+    ok  C is still C after it slept: wanted and got '200'
+│ Waiting for the disk dsk_9aaadaab6c4450cdaa75…
+│ Creating machine mch_fb49a6392b428a48c067
+        D had 10.64.0.6, and the next machine got 10.64.0.6 without asking for one
+    ok  the next machine is refused with the pass of D: wanted and got '403'
+    ok  control was told that it is the next one: wanted and got 'mch_fb49a6392b428a48c067 403'
+== L3: half a request, and then another machine
+    ok  the same machine may send the rest later: wanted and got '200'
+│ Waiting for the point pnt_d8a755419e8e82469b5e…
+│ Waiting for the disk dsk_4de3e338dfe4fc08941a…
+│ Creating machine mch_7e00cf34962fb83d4a9c
+    ok  F has the address of C: wanted and got '10.64.0.5 mch_7e00cf34962fb83d4a9c'
+        open connections of 10.64.0.5 at the doorman: 1
+        1126 ms after the point, F sent the rest and got: 403
+    ok  control never heard of it: wanted and got ''
+    ok  a new connection of F works: wanted and got '200'
+== L2 again and L4: the real data endpoint, with real passes
+│ Waiting for the disk dsk_9f15153b0e004801218c…
+│ Creating machine mch_3e2c3529c48ccd56eed1
+    ok  A reads as the person of its pass: wanted and got '200 pupil-1'
+    ok  A saves: wanted and got '201 1'
+│ Waiting for the disk dsk_cc767b6e3e61479e33bf…
+│ Creating machine mch_c465c56af82f62c4eeb6
+    ok  B has the address of A: wanted and got '10.64.0.6'
+    ok  B is refused with the real pass of A, which is still good: wanted and got '403 nobody'
+    ok  B saves nothing with it: wanted and got '403 0'
+    ok  control was told that it is B: wanted and got '/v1/messages mch_c465c56af82f62c4eeb6 403'
+    ok  B reads as the person of its own pass: wanted and got '200 pupil-2'
+│ Waiting for the disk dsk_5ef3e18dc72e0da3a8a6…
+│ Creating machine mch_11ea94a8174f573070d6
+    ok  C is refused with the pass of B, which runs: wanted and got '403 nobody'
+    ok  B is refused with the pass of C, which runs: wanted and got '403 nobody'
+│ Hibernating machine mch_c465c56af82f62c4eeb6
+│ Waking machine mch_c465c56af82f62c4eeb6
+    ok  after it slept, B is still B: wanted and got '200 pupil-2'
+    ok  and is still refused with the pass of A: wanted and got '403 nobody'
+    ok  control refuses without the key of the doorman: wanted and got '403 403'
+    ok  control refuses a wrong key: wanted and got '403 403'
+    ok  control refuses the right key twice: wanted and got '403 403'
+    ok  control refuses a wrong key next to the right one: wanted and got '403 403'
+    ok  none of that was saved: wanted and got '0'
+    ok  with the right key, the same requests work: wanted and got '200 201 1'
+    ok  C can choose the address that it calls from: wanted and got '200'
+    ok  but from the address of B it gets no answer: wanted and got 'nothing'
+    ok  control never heard of it: wanted and got '23'
+    ok  with its own address, C is C: wanted and got '200 pupil-4'
+    ok  B still gets its data: wanted and got '200 pupil-2'
+    ok  without the first answer of the worker, B is refused: wanted and got '403 nobody'
+    ok  with the worker back, B gets its data: wanted and got '200 pupil-2'
+    ok  control heard only the second one: wanted and got '26'
+    ok  without the second answer of the worker, B is refused: wanted and got '403'
+    ok  control never heard of it: wanted and got '26'
+    ok  and B gets its data again: wanted and got '200 pupil-2'
+    ok  a worker that never answers: 20 requests hear that we were too slow, and not that they are refused: wanted and got '20 504'
+    ok  20 requests of 1,000,000 bytes too: wanted and got '20 504'
+    ok  control never heard of them: wanted and got '27'
+    ok  with the worker back, B gets its data once more: wanted and got '200 pupil-2'
+== the log of the doorman
+1798159344 INFO ready listen=10.64.255.201:80
+1798159370 WARN refused address=10.64.0.5 why="the address changed its machine" unsaid_before=0
+1798159384 WARN refused address=10.64.0.6 why="the worker did not say who is calling" unsaid_before=0
+1798159395 WARN refused address=10.64.0.6 why="the worker took too long" unsaid_before=17
+    ok  F was refused for being another machine, not for being late: wanted and got '1'
+    ok  neither the key nor anything of a request is in it: wanted and got ''
+all checks passed, everything removed

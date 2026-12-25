@@ -2,7 +2,7 @@
 # One update whose `control` is killed in its own switch. kill-switch-live.sh sources it after saves-helpers.sh, with `work`,
 # `bin`, `program`, RUN, PUBLIC and OWNER set. test_kill_switch.py runs it on stand-ins.
 #
-# The whole switch takes about a second, so a kill by the clock lands anywhere. That is why the script holds the live
+# The switch is too short to hit by hand. That is why the script holds the live
 # database: a trigger (before.sql, after.sql) makes one statement of `control` wait for a lock that the script has. The
 # script sees it wait, kills, and lets go. `control` itself is unchanged and knows nothing of it.
 LONGEST=${LONGEST:-900} # seconds from "Begin" to the kill, all waits together. test_savers_last.py: people save for longer

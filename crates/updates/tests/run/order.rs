@@ -47,19 +47,14 @@ fn the_parent_comes_first_and_its_child_is_built_on_the_new_one() {
         expected.map(|(id, number)| (id.to_owned(), number))
     );
     let orders = stage.builds.orders();
-    let base = run(stage.ledger.base(&release("release-2"))).unwrap();
-    let base = base.unwrap();
     for order in &orders[..2] {
         assert_eq!(order.parent.version, AppVersion::Main);
         assert_eq!(order.parent.on, BuiltOn::Release(release("release-2")));
-        assert_eq!(order.parent.point, base.point);
     }
     let new = stage.candidate("top").unwrap();
     let parent = &orders[2].parent;
     assert_eq!(parent.version, wish(new.version.as_str()));
     assert_eq!(parent.on, BuiltOn::Version(new.build));
-    let point = stage.version(new.version.as_str()).build.unwrap();
-    assert_eq!(parent.point, point.clean_point);
     let versions: BTreeSet<_> = orders.iter().map(|order| &order.version).collect();
     assert_eq!(versions.len(), 3, "each try makes a version of its own");
 }

@@ -429,4 +429,5 @@ where
         server.says_why(&database).await;
         std::panic::resume_unwind(failed.into_panic());
     }
+    server.virtax.docker.stood_still();
 }

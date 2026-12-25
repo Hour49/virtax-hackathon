@@ -42,9 +42,18 @@ pub struct Docker {
     /// Where the apps find "data".
     gateway: String,
     number: AtomicUsize,
-    /// How long a database stood still for a point, at most.
-    pub longest_still: Arc<Mutex<Duration>>,
+    still: Arc<Mutex<Vec<Still>>>,
 }
+
+/// How long a database stood still for a point, and how long its data was copied meanwhile.
+#[derive(Debug, Clone, Copy)]
+pub struct Still {
+    whole: Duration,
+    pub copy: Duration,
+}
+
+/// From 5 seconds on, visitors get errors that say nothing about an update. On virtax it is far less.
+const LONGEST_STILL: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub struct Container {
@@ -58,7 +67,7 @@ impl Docker {
             run,
             gateway,
             number: AtomicUsize::new(0),
-            longest_still: Arc::default(),
+            still: Arc::default(),
         })
     }
 
@@ -102,23 +111,37 @@ impl Docker {
     /// Everything that is on the disk of this database now, as after a power cut. The container stands still only while
     /// its data goes into memory. `docker commit` writes to the disk meanwhile, and on a busy computer that took 7
     /// seconds and more. After 5, Postgres ends whoever is in the middle of a transaction, and a visitor gets an error
-    /// (`stands-still.sh`). On virtax a client waited 0.18 seconds at most.
+    /// (`stands-still.sh`). On virtax no client waited nearly that long.
     pub async fn disk_of(&self, container: &Container) -> Disk {
-        let (name, longest) = (container.name.clone(), self.longest_still.clone());
+        let (name, all) = (container.name.clone(), self.still.clone());
         // All of it on a thread of its own, so that the container goes on also if nobody waits for the point any more.
         let copy = tokio::task::spawn_blocking(move || {
             let since = Instant::now();
             run(&["pause", &name]).unwrap();
+            let begins = Instant::now();
             let disk = run(&["cp", "-a", &format!("{name}:{DATA}"), "-"]);
+            let copy = begins.elapsed();
             // Fails if it did not stand still until now.
             run(&["unpause", &name]).unwrap();
-            let still = since.elapsed();
-            println!("{name} stood still for a point: {} ms", still.as_millis());
-            let mut longest = longest.lock().unwrap();
-            *longest = still.max(*longest);
+            let whole = since.elapsed();
+            let still = Still { whole, copy };
+            let (whole, copy) = (still.whole.as_millis(), still.copy.as_millis());
+            println!("{name} stood still for a point: {whole} ms, the copy took {copy}");
+            all.lock().unwrap().push(still);
             disk
         });
         Arc::new(copy.await.unwrap().unwrap())
+    }
+
+    /// Every time that a database stood still in this run. None of them was too long.
+    pub fn stood_still(&self) -> Vec<Still> {
+        let all = self.still.lock().unwrap().clone();
+        let is_short = |one: &Still| one.whole <= LONGEST_STILL;
+        assert!(
+            all.iter().all(is_short),
+            "a database stood still for too long: {all:?}"
+        );
+        all
     }
 
     /// Before the container starts. Its image has no data of its own.

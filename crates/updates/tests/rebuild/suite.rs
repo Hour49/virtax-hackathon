@@ -10,7 +10,7 @@ use yours_testkit::run;
 use yours_testkit::suite::build_again::{self, Setup};
 
 async fn setup() -> Setup {
-    let stage = Stage::new(&Story::fits());
+    let stage = Stage::new(&Story::fits().on_a_wish());
     let (id, rebuild) = (&stage.old.id, &stage.outside.rebuild);
     let why = "Block 1 (pages/home.php): There is no such file.".to_owned();
     rebuild.answer(id, 3, Err(RebuildError::NotUsable { why }));
