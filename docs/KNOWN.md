@@ -150,7 +150,7 @@ State them plainly. The README and the video script are written from this file.
   not read the data, no normal journey shows it.
 - When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
   and 2 MiB are kept. The others are only named. **The four are the first ones in order, not the most telling ones:** for Mira's wish, 28 steps
-  looked different. Her four pairs showed two pages, and six other pages that also differ were only named, in all three stored runs that list
+  looked different. Her four pairs showed two pages, and six other pages that also differ were only named, in all six stored runs that list
   this (`evidence/golden-2/`). A yes counts for those too.
 - An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
   don't replace the program in the middle of an update: let it end, or stop it, first.
