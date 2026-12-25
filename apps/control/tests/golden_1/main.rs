@@ -164,10 +164,10 @@ async fn a_sentence_becomes_an_app_of_ones_own() {
     let expected = [(person("pupil-2"), json!("Read the first page"))];
     assert_eq!(town.records(&accepted).await, expected.into());
     assert!(!steps.text().contains(SAVED_BY_THE_TEST));
-    // One question for the test and one for the code, and nobody asked again.
+    // One question for the test, one for the code and one about what the AI decided. Nobody asked again.
     let asked = town.author.model.asked();
     let asked: Vec<_> = asked.iter().map(|one| one.prompt.as_str()).collect();
-    assert_eq!(asked, ["wish-check", "wish-code"]);
+    assert_eq!(asked, ["wish-check", "wish-code", "wish-cards"]);
 }
 
 #[tokio::test(start_paused = true)]

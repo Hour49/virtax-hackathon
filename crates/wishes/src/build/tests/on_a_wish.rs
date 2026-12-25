@@ -156,7 +156,8 @@ fn a_first_build_is_the_same_whatever_the_machines_say() {
         (made, setup.questions(), kept)
     };
     let (made, questions, kept) = builds(false);
-    assert_eq!(questions.len(), 2);
+    // The check, the code, and what the AI decided.
+    assert_eq!(questions.len(), 3);
     for question in &questions {
         let page = |name: &str| part(question, &format!("THE APP: pages/{name}.php"));
         assert_eq!(page("home"), as_part("home\nfirst\n"));
