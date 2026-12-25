@@ -73,7 +73,9 @@ price of a wait  =  seconds x what one second of waiting is worth
 
 If a fork would be removed before sleeping has paid off, it doesn't sleep any more, and it is removed after `price of a new fork / (memory + size(n) / 50)`. All times are rounded up to whole seconds.
 
-**Each sleep makes the next one dearer.** In our one measurement each sleep of the same fork took new room on the disk, waking gave nothing back, and only removing the fork did. So the rule counts the sleeps of each fork, and one that has slept often is removed and not put to sleep again. Nothing of a person is in a fork, so removing one loses nothing: the next visit gets a new one from the clean point.
+**Each sleep makes the next one dearer.** In both of our runs each sleep of the same fork took 192 MiB more on the disk, and removing the fork gave all of it back. So the rule counts the sleeps of each fork, and one that has slept often is removed and not put to sleep again. Nothing of a person is in a fork, so removing one loses nothing: the next visit gets a new one from the clean point.
+
+**The count is an upper limit.** virtax gives a part back by itself while the fork is awake: it merges layers of its memory. One fork that slept twelve times got 320 MiB back twice, right after it woke from its 6th and from its 11th sleep, and held 1,728 MiB at the end, where the count says 2,368. So up to the sixth sleep the count was exact, and after that it was too high. Then a fork is removed a little early, which costs one wait for a new one and never loses anything. We don't model the merges: we saw them twice, in one run.
 
 **Why this rule:** it needs no data about people, and it has a promise. However late the visitor comes, this pause has cost **at most twice** as much as the best choice for it of somebody who knew the time of the visit. What the fork cost while it was held is exactly the lowest line at that moment, and the way back is never dearer than that line. The idea is known from putting computers and disks to sleep. The promise holds while room is not short, and the regular work adds up to a minute to each time, because it comes once a minute.
 
@@ -113,8 +115,8 @@ All from virtax 0.1.19 in a nested VM on a desktop, with a stand-in for the app 
 | Number | Now | From | Still to be measured |
 |---|---|---|---|
 | Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 in three runs, after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
-| Size of a fork on disk | 64 MiB, and 192 more for each sleep | **Measured once, on a busy computer:** three forks, four sleeps each, and every sleep took 192 MiB more in virtax's pool. Only removing the fork gave it back: `evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json`. The pool counts in places of 64 MiB, so it is the room that a fork takes, not what is written in it | Does virtax clear old sleeps up by itself after a longer time? Then these times are too strict. And the same with the class app |
-| Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one. In the run with the 192 MiB, on a busy computer, waking was slower than a new fork for two of three forks: `evidence/smart-forks/README.md` |
+| Size of a fork on disk | 64 MiB, and 192 more for each sleep | **Measured in two runs, on a busy computer:** three forks with four sleeps each (`evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json`) and one fork with twelve (`evidence/machines/tries/often-2026-12-25-5f44be55.json`). Every sleep took 192 MiB more in virtax's pool, and removing the fork gave back everything. Half an hour asleep gave nothing back. Awake, virtax merged layers twice and gave back 320 MiB each time, so the number is an upper limit. The pool counts in places of 64 MiB, so it is the room that a fork takes, not what is written in it | How often virtax merges, in more than one run, and the same with the class app |
+| Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one. Our two runs of sleeping forks, both on a busy computer, don't agree if waking is faster than a new fork: `evidence/smart-forks/README.md` |
 | New fork | 294 ms | 244 / 294 / 599 in 40 runs, from copying the disk to the first answer: `spikes/live/results/again/first-out-200ms-run1.json` | E2: first page of a new fork, less that of a running one |
 | Disk against memory | 50 to 1 | A guess | It is a price, not a measurement |
 | One second of waiting | 1 GiB for one minute | **Our choice.** No measurement can give it | E5 is also run with a quarter and four times of it |
@@ -135,7 +137,7 @@ With these, a new fork sleeps after **379 seconds** (6 minutes) and goes after *
 | 22 MiB | nothing | 313 s | 8,736 s | 8,736 s | without a limit |
 | 8 MiB | 192 MiB | 1,655 s | 2,184 s | 869 s | once |
 
-So these times are worth as much as one run on a busy computer. **Not for publishing** before it is measured again.
+So these times are worth as much as two runs on a busy computer. **Not for publishing** before it is measured again.
 
 **What the rule leaves out:** the work of writing a fork to the disk, and the visitor who comes while it is just falling asleep. Falling asleep took 2.7 to 6.7 s in six runs of our adapter, and 0.2 to 0.5 s with a tiny program.
 

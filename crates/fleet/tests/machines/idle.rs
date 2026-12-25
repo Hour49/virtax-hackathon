@@ -150,7 +150,7 @@ fn most_sleeps() -> u32 {
         .unwrap()
 }
 
-/// Each sleep takes room on the disk that only removing the fork gives back.
+/// Each sleep takes room on the disk, and removing the fork gives all of it back.
 #[test]
 fn a_fork_that_slept_often_is_removed_and_not_put_to_sleep_again() {
     play(async {

@@ -14,7 +14,7 @@ It has no clock and doesn't use virtax, so it prints the same text each time: [t
 31a28aa6. The rule in it is the function that the server uses, and not a copy.
 
 **The rule changed on 24 December 2026.** Until then it took a sleeping fork for 256 MiB, however often it had slept. Then we measured, once and
-on a busy computer, that each sleep takes 192 MiB more and that only removing the fork gives them back
+on a busy computer, that each sleep takes 192 MiB more and that waking gives nothing back in the first four sleeps
 ([raw values](../machines/tries/sleep-small-2026-12-24-73f893a5.json)). Now it counts the sleeps, and so does the bill of every choice here. The
 [output from before](results/e5-2026-12-24.md) is still there, and its numbers can't be compared with these.
 
@@ -48,10 +48,14 @@ five of six cases.
 ## What the numbers rest on
 
 - **What a second of waiting is worth is our choice:** as much as 1 GiB of memory for one minute. No measurement can give that.
-- **The room of a sleep was measured once,** on a busy computer, with three forks that slept four times each: 64 MiB for the disk of a fork and
-  192 more for each sleep. If virtax clears old sleeps up by itself after a longer time, the rule removes forks too soon. We have not looked at that.
-- **The same run speaks against the rule in its times.** The rule rests on waking being faster than a new fork. In this run it was slower for two of
-  the three forks, from the request to the whole page:
+- **The room of a sleep was measured in two runs,** on a busy computer: three forks that slept four times each, and
+  [one that slept twelve times](../machines/tries/often-2026-12-25-5f44be55.json). 64 MiB for the disk of a fork and 192 more for each sleep.
+- **The rule counts too much after the 6th sleep.** In the second run virtax merged layers of the fork's memory right after it woke from the 6th and
+  from the 11th sleep, and gave 320 MiB back each time ([its log](../machines/tries/often-2026-12-25-5f44be55-pool.txt), the last two lines). After
+  twelve sleeps the fork held 1,728 MiB, and our count says 2,368. Half an hour of sleep gave nothing back, removing the fork gave back everything.
+  So the rule removes a fork that sleeps often sooner than it has to. We leave it like that: two merges in one run are not enough to count on.
+- **The two runs don't agree if waking is faster than a new fork,** and the rule rests on that. In the first it was slower for two of the three
+  forks, from the request to the whole page:
 
   | Fork | New | Woken |
   |---|---|---|
@@ -59,7 +63,9 @@ five of six cases.
   | 2 | 3,831 ms | 5,612 ms |
   | 3 | 2,067 ms | 1,441 ms |
 
-  Other programs used 15.8 of the computer's 16 processors, so these times prove little. But the 192 MiB come from the same run. If waking is
+  Other programs used 15.8 of the computer's 16 processors. In the second run (5.8 processors) the one fork woke eleven times in 277 to 308 ms, a
+  middle value of 288, and five new forks took 332 to 393, a middle value of 367. That is 79 ms between them, and the rule takes 182. After the half hour
+  asleep, waking took 712 ms, once. Nobody made a new fork at that moment to compare it with. All these times prove little. If waking is
   not faster, sleeping never pays: the rule would then remove idle forks without ever putting one to sleep, and the results above would not hold.
 - 22 MiB for an awake fork, 112 ms for a wake and 294 ms for a new fork come from a virtax in a VM, with a stand-in for the app or a tiny
   program. That a byte on disk costs a fiftieth of one in memory is a guess.

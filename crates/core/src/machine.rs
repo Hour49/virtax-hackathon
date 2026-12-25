@@ -68,7 +68,8 @@ pub struct MachineRecord {
     pub network: NetworkId,
     pub last_used: Time,
     /// How often it was put to sleep: at least so often as it really slept, and never less. Each sleep takes room
-    /// on the disk that only removing it gives back. Zero is left out, so rows from before this field can be read.
+    /// on the disk, and removing it gives all of that back. Zero is left out, so rows from before this field can be
+    /// read.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub sleeps: u32,
 }
