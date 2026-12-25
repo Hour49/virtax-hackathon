@@ -64,6 +64,17 @@ def only_read(text, *wishes, parts=("line", "record")):
     return changed(text, row, json.dumps(record, ensure_ascii=False, separators=(",", ":"))) if "record" in parts else text
 
 
+def last_built(text, **wishes):
+    """The run with other facts in the update's record about the last build of these wishes, each part added to what is there."""
+    row = re.search(r'^\{"id":.*"versions":.*\}$', text, re.M)[0]
+    record = json.loads(row)
+    for wish, parts in wishes.items():
+        built = record["versions"][wish]["tries"]["last"]["built"]
+        for part, facts in parts.items():
+            built[part] = (built.get(part) or {}) | facts
+    return changed(text, row, json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+
+
 # Run 8, saying what a run says that kept each person's page (the lines as golden-2-live.sh prints them since).
 KEPT = counted(changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
                "    ok  it has switched, and everything is cleared up\n",
@@ -508,14 +519,43 @@ class Writes(unittest.TestCase):
         self.assertEqual(filled.code, 0, filled.said)
         self.assertIn("nobody asked the AI. With the live data nobody could do its whole check, so the owner had to read that first,", html.unescape(filled.page))
 
-    def test_a_page_that_looked_different_too_stays_a_question_and_is_not_only_read(self):
-        row = re.search(r'^\{"id":.*"versions":.*\}$', RUN_13, re.M)[0]
-        record = json.loads(row)
-        record["versions"]["missed-deadlines"]["tries"]["last"]["built"]["not_seen"]["check_step"] = "journey check, step 2, on /missed-deadlines"
-        filled = Filled(changed(RUN_13, row, json.dumps(record, ensure_ascii=False, separators=(",", ":"))), "--draft")
+    def test_a_wish_that_looked_different_and_whose_check_nobody_could_do_is_told_as_both(self):
+        """The owner is asked about the page as always, and reads the step beside that question (spec 05). There is no second button."""
+        looked = " It looked different from the old version, so it needed the owner's yes, and a test program gave it."
+        unseen = " With the live data nobody could do its whole check, and the owner's page said so beside that question."
+        step = {"not_seen": {"check_step": "journey check, step 2, on /messages"}}
+        for wishes, words in ((("missed-deadlines",), "2 versions that looked different, one of them with a check that nobody could do to its end with the live data."),
+                              (("missed-deadlines", "put-away"), "2 versions that looked different, each with a check that nobody could do to its end with the live data.")):
+            for run in (RUN_13, FILMED):
+                filled = Filled(last_built(run, **{wish: step for wish in wishes}), "--draft")
+                self.assertEqual(filled.code, 0, filled.said)
+                page = html.unescape(filled.page)
+                self.assertIn(f"and the yes when the owner was asked about {words}", page)
+                self.assertEqual((page.count(looked + unseen), page.count(unseen)), (1, 1))
+                self.assertNotIn("I have read this", page)
+        self.assertNotIn(unseen, html.unescape(Filled(RUN_13, "--draft").page))
+        # One of each kind: one page looked different, and the other wish was only read.
+        filled = Filled(last_built(only_read(RUN_13, "put-away"), **{"missed-deadlines": step}), "--draft")
         self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("about 2 versions that looked different.", filled.page)
-        self.assertNotIn("I have read this", filled.page)
+        self.assertIn("about one version that looked different, with a check that nobody could do to its end with the live data, "
+                      "and “I have read this” about one version whose whole check nobody could do with the live data.", html.unescape(filled.page))
+
+    def test_a_wish_that_came_along_by_itself_says_that_it_looked_different_too(self):
+        text = RUN_13.replace("asks-the-owner missed-deadlines put-away\n", "asks-the-owner handed-in missed-deadlines put-away\n")
+        line = re.search(r"^ +missed-deadlines: asked .*\n", text, re.M)[0]
+        text = changed(text, line, line.replace("missed-deadlines", "handed-in") + line)
+        yes = {"found": {"comparison": "looks_different"}, "owner": {"by": "teacher-2", "is_fine": True}}
+        filled = Filled(last_built(text, **{"handed-in": yes | {"not_seen": {"check_step": "journey check, step 2, on /messages"}}}), "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("nobody asked the AI. It looked different from the old version, so it needed the owner's yes, and a test program gave it. "
+                      "With the live data nobody could do its whole check, and the owner's page said so beside that question.", html.unescape(filled.page))
+
+    def test_a_wish_whose_check_proves_nothing_is_not_told_as_one_that_looked_different(self):
+        """The product asks the owner about it too (`Doubt::Check`), and the page has no words for that."""
+        for comparison in ("passed", "looks_different"):
+            filled = Filled(last_built(RUN_13, **{"put-away": {"found": {"own_check": "looks_different", "comparison": comparison}}}), "--draft")
+            self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+            self.assertIn("the check of put-away proves nothing", filled.said)
 
     def test_nothing_is_written_if_lines_and_record_name_other_wishes_or_nobody_pressed(self):
         lines, records = (only_read(RUN_13, "put-away", parts=(part,)) for part in ("line", "record"))
