@@ -59,10 +59,10 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **Two runs on virtax with `kill -9` around the switch have passed, one of each kind, and no more** (25 December).
-  *The real `control`, killed twice in its own switch* (9385c11c, `evidence/kill-switch/`): before the mark of the switch it went back, and after it, before the saves were let in, it went forward. Each answered save was there
-  once, 51 after the first kill and 98 in all after the second. Our script held the database at both steps, so that the kill hit them, and it started `control` again: nothing does that by itself there. No AI wrote in this run, and test
-  programs were the people. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. It is one run and two of the ten steps that the switch had then (it has twelve now), so it says nothing about a kill at another step, and nothing about
+- **Three runs on virtax with `kill -9` around the switch have passed, two of one kind and one of the other, and no more** (25 December).
+  *The real `control`, killed twice in its own switch, in two runs* (9385c11c, and ed47bf6f with a film, `evidence/kill-switch/`): before the mark of the switch it went back, and after it, before the saves were let in, it went forward. Each answered save was there
+  once: in the first run 51 after the first kill and 98 in all after the second, in the filmed one 54 and 75 in all. Our script held the database at both steps, so that the kill hit them, and it started `control` again: nothing does that by itself there. No AI wrote in these runs, and test
+  programs were the people. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. It is two runs and the same two of the ten steps that the switch had then (it has twelve now), so they say nothing about a kill at another step, and nothing about
   a power cut: only `control` was killed.
   *A test program in its place* (4100bce4, `evidence/copy-switch/`): three times a test program made of `control`'s parts was killed around the switch, and the real
   `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. In that run the real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
