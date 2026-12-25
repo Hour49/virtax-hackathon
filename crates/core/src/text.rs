@@ -10,6 +10,38 @@ pub struct Invalid {
     pub what: &'static str,
 }
 
+/// Marks that nobody sees and that change the direction of everything after them.
+pub fn turns_the_text(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Characters that are in a text without anybody seeing them: all that Unicode calls `Default_Ignorable_Code_Point`. The
+/// marks of `turns_the_text` are among them, and the tag characters, which can spell a whole sentence.
+///
+/// The ranges are those in `DerivedCoreProperties.txt` of Unicode 18.0.0: 4,174 characters, also some without a meaning.
+pub fn is_never_seen(letter: char) -> bool {
+    matches!(
+        letter,
+        '\u{ad}'
+            | '\u{34f}'
+            | '\u{61c}'
+            | '\u{115f}'..='\u{1160}'
+            | '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{feff}'
+            | '\u{ffa0}'
+            | '\u{fff0}'..='\u{fff8}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e0fff}'
+    )
+}
+
 /// Makes a text type that can only be built from text that passes its rule.
 macro_rules! checked_text {
     ($($(#[$doc:meta])* $name:ident, $what:literal, $rule:expr;)*) => {$(

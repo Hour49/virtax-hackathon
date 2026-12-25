@@ -13,9 +13,9 @@ fn somebody_who_comes_back_just_after_the_fork_fell_asleep() {
             (Choice::AlwaysKeep, bill(480, 0, 0, 1)),
             (Choice::AlwaysDelete, bill(0, 0, 0, 2)),
             (Choice::Guesses, bill(480, 0, 0, 1)),
-            // 408 seconds are over at the pass at 420.
+            // 379 seconds are over at the pass at 420.
             (Choice::Rule, bill(420, 60, 1, 1)),
-            // Asleep from the first second: 5.12 x 480 + 6,881.28 is less than 22 x 480.
+            // Asleep from the first second: 5.12 x 480 + 6,881.28 is less than 23.28 x 480.
             (Choice::BestPossible, bill(0, 480, 1, 1)),
         ],
     );
@@ -81,12 +81,44 @@ fn what_keeps_a_fork_awake_counts_the_same_for_every_choice() {
     }
 }
 
+/// Ana comes back every 421 seconds, just after her fork fell asleep. After its seventh sleep it is not worth an
+/// eighth, so it goes at the next pass and she gets a new one.
+///
+/// The promise of spec 01 is for one pause. Here all eight pauses are the worst ones and the sleeps add up, so
+/// together they cost a little more than twice the best possible: 195,801 against 95,706 MiB x seconds.
+#[test]
+fn a_fork_that_slept_seven_times_goes_instead_of_sleeping_again() {
+    let visits: Vec<_> = (0..=8).map(|n| (n * 421, n * 421, "ana")).collect();
+    let clicks = clicks(8 * 421, &visits);
+    let rule = replay(&clicks, Choice::Rule, &world(9)).unwrap();
+    assert_eq!(rule, bill(3332, 29, 7, 2).with_sleeps(8828));
+    let best = replay(&clicks, Choice::BestPossible, &world(9)).unwrap();
+    assert_eq!(best, bill(2947, 421, 1, 1).with_sleeps(421));
+    assert!(rule.cost(&costs()) > 2 * best.cost(&costs()));
+}
+
+/// The same pause of 600 seconds, once before 8,000 seconds of work and once before 10. By itself, asleep is the
+/// cheapest: 6,881.28 + 5.12 x 600 = 9,953.28 against 23.28 x 600 = 13,968 awake. But whoever sleeps holds
+/// 192/50 MiB more in all the time after it, and in 8,000 seconds that is 30,720.
+#[test]
+fn the_best_possible_looks_at_the_whole_day() {
+    for (works, expected) in [
+        (8000, bill(8600, 0, 0, 1)),
+        (10, bill(10, 600, 1, 1).with_sleeps(610)),
+    ] {
+        let ends = 600 + works;
+        let clicks = clicks(ends, &[(0, 0, "ana"), (600, ends, "ana")]);
+        let best = replay(&clicks, Choice::BestPossible, &world(9));
+        assert_eq!(best, Ok(expected), "{works}");
+    }
+}
+
 /// The time counts from the end of what kept it awake.
 #[test]
 fn a_fork_is_idle_only_after_the_end() {
     let clicks = clicks(600, &[(0, 100, "ana")]);
-    // 100 + 408 seconds are over at the pass at 540.
-    let expected = Ok(bill(540, 60, 0, 1));
+    // 100 + 379 seconds are over at the pass at 480.
+    let expected = Ok(bill(480, 120, 0, 1));
     assert_eq!(replay(&clicks, Choice::Rule, &world(9)), expected);
 }
 
@@ -100,7 +132,8 @@ fn two_clicks_in_one_second_need_one_fork() {
     );
 }
 
-/// Ana sleeps for Cleo's place, and Ben for the place that Ana needs again.
+/// Ana sleeps for Cleo's place, and Ben for the place that Ana needs again. Ana's fork holds her sleep also after
+/// she is back: 10 seconds asleep and 10 awake, and Ben's 10 asleep.
 #[test]
 fn when_room_is_short_the_fork_that_was_idle_longest_sleeps() {
     let clicks = clicks(
@@ -114,7 +147,7 @@ fn when_room_is_short_the_fork_that_was_idle_longest_sleeps() {
     );
     let full = Bill {
         was_full: true,
-        ..bill(70, 20, 1, 3)
+        ..bill(70, 20, 1, 3).with_sleeps(30)
     };
     check(
         &clicks,
@@ -151,15 +184,16 @@ fn a_fork_with_a_lease_gives_its_place_to_nobody() {
     }
 }
 
-/// 22 MiB for 10 s, 256/50 MiB for 100 s, 60 GiB for 112 ms and twice for 294 ms.
+/// Awake for 10 s and asleep for 100 s, all of it after two sleeps: 22 MiB for 10 s, (64 + 2 x 192)/50 MiB for
+/// 110 s, 60 GiB for 112 ms and twice for 294 ms.
 #[test]
 fn a_bill_has_one_price_for_memory_disk_and_waiting() {
     let mib_ms = |mib: u128, ms: u128| (mib << 20) * ms;
     let expected = mib_ms(22, 10_000)
-        + mib_ms(256, 100_000) / 50
+        + mib_ms(64 + 2 * 192, 110_000) / 50
         + mib_ms(61_440, 112)
         + mib_ms(61_440, 2 * 294);
-    let bill = bill(10, 100, 1, 2);
+    let bill = bill(10, 100, 1, 2).with_sleeps(220);
     assert_eq!(bill.waited(&costs()), Duration::from_millis(700));
     assert_eq!(bill.cost(&costs()), expected);
 }

@@ -1,7 +1,7 @@
 //! What the run hears about a comparison. The place goes to the AI and into the log.
 
 use super::kept::differs;
-use super::{FIRST, PAGES_OF_THE_CHECK};
+use super::{FIRST, FROM_THE_CHECK, PAGES_OF_THE_CHECK};
 use crate::compare::{CompareInput, Comparison, Fault, Gap, Look, Reason, StepKey, Verdict};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{Compared, Itself};
@@ -54,10 +54,26 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
         differs: (verdict == Said::LooksDifferent).then(|| differs(input, comparison)),
         not_seen: NotSeen {
             pages: unreached.unwrap_or_default(),
+            check_step: is_known.then(|| first_undone(input)).flatten(),
             // Whoever planned the journeys knows which ones were left out.
             ..NotSeen::default()
         },
     })
+}
+
+/// The first step of the wish's own check that no world could do. What comes after it can't be done because of it.
+fn first_undone(input: &CompareInput) -> Option<String> {
+    let runs = [&input.a, &input.a2, &input.a_plus, &input.b, &input.b_plus];
+    let nobody_could = |key: &&StepKey| {
+        let mut its = runs.iter().map(|run| run.steps.get(*key));
+        its.all(|step| step.is_some_and(|step| !step.possible))
+    };
+    let steps = input.steps.iter();
+    let of_the_check = steps.filter(|key| key.journey.as_str() == FROM_THE_CHECK);
+    let first = of_the_check
+        .filter(nobody_could)
+        .min_by_key(|key| key.step)?;
+    Some(place_of(input, first))
 }
 
 /// What the run hears about the plain new app next to itself. Only what a second time can settle is unknown.

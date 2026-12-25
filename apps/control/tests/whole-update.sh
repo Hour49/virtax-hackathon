@@ -19,11 +19,18 @@ cd "$ROOT"
 work=$(mktemp -d)
 program=''
 part='the build'
-clean() {
-    local code=$? left
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?} left
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
-    # First of all, or it could still make a container. `timeout` ends its whole group.
+    # Before the rest, or it could still make a container. `timeout` ends its whole group.
     if [ -n "$program" ]; then kill "$program" 2>/dev/null && wait "$program" || true; fi
+    # Our page after a failed read says nothing about why, and neither does the log of `control`. Postgres does.
+    if [ "$code" != 0 ]; then
+        for left in $(docker ps -a --format '{{.Names}}' --filter "name=^$RUN-"); do
+            docker logs --timestamps "$left" 2>&1 | grep -E ' (FATAL|PANIC|ERROR): ' | tail -n 20 | sed "s/^/$left: /" >&2 || true
+        done
+    fi
     left=$(docker ps -aq --filter "name=^$RUN-")
     [ -z "$left" ] || docker rm -fv $left >/dev/null || code=1
     left=$(docker images -q "$RUN" | sort -u)
@@ -35,8 +42,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 echo "== build"
 # Its path, and not `cargo test` again below: that could wait for another build while the time limit runs.
@@ -46,7 +54,8 @@ test_program=$(cargo test -q --locked -p control --test whole_update --no-run --
 docker build -q -t "$RUN:plain" infra/images/postgres >/dev/null
 # A point is a disk as after a power cut, so each copy recovers first. Postgres then syncs every file on its own, which
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
-printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
+# And its log has each ERROR too, which the image leaves out: after a red run they are printed (see clean).
+printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs", "-c", "log_min_messages=error"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN:postgres" | docker build -q -t "$RUN:postgres-empty" - >/dev/null
 for release in "release-1 class-app" "release-2 class-app-v2"; do

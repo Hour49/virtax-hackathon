@@ -76,6 +76,13 @@ impl Updates {
         Ok(base.map(|base| base.point))
     }
 
+    /// The clean point of the invented school that this release was made with.
+    pub(super) async fn school(&self, release: &ReleaseId) -> Result<PointId, Halt> {
+        let base = self.parts.ledger.base(release).await.map_err(not_now)?;
+        let missing = || Halt::NotNow(format!("the release {release} has no school"));
+        Ok(base.ok_or_else(missing)?.school)
+    }
+
     /// Everything of this version is gone, and its row stays without a build.
     pub(super) async fn retire_version(&self, id: &VersionId) -> Result<(), Halt> {
         let what = Retire::Version(id.clone());
@@ -264,7 +271,6 @@ impl Updates {
             return Err(not_now("what the version is built on has another build"));
         }
         Ok(NewParent {
-            point: made_of.point().clone(),
             version,
             on,
             made_of,

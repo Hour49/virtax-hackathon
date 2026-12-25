@@ -192,9 +192,9 @@ impl Copier {
         }
     }
 
-    /// Takes the point that all test worlds of this update start from. If it has one already, that
-    /// is the answer, and nobody waits a second time: the point's tag names the operation, and the
-    /// operation names the update.
+    /// Takes the point that all test worlds of this update start from: its newest copy, as the update's row
+    /// says. If it has that one already, it is the answer, and nobody waits a second time: the point's tag
+    /// names the operation, and the operation names the copy.
     ///
     /// Dropping the future is the same as a crash: `recover` lets saving go on.
     pub async fn take(
@@ -211,7 +211,8 @@ impl Copier {
         {
             return Err(CopyFailed::Paused);
         }
-        match self.complete_point(KIND, update.as_str()).await {
+        let name = self.newest_copy(update).await?;
+        match self.complete_point(KIND, &name).await {
             Ok(Some(point)) => return Ok(Taken::Point(point)),
             Ok(None) => {}
             Err(NotFound::Points(error)) => {
@@ -223,7 +224,7 @@ impl Copier {
         let new = NewOperation {
             id: operation.clone(),
             kind: KIND.to_owned(),
-            input: Value::String(update.as_str().to_owned()),
+            input: Value::String(name),
         };
         let steps = steps::copy(parts);
         // Counted from here, because whoever saves waits from the first try to close the gate.
@@ -250,6 +251,8 @@ impl Copier {
     /// left alone.
     pub async fn recover(&self) -> Result<Recovered, RunError> {
         let parts = &self.parts;
+        // A copy that was cut off may still pause. If somebody else has it, they say so.
+        let _pausing = parts.one_pause.take();
         let open = parts.ledger.open_operations().await?;
         let of_kind = |kind| open.iter().filter(move |one| one.kind == kind);
         let mut recovered = Recovered::Nothing;
@@ -269,6 +272,12 @@ impl Copier {
             };
         }
         Ok(recovered)
+    }
+
+    /// A copy or a switch is at work now, so whoever saves may be waiting. Whatever is dropped then leaves them
+    /// waiting until `recover`.
+    pub fn is_pausing(&self) -> bool {
+        self.parts.one_pause.is_taken()
     }
 
     /// `Undo` finishes a point that is complete, and takes everything else back. If a step failed or
@@ -301,11 +310,18 @@ impl Copier {
         })
     }
 
+    /// The name of the copy that the tests of this update use now.
+    async fn newest_copy(&self, update: &UpdateId) -> Result<String, LedgerError> {
+        let all = self.parts.ledger.updates().await?;
+        let row = all.iter().find(|row| row.id == *update);
+        Ok(copy_name(update, row.map_or(0, |row| row.later_copies)))
+    }
+
     /// The points of all operations of this kind that are about this, and how each operation stands.
     async fn points_for(
         &self,
         kind: &str,
-        about: &str,
+        is_meant: impl Fn(&str) -> bool,
     ) -> Result<Vec<(PointId, OperationState)>, NotFound> {
         let mut found = Vec::new();
         for point in self.parts.points.list(&Which::AllOurs).await? {
@@ -313,7 +329,7 @@ impl Copier {
             let operation = self.parts.ledger.operation(&tag.operation).await?;
             if let Some(operation) = operation
                 && operation.kind == kind
-                && operation.input.as_str() == Some(about)
+                && operation.input.as_str().is_some_and(&is_meant)
             {
                 found.push((point.id, operation.state));
             }
@@ -323,7 +339,7 @@ impl Copier {
 
     /// Only an operation that is done has waited until its point was ready.
     async fn complete_point(&self, kind: &str, about: &str) -> Result<Option<PointId>, NotFound> {
-        let points = self.points_for(kind, about).await?;
+        let points = self.points_for(kind, |one| one == about).await?;
         let mut done = points
             .into_iter()
             .filter(|(_, state)| *state == OperationState::Done);
@@ -339,7 +355,22 @@ impl Copier {
         app: &PointId,
         serves: &Serves,
     ) -> Result<TestWorld, WorldFailed> {
-        self.world_with(update, app, serves, None).await
+        let point = self.point_of(update).await?;
+        let copy = copy_for(update, app, serves, point);
+        self.world_with(update, copy, Some(Gate::Closed)).await
+    }
+
+    /// As `world`, from this school in place of the live data: the one that a release was made with. Nobody has ever
+    /// paused it, so its gate is open, and nobody asks. The point stays when the world goes.
+    pub async fn world_of_a_school(
+        &self,
+        update: &UpdateId,
+        app: &PointId,
+        serves: &Serves,
+        school: &PointId,
+    ) -> Result<TestWorld, WorldFailed> {
+        let copy = copy_for(update, app, serves, school.clone());
+        self.world_with(update, copy, None).await
     }
 
     /// As `world`, with this app in a second machine on the same database.
@@ -350,24 +381,27 @@ impl Copier {
         serves: &Serves,
         beside: SecondApp,
     ) -> Result<TestWorld, WorldFailed> {
-        self.world_with(update, app, serves, Some(beside)).await
+        let point = self.point_of(update).await?;
+        let copy = WorldCopy {
+            beside: Some(beside),
+            ..copy_for(update, app, serves, point)
+        };
+        self.world_with(update, copy, Some(Gate::Closed)).await
     }
 
+    async fn point_of(&self, update: &UpdateId) -> Result<PointId, WorldFailed> {
+        let newest = self.newest_copy(update).await?;
+        let point = self.complete_point(KIND, &newest).await?;
+        point.ok_or(WorldFailed::NoPoint)
+    }
+
+    /// `gate`: how it has to be when the world begins.
     async fn world_with(
         &self,
         update: &UpdateId,
-        app: &PointId,
-        serves: &Serves,
-        beside: Option<SecondApp>,
+        copy: WorldCopy,
+        gate: Option<Gate>,
     ) -> Result<TestWorld, WorldFailed> {
-        let point = self.complete_point(KIND, update.as_str()).await?;
-        let copy = WorldCopy {
-            beside,
-            made_for: MadeFor::Update(update.clone()),
-            app: app.clone(),
-            serves: serves.clone(),
-            database: point.ok_or(WorldFailed::NoPoint)?,
-        };
         // Asked first: without an answer, nobody could say that the new one is another one.
         let live = self.parts.database.machine().await?;
         let world = self.parts.fleet.copy_world(&copy).await?;
@@ -376,7 +410,7 @@ impl Copier {
             return Err(WorldFailed::NotACopy);
         }
         lock(&self.worlds).insert(world.id.clone(), update.clone());
-        if let Err(error) = self.connect(&world).await {
+        if let Err(error) = self.connect(&world, gate).await {
             // If this fails too, `clear` finds the world.
             let _ = self.drop_world(&world.id).await;
             return Err(error);
@@ -384,13 +418,16 @@ impl Copier {
         Ok(world)
     }
 
-    async fn connect(&self, world: &TestWorld) -> Result<(), WorldFailed> {
+    async fn connect(&self, world: &TestWorld, gate: Option<Gate>) -> Result<(), WorldFailed> {
         let id = World::Test(world.id.clone());
         self.parts.connections.connect(&id, &world.database).await?;
-        match self.parts.release.gate(&id).await? {
-            Gate::Closed => Ok(()),
-            Gate::Open => Err(WorldFailed::NotPaused),
+        let Some(expected) = gate else {
+            return Ok(());
+        };
+        if self.parts.release.gate(&id).await? != expected {
+            return Err(WorldFailed::NotPaused);
         }
+        Ok(())
     }
 
     /// Before the next version is tested, its worlds start fresh. Repeating it does no harm.
@@ -424,7 +461,20 @@ impl Copier {
         }
         let worlds = Retire::Worlds(MadeFor::Update(update.clone()));
         self.parts.fleet.retire(&worlds).await?;
-        for (point, _) in self.points_for(KIND, update.as_str()).await? {
+        for (point, _) in self.points_for(KIND, |one| is_copy_of(one, update)).await? {
+            self.parts.points.remove(&point).await?;
+        }
+        Ok(())
+    }
+
+    /// The copies before the newest one are gone, once that one is there. Repeating it does no harm.
+    pub async fn drop_older(&self, update: &UpdateId) -> Result<(), WorldFailed> {
+        let newest = self.newest_copy(update).await?;
+        if self.complete_point(KIND, &newest).await?.is_none() {
+            return Ok(());
+        }
+        let is_older = |one: &str| is_copy_of(one, update) && one != newest;
+        for (point, _) in self.points_for(KIND, is_older).await? {
             self.parts.points.remove(&point).await?;
         }
         Ok(())
@@ -437,7 +487,10 @@ impl Copier {
         if self.parts.ledger.base(release).await?.is_some() {
             return Ok(());
         }
-        for (point, _) in self.points_for(SCHOOL, release.as_str()).await? {
+        for (point, _) in self
+            .points_for(SCHOOL, |one| one == release.as_str())
+            .await?
+        {
             self.parts.points.remove(&point).await?;
         }
         Ok(())
@@ -477,6 +530,22 @@ impl Copier {
             End::NotOver { why, .. } => Err(SchoolFailed::NotOver { why }),
         }
     }
+}
+
+/// What the operation of a copy is about. The first one has the name of the update alone, as before there were more.
+fn copy_name(update: &UpdateId, later_copies: u8) -> String {
+    match later_copies {
+        0 => update.as_str().to_owned(),
+        later => format!("{update}{LATER}{}", later + 1),
+    }
+}
+
+/// It can stand in no ID.
+const LATER: &str = " copy ";
+
+fn is_copy_of(name: &str, update: &UpdateId) -> bool {
+    let of = name.split_once(LATER).map_or(name, |(of, _)| of);
+    of == update.as_str()
 }
 
 /// How an operation of this module ended.
@@ -582,4 +651,15 @@ pub struct MachineParts {
     pub disks: Arc<dyn Disks>,
     pub connections: Arc<dyn Connections>,
     pub clock: Arc<dyn yours_core::ports::system::Clock>,
+}
+
+/// One app, made for this update, so that `clear` finds it.
+fn copy_for(update: &UpdateId, app: &PointId, serves: &Serves, database: PointId) -> WorldCopy {
+    WorldCopy {
+        beside: None,
+        made_for: MadeFor::Update(update.clone()),
+        app: app.clone(),
+        serves: serves.clone(),
+        database,
+    }
 }

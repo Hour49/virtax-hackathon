@@ -13,7 +13,7 @@ use control::shell::site::Public;
 use control::wiring::{Mounted, Ports, mount};
 use serde_json::json;
 use std::collections::BTreeSet;
-use std::sync::atomic::AtomicU8;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::sleep;
@@ -169,6 +169,9 @@ fn migrations() -> Vec<Migration> {
     let change = json!({ "id": "invented", "path": "migrations/001.sql", "sha256": sha256 });
     vec![serde_json::from_value(change).unwrap()]
 }
+
+/// The first step that no world could do.
+pub const NOT_REACHED: &str = "journey check, step 2, on /assignments";
 
 /// Opens the first page and looks for this text.
 fn check_for(text: &str) -> Check {
@@ -351,6 +354,7 @@ impl Outside {
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
+            releases: Arc::new(FakeReleases::default()),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             runner: Arc::new(Runner::new(self.ledger.clone(), Arc::new(NoHook))),
@@ -386,7 +390,7 @@ impl Outside {
             fleet: self.fleet.clone(),
             connections: Arc::new(self.connections()),
             schools: Arc::new(Seam {
-                inner: Arc::new(FakeSchools(self.platform.clone())),
+                inner: Arc::new(FakeSchools(self.platform.clone(), self.database.clone())),
                 places: Arc::new(Places::default()),
             }),
             limit: Arc::new(NoLimit),
@@ -499,6 +503,45 @@ impl Town {
             failure: None,
             differs: None,
             not_seen: NotSeen::default(),
+        });
+        Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
+    }
+
+    /// The checks of both wishes need a task that only the invented school has. So everything passes, and nobody has seen
+    /// the wishes with live data.
+    pub async fn where_the_live_school_lacks_a_task() -> Self {
+        let pages = FakeFourWay::new(|_| Compared {
+            verdict: Verdict::Passed,
+            failure: None,
+            differs: None,
+            not_seen: NotSeen {
+                check_step: Some(NOT_REACHED.to_owned()),
+                ..NotSeen::default()
+            },
+        });
+        Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
+    }
+
+    /// The same, but the owner is asked about the first new page of Ana's wish. After a "no", another try passes, and
+    /// nobody has seen that one with live data either.
+    pub async fn where_a_wish_joins_the_list_later() -> Self {
+        let was_asked = AtomicBool::new(false);
+        let pages = FakeFourWay::new(move |worlds| {
+            let is_anas = *worlds.check == check_for("the wish steps works");
+            let asks = is_anas && !was_asked.swap(true, Ordering::SeqCst);
+            Compared {
+                verdict: if asks {
+                    Verdict::LooksDifferent
+                } else {
+                    Verdict::Passed
+                },
+                failure: None,
+                differs: None,
+                not_seen: NotSeen {
+                    check_step: (!asks).then(|| NOT_REACHED.to_owned()),
+                    ..NotSeen::default()
+                },
+            }
         });
         Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
     }

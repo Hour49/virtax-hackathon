@@ -537,3 +537,76 @@ async fn a_sign_in_that_fails_ends_no_session() {
     );
     assert_eq!(sessions(&sql).await, 10_000);
 }
+
+/// The triggers of `apps/control/tests/kill-switch-live.sh`, and the lock that they wait for.
+const KILL_BEFORE: &str = include_str!("../../../../../apps/control/tests/kill_switch/before.sql");
+const KILL_AFTER: &str = include_str!("../../../../../apps/control/tests/kill_switch/after.sql");
+const KILL_LOCK: i64 = 8_800_001;
+
+async fn row(observer: &tokio_postgres::Client) -> (String, bool) {
+    let row = "SELECT release, open FROM release, gate";
+    let row = observer.query_one(row, &[]).await.unwrap();
+    (row.get(0), row.get(1))
+}
+
+#[tokio::test]
+async fn a_kill_that_is_held_before_the_mark_leaves_the_old_release() {
+    let case = Case::new().await;
+    let observer = case.raw("observer").await;
+    observer.batch_execute(KILL_BEFORE).await.unwrap();
+    let holder = hold(&observer, KILL_LOCK).await;
+    let state = case.adapter("control").await;
+    // Only the switch is held, and none of the steps before it.
+    state.close_gate(&World::Live).await.unwrap();
+    let proxy = CutConnection::new(case.port).await;
+    let killed = case.adapter_at("killed", proxy.port).await;
+    let plan = case.plan();
+    let mut switching = tokio::spawn(async move { killed.switch(&World::Live, &plan).await });
+    let (backend, blockers) = waiting(&observer, "killed", &mut switching).await;
+    assert!(blockers.contains(&holder));
+    assert_eq!(row(&observer).await, ("release-1".to_owned(), false));
+    let held = proxy.cut(backend).await;
+    assert!(switching.await.unwrap().is_err());
+    // The relay ends too, as the connection of a killed program does.
+    held.finish().await;
+    release(&observer, KILL_LOCK).await;
+    let live = state.live(&World::Live).await.unwrap();
+    assert_eq!(
+        (live.release, live.last_switch),
+        (release_id("release-1"), None)
+    );
+}
+
+#[tokio::test]
+async fn a_kill_that_is_held_after_the_mark_leaves_the_new_release_and_a_closed_gate() {
+    let case = Case::new().await;
+    let observer = case.raw("observer").await;
+    observer.batch_execute(KILL_AFTER).await.unwrap();
+    let holder = hold(&observer, KILL_LOCK).await;
+    let state = case.adapter("control").await;
+    // While the old release is live, the gate opens as always. The switch itself is not held either.
+    state.close_gate(&World::Live).await.unwrap();
+    state.open_gate(&World::Live).await.unwrap();
+    state.close_gate(&World::Live).await.unwrap();
+    let plan = case.plan();
+    state.switch(&World::Live, &plan).await.unwrap();
+    let proxy = CutConnection::new(case.port).await;
+    let killed = case.adapter_at("killed", proxy.port).await;
+    let mut opening = tokio::spawn(async move { killed.open_gate(&World::Live).await });
+    let (backend, blockers) = waiting(&observer, "killed", &mut opening).await;
+    assert!(blockers.contains(&holder));
+    assert_eq!(row(&observer).await, ("release-2".to_owned(), false));
+    let held = proxy.cut(backend).await;
+    assert!(opening.await.unwrap().is_err());
+    held.finish().await;
+    release(&observer, KILL_LOCK).await;
+    let live = state.live(&World::Live).await.unwrap();
+    assert_eq!(
+        (live.release, live.last_switch),
+        (plan.to, Some(plan.operation))
+    );
+    assert_eq!(state.gate(&World::Live).await, Ok(Gate::Closed));
+    // What the next start of `control` does: nobody has the lock any more.
+    state.open_gate(&World::Live).await.unwrap();
+    assert_eq!(state.gate(&World::Live).await, Ok(Gate::Open));
+}

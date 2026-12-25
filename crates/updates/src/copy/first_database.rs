@@ -184,6 +184,7 @@ impl Step for WriteDown {
                 disk: Self::only("disk", disks)?.id,
                 network: Self::only("network", networks)?.id,
                 last_used: parts.clock.now(),
+                sleeps: 0,
             };
             let saved = parts.ledger.save_machine(&row).await;
             // It may be stored although the answer is an error.

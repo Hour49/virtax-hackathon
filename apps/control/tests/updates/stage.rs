@@ -5,6 +5,7 @@ use control::shell::work::{Background, WorkState};
 use control::updates::{LOOK, OwnersUpdate, Run, Standing};
 use std::collections::VecDeque;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -22,6 +23,8 @@ pub enum Piece {
     Says(Now),
     /// It runs until the test lets it end.
     Runs(Now),
+    /// The same, but before that it takes a copy, until the test lets that end.
+    CopiesAndRuns(Now),
     Panics,
 }
 
@@ -34,6 +37,7 @@ pub struct Script {
     /// The answer to each `stop`, `owner_says` and `go_without_the_owner`.
     pub refuses: Mutex<Option<NotDone>>,
     lets_end: Notify,
+    is_pausing: AtomicBool,
 }
 
 struct Cut<'a>(&'a Script, bool);
@@ -83,6 +87,16 @@ impl Run for Script {
                 None => Now::NoUpdate,
                 Some(Piece::Says(now)) => now,
                 Some(Piece::Panics) => panic!("a mistake of ours"),
+                Some(Piece::CopiesAndRuns(now)) => {
+                    let mut cut = Cut(self, false);
+                    self.is_pausing.store(true, Ordering::Relaxed);
+                    self.lets_end.notified().await;
+                    self.is_pausing.store(false, Ordering::Relaxed);
+                    self.note("the copy is over");
+                    self.lets_end.notified().await;
+                    cut.1 = true;
+                    now
+                }
                 Some(Piece::Runs(now)) => {
                     let mut cut = Cut(self, false);
                     self.lets_end.notified().await;
@@ -91,6 +105,10 @@ impl Run for Script {
                 }
             }
         })
+    }
+
+    fn is_pausing(&self) -> bool {
+        self.is_pausing.load(Ordering::Relaxed)
     }
 
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {

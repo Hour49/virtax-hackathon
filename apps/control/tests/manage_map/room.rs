@@ -286,6 +286,7 @@ pub fn row(id: &str, world: World, purpose: Purpose, state: MachineState) -> Mac
         disk: DiskId::new(format!("disk-of-{id}")).unwrap(),
         network: NetworkId::new(format!("network-of-{id}")).unwrap(),
         last_used: school_time(),
+        sleeps: 0,
     }
 }
 

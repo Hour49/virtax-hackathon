@@ -68,7 +68,7 @@ impl Job {
             happened: why,
         };
         let question = about.question(settings, try_number);
-        let answer = match self.ask(&question, "Make a smaller change.").await? {
+        let answer = match self.ask(app, &question, "Make a smaller change.").await? {
             Ok(answer) => answer,
             Err(done) => return Ok(done),
         };

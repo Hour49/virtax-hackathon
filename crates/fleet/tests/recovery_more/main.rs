@@ -52,7 +52,9 @@ fn a_machine_that_we_are_removing_ourselves_is_not_called_lost() {
         let scene = Scene::new().await;
         let stage = &scene.stage;
         let machine = stage.visit(&fork_of("ana")).await.unwrap();
-        stage.clock.pass(Settings::default().remove_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).remove_after.as_secs());
         let faults = &stage.platform.faults;
         // The second try gets no answer either.
         faults.next(PlatformCall::RemoveMachine, PlatformFault::LostButDone);

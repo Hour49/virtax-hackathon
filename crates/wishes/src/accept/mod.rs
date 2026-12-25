@@ -9,7 +9,7 @@ mod steps;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use crate::build::{Builder, End, NotNoticed, NotYet};
+use crate::build::{Builder, Card, End, NotNoticed, NotYet, OwnerChecks};
 use crate::kind::Kind;
 use crate::owner::ForOwner;
 use ports::{later, refused};
@@ -53,7 +53,7 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last three come from `Checked`. Don't log it: `Debug` shows
+/// All that the page shows before a yes. The last four come from `Checked`. Don't log it: `Debug` shows
 /// what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
@@ -62,6 +62,9 @@ pub struct Trying {
     pub says: String,
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// Each is text and not markup.
+    pub cards: Vec<Card>,
+    pub owner_checks: OwnerChecks,
 }
 
 /// The text is what the person reads. `why` can quote what the AI wrote, so a log gets only the kind of the

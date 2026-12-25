@@ -146,6 +146,8 @@ async fn is_updated(town: &Town, safe: &[&str]) {
         versions,
         used_before: [].into(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up: true,
     };
