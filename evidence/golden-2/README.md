@@ -3,8 +3,10 @@
 One command, in the VM of [infra](../../infra/README.md), and nobody else may be using it:
 
 ```bash
-AI=claude COMES="missed-deadlines put-away handed-in" apps/control/tests/golden-2-live.sh
+AI=claude COMES="missed-deadlines put-away this-week handed-in" apps/control/tests/golden-2-live.sh
 ```
+
+`this-week` stands in `COMES` since release 2 names its renamed label (#144). That is what we expect, and no run has shown it yet: runs 8 to 16 ran without it.
 
 The class app is updated from release 1 to release 2 while people use it. The plan, and what each check would show if something were broken, is in
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.

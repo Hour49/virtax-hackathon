@@ -13,8 +13,8 @@
 # AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
 # their own computer only, and it uses their plan. Its ledger allows 3 dollars at list prices.
 #
-# COMES has the wishes that have to come along ("missed-deadlines put-away"). Git alone
-# can move only handed-in.
+# COMES has the wishes that have to come along: with an AI "missed-deadlines put-away this-week handed-in". this-week is in it
+# since release 2 names its renamed label (#144), and no run had shown that before it was written here. Git alone can move only handed-in.
 #
 # PLANTED has the wishes whose first answer of the AI is one that we made wrong on purpose (evidence/golden-2/planted,
 # with one mistake that only the comparison can see). It needs AI=claude: the AI gets the reason and one more try.

@@ -766,7 +766,7 @@ If this has not run once on virtax by 30 December, it stays out, and [KNOWN.md](
 |---|---|---|
 | `teacher-1` | Two deadlines missed in a row (wish 1) | With an AI it comes along. Without one it stays behind |
 | `parent-1` | Put messages away (wish 9). One message is put away before the update | With an AI it comes along, and the message is still away. Without one it stays behind |
-| `parent-2` | One page for this week (wish 3) | Up to run 16 it failed three times, because its check filled in the label "Deadline", and release 2 calls it "Due date and time". Nothing was broken for these runs. Since then the release has an entry for this label (#144), so the check looks for the new text. No run has shown yet whether the wish comes along then. If not, the person keeps the old version if its test says "safe", and gets the main app and our text if not |
+| `parent-2` | One page for this week (wish 3) | Up to run 16 it failed three times, because its check filled in the label "Deadline", and release 2 calls it "Due date and time". Nothing was broken in this wish. Since then the release has an entry for this label (#144), so the check looks for the new text. **With an AI we expect that it comes along** (written on 25 December 2026, before the first run with the entry), so it stands in `COMES`, and a run in which it stays behind is red and counts. Without an AI it stays behind. Then the person keeps the old version if its test says "safe", and gets the main app and our text if not |
 | `pupil-3` (from the run after run 7 on) | Whether a task is handed in (`evidence/fourth-wish`) | Git alone moves it, at the first try and without a question to the AI. The comparison may say "passed" or "looks different" |
 | `teacher-2` | None | Gets the new main app |
 
