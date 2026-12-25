@@ -57,7 +57,7 @@ use yours_core::ports::updates::{
 };
 use yours_core::ports::versions::{Checks, LastFailure, Observations};
 use yours_core::serves::World;
-use yours_core::version::{Try, UpdateRecord, UpdateState};
+use yours_core::version::{OwnerAnswer, Try, UpdateRecord, UpdateState};
 
 /// What the run works with. The copier and the switcher share one `OnePause`.
 #[derive(Clone)]
@@ -127,6 +127,8 @@ pub struct OwnerSays {
     pub build: BuildHash,
     pub by: PersonId,
     pub is_fine: bool,
+    /// Something could not be shown, and the yes is to that too. A no never has it.
+    pub also_unseen: bool,
 }
 
 /// No update has begun.
@@ -282,8 +284,11 @@ impl Updates {
         let id = &answer.version;
         let says = VersionEvent::OwnerSays {
             build: answer.build.clone(),
-            by: answer.by.clone(),
-            is_fine: answer.is_fine,
+            answer: OwnerAnswer {
+                by: answer.by.clone(),
+                is_fine: answer.is_fine,
+                also_unseen: answer.also_unseen,
+            },
         };
         let mut events = vec![Event::Version(id.clone(), says)];
         let row = going.record.versions.get(id);

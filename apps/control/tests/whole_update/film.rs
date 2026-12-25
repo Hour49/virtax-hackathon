@@ -49,6 +49,7 @@ pub async fn says_yes(film: Option<&Film>, open: &Open, update: &UpdateId, quest
         build: question.build.clone(),
         by: person(OWNER),
         is_fine: true,
+        also_unseen: false,
     };
     open.update.owner_says(&answer).await.unwrap();
 }

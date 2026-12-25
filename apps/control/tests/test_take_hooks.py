@@ -311,6 +311,16 @@ class Around(unittest.TestCase):
         self.assertIn("checks: 1, failed: 1", run.said)
         self.assertEqual(run.code, 0, "the other checks still run")
 
+    def test_a_take_that_was_given_up_is_red_also_if_it_says_later_that_its_film_is_complete(self):
+        # vx-access's must on #452: what the pointer did after that was checked by nobody.
+        def comes_too_late(run):
+            run.waits_for("lost")
+            run.tells("filmed", "complete")
+        run = self.hook("take_gets_ready; take_is_over", comes_too_late, TAKE_READY_SECONDS="1")
+        self.assertEqual(run.code, 0, "the other checks still run")
+        self.assertIn("checks: 1, failed: 1", run.said)
+        self.assertRegex(run.said, "FAILED  the film of this run: .*the run went on without it")
+
     def test_without_a_take_none_of_them_does_or_waits_for_anything(self):
         run = self.hook("take_folder_is_empty; take_gets_ready; take_is_over; take_hears over 3")
         self.assertEqual((run.code, run.said, run.told), (0, "checks: 0, failed: 0\n", {}))
