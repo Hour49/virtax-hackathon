@@ -190,7 +190,7 @@ async fn copier(
     connections.starts_with(World::Live, database.machine().await.unwrap());
     let log: Arc<dyn OperationLog> = ledger.clone();
     let schools = Seam {
-        inner: Arc::new(FakeSchools(platform.clone())),
+        inner: Arc::new(FakeSchools(platform.clone(), database.clone())),
         places: Arc::new(Places::default()),
     };
     Copier::new(copy::Parts {

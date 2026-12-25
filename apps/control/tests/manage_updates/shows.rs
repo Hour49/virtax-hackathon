@@ -250,6 +250,7 @@ fn it_names_the_pages_and_journeys_that_the_comparison_did_not_reach() {
         let both = NotSeen {
             pages: pages.clone().into(),
             journeys: [journey].into(),
+            check_step: None,
         };
         let only_pages = NotSeen {
             journeys: Default::default(),

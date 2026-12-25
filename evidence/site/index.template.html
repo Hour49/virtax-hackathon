@@ -64,6 +64,11 @@ a{color:inherit}
 .facts .against{border-color:var(--bad)}.facts .against b{color:var(--bad)}
 .facts.four{display:grid;grid-template-columns:repeat(4,1fr)}.facts.four li{max-width:none}
 
+.merge{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px 40px;align-items:start;margin-top:14px}
+.merge .lead{margin-top:0}
+.merge figure{margin:0}.merge img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px}
+.merge figcaption{color:var(--soft);font-size:14px;margin-top:8px}
+
 /* cards of "Try to break it", as on that page */
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
@@ -88,7 +93,7 @@ tbody th{font-weight:650;width:42%}
 .last pre{margin:8px 0 0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font-size:14px}
 
-@media (max-width:1100px){.tree{grid-template-columns:repeat(2,1fr);gap:0 14px}.bar q{min-height:2.5em}.facts.four{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:1100px){.merge{grid-template-columns:minmax(0,1fr)}.tree{grid-template-columns:repeat(2,1fr);gap:0 14px}.bar q{min-height:2.5em}.facts.four{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){
   body{font-size:16px}.pick label{padding:8px 13px;font-size:15px}.tree{grid-template-columns:1fr}.bar q{min-height:0}.facts.four{grid-template-columns:1fr}
   .win img{aspect-ratio:520/420;object-fit:cover;object-position:top}
@@ -182,6 +187,23 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   {{#draft}}The pictures show the same wishes, served from containers on 24 December 2026. They are not from that run, and the versions that the AI wrote in it may look different. <span class="wait">waits for pictures of the run itself: a run stores no page yet</span>{{/draft}}{{^draft}}The pictures are the pages that this run stored, before the update and after it.{{/draft}}</p>
 </section>
 
+<section data-block="no-conflict">
+  <h2>Git said: no conflict. The page was unavailable.</h2>
+  <div class="merge">
+    <div>
+      <p class="lead">Why every version is tested on a copy before anybody gets it:</p>
+      <ul class="facts">
+        <li><b>4 of 10</b> wishes: git alone merged them into the new release without a conflict</li>
+        <li class="against"><b>3 of these 4</b> then had a page that was unavailable (502)</li>
+      </ul>
+      <p>This was one release, written by us, and one renamed field broke all three. The other one changes only the looks. The AI had to write two of the three again, and the
+      third, Cai's, was stopped by our own outdated check.</p>
+      <p class="soft">An earlier test, in containers and without virtax. Its files: <code>evidence/first-test-2/RESULT.md</code> and <code>evidence/site/no-conflict/said.txt</code></p>
+    </div>
+    <figure><img src="no-conflict.png" width="1600" height="952" alt="Mira's page Missed deadlines after git had merged her wish into the new release: Page unavailable."><figcaption>Mira's page after such a merge, as a container answered. Nobody was moved to it.</figcaption></figure>
+  </div>
+</section>
+
 <section data-block="break-it">
   <h2>We never count on anybody reading the AI's code. Every version is treated as hostile.</h2>
   <p class="lead">Each version runs in a machine of its own. We attacked as one in {{scenes}} attack scenes, {{scenes_on_virtax}} on virtax and {{scenes_without}} without it. For {{stopped_shown}} of them we
@@ -189,7 +211,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <ul class="facts">
     <li><b>{{stopped_shown}}</b> stopped, and each works again without its defence</li>
     <li><b>{{not_shown}}</b> where no run shows what stops them. One of these was not tried</li>
-    <li class="against"><b>{{still_works}}</b> still works</li>
+    <li class="against"><b>{{still_works}}</b> {{still_work_words}}</li>
   </ul>
   <div class="grid">
     <article class="card" data-attack="OldPass" data-state="stopped"><h3>Use a pass after its page has ended</h3><input class="sw" type="checkbox" id="switch-1"><label for="switch-1"><span class="on">Its defence is on. Switch it off</span><span class="off">Its defence is off</span></label><p class="verdict" data-with>Stopped by the end of its page</p><p class="verdict" data-without>Works without the end of its page<small>In a test program. The real control has no such switch.</small></p></article>
@@ -209,7 +231,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
     <tbody>
       <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and every wish is merged or written again and tested there.</td></tr>
-      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
+      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
       <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
       <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
       <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>

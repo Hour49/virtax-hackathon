@@ -51,9 +51,11 @@ class Pictures(unittest.TestCase):
                 self.assertIn(f"the run stored no {file}", made.said)
 
     def test_it_replaces_no_picture_that_is_there(self):
-        made = Made(ALL, already=["parent-2-after.png"])
-        self.assertEqual((made.code, made.pictures), (2, {"parent-2-after.png": b"an earlier picture"}), made.said)
-        self.assertIn("is there already: nothing is replaced", made.said)
+        for name in ("parent-2-after.png", "no-conflict.png"):
+            with self.subTest(name):
+                made = Made(ALL, already=[name])
+                self.assertEqual((made.code, made.pictures), (2, {name: b"an earlier picture"}), made.said)
+                self.assertIn("is there already: nothing is replaced", made.said)
 
     def test_a_page_that_does_not_ask_for_its_style_sheet_is_refused(self):
         made = Made(ALL, page="<h1>A page without a style sheet</h1>")
@@ -64,6 +66,8 @@ class Pictures(unittest.TestCase):
     def test_eight_pictures_of_520_by_700_each_with_the_style_sheet_that_was_stored_beside_its_page(self):
         made = Made(ALL)
         self.assertEqual(made.code, 0, made.said)
+        # The ninth picture of the page is not of the run, so it is stored and only copied.
+        self.assertEqual(made.pictures.pop("no-conflict.png", None), (HERE / "no-conflict/no-conflict.png").read_bytes())
         self.assertEqual(sorted(made.pictures), sorted(f"{name}.png" for name in ALL))
         for name, picture in made.pictures.items():
             self.assertEqual(picture[:8], b"\x89PNG\r\n\x1a\n", name)

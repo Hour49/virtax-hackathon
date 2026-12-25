@@ -543,7 +543,7 @@ fn a_form_is_never_sent_again() {
         (redirect(307, "/done"), "request_failed"),
         (redirect(308, "/done"), "request_failed"),
         (lost(), "request_failed"),
-        (too_large(), "request_failed"),
+        (too_large(), "page_too_large"),
         (not_shown(), "request_failed"),
     ] {
         let site = Site::new().page("/", &form("")).page("/done", seen);

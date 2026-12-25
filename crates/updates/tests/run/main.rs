@@ -9,10 +9,12 @@
 #[path = "../../../core/tests/files/calls.rs"]
 mod calls;
 mod crash;
+mod cut_off;
 mod end;
 mod gone;
 mod held;
 mod held_fleet;
+mod invented_school;
 mod labels;
 mod labels_proof;
 mod later;

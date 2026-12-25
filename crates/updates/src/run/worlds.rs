@@ -18,12 +18,32 @@ pub(super) struct App {
     pub serves: Serves,
 }
 
+/// Whose data a test world has (spec 05, "Which data a test has").
+#[derive(Debug, Clone)]
+pub(super) enum Data<'a> {
+    /// The copy of the live data. The release is as in the live system.
+    Live,
+    /// The same copy, and then this release makes its changes and is live there.
+    Changed(&'a NewRelease),
+    /// This point of an invented school. It is on its release already.
+    School(PointId),
+}
+
+impl Data<'_> {
+    /// For the owner.
+    pub fn words(&self) -> &'static str {
+        match self {
+            Self::Live | Self::Changed(_) => "the copy of the live data",
+            Self::School(_) => "the invented school",
+        }
+    }
+}
+
 pub(super) struct Wanted<'a> {
     pub app: App,
     /// Whoever opens it. They use the version that runs there.
     pub people: Vec<PersonId>,
-    /// `None`: the data and the release are as in the live system.
-    pub new: Option<&'a NewRelease>,
+    pub data: Data<'a>,
 }
 
 /// Nothing is left of it, or `recover` finds it.
@@ -92,7 +112,14 @@ impl Updates {
         wanted: &Wanted<'_>,
     ) -> Result<TestWorld, NoWorld> {
         let App { point, serves } = &wanted.app;
-        let world = self.parts.copier.world(&record.id, point, serves).await;
+        let (copier, update) = (&self.parts.copier, &record.id);
+        let world = match &wanted.data {
+            Data::Live | Data::Changed(_) => copier.world(update, point, serves).await,
+            Data::School(school) => {
+                let world = copier.world_of_a_school(update, point, serves, school);
+                world.await
+            }
+        };
         let world = match world.map_err(|error| not_made(error, serves)) {
             Err(error @ NoWorld::NotReady { .. }) => {
                 // It goes on starting, and nobody can name it. If this fails, the next call does it.
@@ -144,12 +171,15 @@ impl Updates {
         wanted: &Wanted<'_>,
         world: &World,
     ) -> Result<(), NoWorld> {
-        if let Some(new) = wanted.new {
+        let is_switched = if let Data::Changed(new) = wanted.data {
             self.change_the_data(record, new, wanted, world).await?;
-        }
+            true
+        } else {
+            false
+        };
         let opened = self.parts.release.open_gate(world).await;
         opened.map_err(ours)?;
-        if wanted.new.is_some() {
+        if is_switched {
             return Ok(());
         }
         // Without a switch. Nobody can be moved while the gate is closed.

@@ -118,7 +118,17 @@ pub(super) fn tested(new: &Candidate, info: &InUse) -> Option<Verdict> {
         return Some(Verdict::Failed);
     }
     let all: Option<Vec<Verdict>> = all.into_iter().map(|verdict| verdict.copied()).collect();
-    all.map(whole)
+    match all.map(whole) {
+        // Nothing is wrong, and nobody has seen all of it with live data. So the owner reads that first.
+        Some(Verdict::Passed) if new.not_seen.check_step.is_some() => Some(Verdict::LooksDifferent),
+        all => all,
+    }
+}
+
+/// Has a test asked for a person? Without one, the owner only has to read something, and there is no "no".
+pub(super) fn has_a_no(new: &Candidate) -> bool {
+    let mut found = new.found.values();
+    found.any(|verdict| *verdict == Verdict::LooksDifferent)
 }
 
 /// The result of the last try on this build of its parent. `None`: it has not ended.
@@ -145,6 +155,15 @@ pub enum Doubt {
     /// Without the wish, its check does not fail as it should, so it proves nothing.
     Check,
     CheckAndPage,
+    /// Every test has passed, but no world with live data could do its check to the end. It is no question: the owner
+    /// reads it (spec 05, "What nobody saw with live data").
+    NobodySaw,
+}
+
+/// The first step of its check that no world with live data could do, in our words. About its last build.
+pub fn nobody_saw(row: &TestedVersion) -> Option<&str> {
+    let new = row.tries.as_ref().and_then(candidate)?;
+    new.not_seen.check_step.as_deref()
 }
 
 /// `None`: the tests of its last build have found neither.
@@ -155,7 +174,7 @@ pub fn doubt(row: &TestedVersion) -> Option<Doubt> {
         (true, true) => Some(Doubt::CheckAndPage),
         (true, false) => Some(Doubt::Check),
         (false, true) => Some(Doubt::Page),
-        (false, false) => None,
+        (false, false) => nobody_saw(row).map(|_| Doubt::NobodySaw),
     }
 }
 

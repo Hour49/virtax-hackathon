@@ -46,7 +46,19 @@ pub const ASKS: Wish = Wish {
     in_place_of: "YOUR NEXT STEP</p>'",
     says: "START HERE</p><script>document.title = \"Start here\";</script>'",
 };
+/// Only in a filmed run: a second question, because after the first yes the update asks nobody for a moment.
+pub const ASKS_TOO: Wish = Wish {
+    id: "clock",
+    who: "pupil-5",
+    in_place_of: "School time: '",
+    says: "The time at school</p><script>document.title = \"Clock\";</script><p class=\"muted\">'",
+};
 pub const ALL: [&Wish; 3] = [&FITS, &FITS_NOT, &ASKS];
+const FILMED: [&Wish; 4] = [&FITS, &FITS_NOT, &ASKS, &ASKS_TOO];
+
+pub fn of_a_run(is_filmed: bool) -> &'static [&'static Wish] {
+    if is_filmed { &FILMED } else { &ALL }
+}
 
 impl Wish {
     /// The part of `says` that a person reads.
@@ -85,7 +97,7 @@ fn first_page() -> SourceFile {
 #[test]
 fn each_change_makes_its_page() {
     let page = first_page();
-    for one in ALL {
+    for one in FILMED {
         let (change, with_wish) = one.made(&page);
         assert_ne!(with_wish, page, "{}", one.id);
         let built = [(page.path.clone(), Hash::of(&with_wish.content))].into();
@@ -95,11 +107,11 @@ fn each_change_makes_its_page() {
 }
 
 /// As the wish builder leaves them, and the person has said yes. `control` must not run meanwhile.
-pub async fn puts_in(live: &Live) {
+pub async fn puts_in(live: &Live, wishes: &[&Wish]) {
     let base = live.ledger.base(&release("release-1")).await;
     let base = base.unwrap().unwrap().point;
     let page = first_page();
-    for one in ALL {
+    for one in wishes {
         let (change, with_wish) = one.made(&page);
         let mut row = built(one.id);
         row.author = person(one.who);
