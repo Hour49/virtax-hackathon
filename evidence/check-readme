@@ -69,7 +69,7 @@ KILLS = "evidence/copy-switch/results/live-switch-*-saves.txt"
 OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
-IDLE = "crates/fleet/src/policy/tests.rs"
+IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
@@ -671,8 +671,9 @@ def the_pages_memory(root):
 
 
 def the_pages_idle_forks(root):
-    times = re.findall(r"^ +\(22, 256, \((\d+), [\d_]+\)\),$", text(root / IDLE), re.M)
-    return [Count("after {} seconds", [(int(only(times, "the times for 22 and 256 MiB")), "set, seconds until an idle fork sleeps, in the test of the rule", IDLE)])]
+    # With the costs that the server has if nobody sets others, for a fork that has never slept.
+    times = re.findall(r"= Settings::default\(\)\.costs\.times\(0\);\n.*\n +assert_eq!\(\(sleeps\.as_secs\(\), goes\.as_secs\(\)\), \((\d+), [\d_]+\)\);$", text(root / IDLE), re.M)
+    return [Count("after {} seconds", [(int(only(times, "the times with the server's own costs")), "set, seconds until an idle fork sleeps, in the test of the rule", IDLE)])]
 
 
 def the_pages_sleeps(root):

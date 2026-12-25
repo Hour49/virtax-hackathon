@@ -439,16 +439,32 @@ State them plainly. The README and the video script are written from this file.
 
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
-- An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
-  what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
-  most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
-  minute is our choice. For the 112 ms of a wake the output is not stored. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+- Each time a fork sleeps, it takes more room on the disk, and removing the fork gives back all of it. So we count the sleeps: a fork sleeps at
+  most seven times, and then it is removed, and its person gets a new one. Nothing of theirs is in a fork.
+- We take 192 MiB for each sleep. That is an estimate for a fork that writes little: four forks in two runs took it when they had answered one page
+  since the last sleep. It is too low for a fork that writes a lot: after 80 MiB of writing, a sleep took 256
+  (`evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json`). Such a fork is kept longer than it is worth. And it is too high
+  where virtax gives a part back by itself while the fork is awake: 320 MiB, twice in twelve sleeps, in one run with one fork
+  (`evidence/machines/tries/often-2026-12-25-5f44be55.json`). Then we remove a fork sooner than we would have to.
+- **We don't know if waking is really faster than a new fork,** and the rule rests on that: 112 against 294 ms, from other runs. In our first run of
+  sleeping forks, waking took longer for two of three: 4,239 ms against 2,473 for a new one, 5,612 against 3,831, and 1,441 against 2,067 the
+  other way round. In the second, one fork woke eleven times in 277 to 308 ms, and five new ones took 332 to 393. But after half an hour asleep it
+  took 712 ms, once, and half an hour is what the rule lets a fork sleep. The computer was busy both times, so these times prove little. If waking
+  is not faster, sleeping never pays, and the rule would remove idle forks without ever putting one to sleep.
+- Once a fork has slept, a `control` from before we counted sleeps can't read the machines in that ledger any more: it takes the new field for
+  damage. The format number of the file is the same, so nothing says that the program is too old.
+- An idle private fork goes to sleep after 379 seconds and is removed after 2,184 (36 minutes), or sooner if it has slept before. A rule
+  works these times out from what a fork costs, and they are only as good as its numbers. The room that a sleep takes was measured
+  in two runs, on a busy computer, with four forks. That one waited second is worth 1 GiB of memory for a minute is our choice. For the
+  112 ms of a wake the output is not stored. Apart from the sleeps the times are the same for every fork, because virtax doesn't say
+  how much memory one machine uses.
 - After a yes, the fork of the trial stays until these times are over, beside the new fork of its person. Nobody can reach it any
   more, and it needs its memory and its disk until then.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
   browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
 - The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
-  cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
+  cases our old guesses (10 minutes, 24 hours) cost less than the rule, and in another one always deleting did
+  (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.

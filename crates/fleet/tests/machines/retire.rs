@@ -69,7 +69,9 @@ fn a_lease_that_never_comes_back_does_not_stop_it_for_ever() {
         let new = stage.lease(&shared()).await.unwrap();
         assert_ne!(new.machine, machine);
         held.finish();
-        stage.clock.pass(Settings::default().remove_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).remove_after.as_secs());
         stage.fleet.tidy().await.unwrap();
         assert_eq!(stage.phase(&new.machine).await, Ok(Phase::Running));
         stage.assert_clean();
@@ -214,7 +216,9 @@ fn retiring_and_the_regular_work_in_every_order() {
         let stage = Stage::new().await;
         let before = stage.platform.everything();
         stage.visit(&fork_of("ana")).await.unwrap();
-        stage.clock.pass(Settings::default().sleep_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).sleep_after.as_secs());
         let (one, two) = (stage.clone(), stage.clone());
         let retire = actor("retiring", async move {
             one.fleet.retire(&machines_only()).await.unwrap();

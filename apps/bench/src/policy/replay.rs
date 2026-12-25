@@ -1,5 +1,6 @@
 //! What one choice would have cost for the same clicks.
 
+use super::best::{self, Plan};
 use super::clicks::{Clicks, Visit};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -63,6 +64,9 @@ pub struct Bill {
     /// The seconds of all forks together.
     pub awake_seconds: u64,
     pub asleep_seconds: u64,
+    /// The same seconds, each as often as its fork had slept by then: an awake fork still holds what its sleeps
+    /// took on disk.
+    pub sleep_seconds: u64,
     /// Visits that found their fork asleep.
     pub woken: u64,
     /// Visits that found no fork, also the first one of each person.
@@ -92,16 +96,25 @@ impl Bill {
 
     /// In bytes x milliseconds, as in spec 01. Somebody who was turned away is not in it.
     pub fn cost(&self, costs: &Costs) -> u128 {
+        self.price(costs) / u128::from(costs.disk_per_memory.max(1)) / 1_000_000
+    }
+
+    /// The same before anything is divided, so that prices can be added up without a loss.
+    pub fn price(&self, costs: &Costs) -> u128 {
+        let per_memory = u128::from(costs.disk_per_memory.max(1));
         let held = |seconds: u64, bytes: u64| {
-            (u128::from(seconds) * 1000).saturating_mul(u128::from(bytes))
+            (u128::from(seconds) * 1_000_000_000).saturating_mul(u128::from(bytes))
         };
-        let waited = self.waited(costs).as_nanos();
+        let on_disk = self.awake_seconds.saturating_add(self.asleep_seconds);
         held(self.awake_seconds, costs.memory_bytes)
+            .saturating_mul(per_memory)
+            .saturating_add(held(on_disk, costs.disk_bytes))
+            .saturating_add(held(self.sleep_seconds, costs.sleep_bytes))
             .saturating_add(
-                held(self.asleep_seconds, costs.stored_bytes)
-                    / u128::from(costs.disk_per_memory.max(1)),
+                (self.waited(costs).as_nanos())
+                    .saturating_mul(u128::from(costs.waiting_bytes))
+                    .saturating_mul(per_memory),
             )
-            .saturating_add(waited.saturating_mul(u128::from(costs.waiting_bytes)) / 1_000_000)
     }
 }
 
@@ -115,6 +128,12 @@ pub fn replay(clicks: &Clicks, choice: Choice, world: &World) -> Result<Bill, Re
         world,
         forks: BTreeMap::new(),
         bill: Bill::default(),
+        plan: match choice {
+            Choice::BestPossible => best::plan(clicks, &world.costs),
+            Choice::AlwaysKeep | Choice::AlwaysDelete | Choice::Guesses | Choice::Rule => {
+                Plan::new()
+            }
+        },
     };
     let mut visits = clicks.visits.as_slice();
     let mut now = 0;
@@ -125,7 +144,7 @@ pub fn replay(clicks: &Clicks, choice: Choice, world: &World) -> Result<Bill, Re
             replay.visit(visit, now)?;
             visits = later;
         }
-        replay.let_go(now, now.is_multiple_of(pass_every), visits)?;
+        replay.let_go(now, now.is_multiple_of(pass_every))?;
         if now >= clicks.ends {
             return Ok(replay.bill);
         }
@@ -145,6 +164,7 @@ struct Simulated {
     is_awake: bool,
     /// The end of its last lease, also one that is still open.
     held_until: u64,
+    sleeps: u32,
 }
 
 struct Replay<'a> {
@@ -152,6 +172,8 @@ struct Replay<'a> {
     world: &'a World,
     forks: BTreeMap<&'a str, Simulated>,
     bill: Bill,
+    /// Only for `BestPossible`.
+    plan: Plan<'a>,
 }
 
 impl<'a> Replay<'a> {
@@ -171,13 +193,14 @@ impl<'a> Replay<'a> {
         let fork = self.forks.entry(who).or_insert(Simulated {
             is_awake: true,
             held_until: visit.until,
+            sleeps: 0,
         });
         fork.is_awake = true;
         fork.held_until = fork.held_until.max(visit.until);
         Ok(())
     }
 
-    /// If no place is free, a fork falls asleep for it. `false`: all of them are in use.
+    /// If no place is free, a fork falls asleep for it, or goes away. `false`: all of them are in use.
     fn has_place(&mut self, now: u64) -> Result<bool, ReplayError> {
         let awake = self.forks.values().filter(|fork| fork.is_awake).count();
         if self.choice == Choice::BestPossible || awake < self.world.places {
@@ -189,23 +212,19 @@ impl<'a> Replay<'a> {
             forks.push((*who, fork.for_the_rule(now)?));
         }
         let first = sleep_first(forks).into_iter().next();
-        match first.and_then(|who| self.forks.get_mut(who)) {
-            Some(fork) => {
-                fork.is_awake = false;
-                Ok(true)
-            }
-            None => Ok(false),
+        let Some((who, fork)) = first.and_then(|who| Some((who, self.forks.get_mut(who)?))) else {
+            return Ok(false);
+        };
+        if self.choice == Choice::Rule && !self.world.costs.is_worth_a_sleep(fork.sleeps) {
+            self.forks.remove(who);
+        } else {
+            fork.fall_asleep();
         }
+        Ok(true)
     }
 
-    /// What the choice does with idle forks at the end of a second. `later` are the visits that still come.
-    fn let_go(&mut self, now: u64, is_pass: bool, later: &[Visit]) -> Result<(), ReplayError> {
-        let times = match self.choice {
-            Choice::Guesses => GUESSES,
-            Choice::AlwaysKeep | Choice::AlwaysDelete | Choice::Rule | Choice::BestPossible => {
-                self.world.costs.times()
-            }
-        };
+    /// What the choice does with idle forks at the end of a second.
+    fn let_go(&mut self, now: u64, is_pass: bool) -> Result<(), ReplayError> {
         let mut gone = Vec::new();
         for (who, fork) in &mut self.forks {
             if fork.held_until > now {
@@ -214,20 +233,23 @@ impl<'a> Replay<'a> {
             let what = match self.choice {
                 Choice::AlwaysKeep => Next::Keep,
                 Choice::AlwaysDelete => Next::Remove,
-                Choice::Guesses | Choice::Rule if is_pass => {
-                    policy::next(&fork.for_the_rule(now)?, time(now)?, times)
+                Choice::Guesses if is_pass => {
+                    policy::next(&fork.for_the_rule(now)?, time(now)?, GUESSES)
+                }
+                Choice::Rule if is_pass => {
+                    let fork = fork.for_the_rule(now)?;
+                    policy::next(&fork, time(now)?, self.world.costs.times_of(&fork))
                 }
                 Choice::Guesses | Choice::Rule => Next::Keep,
                 // It decides once for each pause, at its beginning.
-                Choice::BestPossible if fork.held_until == now => {
-                    let next = later.iter().find(|visit| visit.who == *who);
-                    cheapest(next.map(|visit| visit.at - now), &self.world.costs)
+                Choice::BestPossible => {
+                    let planned = self.plan.get(&(*who, now));
+                    planned.copied().unwrap_or(Next::Keep)
                 }
-                Choice::BestPossible => Next::Keep,
             };
             match what {
                 Next::Keep => {}
-                Next::Sleep => fork.is_awake = false,
+                Next::Sleep => fork.fall_asleep(),
                 Next::Remove => gone.push(*who),
             }
         }
@@ -239,6 +261,7 @@ impl<'a> Replay<'a> {
 
     fn hold(&mut self, seconds: u64) {
         for fork in self.forks.values() {
+            self.bill.sleep_seconds += seconds * u64::from(fork.sleeps);
             match fork.is_awake {
                 true => self.bill.awake_seconds += seconds,
                 false => self.bill.asleep_seconds += seconds,
@@ -248,40 +271,18 @@ impl<'a> Replay<'a> {
 }
 
 impl Simulated {
+    fn fall_asleep(&mut self) {
+        self.is_awake = false;
+        self.sleeps += 1;
+    }
+
     fn for_the_rule(&self, now: u64) -> Result<Fork, ReplayError> {
         Ok(Fork {
             is_awake: self.is_awake,
             open_leases: usize::from(self.held_until > now),
             last_used: time(self.held_until)?,
+            sleeps: self.sleeps,
         })
-    }
-}
-
-/// For a pause of which somebody knows how long it is. `None`: nobody comes back.
-fn cheapest(pause: Option<u64>, costs: &Costs) -> Next {
-    let Some(seconds) = pause else {
-        return Next::Remove;
-    };
-    let awake = Bill {
-        awake_seconds: seconds,
-        ..Bill::default()
-    };
-    let asleep = Bill {
-        asleep_seconds: seconds,
-        woken: 1,
-        ..Bill::default()
-    };
-    let gone = Bill {
-        started: 1,
-        ..Bill::default()
-    };
-    let (awake, asleep, gone) = (awake.cost(costs), asleep.cost(costs), gone.cost(costs));
-    if awake <= asleep.min(gone) {
-        Next::Keep
-    } else if asleep <= gone {
-        Next::Sleep
-    } else {
-        Next::Remove
     }
 }
 

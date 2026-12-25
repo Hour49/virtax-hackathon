@@ -202,7 +202,7 @@ To give something back, the run reads the row again, because the failure may hav
 **Is there room for it?** The comparison has five test worlds at the same time, and no piece of an update needs more. If they don't fit, the answer would be "no room" each time, for ever. So `Updates::begin` asks the fleet first (`Fleet::free_room`), and refuses. Nothing is written down then, and nobody's saves are held.
 
 - **What it needs** comes from the sizes in the settings of the fleet: five times an app machine and a database machine. With the starting values that is 5 x (256 + 512) = 3,840 MiB. How many worlds there are stands beside the comparison, in one place.
-- **What is there** follows both rules of [01](01-fleet.md), "Room". Forks that are idle count as room, because the fleet puts them to sleep when it makes a world. Asking puts nobody to sleep and keeps nothing free.
+- **What is there** follows both rules of [01](01-fleet.md), "Room". Forks that are idle count as room, because the fleet puts them to sleep, or removes them, when it makes a world. Asking puts nobody to sleep and keeps nothing free.
 - It is always five, also when nobody has a version yet: somebody can say yes to a wish a moment later.
 - If the platform can't say how much room there is, no update begins.
 

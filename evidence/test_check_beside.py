@@ -20,7 +20,7 @@ FILL = ROOT / "evidence/site/fill.py"
 MEMORY = "spikes/live/results/g2-{}-run{}.json"
 COPIES = "spikes/live/results/postgres-single.json"
 OTHERS = "evidence/others/brun-2013-figure-4.json"
-SECONDS = "crates/fleet/src/policy/tests.rs"
+SECONDS = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-2026-12-25-5f44be55.json"
 
 
@@ -172,7 +172,7 @@ RAW = {
     "a merge more had a conflict": ([OUTSIDE, SITE], lambda: a_merge(6, lambda move: move.update(conflicts=["public/app.css"])), "without a conflict"),
     "a page less was unavailable after a merge": ([OUTSIDE, SITE], lambda: a_merge(8, the_page_was_there), "unavailable"),
     "a harmless change less": ([OUTSIDE], lambda: with_json(faults(), lambda result: [first("H")(result) for _ in range(20)]), "harmless"),
-    "other times for the idle forks": ([SITE], lambda: once(SECONDS, "(22, 256, (408, ", "(22, 256, (409, "), "idle"),
+    "other times for the idle forks": ([SITE], lambda: once(SECONDS, "goes.as_secs()), (379, ", "goes.as_secs()), (380, "), "idle"),
     "a sleep less": ([SITE], lambda: the_storage(lambda run: run["cycles"].pop(0)), "sleeps of the fork"),
     "a wake gave nothing back": ([SITE], lambda: the_storage(nothing_came_back_after_the_sixth_sleep), "less after a wake"),
     "some came back while it slept": ([SITE], lambda: the_storage(some_came_back_during_the_long_sleep), "while the fork slept"),
@@ -263,6 +263,14 @@ class OutsideOfTheTable(unittest.TestCase):
                 with self.subTest(change=name, part=part):
                     self.assertEqual(code, 1, said)
                     self.assertIn(about, " ".join(line[4] for line in red(said, part)), said)
+
+    def test_the_time_without_the_growing_disk_is_red(self):
+        """408 seconds is for a disk that doesn't grow with each sleep. The server doesn't count like that any more."""
+        page = re.sub(r"\bafter \d+ seconds, with the numbers", "after 408 seconds, with the numbers", read(TEMPLATE))
+        self.assertEqual(page.count("after 408 seconds, with the numbers"), 1)
+        code, said = check({TEMPLATE: page})
+        self.assertEqual(code, 1, said)
+        self.assertIn("idle", " ".join(line[4] for line in red(said, SITE)), said)
 
     def test_a_missing_raw_file_is_red(self):
         for name, (code, said) in side_by_side(lambda name: check(dict.fromkeys(RAW[name][1]())), ["a container needs more", "other times for the idle forks"]):

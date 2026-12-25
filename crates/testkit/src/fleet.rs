@@ -380,6 +380,7 @@ impl FakeFleet {
             disk,
             network: place.network.clone(),
             last_used: self.clock.now(),
+            sleeps: 0,
         };
         Ok(self.ledger.save_machine(&record).await?)
     }
