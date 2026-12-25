@@ -63,6 +63,9 @@ the titles are in another element, every day moves by one, and a new line names 
 title and day are in two elements of one name, and it is no table \
     | <li><span>Unit 6</span><span>6 May</span><span>Open</span></li><li><span>Unit 7</span><span>6 May</span><span>Open</span>W</li> \
     | <li><span>Unit 6</span><span>7 May</span><span>Open</span>W</li><li><span>Unit 7</span><span>7 May</span><span>Open</span></li>
+the titles have another word, and a new column names the next one by its old title \
+    | <table><tr><td>Unit 1<td>Open<tr><td>Unit 2<td>Open<tr><td>Unit 3<td>OpenW</table> \
+    | <table><tr><td>Chapter 1<td>Next: Unit 2<td>Open<tr><td>Chapter 2<td>Next: Unit 3<td>OpenW<tr><td>Chapter 3<td><td>Open</table>
 a start and an end move by one day, and the row has an ID | <table><tr id=a><td>Map<td>6 May<td>7 MayW</table> \
     | <table><tr id=a><td>Map<td>7 MayW<td>8 May</table>
 ";

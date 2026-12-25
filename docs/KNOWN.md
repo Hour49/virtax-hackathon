@@ -118,9 +118,12 @@ State them plainly. The README and the video script are written from this file.
   stand at "Homework 6", and nobody is asked. In a table we compare column by column, so there the two are told apart. Where a cell
   spans several rows, it can still happen, but rarely.
 - **A fifth one:** a new release doesn't show the titles any more, and one new line or column names the next task. Then the mark of that
-  task can stand in the row before it. The same can happen if every day moves by one and the titles are gone, or if they move into
-  another element and a new line in front names another task: then the mark can stand at a task whose new day is the old day of the
-  right one. Nobody is asked in any of these. Only an ID in each row rules all this out.
+  task can stand in the row before it. The same can happen in a table if the titles have another word now ("Chapter 2" for "Unit 2") and
+  a new column names the next task by its old title. And if every day moves by one, and the titles are gone, or they move into another
+  element and a new line in front names another task, the mark can stand at a task whose new day is the old day of the right one.
+  Nobody is asked in any of these. Only an ID in each row rules all this out. In our random tables without the titles and with a new
+  column that names the next task, a mark at a wrong row was "the same" in 26 of 339, and in 24 before we compared column by column.
+  With another word in the titles it was so in 8 of 224, and in none before.
 - **A sixth one is about the column:** if two cells of one row both move, such as a start and an end that are a day apart and move by
   one day, the mark of one can stand at the other, because that one has the text now that the marked one had. Nobody is asked, and an
   ID in the row doesn't help. In our random tables this was so for 24 of 25,019 marks in a wrong column, and for 18 before we compared

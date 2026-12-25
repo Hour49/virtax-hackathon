@@ -51,7 +51,8 @@ no title is a number, and there is a new first column | Map, 5 January, OpenW; P
 
 /// The new column has as many words of the old titles as the column with the titles, so nobody knows which one it is. Without the
 /// titles only the days would say which row is which, and in the first table the first task has the old day of the second one now.
-/// In the last table the second row has a cell less, so there each column has another number than in the first one.
+/// In the table before the last one, the two columns have the same words in all rows together, so they seem to have stayed. In the
+/// last one the second row has a cell less, so there each column has another number than in the first one.
 const UNCLEAR_COLUMNS: &str = "
 in front, and every day moves by one | Homework 4, 5 January, OpenW; Homework 5, 6 January, OpenW \
     | Next: Homework 5, Homework 4, 6 January, OpenW; Next: Homework 4, Homework 5, 7 January, OpenW
@@ -62,6 +63,8 @@ in front, with three tasks | Homework 4, 4 January, OpenW; Homework 5, 4 January
       Next: Homework 4, Homework 6, 5 January, OpenW
 at the end | Homework 4, 4 January, OpenW; Homework 5, 4 January, OpenW \
     | Homework 4, 5 January, OpenW, Next: Homework 5; Homework 5, 5 January, OpenW, Next: Homework 4
+two columns have the same words, and they change places | Ana, Ben, 6 January, OpenW; Ben, Ana, 6 January, OpenW \
+    | Ben, Ana, 7 January, OpenW; Ana, Ben, 7 January, OpenW
 one cell spans both rows | <td rowspan=2>7a, Homework 6, 6 January, OpenW; Homework 7, 6 January, OpenW \
     | <td rowspan=2>7a, Homework 6, 7 January, OpenW; Homework 7, 7 January, OpenW
 ";
