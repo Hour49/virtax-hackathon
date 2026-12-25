@@ -215,13 +215,16 @@ moments that are not one for each line, that are no numbers, or that would come 
 `switch-lines` prints a line only as the file has it. It leaves the time out, with blanks where a time stood in front,
 and refuses a file in which one of the seven lines is missing or there twice, or whose last count is not "0 failed".
 
-**What ran, 25 December 2026,** on a desktop PC with 16 cores (load 19 before, 15 after), real Xvfb, xterm and ffmpeg:
-one take at d375f9ca, 18.55 s, 371 pictures where 371 fit. ffmpeg's scene filter saw the picture change 0.1 s after
-the film's begin (the command) and at 5.8, 9.1, 12.4 and 13.6 s, where the script asks for lines at 5.7, 9, 12.3 and
-13.5; the three short lines at 10, 10.9 and 15 s change too little for that filter. One picture, at second 16, was
-looked at: all seven lines, the command and both halves of the line above. A take before it, at 0fab2536, had the
-pointer in the picture and a terminal 30 lines higher. **Neither is for the film:** both show the stage's clock, and
-their letters are 18 points. The films are not in the repository.
+**What ran, 25 December 2026,** on a desktop PC with 16 cores (load 20 before, 28 after), real Xvfb, xterm and ffmpeg:
+one take at 3023e104, 18.65 s, 371 pictures where 373 fit. ffmpeg's scene filter saw the picture change 0.2 s after
+the film's begin (the command) and at 6.0, 9.3, 10.3, 11.2, 12.6 and 13.8 s, where the script asks for lines at 5.7,
+9, 10, 10.9, 12.3 and 13.5: each about 0.3 s late. The last line, at 15 s, changes too little for that filter. One
+picture, at second 16, was looked at and measured: all seven lines, the command and both halves of the line above, no
+clock and no pointer. The command, the longest line, is 1,774 px wide (1,335 at 18 points), the rows are 39 px apart,
+and the terminal ends at line 866, above the subtitles' line 896.
+
+Two takes before it, at d375f9ca and 0fab2536, **are not for the film:** both show the stage's clock, and their letters
+are 18 points. The films are not in the repository.
 
 `python3 demo/record/test_switch_lines.py` (6 tests) and `python3 demo/record/test_switch_take.py` (6 tests) ran green.
 
