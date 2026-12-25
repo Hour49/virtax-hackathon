@@ -22,7 +22,7 @@ use yours_updates::crawl::FAIR_SECONDS;
 use yours_updates::plan::MOST_GOES;
 
 /// The wish `steps` on the main app, or on the wish `good`. That one passes everything.
-fn on(parent: &'static str, tries: &'static [&'static str]) -> [Wish; 2] {
+pub fn on(parent: &'static str, tries: &'static [&'static str]) -> [Wish; 2] {
     let its = Wish {
         parent,
         ..steps(tries)
@@ -30,39 +30,39 @@ fn on(parent: &'static str, tries: &'static [&'static str]) -> [Wish; 2] {
     [OTHER, its]
 }
 
-const PARENTS: [&str; 2] = ["main", "good"];
+pub const PARENTS: [&str; 2] = ["main", "good"];
 
-fn proofs(stage: &Stage, parent: &str) -> usize {
+pub fn proofs(stage: &Stage, parent: &str) -> usize {
     stage.times_asked(&format!(
         "check of steps for Colour without it, in {parent}"
     ))
 }
 
 /// The numbers of the tries for which somebody was asked to build `steps`.
-fn built(stage: &Stage) -> Vec<u8> {
+pub fn built(stage: &Stage) -> Vec<u8> {
     let orders = stage.builds.orders().into_iter();
     let its = orders.filter(|order| order.old.id == id("steps"));
     its.map(|order| order.number).collect()
 }
 
-fn failures(stage: &Stage) -> BTreeMap<u8, LastFailure> {
+pub fn failures(stage: &Stage) -> BTreeMap<u8, LastFailure> {
     let versions = stage.record().versions;
     let row = versions.get(&id("steps"));
     row.map(|row| row.failures.clone()).unwrap_or_default()
 }
 
 /// As the owner reads it, behind "Try 1 did not pass: ".
-fn still_there(label: &str) -> LastFailure {
+pub fn still_there(label: &str) -> LastFailure {
     let why = format!("the new app still has the label \"{label}\" where its check needs it");
     LastFailure::OtherTest { why }
 }
 
-fn each_try(why: &LastFailure) -> BTreeMap<u8, LastFailure> {
+pub fn each_try(why: &LastFailure) -> BTreeMap<u8, LastFailure> {
     (1..=3).map(|number| (number, why.clone())).collect()
 }
 
 /// The whole update, however it ends: a wrong one can stop with a question to the owner.
-fn updates(stage: &Stage) -> Program {
+pub fn updates(stage: &Stage) -> Program {
     let program = stage.program();
     stage.begins(&program);
     program.goes_on();
@@ -70,7 +70,7 @@ fn updates(stage: &Stage) -> Program {
 }
 
 /// Nobody was asked to build it. It stays behind, and everybody else comes along.
-fn is_left_behind(stage: &Stage, program: &Program, what: &str) {
+pub fn is_left_behind(stage: &Stage, program: &Program, what: &str) {
     assert_eq!(built(stage), [0; 0], "{what}: somebody was asked for it");
     assert!(stage.check(program), "{what}");
     assert_eq!(stage.uses("pupil-1"), "steps, old", "{what}");

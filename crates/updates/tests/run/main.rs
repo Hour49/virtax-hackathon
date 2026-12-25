@@ -14,6 +14,7 @@ mod gone;
 mod held;
 mod held_fleet;
 mod labels;
+mod labels_form;
 mod labels_next;
 mod labels_proof;
 mod later;
