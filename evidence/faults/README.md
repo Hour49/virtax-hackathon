@@ -35,7 +35,13 @@ this again.
 - **A person still has a lot to look at in H05:** at 59 of the 82 steps the difference is one line of the style file, which is on every page (point 2 under "Why, in the first run").
 - **Our guesses** ([EXPECTED-7.md](EXPECTED-7.md)) were committed before the run. All of them were right, down to the single steps.
 - **The result says "with changes that are not committed".** That is only the folder `contracts/__pycache__/`, which Python writes while the run prepares its versions. Every file of the commit was the same before and after the run.
-- **The numbers of the forty lines below are older** and stay as they are until that run: 11 of 20 harmless changes are stopped there, three of them (H03, H05 and H16) only because of this label.
+- **All forty lines like this, on the same day, with the same entry that nobody has signed** ([result](results/2026-12-25-073226.json), commit 8bfc198c, which has #336 too). The comparison stops 8 of 20
+  harmless changes and asks a person about 11. At least one test still notices 19 of 20 faults, all but F17. **The price:** our tests stop 18 of the 20 faulty versions and no longer 19. F17 was stopped only
+  by accident, because of this label. Now a person is asked about it, at the same steps as about the right version of its wish.
+  [EXPECTED-8.md](EXPECTED-8.md) was committed before the run, and all of it came out, with the answer at each of the 3,757 steps that it decides. Of the 75 steps that it left open, 16 are stopped, all for
+  their reads: steps 8 and 10 of both teachers, in the four lines of wish 10.
+- **The numbers of the forty lines below are older** and stay as they are until somebody has signed an entry and all forty have run with it: 11 of 20 harmless changes are stopped there, three of them (H03,
+  H05 and H16) only because of this label.
 
 ## The same forty with the rule about names, 24 December 2026
 
