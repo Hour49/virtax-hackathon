@@ -1,6 +1,7 @@
-# What we expect of all forty lines when a list that is read in pieces is for a person, written before the run
+# What we expect of all forty lines when a list that is read in pieces is for a person, written before the runs
 
-25 December 2026, by the AI agent that wrote the tests for this change (#260). The files before this one stay as they were, and so does the rule for counting in [EXPECTED.md](EXPECTED.md).
+25 December 2026, by the AI agent that wrote the tests for this change (#260). It was made more exact on the same day, after the other side had read it, and still before the runs. The files
+before this one stay as they were, and so does the rule for counting in [EXPECTED.md](EXPECTED.md).
 
 **Three of the forty have run with this rule already,** early on the same day and without the entry (see below): F04, H10 and H11, with the right versions of wishes 1 to 4. A person was
 asked about H11 at its three steps, and all others said the same as before in every part. So for these three we don't guess. That run is not stored here. Since then only the reason has got
@@ -9,9 +10,14 @@ a name of its own, `ReadInPieces`. The other 37 have never run with the rule.
 **What changes:** a rebuilt version may read a list in smaller pieces, such as the tasks of each class and not all tasks at once. Today that is stopped. After this a person is asked,
 because nobody knows if the pieces are all of the list. And a read that is only a part of a list that is right at this step counts as no other data any more.
 
-**"Before" is two runs.** #144 goes in first: each side looks for the label of its own release, if the release has an entry for it. Release 2 has none, so what happens in the app is the part
+**"Before" is another run in each half of the table.** #144 goes in first: each side looks for the label of its own release, if the release has an entry for it. Release 2 has none, so what happens in the app is the part
 without the entry. There "before" is the [run of #336](results/2026-12-25-065029.json). With the entry it is the run of #144 with all forty lines. That one is still to come, too,
-so the table has its guesses ([EXPECTED-8.md](EXPECTED-8.md)). **The numbers under "We expect" stay, whatever that run says.** If a line answers otherwise there, both of its answers stand beside our result.
+so the table has its guesses ([EXPECTED-8.md](EXPECTED-8.md)). **The numbers under "We expect" stay, whatever that run says.** If a line answers otherwise there, both of its answers stand
+beside our result.
+
+**There will be two runs, and each one tests one half of the table.** The first is of this branch, without #144. There `run.sh` makes up no entry, so it tests the two columns without one, about
+the app as it is today. The second comes when #144 is in. From then on `run.sh` always makes up the entry in memory, so it tests the two columns with it. A column without a run stays a guess,
+and we don't publish it as a result.
 
 | | Before, without the entry | We expect | Before, with the entry | We expect |
 |---|---|---|---|---|
@@ -21,11 +27,13 @@ so the table has its guesses ([EXPECTED-8.md](EXPECTED-8.md)). **The numbers und
 | Faulty versions that at least one test stops, of 20 | 19, all but F03 | the same | 18, all but F03 and F17 | the same |
 | Right versions that are stopped, of 10 | 5, of wishes 2, 4, 5, 7 and 10 | the same | 3, of wishes 5, 7 and 10 | the same |
 
-**There is a price, and this run can't show it.** A version that forgets one of the pieces, such as the tasks of the second class, is stopped today for its reads. After this, on a page that
+**The only change in this table is no guess.** H11 is the one line that moves. It has run with this rule already, and the rule was made for it. So 11 to 10 and 8 to 9 were known, and so is the
+difference between the columns with the entry. What the runs can show is that the 37 others stay on their side, and what happens at the steps of wish 10. They say nothing about changes that we
+have not seen.
+
+**There is a price, and these runs can't show it.** A version that forgets one of the pieces, such as the tasks of the second class, is stopped today for its reads. After this, on a page that
 the wish changes, only a person is asked, and they have to notice what is missing. The page of the question tells them that a list is read in smaller pieces. None of the twenty faults
 forgets a piece, so no number here says how often anybody would notice.
-
-**The rule was made for H11, and we knew H11 before.** So one harmless change less shows that the rule does what it should. It says nothing about changes that we have not seen.
 
 **H10 stays a false alarm,** at the same 2 steps: it reads the work of each pupil in place of the teacher's own list. Our data service writes that list down as the one of whoever asks, and the
 comparison doesn't know who is a teacher.
