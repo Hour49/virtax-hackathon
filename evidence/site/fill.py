@@ -464,7 +464,7 @@ def machines(file):
     if not re.fullmatch(r"the database; the app of everyone, release-2; the version of \S+", "; ".join(found.names)):
         raise Missing("the drawings name other machines than those that are left: " + "; ".join(found.names))
     return {"machines_made": str(found.made), "machines_left": str(found.left), "machines_words": (
-        f"Each line is a machine that virtax told us of in one run, told below and not the one above ({on(wish_day(run.read_text(encoding='utf-8')))}). "
+        f"Each line is a machine that virtax told us of in one run, on {on(wish_day(run.read_text(encoding='utf-8')))}. It is not the run above; its story is further down. "
         f"At “Begin” the owner starts the update. Up to {found.most_running} ran at once, and the {found.left} at the end are those of our ledger. "
         "The lines stand in order, not in time. virtax's events, which we counted, don't say what a machine was for, and can leave out one that was gone quickly.")}
 
