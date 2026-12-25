@@ -117,6 +117,9 @@ State them plainly. The README and the video script are written from this file.
   update asks once more who has other small records now, and tests only these people again in a new copy, at most three copies in one update. Whoever saves after the last
   look, or during each of the three, comes along although nobody has looked whether the new version still shows that. If a switch is put off, that time gets longer.
   All of it is still there after the switch. How long a second copy holds the saves on virtax is not measured.
+- **The new split of an update's tests has not run on virtax.** The check of a wish on its new version and the owner's checks now run in our invented school, on invented data, and only those of the
+  owner that just read run on the copy of the live data too. The comparison runs on that copy, as before. In every update that is stored from virtax, all of them still ran on the
+  copy. The first run with the split is planned for 30 December 2026.
 - **Somebody else's data can still send people to the normal app for a while.** The test of an old version runs the wish's own check and all of the owner's checks
   in the copy of the live data. One new task or message from somebody else can make one of them fail although the old version is fine. Then
   everybody whose new version did not pass gets the main app until it does.
