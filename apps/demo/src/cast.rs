@@ -1,7 +1,7 @@
 //! Who is in the demo, and what the start looks for. The table is in the spec.
 
 /// Stands on each of our own pages, and on none of the app.
-pub const SAYS: &str = "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. The finished wishes were made in first test 2.";
+pub const SAYS: &str = "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. Ana's and Mira's wishes were made in first test 2.";
 
 pub const ANA: &str = "pupil-1";
 pub const MIRA: &str = "teacher-1";

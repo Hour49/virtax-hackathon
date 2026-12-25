@@ -5,9 +5,9 @@
 use crate::app::Who;
 use crate::browser::Browser;
 use crate::docker::{At, Shared, StandIn};
-use crate::program::{Demo, PARROT, alive, begin, recorded, settings};
+use crate::program::{Demo, PARROT, alive, begin, on_top, recorded, settings};
 use control::manage::wishes::work::Wishing;
-use demo::cast::{ANA, DORIAN, IONA, LOOKS, MIRA, SAYS, TOMA};
+use demo::cast::{ANA, DORIAN, IONA, LOOKS, MIRA, TOMA};
 use demo::docker::Thing;
 use demo::recorded::{FAMILY, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS};
 use demo::start::Settings;
@@ -146,8 +146,24 @@ async fn the_form_says_what_can_be_made_before_somebody_types() {
             assert!(page.contains(&wish.words), "{person}: {page}");
         }
         assert!(!page.contains("AI service on the internet"), "{page}");
-        assert_eq!(page.matches(SAYS).count(), 1, "{page}");
+        assert_eq!(page.matches(&on_top()).count(), 1, "{page}");
     }
+    demo.stops().await.unwrap();
+}
+
+/// `control` says at this form that a new wish is added to the app that they use now. So ours has to say what to do, and it has
+/// to help.
+#[tokio::test]
+async fn whoever_uses_a_version_reads_what_to_do_first_and_can_make_their_wish_then() {
+    let (mut demo, public, _) = ready(StandIn::default(), settings(alive())).await;
+    let mira = Browser::sign_in(public, MIRA).await;
+    let form = mira.manage("/").await;
+    let first = "If you use a version, change to the normal app first.";
+    assert!(form.contains(first), "{form}");
+    went_on(&mira.sends(&form, "/use", &[]).await);
+    makes(&mira, Role::Teacher).await;
+    let page = mira.tried_page("/").await;
+    assert!(page.contains(PARROT), "{page}");
     demo.stops().await.unwrap();
 }
 
@@ -203,7 +219,7 @@ async fn any_other_wish_comes_back_with_its_words() {
             "{page}"
         );
         assert!(page.contains("href=\"/\""), "{page}");
-        assert_eq!(page.matches(SAYS).count(), 1, "{page}");
+        assert_eq!(page.matches(&on_top()).count(), 1, "{page}");
         if why == OTHER_WORDS {
             assert!(page.contains(&parent), "what she can make: {page}");
         }

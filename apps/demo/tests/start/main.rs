@@ -19,11 +19,11 @@ mod wish;
 
 use app::{Asked, Who};
 use browser::{Browser, get};
-use demo::cast::{ANA, DORIAN, LOOKS, MIRA, SAYS, TOMA};
+use demo::cast::{ANA, DORIAN, LOOKS, MIRA, TOMA};
 use demo::docker::DockerError;
 use demo::start::{Failed, LEAST_MEMORY, READY, Settings};
 use docker::{Shared, StandIn, Trick};
-use program::{alive, begin, settings};
+use program::{alive, begin, on_top, settings};
 use std::mem;
 use tokio::net::TcpListener;
 use wish::words;
@@ -53,14 +53,14 @@ async fn our_pages_say_that_containers_stand_in_and_the_app_does_not() {
     let browser = Browser::sign_in(public, MIRA).await;
     for label in ["app", "try", "manage"] {
         let page = browser.our_page(label).await;
-        assert_eq!(page.matches(SAYS).count(), 1, "{label}: {page}");
+        assert_eq!(page.matches(&on_top()).count(), 1, "{label}: {page}");
     }
     // `try` and `manage` send a stranger to `app`.
     let page = get(public, &browser.host("app"), "/", "").await;
-    assert_eq!(page.matches(SAYS).count(), 1, "a stranger: {page}");
+    assert_eq!(page.matches(&on_top()).count(), 1, "a stranger: {page}");
     let page = browser.app_page("/").await;
     assert!(page.contains("Missed deadlines"), "{page}");
-    assert!(!page.contains(SAYS), "{page}");
+    assert!(!page.contains(&on_top()), "{page}");
     demo.stops().await.unwrap();
 }
 
@@ -93,7 +93,7 @@ async fn it_says_what_to_open_after_every_check() {
     // The port that it names is the one where it answers.
     let host = format!("app.localhost:{}", public.port());
     let page = get(public, &host, "/", "").await;
-    assert!(page.contains(SAYS), "{page}");
+    assert!(page.contains(&on_top()), "{page}");
     demo.stops().await.unwrap();
 }
 

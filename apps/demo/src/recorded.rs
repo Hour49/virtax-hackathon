@@ -82,11 +82,15 @@ fn name_of(role: Role) -> &'static str {
 /// Stands at the form for a wish, in place of the sentence about an AI service on the internet. Each line becomes a
 /// paragraph: in one block of text nobody finds theirs.
 pub fn note(wishes: &[Recorded]) -> String {
-    let first = "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app.";
+    let first = [
+        "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app.",
+        // `control` says above this form that a new wish is added to the app that they use now.
+        "If you use a version, change to the normal app first.",
+    ];
     let last = "Any other wish comes back to you, and nobody works on it.";
     let theirs = wishes.iter();
     let theirs = theirs.map(|wish| format!("A {} can send: {}", name_of(wish.role), wish.words));
-    let lines = [first.to_owned()].into_iter().chain(theirs);
+    let lines = first.map(str::to_owned).into_iter().chain(theirs);
     lines
         .chain([last.to_owned()])
         .collect::<Vec<_>>()

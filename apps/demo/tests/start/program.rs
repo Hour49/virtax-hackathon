@@ -2,7 +2,9 @@
 
 use crate::browser::between;
 use crate::docker::StandIn;
+use control::frame::escape;
 use demo::MOST_NEW;
+use demo::cast::SAYS;
 use demo::recorded::{FAMILY, Recorded};
 use demo::run::Run;
 use demo::start::{Failed, LEAST_MEMORY, READY, Settings, run};
@@ -85,6 +87,11 @@ pub fn recorded() -> Vec<Recorded> {
         wish(Role::Teacher, "teacher-2", "Give me a parrot for my class."),
         wish(Role::Parent, "parent-1", "Give me a parrot for the week."),
     ]
+}
+
+/// The sentence on top of each page of ours, as it stands in the HTML: an apostrophe is written in another way there.
+pub fn on_top() -> String {
+    escape(SAYS)
 }
 
 struct Said(watch::Sender<String>);

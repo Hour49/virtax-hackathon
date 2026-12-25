@@ -174,7 +174,7 @@ demo/start --check      # the same without waiting. Ends with 0 only if every ch
 demo/start --port 8090  # when 8080 is taken
 ```
 
-**Only on Linux for now.** On 25 December, step 1 ran on one usual Linux computer, and not by its authors: Debian 13 with kernel 7.3.4 and Docker 29.10.2. `demo/test` passed in its one run, and the three places were right in Firefox 153.9 and Chromium 156, both without a visible window. Step 2, and everything else that we tried, ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
+**Only on Linux for now.** On 25 December, both steps ran on one usual Linux computer, and not by their authors: Debian 13 with kernel 7.3.4 and Docker 29.10.2. `demo/test` passed in its one run of each step. A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and kept Iona's wish in Firefox, all without a visible window. Everything else that we tried ran in containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once with Docker Desktop 4.80.0 (its engine is 29.6.1). Nobody has tried it in WSL or on a Mac.
 
 **What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
 
@@ -189,7 +189,7 @@ demo/start --port 8090  # when 8080 is taken
 
 - **The two wishes** are the frozen first builds, `run/wish-01/build-1` and `run/wish-02/build-1`. The program reads them there and applies them with `yours_wishes::change`. Nobody copies or repairs them. What the judges found wrong in them is still in there.
 - **They are rows in the ledger, written through the ports** (`Fleet::publish`, `Ledger::replace_version`, `LiveStore::change_access`), as if they had been accepted. The words are those of `evidence/plans/wishes.md`, the hash is `BuildHash::of`, and `made_by` says "first test 2". Ana's family is `family-steps`, because her files save under that name.
-- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also where people sign in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. The finished wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). Whoever has not signed in has no page on `try` and `manage`: both send them to `app`. The pages of the app itself stay as they are.
+- **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also where people sign in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. Ana's and Mira's wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). Whoever has not signed in has no page on `try` and `manage`: both send them to `app`. The pages of the app itself stay as they are.
 - **The school** is the invented one with other texts in three places: the title of task 5 is short, message 1 has no code in it, and Ana sees at least one task of three sentences or more that is still open. People, deadlines and hand-ins stay, so Ana is still the only one on Mira's list. `contracts/seed.json` doesn't change, because tests need it.
 - **The time stands still** at the school's "now", as in the offline profile. IDs are random.
 
@@ -293,7 +293,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
-- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it." Each sentence that names a wish has a line of its own: in one block of text (tried in Chromium) nobody finds theirs.
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it." Each sentence that names a wish has a line of its own: in one block of text (tried in Chromium) nobody finds theirs.
 - **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |
@@ -338,7 +338,7 @@ Updates, release 2 (it gets its school in another format), a real AI, virtax, ma
 
 - [x] The tests of `apps/demo` pass, and `demo/test` passes with real containers. Both say so in the PR, with the version of Docker.
 - [ ] Somebody has opened the three windows in a real browser, ticked a step as Ana, signed out and in again, and looked at the pictures. So far only a script has done it, in headless Chrome, and an agent has looked at the pictures (25 December).
-- [ ] Step 2: the same person has made Iona's wish, tried it and kept it, and has sent another wish and got it back. So far only the script and the agent, too.
+- [ ] Step 2: the same person has made Iona's wish, tried it and kept it, and has sent another wish and got it back. So far only the script and the agent, too, and a second script, not by the authors, in Firefox 153.9 without a visible window, on a usual Linux computer (25 December).
 
 ## The page "Try to break it"
 
