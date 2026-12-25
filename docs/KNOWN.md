@@ -190,7 +190,9 @@ State them plainly. The README and the video script are written from this file.
   update says "not now". Nobody notices if a page names somebody whose name is a part of the reader's own (Maria Pop, if Ana Maria Pop reads). It looks for mistakes: whoever wants to hide a name can. This ran on fakes only: our own test school and the one of the demo have the same ten people.
 - **A rebuilt wish that reads a teacher's whole list pupil by pupil is stopped by mistake.** Our data service writes such a list down as the one of whoever
   asks, and the comparison doesn't know who is a teacher. A pupil's page that asks for another pupil's work would look the same, and that has to be stopped.
-- If a rebuilt wish reads all tasks class by class, a person is asked. Then we say that a page of the new version looks different, and often no page does.
+- If a rebuilt wish reads all tasks class by class, a person is asked, and often no page looks different. The page of the question says why. But the
+  list of the update, the map and what people hear after it still say that a page looks different. And if the kept pages can't be read, the question
+  can only say that it is one of the two.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - **A rebuilt wish that is right is stopped if a page that is new in the release looks different with it,** because the old app has no such page to compare with.

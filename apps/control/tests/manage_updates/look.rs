@@ -1,5 +1,7 @@
 //! The owner looks at the two pages side by side and answers.
 
+mod in_pieces;
+
 use crate::browser::{MANAGE, NASTY, Shown, directives, header};
 use crate::office::{OWNER, Office, buttons, presses};
 use crate::stage::play;

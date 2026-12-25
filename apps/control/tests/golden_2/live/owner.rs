@@ -4,7 +4,7 @@
 use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
 use control::manage::updates::{
-    BEGIN, FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES, VERSION,
+    BEGIN, FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES, VERSION, WHAT_ELSE,
 };
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -212,7 +212,7 @@ pub async fn begins(server: SocketAddr, name: &str, release: &str) -> Result<Str
 
 /// The places that a yes counts for too, although the owner sees only their names.
 fn not_shown(look: &str) -> String {
-    let list = look.split_once("What else looks different</h2>");
+    let list = look.split_once(&format!("{WHAT_ELSE}</h2>"));
     let list = list.and_then(|(_, rest)| rest.split("</ul>").next());
     let places = list.unwrap_or_default().split("<li>").skip(1);
     let places: Vec<_> = places.filter_map(|one| one.split('<').next()).collect();

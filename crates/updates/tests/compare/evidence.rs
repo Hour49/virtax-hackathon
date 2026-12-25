@@ -249,7 +249,7 @@ fn harmless_operations() -> Vec<Case> {
                     .map(|class| in_class(tasks(), class))
                     .into(),
             ),
-            DIFFERENT,
+            Person(Look::ReadInPieces),
         ),
         // The rule for saves is exact, so these two are false alarms.
         (

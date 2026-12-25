@@ -22,8 +22,8 @@ Run them with `cargo test -p yours-updates --test compare`. They need no keys an
 | Saves and reads | B+ is like B. Otherwise **failed** | The same difference. Otherwise **failed** |
 | Whether the step is possible, status, headers | B+ is like B. Otherwise **failed** | B+ is like A+. Otherwise **failed** |
 
-**One exception for reads:** if a list is read in smaller pieces, **a person decides**, in both columns. See "Which read is a
-part of another one" below.
+**One exception for reads:** if a list is read in smaller pieces, **a person decides**, in both columns, for a reason of its own.
+See "Which read is a part of another one" below.
 
 If A and A2 differ, nobody knows what is right there. In a page or a style file **a person decides**. In all else we are
 **unsure**, because nobody can see it on a page. We are also unsure if a run, a step or the answer of the check is missing,
@@ -57,6 +57,7 @@ nothing else.
 | Of reads we compare what kind, whose, and if they were allowed. How often, in which order and with which question doesn't matter. A list that names neither a person nor a class is another read than the one of a class, because there can be more in it | `reads_are_compared_by_kind_and_by_whose_data`, `reads_of_the_app_are_no_fault_of_the_wish` |
 | **A part of a read that is right in this step is no other data,** such as the tasks of one class beside all tasks. A read with more in it has failed, and so has one that was refused, or that no right read has in it | `a_part_of_a_right_read_is_no_other_data`, `a_part_belongs_to_what_is_right_in_the_new_app`, `a_part_is_known_by_its_new_name` |
 | **A list that is read in pieces is for a person:** the whole one is missing, and in this step the version reads a part of it that wasn't there before. If there is nothing in its place, it has failed, because a wish that works only for some people looks just like that (F04) | `a_list_that_is_read_in_pieces_is_for_a_person`, `planted_faults` |
+| **The reason is one of its own then,** `ReadInPieces`. It counts more than the other two that are for a person: the owner sees those on the two pages, and has to be told this one ([03](../../../../docs/specs/03-router.md), "Two pages side by side") | `a_page_that_looks_different_too_does_not_hide_that_a_list_is_read_in_pieces` |
 | **Data of somebody else beside the asker's own list, or in its place, has failed,** whoever asks. For a teacher that is a false alarm (H10) | `the_work_of_somebody_else_is_no_part_of_the_askers_own_list`, `harmless_changes` |
 | An operation gets another name only through the reviewed list, for its contract and its kind. A list that gives one name two meanings isn't used at all | `a_reviewed_rename_changes_the_name_and_nothing_else`, `a_rename_is_for_reads_too_and_for_the_app`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
 | **The fields of a save get other names only through the list, too,** all at once, also if the operation keeps its name. A new field is as before only with the value of the list. One that isn't sent counts as `null`, because the list doesn't say what the new app does without it. Two fields with one name are a bad list, because one would hide the other | `a_reviewed_rename_can_name_fields`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
@@ -104,10 +105,13 @@ right by themselves. In these examples the wish reads all tasks:
 
 **The price:**
 
-- When a person is asked, the pages can look the same, because nobody sees a read on a page. If a piece is missing, only the page
-  shows it.
+- When a person is asked, the pages can look the same, because nobody sees a read on a page. So they are told why they are asked. If a
+  piece is missing, only the page shows it.
 - A right version that reads a teacher's list pupil by pupil is stopped.
 - The tasks of a class that the asker isn't in count as a part of all tasks too. Our data service gives nothing for them.
+- **A part can hold more than the whole list shows.** A list has only its newest items within 1,000 and 400 KiB
+  ([02](../../../../docs/specs/02-data-service.md), "Long lists"), and the filter comes before that. So the tasks of 7a can have older
+  ones that the list of all tasks doesn't show any more. The asker may read all of them.
 
 ## Rules that these tests leave open
 

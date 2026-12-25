@@ -63,11 +63,11 @@ fn a_no_makes_the_try_fail_and_the_next_one_knows_why() {
     let mut its = orders.filter(|order| order.old.id.as_str() == "steps");
     let second = its.nth(1).unwrap();
     assert_eq!(second.number, 2);
-    let why = second.last_failure;
-    assert!(
-        matches!(why, Some(LastFailure::OtherTest { .. })),
-        "{why:?}"
-    );
+    // The row doesn't say which of the two it was. Without the second one, the AI could look for something that isn't there.
+    let why = "a page looks different from before, or a list is read in smaller pieces, and the owner did not want \
+               that";
+    let why = why.to_owned();
+    assert_eq!(second.last_failure, Some(LastFailure::OtherTest { why }));
 }
 
 /// Their people don't go to a version that nobody has said yes to.

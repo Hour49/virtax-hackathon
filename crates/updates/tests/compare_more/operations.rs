@@ -21,7 +21,7 @@ fn a_person_in_a_class_is_less_than_the_person_and_the_class() {
     for (old, now, verdict) in [
         (narrow(), narrow(), Same),
         (narrow(), wide(), READS),
-        (wide(), narrow(), Person(Look::LooksDifferent)),
+        (wide(), narrow(), Person(Look::ReadInPieces)),
     ] {
         assert_eq!(said(&operations([vec![], old, vec![], now])), verdict);
     }

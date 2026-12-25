@@ -3,7 +3,7 @@
 use crate::browser::{MANAGE, Shown};
 use crate::office::{OWNER, Office, buttons, record};
 use crate::stage::play;
-use control::manage::updates::{FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, VERSION};
+use control::manage::updates::{FINE, IN_PIECES, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, VERSION};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::ports::kept_pages::{Differs, KeptPage, KeptPages, PagePair, SideBySide};
 use yours_core::ports::ledger::Ledger;
@@ -162,6 +162,36 @@ fn a_page_that_looks_different_too_is_shown_beside_it() {
         assert!(text.contains(NOT_AGAIN), "{text}");
         assert!(!text.contains(NO_PAGE), "{text}");
         assert_eq!(page.all("iframe", "src").len(), 2);
+    });
+}
+
+/// Nobody finds out whether such a page looks different too, and without the pages nobody knows which of the two it was.
+#[test]
+fn a_list_that_is_read_in_pieces_is_said_beside_it() {
+    play(async {
+        let looks_different = format!("{PROVES_NOTHING} And a page of it looks different now.");
+        let either = format!(
+            "{PROVES_NOTHING} And a page of it looks different now, or it reads a list in smaller pieces."
+        );
+        let office = asks(Verdict::LooksDifferent, Verdict::LooksDifferent).await;
+        let text = looks(&office).await.text();
+        assert!(text.contains(NOT_SHOWN) && text.contains(&either), "{text}");
+        keeps_a_page(&office).await;
+        let text = looks(&office).await.text();
+        assert!(text.contains(&looks_different), "{text}");
+        assert!(!text.contains("smaller pieces"), "{text}");
+        let kept = office.kept.kept(&update("first"), &version("steps")).await;
+        let mut kept = kept.unwrap().unwrap();
+        kept.differs.pairs[0].in_pieces = true;
+        kept.differs.in_pieces = true;
+        office.kept.keep(&kept).await.unwrap();
+        let text = looks(&office).await.text();
+        assert!(text.contains(&either), "{text}");
+        assert_eq!(text.matches(IN_PIECES).count(), 1, "{text}");
+        // The comparison has found nothing, so there is nothing to read about a list.
+        let office = asks(Verdict::LooksDifferent, Verdict::Passed).await;
+        let text = looks(&office).await.text();
+        assert!(!text.contains("smaller pieces"), "{text}");
     });
 }
 

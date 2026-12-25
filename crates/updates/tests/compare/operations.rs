@@ -6,7 +6,7 @@ use std::iter::repeat_n;
 
 const SAVES: Said = Failed(Fault::Saves);
 const READS: Said = Failed(Fault::Reads);
-const ASKED: Said = Person(Look::LooksDifferent);
+const ASKED: Said = Person(Look::ReadInPieces);
 
 type Operations = Vec<DataOperation>;
 
@@ -280,6 +280,22 @@ fn a_list_that_is_read_in_pieces_is_for_a_person() {
     let found = compare(&journey(vec![step("7a 7b"), step(""), step("all")]));
     let steps: Vec<_> = found.steps.values().map(Said::from).collect();
     assert_eq!(steps, [ASKED, READS, Same]);
+}
+
+/// The owner sees the two pages anyway. That a list is read in pieces they can only hear, so nothing on a page hides it.
+#[test]
+fn a_page_that_looks_different_too_does_not_hide_that_a_list_is_read_in_pieces() {
+    let mut noise = untouched();
+    shown(first(&mut noise.a2)).body = page("<h1>Something else</h1>").into();
+    for (input, look) in [
+        (looks_different(), Look::LooksDifferent),
+        (noise, Look::Noise),
+    ] {
+        assert_eq!(said(&input), Person(look));
+        let of = [vec![], reads("all"), vec![], reads("7a 7b")];
+        let input = set(input, of, |step, reads| step.operations = reads);
+        assert_eq!(said(&input), ASKED, "{look:?}");
+    }
 }
 
 /// The old app, with the wish, the new app, and the version. What is right comes from the first three, as for all reads.
