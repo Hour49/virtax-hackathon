@@ -86,7 +86,7 @@ fn other_test(why: impl Into<String>) -> LastFailure {
 /// the plain new app, so it is not the fault of a version either.
 pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
     match error {
-        NoWorld::NobodyThere
+        NoWorld::NobodyThere { .. }
         | NoWorld::CannotStart {
             serves: Serves::Shared { .. } | Serves::Private { .. },
             ..

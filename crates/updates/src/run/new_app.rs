@@ -101,7 +101,7 @@ impl Updates {
             }
             NoWorld::NotReady { .. }
             | NoWorld::NotStarted { .. }
-            | NoWorld::NobodyThere
+            | NoWorld::NobodyThere { .. }
             | NoWorld::Ours { .. } => not_now(error),
         })?;
         let says = self.ask(&world, asked).await;
