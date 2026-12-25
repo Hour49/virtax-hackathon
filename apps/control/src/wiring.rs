@@ -101,6 +101,9 @@ impl Ai {
 pub struct Mounted {
     pub access: Arc<Access>,
     pub sites: Sites,
+    /// Our page around the app. Whoever answers something before a site does, learns here who asks, and answers in the look of
+    /// all our pages.
+    pub frame: Arc<Frame>,
     /// The router's gate, for the switch of an update.
     pub gate: Arc<dyn PageGate>,
     pub work: Vec<Arc<dyn Work>>,
@@ -210,10 +213,8 @@ pub async fn mount_with(
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
     made.write_down_yeses().await;
-    let (kept, shown_at) = (
-        ports.kept.clone(),
-        shown::Settings::new(&router.scheme, &router.host),
-    );
+    let kept = ports.kept.clone();
+    let shown_at = shown::Settings::new(&router.scheme, &router.host);
     let outside = around_the_router(ports, access.clone());
     let release = outside.release.clone();
     let router = Arc::new(Router::start(outside.clone(), router).await);
@@ -245,6 +246,7 @@ pub async fn mount_with(
             manage: for_owner.site(None),
             views: shown.clone(),
         },
+        frame: for_owner.frame.clone(),
         gate: router,
         work: vec![
             Arc::new(jobs),

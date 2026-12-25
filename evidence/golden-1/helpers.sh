@@ -58,6 +58,32 @@ sys.exit(1)
 EOF
 }
 
+# How many cards the wish got, and why others are missing (crates/wishes/src/build/cards.rs). A lost answer costs a wish nothing,
+# so only the ledger tells it from a wish about which there was nothing to say. Ask when `control` has ended.
+cards_of() { # LEDGER-FILE VERSION
+    python3 - "$1" "$2" <<'EOF' || echo "nobody knows"
+import json, sqlite3, sys
+base = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+for (rest,) in base.execute("SELECT rest FROM operations WHERE kind = 'build-wish'"):
+    work = json.loads(rest)
+    if work["input"]["wish"]["version"] != sys.argv[2]:
+        continue
+    for state in (step["state"] for step in work["steps"] if step["name"] == "cards"):
+        done = state.get("done") if isinstance(state, dict) else None
+        if isinstance(done, dict) and "cards" in done:
+            shown, missing = done["cards"]["shown"], done["cards"]["missing"]
+            if "no_answer" in missing:
+                print("no answer")
+            elif "bad_answer" in missing:
+                print("an answer that can't be read")
+            else:
+                why = [f"{kind} {number}" for one in missing for kind, number in one.items()]
+                print(f"{len(shown)} shown, {len(why)} not" + (f" ({', '.join(why)})" if why else ""))
+            sys.exit()
+sys.exit(1)
+EOF
+}
+
 # They don't get our end of the program's input, or it would not end with this script. Their browser puts its folder into
 # ours, so it goes with it, and its command line shows whose it is.
 start_people() { # SECONDS ARGUMENT...: of people.js

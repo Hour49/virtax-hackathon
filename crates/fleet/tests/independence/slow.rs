@@ -80,11 +80,15 @@ impl Work {
             }
             Self::PutToSleep => {
                 stage.visit(&fork_of("ana")).await.unwrap();
-                stage.clock.pass(settings.sleep_after.as_secs());
+                stage
+                    .clock
+                    .pass(settings.costs.times(0).sleep_after.as_secs());
             }
             Self::RemoveIdle => {
                 stage.visit(&fork_of("ana")).await.unwrap();
-                stage.clock.pass(settings.remove_after.as_secs());
+                stage
+                    .clock
+                    .pass(settings.costs.times(0).remove_after.as_secs());
             }
             Self::RetireVersion => {
                 let base = stage.base().await;

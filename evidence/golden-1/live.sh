@@ -171,7 +171,7 @@ echo "            the questions, in micro-dollars at list prices (nobody paid th
 sed 's/^/            /' "$work/ai/spent.jsonl"
 # The second wish has the same words, so an answer for it can be the kept one of the first. A question that the AI had no
 # time for is asked again, and the first one costs 0.
-for prompt in wish-check wish-code; do
+for prompt in wish-check wish-code wish-cards; do
     expect "the AI was asked for the ${prompt#wish-}, and an answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
         '[.[] | select(.prompt == $prompt).call] as $asked | [.[] | select(.cost > 0).call] as $paid
             | if $asked - $paid != $asked then "yes" else "asked \($asked), with a cost \($paid)" end' "$work/ai/spent.jsonl")"
@@ -182,6 +182,7 @@ jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
 red_then_green "$work/live.ledger" parent-1 parent-2
+the_cards_came "$work/live.ledger" parent-1 parent-2
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
 ends

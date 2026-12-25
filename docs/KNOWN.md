@@ -48,8 +48,8 @@ State them plainly. The README and the video script are written from this file.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
 - **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
-  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
-  may see and do. It will matter more when versions can be shared. Found by reading, not run.
+  the real one. The prompt forbids the AI to use that clock, and a search finds where it forgot that, but a version that hides its call gets
+  through. Such a version still gets only what its own user may see and do. It will matter more when versions can be shared. Found by reading, not run.
 
 ## Power cuts, virtax and memory
 
@@ -59,10 +59,10 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **Two runs on virtax with `kill -9` around the switch have passed, one of each kind, and no more** (25 December).
-  *The real `control`, killed twice in its own switch* (9385c11c, `evidence/kill-switch/`): before the mark of the switch it went back, and after it, before the saves were let in, it went forward. Each answered save was there
-  once, 51 after the first kill and 98 in all after the second. Our script held the database at both steps, so that the kill hit them, and it started `control` again: nothing does that by itself there. No AI wrote in this run, and test
-  programs were the people. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. It is one run and two of the ten steps, so it says nothing about a kill at another step, and nothing about
+- **Three runs on virtax with `kill -9` around the switch have passed, two of one kind and one of the other, and no more** (25 December).
+  *The real `control`, killed twice in its own switch, in two runs* (9385c11c, and ed47bf6f with a film, `evidence/kill-switch/`): before the mark of the switch it went back, and after it, before the saves were let in, it went forward. Each answered save was there
+  once: in the first run 51 after the first kill and 98 in all after the second, in the filmed one 54 and 75 in all. Our script held the database at both steps, so that the kill hit them, and it started `control` again: nothing does that by itself there. No AI wrote in these runs, and test
+  programs were the people. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. It is two runs and the same two of the ten steps that the switch had then (it has twelve now), so they say nothing about a kill at another step, and nothing about
   a power cut: only `control` was killed.
   *A test program in its place* (4100bce4, `evidence/copy-switch/`): three times a test program made of `control`'s parts was killed around the switch, and the real
   `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. In that run the real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
@@ -438,18 +438,36 @@ State them plainly. The README and the video script are written from this file.
 
 ## Sleeping machines, limits and safety
 
-- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
-  how much time that takes.
-- An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
-  what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
-  most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
-  minute is our choice. For the 112 ms of a wake the output is not stored. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel). In our one
+  measurement, such a question took about 0.3 ms and a whole request through the tunnel 1.4 (middles of 200, seen in a nested VM, no measure of virtax's
+  speed: `crates/adapters/virtax/examples/dial-2026-12-24.txt`). It ran inside the VM, on the server itself, while in our runs `control` is outside of it, so
+  its questions go a longer way. Nobody has measured the longer way, or any of it under load.
+- Each time a fork sleeps, it takes more room on the disk, and removing the fork gives back all of it. So we count the sleeps: a fork sleeps at
+  most seven times, and then it is removed, and its person gets a new one. Nothing of theirs is in a fork.
+- We take 192 MiB for each sleep. That is an estimate for a fork that writes little: four forks in two runs took it when they had answered one page
+  since the last sleep. It is too low for a fork that writes a lot: after 80 MiB of writing, a sleep took 256
+  (`evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json`). Such a fork is kept longer than it is worth. And it is too high
+  where virtax gives a part back by itself while the fork is awake: 320 MiB, twice in twelve sleeps, in one run with one fork
+  (`evidence/machines/tries/often-2026-12-25-5f44be55.json`). Then we remove a fork sooner than we would have to.
+- **We don't know if waking is really faster than a new fork,** and the rule rests on that: 112 against 294 ms, from other runs. In our first run of
+  sleeping forks, waking took longer for two of three: 4,239 ms against 2,473 for a new one, 5,612 against 3,831, and 1,441 against 2,067 the
+  other way round. In the second, one fork woke eleven times in 277 to 308 ms, and five new ones took 332 to 393. But after half an hour asleep it
+  took 712 ms, once, and half an hour is what the rule lets a fork sleep. The computer was busy both times, so these times prove little. If waking
+  is not faster, sleeping never pays, and the rule would remove idle forks without ever putting one to sleep.
+- Once a fork has slept, a `control` from before we counted sleeps can't read the machines in that ledger any more: it takes the new field for
+  damage. The format number of the file is the same, so nothing says that the program is too old.
+- An idle private fork goes to sleep after 379 seconds and is removed after 2,184 (36 minutes), or sooner if it has slept before. A rule
+  works these times out from what a fork costs, and they are only as good as its numbers. The room that a sleep takes was measured
+  in two runs, on a busy computer, with four forks. That one waited second is worth 1 GiB of memory for a minute is our choice. For the
+  112 ms of a wake the output is not stored. Apart from the sleeps the times are the same for every fork, because virtax doesn't say
+  how much memory one machine uses.
 - After a yes, the fork of the trial stays until these times are over, beside the new fork of its person. Nobody can reach it any
   more, and it needs its memory and its disk until then.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
   browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
 - The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
-  cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
+  cases our old guesses (10 minutes, 24 hours) cost less than the rule, and in another one always deleting did
+  (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
@@ -522,9 +540,29 @@ State them plainly. The README and the video script are written from this file.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 - **Many of our tests with Docker make networks of their own and remove them:** `guests/class-app/test` (also with `--serve`), `releases/test`,
-  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others, and so does the demo. On a computer with Tailscale, each network that is
+  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others. On a computer with Tailscale, each network that is
   made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
   result). `docker build`, and a container on Docker's default bridge, did not do that.
+- **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
+  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only. It plays three recorded wishes, and any other one comes back (#213).
+  - **It has run on one usual Linux computer only:** Debian 13 (kernel 7.3.4, AppArmor on) with Docker 29.10.2, on 25 December, not by its authors. `demo/test` passed
+    in its one run without the wishes and in its one run with them. A script found the three places right in Firefox 153.9 and Chromium 156, and it made, tried and
+    kept a wish in Firefox, all without a visible window. No person has done that yet. Everything else that we tried ran in containers on a Windows PC: with Docker
+    Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried WSL, a Mac, rootless Docker or SELinux.
+  - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
+    container for each person would end that. The demo plays only recorded answers, and we have read their code.
+  - A program in a version can still get a crash dump onto the disk of the computer if it sets its own limit for one to 0 and then crashes, and if the crash
+    handler of the computer doesn't ask for that limit. The one of WSL doesn't (tried on 25 December). That of systemd does, by
+    [its manual](https://man7.org/linux/man-pages/man8/systemd-coredump.8.html).
+  - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
+    remote Docker.
+  - After `kill -9`, the containers of the versions stay until the next start: four, and up to eight of wishes. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
+  - If the relay beside a version turns bad, the demo gives that version up. The relay itself runs on until the demo ends, with half a processor at most.
+  - If one of the first four containers dies, nobody makes it again, and the terminal says nothing. If it is the one of the normal app, that hits everybody without
+    a version, and every wish. A new start of the demo helps.
+  - A `docker` command that hangs has no time limit. No new version comes then, and Ctrl-C waits for it too, so only `kill -9` ends the demo.
+  - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
+  - If a recorded answer ever failed its test, the page would say "We tried three times and it didn't work." The demo has tried once and has no second answer.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran

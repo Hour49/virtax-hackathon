@@ -43,7 +43,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 ## Layers
 
 ```text
- apps/        control, doorman, bench          start things and wire them together
+ apps/        control, doorman, bench, demo    start things and wire them together
    |
  adapters/    virtax, postgres, sqlite, llm    talk to the outside world
    |
@@ -70,6 +70,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper`. `testkit` only in its tests and behind the feature `offline` |
 | `apps/doorman` | The host service | `core`, tokio, `hyper` and `tonic` with their helpers, virtax's `hosted.proto`. No database library |
 | `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
+| `apps/demo` | The demo without virtax, in [specs/09-evidence.md](specs/09-evidence.md#the-demo-without-virtax). It uses `control` as a library | Everything |
 
 **Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.
 

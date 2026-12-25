@@ -155,6 +155,7 @@ fn its_row_in_the_ledger_counts_and_is_never_changed() {
                 disk: stage.platform.disk(&machine).unwrap(),
                 network: network.clone(),
                 last_used: stage.clock.now(),
+                sleeps: 0,
                 id: machine.clone(),
             };
             stage.ledger.save_machine(&row).await.unwrap();

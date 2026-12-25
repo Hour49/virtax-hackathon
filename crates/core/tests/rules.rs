@@ -80,6 +80,7 @@ fn good() -> Case {
             disk: DiskId::new("disk-1").unwrap(),
             network: NetworkId::new("net-1").unwrap(),
             last_used: at(90),
+            sleeps: 0,
         }),
         pass: PassFor {
             person: person("ana"),
