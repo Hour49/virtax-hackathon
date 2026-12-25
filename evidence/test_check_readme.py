@@ -494,6 +494,7 @@ CHANGES = {
     "the first planted run is a normal one": ([UPDATE, PLANTED_ROW], the_planted_run_is_a_normal_one, [-1, 1, -1]),
     "the first run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(newest=False)), [-1, 1]),
     "the newest run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(newest=True)), [-1, 1]),
+    "the run after them had a planted mistake": ([UPDATE], lambda: once("evidence/golden-2/results/golden-2-2026-12-25-091235.txt", NOT_PLANTED, f"{PLANTED}missed-deadlines"), [-1, 1]),
     "a new version doesn't run at the end": ([UPDATE], one_new_version_that_does_not_run, [-1]),
     "a save was given back": ([UPDATE], lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
     "a save is on no page": ([UPDATE], lambda: looks(lambda saves, save: [one for one in saves if one != save]), [-1]),
@@ -684,7 +685,7 @@ class CheckReadme(unittest.TestCase):
         code, said = check({new: read(normal)})
         self.assertEqual(code, 1, said)
         [(where, line)] = [red for red in failed(said) if red[0].startswith(UPDATE)]
-        self.assertIn('it has "{} after them" 0 times, and once was wanted', line)
+        self.assertIn("after the last that passed", line)
         code, said = check({new: once(normal, NOT_PLANTED, f"{PLANTED}missed-deadlines")[normal]})
         differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
         self.assertEqual((code, differ), (1, [1]), said)

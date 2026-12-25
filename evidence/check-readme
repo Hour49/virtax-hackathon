@@ -238,8 +238,8 @@ def an_update(root, row):
         Count("at most {} pairs of pages", [(max(int(pairs) for _, pairs, _ in looked), "pairs of pages that the owner got for one question, at most", run)]),
         Count("{} more that differ were only named", [(len(pages), "pages of the steps of missed-deadlines that were only named", run)]),
         Count("{} runs between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
-        # Only if there is one: the row has nothing to say of none, and then may not say it.
-        *([Count("{} after them", [runs.did_not_pass("after", "after the last that passed")])] if runs.after else []),
+        # Of none the row has nothing to say.
+        *([Count("{} after them", [runs.did_not_pass("after", "after the last that passed")])] if runs.after or "after them" in row else []),
         Count("{} before them", [runs.did_not_pass("earlier", "before the first that passed")]),
         Count("{} runs with planted mistakes", [runs.with_mistakes()]),
     ]
@@ -582,30 +582,50 @@ def our_last_update(root):
         raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
-    return [Count("In the last run on virtax, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
+    return [Count("In the last run on virtax that passed, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
         wishes, (len(moved), "wishes whose new version runs at the end", f"{run}.txt"), wishes,
         (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
     ])]
 
 
+def its_pages(root, run):
+    """How many pages people opened in this run, how many of them were an error page of ours, and the file that says so."""
+    showed = run.with_name(f"{run.stem}-pages.txt")
+    looks = [line.split()[3] for line in text(showed).splitlines()]
+    # "told-it-is-slow" is the "broken" of the runs before: our own 503, by a newer name of the live script.
+    return len(looks), sum(look in ("broken", "told-it-is-slow") for look in looks), str(showed.relative_to(root))
+
+
 def our_updates(root):
     runs = updates(root)
-    failed = max(path for path in runs.normal if path not in runs.passed)
-    showed = failed.with_name(f"{failed.stem}-pages.txt")
-    looks = [line.split()[3] for line in text(showed).splitlines()]
-    pages = str(showed.relative_to(root))
-    last = max(runs.passed)
+    failed, last = max(runs.between), max(runs.passed)
+    looks, broken, pages = its_pages(root, failed)
     record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
         Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", str(last.relative_to(root)))]),
         Count("The update failed {} between the {} passes: first", [
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
-        Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the last run that did not pass", pages), (len(looks), "pages of the last run that did not pass", pages)]),
-        Count("{} normal runs with the repair, and the ledger on another disk, have passed", [
-            (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one that did not, with the ledger on another disk", GOLDEN_2),
+        Count("{} of {} pages was an error page: our ledger", [
+            (broken, "broken pages of the last run between the passes that did not pass", pages), (looks, "pages of the last run between the passes that did not pass", pages),
         ]),
+        Count("{} normal runs with the repair, and the ledger on another disk, have passed", [
+            (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one between them that did not, with the ledger on another disk", GOLDEN_2),
+        ]),
+        *(the_newest_that_failed(root, max(runs.after)) if runs.after else []),
     ]
+
+
+def the_newest_that_failed(root, run):
+    """It came after all that passed."""
+    versions, moved = moved_of(run)
+    if len(moved) != len(versions):
+        raise Wrong(f"in {run.name} {len(moved)} of {len(versions)} wishes came along, and the README says all")
+    looks, broken, pages = its_pages(root, run)
+    name = str(run.relative_to(root))
+    return [Count("The newest run failed too: all {} wishes came along, but {} of {} pages was an error page", [
+        (len(moved), "wishes whose new version runs at the end", name), (broken, "error pages of the newest run", pages), (looks, "pages of the newest run", pages),
+    ])]
 
 
 def our_ways(root):

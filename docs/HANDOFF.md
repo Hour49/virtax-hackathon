@@ -2,10 +2,10 @@
 
 Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32; run 15, the film: 06:26; run 16: 09:33)
+## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32; run 15, the film: 06:26; run 16: 09:33; run 17: 11:12)
 
 - **Golden path 1, a wish, has passed on virtax four times, with two different sentences.** The runs and what they don't show are below.
-- **Golden path 2, an update, has passed on virtax six times (runs 8, 10, 13, 14, 15 and 16)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
+- **Golden path 2, an update, has passed on virtax six times (runs 8, 10, 13, 14, 15 and 16)** and failed three times since the first pass (runs 9, 12 and 17). In run 17, the newest one and the first with the entry for the renamed label (#144), all four wishes came along, and it is red: 1 of 755 pages was an error page, before the switch, and why is not proven. Never say the first without the second. A run with two planted mistakes passed too and is counted apart.
 - **Batch 13 is on `next` and `main` (28955c4a, 22:21):** 2,905 passed, 0 failed, 76 ignored, with real Postgres, a whole update and a whole wish in containers, 11 tests of the releases and a clean secret scan.
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.

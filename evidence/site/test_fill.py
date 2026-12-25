@@ -28,6 +28,7 @@ import fill  # noqa: E402
 RUN_7 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-131008.txt").read_text(encoding="utf-8")
 RUN_8 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-150835.txt").read_text(encoding="utf-8")
 RUN_12 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-181506.txt").read_text(encoding="utf-8")
+RUN_17 = (EVIDENCE / "golden-2/results/golden-2-2026-12-25-091235.txt").read_text(encoding="utf-8")
 # The filmed run: a script moved a pointer over the owner's pages in a browser.
 FILMED = (EVIDENCE / "golden-2/results/golden-2-2026-12-25-041815.txt").read_text(encoding="utf-8")
 TEMPLATE = (HERE / "index.template.html").read_text(encoding="utf-8")
@@ -561,15 +562,16 @@ class Writes(unittest.TestCase):
 
     def test_the_pause_that_three_pages_tell_of_is_done_in_the_ledger_of_the_run(self):
         """The run's output has no line about it. Its ledger has the steps of the switch, each with "done" or not."""
-        said = "One update on virtax has had that pause, on 25 December 2026, and nothing was killed in it."
+        said = "Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them."
         for page in ("end-it/build", "break-it/page", "site/index.template.html"):
             self.assertEqual((EVIDENCE / page).read_text(encoding="utf-8").count(said), 1, page)
-        with closing(sqlite3.connect(f"file:{EVIDENCE}/golden-2/results/golden-2-2026-12-25-072530.ledger?mode=ro&immutable=1", uri=True)) as ledger:
-            [(state, rest)] = ledger.execute("SELECT state, rest FROM operations WHERE kind = 'updates/switch'")
-        steps = json.loads(rest)["steps"]
-        names = [step["name"] for step in steps]
-        self.assertEqual(names[4:8], ["stand still", "take the point", "wait for the point", "go on"])
-        self.assertEqual((state, [name for name, step in zip(names, steps) if "done" not in step["state"]]), ("done", []))
+        for run in ("072530", "091235"):
+            with closing(sqlite3.connect(f"file:{EVIDENCE}/golden-2/results/golden-2-2026-12-25-{run}.ledger?mode=ro&immutable=1", uri=True)) as ledger:
+                [(state, rest)] = ledger.execute("SELECT state, rest FROM operations WHERE kind = 'updates/switch'")
+            steps = json.loads(rest)["steps"]
+            names = [step["name"] for step in steps]
+            self.assertEqual(names[4:8], ["stand still", "take the point", "wait for the point", "go on"], run)
+            self.assertEqual((state, [name for name, step in zip(names, steps) if "done" not in step["state"]]), ("done", []), run)
 
     def test_nothing_is_written_if_lines_and_record_name_other_wishes_or_nobody_pressed(self):
         lines, records = (only_read(RUN_13, "put-away", parts=(part,)) for part in ("line", "record"))
@@ -638,6 +640,7 @@ class Writes(unittest.TestCase):
         # Why a later run did not pass is said only if its one failed check is the one about broken pages.
         other = RUN_12.replace("    ok  ", "FAILED  ", 1)
         for said, words in ((RUN_12, "1 later run did not pass: 1 of its 685 looks at a page showed an error page, and every answered save was there."),
+                            (RUN_17, "1 later run did not pass: 1 of its 755 looks at a page showed an error page, and every answered save was there."),
                             (other, "1 later run did not pass.")):
             filled = Filled(RUN_8, "--draft", beside={later: said})
             self.assertEqual(filled.code, 0, filled.said)
