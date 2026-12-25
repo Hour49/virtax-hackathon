@@ -77,7 +77,8 @@ stage_up
 starts_pages
 TESTS=$HERE/../../apps/control/tests own bash "$HERE/strip-live.sh" "$work" "$mark" "$STAGE_RUN/frame" >"$STAGE_RUN/strip.txt" 2>&1 &
 remember $!
-back "title=Our script holds the database at this step, so that the kill hits it, and starts the server again. A script types the kill and moves the pointer"
+# One line, and the page hides a second one: at most 118 signs.
+back "title=Our script holds the database here so the kill hits it, types the kill, moves the pointer and starts the server again"
 
 says "Mira writes to Cai"
 win mira 960 96 960 920 "$app" app
