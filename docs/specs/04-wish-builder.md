@@ -90,7 +90,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 ## What the owner's checks say about it
 
-*Built on 25 December, and tested on fakes only, not on virtax.*
+*Built on 25 December and tested on fakes. On virtax they ran in one run of golden path 1, on two wishes, and passed. Nobody has seen the warning there yet.*
 
 **Why.** An update refuses a version that fails a check of the owner. Before this was built, nobody ran these checks when a wish was made, so a person could say yes to a version that will not come along. Wish 5 of our ten is like that: it writes "tomorrow" in place of a date, and the owner's check looks for the date ([faults](../../evidence/faults/README.md), "Why, in the first run", point 5).
 

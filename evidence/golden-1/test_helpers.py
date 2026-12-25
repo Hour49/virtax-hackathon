@@ -1,4 +1,4 @@
-"""What own_test, red_without and cards_of in helpers.sh make of what the builder writes into the log and into the ledger, and
+"""What own_test, red_without, owner_checks_of and cards_of in helpers.sh make of what the builder writes into the log and into the ledger, and
 what the end of live.sh says about the AI."""
 import json
 import sqlite3
@@ -106,6 +106,11 @@ def cards(*missing, shown=()):
     return {"name": "cards", "state": {"done": {"cards": {"shown": list(shown), "missing": list(missing)}}}}
 
 
+def blocks(**missed):
+    return {"name": "blocks", "state": {"done": {"missed": {"not_noticed": [], "not_looked_at": [], **missed}}}}
+
+
+PASSED = blocks(owner_checks="passed")
 SHOWN = cards({"bad": 2}, {"not_shown": 3}, shown=["Work handed in late counts as missed."])
 STUBS = r"""
 . "$1/apps/control/tests/live-helpers.sh"; . "$2/helpers.sh"; . "$2/behind.sh"
@@ -114,7 +119,7 @@ look() { :; }; stop_control() { :; }; of_the_account() { :; }
 """
 
 
-def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards"), unpaid=()):
+def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards"), unpaid=(), owner=(PASSED, PASSED)):
     """The last part of live.sh itself, with a ledger in which the two wishes have these steps: its exit code and its red lines."""
     script = (HERE / "live.sh").read_text()
     begin = script.index('part "the AI, and what is kept"')
@@ -131,7 +136,7 @@ def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards")
         (work / "control.said").write_text("".join(line("true", wish=wish) * 2 for wish in (WISH, OTHER)))
         base = sqlite3.connect(work / "live.ledger")
         base.execute("CREATE TABLE operations (place INTEGER PRIMARY KEY, id TEXT, kind TEXT, state TEXT, rest TEXT)")
-        for who, wish, steps in (("parent-1", WISH, first), ("parent-2", OTHER, second)):
+        for who, wish, steps in (("parent-1", WISH, [owner[0], *first]), ("parent-2", OTHER, [owner[1], *second])):
             (work / f"build-{who}").write_text(f"{wish} hash point\n")
             rest = {"input": {"wish": {"author": who, "version": wish}}, "steps": [FROZEN, *steps]}
             base.execute("INSERT INTO operations (id, kind, state, rest) VALUES (?, 'build-wish', 'done', ?)", (who, json.dumps(rest)))
@@ -140,6 +145,29 @@ def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards")
         command = ["bash", "-euo", "pipefail", "-c", STUBS + script[begin:], "live.sh", str(HERE.parents[1]), str(HERE), folder]
         ran = subprocess.run(command, capture_output=True, text=True)
         return ran.returncode, [said for said in ran.stdout.splitlines() if said.startswith("FAILED")], ran.stdout + ran.stderr
+
+
+class TheOwnersChecks(unittest.TestCase):
+    def test_it_says_what_they_said_and_a_warning_is_not_red(self):
+        fails = blocks(owner_checks={"fails": {"role": "teacher", "misses": {"text": "22 Jan 2027, 09:30 UTC"}}})
+        code, red, said = end_of_live([SHOWN], [SHOWN], owner=(PASSED, fails))
+        self.assertEqual((code, red), (0, []), said)
+        self.assertIn("the owner's checks on parent-1's wish, before the yes: all passed\n", said)
+        self.assertIn('the owner\'s checks on parent-2\'s wish, before the yes: one fails, as teacher: {"text": "22 Jan 2027, 09:30 UTC"}\n', said)
+
+    def test_a_wish_about_which_nobody_asked_them_is_red(self):
+        for its, why in (
+            (blocks(owner_checks="not_tried"), "not tried"),
+            (blocks(), "nobody knows"),
+            ({"name": "blocks", "state": "waiting"}, "nobody knows"),
+            ({"name": "blocks", "state": {"done": "skipped"}}, "nobody knows"),
+            ({"name": "another", "state": PASSED["state"]}, "nobody knows"),
+        ):
+            for owner, who in (((its, PASSED), "parent-1"), ((PASSED, its), "parent-2")):
+                with self.subTest(why=why, who=who):
+                    code, red, said = end_of_live([SHOWN], [SHOWN], owner=owner)
+                    self.assertEqual(code, 1, said)
+                    self.assertEqual(red, [f"FAILED  the owner's checks ran on {who}'s wish before the yes, and have a clear answer: wanted 'yes', got '{why}'"])
 
 
 class TheCards(unittest.TestCase):

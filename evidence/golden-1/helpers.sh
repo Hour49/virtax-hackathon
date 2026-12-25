@@ -84,6 +84,32 @@ sys.exit(1)
 EOF
 }
 
+# What the owner's checks of the live release said about the wish before the yes (crates/wishes/src/build/owner_checks.rs). A
+# wish without a clear answer is built all the same, so nothing else would show that nobody asked. Ask when `control` has ended.
+owner_checks_of() { # LEDGER-FILE VERSION
+    python3 - "$1" "$2" <<'EOF' || echo "nobody knows"
+import json, sqlite3, sys
+base = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+for (rest,) in base.execute("SELECT rest FROM operations WHERE kind = 'build-wish'"):
+    work = json.loads(rest)
+    if work["input"]["wish"]["version"] != sys.argv[2]:
+        continue
+    for state in (step["state"] for step in work["steps"] if step["name"] == "blocks"):
+        done = state.get("done") if isinstance(state, dict) else None
+        said = done["missed"].get("owner_checks") if isinstance(done, dict) and "missed" in done else None
+        if said == "passed":
+            print("all passed")
+        elif said == "not_tried":
+            print("not tried")
+        elif isinstance(said, dict) and "fails" in said:
+            print(f"one fails, as {said['fails']['role']}: {json.dumps(said['fails']['misses'], ensure_ascii=False)}")
+        else:
+            continue
+        sys.exit()
+sys.exit(1)
+EOF
+}
+
 # They don't get our end of the program's input, or it would not end with this script. Their browser puts its folder into
 # ours, so it goes with it, and its command line shows whose it is.
 start_people() { # SECONDS ARGUMENT...: of people.js
