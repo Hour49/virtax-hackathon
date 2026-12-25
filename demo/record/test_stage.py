@@ -62,7 +62,7 @@ FAKES = {
     "bin/chrome": BROWSER,
     # Windows of other programs are there all the time.
     "bin/xwininfo": BASH + '''printf ' 0x1 "a window of somebody"\\n 0x2 "another"\\n'\n''',
-    "bin/xterm": BASH + 'env >"$FOLDER/state/xterm.tmp" && mv "$FOLDER/state/xterm.tmp" "$FOLDER/state/xterm.env"\nexec sleep infinity\n',
+    "bin/xterm": BASH + 'echo "$*" >"$FOLDER/state/xterm.words"\nenv >"$FOLDER/state/xterm.tmp" && mv "$FOLDER/state/xterm.tmp" "$FOLDER/state/xterm.env"\nexec sleep infinity\n',
     # SCREEN_DIES: as the real one when its screen goes away in the middle (tried with a real Xvfb on 24 December 2026,
     # #237): it writes what it has, and ends with 0, or with 187 if it was started with -xerror.
     # With state/film-stays it goes on until a SIGINT, as the real one until its -t, and ends with 255 then. bash
@@ -93,11 +93,12 @@ const script = fs.readFileSync(page, "utf8").match(/<script>([\s\S]*?)<\/script>
 (async () => {
   const said = [];
   for (const one of JSON.parse(cases)) {
-    const words = {textContent: "", className: ""};
+    const words = {textContent: "", className: ""}, clock = {textContent: "", hidden: false};
     const other = {textContent: "", className: "", dataset: {}, replaceChildren() {}, append() {}};
     const world = {
-      document: {getElementById: id => (id === "words" ? words : other), createElement: () => other},
+      document: {getElementById: id => (id === "words" ? words : id === "clock" ? clock : other), createElement: () => other},
       fetch: async name => {
+        if (name === "layout.txt" && typeof one.layout === "string") return {text: async () => one.layout};
         if (name !== "status.json" || one.file === null) throw new Error("no such file");
         return {json: async () => JSON.parse(one.file), text: async () => one.file};
       },
@@ -106,7 +107,8 @@ const script = fs.readFileSync(page, "utf8").match(/<script>([\s\S]*?)<\/script>
     };
     vm.runInNewContext(script, world);
     await world.status();
-    said.push([words.className, words.textContent]);
+    await world.layout();
+    said.push("layout" in one ? [clock.hidden, clock.textContent !== ""] : [words.className, words.textContent]);
   }
   console.log(JSON.stringify(said));
 })();
@@ -335,13 +337,34 @@ class TheStage(unittest.TestCase):
         self.assertIsNone(theirs.poll(), "a program that the stage did not start was ended")
 
     def test_a_rate_or_a_patience_that_is_no_whole_number_is_refused_before_anything_starts(self):
-        for name, value in (("STAGE_RATE", "fast"), ("STAGE_RATE", "0"), ("STAGE_RATE", "29.97"), ("STAGE_PATIENCE", "soon")):
+        # Letters of a terminal under 18 points are under 24 px (docs/DEMO.md, "Rules for the recording").
+        for name, value in (("STAGE_RATE", "fast"), ("STAGE_RATE", "0"), ("STAGE_RATE", "29.97"), ("STAGE_PATIENCE", "soon"),
+                            ("STAGE_TERM_POINTS", "17"), ("STAGE_TERM_POINTS", "9"), ("STAGE_TERM_POINTS", "large"), ("STAGE_TERM_POINTS", "24.5")):
             with self.subTest(name=name, value=value):
                 stage = self.stage("stage_up; echo up", **{name: value})
                 code, said = stage.ended()
                 self.assertEqual(code, 1, said)
                 self.assertIn(f"{name} has to be a whole number", said)
                 self.assertEqual((stage.started("xvfb"), stage.run_folder()), ([], None))
+        stage = self.stage("stage_up; echo up", STAGE_POINTER="no")
+        code, said = stage.ended()
+        self.assertEqual(code, 1, said)
+        self.assertIn("STAGE_POINTER has to be 0 or 1", said)
+        self.assertEqual((stage.started("xvfb"), stage.run_folder()), ([], None))
+
+    def test_a_terminals_letters_and_the_pointer_of_a_take_are_as_asked_and_as_always_without_a_word(self):
+        for env, points, pointer in (({}, "18", "1"), ({"STAGE_TERM_POINTS": "24", "STAGE_POINTER": "0"}, "24", "0")):
+            with self.subTest(points=points):
+                stage = self.stage("stage_up; term lines 0 0 10 10 bash; take one 1; still one; echo up; read -r _", **env)
+                stage.up()
+                end = time.monotonic() + PATIENCE
+                while not (stage.state / "xterm.env").exists():
+                    self.assertLess(time.monotonic(), end, "the terminal did not start")
+                    time.sleep(0.05)
+                self.assertIn(f" -fs {points} ", (stage.state / "xterm.words").read_text())
+                take, still = (stage.state / "ffmpeg.calls").read_text().splitlines()
+                self.assertIn(f" -draw_mouse {pointer} ", take)
+                self.assertIn(f" -draw_mouse {pointer} ", still)
 
     def test_the_profiles_go_where_STAGE_PROFILES_says_one_folder_for_each_run_and_the_browser_gets_its_extra_words(self):
         stage = self.stage("stage_up; echo up; read -r _ || true")
@@ -481,9 +504,11 @@ class TheStage(unittest.TestCase):
         sizes = [int(size) for size in re.findall(r"(?:font|font-size):[^;}]*?(\d+)px", style)]
         self.assertGreaterEqual(len(sizes), 6)
         self.assertEqual([size for size in sizes if size < 24], [])
-        self.assertEqual([size for size in re.findall(r"-fs (\d+)", (RECORD / "lib.sh").read_text()) if int(size) < 18], [])
         # A browser of a person is at 150 % unless its line says otherwise. Only the page behind the windows is at 100 %.
         lib, rehearse = (RECORD / "lib.sh").read_text(), (RECORD / "rehearse.sh").read_text()
+        # A terminal has 18 points unless a script asks for more: stage_up refuses less (tested above).
+        self.assertEqual(re.findall(r"-fs (\S+)", lib), ['"$STAGE_TERM_POINTS"'])
+        self.assertIn("STAGE_TERM_POINTS=${STAGE_TERM_POINTS:-18}\n", lib)
         self.assertIn("scale=${8:-1.5}", lib)
         self.assertEqual(re.findall(r"^win .* (?:app|bar) [0-9.]+$", rehearse, re.M), [])
 
@@ -500,6 +525,13 @@ class ThePageBehindTheWindows(unittest.TestCase):
             ["", "release-1 | saves: open"], ["", "release-1 | saves: open"],
             ["stale", "the strip has no answer for 5 s"], ["stale", "the strip has no answer for 42 s"],
             ["stale", "the strip has no answer"], ["stale", "the strip has no answer"], ["stale", "the strip has no answer"]])
+
+    def test_the_clock_is_there_unless_the_layout_says_clock_no(self):
+        # Each answer: whether the clock is hidden, and whether it has a time written in it.
+        cases = [{"file": None, "now": 1_000_300, "layout": layout} for layout in ("n1=The run&s1=One run", "n1=The run&s1=One run&clock=no", "clock=yes", "")]
+        done = subprocess.run(["node", "-e", IN_NODE, str(RECORD / "frame/frame.html"), json.dumps(cases)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [[False, True], [True, True], [False, True], [False, True]])
 
 
 if __name__ == "__main__":

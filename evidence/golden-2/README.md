@@ -70,7 +70,7 @@ went through the owner's real pages, with requests to them and not with a browse
   test jobs of ours did.
 - **The AI:** four questions, 0.74 dollars at list prices.
 - **What it does not show:** it is one run. One normal run with the repair has passed, which does not prove that the cause is gone. The two small jobs of ours ran in its first two minutes, before the
-  update began. The computer was a busy desktop, so the times say nothing about a real server. Wish 3 did not come along, as in every run that passed, and as expected: its check looks for a label that release 2 has renamed.
+  update began. The computer was a busy desktop, so the times say nothing about a real server. Wish 3 did not come along, as in every run that passed, and as expected: its check looks for a label that release 2 has renamed. Git's version, the first try, has a broken page too (see run 14).
 
 ## Run 12, 24 December 2026, 20:15 (`results/golden-2-2026-12-24-181506*`, commit 8632ad6)
 
@@ -154,7 +154,7 @@ and nobody helped by hand.
 | 1, two deadlines missed | The merge broke a page, and its own check saw that. The AI built it again with one question. The comparison said "looks different", the owner said yes, and it came along |
 | 9, messages put away | The merge did not fit. The AI built it again with one question, then the same. The message that was put away is still away |
 | 11, tasks handed in | Git alone moved it, and all three tests passed. Nobody was asked |
-| 3, this week | Failed its own check three times, as expected (its check looks for a label that release 2 has renamed). Its person stays on the old version, which was tested as safe |
+| 3, this week | Failed its own check three times, as expected: git's version had a broken page (502), and the AI's two versions failed at a label that release 2 has renamed and the check still looks for. Its person stays on the old version, which was tested as safe |
 
 - **Pages:** 500 looks by five people, and none was broken. The slowest took 1.6 s. One person was told once that the app is newer now, 0.7 s after the switch.
 - **Saves:** 33 were answered with "saved", and each is in the database once. The longest wait during the switch was 0.3 s. None had to be given back in this run.

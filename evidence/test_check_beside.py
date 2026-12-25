@@ -20,6 +20,7 @@ MEMORY = "spikes/live/results/g2-{}-run{}.json"
 COPIES = "spikes/live/results/postgres-single.json"
 OTHERS = "evidence/others/brun-2013-figure-4.json"
 SECONDS = "crates/fleet/src/policy/tests.rs"
+SLEEPS = "evidence/machines/tries/often-2026-12-25-5f44be55.json"
 
 
 def lines(said, title):
@@ -114,6 +115,31 @@ def a_run_less(run):
     return {f"{run}.txt": None}
 
 
+def the_storage(change):
+    """What the storage held in the run of the fork that slept often is changed: `change` gets the run."""
+    return with_json(SLEEPS, lambda result: change(result["runs"][0]["outcome"]["worked"]))
+
+
+def nothing_came_back_after_the_sixth_sleep(run):
+    """So all that came later is as much more."""
+    missing = run["cycles"][5]["asleep"]["stored"]["used"] - run["cycles"][5]["awake"]["stored"]["used"]
+    later = [look for cycle in run["cycles"][6:] for look in (cycle["asleep"], cycle["awake"])]
+    for look in (run["cycles"][5]["awake"], *later, run["asleep"], run["later"], run["awake_later"]):
+        look["stored"]["used"] += missing
+
+
+def some_came_back_during_the_long_sleep(run):
+    run["later"]["stored"]["used"] -= 64 * 2**20
+
+
+def some_was_left_after_the_fork(run):
+    run["removed"]["stored"]["used"] += 64 * 2**20
+
+
+def a_sleep_took_no_room(run):
+    run["cycles"][1]["asleep"]["stored"]["used"] = run["cycles"][0]["awake"]["stored"]["used"]
+
+
 # The parts that turn red, one change in the raw files, and what the red lines are about.
 RAW = {
     "a container needs more": ([OUTSIDE, SITE], lambda: more_memory("containers-10"), "container"),
@@ -132,6 +158,11 @@ RAW = {
     "a page less was unavailable after a merge": ([OUTSIDE, SITE], lambda: a_merge(8, the_page_was_there), "unavailable"),
     "a harmless change less": ([OUTSIDE], lambda: with_json(faults(), lambda result: [first("H")(result) for _ in range(20)]), "harmless"),
     "other times for the idle forks": ([SITE], lambda: once(SECONDS, "(22, 256, (408, ", "(22, 256, (409, "), "idle"),
+    "a sleep less": ([SITE], lambda: the_storage(lambda run: run["cycles"].pop(0)), "sleeps of the fork"),
+    "a wake gave nothing back": ([SITE], lambda: the_storage(nothing_came_back_after_the_sixth_sleep), "less after a wake"),
+    "some came back while it slept": ([SITE], lambda: the_storage(some_came_back_during_the_long_sleep), "while the fork slept"),
+    "a sleep took no room": ([SITE], lambda: the_storage(a_sleep_took_no_room), "not each sleep took more room"),
+    "something was left of the fork": ([SITE], lambda: the_storage(some_was_left_after_the_fork), "did not give back all"),
 }
 
 
@@ -232,6 +263,7 @@ class TheTemplate(unittest.TestCase):
         text = read(TEMPLATE)
         wanted = {
             "a fork": r"One more fork added (\d+) MiB", "a machine": r"one more whole machine (\d+)", "the idle fork": r"after (\d+) seconds",
+            "the sleeps": r"run of (\d+) sleeps", "how often a part came back": r"gave a part back (twice)",
             "wishes that came along": r"<b>(\d+) of 10</b> wishes came along", "the target": r"written down (\d+) as the target",
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
             "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
