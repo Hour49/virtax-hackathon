@@ -245,6 +245,13 @@ const TESTS = {
     await page.end();
   },
 
+  async "on a phone every field of a save ends where its list ends"({ browser, url }) {
+    const page = await open(browser, url, { size: [390, 844] });
+    const out = await page.tab.locator("#operations").evaluate((list) => [...list.querySelectorAll("input")].map((one) => one.getBoundingClientRect().right - list.getBoundingClientRect().right));
+    assert.ok(out.length > 1 && out.every((more) => more < 1), `px past the end: ${out}`);
+    await page.end();
+  },
+
   async "typed spaces stay spaces, and what is pasted leaves its looks behind"({ browser, url }) {
     const page = await open(browser, url);
     await page.type(" for you");
