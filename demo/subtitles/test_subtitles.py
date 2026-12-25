@@ -85,9 +85,9 @@ class Shape(unittest.TestCase):
         self.assertIn("0.80 s, at least 0.83", self.wrong(Cue(0, 0.8, "Short.")))
         self.assertIn("7.10 s, at most 7", self.wrong(Cue(0, 7.1, "Long.")))
 
-    def test_the_film_has_180_seconds(self):
-        self.assertEqual(self.wrong(Cue(178, 180, "The end.")), "")
-        self.assertIn("it ends after 180 s", self.wrong(Cue(178, 180.1, "The end.")))
+    def test_the_film_has_178_seconds(self):
+        self.assertEqual(self.wrong(Cue(176, 178, "The end.")), "")
+        self.assertIn("it ends after 178 s", self.wrong(Cue(176, 178.1, "The end.")))
 
     def test_no_subtitle_at_all_is_not_right(self):
         self.assertIn("there is no subtitle", self.wrong())
@@ -172,7 +172,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(times({}), times({"switch": (17.0, 2.4), "page-back": (6.5, 3.0)}))
         for name, start, end in times({"switch": (17.0, 2.4)}):
             self.assertEqual(start, subtitles.second(name))
-        self.assertEqual(times({})[-1][2], 180)
+        self.assertEqual(times({})[-1][2], 178)
 
     def test_nothing_stands_in_the_pause_and_the_words_are_on_their_side_of_it(self):
         for name, begins, last, first in (("switch", 60 + 17, "On that copy every wish", "Killed before this mark"), ("page-back", 6.5, "We kill it", "Nobody lost anything")):

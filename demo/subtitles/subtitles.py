@@ -6,11 +6,11 @@
   subtitles.py burn CUT FILE.srt FILM.mp4 OUT.mp4 [--from SECOND]
                                                    the film with them in the picture. SECOND: where FILM begins in the cut
 
-CUT is "film" (the plan of 180 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
+CUT is "film" (the plan of 178 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
 on the screen itself (who clicks, where it ran) belongs to the picture. The README beside this file has the limits and their sources.
 
 FORMS: some sentences may be said only under a condition of the plan. If you don't say that it is met, the plan's other words are taken.
-  --with NAME            it is met. Names: kill, mark, red-check, leaf, all-stored, run-stored (the README says what each one asks for)
+  --with NAME            it is met. Names: kill, mark, red-check, leaf, run-stored (the README says what each one asks for)
   --lost N M             the run that we recorded lost N of M answered saves (cut of 165 seconds)
   --not-ended            or: it lost none, but did not get to its end
   --pause NAME=AT,LONG   a pause of the take: page-back (in the shot at 0:00) or switch (at 1:00). AT is the second of its shot in which it
@@ -35,14 +35,14 @@ ROOT = Path(__file__).resolve().parents[2]
 LINE, LINES, FASTEST = 42, 2, 17.0
 # Netflix, General Requirements: 5/6 of a second to 7 seconds. Its timing guide: at least 2 frames between two of them.
 SHORTEST, LONGEST, GAP = 5 / 6, 7.0, 0.1
-FILM = 180
+FILM = 178  # The entry may have 180, and an upload can round a film up
 # How fast the words stand there in a shot that has a pause: about as fast as in the fastest shots without one.
 PACE = 14.5
 # A shot with few words doesn't stretch them: they come at least as fast as this, and then nobody speaks.
 SLOWEST = 10.0
 # The shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover. A shot's name is its beginning in the plan.
 STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
-CUTS = {"film": ("### Shots, 180 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
+CUTS = {"film": ("### Shots, 178 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
 
 # The conditions of the plan, each with what has to be true before somebody names it.
 SWITCHES = {
@@ -50,7 +50,6 @@ SWITCHES = {
     "mark": "that run has a kill on each side of the mark, and says which release was live after each",
     "red-check": "evidence/golden-1/results/red-without-the-change.txt is in next",
     "leaf": "in the take of 0:50 a leaf is asleep and wakes",
-    "all-stored": "everything that the film shows is in next",
     "run-stored": "the output of the run that we recorded is in next",
 }
 # (switch, cut, shot, the words with it, the words without it). All of them stand in the plan. "" leaves the sentence out.
@@ -59,7 +58,6 @@ SENTENCES = (
     ("red-check", "film", "0:31", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
     ("red-check", "165", "0:35", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
     ("leaf", "film", "0:50", "It can sleep until they come back.", ""),
-    ("all-stored", "film", "2:54", "What we showed is in the repository.", "The raw output is in the repository."),
     ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
 )
 LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we recorded did not get to its end."
