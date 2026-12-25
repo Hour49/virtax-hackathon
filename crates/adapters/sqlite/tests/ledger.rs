@@ -374,7 +374,7 @@ async fn old_format_has_its_own_error_and_is_untouched() {
             e,
             OpenError::OldFormat {
                 found: 0,
-                supported: 1
+                supported: 2
             }
         )
     })
@@ -384,13 +384,13 @@ async fn old_format_has_its_own_error_and_is_untouched() {
 #[tokio::test]
 async fn newer_format_has_its_own_error_and_is_untouched() {
     let database = Database::new();
-    files::fixture(&database.path, 2);
+    files::fixture(&database.path, 3);
     refused_untouched(&database, |e| {
         assert_eq!(
             e,
             OpenError::NewerFormat {
-                found: 2,
-                supported: 1
+                found: 3,
+                supported: 2
             }
         )
     })
@@ -408,7 +408,7 @@ async fn new_file_is_sqlite_in_the_current_format() {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
     assert_eq!(
-        version, 1,
+        version, 2,
         "the format marker must describe newly created ledgers too"
     );
     files::integrity(&database.path);

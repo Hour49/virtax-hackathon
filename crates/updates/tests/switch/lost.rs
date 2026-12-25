@@ -343,10 +343,7 @@ fn an_open_yes_outlives_a_lost_switch() {
         let stage = Stage::new();
         let who = person("pupil-5");
         let trial = stage.access()[&who].stored_trial().unwrap().epoch;
-        let yes = AccessChange::Accept {
-            epoch: trial,
-            copy_records: None,
-        };
+        let yes = AccessChange::Accept { epoch: trial };
         stage.change("pupil-5", yes).unwrap();
         let ended = loses(&stage, way, 1);
         assert!(matches!(ended, Ended::PutOff { .. }), "{ended:?}");

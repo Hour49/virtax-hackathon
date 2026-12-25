@@ -2,8 +2,8 @@
 
 use super::cases;
 use crate::build::{
-    Visitor, asked, at, built, epoch, looks_for, operation, person, point, release, renamed,
-    update, version,
+    Visitor, asked, at, built, epoch, family, looks_for, operation, person, point, release,
+    renamed, update, version,
 };
 use serde_json::json;
 use std::pin::Pin;
@@ -15,6 +15,7 @@ use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Change, Ledger, LedgerError, change_version};
 use yours_core::ports::versions::LastFailure;
+use yours_core::sharing::{FactoryPart, FactoryReport, NamedWish, Outcome, SharedWish};
 use yours_core::version::{
     Approval, Base, Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
     Sharing, Silence, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict,
@@ -56,6 +57,10 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_step_changes_alone
         open_work_is_listed_oldest_first
         versions_are_listed_oldest_first
+        where_a_version_stands_changes_alone_and_only_from_what_we_saw
+        a_change_of_sharing_is_not_lost_to_an_older_row
+        a_family_has_one_shared_wish
+        a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone
         updates_are_listed_oldest_first
     }
 }
@@ -544,6 +549,127 @@ async fn versions_are_listed_oldest_first(setup: Setup) {
     let ledger = (setup.open)().await;
     let versions = Ok(vec![built("c"), asked("b"), asked("a")]);
     assert_eq!(ledger.versions().await, versions);
+}
+
+async fn where_a_version_stands_changes_alone_and_only_from_what_we_saw(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let id = version("steps");
+    let (waits, shared) = (Sharing::WaitingForOwner, Sharing::Shared);
+    let no_row = ledger.set_sharing(&id, waits, shared).await;
+    assert_eq!(no_row, Err(LedgerError::Missing));
+
+    let mut row = built("steps");
+    row.cannot_start = true;
+    row.sharing = waits;
+    ledger.save_version(&row).await.unwrap();
+    ledger.save_version(&built("plan")).await.unwrap();
+    let changed = ledger
+        .set_sharing(&id, Sharing::Candidate, Sharing::InFactory)
+        .await;
+    assert_eq!(changed, Err(LedgerError::Changed));
+    assert_eq!(ledger.version(&id).await, Ok(Some(row.clone())));
+    // The second time, nobody has heard the first answer.
+    for _ in 0..2 {
+        ledger.set_sharing(&id, waits, shared).await.unwrap();
+    }
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    row.sharing = shared;
+    assert_eq!(ledger.versions().await, Ok(vec![row, built("plan")]));
+}
+
+/// The row is read, `set_sharing` comes in between, and then the whole row is replaced.
+async fn a_change_of_sharing_is_not_lost_to_an_older_row(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let mut row = built("steps");
+    row.sharing = Sharing::WaitingForOwner;
+    ledger.replace_version(None, &row).await.unwrap();
+    let read = row.clone();
+    let answer = ledger.set_sharing(&row.id, row.sharing, Sharing::Shared);
+    answer.await.unwrap();
+    row.sharing = Sharing::Shared;
+
+    let marked = |now: &VersionRecord| {
+        let mut now = now.clone();
+        now.cannot_start = true;
+        Some(now)
+    };
+    let old = marked(&read).unwrap();
+    let answer = ledger.replace_version(Some(&read), &old).await;
+    assert_eq!(answer, Err(LedgerError::Changed));
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row.clone())));
+
+    let changed = change_version(&*ledger, read, marked).await;
+    assert_eq!(changed, Ok(Change::Stored));
+    row.cannot_start = true;
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row)));
+}
+
+fn a_shared_wish(id: &str) -> SharedWish {
+    let named = |id: &str, author: &str| NamedWish {
+        version: version(id),
+        family: family(id),
+        build: BuildHash(Hash::of(id.as_bytes())),
+        author: person(author),
+    };
+    SharedWish {
+        family: family(id),
+        wishes: vec![named("another", "pupil-2"), named(id, "pupil-1")],
+        joined: [person("pupil-3")].into(),
+        factory: None,
+    }
+}
+
+async fn a_family_has_one_shared_wish(setup: Setup) {
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![]));
+    assert_eq!(ledger.shared_wish(&family("steps")).await, Ok(None));
+    // The names sort the other way round.
+    let (first, second) = (a_shared_wish("steps"), a_shared_wish("plan"));
+    ledger.add_shared_wish(&first).await.unwrap();
+    ledger.add_shared_wish(&second).await.unwrap();
+    let other = SharedWish {
+        joined: [].into(),
+        ..first.clone()
+    };
+    let again = ledger.add_shared_wish(&other).await;
+    assert_eq!(again, Err(LedgerError::AlreadyThere));
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let one = ledger.shared_wish(&family("steps")).await;
+    assert_eq!(one, Ok(Some(first.clone())));
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![first, second]));
+}
+
+async fn a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let (mut wish, other) = (a_shared_wish("steps"), a_shared_wish("plan"));
+    let report = |outcome| FactoryReport {
+        build: BuildHash(Hash::of(b"steps")),
+        found: [(FactoryPart::Marker, outcome)].into(),
+    };
+    let nobody = ledger.add_joined(&wish.family, &person("ana")).await;
+    assert_eq!(nobody, Err(LedgerError::Missing));
+    let nothing = report(Outcome::Passed);
+    let nothing = ledger.set_factory_report(&wish.family, &nothing).await;
+    assert_eq!(nothing, Err(LedgerError::Missing));
+
+    ledger.add_shared_wish(&wish).await.unwrap();
+    ledger.add_shared_wish(&other).await.unwrap();
+    for outcome in [Outcome::Unsure, Outcome::Passed] {
+        let report = report(outcome);
+        let set = ledger.set_factory_report(&wish.family, &report).await;
+        set.unwrap();
+        wish.factory = Some(report);
+        for _ in 0..2 {
+            let name = person(&format!("{outcome:?}").to_lowercase());
+            ledger.add_joined(&wish.family, &name).await.unwrap();
+            wish.joined.insert(name);
+        }
+    }
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.shared_wishes().await, Ok(vec![wish, other]));
 }
 
 /// The last one that is done has made its release live.

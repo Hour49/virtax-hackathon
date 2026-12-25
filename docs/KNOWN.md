@@ -304,6 +304,18 @@ State them plainly. The README and the video script are written from this file.
 
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- Sharing a version is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
+  rows in Postgres. `control` doesn't call it yet. The factory isn't built either, so no real version can get as far as the owner's yes.
+- Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. Their page
+  says so in place of the form, with a way back to the normal app.
+- When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
+  the same patterns of keys. We don't compare what is in a record. Otherwise they start empty, and the old records stay.
+- **An installation from before the rules for sharing (#185) can't be brought along.** Its live database and the stored point of the invented
+  school have an old table of people, and nobody can change a point. Only a new ledger together with a new live database helps, and that begins
+  without the old data. `control` and `first-database` refuse a ledger file of the older format at the start, say so, and leave the file as it is.
+  An older `control` can go on with it. It can't open a ledger that the new one has made.
+  After a new beginning, the machines, disks and points of the old installation stay on virtax until somebody removes them by hand: they have
+  the mark of the old ledger, and the new `control` never touches them.
 - "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
   If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
 - What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
@@ -387,7 +399,7 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
-- Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
+- Not built yet: the pages for sharing a version, and the tool for the final measurements. The owner's page
   about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 14, and the run with a wish made just before), and never by a person in a browser.
 - The building again of wishes by the AI has run on virtax eight times to the end (runs 5, 7, 8 and 10 to 14), with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In the eight runs, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave

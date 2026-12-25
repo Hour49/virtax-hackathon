@@ -367,6 +367,7 @@ async fn a_trial_opens_on_its_own_address_only() {
     let trial = AccessChange::StartTrial {
         version: version("steps"),
         until: school_time().plus(600),
+        copies: None,
     };
     program.change(BEN, &trial).await;
     let trial = program.opens(BEN, "try").await;

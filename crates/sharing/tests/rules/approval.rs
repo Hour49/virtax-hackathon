@@ -131,7 +131,9 @@ fn an_approval_names_the_build_the_owner_and_the_time() {
 fn a_trial_is_no_yes() {
     let mut stage = Stage::waiting();
     let trying = PersonAccess::new_person();
-    let trying = trying.start_trial(version("steps"), at(9_000)).unwrap();
+    let trying = trying
+        .start_trial(version("steps"), None, at(9_000), at(1_000))
+        .unwrap();
     stage.everyone.push((person("otto"), trying));
     assert!(stage.approve("otto", "steps").is_ok());
 }

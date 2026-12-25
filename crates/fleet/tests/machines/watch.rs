@@ -10,7 +10,8 @@ use yours_core::Answer;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{
-    BuildHash, DiskId, MachineId, NetworkId, OperationId, PointId, ReleaseId, UpdateId, VersionId,
+    BuildHash, DiskId, FamilyId, MachineId, NetworkId, OperationId, PersonId, PointId, ReleaseId,
+    UpdateId, VersionId,
 };
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::operation::{Operation, OperationState, StepState};
@@ -21,8 +22,9 @@ use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::platform::{
     Capacity, Disks, Machines, Networks, Phase, PlatformError, Points, Room, Seen, Size, Tag, Which,
 };
+use yours_core::sharing::{FactoryReport, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::platform::{FakePlatform, PlatformCall, Strange};
 use yours_testkit::run;
@@ -528,6 +530,12 @@ watched! { Ledger on ledger;
     approve(approval: &'a Approval) -> (), LedgerError = Call::does("approve");
     take_back(build: &'a BuildHash, at: Time) -> (), LedgerError = Call::does("take back");
     approval(build: &'a BuildHash) -> Option<Approval>, LedgerError = Call::asks("read an approval");
+    set_sharing(version: &'a VersionId, from: Sharing, to: Sharing) -> (), LedgerError = Call::does("set sharing");
+    add_shared_wish(wish: &'a SharedWish) -> (), LedgerError = Call::does("add a shared wish");
+    shared_wish(family: &'a FamilyId) -> Option<SharedWish>, LedgerError = Call::asks("read shared wish");
+    shared_wishes() -> Vec<SharedWish>, LedgerError = Call::asks("read shared wishes");
+    set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError = Call::does("set a report");
+    add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError = Call::does("add who joined");
     save_update(update: &'a UpdateRecord) -> (), LedgerError = Call::does("save an update");
     replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError = Call::does("save an update");
     update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError = Call::asks("read an update");

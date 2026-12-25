@@ -67,6 +67,8 @@ enum Taken {
     Yes,
     /// They have an open one.
     OneIsOpen,
+    /// They use the app of somebody else.
+    OnAnotherWish,
     /// There is no AI.
     NoAi,
 }
@@ -129,6 +131,7 @@ impl Wishes {
                 self.parts.frame.manage_goes_to("/")
             }
             Ok(Taken::OneIsOpen) => self.shows(asks, &Shows::OneAtATime { typed }),
+            Ok(Taken::OnAnotherWish) => self.shows(asks, &Shows::OnAnotherWish { typed }),
             Ok(Taken::NoAi) => no_ai(),
             Err(unclear) => {
                 tracing::error!(%unclear, "nobody knows if a wish was written down");
@@ -154,6 +157,10 @@ impl Wishes {
         }
         if !self.parts.has_ai {
             return Ok(Taken::NoAi);
+        }
+        // Before the question if one is open: waiting for that one would not help them.
+        if facts.uses_another_wish() {
+            return Ok(Taken::OnAnotherWish);
         }
         if self.page(&facts).await?.now.is_open() {
             return Ok(Taken::OneIsOpen);

@@ -1,5 +1,6 @@
 //! Are two wishes the same? (spec 06)
 
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{FamilyId, PersonId, ReleaseId, VersionId};
 use yours_core::serves::AppVersion;
@@ -91,7 +92,7 @@ fn name(row: &VersionRecord, live: &ReleaseId) -> Result<NamedWish, NotNamed> {
 }
 
 /// One version against the check of one wish.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Run {
     pub version: VersionId,
     pub check_of: VersionId,

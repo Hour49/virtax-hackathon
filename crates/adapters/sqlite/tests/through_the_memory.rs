@@ -47,7 +47,7 @@ fn only_one_function_writes_on_the_thread() {
 }
 
 /// The reads of the port. Whatever is not named here is a write.
-const READS: [&str; 10] = [
+const READS: [&str; 12] = [
     "machine",
     "machines",
     "machines_there",
@@ -58,6 +58,8 @@ const READS: [&str; 10] = [
     "approval",
     "update",
     "updates",
+    "shared_wish",
+    "shared_wishes",
 ];
 
 /// `write` forgets the row that it is told. Only the tests of `same_program.rs` see whether that is the right one, so

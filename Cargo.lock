@@ -258,6 +258,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "rusqlite",
  "scraper",
  "serde",
  "serde_json",
@@ -3152,8 +3153,10 @@ dependencies = [
 name = "yours-sharing"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
  "thiserror",
+ "tracing",
  "yours-core",
  "yours-testkit",
 ]

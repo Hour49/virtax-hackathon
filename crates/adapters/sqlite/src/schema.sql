@@ -1,4 +1,4 @@
--- Format 1 of the ledger. A change here is a new format.
+-- Format 1 of the ledger. It never changes: `format_2.sql` holds what came after it.
 -- `place` is the order in which rows were added. `rest` holds the fields without a column, as JSON.
 CREATE TABLE machines (
     place INTEGER PRIMARY KEY,

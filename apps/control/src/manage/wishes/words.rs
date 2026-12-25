@@ -65,6 +65,10 @@ pub enum Shows<'a> {
     OneAtATime {
         typed: &'a str,
     },
+    /// Another wish while they use the app of somebody else.
+    OnAnotherWish {
+        typed: &'a str,
+    },
     NotSent {
         typed: &'a str,
         why: NotSent,
@@ -129,6 +133,10 @@ const MAKE: &str = "Make a wish";
 const WHAT: &str = "What should your app do for you?";
 const NO_AI: &str = "You can't make a wish right now";
 const NEEDS_AI: &str = "<p>Wishes need an AI, and none is set up here. Everything else works.</p>";
+const NOT_HERE: &str = "You can't change this app yet";
+const ON_ANOTHER: &str =
+    "<p>Your app is made from the wish of somebody else, and we can't add to such an app yet.</p>";
+const CHOOSE: &str = "Choose another app";
 
 /// How long a page that changes by itself stays. `first` says it, too.
 const SECONDS: Option<NonZeroU8> = NonZeroU8::new(10);
@@ -195,6 +203,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             let next = bright("See my first wish", "/");
             to_keep("One wish at a time", why, typed, next)
         }
+        Shows::OnAnotherWish { typed } => answers::on_another_wish(typed, not_sent),
         Shows::SignedOut { typed } => {
             let next = bright("Sign in", around.app);
             to_keep("You are not signed in any more", not_sent, typed, next)

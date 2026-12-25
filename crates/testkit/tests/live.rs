@@ -196,7 +196,11 @@ fn a_world_without_a_database_is_an_error_and_not_an_empty_list() {
         fake().live(&nowhere).await.unwrap_err();
         let until = school_time();
         let version = version("steps");
-        let change = AccessChange::StartTrial { version, until };
+        let change = AccessChange::StartTrial {
+            version,
+            until,
+            copies: None,
+        };
         let ana = person("pupil-1");
         let changed = fake().change_access(&nowhere, &ana, &change, until).await;
         changed.unwrap_err();

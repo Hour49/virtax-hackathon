@@ -556,6 +556,7 @@ mod tests {
         let trial = AccessChange::StartTrial {
             version: version("a-trial"),
             until: setup.clock.now().plus(20),
+            copies: None,
         };
         let now = setup.clock.now();
         let row = run(setup.live.change_access(&World::Live, person, &trial, now)).unwrap();

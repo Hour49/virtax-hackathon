@@ -93,7 +93,9 @@ fn each_person_hears_what_the_switch_did_with_their_version() {
         let all = std::slice::from_ref(update);
         assert_eq!(told("ana", &after, "release-2", all), Some(notice));
         // A trial later on does not change where they are.
-        let tries = after.start_trial(version("next"), school_time()).unwrap();
+        let tries = after
+            .start_trial(version("next"), None, school_time().plus(60), school_time())
+            .unwrap();
         assert_eq!(told("ana", &tries, "release-2", all), Some(notice));
         // An older update, or a newer one that stopped, says nothing about it.
         let stopped = UpdateRecord {
