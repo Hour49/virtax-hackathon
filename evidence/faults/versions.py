@@ -28,7 +28,7 @@ FOLDERS = ("lib", "pages", "public")
 STYLE = "public/app.css"
 NEW_LABEL, OLD_LABEL = "Due date and time", "Deadline"
 KEEPS_LABEL = bool(os.environ.get("OLD_LABEL"))
-# What release 2 calls something else. Nobody has signed that yet, so no file of the release says it. run/stage.rs makes the entry up.
+# What release 2 calls something else. Its manifest says the same, signed by the owner, but this run does not read that: run/stage.rs makes the entry up.
 RENAMED = {} if KEEPS_LABEL else {OLD_LABEL: NEW_LABEL}
 
 

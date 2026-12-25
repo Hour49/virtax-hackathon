@@ -38,7 +38,8 @@ A red cross is a try that did not pass, the number in a box is the try that pass
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
 Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. Cai's first try had a page that was unavailable, and the other two failed [by our own fault](evidence/golden-2/README.md):
-our check types into the field "Deadline", and the release renamed it. In the last run all three stopped there.
+our check typed into the field "Deadline", and the release had renamed it. In the last run all three stopped there. Since then the release says so itself,
+and an update gives such a check the new name. No update on virtax has run with that yet.
 
 ## What ran, and what didn't pass
 

@@ -136,7 +136,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
     }
 }
 
-/// Nobody has signed an entry of release 2 yet. This one is made up in memory for this run, and no file has it.
+/// Release 2 has an entry that its owner has signed. This one is made up in memory for this run, and nobody has signed it.
 fn not_signed((from, to): (&String, &String)) -> LabelRename {
     read(&json!({
         "from": from, "to": to, "reviewed_by": "nobody", "reviewed_at": "2026-12-25T00:00:00Z",

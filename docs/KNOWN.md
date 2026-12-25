@@ -9,7 +9,7 @@ State them plainly. The README and the video script are written from this file.
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
   looked for a label that the release had renamed. An update can give such a check the new text now, if the owner has confirmed it in the list
-  of the release (#144). Release 2 has no such entry yet, so today these four would stop again, and the number of this test stays. "Moved"
+  of the release (#144). Since 25 December release 2 has this entry. The ten wishes have not run again with it, so the number of this test stays. "Moved"
   doesn't mean right: judges found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.

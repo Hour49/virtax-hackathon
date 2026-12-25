@@ -185,8 +185,8 @@ async fn the_first_release_can_be_used() {
     assert_eq!(first.previous, None);
 }
 
-/// The owner of this project has read both renames of operations on 24 December 2026 (#124). This is red as long as
-/// nobody has signed the new label (#144), and no update can start until then.
+/// The owner of this project has read both renames of operations (#124) and the new label (#144) on 24 December 2026,
+/// so an update can start.
 #[tokio::test]
 async fn the_second_release_can_be_used_as_it_is_here() {
     let second = read(&Tree::copy().fill(&[]), "release-2").await.unwrap();

@@ -298,7 +298,7 @@ jq -c . "$work/found"
 echo "            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed"
 jq -R -r 'capture("^(?<at>[0-9]+) (?<version>[^ ]+) (?<row>.*)$") | (.row | fromjson) as $row
     | "            \(.at) \(.version): try \($row.tries.number // 0), \($row.tries.last | if type == "object" then .built.found else . end | tojson), old one \($row.old_version.safety // "not tested"), last failure \($row.last_failure | tojson)"' "$work/steps"
-# The page of the planted mistake. A renamed label also makes the comparison stop a version, so "failed" is not enough.
+# The page of the planted mistake. The comparison can stop a version for something else too, so "failed" is not enough.
 declare -A mistake_on=([missed-deadlines]=/messages [put-away]=/upcoming)
 # The reasons for each try that every other test let through and that the comparison refused.
 only_the_comparison_saw() { # WISH
