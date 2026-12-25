@@ -22,6 +22,7 @@ COPIES = "spikes/live/results/postgres-single.json"
 OTHERS = "evidence/others/brun-2013-figure-4.json"
 SECONDS = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-2026-12-25-5f44be55.json"
+HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
 
 
 def lines(said, title):
@@ -151,6 +152,14 @@ def a_sleep_took_no_room(run):
     run["cycles"][1]["asleep"]["stored"]["used"] = run["cycles"][0]["awake"]["stored"]["used"]
 
 
+def in_each_look(when, what, change):
+    """`what` was another number of bytes in each of the five looks at the memory at this time."""
+    text, looks = re.subn(rf"(memory, {when}, look \d+: .*\b{what} )(\d+)", lambda found: f"{found[1]}{int(found[2]) + change}", read(HOME))
+    if looks != 5:
+        raise AssertionError(f"{looks} looks: change this test")
+    return {HOME: text}
+
+
 # The parts that turn red, one change in the raw files, and what the red lines are about.
 RAW = {
     "a container needs more": ([OUTSIDE, SITE], lambda: more_memory("containers-10"), "container"),
@@ -177,6 +186,13 @@ RAW = {
     "a wake gave nothing back": ([SITE], lambda: the_storage(nothing_came_back_after_the_sixth_sleep), "less after a wake"),
     "some came back while it slept": ([SITE], lambda: the_storage(some_came_back_during_the_long_sleep), "while the fork slept"),
     "a sleep took no room": ([SITE], lambda: the_storage(a_sleep_took_no_room), "not each sleep took more room"),
+    "sleeping machines held less": ([OUTSIDE, SITE], lambda: in_each_look("all four sleep", "held", -(100 * 2**20)), "MiB held, all four sleep"),
+    "machines held more when they were back": ([OUTSIDE, SITE], lambda: in_each_look("all four are back", "held", 100 * 2**20), "MiB held, all four are back"),
+    "the sleeps took no storage": ([OUTSIDE, SITE], lambda: in_each_look("all four sleep", "stored", -(768 * 2**20)), "MiB stored, all four sleep"),
+    "the storage came back": ([OUTSIDE, SITE], lambda: in_each_look("all four are back", "stored", -(768 * 2**20)), "some of the storage came back"),
+    "one machine did not sleep": ([OUTSIDE, SITE], lambda: once(HOME, "virtax's list: wanted and got 'parent-1=hibernated", "virtax's list: wanted and got 'parent-1=running"), "these machines slept"),
+    "one person did not find their save": ([OUTSIDE, SITE], lambda: once(HOME, "    ok  pupil-3 finds their wish and their save, back again", "FAILED  pupil-3 finds their wish and their save, back again"), "did not pass"),
+    "a second night": ([OUTSIDE, SITE], lambda: {HOME.replace("074245", "094245"): read(HOME)}, "stored run of everybody-home"),
     "something was left of the fork": ([SITE], lambda: the_storage(some_was_left_after_the_fork), "did not give back all"),
 }
 
@@ -293,7 +309,8 @@ class TheTemplate(unittest.TestCase):
         text = read(TEMPLATE)
         wanted = {
             "a fork": r"One more fork added (\d+) MiB", "a machine": r"one more whole machine (\d+)", "the idle fork": r"after (\d+) seconds",
-            "the sleeps": r"run of (\d+) sleeps", "how often a part came back": r"gave a part back (twice)",
+            "the sleeps": r"run of (\d+) sleeps", "the people who slept": r"the machines of (\w+) people", "held awake": r"held (\d+) MiB for machines", "held asleep": r"awake, (\d+) asleep",
+            "held when back": r"asleep and (\d+) when all", "the storage before": r"rose from ([\d,]+) to", "the storage after": r"to ([\d,]+) MiB and stayed", "how often a part came back": r"gave a part back (twice)",
             "wishes that came along": r"<b>(\d+) of 10</b> wishes came along", "the target": r"written down (\d+) as the target",
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
             "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
