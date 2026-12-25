@@ -4,8 +4,8 @@ use super::have_read;
 use super::shown::{Address, SANDBOX, Side, Which};
 use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
 use super::{
-    FINE, FINE_UNSEEN, IN_PIECES, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages,
-    VERSION, Versions, WHAT_ELSE, YES_UNSEEN,
+    FINE, FINE_UNSEEN, IN_PIECES, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, OR_IN_PIECES, Rows, UPDATES,
+    UpdatePages, VERSION, Versions, WHAT_ELSE, YES_UNSEEN,
 };
 use crate::frame::{ManagePage, Says, escape};
 use crate::router::field;
@@ -313,11 +313,7 @@ struct Texts {
 
 /// If a list is read in pieces, nobody finds out whether a page looks different too. So then it names both.
 fn texts(doubt: Doubt, in_pieces: bool) -> Texts {
-    let or_reads = if in_pieces {
-        ", or it reads a list in smaller pieces"
-    } else {
-        ""
-    };
+    let or_reads = if in_pieces { OR_IN_PIECES } else { "" };
     let why = match doubt {
         // `asked` leaves the second one out.
         Doubt::Page | Doubt::NobodySaw => {

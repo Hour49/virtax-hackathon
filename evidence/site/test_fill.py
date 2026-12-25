@@ -897,6 +897,17 @@ class Writes(unittest.TestCase):
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
                 self.assertIn(why, filled.said)
 
+    def test_a_run_in_which_a_list_may_have_been_read_in_pieces_writes_nothing(self):
+        """The page would say that the version looked different, and the two pages may have looked the same (H11, #260)."""
+        run_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
+        for name, text in (("filmed", FILMED), ("run 13", run_13)):
+            with self.subTest(run=name):
+                asked = re.search(r"^ +put-away: asked .*$", text, re.M)[0]
+                more = "put-away: LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES, and our page can't say which"
+                filled = Filled(changed(text, asked, f"{asked}\n            {more}"), "--draft")
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn("put-away may only have read a list in smaller pieces", filled.said)
+
     def test_a_run_whose_two_lines_about_the_owner_do_not_fit_each_other_writes_nothing(self):
         mixed = changed(RUN_8, "    ok  it has begun\n", '    ok  the owner presses "Begin" on their page\n')
         filled = Filled(mixed, "--draft")

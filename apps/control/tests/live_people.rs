@@ -29,7 +29,8 @@ mod wishes {
 
 use control::frame::{FORM_ID, Pages, SIGN_IN};
 use control::manage::updates::{
-    FINE, FINE_UNSEEN, HAVE_READ, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION, WHAT_ELSE,
+    FINE, FINE_UNSEEN, HAVE_READ, LOOK, NO_PAGE, NOT_FINE, OR_IN_PIECES, UPDATES, VERSION,
+    WHAT_ELSE,
 };
 use control::router::{GivenBack, OurPage, OurPages, Typed};
 use owner::Presses;
@@ -526,6 +527,27 @@ async fn whoever_leaves_the_button_to_the_pointer_checks_the_same_and_presses_no
     let missing = "<h1>Is the new page fine?</h1>";
     let (lines, pressed) = owner_answers(missing, &[], Presses::Pointer).await;
     assert_eq!((lines.is_err(), pressed), (true, [0, 0]));
+}
+
+/// The row of the update has one word for both. So our scripts can tell only by this line that the two pages may look the
+/// same, and the line about the question stays as it is.
+#[tokio::test]
+async fn if_a_list_may_be_read_in_smaller_pieces_a_line_of_its_own_says_so_whoever_presses() {
+    // The words of the wish are on that page too. They count for nothing.
+    let title =
+        "<h1>Is the new page fine?</h1><blockquote>Cut tasks into smaller pieces</blockquote>";
+    let in_pieces =
+        "steps: LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES, and our page can't say which";
+    for (more, expected) in [(OR_IN_PIECES, vec![in_pieces]), ("", vec![])] {
+        let question = format!("{title}<p>It looks different there{more}.</p>{PAIR}").leak();
+        for presses in [Presses::Program, Presses::Pointer] {
+            let (lines, _) = owner_answers(question, &[], presses).await;
+            let lines = lines.unwrap();
+            let asked = "steps: asked \"Is the new page fine?\", 1 pairs of pages with content, ";
+            assert!(lines[0].starts_with(asked), "{lines:?}");
+            assert_eq!(lines[1..], expected);
+        }
+    }
 }
 
 /// What the list shows: each wish with its step.

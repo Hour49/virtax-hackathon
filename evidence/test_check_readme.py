@@ -333,6 +333,12 @@ def a_page_less_was_only_named():
     return once(name, line, line.replace(" on /upcoming", " on /messages"))
 
 
+def after_the_question(wish, more):
+    """More text right after the line of the update's run about the question of this wish."""
+    line = next(line for line in read(f"{update()}.txt").splitlines() if re.match(rf" +{wish}: asked \"", line))
+    return once(f"{update()}.txt", line, line + more)
+
+
 def the_other_run_that_passed_did_not():
     runs = [path for path in (ROOT / "evidence/golden-2/results").glob("golden-2-*.txt") if path.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
     names = {str(path.relative_to(ROOT)) for path in runs} - {f"{update()}.txt"}
@@ -665,6 +671,20 @@ class CheckReadme(unittest.TestCase):
                 if wanted:
                     differ = Counter(now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now))
                     self.assertLessEqual(Counter(wanted), differ, said)
+
+    def test_an_update_in_which_a_list_may_have_been_read_in_pieces_is_refused(self):
+        """The README says that a page differed, and the two pages may have looked the same (H11, #260)."""
+        for wish in ("missed-deadlines", "put-away"):
+            with self.subTest(wish=wish):
+                code, said = check(after_the_question(wish, f"\n            {wish}: LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES, and our page can't say which"))
+                self.assertEqual(code, 1, "it takes the run")
+                self.assertEqual({where.startswith(UPDATE) for where, _ in failed(said)}, {True}, said)
+                self.assertIn(f"{wish} may only have read a list in smaller pieces", failed(said)[0][1])
+
+    def test_a_page_counts_once_also_if_the_owner_reads_more_about_a_step_on_it(self):
+        """As since H11: "journey check, step 9, on /assignments: ..., and it may look different too"."""
+        code, said = check(after_the_question("missed-deadlines", "; journey check, step 99, on /assignments: and it is said twice"))
+        self.assertEqual((code, failed(said)), (0, []), said)
 
     def test_a_planted_run_that_passes_leaves_how_often_the_update_passed_as_it_is(self):
         before = counts(check()[1])

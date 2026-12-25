@@ -4,7 +4,7 @@
 use super::{asks, keeps, kept, looks, pages, pair};
 use crate::browser::Shown;
 use crate::stage::play;
-use control::manage::updates::{IN_PIECES, NOT_SHOWN, WHAT_ELSE};
+use control::manage::updates::{IN_PIECES, NOT_SHOWN, OR_IN_PIECES, WHAT_ELSE};
 use yours_core::ports::kept_pages::{Differs, KeptPages, KeptPagesError};
 use yours_testkit::build::update;
 use yours_testkit::kept_pages::KeptCall;
@@ -68,6 +68,8 @@ fn it_stands_at_each_pair_that_it_is_about_and_nowhere_else() {
 /// says that one looks different.
 #[test]
 fn the_top_says_it_for_all_and_no_sentence_says_more_than_we_know() {
+    // By these words, the owner of the live runs knows such a question (golden_2/live/owner.rs).
+    assert!(EITHER.contains(OR_IN_PIECES) && !LOOKS_DIFFERENT.contains(OR_IN_PIECES));
     play(async {
         let office = asks(&["steps"]).await;
         let with = |differs: Differs, left_out: &str| Differs {
