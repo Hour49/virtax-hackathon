@@ -14,7 +14,7 @@ It has no clock and doesn't use virtax, so it prints the same text each time: [t
 31a28aa6. The rule in it is the function that the server uses, and not a copy.
 
 **The rule changed on 24 December 2026.** Until then it took a sleeping fork for 256 MiB, however often it had slept. Then we measured, once and
-on a busy computer, that each sleep takes 192 MiB more and that waking gives nothing back in the first four sleeps
+on a busy computer, that each sleep after one page takes 192 MiB more and that waking gives nothing back in the first four sleeps
 ([raw values](../machines/tries/sleep-small-2026-12-24-73f893a5.json)). Now it counts the sleeps, and so does the bill of every choice here. The
 [output from before](results/e5-2026-12-24.md) is still there, and its numbers can't be compared with these.
 
@@ -50,7 +50,10 @@ five of six cases.
 - **What a second of waiting is worth is our choice:** as much as 1 GiB of memory for one minute. No measurement can give that.
 - **The room of a sleep was measured in two runs,** on a busy computer: three forks that slept four times each, and
   [one that slept twelve times](../machines/tries/often-2026-12-25-5f44be55.json). 64 MiB for the disk of a fork and 192 more for each sleep.
-- **The rule counts too much after the 6th sleep.** In the second run virtax merged layers of the fork's memory right after it woke from the 6th and
+- **The 192 MiB are an estimate for a fork that writes little.** The forks had answered one page between two sleeps. After 80 MiB more were written
+  into each of the three, the next sleep took 256 MiB (`full_mib` in [the first run](../machines/tries/sleep-small-2026-12-24-73f893a5.json)). The
+  rule doesn't notice that, and keeps a fork that writes a lot longer than it is worth.
+- **Where virtax merges, it counts too much.** In the second run virtax merged layers of the fork's memory right after it woke from the 6th and
   from the 11th sleep, and gave 320 MiB back each time ([its log](../machines/tries/often-2026-12-25-5f44be55-pool.txt), the last two lines). After
   twelve sleeps the fork held 1,728 MiB, and our count says 2,368. Half an hour of sleep gave nothing back, removing the fork gave back everything.
   So the rule removes a fork that sleeps often sooner than it has to. We leave it like that: two merges in one run are not enough to count on.

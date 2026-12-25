@@ -17,8 +17,8 @@ pub struct Costs {
     pub memory_bytes: u64,
     /// What it takes on disk before it has ever slept.
     pub disk_bytes: u64,
-    /// The most that each sleep adds to that. virtax gives a part back by itself while the fork is awake (seen twice
-    /// in twelve sleeps, spec 01), and that isn't counted. Removing the fork gives back everything.
+    /// What each sleep adds to that. An estimate for a fork that writes little: a lot of writing makes it more, and
+    /// virtax can give a part back while the fork is awake (spec 01). Removing the fork gives back everything.
     pub sleep_bytes: u64,
     /// So many bytes on disk cost as much as one byte of memory. At least 1.
     pub disk_per_memory: u32,
