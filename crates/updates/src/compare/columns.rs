@@ -2,6 +2,7 @@
 //! one gets another number, and the old days would be compared with the new titles. So the words of all changed rows
 //! together say it.
 
+use super::lists::Looks;
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::iter::zip;
@@ -10,12 +11,15 @@ use std::iter::zip;
 /// columns with one word that is in all of them, or for 90 with 11. Above that nobody knows which one is which.
 const MAX_LOOKS: usize = 100_000;
 
+/// Each of these looks takes as long as so many others, because all pairs of columns are sorted.
+const COLUMN: usize = 8;
+
 /// A word in a cell: its number, if a new row has it, and the number of the column.
 type Seen = (usize, bool, usize);
 
 /// The old number of each new column. One that was no old one gets a number that none of them has. If all have stayed, there
 /// is nothing in the result. `None`: nobody knows.
-pub(super) fn became(mut words: Vec<Seen>) -> Option<HashMap<usize, usize>> {
+pub(super) fn became(mut words: Vec<Seen>, looks: &Looks) -> Option<HashMap<usize, usize>> {
     let [old, new] = [false, true].map(|side| {
         let of_side = words.iter().filter(|(_, is_new, _)| *is_new == side);
         let mut columns: Vec<_> = of_side.map(|(.., column)| *column).collect();
@@ -24,7 +28,7 @@ pub(super) fn became(mut words: Vec<Seen>) -> Option<HashMap<usize, usize>> {
         columns
     });
     words.sort_unstable();
-    let in_common = in_common(&words, [&old, &new])?;
+    let in_common = in_common(&words, [&old, &new], looks)?;
     if old == new && all_fit_their_place(&in_common) {
         return Some(HashMap::new());
     }
@@ -37,11 +41,13 @@ pub(super) fn became(mut words: Vec<Seen>) -> Option<HashMap<usize, usize>> {
 }
 
 /// For each old column: how many words it has in common with each new one.
-fn in_common(words: &[Seen], [old, new]: [&[usize]; 2]) -> Option<Vec<Vec<usize>>> {
-    let mut looks = old.len() * new.len();
-    if looks > MAX_LOOKS {
-        return None;
-    }
+fn in_common(words: &[Seen], [old, new]: [&[usize]; 2], looks: &Looks) -> Option<Vec<Vec<usize>>> {
+    let mut here = 0;
+    let mut look = |more: usize| {
+        here += more;
+        (here <= MAX_LOOKS).then(|| looks.update(|looks| looks + COLUMN * more))
+    };
+    look(old.len() * new.len())?;
     let mut in_common = vec![vec![0; new.len()]; old.len()];
     for same in words.chunk_by(|(one, ..), (other, ..)| one == other) {
         let [in_old, in_new] = [(false, old), (true, new)].map(|(side, columns)| {
@@ -51,10 +57,7 @@ fn in_common(words: &[Seen], [old, new]: [&[usize]; 2]) -> Option<Vec<Vec<usize>
             });
             often.collect::<Vec<_>>()
         });
-        looks += in_old.len() * in_new.len();
-        if looks > MAX_LOOKS {
-            return None;
-        }
+        look(in_old.len() * in_new.len())?;
         for (at_old, number) in in_old {
             let mut with_new = in_common.get_mut(at_old);
             for (at_new, other) in &in_new {
@@ -115,7 +118,10 @@ mod tests {
     fn nobody_looks_at_too_many_columns() {
         let table = |columns: usize| {
             let row = |is_new| (1..=columns).map(move |column| (0, is_new, column));
-            became([false, true].into_iter().flat_map(row).collect())
+            became(
+                [false, true].into_iter().flat_map(row).collect(),
+                &Looks::default(),
+            )
         };
         assert_eq!(table(200), Some(HashMap::new()));
         assert_eq!(table(300), None);

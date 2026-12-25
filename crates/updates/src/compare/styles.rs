@@ -2,7 +2,7 @@
 
 use super::Found;
 use super::became::Word;
-use super::lists::{Item, Order, Reading, same_difference, value_fits};
+use super::lists::{Item, Looks, Order, Reading, same_difference, value_fits};
 use super::types::{Fault, Look};
 use super::unrecorded;
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,7 +24,7 @@ impl Item for Line<'_> {
     }
 
     /// A line can only come and go, so nobody asks.
-    fn words(&self) -> Vec<Word<'_>> {
+    fn words(&self, _: &Looks) -> Vec<Word<'_>> {
         vec![]
     }
 
@@ -75,7 +75,7 @@ fn file([a, a2, a_plus, b, b_plus]: [Option<&[u8]>; 5]) -> Option<(Found, usize)
     let [Some(a), Some(a_plus), Some(b_lines), Some(version)] = &four.map(lines) else {
         return Some((different, first_difference(b, b_plus)));
     };
-    let fits = same_difference([a, a_plus, b_lines, version]);
+    let fits = same_difference([a, a_plus, b_lines, version], &Looks::default());
     let is_same = fits.is_ok() && value_fits(four.map(|file| file.is_some()));
     (!is_same).then(|| (different, fits.err().unwrap_or(0) + 1))
 }

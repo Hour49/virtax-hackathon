@@ -3,8 +3,10 @@
 //! the form ID.
 
 use super::Found;
-use super::became::{MAX_WORDS, Place, Way, Word};
-use super::lists::{self, Item, Order, Reading, how_often, is_like, same_difference, value_fits};
+use super::became::{MAX_WORDS, Place, WORD, Way, Word};
+use super::lists::{
+    self, Item, Looks, Order, Reading, how_often, is_like, same_difference, value_fits,
+};
 use super::types::{Fault, Look};
 use super::unrecorded::{self, Unrecorded};
 use scraper::{ElementRef, Node as Parsed, Selector};
@@ -128,6 +130,9 @@ pub(super) struct Element<'a> {
     way: usize,
     /// Which cell of its row it is, counted from 1. 0: it is no cell.
     cell: usize,
+    /// How many nodes it is with all that is in it, and if any of them says something. Every list around it asks for these too.
+    size: usize,
+    says_something: bool,
     pub name: Name<'a>,
     /// `None`: it is the form ID, which is another one each time.
     pub attributes: BTreeMap<Name<'a>, Option<&'a str>>,
@@ -149,6 +154,8 @@ impl PartialEq for Element<'_> {
             hash,
             way: _,
             cell: _,
+            size: _,
+            says_something: _,
             name,
             attributes,
             inside,
@@ -188,9 +195,9 @@ impl<'a> Item for Node<'a> {
         }
     }
 
-    fn words(&self) -> Vec<Word<'_>> {
+    fn words(&self, looks: &Looks) -> Vec<Word<'_>> {
         let mut words = Vec::with_capacity(MAX_WORDS);
-        self.add_words(0, 0, &mut words);
+        self.add_words(0, 0, &mut words, looks);
         words
     }
 
@@ -253,10 +260,7 @@ impl<'a> Item for Node<'a> {
 
     fn says_something(&self) -> bool {
         match self {
-            Self::Element(element) => {
-                let mut inside = element.inside.iter();
-                !element.attributes.is_empty() || inside.any(Self::says_something)
-            }
+            Self::Element(element) => element.says_something,
             Self::Text(text) => text.contains(char::is_alphanumeric),
             Self::Shared(_) => true,
             Self::Comment(_) | Self::Doctype(_) | Self::Instruction(_) => false,
@@ -265,7 +269,7 @@ impl<'a> Item for Node<'a> {
 
     fn size(&self) -> usize {
         match self {
-            Self::Element(element) => 1 + element.inside.iter().map(Self::size).sum::<usize>(),
+            Self::Element(element) => element.size,
             Self::Text(_)
             | Self::Comment(_)
             | Self::Doctype(_)
@@ -344,7 +348,14 @@ impl<'a> Node<'a> {
 
     /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough. `around` is the
     /// number of the way to this node, and `column` the one of the cells around it.
-    fn add_words<'n>(&'n self, around: usize, column: usize, words: &mut Vec<Word<'n>>) {
+    fn add_words<'n>(
+        &'n self,
+        around: usize,
+        column: usize,
+        words: &mut Vec<Word<'n>>,
+        looks: &Looks,
+    ) {
+        looks.update(|looks| looks + WORD);
         let way = |place, around, column| Way {
             place,
             around,
@@ -363,26 +374,29 @@ impl<'a> Node<'a> {
                         let [_, name] = name;
                         let bare = [name, ""];
                         words.push(Word { way, bare });
-                        add_words_of(value.unwrap_or_default(), way, words);
+                        add_words_of(value.unwrap_or_default(), way, words, looks);
                     }
                 }
                 for node in &element.inside {
                     if words.len() < MAX_WORDS {
-                        node.add_words(element.way, column, words);
+                        node.add_words(element.way, column, words, looks);
                     }
                 }
             }
-            Self::Text(text) => add_words_of(text, way(Place::Text, around, column), words),
-            Self::Comment(text) => add_words_of(text, way(Place::Comment, around, column), words),
+            Self::Text(text) => add_words_of(text, way(Place::Text, around, column), words, looks),
+            Self::Comment(text) => {
+                add_words_of(text, way(Place::Comment, around, column), words, looks)
+            }
             Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
 }
 
 /// Only its first parts are looked at, because a text can have a million signs and no word.
-fn add_words_of<'n>(text: &'n str, way: Way<'n>, words: &mut Vec<Word<'n>>) {
-    let before = words.len();
-    let mut parts = text.split(|letter: char| !letter.is_alphanumeric());
+fn add_words_of<'n>(text: &'n str, way: Way<'n>, words: &mut Vec<Word<'n>>, looks: &Looks) {
+    let (before, mut read) = (words.len(), 0);
+    let parts = text.split(|letter: char| !letter.is_alphanumeric());
+    let mut parts = parts.inspect(|part| read += part.len() + 1);
     let found = parts.by_ref().take(MAX_WORDS);
     let found = found.filter(|word| !word.is_empty());
     let found = found.take(MAX_WORDS.saturating_sub(before));
@@ -393,6 +407,7 @@ fn add_words_of<'n>(text: &'n str, way: Way<'n>, words: &mut Vec<Word<'n>>) {
         let bare = ["", ""];
         words.push(Word { way, bare });
     }
+    looks.update(|looks| looks + read);
 }
 
 /// A part of a page that is compared on its own.
@@ -460,13 +475,14 @@ fn is_clear([a, _, a_plus, b, _]: [&[SharedPart]; 5]) -> bool {
 
 /// The rest of the page, and the one part of each selector.
 fn judge_parts(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
-    let nothing = Part::default();
-    let rest = judge_part(pages.each_ref().map(|page| &page.rest));
+    let (nothing, looks) = (Part::default(), Looks::default());
+    let rest = judge_part(pages.each_ref().map(|page| &page.rest), &looks);
     let shared = selectors.iter().enumerate();
     let shared = shared.filter_map(|(selector, (name, _))| {
         // If only the version has more of them, there is a mark that is too much.
         let part = pages.each_ref().map(|page| page.of(selector).first());
-        let (found, node) = judge_part(part.map(|one| one.map_or(&nothing, |one| &one.part)))?;
+        let part = part.map(|one| one.map_or(&nothing, |one| &one.part));
+        let (found, node) = judge_part(part, &looks)?;
         Some((found, format!("{name}, {node}")))
     });
     rest.into_iter().chain(shared).collect()
@@ -475,7 +491,7 @@ fn judge_parts(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found
 /// What the wish has surely left alone, and the version has changed. Each part is known by its number here, so it isn't
 /// sure if the numbers can have moved, or the rows that the parts stand in.
 fn sure_faults(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
-    let nothing = SharedPart::default();
+    let (nothing, looks) = (SharedPart::default(), Looks::default());
     let [a, _, a_plus, ..] = pages;
     // The same number of parts, and at most one is another one.
     let stay = |old: &[SharedPart], new: &[SharedPart]| {
@@ -486,7 +502,7 @@ fn sure_faults(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found
     let rest = pages.each_ref().map(|page| &page.rest);
     let mut all = Vec::new();
     if a.rest == a_plus.rest && rows_stay {
-        all.extend(judge_part(rest));
+        all.extend(judge_part(rest, &looks));
     }
     for (selector, (name, _)) in selectors.iter().enumerate() {
         let five = pages.each_ref().map(|page| page.of(selector));
@@ -499,7 +515,7 @@ fn sure_faults(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found
             let [old, _, wish, ..] = part;
             let is_sure = !is_touched || has_numbers && numbers.get(old) == Some(&1);
             if old == wish && is_sure {
-                let wrong = judge_part(part);
+                let wrong = judge_part(part, &looks);
                 all.extend(wrong.map(|(found, node)| (found, place(name, before, &node))));
             }
         }
@@ -539,7 +555,7 @@ fn place(name: &str, before: usize, node: &str) -> String {
 }
 
 /// What is wrong with this part, and where.
-fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5]) -> Option<(Found, String)> {
+fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5], looks: &Looks) -> Option<(Found, String)> {
     let place = |fits: Result<(), usize>| match fits {
         Err(before) => format!("node {}", before + 1),
         Ok(()) => "something that a browser leaves out".to_owned(),
@@ -551,7 +567,7 @@ fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5]) -> Option<(Found, String)>
     if a == a_plus {
         return (b != b_plus).then(|| (Found::Fault(Fault::Content), differs(b, b_plus)));
     }
-    let nodes = same_difference([a, a_plus, b, b_plus].map(|part| &part.nodes[..]));
+    let nodes = same_difference([a, a_plus, b, b_plus].map(|part| &part.nodes[..]), looks);
     let left_out = b_plus.left_out + a.left_out == a_plus.left_out + b.left_out;
     let is_same = nodes.is_ok() && left_out;
     (!is_same).then(|| (Found::Look(Look::LooksDifferent), place(nodes)))
@@ -692,6 +708,8 @@ impl<'a> Reader<'a, '_> {
             hash: self.hashes.hash_one((name, &attributes, &inside)),
             way,
             cell,
+            size: 1 + inside.iter().map(Node::size).sum::<usize>(),
+            says_something: !attributes.is_empty() || inside.iter().any(Node::says_something),
             name,
             attributes,
             inside,
@@ -771,10 +789,49 @@ mod tests {
             hash: 0,
             way: 1,
             cell: 0,
+            size: 1,
+            says_something: true,
             name: [HTML, "li"],
             attributes: attributes.collect(),
             inside: vec![],
         });
-        assert_eq!(row.words().len(), MAX_WORDS);
+        assert_eq!(row.words(&Looks::default()).len(), MAX_WORDS);
+    }
+
+    /// If one of these doesn't count, a page full of it takes minutes. Both sides change all rows, so each row is read in the
+    /// old and in the new list, for the wish and for the release, in four readings: 16 times.
+    #[test]
+    fn all_that_takes_long_counts() {
+        for (name, rows, cells, at_least) in [
+            ("letters", 2, "x".repeat(10_000), 16 * 2 * 10_000),
+            ("words", 2, "x ".repeat(190), 16 * 2 * 190 * WORD),
+            ("nodes", 2, "<i></i>".repeat(1_000), 16 * 2 * 1_000 * WORD),
+            // Each old row with each new one, and with each of the five words that they have in common.
+            ("rows", 300, "a b c d e".to_owned(), 8 * 300 * 300 * 6),
+            // Each old column with each new one, and with the word that they have in common. One of these counts for eight.
+            ("columns", 2, "x<td>".repeat(90), 8 * 90 * 90 * 2 * 8),
+        ] {
+            let page = |w: &str, r: &str| {
+                let row = |row: usize| format!("<tr><td>{cells}<td>{w}{row}{r}");
+                format!("<table>{}</table>", (0..rows).map(row).collect::<String>())
+            };
+            let [w, r] = ["<b>W</b>", "<i>7a</i>"];
+            let looks = looks_at([page("", ""), page(w, ""), page("", r), page(w, r)]);
+            assert!(looks >= at_least, "{name}: {looks} and not {at_least}");
+        }
+    }
+
+    fn looks_at(four: [String; 4]) -> usize {
+        let trees = four.each_ref().map(|page| {
+            let body = page.as_bytes();
+            (yours_pages::tree(body).ok().unwrap(), body)
+        });
+        let (hashes, mut ways, looks) = (RandomState::new(), Ways::new(), Looks::default());
+        let pages = trees
+            .each_ref()
+            .map(|page| parts(page, &[], &BTreeSet::new(), &hashes, &mut ways));
+        let four = pages.each_ref().map(|page| &page.rest.nodes[..]);
+        assert_eq!(same_difference(four, &looks), Ok(()));
+        looks.get()
     }
 }

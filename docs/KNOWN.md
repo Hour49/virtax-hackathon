@@ -134,6 +134,9 @@ State them plainly. The README and the video script are written from this file.
   adds only a style or a script, that is no question: the wish's has to come last.
 - If both add a column to a table at the same place, a person always decides, because a mark could stand below the wrong title. If
   the table is made of other elements, such as `div`, nobody is asked, and that can happen.
+- If a wish and a new release both change a page with very many or very deep lists, the comparison stops after a fixed amount of work,
+  so that no page takes minutes. Then a person decides about that page, also if the version is right. A list of 1,000 messages that both
+  have changed needs 4 % of that amount, a table with 98 columns and 30 rows 6 %, and none of our 376 recorded pages a tenth of a percent.
 - If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
   doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
   asked: we see that the page loads it, and not whether the version has put something else behind that address.

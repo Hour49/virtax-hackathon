@@ -516,6 +516,30 @@ fn what_both_change_is_found_at_the_deepest_place() {
     }
 }
 
+/// One list of 4,000 is compared. But a page can have any number of them, also inside each other, so all of them together have a
+/// limit too. Above it a person decides, also if the version is right.
+#[test]
+fn a_page_with_too_many_long_lists_is_for_a_person() {
+    // Both add something at the start and at the end, so nobody can leave out what is equal there.
+    let of = |is_twice: bool, w: &str, r: &str| {
+        let line = format!("{w}a<br>{r}");
+        let list = format!("<p>{line}{}{line}</p>", "a<br>".repeat(1_997));
+        let html = page(&list);
+        if is_twice {
+            // The other one stands in a part that is compared on its own.
+            swap(&html, "<footer>", &format!("<footer>{list}"))
+        } else {
+            html
+        }
+    };
+    for (is_twice, verdict) in [(false, Same), (true, DIFFERENT)] {
+        let (w, r) = ("<b>W</b>", "<i>7a</i>");
+        let four = [("", ""), (w, ""), ("", r), (w, r)].map(|(w, r)| of(is_twice, w, r));
+        let [a, a_plus, b, b_plus] = &four;
+        assert_eq!(said(&worlds(a, a_plus, b, b_plus)), verdict, "{is_twice}");
+    }
+}
+
 /// A style or a script of the release could undo any text of the wish that stands before it.
 #[test]
 fn one_style_is_enough_for_the_wish_to_come_last() {

@@ -3,7 +3,7 @@
 
 use super::Found;
 use super::became::{MAX_WORDS, Way, Word};
-use super::lists::{Item, Order, Reading, begins_right, same_difference, value_fits};
+use super::lists::{Item, Looks, Order, Reading, begins_right, same_difference, value_fits};
 use super::types::{Fault, Gap};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -121,7 +121,7 @@ impl<'a> Item for Operation<'a> {
     }
 
     /// Each value with its name, so a save needs no ways. No field has a space in its name.
-    fn words(&self) -> Vec<Word<'_>> {
+    fn words(&self, _: &Looks) -> Vec<Word<'_>> {
         let fields = self.content.iter();
         let fields = fields.map(|(name, value)| [name.as_str(), value.as_str()]);
         let people = self
@@ -212,9 +212,9 @@ fn judge_saves(
     }
     let four = [a, a_plus, b, b_plus];
     let fits = if is_cut_off {
-        begins_right(four)
+        begins_right(four, &Looks::default())
     } else {
-        same_difference(four)
+        same_difference(four, &Looks::default())
     };
     let place = |before| Some(format!("save {}", before + 1));
     fits.err()
