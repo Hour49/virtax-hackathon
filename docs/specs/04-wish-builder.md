@@ -90,7 +90,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 ## What the owner's checks say about it
 
-*Built on 25 December, and tested on fakes only, not on virtax.*
+*Built on 25 December and tested on fakes. On virtax they ran in one run of golden path 1, on two wishes, and passed. Nobody has seen the warning there yet.*
 
 **Why.** An update refuses a version that fails a check of the owner. Before this was built, nobody ran these checks when a wish was made, so a person could say yes to a version that will not come along. Wish 5 of our ten is like that: it writes "tomorrow" in place of a date, and the owner's check looks for the date ([faults](../../evidence/faults/README.md), "Why, in the first run", point 5).
 
@@ -122,7 +122,7 @@ So this version will probably not come along. We then try to build your wish aga
 
 It stands on "Your wish is ready to try" and on "Keep this version?", above what the test can't tell. The person decides.
 
-- **Cost:** no question to the AI and no money. One more test world for each wish, and a second one if a check fails, one after the other, so no more memory. A wish that changes one place has four today. The time on virtax is not measured.
+- **Cost:** no question to the AI and no money. One more test world for each wish, and a second one if a check fails, one after the other, so no more memory. A wish that changes one place has four today. We give no number for the time on virtax.
 - **If the check is the outdated one:** if it doesn't fit the live release, it fails in the normal app too, and nobody is warned. If the owner changes it for the next release, the warning was wrong, so it says "probably". An update asks only the checks of the new release.
 - **"What the AI decided for you" (#391):** the cards come after this and hear nothing of it. The warning stands above them. The owner's checks run inside the step `blocks`, so a wish that is open while `control` is replaced needs no new rule.
 - **The check that a version keeps (#345)** is the wish's own. The owner's checks are read from the release each time and are in no build, so no label has to be exchanged in them.

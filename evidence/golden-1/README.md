@@ -8,7 +8,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Three runs, on 24 December 2026, with two sentences. All three passed** |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Four runs, on 24 and 25 December 2026, with two sentences. All four passed** |
 
 ## The second half: the wish goes through an update
 
@@ -52,13 +52,19 @@ what the four people saw (`-saw.json`) and the last look into the ledger (`-ledg
 
 At its end a run says for each wish what the wish's own test did without the change and with it, and is red if that is not "failed" and "passed twice". Both come from what
 `control` has stored: the ledger keeps a test only after two runs without the change in which it failed in the same way, with the link that was missing from the first page, and the log has a line for
-each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs below, so none of their outputs has it.
+each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs of 24 December, so none of their outputs has it. The fourth run has it.
 
 ## The cards
 
 At its end a run also says for each of the two wishes how many cards about the AI's own decisions it got, and why others are missing (spec 04, "What the AI decided for you").
 It is red if the question about them got no answer, or none that can be read: such a wish is built all the same, so nothing else would show it. It is red too if a card
-could not be tried because our own side was in trouble (`not_tried`). No card at all is fine if the AI was heard. This check came after the three runs below, and none of them had cards.
+could not be tried because our own side was in trouble (`not_tried`). No card at all is fine if the AI was heard. This check came after the three runs of 24 December, and none of them had cards. The fourth run had three for each wish.
+
+## The owner's checks before the yes
+
+At its end a run says for each of the two wishes what the owner's checks of the live release said about it (spec 04, "What the owner's checks say about it"). It is red if they have no clear answer or
+were never asked: such a wish is built all the same, so nothing else would show it. A check that fails is written down and is not red, because it is a warning to the person and never a no. This check came
+after all four runs below. Run by hand on the kept ledger of the fourth, it says "all passed" for both wishes.
 
 ## The three runs of 24 December 2026
 
@@ -120,7 +126,22 @@ The [kept files](results/golden-1-2026-12-24-185024) are the same as of the othe
 [the second trial](results/golden-1-2026-12-24-185024/shots/06-parent-2-tries.png), [after the no](results/golden-1-2026-12-24-185024/shots/07-parent-2-decided.png)). The pictures of
 `parent-1` are larger, because of the film.
 
-**Three runs are three runs,** with two sentences, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
+## The fourth run, 25 December 2026: with cards, and with the owner's checks before the yes
+
+"Show me one page with everything for this week." again, at commit `92d357f6`, from 06:50:15 UTC, 244 seconds: 33 checks of the script and 32 in Chromium, 0 failed
+([output](results/golden-1-2026-12-25-065015.txt), [the wishes with their tests and code](results/golden-1-2026-12-25-065015-wishes.json)).
+Both wishes were ready at the first try. The AI got 5 questions, two of them about the cards, 0.79 dollars at list prices. We chose this sentence because it had been built before.
+
+- **The cards were on the page:** three for each of the two wishes, and none was missing. The two people got different ones for the same words
+  ([the first page](results/golden-1-2026-12-25-065015/shots/01-parent-1-ready.png), [the second](results/golden-1-2026-12-25-065015/shots/05-parent-2-ready.png)).
+- **The owner's checks of release 1 ran on both wishes before the yes, and passed** (spec 04, "What the owner's checks say about it"). The page says nothing then, and that is right. The script had no
+  check for it yet. We read it by hand in [the ledger](results/golden-1-2026-12-25-065015/live.ledger): `"owner_checks": "passed"` in the step `blocks` of each `build-wish`.
+- **What it does not show:** the warning. No check of the owner failed, so nobody has seen that text on virtax yet. And nobody pressed "Not like this" on a card.
+- We looked at all seven pictures of the run. They show the top of each page only.
+
+The [kept files](results/golden-1-2026-12-25-065015) are those of the other runs, the two pages with the cards, and the ledger itself.
+
+**Four runs are four runs,** with two sentences, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
 
 ## How it is run
 
@@ -179,7 +200,7 @@ each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
-what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the three runs above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the four runs above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
 `claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 
