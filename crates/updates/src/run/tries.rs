@@ -2,6 +2,7 @@
 
 use super::Updates;
 use super::look::Begun;
+use super::proof::names_a_label;
 use super::record::{Going, Halt, after, not_now};
 use crate::plan::{Event, VersionEvent};
 use yours_core::files::{MadeOf, NoWay, made_of};
@@ -125,10 +126,20 @@ impl Updates {
         // What a go that was cut off has left.
         self.retire_version(version).await?;
 
-        let order = self
-            .order(&going.record, id, version.clone(), (parent, number))
-            .await?;
+        let ends_without = |why| {
+            let ends = about(VersionEvent::NotUsable { number });
+            vec![ends, about(VersionEvent::TryFails { number, why })]
+        };
+        let order = self.order(going, id, version.clone(), (parent, number));
+        let order = match order.await? {
+            Ok(order) => order,
+            Err(why) => return self.tell(going, &ends_without(why)).await.map_err(not_now),
+        };
         let events = match self.parts.build.one_try(&order).await {
+            // By another check than the one that was ordered, a wrong version could pass.
+            Ok(built) if built.build.check != order.check => {
+                return Err(not_now("the new build came back with another check"));
+            }
             Ok(built) => {
                 let (build, how) = (built.build.hash.clone(), built.how);
                 let row = new_row(&order, built);
@@ -147,11 +158,7 @@ impl Updates {
                     how,
                 })]
             }
-            Err(NoBuild::NotUsable { why }) => {
-                let why = LastFailure::NotUsable { why };
-                let ends = about(VersionEvent::NotUsable { number });
-                vec![ends, about(VersionEvent::TryFails { number, why })]
-            }
+            Err(NoBuild::NotUsable { why }) => ends_without(LastFailure::NotUsable { why }),
             Err(NoBuild::NoAnswer) => vec![about(VersionEvent::NoAnswer { number })],
             Err(NoBuild::NotNow { why }) => return Err(Halt::Unclear(why)),
             Err(NoBuild::Ours { why }) => return Err(Halt::NotNow(why)),
@@ -213,26 +220,35 @@ impl Updates {
         Ok(row.is_some_and(|row| row.build.is_some()))
     }
 
+    /// The inner `Err`: its check doesn't fit the new release, so nobody is asked for a build.
     async fn order(
         &self,
-        record: &UpdateRecord,
+        going: &mut Going,
         id: &VersionId,
         version: VersionId,
         (parent, number): (Option<&BuildHash>, u8),
-    ) -> Result<TryOrder, Halt> {
+    ) -> Result<Result<TryOrder, LastFailure>, Halt> {
         let old = self.row(id).await?;
-        let row = record.versions.get(id);
-        Ok(TryOrder {
-            parent: self.new_parent(record, &old.parent, parent).await?,
-            old_parent: self.old_parent(&old).await?,
-            // As it is in the old build. No update uses the new labels of its release yet.
-            check: build_of(&old)?.check.clone(),
+        let parent = self.new_parent(&going.record, &old.parent, parent);
+        let (parent, old_parent) = (parent.await?, self.old_parent(&old).await?);
+        let release = self.release(&going.record.to).await?;
+        let on = (&release, &parent.version);
+        let check = match self.new_check(going, &old, on).await? {
+            Ok(check) => check,
+            Err(why) => return Ok(Err(why)),
+        };
+        let row = going.record.versions.get(id);
+        let last_failure = row.and_then(|row| row.last_failure.clone());
+        Ok(Ok(TryOrder {
+            parent,
+            old_parent,
+            check,
             old,
             version,
-            release: record.to.clone(),
+            release: going.record.to.clone(),
             number,
-            last_failure: row.and_then(|row| row.last_failure.clone()),
-        })
+            last_failure: last_failure.filter(|why| !names_a_label(why, &release.label_renames)),
+        }))
     }
 
     /// `None`: something of it is gone, and nothing brings it back. The last step of a switch removes the clean point

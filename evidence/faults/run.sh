@@ -114,8 +114,10 @@ file=$HERE/results/$(date -u +%F-%H%M%S).json
 changed=$(not_committed)
 command="${OLD_LABEL:+OLD_LABEL=$OLD_LABEL }${ASK_ABOUT_NAMES:+ASK_ABOUT_NAMES=$ASK_ABOUT_NAMES }evidence/faults/run.sh${*:+ $*}" date=$(date -u +%FT%TZ)
 commit="$(git rev-parse HEAD)${changed:+ with changes that are not committed}"
-cat "$work"/said-*/lines | jq -s --arg command "$command" --arg date "$date" --arg commit "$commit" \
-    '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", lines: sort_by(.id)}' >"$file"
+# Release 2 has no list of new labels yet. The one of this run is from versions.py, and run/stage.rs makes an entry of it.
+labels=$(jq -r '.[0].renamed_labels | to_entries | map("\(.key) -> \(.value)") | join(", ") | if . == "" then "none" else . + ". Made up for this run, nobody has signed it" end' "$work/plan.json")
+cat "$work"/said-*/lines | jq -s --arg command "$command" --arg date "$date" --arg commit "$commit" --arg labels "$labels" \
+    '{command: $command, commit: $commit, date: $date, virtax: "none, a fake", new_labels: $labels, lines: sort_by(.id)}' >"$file"
 echo "${file#"$ROOT"/}, after $SECONDS s"
 if [ -n "$KEEP" ]; then
     [ -z "$changed" ] || { echo "KEEP: something was changed during the run, so there is no recording" >&2; exit 1; }
