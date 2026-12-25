@@ -61,12 +61,15 @@ Five passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had 
   **Say only: three normal runs with the repair have passed.** That doesn't prove that the cause is gone: all three also had their ledger on another disk than run 12.
 - Always say with it: we knew the four results before, a busy desktop, no times for publishing, and test programs in the place of the people, the owner's yes included.
 
-### The switch with kills: passed once, after two red runs
+### The switch with kills: one run of each kind has passed
 
-- **25 December, 01:12 (4100bce4): 51 checks, 0 failed, one run.** Each of 61 answered saves was there once (`evidence/copy-switch/README.md`). Before it, on 24 December: 19:56 (ef3ed2b3), 2 of 18 checks failed, then it stopped, and 21:04 (101a3e72), 2 of 49 failed. Both by mistakes of our script (#301, #318); in the second, each of 90 answered saves was there once.
-- **What was killed:** three times a test program made of `control`'s parts, and the real `control` only once, while it was going back. The real `control` did each repair.
+- **The real `control`, killed twice in its own switch: 25 December, 06:37 (9385c11c), 34 checks, 0 failed, one run** (`evidence/kill-switch/README.md`). Killed before the mark it went back, killed after it, before the saves were let in, it went forward.
+  Each answered save was there once: 51 after the first kill, 98 in all. **Always say with it:** one run, two steps that we chose, our script held the database there, made the three saves that were under way at each kill, and started `control` again, no AI, and nothing about other steps or a power cut.
+- **A test program in its place,** after two red runs:
+  **25 December, 01:12 (4100bce4): 51 checks, 0 failed, one run.** Each of 61 answered saves was there once (`evidence/copy-switch/README.md`). Before it, on 24 December: 19:56 (ef3ed2b3), 2 of 18 checks failed, then it stopped, and 21:04 (101a3e72), 2 of 49 failed. Both by mistakes of our script (#301, #318); in the second, each of 90 answered saves was there once.
+- **What was killed there:** three times a test program made of `control`'s parts, and the real `control` only once, while it was going back. The real `control` did each repair.
 - **What it does not show:** a save under way at a kill ends as "unknown". That shows that the gate held, not that an answered save survives a kill. We did not see an answer of virtax get lost, so #364's repair is not proven. No times are published.
-- The film's opening with a kill needs the real `control` killed in its own switch (docs/DEMO.md). This run doesn't have that.
+- The film's opening with a kill needs the real `control` killed in its own switch (docs/DEMO.md). The run of 06:37 has that, but no film was made of it.
 
 ### When the server loses its power
 
