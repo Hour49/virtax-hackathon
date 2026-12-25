@@ -16,12 +16,15 @@ from test_check_readme import (
 TEMPLATE = "evidence/site/index.template.html"
 SITE = f"The front page's own words, {TEMPLATE}"
 BUILT = "The built front page"
+THE_UPDATE = "An update from beginning to end, with a real AI"
 FILL = ROOT / "evidence/site/fill.py"
 MEMORY = "spikes/live/results/g2-{}-run{}.json"
 COPIES = "spikes/live/results/postgres-single.json"
 OTHERS = "evidence/others/brun-2013-figure-4.json"
 SECONDS = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-2026-12-25-5f44be55.json"
+EARLIER_UPDATE = "evidence/golden-2/results/golden-2-2026-12-24-163738.txt"
+EXPECTED = "evidence/faults/EXPECTED-3.md"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
 
 
@@ -76,10 +79,46 @@ def the_newest_run_showed_one_page_less():
     return {name: read(name).split("\n", 1)[1]}
 
 
-def a_save_less_at_a_kill():
-    """The newest run with kills has one answered save less, and its own count at the end doesn't fit any more."""
-    name = max(str(path.relative_to(ROOT)) for path in (ROOT / "evidence/copy-switch/results").glob("live-switch-*-saves.txt"))
-    return once(name, " saved\n", " unknown\n")
+def the_command():
+    """The commands with which the README takes one save out, as a stranger types them."""
+    [block] = [block for block in re.findall(r"(?s)```bash\n(.*?)```", README) if "evidence/history/check.py" in block]
+    return re.sub(r"(?m)^   ", "", block)
+
+
+def one_save_is_hidden():
+    """What the README's command does, in the file itself."""
+    name = str(last_update_that_passed()).replace(".txt", "-looks.txt")
+    [save] = re.findall(r"sed '\$s/(\S+)//'", the_command())
+    last = read(name).splitlines(keepends=True)[-1]
+    return {name: read(name).replace(last, the_same(last, save) and last.replace(save, ""))}
+
+
+def two_looks_less():
+    """The last two pages that somebody opened. All that is left is right, and there is less of it."""
+    name = str(last_update_that_passed()).replace(".txt", "-looks.txt")
+    return {name: "".join(read(name).splitlines(keepends=True)[:-2])}
+
+
+def another_wish_in_an_earlier_run():
+    return once(EARLIER_UPDATE, '"put-away":{', '"put-back":{')
+
+
+def one_wish_more_in_an_earlier_run():
+    return once(EARLIER_UPDATE, '"put-away":{', '"put-back":{},"put-away":{')
+
+
+def an_earlier_run_met_the_release_of_today():
+    """The same name, and since 25 December it says that a label has another text."""
+    today = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    [before] = re.findall(r"(?m)^commit: +([0-9a-f]{40})$", read(EARLIER_UPDATE))
+    return once(EARLIER_UPDATE, before, today)
+
+
+def another_release_in_an_earlier_run():
+    line = next(line for line in read(EARLIER_UPDATE).splitlines() if line.startswith('{"id":'))
+    row = json.loads(line)
+    row["to"] = "release-3"
+    return once(EARLIER_UPDATE, line, json.dumps(row))
 
 
 def the_last_update_had_its_ledger_on_the_same_disk():
@@ -171,7 +210,14 @@ RAW = {
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
     "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
     "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),
-    "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
+    "one save is hidden from one page": ([OUTSIDE], one_save_is_hidden, "missing parent-1"),
+    "two looks less": ([OUTSIDE], two_looks_less, "had to be on a page"),
+    "we expected another number of faults": ([OUTSIDE], lambda: once(EXPECTED, "that is 19 of 20.", "that is 18 of 20."), "what we expected"),
+    "another wish in an earlier update": ([THE_UPDATE], another_wish_in_an_earlier_run, "in each run that passed"),
+    "a wish more in an earlier update": ([THE_UPDATE], one_wish_more_in_an_earlier_run, "in each run that passed"),
+    "an earlier update met the release of today": ([THE_UPDATE], an_earlier_run_met_the_release_of_today, "another label_renames"),
+    "a fault less in our guess": ([OUTSIDE], lambda: once(EXPECTED, "| F06, ", "| f06, "), "no row in our guess"),
+    "another release in an earlier update": ([THE_UPDATE], another_release_in_an_earlier_run, "release-3"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "the run with the other sentence is gone": ([OUTSIDE], lambda: a_run_less(the_only_run_with_its_sentence()), "different sentences"),
     "a save less after a kill of our server": ([SITE], a_save_less_after_the_second_kill, "after going forward"),
@@ -265,6 +311,23 @@ class OutsideOfTheTable(unittest.TestCase):
         code, said = check({"README.md": the_same(README, link) and README.replace(link, "came along](evidence/golden-2/results/golden-2-2026-12-24-232151.txt)")})
         self.assertEqual(code, 1, said)
         self.assertIn("the result at the top links to", " ".join(line[4] for line in red(said, OUTSIDE)), said)
+
+    def test_the_command_that_hides_one_save_does_what_the_readme_says(self):
+        done = subprocess.run(["bash", "-c", the_command()], capture_output=True, text=True, timeout=60, cwd=ROOT)
+        [said] = re.findall(r"It prints `(WRONG [^`]+)`", " ".join(README.split()))
+        self.assertEqual((done.returncode, done.stderr), (1, ""), done.stdout)
+        self.assertEqual([line[: len(said)] for line in done.stdout.splitlines() if line.startswith("WRONG")], [said], done.stdout)
+        without = re.sub(r"<\(sed '[^']*' (\S+)\)", r"\1", the_command())
+        self.assertNotEqual(without, the_command())
+        done = subprocess.run(["bash", "-c", without], capture_output=True, text=True, timeout=60, cwd=ROOT)
+        self.assertEqual((done.returncode, "WRONG" in done.stdout), (0, False), done.stdout + done.stderr)
+
+    def test_the_command_is_about_the_last_update(self):
+        """The numbers beside it are those of the last one."""
+        run = f"run={str(last_update_that_passed()).removesuffix('.txt')}\n"
+        code, said = check({"README.md": the_same(README, run) and README.replace(run, f"run={EARLIER_UPDATE.removesuffix('.txt')}\n")})
+        self.assertEqual(code, 1, said)
+        self.assertIn("is not about the newest run that passed", " ".join(line[4] for line in red(said, OUTSIDE)), said)
 
     def test_a_sentence_that_is_gone_is_red(self):
         """Otherwise a number with new words around it would be read by nobody."""
