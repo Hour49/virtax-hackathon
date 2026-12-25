@@ -21,6 +21,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{PersonId, PointId, ReleaseId};
 use yours_core::operation::{NoHook, Runner};
@@ -29,6 +30,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::updates::NewRelease;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 use yours_testkit::connections::FakeConnections;
@@ -40,6 +42,7 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 use yours_wishes::build;
 
 /// As in the profiles.
@@ -110,11 +113,7 @@ impl Outside {
 
     /// The main app. Its files run in its container, and the builder reads them here.
     async fn main_app(&self, release: &ReleaseId, homes: Homes) -> Result<PointId, String> {
-        // Only the fakes see it. The real one is an image of Docker.
-        let image = ImageRef::new(format!("class-app@sha256:{}", "0".repeat(64)));
-        let app = AppSource::Image {
-            reference: image.map_err(text)?,
-        };
+        let app = class_app()?;
         let inside = Inside {
             files: homes.image.clone(),
             ..Inside::default()
@@ -161,7 +160,7 @@ impl Outside {
         Ok(())
     }
 
-    fn ports(&self, recorded: Vec<Recorded>) -> Ports {
+    fn ports(&self, recorded: Vec<Recorded>, releases: FakeReleases) -> Ports {
         let ai = Ai {
             note: Some(note(&recorded)),
             settings: build::Settings {
@@ -181,7 +180,9 @@ impl Outside {
             connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
-            // No update runs here, so nothing is ever kept.
+            // No update runs here. The builder reads the owner's checks of the live release in it.
+            releases: Arc::new(releases),
+            // So nothing is ever kept.
             kept: Arc::new(FakeKeptPages::default()),
             clock: self.clock.clone(),
             ids: Arc::new(SystemIds),
@@ -189,6 +190,30 @@ impl Outside {
             ai: Some(ai),
         }
     }
+}
+
+/// Only the fakes see it. The real one is an image of Docker.
+fn class_app() -> Result<AppSource, String> {
+    let image = ImageRef::new(format!("class-app@sha256:{}", "0".repeat(64)));
+    let reference = image.map_err(text)?;
+    Ok(AppSource::Image { reference })
+}
+
+/// The only release that there is, with these checks of its owner.
+fn only(id: &ReleaseId, owner_checks: Vec<Check>) -> Result<FakeReleases, String> {
+    let releases = FakeReleases::default();
+    releases.add(NewRelease {
+        id: id.clone(),
+        previous: None,
+        app: class_app()?,
+        migrations: vec![],
+        owner_checks,
+        contract: 1.try_into().map_err(text)?,
+        keeps: vec![],
+        renames: vec![],
+        label_renames: vec![],
+    });
+    Ok(releases)
 }
 
 fn text(error: impl ToString) -> String {
@@ -204,13 +229,14 @@ fn key() -> [u8; 32] {
 
 impl Product {
     /// `first`: the containers of `homes` that are there already, each with its line. All of them have to be up.
-    /// `recorded`: the wishes that can be made. `Err` says what failed.
+    /// `recorded`: the wishes that can be made. `owner_checks` run on each of them. `Err` says what failed.
     pub async fn open(
         door: TcpListener,
         first: Vec<(Arc<Container>, Line)>,
         homes: Homes,
         versions: Vec<Finished>,
         recorded: Vec<Recorded>,
+        owner_checks: Vec<Check>,
     ) -> Result<Self, String> {
         let port = door.local_addr().map_err(text)?.port();
         let release = ReleaseId::new(RELEASE).map_err(text)?;
@@ -226,7 +252,7 @@ impl Product {
         let sentence = Some(SAYS.to_owned());
         // Nobody is the owner here: their pages are about updates.
         let mounted = mount_with(
-            outside.ports(recorded.clone()),
+            outside.ports(recorded.clone(), only(&release, owner_checks)?),
             router,
             vec![],
             key(),

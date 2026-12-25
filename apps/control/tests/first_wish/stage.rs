@@ -268,6 +268,7 @@ impl Stage {
             store: self.live.clone(),
             release: self.live.clone(),
             ledger: self.ledger.clone(),
+            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
             clock: self.clock.clone(),
             runner: Arc::new(Runner::new(log, Arc::new(NoHook))),
         };

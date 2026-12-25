@@ -1,6 +1,7 @@
-//! What goes wrong, and what the run of the update hears. `NotUsable` uses up one of three tries. `NotNow` comes
-//! again, and counts against the version if the plain new app works. `Ours` comes again without a limit. So nothing
-//! may end in it that a hostile version can cause, and nothing that stays the same however often we ask.
+//! What goes wrong, and what the run of the update hears. `NotUsable` uses up one of three tries, and so does
+//! `NoAnswer`, but the next try hears nothing of that one. `NotNow` comes again, and counts against the version if the
+//! plain new app works. `Ours` comes again without a limit. So nothing may end in it that a hostile version can cause,
+//! and nothing that stays the same however often we ask.
 
 use crate::outside::{App, Broken};
 use crate::stage::{NOTHING, Stage, Story, same};
@@ -22,6 +23,7 @@ enum Ends {
     /// The same try asks the AI, and builds what it says.
     AsksTheAi,
     NotUsable,
+    NoAnswer,
     NotNow,
     Ours,
 }
@@ -173,13 +175,14 @@ fn by_rebuild() -> Vec<Case> {
             all.push(case(story, 2, broken, ends, 1));
         }
     }
-    // What may have been paid uses up a try, and what cost nothing waits. What is in the version can be why the AI
-    // refuses, and never why nobody can ask it.
+    // What may have been paid uses up a try, and what cost nothing waits. An answer that was cut off was too long, and
+    // the next try has to hear that. The other three say nothing about the change. What is in the version can be why
+    // the AI refuses, and never why nobody can ask it.
     for (error, ends) in [
         (ModelError::CutOff, Ends::NotUsable),
-        (ModelError::NoText, Ends::NotUsable),
-        (ModelError::TimedOut, Ends::NotUsable),
-        (ModelError::Lost { why: why() }, Ends::NotUsable),
+        (ModelError::NoText, Ends::NoAnswer),
+        (ModelError::TimedOut, Ends::NoAnswer),
+        (ModelError::Lost { why: why() }, Ends::NoAnswer),
         (ModelError::Busy, Ends::Ours),
         (ModelError::CapReached, Ends::Ours),
         (ModelError::Unavailable { why: why() }, Ends::Ours),
@@ -248,6 +251,7 @@ fn play(case: &Case, looks: impl FnOnce(&Stage)) {
         (Ends::NotUsable, Err(NoBuild::NotUsable { why })) => {
             assert!(!why.is_empty() && !why.contains(WORDS), "{what}: {why}");
         }
+        (Ends::NoAnswer, Err(NoBuild::NoAnswer)) => {}
         (Ends::NotNow, Err(NoBuild::NotNow { .. })) => {}
         (Ends::Ours, Err(NoBuild::Ours { .. })) => {}
         (ends, _) => panic!("{what}: {ends:?}, and not {answer:?}"),
@@ -265,6 +269,18 @@ fn every_error_has_its_answer() {
     for case in by_rebuild().iter().chain(&while_it_is_published()) {
         play(case, |_| {});
     }
+}
+
+/// Only this reason keeps the AI from writing too much once more.
+#[test]
+fn after_an_answer_that_was_cut_off_the_next_try_hears_that_it_was_too_long() {
+    let stage = Stage::new(&Story::does_not_fit());
+    stage.breaks(answer(ModelError::CutOff.into()));
+    let ends = stage.tries(&stage.order(1));
+    let Err(NoBuild::NotUsable { why }) = ends else {
+        panic!("{ends:?}");
+    };
+    assert_eq!(why, "The answer was cut off. Make a smaller change.");
 }
 
 #[test]

@@ -4,6 +4,7 @@ use super::No;
 use super::NotNoticed;
 use super::app::{App, sources};
 use super::frozen::FrozenCheck;
+use super::owner_checks::OwnerChecks;
 use super::steps::{Job, Stop};
 use crate::change::apply;
 use serde::{Deserialize, Serialize};
@@ -16,9 +17,13 @@ const MOST: u8 = 8;
 pub(super) struct Missed {
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// Older rows don't have it.
+    #[serde(default)]
+    pub owner_checks: OwnerChecks,
 }
 
 impl Job {
+    /// And what the owner's checks say. It is information, too, and comes after all runs of the wish's own check.
     pub(super) async fn missed(
         &self,
         app: &App,
@@ -66,6 +71,7 @@ impl Job {
                 }
             }
         }
+        missed.owner_checks = self.owner_checks(app, change).await?;
         Ok(missed)
     }
 }

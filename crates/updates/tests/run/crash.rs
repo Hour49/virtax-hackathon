@@ -1,7 +1,9 @@
 //! The program ends at every place, and again during the repair.
 
 use crate::outside::until_it_ends;
-use crate::stage::{BROKEN, GOOD, NEW, NOT_NOW, Now, Program, Stage, Wish, a_wish};
+use crate::stage::{
+    BREAKS_APP, BROKEN, GOOD, NEW, NOT_NOW, Now, Program, Stage, UNANSWERED, Wish, a_wish, id,
+};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_testkit::build::release;
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -14,7 +16,14 @@ const SCHOOL: [Wish; 3] = [
         parent: "top",
         ..a_wish("child", &["pupil-2"], &[GOOD], None)
     },
-    a_wish("lost", &["pupil-3"], &[BROKEN; 3], Some(Unsafe)),
+    // Its last try makes another build than the first one: each build has only three rounds of tests, and an end can use
+    // one up.
+    a_wish(
+        "lost",
+        &["pupil-3"],
+        &[BROKEN, UNANSWERED, BREAKS_APP],
+        Some(Unsafe),
+    ),
 ];
 const THREADS: usize = 6;
 
@@ -35,6 +44,12 @@ fn is_as_it_should_be(stage: &Stage, program: &Program) -> Option<bool> {
     assert_eq!(now, expected);
     for wish in SCHOOL {
         assert!(stage.has(wish.people[0], wish.id, "kept"), "a save is lost");
+    }
+    if switched {
+        // A try whose order came again counts once, and each of them has its reason. The second one got no answer.
+        let row = &stage.record().versions[&id("lost")];
+        let tries: Vec<_> = row.failures.keys().collect();
+        assert_eq!(tries, [&1, &2, &3], "{row:?}");
     }
     Some(switched)
 }

@@ -4,8 +4,8 @@ use super::super::USE;
 use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
 use super::parts::{
-    Form, act, bright, button, card_field, decided, form, look_at, not_like, press, quote, to_copy,
-    went_wrong,
+    Form, act, bright, button, card_field, decided, form, look_at, next_update, not_like, press,
+    quote, to_copy, went_wrong,
 };
 use super::{Around, MAKE, NotSent, Told, WHAT, says};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
@@ -13,9 +13,10 @@ use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::Card;
+use yours_wishes::build::{Card, OwnerChecks};
 
-/// "Keep this version?" They read once more what the AI decided and what the test can't tell, if there is something.
+/// "Keep this version?" They read once more why it will probably not come along, what the AI decided and what the test
+/// can't tell, if there is something.
 /// What the AI says about its test stands only on the first page.
 pub fn yes(
     words: &WishWords,
@@ -40,8 +41,14 @@ pub fn yes(
     } else {
         look_at(unsure)
     };
+    // That nobody knows it is no reason for or against a yes, so only the first page says so.
+    let warning = if trying.owner_checks == OwnerChecks::NotTried {
+        String::new()
+    } else {
+        next_update(&trying.owner_checks)
+    };
     let below = format!(
-        "{}{}{open}{}{}<p>It becomes your app. You can go back at any time.</p>{}",
+        "{}{}{open}{warning}{}{}<p>It becomes your app. You can go back at any time.</p>{}",
         went_wrong(problem),
         quote(words),
         decided(&trying.cards),

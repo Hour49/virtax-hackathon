@@ -22,6 +22,7 @@ use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, DataError, LiveStore, ReleaseState, Saved, Switch};
 use yours_core::ports::system::Clock;
+use yours_core::ports::updates::NewRelease;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
@@ -40,6 +41,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 
 /// The family of the wish `steps`. It is no ID that stands anywhere else.
 pub const FAMILY: &str = "f7c2";
@@ -171,6 +173,8 @@ pub struct Stage {
     pub machines: Arc<Machines>,
     pub clock: Arc<FakeClock>,
     pub model: Arc<FakeModel>,
+    /// Empty at first: then nobody knows the owner's checks.
+    pub releases: Arc<FakeReleases>,
     /// Every call of the program goes through it.
     pub outside: Arc<Outside>,
     /// The clean point of the main app.
@@ -254,10 +258,35 @@ impl Stage {
             fleet,
             clock,
             model: Arc::new(FakeModel::new(answers.collect())),
+            releases: Arc::default(),
             outside,
             base,
             tested: Arc::default(),
         }
+    }
+
+    /// The live release has one check of the owner: a teacher follows this link.
+    pub fn owner_follows(&self, link: &str) {
+        let check = json!({
+            "version": 1,
+            "names": { "links": [link], "headings": [], "labels": [], "records": [] },
+            "scenes": [{ "as": "teacher-1", "steps": [
+                { "open": "/" },
+                { "follow": { "link": link } },
+            ] }],
+        });
+        let reference = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
+        self.releases.add(NewRelease {
+            id: release("release-1"),
+            previous: None,
+            app: AppSource::Image { reference },
+            migrations: vec![],
+            owner_checks: vec![serde_json::from_value(check).unwrap()],
+            contract: 1.try_into().unwrap(),
+            keeps: vec![],
+            renames: vec![],
+            label_renames: vec![],
+        });
     }
 
     /// The first half of a wish, up to where it ends or waits.
@@ -342,6 +371,7 @@ impl Stage {
             store: ports.store.clone(),
             release: ports.release.clone(),
             ledger: ports.ledger.clone(),
+            releases: self.releases.clone(),
             clock: ports.clock.clone(),
             runner: ports.runner.clone(),
         };
