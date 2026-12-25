@@ -214,12 +214,33 @@ State them plainly. The README and the video script are written from this file.
   date; the mark is a row of its own and the new app shows a new record right beside it, as another row; or the names stand in one
   list and the marks in another one, as in the columns of a table, and only the names are sorted anew. The first case is there for
   saves too: then the wrong message could be the urgent one.
-- If a new release moves words from one row to another one, for example because every date moves by a day, it is often not clear
-  which row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If these are the saves
+- **A fourth such case:** the number in a title is a day too ("Homework 7" and "7 January"), and a new release moves every day by one.
+  If the title and the day stand in one text, or in two elements of one name (two `span`, for example), the mark of "Homework 7" can
+  stand at "Homework 6", and nobody is asked. In a table we compare column by column, so there the two are told apart. Where a cell
+  spans several rows, it can still happen, but rarely.
+- **A fifth one:** a new release doesn't show the titles any more, and one new line or column names the next task. Then the mark of that
+  task can stand in the row before it. The same can happen in a table if the titles have another word now ("Chapter 2" for "Unit 2") and
+  a new column names the next task by its old title. And if every day moves by one, and the titles are gone, or they move into another
+  element and a new line in front names another task, the mark can stand at a task whose new day is the old day of the right one.
+  Nobody is asked in any of these. Only an ID in each row rules all this out. In our random tables without the titles and with a new
+  column that names the next task, a mark at a wrong row was "the same" in 26 of 339, and in 24 before we compared column by column.
+  With another word in the titles it was so in 8 of 224, and in none before.
+- **A sixth one is about the column:** if two cells of one row both move, such as a start and an end that are a day apart and move by
+  one day, the mark of one can stand at the other, because that one has the text now that the marked one had. Nobody is asked, and an
+  ID in the row doesn't help. In our random tables this was so for 24 of 25,019 marks in a wrong column, and for 18 before we compared
+  column by column.
+- If a new release moves words from one row to another one, for example because every date moves by a day, if it changes the
+  elements of the rows in more than one place, or if it adds a column with the same words as another one, it is often not clear which
+  row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If words move between the saves
   of one step, the version is not carried over, although it may be right.
 - If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
   the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. If one of the two
   adds only a style or a script, that is no question: the wish's has to come last.
+- If both add a column to a table at the same place, a person always decides, because a mark could stand below the wrong title. If
+  the table is made of other elements, such as `div`, nobody is asked, and that can happen.
+- If a wish and a new release both change a page with very many or very deep lists, the comparison stops after a fixed amount of work,
+  so that no page takes minutes. Then a person decides about that page, also if the version is right. A list of 1,000 messages that both
+  have changed needs 4 % of that amount, a table with 98 columns and 30 rows 6 %, and none of our 376 recorded pages a tenth of a percent.
 - If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
   doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
   asked: we see that the page loads it, and not whether the version has put something else behind that address.

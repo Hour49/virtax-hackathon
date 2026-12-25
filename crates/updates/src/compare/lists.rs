@@ -6,7 +6,8 @@
 //! first item that is wrong. What changed is read from the other three alone, so the version has no say in
 //! what it is compared with.
 
-use super::became::became;
+use super::became::{Word, became};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::iter::zip;
@@ -17,6 +18,15 @@ use std::ops::Range;
 /// the same: about a page or a style file a person decides, and saves have failed.
 const MAX_PAIRS: usize = 16_000_000;
 
+/// How much all lists of a page were looked at so far: a pair of items in a table is one look, and so are a row that has a
+/// word of another one, and a letter that is read.
+pub(super) type Looks = Cell<usize>;
+
+/// A page can have many lists, and they can stand inside each other 250 times. So all of them together have a limit too. One
+/// list of 4,000 that both sides change needs 128 million, and a debug build does all of them in about five seconds. Above
+/// that it is as with a list that is too long: nobody finds out what is right on this page.
+const MAX_LOOKS: usize = 200_000_000;
+
 /// A node of a page, a line of a style file, or a save.
 ///
 /// An `Err` always says how many nodes, lines or saves of the version come before the first wrong one.
@@ -26,9 +36,9 @@ pub(super) trait Item: Eq + Hash {
     /// An item can become another one of its kind. `None`: it can only come and go.
     fn kind(&self) -> Option<Self::Kind>;
 
-    /// Its first words and values, at any depth, each with the name that it has there: about `MAX_WORDS`. If several items
-    /// of one kind have changed, these say which one became which.
-    fn words(&self) -> Vec<(&str, &str)>;
+    /// Its first words and values, at any depth, each with the place where it stands: about `MAX_WORDS`. If several items of
+    /// one kind have changed, these say which one became which.
+    fn words(&self, looks: &Looks) -> Vec<Word<'_>>;
 
     /// The wish and the release both changed this item. Does the version, the last of the four, have both
     /// changes?
@@ -69,44 +79,44 @@ pub(super) enum Order {
 /// wish and the release are always read in the same one, so they never keep another one of two equal items for no
 /// reason.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Reading {
+pub(super) struct Reading<'a> {
     /// It goes from the end to the start. So of two equal items the last one stays, and not the first one.
     is_backwards: bool,
     /// If either the old item can be gone or the new one can have come, it has come.
     comes_first: bool,
+    /// All readings count together.
+    looks: &'a Looks,
 }
 
 /// The ends of all ways.
-const READINGS: [Reading; 4] = {
+fn readings(looks: &Looks) -> [Reading<'_>; 4] {
     let [backwards, forwards] = [true, false];
+    let reading = |is_backwards, comes_first| Reading {
+        is_backwards,
+        comes_first,
+        looks,
+    };
     [
         reading(forwards, false),
         reading(forwards, true),
         reading(backwards, false),
         reading(backwards, true),
     ]
-};
-
-const fn reading(is_backwards: bool, comes_first: bool) -> Reading {
-    Reading {
-        is_backwards,
-        comes_first,
-    }
 }
 
 /// The lists are those of A, A+, B and B+. All readings have to say that it is right. If only some do, it isn't
 /// clear which item the wish or the release changed.
-pub(super) fn same_difference<T: Item>(four: [&[T]; 4]) -> Result<(), usize> {
-    READINGS
+pub(super) fn same_difference<T: Item>(four: [&[T]; 4], looks: &Looks) -> Result<(), usize> {
+    readings(looks)
         .into_iter()
         .try_for_each(|reading| fits(four, reading))
 }
 
 /// The version's list was cut off, so it only has to begin like a right one. Here one reading is enough,
 /// because what can be right is no fault.
-pub(super) fn begins_right<T: Item>(four: [&[T]; 4]) -> Result<(), usize> {
+pub(super) fn begins_right<T: Item>(four: [&[T]; 4], looks: &Looks) -> Result<(), usize> {
     let mut found = Err(0);
-    for reading in READINGS {
+    for reading in readings(looks) {
         found = walk(four, reading, true);
         if found.is_ok() {
             break;
@@ -348,7 +358,7 @@ struct Changes {
 }
 
 impl Changes {
-    /// `None`: the lists are too long.
+    /// `None`: the lists are too long, or all that is on the page together.
     fn new<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Self> {
         let pairs = stays(old, new, reading)?;
         let places = places(old, new, &pairs);
@@ -437,7 +447,7 @@ fn places<T: Item>(old: &[T], new: &[T], stays: &[(usize, usize)]) -> Vec<Change
     places
 }
 
-/// Which item stays as which one, in this reading. `None`: the lists are too long.
+/// Which item stays as which one, in this reading. `None` as in `Changes`.
 fn stays<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<(usize, usize)>> {
     if !reading.is_backwards {
         let [old, new] = [old, new].map(|list| list.iter().collect::<Vec<_>>());
@@ -454,15 +464,21 @@ fn stays<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<(usize, 
 }
 
 /// Which item stays as which one: as many equal ones as possible, and then as many as possible of those that became
-/// another one. If there are several ways, the earliest. `None`: the lists are too long.
+/// another one. If there are several ways, the earliest. `None` as in `Changes`.
 fn pairs<T: Item>(old: &[&T], new: &[&T], reading: Reading) -> Option<Vec<(usize, usize)>> {
     let same = zip(old, new).take_while(|(old, new)| old == new).count();
     let (old, new) = (part(old, same..old.len()), part(new, same..new.len()));
-    if old.len().saturating_mul(new.len()) > MAX_PAIRS {
+    let size = old.len().saturating_mul(new.len());
+    if size > MAX_PAIRS {
         return None;
     }
     let ([old, new], items) = numbers([old, new]);
-    let became = became(&items, [&old, &new]);
+    let became = became(&items, [&old, &new], reading.looks);
+    reading.looks.update(|looks| looks + size);
+    // Nobody asks before all kinds are done: they come in another order each time, and equal pages need an equal answer.
+    if reading.looks.get() > MAX_LOOKS {
+        return None;
+    }
     let moves = table(&old, &new, &became, reading);
     let mut pairs: Vec<_> = (0..same).map(|at| (at, at)).collect();
     let (mut at_old, mut at_new) = (0, 0);
@@ -562,7 +578,7 @@ mod tests {
             None
         }
 
-        fn words(&self) -> Vec<(&str, &str)> {
+        fn words(&self, _: &Looks) -> Vec<Word<'_>> {
             vec![]
         }
 
@@ -590,7 +606,8 @@ mod tests {
             let new_end = [&old[..length - 1], &[length + 1]].concat();
             let both = [&[length], &old[1..length - 1], &[length + 1]].concat();
             let is_right = |version: &[usize]| {
-                same_difference([&old[..], &new_start, &new_end, version]).is_ok()
+                let four = [&old[..], &new_start, &new_end, version];
+                same_difference(four, &Looks::default()).is_ok()
             };
             assert_eq!(is_right(&both), is_same, "{length}");
             for wrong in [&old, &new_start, &new_end] {
@@ -607,7 +624,7 @@ mod tests {
             let four = four.map(|list| list.repeat(times));
             QUESTIONS.set(0);
             assert_eq!(
-                same_difference(four.each_ref().map(|list| &list[..])),
+                same_difference(four.each_ref().map(|list| &list[..]), &Looks::default()),
                 Ok(())
             );
             QUESTIONS.get()
