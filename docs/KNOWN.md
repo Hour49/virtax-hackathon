@@ -41,8 +41,9 @@ State them plainly. The README and the video script are written from this file.
   has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
   them need 528 worlds. For each new version the ledger keeps all files of the wishes below it, whole. Nobody has measured how much
   that is, nor how much memory a fork shares now that it starts from the main app and not from the wish below.
-- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, once, by git and
-  without the AI (25 December, one pair, with a stand-in for virtax): the user had both wishes on release 2 (`apps/control/tests/whole-update.sh`).
+- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, three times, by git and
+  without the AI (25 December, one pair, with a stand-in for virtax): each time the user had both wishes on release 2 (`apps/control/tests/whole-update.sh`).
+  Only in the third run did the new versions start from the main app, as they do now.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.

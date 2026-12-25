@@ -90,7 +90,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 - The check of a wish has to fail in the new app without the wish, or a person decides. A passed check means only that the wish does what its check looks for.
 - A shared version is the picked wish itself. Every update ends every approval. Nobody builds on somebody else's wish until both parts of #41 are in (part A is on `next`).
 - **The names rule (#286):** a rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place. Since #332 it asks the copy of the live data who is in the school. That ran on fakes and in our own test school only. Its limits are in KNOWN.md.
-- **An idle fork:** in our one try on virtax each sleep took 192 MiB more storage, and waking gave nothing back. By virtax's source more sleeps may cost less. #297, which removes a fork after seven sleeps, waits for the 12 sleeps.
+- **An idle fork:** in both tries on virtax a sleep usually took 192 MiB more storage (256 three times, each after 80 MiB more had been written into the fork), and removing the fork gave back all. In the second one (12 sleeps, 25 December) virtax gave 320 MiB back twice, both times while the fork was awake (`evidence/machines/tries/README.md`). #297, which removes a fork after seven sleeps, keeps that simple count as an estimate (decided 25 December). Only its words change, after the film.
 - Each new script test is named in `scripts-test/tests.toml`. Nobody makes or removes a Docker network by hand on the shared desktop.
 
 ### Open PRs, by who has them
