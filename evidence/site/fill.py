@@ -53,11 +53,14 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 
 
 # Who pressed "Begin" and said the owner's yes: the two lines of the run for each way. A test program does both, by
-# a call in the owner's place or through the owner's own pages. The page has a sentence for each.
+# a call in the owner's place, through the owner's own pages, or with a pointer in a browser that shows them. The page has a sentence for each.
 BY_CALL = ("it has begun", "the owner says yes to each question")
 BY_PAGES = ('the owner presses "Begin" on their page', "the owner looks at the pages of each question and says yes there")
 # Since run 13. This line doesn't say what the answer was: the line of each wish does.
 BY_PAGES_ANSWERS = (BY_PAGES[0], "the owner opens each question, with its pairs of pages if it has any, and answers there")
+# A filmed run: a script moves the pointer (apps/control/tests/take-hooks.sh). It says the yes of each wish in a line of its own.
+BY_POINTER = ('the owner has pressed "Begin" on their page, with the pointer of the take, and typed', BY_PAGES_ANSWERS[1])
+POINTERS_YES = "the owner has said yes on their page, with the pointer of the take"
 
 # Since run 13 a check that is ok also says what it got.
 GOT = r"(?:: wanted and got .*)?$"
@@ -179,12 +182,14 @@ def read(text):
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
     if run["command"].split()[0].removeprefix("./") != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
-    begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES, BY_POINTER)), text, re.M)
     answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
-    yes = re.findall(r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
+    pointer = begun == [BY_POINTER[0]]
+    yes = re.findall(rf"^    ok  {re.escape(POINTERS_YES)}: (\S+): wanted and got '.* true'$" if pointer
+                     else r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
     if answered == [BY_PAGES_ANSWERS[1]] and sorted(yes) != sorted(run["asked"]):
         raise Missing(f"the owner was asked about {', '.join(run['asked'])}, and said yes to: {', '.join(yes) or 'none'}")
-    for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS)):
+    for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS), ("pointer", BY_POINTER)):
         if begun == [begin] and answered == ([answers] if run["asked"] else []):
             run["owner_by"] = name
             break
@@ -652,7 +657,8 @@ def marks(run, past, wish, draft_because):
         "numbers_of": "the last run that passed" if past["this"] else "one run",
         "wish_words": wish, "known_words": known_words(run),
         "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
-                        "pages": "A test program sent the clicks through the owner's real pages: “Begin”"}[run["owner_by"]]
+                        "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
+                        "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
                                                 + ("one version" if asked == 1 else f"{asked} versions") + " that looked different")) + ".",
         "times_words": " We publish no time of this run: the computer was busy with other work." if run["busy"] else "",
