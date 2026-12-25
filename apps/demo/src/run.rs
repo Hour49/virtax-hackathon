@@ -4,6 +4,8 @@ use std::fmt;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
+const PROC: &str = "/proc";
+
 /// The value of the label. A process ID alone is used again after a while, so the start time is there too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Run {
@@ -16,7 +18,7 @@ impl Run {
     /// This program. `None`: `/proc` doesn't say when it began.
     pub fn this() -> Option<Self> {
         let process = std::process::id();
-        let now = Process::read(&stat(process).ok()?)?;
+        let now = Process::read(&stat(Path::new(PROC), process).ok()?)?;
         Some(Self {
             process,
             started: now.started,
@@ -36,12 +38,17 @@ impl Run {
 
     /// When we can't find out, it is not over, so nobody removes its things.
     pub fn is_over(&self) -> bool {
-        match stat(self.process) {
+        self.is_over_in(Path::new(PROC))
+    }
+
+    /// The same for any folder that looks like `/proc`.
+    fn is_over_in(&self, proc: &Path) -> bool {
+        match stat(proc, self.process) {
             Ok(text) => {
                 Process::read(&text).is_some_and(|now| now.has_ended || now.started != self.started)
             }
             // `/proc` can hide the processes of other people. Then it hides the first one too.
-            Err(error) => error.kind() == ErrorKind::NotFound && Path::new("/proc/1").exists(),
+            Err(error) => error.kind() == ErrorKind::NotFound && proc.join("1").exists(),
         }
     }
 }
@@ -52,8 +59,8 @@ impl fmt::Display for Run {
     }
 }
 
-fn stat(process: u32) -> io::Result<String> {
-    std::fs::read_to_string(format!("/proc/{process}/stat"))
+fn stat(proc: &Path, process: u32) -> io::Result<String> {
+    std::fs::read_to_string(proc.join(process.to_string()).join("stat"))
 }
 
 struct Process {

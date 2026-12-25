@@ -35,13 +35,16 @@ const BEGINNINGS: usize = 3;
 const SOON: Duration = Duration::from_secs(1);
 
 /// What every container gets. It keeps no log, or a version could fill the disk of this computer with one.
-const CLOSED: [&str; 6] = [
+const CLOSED: [&str; 8] = [
     "--security-opt",
     "no-new-privileges",
     "--cap-drop",
     "ALL",
     "--log-driver",
     "none",
+    // With exactly 1, Linux throws a crash dump away. With 0, it still goes to the crash handler of this computer.
+    "--ulimit",
+    "core=1",
 ];
 /// Four versions with their relays fit into the free memory that the start asks for. Apache begins as root and
 /// gives that up, which needs the two capabilities. Docker wants an option for each.

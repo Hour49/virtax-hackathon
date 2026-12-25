@@ -9,6 +9,8 @@
 
 #[path = "start/browser.rs"]
 mod browser;
+#[path = "live/crash.rs"]
+mod crash;
 #[path = "live/relay.rs"]
 mod relay;
 #[path = "live/rights.rs"]
