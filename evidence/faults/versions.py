@@ -6,7 +6,7 @@
 
   uv run versions.py TO [LINE...]     into the folder TO: plan.json, and apps/NAME/ with the files that differ from the plain release
 
-With OLD_LABEL=1, release 2 and everything on it keeps the label "Deadline", and the frozen checks run as they are.
+With OLD_LABEL=1, release 2 and everything on it keeps the label "Deadline", so no check gets another text.
 
 The versions are the stored ones of first test 2. Each wish on release 1 is its first build, and on release 2 the first answer of the AI, or
 what git merged for wish 6. A line changes the release, the version or nothing (edits/). No model call.
@@ -28,6 +28,8 @@ FOLDERS = ("lib", "pages", "public")
 STYLE = "public/app.css"
 NEW_LABEL, OLD_LABEL = "Due date and time", "Deadline"
 KEEPS_LABEL = bool(os.environ.get("OLD_LABEL"))
+# What release 2 calls something else. Nobody has signed that yet, so no file of the release says it. run/stage.rs makes the entry up.
+RENAMED = {} if KEEPS_LABEL else {OLD_LABEL: NEW_LABEL}
 
 
 def read(path):
@@ -47,18 +49,12 @@ def change_of(wish, release):
 
 
 def check_of(wish):
-    """The frozen check, with the renamed label where it fills in that field. `None`: this wish has none."""
-    renamed = RUN / f"renamed/wish-{wish:02}/check.json"
-    is_renamed = renamed.exists() and not KEEPS_LABEL
-    file = renamed if is_renamed else RUN / f"wish-{wish:02}/build-1/check.json"
+    """The frozen check. `None`: this wish has none."""
+    file = RUN / f"wish-{wish:02}/build-1/check.json"
     if not file.exists():
         return None
     check = json.loads(read(file))
-    if not check["scenes"]:
-        return None
-    if is_renamed:  # The product's runner takes only names that it knows, or that the check brings along.
-        check["names"]["labels"].append(NEW_LABEL)
-    return check
+    return check if check["scenes"] else None
 
 
 def author_of(wish):
@@ -127,7 +123,7 @@ def main(to, wanted):
             version = version | {STYLE: version[STYLE] + "\n" + release[STYLE]}
         plan.append({
             "id": line["id"], "wish": wish, "check": check_of(wish), "author": author_of(wish), "right": f"w{wish:02}", "proof": line.get("proof"),
-            "saved_before": saved_before(wish),
+            "renamed_labels": RENAMED, "saved_before": saved_before(wish),
             "only_the_right_one_passes": as_check(line["only_the_right_one_passes"]) if "only_the_right_one_passes" in line else None,
             "old": "old",
             "old_with_wish": add(f"old-{wish:02}", rules.apply_change(change_of(wish, 1), old), old),

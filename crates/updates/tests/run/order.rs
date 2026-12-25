@@ -419,7 +419,7 @@ fn a_ledger_that_fails_is_no_old_side_that_is_gone() {
     }
 }
 
-/// What an update before this one has put into the check stays in it. No update uses the list of its own release yet.
+/// What an update before this one has put into the check stays in it. This release calls no label something else.
 #[test]
 fn a_try_gets_the_check_of_the_old_build_with_its_new_labels() {
     let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);

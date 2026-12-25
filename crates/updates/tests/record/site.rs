@@ -21,7 +21,7 @@ use yours_core::ports::versions::{
     CheckError, DataOperation, Observation, Observations, VisitError,
 };
 use yours_core::serves::World;
-use yours_testkit::build::{machine, person, release, school_time};
+use yours_testkit::build::{label_rename, machine, person, release, school_time};
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
@@ -279,6 +279,8 @@ pub fn all_same(input: &CompareInput) -> Comparison {
 pub struct Stage {
     site: Arc<Site>,
     pub check: Check,
+    /// For the two new worlds. `None`: the same.
+    pub new_check: Option<Check>,
     /// Whoever made the wish. `None`: somebody in the check.
     pub author: Option<PersonId>,
     /// Of the new release.
@@ -324,6 +326,7 @@ pub fn stage(steps: Value) -> Stage {
     Stage {
         site: Arc::new(Site::new()),
         check: check(&[("pupil-1", steps)]),
+        new_check: None,
         author: None,
         owner_checks: vec![],
         app: AppFacts::default(),
@@ -333,7 +336,7 @@ pub fn stage(steps: Value) -> Stage {
     }
 }
 
-/// The new release, with a rename.
+/// The new release, with a rename. It calls the label "Colour" now "Shade".
 pub fn new_release() -> NewRelease {
     let example = "../../contracts/release/examples/valid-renamed-fields.json";
     let example: Release = serde_json::from_slice(&std::fs::read(example).unwrap()).unwrap();
@@ -347,7 +350,7 @@ pub fn new_release() -> NewRelease {
         contract: example.data_contract.version,
         keeps: example.data_contract.keeps.as_slice().to_vec(),
         renames: example.operation_renames.as_slice().to_vec(),
-        label_renames: vec![],
+        label_renames: vec![label_rename("Colour", "Shade")],
     }
 }
 
@@ -397,7 +400,8 @@ impl Stage {
         let mut people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
         people.extend(self.author.clone());
         act(&Worlds {
-            check: &self.check,
+            old_check: &self.check,
+            new_check: self.new_check.as_ref().unwrap_or(&self.check),
             people: &people,
             release: &new_release(),
             old,

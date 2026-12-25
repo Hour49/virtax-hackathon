@@ -16,6 +16,33 @@ python3 evidence/faults/test_show.py    # the counting itself
 comparison, and the checks and journeys of the owner. Fakes: virtax and the database. The versions are the ones that the AI built in
 [first test 2](../first-test-2/RESULT.md).
 
+## H03, H05 and F05, each side with the label of its own release, 25 December 2026
+
+**The comparison no longer stops H03 and H05. It asks a person about both.** One run of these three lines and of the right versions of their wishes
+([result](results/2026-12-25-032227.json), commit e8ca3546).
+
+**The list of labels had one entry, made up in memory for this run:** "Deadline" is now "Due date and time". Release 2 has no list yet, and nobody has signed one. When it has its own, we run
+this again.
+
+| | Before ([result](results/2026-12-25-002547.json)): the new label on both sides, put in by hand | Now: each side has its own |
+|---|---|---|
+| H03, and the right version of wish 4 | Stopped at 1 of 24 steps with the check alone and at 5 of 82 with the owner's journeys, and asked about at 7 and at 18 | A person is asked, at 8 of 24 and at 23 of 82 |
+| H05, and the right version of wish 2 | Stopped at 6 of 34 steps and at 6 of 82, and asked about at 28 and at 76 | A person is asked, at all 34 and all 82 |
+| F05 | Its own check stops it. The comparison asks about the same steps with and without the fault | The same in every step |
+
+- **Why they were stopped:** the checks of wishes 2 and 4 set tasks. With the new label on both sides, only the new app could do that. So the tasks were missing on the old side, and the version was blamed.
+- **Only the steps that were stopped have changed,** and a person is asked about them now. Every other step says what it said before, and so do the checks of the app and of the wishes.
+- **A person still has a lot to look at in H05:** at 59 of the 82 steps the difference is one line of the style file, which is on every page (point 2 under "Why, in the first run").
+- **Our guesses** ([EXPECTED-7.md](EXPECTED-7.md)) were committed before the run. All of them were right, down to the single steps.
+- **The result says "with changes that are not committed".** That is only the folder `contracts/__pycache__/`, which Python writes while the run prepares its versions. Every file of the commit was the same before and after the run.
+- **All forty lines like this, on the same day, with the same entry that nobody has signed** ([result](results/2026-12-25-073226.json), commit 8bfc198c, which has #336 too). The comparison stops 8 of 20
+  harmless changes and asks a person about 11. At least one test still notices 19 of 20 faults, all but F17. **The price:** our tests stop 18 of the 20 faulty versions and no longer 19. F17 was stopped only
+  by accident, because of this label. Now a person is asked about it, at the same steps as about the right version of its wish.
+  [EXPECTED-8.md](EXPECTED-8.md) was committed before the run, and all of it came out, with the answer at each of the 3,757 steps that it decides. Of the 75 steps that it left open, 16 are stopped, all for
+  their reads: steps 8 and 10 of both teachers, in the four lines of wish 10.
+- **The numbers of the forty lines below are without an entry,** and stay as they are until somebody has signed one and all forty have run with it: 11 of 20 harmless changes are stopped there, and 10 with
+  the change for H11. Three of them (H03, H05 and H16) are stopped only because of this label.
+
 ## The same forty with the rule about names, 24 December 2026
 
 **19 of 20 faults are noticed by at least one test, and the comparison still stops 11 of 20 harmless changes by mistake.** One run
@@ -99,7 +126,7 @@ happen. Our guesses for the thirty new ones ([EXPECTED-3.md](EXPECTED-3.md)) wer
 The right versions of five wishes are stopped as soon as release 2 comes, without any change of ours: 2 and 4 only by the label, 5 only by the new page, 7 and 10 by both.
 
 **With the old label kept** ([result](results/2026-12-24-162410.json)) the comparison stops 8 and asks about 9, and at least one test notices 19 of 20 faults, all but F17. So this one label hides F13 and F14 from
-us and makes three of the false alarms. This run explains the first one and doesn't replace it. The product can't change a label in a check yet (#144).
+us and makes three of the false alarms. This run explains the first one and doesn't replace it. When it ran, the product couldn't change a label in a check (#144).
 
 **Where our guesses for the thirty were wrong**
 
@@ -193,8 +220,9 @@ F04 showed that nobody looks as the person who asked for the wish. So whoever ma
 ## Limits
 
 - "Without a fault" means the version that the AI built. Judges found something wrong in some of them ([RESULT.md](../first-test-2/RESULT.md)).
-- For wishes 2, 4 and 5 the frozen check has the new label put in, as in [EXTRA.md](../first-test-2/EXTRA.md). With the old one it fails with and without a fault. The product
-  can't change a label in a check yet (#144).
+- The checks of six wishes (2, 3, 4, 5, 7 and 10) fill in the renamed field. In every run up to commit 71e54468 (25 December) they had one label on both sides: the new one, put in by hand as in
+  [EXTRA.md](../first-test-2/EXTRA.md), or with `OLD_LABEL=1` the old one. Since then each side looks for the label of its own release, as in an update (#144). **Release 2 has no list of labels yet, so
+  [run/stage.rs](run/stage.rs) makes up its entry in memory.** Nobody has signed it, and no file of the release has it. When the release has its own, we run this again.
 - F04 is built from what the check does, which is the worst case that the list describes.
 - H02, H03 and H04 change a copy of release 2, because it has no such change itself. Its list has blocks already, so in H03 it becomes a table. In H05 the new name
   is that of setting a task and not of handing in, because that is the one that release 2 has.
