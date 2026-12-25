@@ -71,25 +71,41 @@ fn remove(own: &Path) -> Result<(), OpenError> {
     Ok(())
 }
 
-/// `upgrades`: is a file of an older format brought to ours? Otherwise it is refused.
-pub fn open(path: &Path, upgrades: bool) -> Result<Connection, OpenError> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// A file of an older format is brought to ours.
+    Upgrade,
+    /// It is refused.
+    OnlyOurs,
+    /// Every format that we know can be read. Nothing is made or changed, and each write fails.
+    OnlyRead,
+}
+
+pub fn open(path: &Path, mode: Mode) -> Result<Connection, OpenError> {
     // Closing a file ends all locks that this process holds on it, so while one opening reads the
     // file without SQLite (`look_at_copy`), no other one may be in the middle of its recovery.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     match fs::metadata(path) {
         Ok(file) if file.len() == 0 => return Err(damaged("the file is empty")),
         Ok(_) => {}
-        Err(error) if error.kind() == ErrorKind::NotFound => create(path)?,
+        Err(error) if error.kind() == ErrorKind::NotFound && mode != Mode::OnlyRead => {
+            create(path)?;
+        }
         Err(error) => return Err(io(error)),
     }
+    let oldest = match mode {
+        Mode::Upgrade | Mode::OnlyRead => 1,
+        Mode::OnlyOurs => FORMAT,
+    };
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
-    look(path)?;
-    let connection = connect(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    check(&connection)?;
-    let (found, supported) = (format(&connection)?, FORMAT);
-    if found < supported && !upgrades {
-        return Err(OpenError::OldFormat { found, supported });
+    look(path, oldest)?;
+    if mode == Mode::OnlyRead {
+        let connection = connect(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        check(&connection, oldest)?;
+        return Ok(connection);
     }
+    let connection = connect(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    check(&connection, oldest)?;
     if connection.is_readonly(MAIN_DB).map_err(sql)? {
         return Err(OpenError::ReadOnly {
             why: "we may not write to the file".to_owned(),
@@ -132,7 +148,7 @@ fn connect(path: &Path, mode: OpenFlags) -> Result<Connection, OpenError> {
 
 /// Checks the file and changes nothing, neither in it nor beside it. A connection that may write
 /// would first undo an interrupted write, also in a file that we then refuse.
-fn look(path: &Path) -> Result<(), OpenError> {
+fn look(path: &Path, oldest: u32) -> Result<(), OpenError> {
     refuse_wal(path)?;
     let reader = connect(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let first = reader.pragma_query_value(None, "schema_version", |row| row.get::<_, i64>(0));
@@ -141,10 +157,10 @@ fn look(path: &Path) -> Result<(), OpenError> {
         Err(rusqlite::Error::SqliteFailure(error, _))
             if error.extended_code.get() == ffi::SQLITE_READONLY_ROLLBACK =>
         {
-            look_at_copy(path)
+            look_at_copy(path, oldest)
         }
         // `check` finds out what is wrong.
-        Ok(_) | Err(_) => check(&reader),
+        Ok(_) | Err(_) => check(&reader, oldest),
     }
 }
 
@@ -173,13 +189,13 @@ fn refuse_wal(path: &Path) -> Result<(), OpenError> {
 
 /// Undoes the interrupted write in a copy, and checks that. Nobody is writing: SQLite calls a
 /// journal left over only if no process holds the lock for writing.
-fn look_at_copy(path: &Path) -> Result<(), OpenError> {
+fn look_at_copy(path: &Path, oldest: u32) -> Result<(), OpenError> {
     let copy = own_file(path, "check")?;
     let copied = fs::copy(path, &copy)
         .and_then(|_| fs::copy(beside(path, "-journal"), beside(&copy, "-journal")));
     let looked = match copied {
         Ok(_) => connect(&copy, OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .and_then(|connection| check(&connection)),
+            .and_then(|connection| check(&connection, oldest)),
         // Another process has undone the write meanwhile. `open` still checks the file itself.
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         Err(error) => Err(io(error)),
@@ -188,7 +204,9 @@ fn look_at_copy(path: &Path) -> Result<(), OpenError> {
     looked.and(removed)
 }
 
-fn check(connection: &Connection) -> Result<(), OpenError> {
+/// `oldest` is the first format that this opening takes. A new file has format 0 until it is written, and so has any
+/// file of another program.
+fn check(connection: &Connection, oldest: u32) -> Result<(), OpenError> {
     // Another process can bring the file to our format meanwhile. In one transaction, all of this is about the
     // same moment.
     let reading = connection.unchecked_transaction().map_err(sql)?;
@@ -199,7 +217,7 @@ fn check(connection: &Connection) -> Result<(), OpenError> {
         return Err(damaged(answer));
     }
     let (found, supported) = (format(&reading)?, FORMAT);
-    if found == 0 {
+    if found < oldest {
         return Err(OpenError::OldFormat { found, supported });
     }
     if found > supported {

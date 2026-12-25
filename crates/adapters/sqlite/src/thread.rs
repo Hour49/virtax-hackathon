@@ -4,7 +4,8 @@
 //! It takes the calls one by one, in the order they were made. So a write whose caller was cancelled
 //! cannot land after a later one and bring back an old row. Some reads need no turn: see `memory.rs`.
 
-use crate::{OpenError, WriteProbe, failed, open};
+use crate::open::{self, Mode};
+use crate::{OpenError, WriteProbe, failed};
 use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,7 +65,7 @@ fn stopped() -> LedgerError {
 impl Thread {
     pub async fn start(
         path: &Path,
-        upgrades: bool,
+        mode: Mode,
         probe: Option<Arc<dyn WriteProbe>>,
     ) -> Result<Self, OpenError> {
         let path = path.to_owned();
@@ -72,7 +73,7 @@ impl Thread {
         let (answer, opened) = oneshot::channel();
         let thread = std::thread::Builder::new().name("ledger".to_owned());
         let run = move || {
-            let connection = match open::open(&path, upgrades) {
+            let connection = match open::open(&path, mode) {
                 Ok(connection) => connection,
                 Err(error) => {
                     // Nobody listens if the caller was cancelled.

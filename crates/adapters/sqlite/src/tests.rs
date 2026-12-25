@@ -530,6 +530,29 @@ async fn without_an_upgrade_a_ledger_in_format_1_and_its_journal_stay_as_they_ar
     assert!(content(&folder) == before, "{:?}", names(&folder));
 }
 
+/// It is for evidence.
+#[tokio::test]
+async fn opened_to_read_nothing_is_made_or_changed() {
+    let (folder, path) = place();
+    let opened = SqliteLedger::open_to_read(&path).await;
+    assert!(matches!(opened, Err(OpenError::Io { .. })), "{opened:?}");
+    assert_eq!(names(&folder), [""; 0]);
+
+    in_format_1(&path).await;
+    let before = content(&folder);
+    let ledger = SqliteLedger::open_to_read(&path).await.unwrap();
+    let both = vec![a_machine("bad"), a_machine("good")];
+    assert_eq!(ledger.machines().await, Ok(both));
+    ledger.save_machine(&a_machine("new")).await.unwrap_err();
+    drop(ledger);
+    assert!(content(&folder) == before, "{:?}", names(&folder));
+
+    let (folder, path) = interrupted(&path, "UPDATE machines SET state = 'gone' WHERE id = 'bad'");
+    let before = content(&folder);
+    SqliteLedger::open_to_read(&path).await.unwrap_err();
+    assert!(content(&folder) == before, "{:?}", names(&folder));
+}
+
 /// Two programs can start at the same moment. Neither may find a half-changed file.
 #[test]
 fn two_opens_at_once_bring_a_ledger_to_format_2() {

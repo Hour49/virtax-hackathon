@@ -414,7 +414,8 @@ pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
 async fn open_ledger(file: &Path) -> Result<Arc<SqliteLedger>, WiringError> {
     let ledger = SqliteLedger::open_without_upgrade(file).await;
     let ledger = ledger.map_err(|error| {
-        if matches!(error, OpenError::OldFormat { .. }) {
+        // Format 0 is a file of another program.
+        if matches!(error, OpenError::OldFormat { found: 1.., .. }) {
             let file = file.to_owned();
             return WiringError::OldLedger { file };
         }

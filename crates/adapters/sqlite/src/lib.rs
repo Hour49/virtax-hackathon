@@ -8,6 +8,7 @@ mod tests;
 mod thread;
 
 use memory::{Memory, Name};
+use open::Mode;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -71,12 +72,18 @@ impl SqliteLedger {
     /// Create a missing file, or validate and open an existing file. One in format 1 is brought to format 2.
     /// Invalid files are rejected without changing them or adding sidecar files.
     pub async fn open(path: &Path) -> Result<Self, OpenError> {
-        Self::start(path, true, None).await
+        Self::start(path, Mode::Upgrade, None).await
     }
 
     /// The same, but a file in format 1 is refused with `OldFormat`, and stays as it is.
     pub async fn open_without_upgrade(path: &Path) -> Result<Self, OpenError> {
-        Self::start(path, false, None).await
+        Self::start(path, Mode::OnlyOurs, None).await
+    }
+
+    /// For the ledger of a run that is over, in format 1 too. It makes and changes nothing, and each write fails. A
+    /// file with an interrupted write beside it is refused, because reading it would undo that.
+    pub async fn open_to_read(path: &Path) -> Result<Self, OpenError> {
+        Self::start(path, Mode::OnlyRead, None).await
     }
 
     /// Same storage path and transactions as `open`, with the deterministic test seam.
@@ -84,15 +91,15 @@ impl SqliteLedger {
         path: &Path,
         probe: Arc<dyn WriteProbe>,
     ) -> Result<Self, OpenError> {
-        Self::start(path, true, Some(probe)).await
+        Self::start(path, Mode::Upgrade, Some(probe)).await
     }
 
     async fn start(
         path: &Path,
-        upgrades: bool,
+        mode: Mode,
         probe: Option<Arc<dyn WriteProbe>>,
     ) -> Result<Self, OpenError> {
-        let thread = Thread::start(path, upgrades, probe).await?;
+        let thread = Thread::start(path, mode, probe).await?;
         Ok(Self(thread, Memory::default()))
     }
 

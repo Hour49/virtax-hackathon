@@ -144,7 +144,7 @@ Trying a version is no yes. An owner who approved may join later, and the approv
 
 **The factory** is a port. Whatever a version does, also silence, is in its report. An error is our own trouble and says nothing about the version: it stays in the factory, and the next `tidy` asks again. A report about another build passes nothing.
 
-**The ledger file** gets a table `shared_wishes`, which makes it format 2. A file in format 1 is changed when it is opened, in one transaction, and keeps all its rows. **`control` and `first-database` don't do that:** a ledger in format 1 has a live database and a stored school from before the two columns for a trial ([02](02-data-service.md)), and nobody can read the people in them any more. So they refuse the file at the start and leave it as it is (`SqliteLedger::open_without_upgrade`).
+**The ledger file** gets a table `shared_wishes`, which makes it format 2. A file in format 1 is changed when it is opened, in one transaction, and keeps all its rows. **`control` and `first-database` don't do that:** a ledger in format 1 has a live database and a stored school from before the two columns for a trial ([02](02-data-service.md)), and nobody can read the people in them any more. So they refuse the file at the start and leave it as it is (`SqliteLedger::open_without_upgrade`). The ledger of a run that is over can still be looked at, in both formats: `tree-show` only reads it (`open_to_read`).
 
 ## The shared VM
 
