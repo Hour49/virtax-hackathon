@@ -720,7 +720,7 @@ def went_home(root):
     times = ("all four are awake", "all four sleep", "all four are back")
     held, stored = ([middle(when, what) for when in times] for what in ("held", "stored"))
     if stored[2][0] < stored[1][0]:
-        raise Wrong(f"{name}: some of the storage came back, and the texts say that it stayed there")
+        raise Wrong(f"{name}: some of the storage came back, and the texts say that it stayed taken until the end")
     return {"runs": (1, "stored runs", HOME), "people": (len(back), "people whose machine slept and who came back", name), "held": held, "stored": stored[:2]}
 
 

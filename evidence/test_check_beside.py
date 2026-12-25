@@ -359,7 +359,7 @@ class TheTemplate(unittest.TestCase):
         wanted = {
             "a fork": r"One more fork added (\d+) MiB", "a machine": r"one more whole machine (\d+)", "the idle fork": r"after (\d+) seconds",
             "the sleeps": r"run of (\d+) sleeps", "the people who slept": r"the machines of (\w+) people", "held awake": r"held (\d+) MiB for machines", "held asleep": r"awake, (\d+) asleep",
-            "held when back": r"asleep and (\d+) when all", "the storage before": r"rose from ([\d,]+) to", "the storage after": r"to ([\d,]+) MiB and stayed", "how often a part came back": r"gave a part back (twice)",
+            "held when back": r"asleep and (\d+) when all", "the storage before": r"rose from ([\d,]+) to", "the storage after": r"to ([\d,]+) MiB and stayed so", "how often a part came back": r"gave a part back (twice)",
             "wishes that came along": r"<b>(\d+) of 10</b> wishes came along", "the target": r"written down (\d+) as the target",
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
             "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
