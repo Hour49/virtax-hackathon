@@ -413,11 +413,12 @@ pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
 /// people in either. The ledger alone could be upgraded, and then every page would fail.
 async fn open_ledger(file: &Path) -> Result<Arc<SqliteLedger>, WiringError> {
     let ledger = SqliteLedger::open_without_upgrade(file).await;
-    let ledger = ledger.map_err(|error| match error {
-        OpenError::OldFormat { .. } => WiringError::OldLedger {
-            file: file.to_owned(),
-        },
-        error => not_connected("the ledger")(&error),
+    let ledger = ledger.map_err(|error| {
+        if matches!(error, OpenError::OldFormat { .. }) {
+            let file = file.to_owned();
+            return WiringError::OldLedger { file };
+        }
+        not_connected("the ledger")(&error)
     })?;
     Ok(Arc::new(ledger))
 }
