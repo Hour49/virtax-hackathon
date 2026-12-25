@@ -130,6 +130,9 @@ pub enum VersionEvent {
     /// The try made no version. When the platform or the AI could not be reached, nothing is sent:
     /// the same try goes on later.
     NotUsable { number: u8 },
+    /// The AI gave no answer, and that uses up the try like `NotUsable`. It is no failure of the change, so no
+    /// `TryFails` comes with it: only the owner reads this reason, and the next try hears what this one has heard.
+    NoAnswer { number: u8 },
     Built {
         number: u8,
         version: VersionId,
