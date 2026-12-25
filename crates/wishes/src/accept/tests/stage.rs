@@ -116,7 +116,7 @@ impl Idea {
         }
     }
 
-    fn answers(&self) -> [Recording; 2] {
+    fn answers(&self) -> [Recording; 3] {
         let Self { page, author, .. } = self;
         let check = json!({
             "version": 1,
@@ -128,9 +128,24 @@ impl Idea {
             ] }],
         });
         let check = json!({ "says": format!("The test opens {page}."), "check": check });
+        // The second one looks for a link that isn't there.
+        let card = |says: &str, link: &str| {
+            json!({ "says": says, "scenes": [{ "as": author, "steps": [
+                { "open": "/" },
+                { "follow": { "link": link } },
+                { "expect_text": { "target": { "heading": page }, "contains": "One" } },
+            ] }] })
+        };
+        let cards = [
+            card("It has One.", page),
+            card("It has a second page.", "Another page"),
+            card("It is a page of its own.", page),
+        ];
+        let cards = json!({ "cards": cards }).to_string();
         [
             Recording::new("wish-check", &check.to_string()).about(self.words),
             Recording::new("wish-code", &self.change).about(self.words),
+            Recording::new("wish-cards", &cards).about(self.words),
         ]
     }
 }

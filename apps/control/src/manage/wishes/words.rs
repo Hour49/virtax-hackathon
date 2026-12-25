@@ -23,11 +23,15 @@ use yours_core::serves::AppVersion;
 use yours_core::time::Time;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
+use yours_wishes::build::Card;
 
 /// A form for a wish sends its `NUMBER` and its `WORDS`, all others the version that they are about.
 pub const NUMBER: &str = "number";
 pub const WORDS: &str = "words";
 pub const VERSION: &str = "version";
+/// The number of a card, from 1. It is in the address of "Not like this", in the form of that question and in the
+/// address of the form for a wish. The text of a card is in none of them.
+pub const CARD: &str = "card";
 
 /// What a page shows.
 #[derive(Debug, Clone, Copy)]
@@ -53,6 +57,8 @@ pub enum Shows<'a> {
     No {
         wish: &'a VersionId,
         words: &'a WishWords,
+        /// They want this one to be different, with its number.
+        card: Option<(u8, &'a Card)>,
         problem: Option<&'a Problem>,
     },
     /// Another wish while one is open.
@@ -180,8 +186,9 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
         Shows::No {
             wish,
             words,
+            card,
             problem,
-        } => no(wish, words, problem, around),
+        } => no(wish, words, card, problem, around),
         Shows::NotSent { typed, why } => answers::not_sent(typed, why, around),
         Shows::OneAtATime { typed } => {
             let why = "Your first wish is not done yet, so this one was not sent.";

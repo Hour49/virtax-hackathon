@@ -1,0 +1,74 @@
+{
+  "asked": "product",
+  "cards": [
+    {
+      "says": "Your ticks are only kept once you press \"Save steps\"; ticking a box alone saves nothing.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The full instructions still stand above the steps, so you see the same text twice.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 3,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "A task with only two short sentences counts as short and gets no steps to tick off.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/assignment?id=5",
+            "status": 200,
+            "text": "Skip to content C Classroom Ana MărăPupil YOUR CLASSROOM Home Assignments Messages ← Back to assignments CLASS 7a Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Deadline: 24 Dec 2026, 16:00 UTC Instructions 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Hand in work Write your answer below. Once handed in, it cannot be changed. Work Hand in Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_count",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 28587,
+      "list_price_micro_dollars": 151188,
+      "output_tokens": 1842,
+      "prompt": "wish-cards-1",
+      "seconds": 17,
+      "try": 1
+    }
+  ],
+  "wish": "2"
+}
