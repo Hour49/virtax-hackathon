@@ -43,6 +43,13 @@ NotMade = end_it.NotMade
 HEADERS = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-Policy: {end_it.POLICY}\n" for address in (f"/{ADDRESS}/", f"/{ADDRESS}/*"))
 
 
+def rule():
+    """The rule of `_headers` in the page itself, so that nothing leaves it on a server that sends no header either."""
+    # A page can't say for itself who may put it into a frame.
+    parts = [part for part in end_it.POLICY.split("; ") if not part.startswith("frame-ancestors")]
+    return f'<meta http-equiv="Content-Security-Policy" content="{"; ".join(parts)}">'
+
+
 def counts(faults, before):
     """What our tests noticed and what they got wrong, in the numbers of the two results. We chose the changes, so it is no rate."""
     other = end_it.other_page()
@@ -152,7 +159,7 @@ def main():
         if words.wasm and not words.wasm.is_file():
             raise NotMade(f"{words.wasm} is not there")
         line, worlds, styles = recording()
-        page = filled({"counts": counts(words.faults, words.before), "commit": end_it.commit(), "recorded": line}, worlds)
+        page = filled({"rule": rule(), "counts": counts(words.faults, words.before), "commit": end_it.commit(), "recorded": line}, worlds)
         write(out, page, styles, words.wasm or end_it.program("past-us"))
     except NotMade as error:
         print(f"evidence/past-us/build: {error}", file=sys.stderr)

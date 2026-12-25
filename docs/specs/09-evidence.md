@@ -483,7 +483,7 @@ As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_
 1. The name at the top leads to the front page. The title is "Try to get a mistake past us". The first sentence says that this is **the comparison of an update**, and that it runs in the visitor's browser. Not that it decides alone: the checks and the owner do too. It also says up there that
    the five pages are a recording, so that nobody thinks five apps run here.
 2. **Five pages** stand there: the old app, the old app again, the old app with the wish, the new app, the new app with the wish. Two buttons choose the step. Only the last page can be changed: the visitor types into it. Nothing in the pages can be followed or sent, and no
-   script runs in them.
+   script runs in them. What somebody fills into a form of the last page is no change, because nothing sends it: that stands under the page, and in the answer, with the place where a save is changed.
 3. **The last page as source** is one press away, for changes that nobody sees. It is what will be compared, byte for byte. As long as nothing was typed, it is the recorded page.
 4. **The saves and reads** of the last page stand under it, each with its name and buttons: once more, leave it out, and for a save another text in one of its fields.
    Beside the reads stands: `Our comparison does not count how often something is read, or in which order`. So a read once more gets past it by a rule of ours, and that is no find.
@@ -510,7 +510,7 @@ As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_
    **It claims no rate:** we chose the forty changes ourselves, so it shows what kind of thing goes wrong, and not how often. Each planted fault that no test noticed stands there in the words of `evidence/faults/words.json`, and the run
    with its date and its commit.
 9. **"What is real here"** and what is not: the comparison is ours and unchanged, the pages were recorded from the class app in containers with a stand-in for the database, the people are invented, and nothing on this page is virtax. Running the old app twice to know the noise is the idea of Twitter's Diffy (2015).
-10. Nothing is sent anywhere. Once it is open, the page needs no network. If the program can't start, the page says so and has no answer.
+10. Nothing is sent anywhere, also not on a server that doesn't send the rule of `_headers`: `build` writes it into the page too, without `frame-ancestors`, which a page can't set. Once it is open, the page needs no network. If the program can't start, the page says so and has no answer.
 11. Under the text stand the commit it was made from, as in "End our server", and the date and the commit of the recording.
 
 Everything can be done with the keyboard, and at 390 px without scrolling sideways, except inside the row of pages.
@@ -532,6 +532,7 @@ Everything can be done with the keyboard, and at 390 px without scrolling sidewa
 | `data-verdict` | the line of a step in it | `1` or `2`, with `data-says` and `data-why` as in the program |
 | `data-noticed` | each sentence of 6 | `yes` or `no`, with the step in `data-about`. If there is no change, one sentence with `unchanged` and without `data-about` |
 | `data-rule` | the sentence beside the reads | `reads` |
+| `data-form` | the sentence about forms under the last page. Hidden if that page has none | nothing |
 | `data-counts`, `data-real`, `data-commit`, `data-recorded` | the texts of 8, 9 and 11 | nothing |
 
 **To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: as opened, after each of the three buttons, and with a word typed. That `said` in the recording is what the stored result

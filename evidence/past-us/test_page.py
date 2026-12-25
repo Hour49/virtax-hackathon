@@ -108,6 +108,17 @@ class ThePage(Test):
             with self.subTest(words=words):
                 self.assertIn(words.lower(), real.lower())
 
+    def test_its_rule_stands_in_the_page_too(self):
+        """Another server may send no header, and "nothing is sent anywhere" has to stay true."""
+        page, folder = self.page()
+        [rule] = [one["content"] for one in page.tags("meta") if one.get("http-equiv") == "Content-Security-Policy"]
+        header = re.search(r"^\s+Content-Security-Policy: (.*)$", (folder.parent / "_headers").read_text(encoding="utf-8"), re.M)[1]
+        # A page can't say for itself who may put it into a frame.
+        self.assertEqual(rule.split("; "), [one for one in header.split("; ") if not one.startswith("frame-ancestors")])
+        names = [tag for tag, _ in page.elements]
+        self.assertLess(names.index("meta"), min(names.index("link"), names.index("script")))
+        self.assertIn("http-equiv", next(attributes for tag, attributes in page.elements if tag == "meta" and "charset" not in attributes), "something stands before the rule")
+
     def test_it_names_its_commit_and_the_recording(self):
         page, _ = self.page()
         self.assertIn(git("rev-parse", "HEAD")[:12], page.text("data-commit"))

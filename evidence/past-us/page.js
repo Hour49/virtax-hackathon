@@ -48,7 +48,7 @@ const KNOWN = {
   twice: "We planted this mistake in an update on virtax, too: the message is saved twice. Both checks let it through there, and the comparison stopped it.",
   harmless: "This is a false alarm of ours. This version reads the same data as before, but pupil by pupil and not all at once. Its page is the same, so nobody can see it there.",
 };
-const LAST = "new_with_wish";
+const LAST = "new_with_wish", FIELDS = "input, textarea, select";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -157,9 +157,18 @@ function verdict(step, one) {
   return element("p", { class: `verdict ${one.says}`, "data-verdict": step, "data-says": one.says, "data-why": one.why }, element("b", {}, `Step ${step}: ${SAYS[one.says]}.`), ` ${reason}`);
 }
 
+/** Somebody has filled something into a form of the last page. Its document knows nothing of that, and nothing was saved. */
+function isFormFilled() {
+  const usually = (list) => [...list.options].find((one) => one.defaultSelected) ?? list.options[0];
+  return [...frames[LAST].contentDocument.querySelectorAll(FIELDS)].some((one) =>
+    one.localName === "select" ? one.selectedIndex !== (usually(one)?.index ?? -1) : one.value !== one.defaultValue || Boolean(one.checked) !== Boolean(one.defaultChecked));
+}
+
 function show({ overall, steps }, changed, known) {
+  const isFilled = isFormFilled(), unchanged = isFilled ? "Nothing that counts is changed." : "Nothing is changed.";
   const about = changed.length ? changed.map((step) => noticed(step, steps[step - 1]))
-    : [element("p", { "data-noticed": "unchanged" }, "Nothing is changed. This is what it says about the pages as they were recorded.")];
+    : [element("p", { "data-noticed": "unchanged" }, `${unchanged} This is what it says about the pages as they were recorded.`)];
+  if (isFilled) about.push(element("p", { class: "known" }, "What you filled into the form was not sent, so it doesn't count. The message of this page had been sent already: change it under “What this page saves and reads”."));
   // The worst one can be about the version as a whole, and then it stands at no step.
   const whole = overall.step === null && overall.says !== "same" ? [element("p", { class: `verdict ${overall.says}` }, element("b", {}, `The version as a whole: ${SAYS[overall.says]}.`), ` ${reasonOf(overall)}`)] : [];
   answer.dataset.answer = overall.says;
@@ -217,6 +226,7 @@ function paintLast() {
   model = paint(frames[LAST], now[chosen].html);
   const { body } = frames[LAST].contentDocument;
   body.spellcheck = false;
+  $("[data-form]").hidden = !body.querySelector(FIELDS);
   try {
     body.contentEditable = "plaintext-only";
   } catch {
@@ -356,6 +366,8 @@ async function start() {
   reset();
   typing.observe(frames[LAST].contentDocument, { subtree: true, childList: true, characterData: true });
   frames[LAST].contentDocument.addEventListener("beforeinput", onlyText);
+  // A link that can't be edited would lead the frame away, and then there is no last page any more.
+  frames[LAST].contentDocument.addEventListener("click", (event) => event.target.closest?.("a, area") && event.preventDefault(), true);
   choose(1);
   listen();
   hint.textContent = usualHint();

@@ -42,11 +42,11 @@ function policyOf(path) {
   return rules.match(/^\/past-us\/\*\n.*\n\s+Content-Security-Policy: (.*)$/m)[1];
 }
 
-async function serve() {
+async function serve({ sendsRule = true } = {}) {
   const server = http.createServer((request, response) => {
     const path = new URL(request.url, "http://localhost").pathname;
     const name = path === "/past-us/" ? "index.html" : path.match(/^\/past-us\/([\w.-]+)$/)?.[1];
-    const headers = { "content-security-policy": policyOf(path) };
+    const headers = sendsRule ? { "content-security-policy": policyOf(path) } : {};
     try {
       const body = readFileSync(join(FOLDER, "past-us", name ?? "nothing"));
       response.writeHead(200, { ...headers, "content-type": TYPES[extname(name)] }).end(body);
@@ -321,6 +321,70 @@ const TESTS = {
     assert.equal(page.tab.url(), url);
     await page.last.locator("a", { hasText: "AWAY" }).waitFor();
     assert.ok(!page.wrong.some((one) => one.endsWith("/away")), "it followed the link");
+    await page.end();
+  },
+
+  async "nothing leaves the page, also on a server that does not send its rule"({ browser, shown }) {
+    const asked = [];
+    const outside = http.createServer((request, response) => (asked.push(request.url), response.writeHead(404).end()));
+    await once(outside.listen(0, "127.0.0.1"), "listening");
+    const away = `http://127.0.0.1:${outside.address().port}`;
+    const server = await serve({ sendsRule: false });
+    try {
+      const page = await open(browser, server.url);
+      await page.step(2);
+      await page.openSource();
+      await page.source.fill(shown.steps[1].html.new_with_wish.replace("</main>", `<img src="${away}/picture"><p style="background:url(${away}/style)">x</p></main>`));
+      // A picture is done when it has failed, too, whether it was asked for or not.
+      await page.last.locator("img").evaluate((one) => one.complete || new Promise((done) => (one.onload = one.onerror = done)));
+      await page.compare();
+      assert.deepEqual(asked, []);
+      await page.end();
+    } finally {
+      server.end();
+      outside.close();
+      outside.closeAllConnections();
+    }
+  },
+
+  async "what is filled into a form of the page is no change, and the page says so and where to change a save"({ browser, url, shown }) {
+    const page = await open(browser, url);
+    assert.ok(await page.tab.locator("[data-form]").isVisible(), "nothing says it before");
+    const fills = {
+      "a message": async () => (await page.last.locator("textarea").click(), page.tab.keyboard.type("Bring boots.")),
+      "a choice": () => page.last.locator("select").first().selectOption({ index: 2 }),
+    };
+    for (const [name, fill] of Object.entries(fills)) {
+      await page.step(1);
+      await fill();
+      const answer = await page.compare();
+      saysWhetherItNoticed(answer, {}, name);
+      assert.match(answer.text, /form.*was not sent.*What this page saves and reads/s, name);
+      assert.doesNotMatch(answer.text, /Nothing is changed/, name);
+    }
+    // Beside a real change it is said too, and it is over when the form is empty again.
+    await page.step(1);
+    await page.last.locator("textarea").fill("Bring boots.");
+    await page.type("x");
+    const both = await page.compare();
+    saysWhetherItNoticed(both, { 1: "yes" }, "both");
+    assert.match(both.text, /was not sent/);
+    assert.ok(!(await page.source.inputValue()).includes("Bring boots."), "it would be compared");
+    assert.doesNotMatch((await page.press('[data-try="recorded"]')).text, /was not sent/);
+    await page.step(2);
+    assert.equal(await page.tab.locator("[data-form]").isVisible(), /<(input|textarea|select)\b/.test(shown.steps[1].html.new_with_wish), "it speaks of a form that is not there");
+    assert.deepEqual(page.wrong, []);
+    await page.end();
+  },
+
+  async "a link that can't be edited leads nowhere either"({ browser, url, shown }) {
+    const page = await open(browser, url);
+    await page.step(2);
+    await page.openSource();
+    await page.source.fill(shown.steps[1].html.new_with_wish.replace("</main>", '<p contenteditable="false"><a href="/end-it/">AWAY</a></p></main>'));
+    await page.last.locator("a", { hasText: "AWAY" }).click();
+    tellsTheTruth(await page.press('[data-try="recorded"]'), said("compare"), "after the click");
+    assert.ok(!page.wrong.some((one) => one.endsWith("/end-it/")), "it followed the link");
     await page.end();
   },
 
