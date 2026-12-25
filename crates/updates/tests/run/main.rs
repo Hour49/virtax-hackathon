@@ -18,6 +18,7 @@ mod invented_school;
 mod labels;
 mod labels_form;
 mod labels_next;
+mod labels_place;
 mod labels_proof;
 mod later;
 mod not_now;

@@ -46,7 +46,7 @@ const OLD_BUTTON: NewApp = NewApp {
     ..NEW_BUTTON
 };
 
-impl NewApp {
+impl App for NewApp {
     fn page(&self) -> Page {
         let Self {
             field,
@@ -64,6 +64,11 @@ impl NewApp {
         );
         yours_pages::read(html.as_bytes()).ok().unwrap()
     }
+}
+
+/// An app that has only this page.
+pub trait App {
+    fn page(&self) -> Page;
 
     /// As the runner of the checks plays it (`crates/checks`), with the steps that are needed here.
     fn plays(&self, check: &Check) -> Result<CheckRun, CheckError> {
