@@ -102,7 +102,15 @@ class TheWords(unittest.TestCase):
         def one_more_asked(result):
             with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
             next(overall for overall in with_journeys if overall["says"] in ("failed", "unsure"))["says"] = "asks"
+        def one_fewer_stopped(result):
+            with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
+            next(overall for overall in with_journeys if overall["says"] == "failed")["says"] = "same"
         for name, change, says in (("one more asked", one_more_asked, "harmless changes stopped by mistake, 9 more asked of a person"),
+                                   ("one fewer stopped", one_fewer_stopped, "<b>In a test on 24 December: 10 of 20 harmless changes stopped by mistake, 8 more asked"),
+                                   ("one harmless change fewer", lambda result: result["lines"].remove(next(
+                                       line for line in result["lines"]
+                                       if line["id"].startswith("H") and line["comparison_with_the_owners_journeys"]["overall"]["says"] == "same")),
+                                    "<b>In a test on 24 December: 11 of 19 harmless changes stopped by mistake, 8 more asked"),
                                    ("another day", lambda result: result.update(date="2026-12-23T16:22:00Z"), "<b>In a test on 23 December: 11 of 20"),
                                    ("gone", None, f"draw-words: {FAULTS} can't be read")):
             with self.subTest(name):
