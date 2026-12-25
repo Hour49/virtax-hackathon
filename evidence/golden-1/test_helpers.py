@@ -163,6 +163,14 @@ class TheCards(unittest.TestCase):
                     self.assertEqual(code, 1, said)
                     self.assertEqual(red, [f"FAILED  the question about the cards of {who}'s wish got an answer that can be read: wanted 'yes', got '{why}'"])
 
+    def test_a_card_that_our_own_side_could_not_try_is_red(self):
+        for its in (cards({"not_tried": 1}, {"not_tried": 2}), cards({"not_tried": 2}, shown=["Late work counts."])):
+            for first, second, who in ((its, SHOWN, "parent-1"), (SHOWN, its, "parent-2")):
+                with self.subTest(its=its, who=who):
+                    code, red, said = end_of_live([first], [second])
+                    self.assertEqual((code, len(red)), (1, 1), said)
+                    self.assertIn(f"every card of {who}'s wish could be tried", red[0])
+
     def test_a_question_that_was_never_asked_or_never_answered_is_red(self):
         for others in ({"prompts": ("wish-check", "wish-code")}, {"unpaid": ("wish-cards",)}):
             with self.subTest(others):

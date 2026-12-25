@@ -79,6 +79,7 @@ the_cards_came() { # LEDGER-FILE PERSON...
         cards=$(cards_of "$1" "$version")
         echo "            the cards of $who's wish: $cards"
         expect "the question about the cards of $who's wish got an answer that can be read" yes "$([[ $cards == [0-9]*" shown, "* ]] && echo yes || echo "$cards")"
+        expect "every card of $who's wish could be tried: our own side was not in trouble" yes "$([[ $cards == *not_tried* ]] && echo "$cards" || echo yes)"
     done
 }
 said_yes() { # PERSON
