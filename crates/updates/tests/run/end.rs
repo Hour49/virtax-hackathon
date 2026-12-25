@@ -174,6 +174,7 @@ fn a_version_that_somebody_tries_is_kept() {
     let trial = AccessChange::StartTrial {
         version: version("steps"),
         until: school_time().plus(600),
+        copies: None,
     };
     stage.change("pupil-2", trial);
     assert_eq!(program.goes_on(), Now::NoUpdate);

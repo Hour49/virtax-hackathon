@@ -201,11 +201,7 @@ fn a_view_of_a_trial_ends_with_the_trial() {
 
         let epoch = stage.tries(ANA, "steps").await;
         let third = stage.opens(ANA, Show::Trial).await;
-        let copy_records = None;
-        let yes = AccessChange::Accept {
-            epoch,
-            copy_records,
-        };
+        let yes = AccessChange::Accept { epoch };
         stage.change(ANA, yes).await;
         assert_eq!(stage.ours(&third.get("/").await), OurPage::Moved);
         stage.watch.assert_clean();

@@ -92,6 +92,7 @@ fn another_trial_of_same_version_cannot_reuse_old_pass() {
         &AccessChange::StartTrial {
             version: version("version-trial"),
             until: rig.clock.now().plus(20),
+            copies: None,
         },
         rig.clock.now(),
     ))
@@ -114,10 +115,7 @@ fn accepted_trial_needs_a_new_epoch_and_pass() {
     run(rig.live.change_access(
         &World::Live,
         &rig.pass.person,
-        &AccessChange::Accept {
-            epoch: epoch(3),
-            copy_records: None,
-        },
+        &AccessChange::Accept { epoch: epoch(3) },
         rig.clock.now(),
     ))
     .unwrap();

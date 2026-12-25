@@ -73,7 +73,7 @@ cases are wired but not yet executed.
 | A failed save may already be stored | `failed_base_save_can_be_removed_and_replaced_after_restart`: a real `save_base` returns the one-shot post-commit error; an independent reopened adapter sees its new point. The child removes that release, verifies its absence, saves another point, and checks its own keyed read and exact base list before being killed. Reopen and require exactly the replacement and the untouched release, with every unrelated record preserved |
 | Crash during a write preserves old rows | `killed_machine_replacement_preserves_old_row`, `killed_step_write_preserves_old_plan`, `killed_plan_insert_does_not_invent_a_row`: snapshot after the child opens, pause after SQL and uncommitted dirty-page flushing; independently prove a writer lock and changed journal/WAL page records (not just headers), kill, recover, compare baseline and absence of the uncommitted inserted plan |
 | Bad input is refused without repair/destruction | The five invalid-file cases above compare the full directory's filenames and bytes before and after the rejected open, including sidecars. Truncation retains only 37 bytes of an actual SQLite file; page damage changes the page-1 b-tree tag |
-| New files have the supported format | `new_file_is_sqlite_in_the_current_format`: create through the adapter and independently read its SQLite `user_version`, requiring 1 and a passing integrity check |
+| New files have the supported format | `new_file_is_sqlite_in_the_current_format`: create through the adapter and independently read its SQLite `user_version`, requiring 2 and a passing integrity check |
 | Read-only storage fails honestly | `read_only_storage_is_a_typed_failure_and_preserves_rows`: chmod both database/sidecars and directory, independently verify OS permission denial, require an open `ReadOnly` or a write `LedgerError::Failed`, compare bytes, restore permissions, reopen unchanged records |
 | Two processes share one ledger safely | `two_processes_preserve_changes_to_different_steps`: both open before writing, first holds a transaction, second starts a write, release first, require both answers and both steps after SIGKILL. `two_processes_cannot_replace_the_same_operation_id`: two ready children compete for one ID, exactly one succeeds and one returns `AlreadyThere`; the winner's whole plan survives |
 | Test machinery is trustworthy | `tools_sigkill_and_uncommitted_file_probe_work` (both rollback journal and WAL), `tools_committed_acknowledgement_precedes_sigkill`, `tools_permissions_are_real_and_restored`, `tools_bad_file_fixtures_are_actually_damaged`, `tools_child_exit_protocol_finishes_without_killing`, `tools_header_only_wal_is_not_an_uncommitted_page`: small raw SQLite fixtures test the harness, not a substitute ledger. The last case was observed red with the weaker header-only check, then green with page-record checking |
@@ -85,9 +85,11 @@ cases are wired but not yet executed.
 `open_with_probe` return `OpenError::NotBuilt`; every port method returns
 `LedgerError::Failed` with an unbuilt reason. They perform no storage work.
 
-- Start this new ledger at SQLite `PRAGMA user_version = 1`. A missing path is
+- A new ledger has SQLite `PRAGMA user_version = 2`. Format 2 is format 1 and the
+  table `shared_wishes`. A whole ledger in format 1 is brought to format 2 when it is
+  opened, in one transaction, and keeps its rows. A missing path is
   created; an existing empty or truncated file is damaged. Valid SQLite files
-  marked 0 and 2 have distinct `OldFormat` and `NewerFormat` open errors, with
+  marked 0 and 3 have distinct `OldFormat` and `NewerFormat` open errors, with
   found/supported numbers. Check version before attempting migration or creating
   tables. Fixtures intentionally keep a witness table to catch replacement or
   destructive migration, without prescribing the ledger's table layout.

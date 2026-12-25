@@ -493,6 +493,7 @@ async fn no_deletes_what_the_trial_saved() {
     let start = AccessChange::StartTrial {
         version: version("steps"),
         until: school_time().plus(60),
+        copies: None,
     };
     change(&store, start).await;
     let from = Visitor::new("pupil-1").on("steps", "family-steps", epoch(2));
@@ -513,6 +514,7 @@ async fn over_the_limit(key: &str) -> (String, Client) {
     let start = AccessChange::StartTrial {
         version: version("steps"),
         until: school_time().plus(60),
+        copies: None,
     };
     change(&*adapter(&settings, "start").await, start).await;
     let records = format!(

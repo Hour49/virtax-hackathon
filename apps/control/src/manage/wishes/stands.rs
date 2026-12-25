@@ -84,6 +84,8 @@ pub struct Page {
     pub apps: Vec<App>,
     /// Their other wishes that came to nothing, the newest first.
     pub earlier: Vec<Earlier>,
+    /// `Facts::uses_another_wish`: a wish would be refused, so the page asks for none.
+    pub on_another_wish: bool,
 }
 
 /// What the page is about. `words` are the person's own.
@@ -287,6 +289,7 @@ impl Facts {
             now,
             apps: self.apps(),
             earlier: self.earlier(about),
+            on_another_wish: self.uses_another_wish(),
         }
     }
 
@@ -294,6 +297,16 @@ impl Facts {
     pub fn mine(&self) -> impl DoubleEndedIterator<Item = &VersionRecord> {
         let all = self.versions.iter();
         all.filter(|version| version.author == self.person)
+    }
+
+    /// The app that they use is made from the wish of somebody else. **Nobody can build on one yet**: that is not
+    /// decided, and it needs tests of its own (spec 06, "Building on top"). A version that the ledger doesn't know is not
+    /// theirs, either.
+    pub fn uses_another_wish(&self) -> bool {
+        match self.access.version() {
+            AppVersion::Main => false,
+            AppVersion::Wish(id) => !self.mine().any(|version| version.id == *id),
+        }
     }
 
     /// The oldest first.
@@ -423,7 +436,8 @@ impl Facts {
         }
         let mut is = Choice::LeftBehind;
         for version in wish.versions.iter().rev() {
-            match may_return(&self.person, version, &self.updates) {
+            // These are their own wishes. Shared versions of others have no place on this page yet.
+            match may_return(&self.person, version, None, &self.updates) {
                 Ok(()) if self.works_now(version) => {
                     return line(version, Choice::Possible);
                 }

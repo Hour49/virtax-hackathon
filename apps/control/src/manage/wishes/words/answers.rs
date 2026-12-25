@@ -1,13 +1,13 @@
 //! The questions before something changes, and what a form gets that did not work.
 
-use super::super::USE;
 use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
+use super::super::{THE_APP, USE};
 use super::parts::{
     Form, act, bright, button, card_field, decided, form, look_at, next_update, not_like, press,
     quote, to_copy, went_wrong,
 };
-use super::{Around, MAKE, NotSent, Told, WHAT, says};
+use super::{Around, CHOOSE, MAKE, NOT_HERE, NotSent, ON_ANOTHER, Told, WHAT, says};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
@@ -139,6 +139,13 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
         ..Form::default()
     };
     Told::new(says, heading, form(&again, around))
+}
+
+/// They use the app of somebody else.
+pub fn on_another_wish(typed: &str, not_sent: &'static str) -> Told {
+    let told = to_keep(NOT_HERE, not_sent, typed, bright(CHOOSE, THE_APP));
+    let below = format!("{ON_ANOTHER}{}", told.below);
+    Told { below, ..told }
 }
 
 /// There can be no form. So nothing is lost, they can copy what they typed.

@@ -183,6 +183,7 @@ fn a_yes_during_the_tests_brings_older_records() {
     let trial = AccessChange::StartTrial {
         version: version("steps"),
         until,
+        copies: None,
     };
     stage.change("pupil-5", trial);
     let who = person("pupil-5");
@@ -200,10 +201,7 @@ fn a_yes_during_the_tests_brings_older_records() {
         assert_eq!(run(program.updates.go_on()), Now::GoOn);
     }
     stage.joined_later.lock().unwrap().insert(who);
-    let yes = AccessChange::Accept {
-        epoch,
-        copy_records: None,
-    };
+    let yes = AccessChange::Accept { epoch };
     stage.change("pupil-5", yes);
     assert_eq!(program.ends(), How::Switched);
     assert_eq!(stage.uses("pupil-5"), "steps, new");

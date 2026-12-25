@@ -198,10 +198,7 @@ impl Trials {
     /// The first answer counts, and a yes after the time counts as none.
     pub async fn yes(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
         let (asked, epoch) = self.trial(person, wish).await?;
-        let accept = AccessChange::Accept {
-            epoch,
-            copy_records: None,
-        };
+        let accept = AccessChange::Accept { epoch };
         match self.ports.change(person, &accept).await {
             // If the trial is over, the row says how it ended.
             Ok(_)
@@ -231,7 +228,10 @@ impl Trials {
             ports.end_trial(person, epoch).await?;
             row = ports.row(person).await?;
         }
-        ports.write_down_yes(row.version()).await.map_err(later)?;
+        ports
+            .write_down_yes(person, row.version())
+            .await
+            .map_err(later)?;
         if row.version() == to {
             return Ok(());
         }
@@ -413,8 +413,8 @@ impl OpenYeses for Trials {
             let everyone = self.ports.store.everyone(&World::Live).await;
             let everyone = everyone.map_err(YesNotWritten::NotRead)?;
             let mut first = Ok(());
-            for (_, row) in &everyone {
-                first = first.and(self.ports.write_down_yes(row.version()).await);
+            for (person, row) in &everyone {
+                first = first.and(self.ports.write_down_yes(person, row.version()).await);
             }
             first.map_err(|error| YesNotWritten::NotStored {
                 why: error.to_string(),

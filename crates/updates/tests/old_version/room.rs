@@ -64,6 +64,7 @@ fn an_app_that_somebody_tries_keeps_its_room() {
         let trial = AccessChange::StartTrial {
             version: version("steps"),
             until: school_time().plus(until),
+            copies: None,
         };
         let id = person("pupil-1");
         let began = yours_core::time::Time::from_seconds(school_time().seconds() - 9).unwrap();

@@ -6,11 +6,11 @@ use super::repeats::{Claimed, Name};
 use super::{access, extras, rights};
 use crate::v2::{Asked, Contract, Data};
 use serde_json::{Value, json};
-use yours_core::access::{Arrived, Refusal};
+use yours_core::access::{Arrived, Refusal, Trial};
 use yours_core::formats::class_app_v1::{
     MOST_SENT, MOST_SENT_TEXT, NewAssignment, NewMessage, NewSubmission, SENDER_SECONDS, Write,
 };
-use yours_core::ids::{Epoch, PersonId, RowId, SaveStep};
+use yours_core::ids::{PersonId, RowId, SaveStep};
 use yours_core::ports::live::{DataError, Gate, Saved, StoreError};
 use yours_core::time::{TextTime, Time};
 
@@ -48,7 +48,6 @@ pub async fn save(
 
     // From here on, the rules that this save itself can change.
     let trial = access.stored_trial().filter(|_| admitted.is_trial());
-    let trial = trial.map(|trial| trial.epoch);
     let (status, answer) = change(tx, person, (asked, data), write, trial, now).await?;
     name.store(tx, status, &answer, now).await?;
     name.forget_old(tx, now).await?;
@@ -61,7 +60,7 @@ async fn change(
     person: &PersonId,
     (asked, data): (Asked<'_>, Data),
     write: &Write,
-    trial: Option<Epoch>,
+    trial: Option<&Trial>,
     now: Time,
 ) -> Result<(i32, Value), DataError> {
     if holds_nul(write) {

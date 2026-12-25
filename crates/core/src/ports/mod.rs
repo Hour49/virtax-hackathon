@@ -11,6 +11,7 @@ pub mod live_database;
 pub mod model;
 pub mod platform;
 pub mod router;
+pub mod sharing;
 pub mod system;
 pub mod updates;
 pub mod versions;
