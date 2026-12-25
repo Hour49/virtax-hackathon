@@ -106,6 +106,11 @@ BREAK_IT = break_it()
 # The same page with one card less: one of the two scenes of X9. The older results can't make a page any more.
 ONE_LESS = re.sub(r'<article[^>]*data-attack="X9"[^>]*>.*?</article>', "", BREAK_IT, count=1, flags=re.S)
 
+# Run 8, saying of git's version of Cai's wish what runs 12 to 14 say: only the step of the check that fails for every version.
+LATER_STEP_ONLY = re.sub(r'("this-week":.*?"failures":\{"1":\{"check_failed":\{"version":1,)"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":\{[^}]*"status":502',
+                         r'\1"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200', RUN_8)
+assert LATER_STEP_ONLY != RUN_8
+
 
 class Filled:
     """One call of the program, as somebody would type it. `shown` are the files in the folder of stored pages, which
@@ -264,14 +269,42 @@ class Writes(unittest.TestCase):
         self.assertIn("Deadline", [field["label"] for field in fields])
         pages = [(EVIDENCE.parent / "guests" / app / "pages/new-assignment.php").read_text(encoding="utf-8") for app in ("class-app", "class-app-v2")]
         self.assertEqual(["'Deadline'" in page for page in pages], [True, False])
-        ours, stays = "the fault was ours and not the version's: the check types into “Deadline”, a field that the release renamed.", "The old version was tested"
-        tries = "3 tries for the new release failed the check of this wish."
-        for run, words in ((RUN_8, f"{tries} Twice {ours} {stays}"),
-                           (re.sub(r'("this-week":.*?"failures":\{"1":\{"check_failed":\{"version":1,)"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed"',
-                                   r'\1"scene":4,"step":2,"operation":"submit","reason":"not_found"', RUN_8), f"{tries} Each time {ours} {stays}"),
+        stays = "The old version was tested"
+        ours = f"No version could have passed: the check types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
+        tries, gits = "3 tries for the new release failed the check of this wish.", "Git's version had a page that was unavailable (502)"
+        [build] = fill.GITS_VERSION_BROKE
+        for run, words in ((RUN_8, f"{tries} {gits}. {ours}"),
+                           # As runs 12 to 14 say it: our server passes over the 502, because a later step really fails.
+                           (LATER_STEP_ONLY, f"{tries} {gits}. {ours}"),
+                           # The run itself says it, and then it doesn't matter which build it was.
+                           (RUN_8.replace(build, "0" * 64), f"{tries} {gits}. {ours}"),
                            (RUN_8.replace('"scene":4,"step":2', '"scene":4,"step":1'), f"{tries} {stays}")):
             with self.subTest(words):
                 self.assertIn(words, html.unescape(Filled(run, "--draft").page))
+
+    def test_nothing_is_written_if_nobody_knows_whether_gits_version_had_a_broken_page(self):
+        """The run names only the label, and git's version is another one than the one that we know."""
+        [build] = fill.GITS_VERSION_BROKE
+        filled = Filled(LATER_STEP_ONLY.replace(build, "0" * 64), "--draft")
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("GITS_VERSION_BROKE", filled.said)
+
+    def test_gits_version_that_broke_is_the_one_of_the_stored_runs(self):
+        """Run 10 says of this build that git made it, and of the first try, which had it, that a page answered 502. Runs 13 and 14 had the same build."""
+        [build] = fill.GITS_VERSION_BROKE
+        for name, says_so in (("163738", True), ("210426", False), ("232151", False)):
+            run = EVIDENCE / f"golden-2/results/golden-2-2026-12-24-{name}"
+            rows = [json.loads(line.split(" ", 2)[2]) for line in pathlib.Path(f"{run}-steps.txt").read_text(encoding="utf-8").splitlines() if re.match(r"\d+ this-week \{", line)]
+            firsts = [row["tries"]["last"]["built"] for row in rows if row["tries"]["number"] == 1 and "built" in row["tries"]["last"]]
+            with self.subTest(name):
+                self.assertEqual({(first["build"], first["how"]) for first in firsts}, {(build, "carried_over")})
+                self.assertEqual(rows[-1]["failures"]["1"]["check_failed"]["observed"]["status"] == 502, says_so)
+
+    def test_the_same_text_twice_is_said_only_if_one_build_was_tested_twice(self):
+        for name, times in (("150835", 0), ("210426", 1), ("232151", 1)):
+            text = (EVIDENCE / f"golden-2/results/golden-2-2026-12-24-{name}.txt").read_text(encoding="utf-8")
+            with self.subTest(name):
+                self.assertEqual(fill.outcome("parent-2", fill.read(text))[2].count(", and the AI wrote the same text twice."), times)
 
     def test_a_version_that_needed_the_owners_yes_says_who_gave_it(self):
         yes = "so it needed the owner&#x27;s yes, and a test program gave it."
@@ -361,7 +394,7 @@ class Writes(unittest.TestCase):
                       "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
                       "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
                       "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
-                      "3 tries for the new release failed the check of this wish. Each time the fault was ours and not the version's"):
+                      "3 tries for the new release failed the check of this wish. Git's version had a page that was unavailable (502), and the AI wrote the same text twice. No version could have passed"):
             self.assertIn(words, page)
         self.assertNotIn("later run", page)
 
