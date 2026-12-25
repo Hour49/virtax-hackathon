@@ -46,7 +46,7 @@ const ASKED_ANYWAY = "Our comparison did not notice your change. A person is ask
 /** What we know about two of the three buttons. */
 const KNOWN = {
   twice: "We planted this mistake in an update on virtax, too: the message is saved twice. Both checks let it through there, and the comparison stopped it.",
-  harmless: "This is a false alarm of ours. This version reads the same data as before, but pupil by pupil and not all at once. Its page is the same, and nobody would notice it.",
+  harmless: "This is a false alarm of ours. This version reads the same data as before, but pupil by pupil and not all at once. Its page is the same, so nobody can see it there.",
 };
 const LAST = "new_with_wish";
 

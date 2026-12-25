@@ -6,8 +6,8 @@ evidence/past-us/build --out FOLDER --faults FILE --before FILE [--wasm FILE]
 FOLDER must be new or empty. It gets `past-us/`, with everything the page needs, and `_headers`, with the rules for that
 address. Look at it with `python3 -m http.server -d FOLDER`, at http://localhost:8000/past-us/
 
---faults and --before are two results of evidence/faults/run.sh, as for evidence/break-it/page: how often our tests are right
-and wrong now, and before we wrote a rule. It needs Rust with the target wasm32-wasip1 and installs nothing. With --wasm it
+--faults and --before are two results of evidence/faults/run.sh, as for evidence/break-it/page: what our tests notice
+and get wrong now, and before we wrote a rule. It needs Rust with the target wasm32-wasip1 and installs nothing. With --wasm it
 takes a program that is compiled already, and needs no Rust.
 
 Exit code: 0 if the page is written, 2 if nothing is written."""
@@ -44,7 +44,7 @@ HEADERS = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-P
 
 
 def counts(faults, before):
-    """How often our tests were right and wrong, in the numbers of the two results."""
+    """What our tests noticed and what they got wrong, in the numbers of the two results. We chose the changes, so it is no rate."""
     other = end_it.other_page()
     groups = []
     for path in (faults, before):
@@ -56,23 +56,31 @@ def counts(faults, before):
         now = other.since(*groups)
     except other.Refused as error:
         raise NotMade(f"{before} can't be used: {error}") from error
-    rows = list(other.show("faults/show.py").rows(json.loads(faults.read_text(encoding="utf-8"))))
+    result, then = (json.loads(path.read_text(encoding="utf-8")) for path in (faults, before))
+    show = other.show("faults/show.py")
+    rows = list(show.rows(result))
     planted = [row for row in rows if row["id"].startswith("F")]
     harmless = [(row["alone"], row["with"]) for row in rows if row["id"].startswith("H")]
     of = "\N{NO-BREAK SPACE}of\N{NO-BREAK SPACE}"
     noticed = f'{sum(any(row["seen"]) for row in planted)}{of}{len(planted)}'
-    alone = f'{sum(any(row["seen"][2:]) for row in planted)}{of}{len(planted)}'
+    alone = {row["id"] for row in planted if any(row["seen"][2:])}
+    later = len(alone - {row["id"] for row in show.rows(then) if any(row["seen"][2:])})
+    also = f", {later} of them only by the same rule" if later else ""
+    words = json.loads((HERE.parent / "faults/words.json").read_text(encoding="utf-8"))
+    missed = "".join(f'<li class="bad">No test noticed this one: {escape(words[row["id"]])}.</li>\n' for row in planted if not any(row["seen"]))
     stopped = [any(word.startswith("stops") for word in said) for said in harmless]
     asked = sum("asks" in said and not stops for said, stops in zip(harmless, stopped, strict=True))
     note = f"<p>{escape(now.note)}</p>\n" if now.note else ""
     return f"""<div class="counts" data-counts>
-<h2>How often it is right, and how often wrong</h2>
+<h2>What it noticed in {len(rows)} tries, and what it got wrong</h2>
+<p>We made these changes ourselves. This shows what kind of thing goes wrong, and not how often.</p>
 <ul>
-<li><b>{noticed}</b> mistakes that we planted were noticed by all our tests together, {escape(now.later)}.</li>
-<li><b>{alone}</b> were noticed by the comparison alone.</li>
+<li><b>{noticed}</b> mistakes that we planted were noticed by all our tests together, {escape(now.later)}. Noticed can also mean that a person is asked.</li>
+{missed}<li><b>{len(alone)}{of}{len(planted)}</b> were noticed by the comparison alone{also}.</li>
 <li class="bad"><b>{sum(stopped)}{of}{len(stopped)}</b> harmless changes were stopped by the comparison, by mistake. It asks a person about {asked} more.</li>
 </ul>
 {note}<p>This page has only the comparison, on two steps. An update also has the checks and the owner, and many more steps. So more gets past this page than past an update.</p>
+<p>One run of all {len(rows)}, on {escape(result["date"][:10])}, from commit {escape(result["commit"][:12])}: our class app in containers, with a stand-in for virtax and the database.</p>
 </div>"""
 
 

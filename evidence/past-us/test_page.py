@@ -164,6 +164,31 @@ class TheNumbers(Test):
         for words in ("by mistake", "comparison alone"):
             self.assertIn(words, said)
 
+    def test_they_claim_no_rate_and_name_the_run_and_what_was_missed(self):
+        """We chose the forty changes, so they say what kind of thing goes wrong, and not how often."""
+        said = self.counts()
+        stored = json.loads(FAULTS.read_text(encoding="utf-8"))
+        for words in ("40 tries", "what kind of thing goes wrong, and not how often", "a person is asked", stored["date"][:10], stored["commit"][:12],
+                      "One run", "stand-in", "Of two tasks with the same deadline, one is below work that is due later"):
+            with self.subTest(words=words):
+                self.assertIn(words, said)
+        self.assertNotRegex(said, r"(?i)how often (it|we|our)\b")
+        # Two of those that the comparison noticed alone come from the later rule, too.
+        self.assertEqual(len(re.findall(r"\b2 of them\b", said)), 2, said)
+
+        def also_missed(lines):
+            for kind in ("comparison", "comparison_with_the_owners_journeys"):
+                lines["F21"][kind] = lines["W02"][kind]
+        words = json.loads((HERE.parent / "faults/words.json").read_text(encoding="utf-8"))
+        said = self.counts(faults=self.changed(FAULTS, also_missed))
+        for name in ("F17", "F21"):
+            self.assertIn(words[name], said)
+
+    def test_the_top_says_that_the_pages_are_a_recording(self):
+        page, _ = self.page()
+        self.assertIn("are a recording", page.text(tag="header"))
+        self.assertIn("stand-in for the database", page.text("data-real"))
+
     def test_another_run_gives_other_numbers(self):
         def one_less(lines):
             # F21 is noticed by the comparison and by no other test, and H10 is stopped by it. Now both are like the right version.
