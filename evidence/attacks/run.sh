@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Every attack that needs no virtax, with one command. It needs Docker and the browsers of evidence/browser
-# (README.md there), and nothing else may be busy with the ports or the database. About two minutes after the build. The result is in results/offline-DATE-TIME.json,
+# Every attack that needs no virtax, with one command. It needs Linux, Docker, git, Rust, a C compiler, jq, Python 3, Node and the browsers of
+# evidence/browser (README.md there), and nothing else may be busy with the ports or the database. About two minutes after the build. The result is in results/offline-DATE-TIME.json,
 # and at the end as a table (./show).
 #
 #     evidence/attacks/run.sh            builds optimised, because one part measures waiting times
@@ -16,6 +16,20 @@ POSTGRES=postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf42
 RUN=attacks-$$-$RANDOM
 cd "$ROOT"
 
+# These come before minutes of building.
+stop() { printf '%s\n' "$@" >&2; exit 1; }
+[ "$(uname -s)" = Linux ] || stop "This runs on Linux only, and this is $(uname -s)."
+missing=$(for one in docker git jq python3 node cargo cc; do command -v "$one" >/dev/null || printf ' %s' "$one"; done)
+[ -z "$missing" ] || stop "Missing here:$missing" \
+    "docker: https://docs.docker.com/engine/install, node: https://nodejs.org, cargo (Rust): https://rustup.rs, cc: a C compiler"
+why=$(timeout 20 docker version 2>&1 >/dev/null) ||
+    stop "Docker does not answer. ${why##*$'\n'}" "Start it, and check that \`docker version\` works without sudo."
+[ -d evidence/browser/node_modules ] || stop "first, in evidence/browser: npm ci --ignore-scripts && npx playwright-core install chromium firefox"
+# The browsers are the last part, and one can miss a library of the system. So each starts once.
+timeout 60 node --input-type=module -e 'import { BROWSERS } from "./evidence/browser/browsers.js";
+    for (const start of Object.values(BROWSERS)) await (await start()).close();' ||
+    stop "A browser does not start, see above. In evidence/browser: npx playwright-core install chromium firefox"
+
 work=$(mktemp -d)
 clean() {
     local code=$?
@@ -27,13 +41,11 @@ clean() {
 }
 trap clean EXIT
 
-[ -d evidence/browser/node_modules ] || { echo "first, in evidence/browser: npm ci --ignore-scripts && npx playwright-core install chromium firefox" >&2; exit 1; }
-
 changed=$(git status --porcelain -- apps crates evidence/attacks/offline evidence/browser guests | head -1)
 commit=$(git rev-parse HEAD)${changed:+ with changes that are not committed}
 since=$(date +%s)
 
-echo "== build ($PROFILE)"
+echo "== build ($PROFILE). The first time, this takes some minutes"
 builds() { # Only a build has this limit: a browser reserves more than that, and uses little of it.
     ([ -n "${CI:-}" ] || ulimit -v 8388608; exec nice -n 15 cargo "$@")
 }
@@ -41,7 +53,7 @@ builds test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test atta
     --message-format json-render-diagnostics >"$work/built"
 program=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "attacks") | .executable // empty' "$work/built")
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
-builds build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
+builds build --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
 
 echo "== the database"
 password=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
