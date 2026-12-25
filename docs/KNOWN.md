@@ -39,6 +39,8 @@ State them plainly. The README and the video script are written from this file.
 - At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
   has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
   them need 528 worlds.
+- **No update on virtax has carried over a wish that is built on another wish.** It has worked in containers, once, by git and
+  without the AI (25 December, one pair, with a stand-in for virtax): the user had both wishes on release 2 (`apps/control/tests/whole-update.sh`).
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
@@ -284,7 +286,7 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax three times, with a real AI and one sentence each, and a test program made the clicks (golden path 1, below).
+- The pages for wishes have run on virtax four times, with a real AI and one sentence each, and a test program made the clicks: three times as golden path 1 (below), and once with an update after it.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
@@ -358,10 +360,10 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 12), and never by a person in a browser.
-- The building again of wishes by the AI has run on virtax six times to the end (runs 5, 7, 8, 10, 11 and 12), with the same three wishes. Two came along each time, and the third
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 14, and the run with a wish made just before), and never by a person in a browser.
+- The building again of wishes by the AI has run on virtax eight times to the end (runs 5, 7, 8 and 10 to 14), with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In the eight runs, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It passed a fourth wish by itself, in runs 8, 10, 11 and 12 too. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
+  the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 14. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
@@ -380,7 +382,10 @@ State them plainly. The README and the video script are written from this file.
   was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
-- An update was started on virtax fifteen times on 24 and 25 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+- **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
+  chose, a release that we knew, and programs as the people and the owner. It says nothing about other wishes: `evidence/golden-1/README.md`.
+- An update was started on virtax fifteen times on 24 and 25 December, two of them with planted mistakes. This does not count one more update on 25 December, in the installation where a wish
+  had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed four times (runs 8, 10, 13 and 14), with 42, 46, 47 and 47 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was

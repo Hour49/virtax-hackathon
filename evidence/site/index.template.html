@@ -69,6 +69,8 @@ a{color:inherit}
 .merge figure{margin:0}.merge img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px}
 .merge figcaption{color:var(--soft);font-size:14px;margin-top:8px}
 
+.machines{margin:0 0 26px}.machines .lead{margin-bottom:14px}.machines img{display:block;width:100%;height:auto}.machines figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:1000px}
+
 /* cards of "Try to break it", as on that page */
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
@@ -93,7 +95,7 @@ tbody th{font-weight:650;width:42%}
 .last pre{margin:8px 0 0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font-size:14px}
 
-@media (max-width:1100px){.merge{grid-template-columns:minmax(0,1fr)}.tree{grid-template-columns:repeat(2,1fr);gap:0 14px}.bar q{min-height:2.5em}.facts.four{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:1100px){.machines img{max-width:460px}.merge{grid-template-columns:minmax(0,1fr)}.tree{grid-template-columns:repeat(2,1fr);gap:0 14px}.bar q{min-height:2.5em}.facts.four{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){
   body{font-size:16px}.pick label{padding:8px 13px;font-size:15px}.tree{grid-template-columns:1fr}.bar q{min-height:0}.facts.four{grid-template-columns:1fr}
   .win img{aspect-ratio:520/420;object-fit:cover;object-position:top}
@@ -180,11 +182,37 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <li class="{{class:switch_saves}}"><b>{{switch_saves}}</b> saves that came during the switch itself got the answer “saved”</li>
     <li><b>{{wishes_along}}</b> wishes of the run came along to the new release{{wishes_rest}}</li>
   </ul>
-  <p>{{runs_words}}</p>
-  <p>{{wish_words}}</p>
   <p class="soft">The numbers are those of {{numbers_of}}, on virtax {{virtax}} in a VM on a desktop PC, on {{day}} (commit <code>{{commit}}</code>), with {{ai_words}} and invented people.{{others_words}}
   {{owner_words}}{{times_words}}
   {{#draft}}The pictures show the same wishes, served from containers on 24 December 2026. They are not from that run, and the versions that the AI wrote in it may look different. <span class="wait">waits for pictures of the run itself: a run stores no page yet</span>{{/draft}}{{^draft}}The pictures are the pages that this run stored, before the update and after it.{{/draft}}</p>
+</section>
+
+<section data-block="virtax">
+  <h2>What virtax does here</h2>
+  <p class="lead">A point is a snapshot of a running machine, with its memory and its disk. A fork is a new machine that goes on from that moment.</p>
+  {{#machines}}<figure class="machines">
+    <p class="lead"><strong>One run with a wish and an update: {{machines_made}} machines made, {{machines_left}} left.</strong></p>
+    <picture><source media="(max-width:1100px)" srcset="machines-narrow.svg" width="350" height="280"><img src="machines-wide.svg" width="1240" height="200" alt="Each machine of the run is a line, from left to right in the order of virtax's events. Most lines are short. Three go on to the end: the database, the new main app and one person's version."></picture>
+    <figcaption>{{machines_words}}</figcaption>
+  </figure>{{/machines}}
+  <table>
+    <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
+    <tbody>
+      <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and every wish is merged or written again and tested there.</td></tr>
+      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
+      <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
+      <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
+      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>
+    </tbody>
+  </table>
+  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
+</section>
+
+<section data-block="history">
+  <h2>Our runs on virtax, also those that failed</h2>
+  <p>{{runs_words}}</p>
+  <p>{{wish_words}}</p>
+  <p>{{wish_update_words}}</p>
 </section>
 
 <section data-block="no-conflict">
@@ -222,22 +250,6 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   will need a review first, and a review can miss code that hides well. Sharing is not open yet. Recorded 24 December 2026, the first card and the second on virtax, the third without it.</p>
   <p><a href="/break-it">All {{scenes}} scenes, with their switches</a></p>
   <p><a href="/end-it/">End our server at any moment</a>: our update code in your browser, virtax and the database are stand-ins there.</p>
-</section>
-
-<section data-block="virtax">
-  <h2>What virtax does here</h2>
-  <p class="lead">A point is a snapshot of a running machine, with its memory and its disk. A fork is a new machine that goes on from that moment.</p>
-  <table>
-    <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
-    <tbody>
-      <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and every wish is merged or written again and tested there.</td></tr>
-      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
-      <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
-      <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
-      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>
-    </tbody>
-  </table>
-  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
 </section>
 
 <section data-block="against">

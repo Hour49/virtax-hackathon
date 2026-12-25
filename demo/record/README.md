@@ -26,8 +26,9 @@ sign came after 6; a take whose ffmpeg was killed with `-9` after 7 s could be r
 in the same way not at all; the early sign was refused. **Against it:** in that try a take of 3 s had 47 pictures
 where 60 were asked, so on a busy computer pictures are missing. No program has refused its TERM on the real stage, so
 the kill after the limit has run on stand-ins only, and no real take here was longer than 7 s.
-`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded
-on this stage.
+`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax.
+**25 December 2026:** one shot of the film is recorded on this stage, the page "Try to break it" (below). It needs no
+virtax. No other second of the film is recorded here.
 
 ## What it is
 
@@ -68,6 +69,8 @@ one take, without a cut, and it can be made again from a commit.
 | `rehearse.sh` | The four layouts of the film (four people, the kill, the update, one page), a picture and a short take of each, with apps that already run |
 | `strip-live.sh` | The strip on virtax: the release and the gate by `psql` inside the database's machine, machines and points by `vx`, "answered N, found once N" from the file of the people who save and from the database. It only reads, and never asks our own program. **Never run on virtax** |
 | `test_stage.py`, `test_rehearse.py`, `test_strip.py` | The three above on stand-ins: no screen, no browser, no virtax |
+| `break-it-take.sh` | Films the page "Try to break it" as it is online, for the shot at 2:02: one browser with its address bar, a script that turns the wheel and presses one switch, each move at its own second of the film. It can't see the page, so every take is looked at |
+| `test_break_it_take.py` | It on stand-ins: no screen, no browser, no network |
 
 ## What it needs
 
@@ -147,6 +150,42 @@ is full-range video, and the take is limited range. The line and where the take 
 from a film of the offline rehearsal, and from the film of the third run of golden path 1 on virtax (`docs/DEMO.md` says
 how that one was cut before it came here). The second one is in the repository, with its film and the script that cut it
 (`evidence/golden-1/cut.sh`). The first is not.
+
+## The take of "Try to break it"
+
+```bash
+STAGE=/somewhere/outside demo/record/break-it-take.sh [ADDRESS]
+```
+
+One browser at 150 % shows the page that is online. Nothing is typed. The script turns the wheel 7 times, presses the
+switch of the card "Use a pass after its page has ended", and turns the wheel 17 times more, to the red card "Flood it
+from two hostile machines". Its head has the seven moments. Each move waits for its own second of the film, counted
+from the film's begin, and not for the move before it. Without the page nothing starts. The take's `.txt` names the
+script, its sha256, the address, and the sha256 of the page as curl got it right before the take.
+
+The script can't see the page. The turns and the place of the switch were measured on the page of 25 December 2026
+(31 scenes), with pictures of each step. On a page with other cards they are wrong, and only a look at the take shows it.
+
+**What ran, 25 December 2026,** on a desktop PC with 16 cores that other jobs kept busy, real Xvfb, browser and ffmpeg,
+the page at https://wishtree.bogdantruta.com/break-it (sha256 `25fb7b76cde62494`, with 31, 26, 2 and 3 at its top):
+
+- **One take with this script** at 853c59bc (load 19 before it, 15 after): 23.05 s, 461 pictures where 461 fit at 20 a second. Measured
+  with `ffmpeg -i TAKE -vf "select='gt(scene,0.003)',showinfo" -f null -`: the counts stand until 7.1 s, the page moves
+  until 8.75 s, the switch changes at 10.6 s, the page moves from 12.8 to 17.0 s, and the red card stands from there to
+  the end. The script asks for 7, 10.5 and a last turn at 16.75 s. Three pictures of it were looked at. One take is one
+  take: nothing here says how far the moments move on another day.
+- **Before it, one take with pauses between the moves** (a script that is not here, load 32 to 39): 29.6 s, 584
+  pictures where 592 fit. The 7 turns took about 1.8 s and the 17 turns 4.45 s where 1.05 and 2.55 were planned, so every
+  later move was late by that much. That is why each move has its own moment now.
+- The films are not in the repository. The second take is the one for the film (`docs/DEMO.md`, row 2:02).
+
+`python3 demo/record/test_break_it_take.py` ran 150 times in a row without a failure, and each of nine rules, taken
+out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
+script is killed before the film; they begin only when the film's file is there; without the page nothing starts; the
+press and each turn have their own moments; the notes name the script and the page; only the script's own shell takes
+the stage down; and a second ctrl+c does not end the clean-up in its middle (vx-read). The one about the script's own
+shell was found by the tests: a shell that bash has just forked still has the script's
+traps for a moment, and one that was ended in that moment took the stage down a second time.
 
 ## Rules for a take
 
