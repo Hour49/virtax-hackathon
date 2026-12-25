@@ -11,8 +11,8 @@ use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{
     Compared, FourWay, Itself, NewRelease, ReleaseError, Releases, Twice, Worlds,
 };
-use yours_core::ports::versions::{CheckError, Observations};
-use yours_updates::compare::compare;
+use yours_core::ports::versions::{CheckError, Observations, VisitError};
+use yours_updates::compare::{CompareInput, Comparison};
 use yours_updates::record::{AppFacts, Limits, Outside, Recorder};
 
 const FACTS: &str = ".facts.json";
@@ -83,6 +83,8 @@ pub struct Comparing {
     pub observations: Arc<dyn Observations>,
     pub names: Arc<dyn Names>,
     pub clock: Arc<dyn Clock>,
+    /// `compare::compare`. Only a test takes another one.
+    pub compare: fn(&CompareInput) -> Comparison,
 }
 
 impl Comparing {
@@ -95,18 +97,38 @@ impl Comparing {
             observations: self.observations.clone(),
             names: self.names.clone(),
             clock: self.clock.clone(),
-            compare,
+            compare: self.compare,
         };
         let recorder = Recorder::new(outside, facts, Limits::default());
         recorder.map_err(|error| ours(error.to_string()))
     }
 }
 
+/// People's pages use the same threads as we do, and large pages keep a comparison busy for a while. So it gets a thread
+/// of its own.
+///
+/// If the update is stopped meanwhile, the work goes on to its end and its result goes nowhere. It stores nothing.
+///
+/// A panic is never "the same". A page of the version can have caused it, so it is no `NotBegun`: that costs the version
+/// nothing, and the update would try again for ever.
+async fn aside<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, CheckError> + Send + 'static,
+) -> Result<T, CheckError> {
+    let done = tokio::task::spawn_blocking(work).await;
+    done.unwrap_or_else(|_| {
+        // Without the words of the panic: they can have a page in them.
+        let why = "the comparison did not come to its end".to_owned();
+        Err(VisitError::Store(StoreError::Failed { why }).into())
+    })
+}
+
 impl FourWay for Comparing {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             let recorder = self.recorder(&worlds.release.id).await?;
-            recorder.compare(worlds).await
+            let input = recorder.record(worlds).await?;
+            let people = worlds.people.to_vec();
+            aside(move || recorder.judges(&input, &people)).await
         })
     }
 
@@ -120,7 +142,8 @@ impl FourWay for Comparing {
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
         Box::pin(async move {
             let recorder = self.recorder(&twice.release.id).await?;
-            recorder.with_itself(twice).await
+            let input = recorder.record_twice(twice).await?;
+            aside(move || recorder.judges_itself(&input)).await
         })
     }
 }
