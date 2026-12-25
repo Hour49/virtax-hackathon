@@ -634,7 +634,7 @@ fn a_paid_question_without_an_answer_uses_up_its_try() {
         let asked = code.model.asked().len();
         gives_nothing(&code);
         let end = run(code.builder.go_on(&wish().version));
-        assert_eq!(end, Ok(End::No(No::NoCode)), "{error}");
+        assert_eq!(end, Ok(End::No(No::NoAnswer)), "{error}");
         assert_eq!(code.model.asked().len(), asked + 3, "{error}");
         let what = "WHAT HAPPENED ===\nThere was no answer.\n";
         assert!(code.last_input().ends_with(what), "{}", code.last_input());
@@ -805,6 +805,6 @@ fn the_wishes_that_wait_can_be_found() {
         setup.model.faults.next((), ModelError::NoText);
     }
     let end = run(setup.builder.go_on(&wish().version));
-    assert_eq!(end, Ok(End::No(No::NoCode)));
+    assert_eq!(end, Ok(End::No(No::NoAnswer)));
     assert_eq!(waiting(), Ok(vec![]));
 }
