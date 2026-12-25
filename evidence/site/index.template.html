@@ -180,12 +180,32 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <li class="{{class:switch_saves}}"><b>{{switch_saves}}</b> saves that came during the switch itself got the answer “saved”</li>
     <li><b>{{wishes_along}}</b> wishes of the run came along to the new release{{wishes_rest}}</li>
   </ul>
-  <p>{{runs_words}}</p>
-  <p>{{wish_words}}</p>
-  <p>{{wish_update_words}}</p>
   <p class="soft">The numbers are those of {{numbers_of}}, on virtax {{virtax}} in a VM on a desktop PC, on {{day}} (commit <code>{{commit}}</code>), with {{ai_words}} and invented people.{{others_words}}
   {{owner_words}}{{times_words}}
   {{#draft}}The pictures show the same wishes, served from containers on 24 December 2026. They are not from that run, and the versions that the AI wrote in it may look different. <span class="wait">waits for pictures of the run itself: a run stores no page yet</span>{{/draft}}{{^draft}}The pictures are the pages that this run stored, before the update and after it.{{/draft}}</p>
+</section>
+
+<section data-block="virtax">
+  <h2>What virtax does here</h2>
+  <p class="lead">A point is a snapshot of a running machine, with its memory and its disk. A fork is a new machine that goes on from that moment.</p>
+  <table>
+    <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
+    <tbody>
+      <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and each version's pages and saves are compared there.</td></tr>
+      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
+      <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
+      <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
+      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>
+    </tbody>
+  </table>
+  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
+</section>
+
+<section data-block="history">
+  <h2>Our runs on virtax, also those that failed</h2>
+  <p>{{runs_words}}</p>
+  <p>{{wish_words}}</p>
+  <p>{{wish_update_words}}</p>
 </section>
 
 <section data-block="no-conflict">
@@ -223,22 +243,6 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   will need a review first, and a review can miss code that hides well. Sharing is not open yet. Recorded 24 December 2026, the first card and the second on virtax, the third without it.</p>
   <p><a href="/break-it">All {{scenes}} scenes, with their switches</a></p>
   <p><a href="/end-it/">End our server at any moment</a>: our update code in your browser, virtax and the database are stand-ins there.</p>
-</section>
-
-<section data-block="virtax">
-  <h2>What virtax does here</h2>
-  <p class="lead">A point is a snapshot of a running machine, with its memory and its disk. A fork is a new machine that goes on from that moment.</p>
-  <table>
-    <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
-    <tbody>
-      <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and each version's pages and saves are compared there.</td></tr>
-      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. The first fork of a version needs about as much memory as a whole machine. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
-      <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
-      <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
-      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: in our one try each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>
-    </tbody>
-  </table>
-  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
 </section>
 
 <section data-block="against">

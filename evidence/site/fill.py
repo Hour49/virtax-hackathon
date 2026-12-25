@@ -369,7 +369,7 @@ def wish_day(text):
 
 def wish_run(file, text):
     """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
-    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
+    how many said no. Each is read from the run
     or from the wishes that it stored beside it, and the two have to agree."""
     day = wish_day(text)
     try:
@@ -385,11 +385,7 @@ def wish_run(file, text):
     for line in sorted(set(lines)):
         if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '(?:: wanted and got .*)?$'}", text, re.M)) != lines.count(line):
             raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
-    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in. Only a run that says
-    # "never" looked whether the handed-in one was missing: with "either" it may be there, and the look says nothing about it.
-    looks = len(re.findall(r"^    ok  .*: the page of \S+'s wish shows \".*\", and not \"", text, re.M))
-    never = bool(re.search(r"^\s+a task that the child has handed in may be on its page: never$", text, re.M))
-    return day, sentences.pop(), len(kept), len(refused), looks, looks if never else 0
+    return day, sentences.pop(), len(kept), len(refused)
 
 
 def count(number):
@@ -416,7 +412,7 @@ def wish_words(file):
                 f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
     others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
     if len(runs) == 1:
-        day, sentence, kept, refused, _, _ = runs[0]
+        day, sentence, kept, refused = runs[0]
         asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
         asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
         return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
@@ -435,19 +431,8 @@ def wish_words(file):
         kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
         asked = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
         asked += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
-    looked, strict = ([run[at] for run in runs if run[at]] for at in (4, 5))
-    if strict == looked:
-        handed = ", and the tasks that were handed in were not."
-    elif not strict:
-        handed = "."
-    else:
-        handed = (f". In {count(len(strict))} of these runs a task that was handed in was not allowed on the page, "
-                  f"and at {'its' if len(strict) == 1 else 'their'} {count(sum(strict))} looks it was not there.")
-    shown = "" if not looked else (
-        f" In {'each run' if len(looked) == len(runs) else count(len(looked)) + ' of them'} new tasks were set while it ran, and the page of the wish was looked at "
-        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time{handed}")
     return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
-            f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
+            f"{asked} An AI wrote each change, and test programs made the clicks. "
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
 
 
@@ -473,16 +458,20 @@ def wish_update_words(file):
     one(text, r"^\s+(We chose the sentence ourselves, and we knew release 2 when we chose it\.)", "who chose the sentence, and what they knew")
     one(text, r"^\s+(The owner is a program\.) .* The people are programs too\.$", "who the owner and the people were")
     one(text, r"^    ok  (rule 3: \S+ opens their version, with all that was in the trial)" + GOT, "the version of its person after the update")
-    # Its old code, moved by git, got an error in the place of a page. Then the AI wrote it again, at its first try.
+    # Its old code, moved by git, got an error in the place of a page. Then the AI wrote it again, at its first try. A page
+    # looked different after it, so it needed the owner's yes.
     try:
         wish = json.loads(one(text, r"^\s+the wish in it: (\{.*\})$", "the wish in the update's record"))
-        broke, tries, how = wish["last_failure"]["check_failed"]["observed"]["status"], wish["tries"]["number"], wish["tries"]["last"]["built"]["how"]
+        broke, tries, built = wish["last_failure"]["check_failed"]["observed"]["status"], wish["tries"]["number"], wish["tries"]["last"]["built"]
+        how, looks, fine = built["how"], built["found"]["comparison"], built["owner"]["is_fine"]
     except (ValueError, KeyError, TypeError) as error:
         raise Missing(f"the wish in the update's record can't be read: {error!r}") from error
     if (broke, tries, how) != (502, 2, "rebuilt"):
         raise Missing(f"the page says that the code of the wish no longer worked and the AI wrote it again, and the record says: status {broke}, try {tries}, {how}")
+    if looks != "looks_different" or fine is not True:
+        raise Missing(f"the page says that the wish needed the owner's yes and got it, and the record says: {looks}, {fine}")
     return (f"Once, on {on(day)}, a wish that our server had built went on through an update in the same installation on virtax: “{sentence}” "
-            "Its code no longer worked on the new release, so the AI wrote it again, and it came along. "
+            "Its code no longer worked on the new release, so the AI wrote it again, and after the owner's yes it came along. "
             "That is one run, and not the one of this page: we chose the sentence and knew the release, and test programs were the people and the owner.")
 
 
