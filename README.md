@@ -68,22 +68,22 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests (with Rust, Docker, uv and jq).
    `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
 3. **Take one save out, and see if we notice.** In the last run, pages had to show one of the 32 saves 1,614 times, 283 of them across the switch, and always did.
-   In bash, with Python, this hides one save from one page:
+   In bash, this hides one save from one page:
 
    ```bash
    run=evidence/golden-2/results/golden-2-2026-12-25-072530
    python3 evidence/history/check.py $run-saves.txt <(sed '$s/"save-teacher-1-1",//' $run-looks.txt)
    ```
 
-   It prints `WRONG missing parent-1 save-teacher-1-1`. Without the `sed`, nothing is wrong.
+   It prints `WRONG missing parent-1 save-teacher-1-1`. With `$run-looks.txt` alone, nothing is wrong.
 
 None needs virtax. Of what ran there you have only the raw files.
 
-**What we expected, and where we were wrong.** Each guess was committed before its first run:
+**What we expected, and where we were wrong.** Each guess was committed before its run:
 
-- "[19 of 20 planted faults will be noticed](evidence/faults/EXPECTED-3.md)": **wrong, it was 17.** Two that named other pupils slipped through.
-- "[A rule about names stops these two, and no other answer changes](evidence/faults/EXPECTED-6.md)": **right,** but it was made for these two.
-- "[A better page for the owner has to meet three conditions, or we drop it](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md)": **it met one,** so [we dropped it](evidence/faults/README.md), though it was built.
+- [19 of 20 planted faults will be noticed](evidence/faults/EXPECTED-3.md) (five had run before): **wrong, it was 17.** Two that named other pupils slipped through.
+- [A rule about names stops these two, and no other answer changes](evidence/faults/EXPECTED-6.md): **right,** but it was made for these two.
+- [A better page for the owner has to meet three conditions, or we drop it](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md): **it met one,** so [we dropped it](evidence/faults/README.md), though built.
 
 ## What was hard
 
