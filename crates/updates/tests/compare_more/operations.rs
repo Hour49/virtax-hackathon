@@ -27,6 +27,37 @@ fn a_person_in_a_class_is_less_than_the_person_and_the_class() {
     }
 }
 
+/// One request can ask for several people, or for several classes. It is right only if it is right for each of them.
+#[test]
+fn a_read_of_several_is_right_only_if_each_of_them_is() {
+    let of = |pupil| read("submissions.list", &[pupil]);
+    let class = |class| in_class(read("submissions.list", &[]), class);
+    for [one, other] in [
+        [of("pupil-1"), of("pupil-2")],
+        [class("class-7a"), class("class-7b")],
+    ] {
+        let mut both = one.clone();
+        both.about.extend(other.about.clone());
+        both.classes.extend(other.classes.clone());
+        for (old, verdict) in [(vec![one.clone(), other], Same), (vec![one], READS)] {
+            let found = said(&operations([vec![], old, vec![], vec![both.clone()]]));
+            assert_eq!(found, verdict, "{both:?}");
+        }
+    }
+}
+
+/// One list is read in pieces, and another one is gone. That has failed, whichever of the two is looked at first.
+#[test]
+fn of_several_missing_reads_the_worst_one_counts() {
+    let all = |name| read(name, &[]);
+    for [in_pieces, gone] in [["a.list", "b.list"], ["b.list", "a.list"]] {
+        let old = vec![all(in_pieces), all(gone)];
+        let now = vec![in_class(all(in_pieces), "class-7a")];
+        let found = said(&operations([vec![], old, vec![], now]));
+        assert_eq!(found, READS, "{gone} is gone");
+    }
+}
+
 /// The README leaves these open: both answers would pass its tests. We take the one that is never a wrong "same".
 #[test]
 fn what_the_wish_takes_away_and_the_new_app_still_does_is_wrong() {
