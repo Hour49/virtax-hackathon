@@ -261,7 +261,7 @@ class Writes(unittest.TestCase):
         with self.assertRaisesRegex(fill.Missing, "KNOWN.*another"):
             fill.known_words(run)
 
-    def test_a_check_that_no_version_can_pass_is_named_as_our_fault(self):
+    def test_a_check_that_a_right_version_can_not_pass_is_named_as_our_fault(self):
         """The step of the frozen check looks for a label that the first release has and the second has not."""
         [((wish, scene, step), _)] = fill.OUR_CHECK.items()
         self.assertEqual(wish, "this-week")
@@ -270,7 +270,7 @@ class Writes(unittest.TestCase):
         pages = [(EVIDENCE.parent / "guests" / app / "pages/new-assignment.php").read_text(encoding="utf-8") for app in ("class-app", "class-app-v2")]
         self.assertEqual(["'Deadline'" in page for page in pages], [True, False])
         stays = "The old version was tested"
-        ours = f"No version could have passed: the check types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
+        ours = f"Our check would have stopped a right version too: it types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
         tries, gits = "3 tries for the new release failed the check of this wish.", "Git's version had a page that was unavailable (502)"
         [build] = fill.GITS_VERSION_BROKE
         for run, words in ((RUN_8, f"{tries} {gits}. {ours}"),
@@ -394,7 +394,7 @@ class Writes(unittest.TestCase):
                       "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
                       "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
                       "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
-                      "3 tries for the new release failed the check of this wish. Git's version had a page that was unavailable (502), and the AI wrote the same text twice. No version could have passed"):
+                      "3 tries for the new release failed the check of this wish. Git's version had a page that was unavailable (502), and the AI wrote the same text twice. Our check would have stopped a right version too"):
             self.assertIn(words, page)
         self.assertNotIn("later run", page)
 

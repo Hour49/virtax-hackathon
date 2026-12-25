@@ -73,9 +73,9 @@ OTHER_DISK = re.compile(r"^folder: .* with the ledger, was in /data/", re.M)
 KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carried_over"}
 # The wish that we chose with the release known, so that one comes along by itself (evidence/fourth-wish/README.md).
 CHOSEN = "handed-in"
-# Steps of a wish's frozen check that no version can pass, because the release renamed what they look for: the wish, the
+# Steps of a wish's frozen check that a right version can't pass, because the release renamed what they look for: the wish, the
 # scene and the step, and what the page says of it (evidence/golden-2/README.md, run 8).
-OUR_CHECK = {("this-week", 4, 2): "the check types into “Deadline”, a field that the release renamed"}
+OUR_CHECK = {("this-week", 4, 2): "it types into “Deadline”, a field that the release renamed"}
 # Git's version of that wish, by its build: a page of it answers 502. Runs 8, 10 and 11 say so of this build. Later runs name only
 # the step above, because our server passes over a 502 when a later step really fails (evidence/golden-2/README.md, run 14).
 GITS_VERSION_BROKE = {"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc"}
@@ -533,7 +533,7 @@ def outcome(person, run):
             raise Missing(f"{person}: nobody has written down whether git's version of {they['wish']} had a broken page (GITS_VERSION_BROKE)")
         twice = ", and the AI wrote the same text twice" if they["same_twice"] else ""
         why = "" if not ours else (f" Git's version had a page that was unavailable (502){twice}. "
-                                   f"No version could have passed: {ours[0]}. That fault is ours.")
+                                   f"Our check would have stopped a right version too: {ours[0]}. That fault is ours.")
         return "stay", "Keeps the old version", (f"{tries} for the new release failed the check of this wish.{why} "
                                                  "The old version was tested with the new data, and it stays.")
     return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
