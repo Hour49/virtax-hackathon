@@ -493,8 +493,10 @@ State them plainly. The README and the video script are written from this file.
   result). `docker build`, and a container on Docker's default bridge, did not do that.
 - **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
   a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only, and nobody can make a wish in it yet (#213).
-  - **It has never run on a usual Linux computer.** Everything that we tried on 24 December ran in containers on a Windows PC: with Docker Engine 29.10.2 in a
-    container of its own, and once (`--check`) with Docker Desktop 4.80.0. Also not tried: WSL, rootless Docker, SELinux, AppArmor.
+  - **It has run on only one usual Linux computer, and not by its authors:** Debian 13 with kernel 7.3.4 and Docker 29.10.2, on 25 December. `demo/test` passed
+    in its one run, and the three places were right in Firefox 153.9 and Chromium 156, both without a visible window. Everything else that we tried ran in
+    containers on a Windows PC: with Docker Engine 29.10.2 in a container of its own, and once (`--check`) with Docker Desktop 4.80.0. Nobody has tried WSL,
+    a Mac, rootless Docker or SELinux, and nobody has looked whether AppArmor was on.
   - A version can write into its own container without a limit, so it can fill the disk of the computer. Today only our own files run there. This gap has to be
     closed before anybody can make a wish in the demo.
   - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one

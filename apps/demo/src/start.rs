@@ -348,7 +348,7 @@ impl Demo<'_> {
         writeln!(
             self.says,
             "\nOpen {address} in three places. All private windows of one browser share their sign-in, so the third needs another browser:\n\
-             \x20 1  a normal window     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick\n\
+             \x20 1  a normal window     choose Ana Mără     under \"Assignments\", the task \"Keep a field notebook\" has steps to tick\n\
              \x20 2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"\n\
              \x20 3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)\n\
              \n{READY}"
