@@ -22,7 +22,9 @@ SCRIPTS = {
     "apps/control/tests/whole-wish.sh": ("clean", "docker network rm mine-wrong"),
     "crates/adapters/postgres/tests/run-postgres.sh": ("cleanup", "docker rm -fv one"),
     "crates/adapters/postgres/tests/run-postgres.sh, one part": ("remove_container", "docker rm -fv one"),
+    "demo/record/break-it-take.sh": ("ends", "stage_down"),
     "demo/record/rehearse.sh": ("ends", "stage_down"),
+    "demo/record/switch-take.sh": ("ends", "stage_down"),
     "demo/record/update-take.sh": ("ends", "stage_down"),
     "evidence/faults/run.sh": ("clean", "remove mine"),
     "evidence/golden-1/rehearse-update.sh": ("clean", "stop_both"),
@@ -33,7 +35,7 @@ FAKES = """
 folder=$1 signal=$2 work=$1/work
 mkdir "$work"
 RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=() tries=()
-machines=(one) remove_label=mine RAW=a-file KEEP='' film='' said='' step='a step' STAGE_RUN=$1
+machines=(one) remove_label=mine RAW=a-file KEEP='' film='' moves='' said='' step='a step' STAGE_RUN=$1
 called() {
     echo "$*" >>"$folder/calls"
     [ -e "$folder/middle" ] || { touch "$folder/middle"; kill "-$signal" $$; }
@@ -95,6 +97,15 @@ class TwoCtrlC(unittest.TestCase):
         for script, (function, call) in SCRIPTS.items():
             with self.subTest(script):
                 self.check(cleanup_of(script, function), call)
+
+    def test_a_shell_that_a_take_has_just_started_ends_and_cleans_up_nothing(self):
+        """For a moment after the fork such a shell still has the script's traps. A TERM must end it, or its moves go on."""
+        for script in ("demo/record/break-it-take.sh", "demo/record/switch-take.sh"):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                just_started = '(ends 143; echo "it went on") || echo "ended with $?"\ntrap - EXIT\n'
+                ended = run(FAKES + cleanup_of(script, "ends") + just_started, folder, "TERM")
+                self.assertEqual((ended.stdout, ended.stderr), ("ended with 143\n", ""))
+                self.assertFalse(pathlib.Path(folder, "calls").exists(), "it cleaned up too")
 
     def test_the_scripts_for_virtax_clean_up(self):
         self.check(IN_THE_VM + CLEAN, "clean_vm")

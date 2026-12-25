@@ -31,19 +31,24 @@ STAGE_ARGUMENTS=$PAGE
 . "$HERE/lib.sh"
 
 moves=''
-ends() {
+ends() { # [CODE]: the exit code after a signal
+    local code=${1:-$?}
     # Only in the script's own shell. The moves are a shell of their own, and one that is ended in its first moment
     # still has these traps (bash takes them off a moment after it forks): it would take the stage down a second time.
-    [ "$BASHPID" = "$$" ] || return 0
+    [ "$BASHPID" = "$$" ] || exit "$code"
     # A second ctrl+c, or a TERM after it, would end this in its middle.
-    trap '' INT TERM
+    trap '' HUP INT TERM
+    trap - EXIT
     # The moves first: a pointer that goes on after the film presses what nobody films.
     [ -z "$moves" ] || kill "$moves" 2>/dev/null || true
     stage_down
+    exit "$code"
 }
 trap ends EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+# Not `exit 130`: a second ctrl+c just after the first would end it without a cleanup.
+trap 'ends 130' INT
+trap 'ends 143' TERM
+trap 'ends 129' HUP
 
 clock() { NOW=$((${EPOCHREALTIME/[.,]/} / 1000)); } # in thousandths of a second
 at() { # THOUSANDTHS after the film's begin: waits for that moment. A moment that has passed is not waited for
