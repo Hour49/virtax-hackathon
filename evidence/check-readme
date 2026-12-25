@@ -505,6 +505,9 @@ def one_more_machine(root):
 def our_last_update(root):
     """The result at the top of the README: of the newest run that passed."""
     run = str(max(updates(root).passed).relative_to(root)).removesuffix(".txt")
+    linked = only(re.findall(r"came along\]\(([^)]+)\)", text(root / "README.md")), "a link at the result at the top")
+    if linked != f"{run}.txt":
+        raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
     return [Count("In the last run on virtax, with {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [

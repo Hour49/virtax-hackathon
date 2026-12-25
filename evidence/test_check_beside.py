@@ -233,6 +233,13 @@ class OutsideOfTheTable(unittest.TestCase):
         code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n## What was hard\n", 1)})
         self.assertEqual((code, red(said, OUTSIDE)), (0, []), said)
 
+    def test_a_link_to_an_older_run_at_the_top_is_red(self):
+        """The numbers beside it can be the same in two runs."""
+        link = f"came along]({last_update_that_passed()})"
+        code, said = check({"README.md": the_same(README, link) and README.replace(link, "came along](evidence/golden-2/results/golden-2-2026-12-24-232151.txt)")})
+        self.assertEqual(code, 1, said)
+        self.assertIn("the result at the top links to", " ".join(line[4] for line in red(said, OUTSIDE)), said)
+
     def test_a_sentence_that_is_gone_is_red(self):
         """Otherwise a number with new words around it would be read by nobody."""
         code, said = check({"README.md": re.sub(r"(MiB) against", r"\1 and not", README, count=1)})

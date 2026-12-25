@@ -288,15 +288,15 @@ class Writes(unittest.TestCase):
         stays = "The old version was tested"
         ours = f"3 tries failed this wish's check. It would have stopped a right version too: it types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
         # The card is short. That our check was not all is said in the small text, and of the run that stored it.
-        each = "In this run each try of the wish that stayed behind stopped at the field that the release renamed."
-        here = "Git's version of the wish that stayed behind also had a page that was unavailable (502)."
-        before = "In earlier runs git's version of it, the same as here, also had a page that was unavailable (502)."
+        each = "In this run each try of Cai's wish stopped at the field that the release renamed"
+        here = "Git's version of Cai's wish also had a page that was unavailable (502)."
+        before = "In earlier runs git's version of Cai's wish, the same as here, also had a page that was unavailable (502)."
         asked = "about 2 versions that looked different."
         [build] = fill.GITS_VERSION_BROKE
         for run, card, small in ((RUN_8, ours, f"{asked} {here} We publish no time"),
                                  # As runs 12 to 15 say it: our server passes over the 502, because a later step really fails.
-                                 (LATER_STEP_ONLY, ours, f"{asked} {each} {before} We publish no time"),
-                                 (FILMED, ours, f"{asked} {each} {before} The AI wrote the same text twice. We publish no time"),
+                                 (LATER_STEP_ONLY, ours, f"{asked} {each}. {before} We publish no time"),
+                                 (FILMED, ours, f"{asked} {each}, and the AI wrote the same text twice. {before} We publish no time"),
                                  # The run itself says it, and then it doesn't matter which build it was.
                                  (RUN_8.replace(build, "0" * 64), ours, f"{asked} {here} We publish no time"),
                                  (RUN_8.replace('"scene":4,"step":2', '"scene":4,"step":1'), f"3 tries failed this wish's check. {stays}", f"{asked} We publish no time")):
@@ -304,6 +304,11 @@ class Writes(unittest.TestCase):
                 page = html.unescape(Filled(run, "--draft").page)
                 self.assertIn(card, page)
                 self.assertIn(small, page)
+
+    def test_the_small_text_names_people_as_their_cards_do(self):
+        for person, name in fill.NAMES.items():
+            card = re.search(rf'data-person="{person}">.*?<div class="bar"><b>(\S+) ', TEMPLATE, re.S)
+            self.assertEqual(card[1], name)
 
     def test_nothing_is_written_if_nobody_knows_whether_gits_version_had_a_broken_page(self):
         """The run names only the label, and git's version is another one than the one that we know."""
@@ -327,7 +332,7 @@ class Writes(unittest.TestCase):
         for name, times in (("150835", 0), ("210426", 1), ("232151", 1)):
             text = (EVIDENCE / f"golden-2/results/golden-2-2026-12-24-{name}.txt").read_text(encoding="utf-8")
             with self.subTest(name):
-                self.assertEqual(fill.gits_words(fill.read(text)).count(" The AI wrote the same text twice."), times)
+                self.assertEqual(fill.gits_words(fill.read(text)).count("the AI wrote the same text twice."), times)
 
     def test_one_answer_that_was_tested_in_two_rounds_is_not_the_same_text_twice(self):
         """A round without a clear answer is done again and costs no try. So there are more rounds than tries then."""
@@ -428,7 +433,7 @@ class Writes(unittest.TestCase):
                       "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
                       "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "release before: they ended the same way",
                       "3 tries failed this wish's check. It would have stopped a right version too",
-                      "also had a page that was unavailable (502). The AI wrote the same text twice."):
+                      "and the AI wrote the same text twice. In earlier runs git's version of Cai's wish, the same as here, also had a page that was unavailable (502)."):
             self.assertIn(words, page)
         self.assertNotIn("later run", page)
 

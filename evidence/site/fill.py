@@ -48,6 +48,8 @@ import sys
 
 # The four people of the page. The run may have more.
 PEOPLE = ("pupil-3", "teacher-1", "parent-2", "teacher-2")
+# Their names on the page, as the template has them.
+NAMES = dict(zip(PEOPLE, ("Élia", "Mira", "Cai", "Toma")))
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 
@@ -612,11 +614,11 @@ def gits_words(run):
         if they and they["became"] == "kept" and they["our_check"]:
             if not they["gits_broke"]:
                 raise Missing(f"{person}: nobody has written down whether git's version of {they['wish']} had a broken page (GITS_VERSION_BROKE)")
-            if len(they["our_check"]) == they["tries"]:
-                words += " In this run each try of the wish that stayed behind stopped at the field that the release renamed."
-            words += {"this run": " Git's version of the wish that stayed behind also had a page that was unavailable (502).",
-                      "earlier runs": " In earlier runs git's version of it, the same as here, also had a page that was unavailable (502)."}[they["gits_broke"]]
-            words += " The AI wrote the same text twice." if they["same_twice"] else ""
+            here = [f"each try of {NAMES[person]}'s wish stopped at the field that the release renamed"] if len(they["our_check"]) == they["tries"] else []
+            here += ["the AI wrote the same text twice"] if they["same_twice"] else []
+            words += f" In this run {', and '.join(here)}." if here else ""
+            words += {"this run": f" Git's version of {NAMES[person]}'s wish also had a page that was unavailable (502).",
+                      "earlier runs": f" In earlier runs git's version of {NAMES[person]}'s wish, the same as here, also had a page that was unavailable (502)."}[they["gits_broke"]]
     return words
 
 
