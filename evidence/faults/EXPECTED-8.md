@@ -64,12 +64,17 @@ With the entry, only the three old worlds get another check. The new ones do wha
 
 1. It is stopped in the run with the old label, too. Then it is still stopped, because the label is not the reason.
 2. A person is asked about it in one of the two runs. Then a person is asked.
-3. It was stopped before. Then a person is asked if the page shows the label, so if another step on the same page was asked about before and is not with the old label. Otherwise the
-   comparison finds nothing there any more.
+3. It was stopped before. If that was for the list of tasks (`Content` at `/assignments`), a person is asked. The wish adds, moves or takes away tasks there, and each task shows the label.
+   Otherwise the comparison finds nothing there any more.
 4. It found nothing there before, and finds nothing now.
 
-This gives the right answer at all 614 steps of the six lines that have [run like this](results/2026-12-25-032227.json): H03, H05, F05 and the right versions of their wishes.
+This gives the right answer at all 614 steps of the six lines that have [run like this](results/2026-12-25-032227.json): H03, H05, F05 and the right versions of their wishes. But they don't
+try all of it:
 
+- **Nothing has tried 1 yet.** None of their steps is stopped with the old label.
+- **Of 3 they only try the list of tasks, in wish 4.** So we asked the real comparison about all 61 steps that 3 decides, in wishes 4, 7 and 10, without the open ones. It says the same as 3 at
+  each of them. The apps themselves made the pages for that, with the tasks that the check sets. It was a throwaway test, which is not in the repo, and it saw only the pages, not what was
+  read or saved.
 - **It holds only for the six wishes whose check fills in this field:** 2, 3, 4, 5, 7 and 10. The lines of the others stay as they were at every step. F13 and F14, of wish 8, show why that
   has to be said: the run with the old label is older than the rule about names (#286), which stops these two today. There a person was only asked about them, so with this rule for all
   lines, 16 faulty versions would be stopped and not 18.
