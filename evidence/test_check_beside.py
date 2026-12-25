@@ -84,6 +84,10 @@ def the_last_update_had_its_ledger_on_the_same_disk():
     return once(str(last_update_that_passed()), "with the ledger, was in /data/", "with the ledger, was in /")
 
 
+def a_save_of_the_last_update_was_given_back():
+    return once(str(last_update_that_passed()).replace(".txt", "-saves.txt"), " saved\n", " given-back\n")
+
+
 def a_merge_of_others_more_passed():
     def change(figure):
         git = figure["projects"]["Git"]
@@ -147,6 +151,7 @@ RAW = {
     "a machine needs more": ([OUTSIDE, SITE], lambda: more_memory("machines-256M-5"), "machine"),
     "a page less in the newest run": ([OUTSIDE], the_newest_run_showed_one_page_less, "pages"),
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
+    "a save less in the last update that passed": ([OUTSIDE], a_save_of_the_last_update_was_given_back, "none twice"),
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
     "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
     "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),
@@ -227,6 +232,13 @@ class OutsideOfTheTable(unittest.TestCase):
         words = "On 24 December 2026, release 2 ran on Debian 13 with 4 processors (`sleep 99`), under Apache-2.0.\n\n```bash\nsleep 88\n```\n<!-- 77 -->\n"
         code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n## What was hard\n", 1)})
         self.assertEqual((code, red(said, OUTSIDE)), (0, []), said)
+
+    def test_a_link_to_an_older_run_at_the_top_is_red(self):
+        """The numbers beside it can be the same in two runs."""
+        link = f"came along]({last_update_that_passed()})"
+        code, said = check({"README.md": the_same(README, link) and README.replace(link, "came along](evidence/golden-2/results/golden-2-2026-12-24-232151.txt)")})
+        self.assertEqual(code, 1, said)
+        self.assertIn("the result at the top links to", " ".join(line[4] for line in red(said, OUTSIDE)), said)
 
     def test_a_sentence_that_is_gone_is_red(self):
         """Otherwise a number with new words around it would be read by nobody."""

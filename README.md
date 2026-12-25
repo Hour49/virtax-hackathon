@@ -2,9 +2,10 @@
 
 An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
-Ask for a change in plain words and get your own version of the app. When the app is updated, your version is tested on a copy first, and nobody lands on
-one that failed. That every version comes along is our goal and not yet what we measured: in our first test, with scripts and before our product existed,
-[6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+Ask for a change in plain words, and an AI writes your own version of the app. When the app is updated, virtax takes a snapshot of the running database machine,
+with its memory. Every version is tried on forks of it, and nobody lands on one that failed. In the last run on virtax, with four wishes that had met this release before,
+[3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-041815.txt), and each of 31 confirmed saves was there once. That every version comes along is our goal
+and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 <!-- MISSING: the video, at most 3 minutes, as a still with its link: [![...](STILL)](LINK) -->
 *Missing: the video.*
@@ -13,8 +14,7 @@ one that failed. That every version comes along is our goal and not yet what we 
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
-Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
-again on a copy of the live system. The copy is a fork: virtax takes a snapshot of the running database machine, with its memory, and each test world goes on from it.
+Mira tries it in a virtual machine of her own, and her yes changes her app only.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
@@ -28,8 +28,8 @@ half circle a release. Mira's wish (1) and Iona's (3) were written again by the 
 A red cross is a try that did not pass, the number in a box is the try that passed, a blue leaf a machine that people can use.*
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
-Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. Cai's last two tries failed [by our own fault](evidence/golden-2/README.md):
-our check types into the field "Deadline", and the release renamed it.
+Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. Cai's first try had a page that was unavailable, and the other two failed [by our own fault](evidence/golden-2/README.md):
+our check types into the field "Deadline", and the release renamed it. In the last run all three stopped there.
 
 ## What ran, and what didn't pass
 
