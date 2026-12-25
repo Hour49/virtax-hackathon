@@ -43,7 +43,8 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// One set of files that runs. Nothing that people save is in it, so it can be every machine that has these files.
-/// What a version writes on the container's own disk stays there until the container goes.
+/// What a version leaves in its container, a few megabytes in memory or a program, stays there until the container goes,
+/// also for the next person.
 pub struct Container {
     pages: Arc<dyn Pages>,
     /// Those that are different from the image.

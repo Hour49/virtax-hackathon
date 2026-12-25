@@ -61,6 +61,31 @@ const VERSION: [&str; 14] = [
     "--cap-add",
     "SETGID",
 ];
+/// Nobody in a version can write on the disk of this computer, not even root, so it can't fill it. What Apache and PHP
+/// want to write is in memory, small, and counts as memory of this version. The number of files has a limit too, also of
+/// empty ones, and `--shm-size` can't say that. The files of the app are in memory as well, because `docker cp` refuses
+/// a container whose disk is closed. Only root may write between them, and the app doesn't run as root.
+const IN_MEMORY: [&str; 9] = [
+    "--read-only",
+    "--tmpfs",
+    "/var/www/html:rw,noexec,nosuid,nodev,size=4m,nr_inodes=2000,mode=755",
+    "--tmpfs",
+    "/tmp:rw,noexec,nosuid,nodev,size=8m,nr_inodes=2000,mode=1777",
+    "--tmpfs",
+    "/run:rw,noexec,nosuid,nodev,size=1m,nr_inodes=2000,mode=755",
+    "--tmpfs",
+    "/dev/shm:rw,noexec,nosuid,nodev,size=1m,nr_inodes=2000,mode=1777",
+];
+/// Takes two archives, one after the other. The folder itself keeps its owner, or the app could swap what is in it.
+const UNPACK: [&str; 7] = [
+    "tar",
+    "--extract",
+    "--ignore-zeros",
+    "--no-same-owner",
+    "--no-overwrite-dir",
+    "--directory",
+    FILES,
+];
 /// Only our own code runs in it, and it needs nothing.
 const RELAYS: [&str; 13] = [
     "--interactive",
@@ -126,7 +151,12 @@ async fn whole(docker: &mut Command, input: Option<&[u8]>) -> Result<Output, Doc
 }
 
 /// What it printed, without the line end.
-async fn answer(mut docker: Command, input: Option<&[u8]>) -> Result<String, DockerError> {
+async fn answer(docker: Command, input: Option<&[u8]>) -> Result<String, DockerError> {
+    let said = String::from_utf8(output(docker, input).await?).map_err(failed)?;
+    Ok(said.trim_end().to_owned())
+}
+
+async fn output(mut docker: Command, input: Option<&[u8]>) -> Result<Vec<u8>, DockerError> {
     let mut done = whole(&mut docker, input).await?;
     for _ in 1..BEGINNINGS {
         if done.status.signal().is_some() {
@@ -134,8 +164,7 @@ async fn answer(mut docker: Command, input: Option<&[u8]>) -> Result<String, Doc
         }
     }
     if done.status.success() {
-        let said = String::from_utf8(done.stdout).map_err(failed)?;
-        return Ok(said.trim_end().to_owned());
+        return Ok(done.stdout);
     }
     let said = String::from_utf8_lossy(&done.stderr);
     let lines: Vec<_> = said
@@ -215,17 +244,25 @@ async fn start(new: &NewContainer) -> Result<Ways, DockerError> {
         "--env",
         "APP_DATA_URL=http://127.0.0.1:9000",
     ];
-    docker(&[&its[..], &CLOSED, &VERSION, &[&new.image.0]].concat()).await?;
-    if !new.files.is_empty() {
-        let files = new.files.iter();
-        let files = files.map(|file| (file.path.as_str(), &*file.content));
-        let files = pack(files, now()?).map_err(failed)?;
-        let mut copy = command(&["cp", "-", &format!("{}:{FILES}", new.name)]);
-        copy.stdin(Stdio::piped());
-        answer(copy, Some(&files)).await?;
-    }
+    docker(&[&its[..], &CLOSED, &VERSION, &IN_MEMORY, &[&new.image.0]].concat()).await?;
+    let files = all_files(new).await?;
     docker(&["start", &new.name]).await?;
+    // Its folders in memory are there only since then. Nobody asks it for a page yet, so none of its code has run.
+    let into = ["exec", "--interactive", "--user", "0", &new.name];
+    let mut unpack = command(&[&into[..], &UNPACK].concat());
+    unpack.stdin(Stdio::piped());
+    answer(unpack, Some(&files)).await?;
     relay(new, &label).await
+}
+
+/// The app as the image has it, and then what this version has in its place.
+async fn all_files(new: &NewContainer) -> Result<Vec<u8>, DockerError> {
+    let app = format!("{}:{FILES}.", new.name);
+    let mut all = output(command(&["cp", &app, "-"]), None).await?;
+    let own = new.files.iter();
+    let own = own.map(|file| (file.path.as_str(), &*file.content));
+    all.extend(pack(own, now()?).map_err(failed)?);
+    Ok(all)
 }
 
 /// Our small program in the closed network of this version. It ends when we do, however that is.

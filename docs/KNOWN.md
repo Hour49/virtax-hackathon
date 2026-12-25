@@ -416,8 +416,8 @@ State them plainly. The README and the video script are written from this file.
   a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only, and nobody can make a wish in it yet (#213).
   - **It has never run on a usual Linux computer.** Everything that we tried on 24 December ran in containers on a Windows PC: with Docker Engine 29.10.2 in a
     container of its own, and once (`--check`) with Docker Desktop 4.80.0. Also not tried: WSL, rootless Docker, SELinux, AppArmor.
-  - A version can write into its own container without a limit, so it can fill the disk of the computer. Today only our own files run there. This gap has to be
-    closed before anybody can make a wish in the demo.
+  - A version can leave something in its container for the next person who uses it: a few megabytes in memory, or a program that goes on running. Only a new
+    container for each person would end that. The demo plays only recorded answers, and we have read their code.
   - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
     remote Docker.
   - After `kill -9`, four containers stay until the next start. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
