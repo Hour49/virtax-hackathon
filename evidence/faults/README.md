@@ -32,11 +32,16 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
   the guess before the run. The people are the same ten here, so it shows only that nothing broke, and not how the rule does in another school.
 - **Once more on 25 December, with the owner's checks of #374** ([result](results/2026-12-25-002547.json), commit 71e54468). They read old rows on the pages of single tasks and type only in
   the invented school. The table is the same in every line. F06 is noticed by `work.json` now and no longer by `pages.json`, which doesn't open that page any more.
-- **A change that did not reach its bar, 25 December (#334):** to show the owner each difference once, in up to eight pairs of pages, it had to leave no place without a pair, and to need at most 20
-  pairs for the 8 harmless changes that a person is asked about ([three conditions](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md),
-  written before the run; the third one held), but in H08 the start page was on no pair, and it took 27 ([result](results/2026-12-25-055325.json), with `ASK_ABOUT_NAMES=1`).
-  So this rule is not in the app, and we did not tune it: that file and the [second run](results/2026-12-25-055548.json), with the rule about names and the same answers as the run above, are
-  from the code of #334 (commit 12897f60), and no published number comes from them.
+- **A change that we dropped, 25 December.** If a version looks different after an update, the owner sees its old and its new pages side by side, four pairs at most. We wanted to show each
+  difference once, in eight pairs at most ([#334](https://github.com/Hour49/virtax-hackathon/pull/334)). Before it ran we wrote down [three conditions](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md),
+  and that we drop the change if one of them does not hold. In one run of the forty lines ([result](results/2026-12-25-055325.json)) two did not, by a [script](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/pairs.py) that counts them:
+  - *Every place that differs is on a pair:* **no.** In H08, where the release now does by itself what the wish asked for, the eight pairs were used up, and the start page was on none.
+  - *The 8 harmless changes that a person is asked about need at most 20 pairs together:* **no, they needed 27.**
+  - *A page that shows the names of other pupils (F13) is not grouped with the right one:* yes. For this one the run was made without the rule about names (`ASK_ABOUT_NAMES=1`), because
+    that rule stops F13 before anybody is asked.
+
+  So the change is not in the app, and we did not tune it until it passed. A [second run](results/2026-12-25-055548.json) with the rule about names gave the same answers as the run of #374
+  above. Both ran on the code of #334 (commit 12897f60), and no published number comes from them.
 
 The part below is the run before, without the rule.
 
