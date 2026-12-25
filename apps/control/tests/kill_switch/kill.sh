@@ -9,6 +9,7 @@ LONGEST=${LONGEST:-900} # seconds from "Begin" to the kill, all waits together. 
 LOCK=8800001            # as in the two .sql files
 FOLDER=$(dirname "${BASH_SOURCE[0]}")
 holder='' answers=''
+. "$FOLDER/film.sh"
 
 row() { sql "$1" "SELECT concat_ws(' ', (SELECT release FROM release), (SELECT open FROM gate),
     (SELECT count(*) FROM information_schema.columns WHERE table_name = 'messages' AND column_name = 'teacher_only'),
@@ -79,8 +80,7 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
     sleep 1
     expect "at the kill, the database has the release, the gate and the columns of this step" "$3" "$(row "$live")"
     expect "what the script kills is the program control" "$bin/control" "$(readlink "/proc/$control/exe")"
-    killed=$(ms)
-    kill -9 "$control"
+    kills_control
     wait "$control" 2>/dev/null || code=$?
     control=''
     expect "control ended by kill -9" 137 "$code"
@@ -94,9 +94,11 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
 
 # Nothing restarts `control` by itself, and no picture and no text may say so.
 starts_again() {
+    waits_for_the_dark
     echo "            THE SCRIPT STARTS control AGAIN"
     start_control
     ready
+    ! is_filming || take_hears back "$(ms)"
     took "$since" "control has repaired the switch and is ready"
 }
 

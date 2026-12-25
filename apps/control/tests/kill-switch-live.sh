@@ -9,6 +9,9 @@
 # itself. How: kill_switch/kill.sh. These are two of the ten steps of a switch, one on each side of the mark, and nothing here
 # says anything about a kill at another one. The owner is a test program that sends the requests of their pages, without a browser. crates/updates/tests/run/crash.rs has them all, on fakes.
 #
+# TAKE_FACTS is an empty folder, for a run whose second kill is filmed: demo/record/kill-take.sh, started beside this with the same
+# folder, types `kill -9` in a terminal, and Cai's page is in a browser (kill_switch/film.sh).
+#
 # However it ends, it removes everything of its own. Everything a run says goes into a file in evidence/kill-switch/results. The
 # times are of a nested VM and not for publishing.
 set -euo pipefail
@@ -22,6 +25,8 @@ RESULTS=evidence/kill-switch/results
 . "$HERE/in-the-vm.sh"
 . "$HERE/live-helpers.sh"
 . "$HERE/saves-helpers.sh"
+. "$HERE/take-hooks.sh"
+take_folder_is_empty
 keep_output kill-switch
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
@@ -44,6 +49,7 @@ clean() {
     clean_vm || code=1
     if [ -n "${KEEP:-}" ]; then cp -r "$work"/{*.said,saves,yes,killed,live.ledger*} "$KEEP"/ || true; fi
     rm -r "${work:?}"
+    take_hears over "$code" || true
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
 }
@@ -95,6 +101,9 @@ expect "after going back: as many points as before the update" "$points" "$(coun
 sql "$live" "DROP TRIGGER kill_holds ON release; DROP FUNCTION kill_holds()" || die "the first trigger is still there"
 
 part "kill -9 after the mark, before the saves are let in"
+kill_gets_ready
+# What Élia writes is on Cai's page too, and the film shows that page.
+! is_filmed || PEOPLE=${PEOPLE/pupil-3 /}
 # shellcheck disable=SC2086
 save_with 30000 20 38 3 $PEOPLE
 some_saves 3
@@ -102,6 +111,7 @@ begins_and_is_killed after "let saves in" "release-2 f 1 0"
 starts_again
 stop_answers
 stands "after going forward" "release-2 t 1 0" same
+take_is_over
 soon 120 is_over 0
 who=$(people "$live")
 stop_control

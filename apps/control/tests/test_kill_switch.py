@@ -21,6 +21,7 @@ die() { echo "die: $*"; exit 1; }
 trap 'kill -9 $control 2>/dev/null || true; touch "$work/answers.stop"; rm -f "$work/lock"' EXIT
 . "$HERE/live-helpers.sh"
 . "$HERE/saves-helpers.sh"
+. "$HERE/take-hooks.sh"
 . "$HERE/kill_switch/kill.sh"
 does() { echo "$*" >>"$work/calls"; }
 sleep() { command sleep 0.02; }
@@ -115,6 +116,48 @@ class Kill(unittest.TestCase):
                 self.assertIn(says, said)
                 self.assertNotIn("control ended by kill -9", said)
                 self.assertNotIn("lets go of db-1, control is dead", calls)
+
+
+# demo/record/kill-take.sh, as far as the run sees it. ENTER and DARK can be left out.
+FILMED = f"""TAKE_FACTS=$work/facts TAKE_KILL_SECONDS=1 TAKE_DARK_SECONDS=1 TAKE_END_SECONDS=1; mkdir "$TAKE_FACTS"
+sees() {{ until [ -e "$TAKE_FACTS/$1" ]; do [ ! -e "$work/answers.stop" ] || exit 0; command sleep 0.02; done; }}
+takes() {{
+    sees run.json; touch "$TAKE_FACTS/ready"; sees held; does "the take sees held"
+    [ -n "${{NO_ENTER:-}}" ] || kill -9 "$(jq -r .control "$TAKE_FACTS/run.json")"
+    sees dead; [ -z "${{NO_DARK:-}}" ] || exit 0
+    until grep -q "^lets go" "$work/calls"; do [ ! -e "$work/answers.stop" ] || exit 0; command sleep 0.02; done
+    does "the browser is dark"; touch "$TAKE_FACTS/dark"
+    sees back; does "the take sees back"; echo complete >"$TAKE_FACTS/filmed"
+}}
+takes & kill_gets_ready
+{BEFORE}
+starts_again
+take_is_over
+is_alive && echo 'control runs'"""
+COUNTS = "echo 'control starts' >>\"${0%/*}/calls\"; trap 'exit 0' TERM; echo ready; while :; do sleep 0.02; done"
+
+
+class Filmed(unittest.TestCase):
+    def test_the_terminal_kills_and_control_starts_only_when_the_browser_has_shown_its_error(self):
+        said, calls = run(FILMED, control=COUNTS)
+        self.assertIn("the kill came from the terminal in the film", said)
+        self.assertIn("control runs\nfailed: 0\n", said)
+        self.assertEqual(calls, ["control starts", "begins", "trigger on release in db-1", "the take sees held", "lets go of db-1, control is dead",
+                                 "the browser is dark", "control starts", "the take sees back"], said)
+
+    def test_without_enter_the_script_kills_and_only_the_film_is_red(self):
+        said, calls = run(FILMED, control=COUNTS, NO_ENTER="yes")
+        self.assertIn("not within 1 seconds: Enter came", said)
+        self.assertNotIn("the kill came from the terminal", said)
+        self.assertRegex(said, "FAILED  the film of this run")
+        self.assertIn("control runs\nfailed: 1\n", said)
+        self.assertNotIn("the take sees back", calls)
+
+    def test_a_browser_that_never_shows_its_error_does_not_keep_control_down(self):
+        said, _ = run(FILMED, control=COUNTS, NO_DARK="yes")
+        self.assertIn("the browser showed its error page. The test program presses", said)
+        self.assertRegex(said, "FAILED  the film of this run")
+        self.assertIn("control runs\nfailed: 1\n", said)
 
 
 class After(unittest.TestCase):

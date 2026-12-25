@@ -145,7 +145,8 @@ class Take:
         try:
             for name in ("bin", "stage", "facts", "model"):
                 (self.folder / name).mkdir()
-            shutil.copy(HERE / "update-take.sh", self.folder)
+            for name in ("update-take.sh", "pointer.sh"):
+                shutil.copy(HERE / name, self.folder)
             (self.folder / "lib.sh").write_text(LIB)
             (self.folder / "strip-live.sh").write_text('echo "strip $TESTS $1 $2" >>"$LOG"\n')
             (self.folder / "bin/node").write_text(NODE)
