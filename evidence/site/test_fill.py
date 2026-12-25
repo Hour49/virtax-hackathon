@@ -106,6 +106,11 @@ BREAK_IT = break_it()
 # The same page with one card less: one of the two scenes of X9. The older results can't make a page any more.
 ONE_LESS = re.sub(r'<article[^>]*data-attack="X9"[^>]*>.*?</article>', "", BREAK_IT, count=1, flags=re.S)
 
+# Run 8, saying of git's version of Cai's wish what runs 12 to 14 say: only the step of the check that fails for every version.
+LATER_STEP_ONLY = re.sub(r'("this-week":.*?"failures":\{"1":\{"check_failed":\{"version":1,)"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":\{[^}]*"status":502',
+                         r'\1"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200', RUN_8)
+assert LATER_STEP_ONLY != RUN_8
+
 
 class Filled:
     """One call of the program, as somebody would type it. `shown` are the files in the folder of stored pages, which
@@ -256,7 +261,7 @@ class Writes(unittest.TestCase):
         with self.assertRaisesRegex(fill.Missing, "KNOWN.*another"):
             fill.known_words(run)
 
-    def test_a_check_that_no_version_can_pass_is_named_as_our_fault(self):
+    def test_a_check_that_a_right_version_can_not_pass_is_named_as_our_fault(self):
         """The step of the frozen check looks for a label that the first release has and the second has not."""
         [((wish, scene, step), _)] = fill.OUR_CHECK.items()
         self.assertEqual(wish, "this-week")
@@ -264,14 +269,51 @@ class Writes(unittest.TestCase):
         self.assertIn("Deadline", [field["label"] for field in fields])
         pages = [(EVIDENCE.parent / "guests" / app / "pages/new-assignment.php").read_text(encoding="utf-8") for app in ("class-app", "class-app-v2")]
         self.assertEqual(["'Deadline'" in page for page in pages], [True, False])
-        ours, stays = "the fault was ours and not the version's: the check types into “Deadline”, a field that the release renamed.", "The old version was tested"
-        tries = "3 tries for the new release failed the check of this wish."
-        for run, words in ((RUN_8, f"{tries} Twice {ours} {stays}"),
-                           (re.sub(r'("this-week":.*?"failures":\{"1":\{"check_failed":\{"version":1,)"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed"',
-                                   r'\1"scene":4,"step":2,"operation":"submit","reason":"not_found"', RUN_8), f"{tries} Each time {ours} {stays}"),
+        stays = "The old version was tested"
+        ours = f"Our check would have stopped a right version too: it types into “Deadline”, a field that the release renamed. That fault is ours. {stays}"
+        tries, gits = "3 tries for the new release failed the check of this wish.", "Git's version had a page that was unavailable (502)"
+        [build] = fill.GITS_VERSION_BROKE
+        for run, words in ((RUN_8, f"{tries} {gits}. {ours}"),
+                           # As runs 12 to 14 say it: our server passes over the 502, because a later step really fails.
+                           (LATER_STEP_ONLY, f"{tries} {gits}. {ours}"),
+                           # The run itself says it, and then it doesn't matter which build it was.
+                           (RUN_8.replace(build, "0" * 64), f"{tries} {gits}. {ours}"),
                            (RUN_8.replace('"scene":4,"step":2', '"scene":4,"step":1'), f"{tries} {stays}")):
             with self.subTest(words):
                 self.assertIn(words, html.unescape(Filled(run, "--draft").page))
+
+    def test_nothing_is_written_if_nobody_knows_whether_gits_version_had_a_broken_page(self):
+        """The run names only the label, and git's version is another one than the one that we know."""
+        [build] = fill.GITS_VERSION_BROKE
+        filled = Filled(LATER_STEP_ONLY.replace(build, "0" * 64), "--draft")
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("GITS_VERSION_BROKE", filled.said)
+
+    def test_gits_version_that_broke_is_the_one_of_the_stored_runs(self):
+        """Run 10 says of this build that git made it, and of the first try, which had it, that a page answered 502. Runs 13 and 14 had the same build."""
+        [build] = fill.GITS_VERSION_BROKE
+        for name, says_so in (("163738", True), ("210426", False), ("232151", False)):
+            run = EVIDENCE / f"golden-2/results/golden-2-2026-12-24-{name}"
+            rows = [json.loads(line.split(" ", 2)[2]) for line in pathlib.Path(f"{run}-steps.txt").read_text(encoding="utf-8").splitlines() if re.match(r"\d+ this-week \{", line)]
+            firsts = [row["tries"]["last"]["built"] for row in rows if row["tries"]["number"] == 1 and "built" in row["tries"]["last"]]
+            with self.subTest(name):
+                self.assertEqual({(first["build"], first["how"]) for first in firsts}, {(build, "carried_over")})
+                self.assertEqual(rows[-1]["failures"]["1"]["check_failed"]["observed"]["status"] == 502, says_so)
+
+    def test_the_same_text_twice_is_said_only_if_one_build_was_tested_twice(self):
+        for name, times in (("150835", 0), ("210426", 1), ("232151", 1)):
+            text = (EVIDENCE / f"golden-2/results/golden-2-2026-12-24-{name}.txt").read_text(encoding="utf-8")
+            with self.subTest(name):
+                self.assertEqual(fill.outcome("parent-2", fill.read(text))[2].count(", and the AI wrote the same text twice."), times)
+
+    def test_one_answer_that_was_tested_in_two_rounds_is_not_the_same_text_twice(self):
+        """A round without a clear answer is done again and costs no try. So there are more rounds than tries then."""
+        text = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-232151.txt").read_text(encoding="utf-8")
+        run = re.sub(r'("this-week":\{"tries":\{"parent":null,"number":)3', r"\g<1>2", text)
+        self.assertNotEqual(run, text)
+        words = fill.outcome("parent-2", fill.read(run))[2]
+        self.assertIn("2 tries for the new release failed", words)
+        self.assertNotIn("same text twice", words)
 
     def test_a_version_that_needed_the_owners_yes_says_who_gave_it(self):
         yes = "so it needed the owner&#x27;s yes, and a test program gave it."
@@ -307,7 +349,7 @@ class Writes(unittest.TestCase):
         self.assertEqual(filled.code, 0, filled.said)
         for words in ('class="draft"', 'class="wait"', "waits for", "The film", "served from containers", "{{"):
             self.assertNotIn(words, filled.page)
-        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Run it</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq.", "<h3>The repository</h3>",
+        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Run it</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>.", "<h3>The repository</h3>",
                       '<li class=""><b>33 of 33</b> saves that got an answer during the update were there afterwards, each once</li>'):
             self.assertIn(words, filled.page)
 
@@ -361,7 +403,7 @@ class Writes(unittest.TestCase):
                       "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
                       "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
                       "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
-                      "3 tries for the new release failed the check of this wish. Each time the fault was ours and not the version's"):
+                      "3 tries for the new release failed the check of this wish. Git's version had a page that was unavailable (502), and the AI wrote the same text twice. Our check would have stopped a right version too"):
             self.assertIn(words, page)
         self.assertNotIn("later run", page)
 
@@ -641,6 +683,13 @@ class Writes(unittest.TestCase):
         filled = Filled(other, "--draft")
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)
         self.assertIn("a test program pressed the owner's buttons", filled.said)
+
+    def test_the_same_script_called_with_a_dot_before_its_path_counts(self):
+        """Run 14 was started like that. It is the same file of the same commit."""
+        dotted = RUN_8.replace("command:  apps/", "command:  ./apps/")
+        self.assertNotEqual(dotted, RUN_8)
+        filled = Filled(dotted, "--draft")
+        self.assertEqual(filled.code, 0, filled.said)
 
     def test_the_counts_of_the_attacks_are_those_of_the_cards_of_the_page(self):
         self.assertIn('data-attack="X9"', BREAK_IT.split("Recorded without virtax")[1])

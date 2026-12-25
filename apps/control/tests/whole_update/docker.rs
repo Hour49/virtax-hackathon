@@ -1,20 +1,35 @@
 //! Containers in place of what runs in the machines. Each name begins with the one of the run, so that
 //! `whole-update.sh` finds what is left.
 
-use std::process::Command;
-use std::sync::Arc;
+use std::ffi::OsStr;
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
-/// `docker` with these words. What it says is trimmed.
-async fn docker(words: Vec<String>) -> Result<String, String> {
-    let done = tokio::task::spawn_blocking(move || Command::new("docker").args(words).output());
-    let done = done.await.unwrap().unwrap();
+/// The folder with the data of a database, and the one around it.
+const DATA: &str = "/var/lib/postgresql/ours";
+const AROUND_IT: &str = "/var/lib/postgresql";
+
+/// What a database had on its disk at one moment: the folder with its data, as an archive.
+pub type Disk = Arc<Vec<u8>>;
+
+/// `docker` with these words, and what it writes out.
+pub fn run(words: &[impl AsRef<OsStr>]) -> Result<Vec<u8>, String> {
+    let done = Command::new("docker").args(words).output().unwrap();
     if !done.status.success() {
         return Err(String::from_utf8_lossy(&done.stderr).into_owned());
     }
-    Ok(String::from_utf8(done.stdout).unwrap().trim().to_owned())
+    Ok(done.stdout)
+}
+
+/// The same, for somebody who waits. What it says is trimmed.
+async fn docker(words: Vec<String>) -> Result<String, String> {
+    let done = tokio::task::spawn_blocking(move || run(&words));
+    let said = done.await.unwrap()?;
+    Ok(String::from_utf8(said).unwrap().trim().to_owned())
 }
 
 fn words(all: &[&str]) -> Vec<String> {
@@ -27,7 +42,18 @@ pub struct Docker {
     /// Where the apps find "data".
     gateway: String,
     number: AtomicUsize,
+    still: Arc<Mutex<Vec<Still>>>,
 }
+
+/// How long a database stood still for a point, and how long its data was copied meanwhile.
+#[derive(Debug, Clone, Copy)]
+pub struct Still {
+    whole: Duration,
+    pub copy: Duration,
+}
+
+/// From 5 seconds on, visitors get errors that say nothing about an update. On virtax it is far less.
+const LONGEST_STILL: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub struct Container {
@@ -41,6 +67,7 @@ impl Docker {
             run,
             gateway,
             number: AtomicUsize::new(0),
+            still: Arc::default(),
         })
     }
 
@@ -81,13 +108,56 @@ impl Docker {
         panic!("{name} does not start")
     }
 
-    /// Everything that is on its disk now, as after a power cut. The container stands still meanwhile.
-    pub async fn commit(&self, container: &Container, point: &str) -> String {
-        let image = format!("{}:{point}", self.run);
-        docker(words(&["commit", &container.name, &image]))
-            .await
-            .unwrap();
-        image
+    /// Everything that is on the disk of this database now, as after a power cut. The container stands still only while
+    /// its data goes into memory. `docker commit` writes to the disk meanwhile, and on a busy computer that took 7
+    /// seconds and more. After 5, Postgres ends whoever is in the middle of a transaction, and a visitor gets an error
+    /// (`stands-still.sh`). On virtax no client waited nearly that long.
+    pub async fn disk_of(&self, container: &Container) -> Disk {
+        let (name, all) = (container.name.clone(), self.still.clone());
+        // All of it on a thread of its own, so that the container goes on also if nobody waits for the point any more.
+        let copy = tokio::task::spawn_blocking(move || {
+            let since = Instant::now();
+            run(&["pause", &name]).unwrap();
+            let begins = Instant::now();
+            let disk = run(&["cp", "-a", &format!("{name}:{DATA}"), "-"]);
+            let copy = begins.elapsed();
+            // Fails if it did not stand still until now.
+            run(&["unpause", &name]).unwrap();
+            let whole = since.elapsed();
+            let still = Still { whole, copy };
+            let (whole, copy) = (still.whole.as_millis(), still.copy.as_millis());
+            println!("{name} stood still for a point: {whole} ms, the copy took {copy}");
+            all.lock().unwrap().push(still);
+            disk
+        });
+        Arc::new(copy.await.unwrap().unwrap())
+    }
+
+    /// Every time that a database stood still in this run. None of them was too long.
+    pub fn stood_still(&self) -> Vec<Still> {
+        let all = self.still.lock().unwrap().clone();
+        let is_short = |one: &Still| one.whole <= LONGEST_STILL;
+        assert!(
+            all.iter().all(is_short),
+            "a database stood still for too long: {all:?}"
+        );
+        all
+    }
+
+    /// Before the container starts. Its image has no data of its own.
+    pub async fn gets_disk(&self, container: &Container, disk: Disk) {
+        let to = format!("{}:{AROUND_IT}", container.name);
+        let copy = tokio::task::spawn_blocking(move || {
+            let copy = Command::new("docker")
+                .args(["cp", "-a", "-", &to])
+                .stdin(Stdio::piped())
+                .spawn();
+            let mut copy = copy.unwrap();
+            // Ends its input too.
+            copy.stdin.take().unwrap().write_all(&disk).unwrap();
+            assert!(copy.wait().unwrap().success(), "no data in {to}");
+        });
+        copy.await.unwrap();
     }
 
     /// `pause` or `unpause`. Its connections stay open meanwhile.
@@ -99,10 +169,5 @@ impl Docker {
         docker(words(&["rm", "-fv", &container.name]))
             .await
             .unwrap();
-    }
-
-    pub async fn forget(&self, image: &str) {
-        // A machine that was made from it can still be there. The script removes the rest.
-        let _ = docker(words(&["image", "rm", image])).await;
     }
 }

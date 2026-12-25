@@ -196,8 +196,8 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
         <li><b>4 of 10</b> wishes: git alone merged them into the new release without a conflict</li>
         <li class="against"><b>3 of these 4</b> then had a page that was unavailable (502)</li>
       </ul>
-      <p>This was one release, written by us, and one renamed field broke all three. The other one changes only the looks. The AI had to write two of the three again, and the
-      third, Cai's, was stopped by our own outdated check.</p>
+      <p>This was one release, written by us, and one renamed field broke all three. The other one changes only the looks. The AI had to write all three
+      again. Two of them passed then. The third, Cai's, did not: our own check still looks for a label that the release renamed.</p>
       <p class="soft">An earlier test, in containers and without virtax. Its files: <code>evidence/first-test-2/RESULT.md</code> and <code>evidence/site/no-conflict/said.txt</code></p>
     </div>
     <figure><img src="no-conflict.png" width="1600" height="952" alt="Mira's page Missed deadlines after git had merged her wish into the new release: Page unavailable."><figcaption>Mira's page after such a merge, as a container answered. Nobody was moved to it.</figcaption></figure>
@@ -252,7 +252,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
 
   <div class="last">
     {{#draft}}<div><h3>The film</h3><p>Three minutes. It opens with our own server, killed in the middle of the switch. <span class="wait">waits for the recording</span></p></div>{{/draft}}
-    <div><h3>Run it</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. No virtax and no key needed for these two.</p><pre>cargo test
+    <div><h3>Run it</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq. The second one also needs the browsers of <code>evidence/browser</code>. No virtax and no key needed for these two.</p><pre>cargo test
 evidence/attacks/run.sh</pre>{{#draft}}<p class="soft" style="margin:8px 0 0"><span class="wait">waits for the one command of the demo</span></p>{{/draft}}</div>
     <div><h3>The repository</h3><p>Rust, on the official <code>virtax</code> crate. The school app is PHP. Coding agents wrote most of it, and we know of no person who has read all of it.{{#draft}} <span class="wait">waits for the public address</span>{{/draft}}</p></div>
   </div>

@@ -1,7 +1,7 @@
 //! virtax, as far as an update sees it. The machines, disks, networks and points are those of the fake, and
 //! each machine with a database has a real Postgres: a point has its disk, and a fork begins with that.
 
-use crate::docker::{Container, Docker};
+use crate::docker::{Container, Disk, Docker};
 use control::wiring::databases::Streams;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -20,7 +20,7 @@ use yours_core::ports::platform::{
 use yours_testkit::platform::FakePlatform;
 
 /// Asks the server itself, by its socket.
-const ANSWERS: [&str; 5] = ["psql", "-U", "postgres", "-qAtc", "SELECT 1"];
+pub const ANSWERS: [&str; 5] = ["psql", "-U", "postgres", "-qAtc", "SELECT 1"];
 
 pub struct Virtax {
     pub fake: Arc<FakePlatform>,
@@ -28,12 +28,21 @@ pub struct Virtax {
     /// The image of a database, and its name in Docker.
     pub database: (ImageRef, String),
     pub databases: Mutex<BTreeMap<MachineId, Container>>,
-    pub points: Mutex<BTreeMap<PointId, String>>,
+    pub points: Mutex<BTreeMap<PointId, Disk>>,
 }
 
 impl Virtax {
-    async fn starts(&self, machine: &MachineId, image: &str) {
-        let container = self.docker.create(image).await;
+    /// `disk`: that of a point. `None`: a new one.
+    async fn starts(&self, machine: &MachineId, disk: Option<Disk>) {
+        let image = &self.database.1;
+        let container = match disk {
+            None => self.docker.create(image).await,
+            Some(disk) => {
+                let container = self.docker.create(&format!("{image}-empty")).await;
+                self.docker.gets_disk(&container, disk).await;
+                container
+            }
+        };
         let container = self.docker.start(container, &ANSWERS).await;
         let mut all = self.databases.lock().unwrap();
         all.insert(machine.clone(), container);
@@ -74,9 +83,8 @@ impl Machines for Virtax {
     ) -> Answer<'a, MachineId, PlatformError> {
         Box::pin(async move {
             let machine = Machines::create(&*self.fake, image, size, network, tag).await?;
-            let (database, name) = &self.database;
-            if image == database {
-                self.starts(&machine, name).await;
+            if image == &self.database.0 {
+                self.starts(&machine, None).await;
             }
             Ok(machine)
         })
@@ -91,9 +99,9 @@ impl Machines for Virtax {
     ) -> Answer<'a, MachineId, PlatformError> {
         Box::pin(async move {
             let machine = self.fake.start_from(point, boot, network, tag).await?;
-            let image = self.points.lock().unwrap().get(point).cloned();
-            if let Some(image) = image {
-                self.starts(&machine, &image).await;
+            let disk = self.points.lock().unwrap().get(point).cloned();
+            if disk.is_some() {
+                self.starts(&machine, disk).await;
             }
             Ok(machine)
         })
@@ -152,8 +160,8 @@ impl Points for Virtax {
             let point = self.fake.capture(machine, tag).await?;
             let container = self.databases.lock().unwrap().get(machine).cloned();
             if let Some(container) = container {
-                let image = self.docker.commit(&container, point.as_str()).await;
-                self.points.lock().unwrap().insert(point.clone(), image);
+                let disk = self.docker.disk_of(&container).await;
+                self.points.lock().unwrap().insert(point.clone(), disk);
             }
             Ok(point)
         })
@@ -162,10 +170,7 @@ impl Points for Virtax {
     fn remove<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
             Points::remove(&*self.fake, point).await?;
-            let image = self.points.lock().unwrap().remove(point);
-            if let Some(image) = image {
-                self.docker.forget(&image).await;
-            }
+            self.points.lock().unwrap().remove(point);
             Ok(())
         })
     }

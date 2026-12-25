@@ -130,7 +130,8 @@ def request(question, system=SYSTEM):
         finally:
             server.shutdown()
     if not server.bodies:
-        said = personal.hidden((done.stderr.strip() or done.stdout.strip())[-500:])
+        # Hidden before it is cut: half an address or key is not known as one any more.
+        said = personal.hidden(done.stderr.strip() or done.stdout.strip())[-500:]
         raise NoRequest(f"exit {done.returncode}, and not one whole request. The program said: {said or 'nothing'}")
     return json.loads(server.bodies[0])
 
