@@ -16,3 +16,7 @@ Release 2 has no list of labels yet, so the test program makes up its one entry 
 - **Least sure:** the new tasks in wish 2, because the wish changes the page that shows them.
 
 If H03 or H05 is still stopped, the change doesn't do what it is for.
+
+**Added on 25 December, also before the run:** since these guesses were written, #374 has changed the owner's checks. So "before" is now the
+[run with the new checks](results/2026-12-25-002547.json) and no longer [the one of 24 December](results/2026-12-24-203835.json). In the comparison, both say the
+same in all 50 lines, so no guess has changed.
