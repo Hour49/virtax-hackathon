@@ -437,8 +437,9 @@ State them plainly. The README and the video script are written from this file.
 
 ## Sleeping machines, limits and safety
 
-- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
-  how much time that takes.
+- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel). In our one
+  measurement, on the server itself, such a question took about 0.3 ms and a whole request through the tunnel 1.4 (middles of 200, seen in a nested VM,
+  no measure of virtax's speed: `crates/adapters/virtax/examples/dial-2026-12-24.txt`). Nobody has measured it under load.
 - Each time a fork sleeps, it takes more room on the disk, and removing the fork gives back all of it. So we count the sleeps: a fork sleeps at
   most seven times, and then it is removed, and its person gets a new one. Nothing of theirs is in a fork.
 - We take 192 MiB for each sleep. That is an estimate for a fork that writes little: four forks in two runs took it when they had answered one page
