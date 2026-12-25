@@ -85,7 +85,7 @@ fn text_of(input: &yours_updates::compare::CompareInput) -> String {
 #[test]
 fn a_page_that_is_too_large_to_read_has_our_word_too() {
     let stage = stage(json!([{"open": "/"}]));
-    let page = format!("{}{}", form(&id(0)), "<p>much</p>".repeat(60_000));
+    let page = format!("{}{}", form(&id(0)), "<p>much</p>".repeat(110_000));
     stage.all("GET /", html(&page).given(&id(0)));
     let input = stage.records();
     assert_eq!(text_of(&input).matches(FORM_ID).count(), 1);
@@ -127,6 +127,26 @@ fn the_real_comparison_finds_what_a_release_does_differently_each_time() {
         assert!(why.contains("step 1, on /form: "), "{number}: {why}");
         assert!(!why.contains("lucky"), "{why}");
     }
+}
+
+/// Each page is small enough, and together they are over the limit of a world. They would be the next time, too.
+#[test]
+fn a_new_app_whose_pages_are_too_large_together_is_not_asked_again() {
+    let mut stage = new_app();
+    let twice = json!([{"open": "/form"}, {"open": "/form"}]);
+    stage.owner_checks = vec![check(&[("pupil-1", twice)])];
+    stage.limits.bytes = 5_000;
+    for world in [B, B_PLUS] {
+        stage.at(world, "GET /form", html(&"x".repeat(3_000)));
+    }
+    let says = stage.compares_with_itself();
+    let Ok(Itself::Differs { why }) = says else {
+        panic!("{says:?}");
+    };
+    assert!(
+        why.ends_with("all pages together are too large for our tests"),
+        "{why}"
+    );
 }
 
 /// A moment later it can answer again. That is so in both worlds.

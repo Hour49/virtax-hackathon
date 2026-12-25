@@ -8,7 +8,7 @@ You ask for a change in plain words and get your own version of the app. Changes
 
 This is the plan as we wrote it. Where something turned out otherwise, a sentence with its date stands beside it.
 
-**Status, 24 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Fourteen runs of that update are stored: three passed (runs 8, 10 and 13), runs 9 and 12 between them failed, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in three runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
+**Status, 25 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Fifteen runs of that update are stored: four passed (runs 8, 10, 13 and 14), runs 9 and 12 between them failed, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in three runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
 
 **How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
 
@@ -312,7 +312,7 @@ These are targets, not results.
 | It is fast enough | Time to the first answer: new fork, woken fork, running fork. Length of the pause during a live copy | Published |
 | Smart forks help | The same clicks with: always keep, always delete, the simple rule, and the best possible choice | The rule beats both fixed choices |
 
-**24 December, against the targets:** 6 of 10 wishes survived ([result](evidence/first-test-2/RESULT.md)). Our tests noticed 19 of 20 planted faults, two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but stopped 11 of 20 harmless changes by mistake ([result](evidence/faults/README.md)). One attack still works ([list](evidence/attacks/README.md)).
+**24 December, against the targets:** 6 of 10 wishes survived ([result](evidence/first-test-2/RESULT.md)). Our tests noticed 19 of 20 planted faults, two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but stopped 11 of 20 harmless changes by mistake and asked a person about 8 more ([result](evidence/faults/README.md)). One attack still works ([list](evidence/attacks/README.md)).
 
 We measure on one desktop. Anything about larger scale is an estimate and is labelled that way.
 
@@ -334,7 +334,7 @@ If a result is poor, we change the design before going further.
 
 ## What we do not claim
 
-- **Nothing here is a new invention on its own.** Snapshots, serverless, comparing old and new code ([Diffy](https://github.com/twitter-archive/diffy)) and forks kept up to date by AI ([forkhub](https://github.com/with-fh/forkhub)) already exist. Our work is making them hold together for many versions of one live app.
+- **Nothing here is a new invention on its own.** Snapshots, serverless, running old and new code side by side ([Diffy](https://github.com/twitter-archive/diffy)), comparing what they save on [copies of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), trying an update on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf), testing [all four sides of a merge](https://arxiv.org/abs/2310.02395) and forks kept up to date by AI ([forkhub](https://github.com/with-fh/forkhub)) already exist. Our work is making them hold together for many versions of one live app.
 - **Attacks through shared hardware,** such as timing, are not covered.
 - **Data already shown to a user** cannot be protected from everything a hostile page might do with it.
 - **On Pixelfed we show wishes and updates only.** Its data does not go through our data service, so the attack test covers the class app.

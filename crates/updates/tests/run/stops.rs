@@ -1,7 +1,8 @@
 //! An update that ends before the switch: nobody is touched, and nothing is left over.
 
 use crate::stage::{
-    BREAKS_APP, GOOD, How, LOOKS_NEW, NEW, Now, Program, Stage, Wish, a_wish, migrations, not_typed,
+    BREAKS_APP, GOOD, How, LOOKS_NEW, NEW, Now, Program, Stage, TOO_LARGE, Wish, a_wish,
+    migrations, not_typed,
 };
 use yours_core::formats::release::Migration;
 use yours_core::ids::ReleaseId;
@@ -61,6 +62,18 @@ fn a_new_app_that_fails_the_owners_check_stops_the_update() {
     assert!(why.contains("check"), "{why}");
     assert_eq!(stage.builds.orders().len(), 0, "no version was built");
     assert_eq!(stage.asked(), ["the owner's check on main"]);
+}
+
+/// It stays as large when it is asked again, so "not now" would never end. And the app did give an answer.
+#[test]
+fn a_page_of_the_new_app_that_we_cannot_read_stops_the_update() {
+    let (stage, why) = stops_after(|stage| *stage.new_app.lock().unwrap() = TOO_LARGE);
+    assert!(
+        why.contains("the page / is too large for our tests"),
+        "{why}"
+    );
+    assert!(!why.contains("no answer"), "{why}");
+    assert_eq!(stage.builds.orders().len(), 0, "no version was built");
 }
 
 /// The release made the field a list, so the check of the owner does not fit the new app.

@@ -154,14 +154,14 @@ impl BuildAgain for FakeBuildAgain {
                 parent: order.parent.point.clone(),
                 files,
             };
-            let hash = BuildHash::of(&order.parent.on, &hashes, &old.check).map_err(not_now)?;
+            let hash = BuildHash::of(&order.parent.on, &hashes, &order.check).map_err(not_now)?;
             let clean_point = self.fleet.publish(&new).await.map_err(not_now)?;
             let build = Build {
                 hash,
                 release: order.release.clone(),
                 change,
                 files: hashes,
-                check: old.check.clone(),
+                check: order.check.clone(),
                 clean_point,
                 made_by,
             };

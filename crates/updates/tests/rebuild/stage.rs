@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::files::MadeOf;
 use yours_core::formats::change::{Block, Change, FilePath, SourceFile};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::SavedCheck;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash, PointId, VersionId};
 use yours_core::lease::Lease;
@@ -144,13 +144,15 @@ fn change(before: &Files, made: &Files) -> Change {
     Few::new(blocks.collect()).unwrap()
 }
 
-fn check() -> Check {
+fn check() -> SavedCheck {
     let check = json!({
         "version": 1,
         "names": { "links": ["My notes"], "headings": ["Notes"], "labels": [], "records": [] },
         "scenes": [{ "as": "pupil-1", "steps": [
             { "open": "/notes" },
             { "expect_text": { "target": { "page": true }, "contains": "The notes" } },
+            // A label of the app, so no name of the wish.
+            { "expect_field": { "label": "Colour", "value": "" } },
         ] }],
     });
     serde_json::from_value(check).unwrap()
@@ -354,6 +356,7 @@ impl Stage {
         let why = "a page that the wish does not touch looks different".to_owned();
         TryOrder {
             old: self.old.clone(),
+            check: self.old.build.as_ref().unwrap().check.clone(),
             old_parent: Some(self.old_parent.clone()),
             version: version(&format!("notes-try-{number}")),
             release: release("release-2"),
@@ -425,12 +428,12 @@ impl Stage {
         let made = self.tries(order).unwrap();
         let build = &made.build;
         assert_eq!(self.left(), [build.clean_point.as_str()]);
-        let old = order.old.build.as_ref().unwrap();
-        assert_eq!((&build.release, &build.check), (&order.release, &old.check));
+        assert_eq!(build.release, order.release);
+        assert_eq!(build.check, order.check, "the check of the new build");
 
         let changed = apply(&self.new_app, &build.change).unwrap();
         assert_eq!(build.files, hashes(&changed));
-        let hash = BuildHash::of(&order.parent.on, &build.files, &build.check);
+        let hash = BuildHash::of(&order.parent.on, &build.files, &order.check);
         assert_eq!(build.hash, hash.unwrap());
         let mut app = self.new_app.clone();
         app.extend(changed);
