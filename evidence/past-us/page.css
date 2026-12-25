@@ -50,7 +50,7 @@ input::placeholder{color:var(--soft);opacity:1}
 .side>p button{width:100%;font-size:1.25rem}
 .tries{display:grid;gap:.5rem}
 .tries p{margin:0;font-size:1rem;color:var(--soft)}
-.answer{margin-top:1.25rem;background:var(--panel);border-left:.375rem solid var(--off);padding:1rem 1.125rem;line-height:1.45}
+.answer{margin-top:1.25rem;scroll-margin:.75rem;background:var(--panel);border-left:.375rem solid var(--off);padding:1rem 1.125rem;line-height:1.45}
 .answer p{margin:0 0 .75rem}
 .answer p:last-child{margin:0}
 .answer .noticed{color:var(--strong)}
