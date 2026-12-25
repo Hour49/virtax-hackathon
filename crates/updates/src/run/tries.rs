@@ -159,6 +159,7 @@ impl Updates {
                 })]
             }
             Err(NoBuild::NotUsable { why }) => ends_without(LastFailure::NotUsable { why }),
+            Err(NoBuild::NoAnswer) => vec![about(VersionEvent::NoAnswer { number })],
             Err(NoBuild::NotNow { why }) => return Err(Halt::Unclear(why)),
             Err(NoBuild::Ours { why }) => return Err(Halt::NotNow(why)),
         };

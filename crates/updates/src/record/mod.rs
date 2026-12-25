@@ -247,6 +247,29 @@ impl Recorder {
         })
     }
 
+    /// All that is left to do with what `record` gives: the comparison, and the pages that the owner will see. It asks
+    /// nobody and stores nothing, and with large pages it takes a while. So call it where that blocks nobody.
+    pub fn judges(
+        &self,
+        input: &CompareInput,
+        people: &[PersonId],
+    ) -> Result<Compared, CheckError> {
+        let comparison = (self.outside.compare)(input);
+        counts::logs_a_failure(input, &comparison);
+        let mut compared = compared(input, &comparison)?;
+        if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
+            let journeys = self.app.journeys.iter();
+            let left = journeys.filter(|journey| !is_played(journey, people));
+            compared.not_seen.journeys = left.map(|journey| journey.id.clone()).collect();
+        }
+        Ok(compared)
+    }
+
+    /// The same for what `record_twice` gives.
+    pub fn judges_itself(&self, input: &CompareInput) -> Result<Itself, CheckError> {
+        itself(input, &(self.outside.compare)(input))
+    }
+
     /// Everybody in the school that this world is a copy of. Without them the comparison would find no name that
     /// is too much, and nobody would hear of it.
     async fn people_of(&self, world: &TestWorld) -> Result<BTreeMap<PersonId, String>, CheckError> {
@@ -304,15 +327,7 @@ impl FourWay for Recorder {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             let input = self.record(worlds).await?;
-            let comparison = (self.outside.compare)(&input);
-            counts::logs_a_failure(&input, &comparison);
-            let mut compared = compared(&input, &comparison)?;
-            if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
-                let journeys = self.app.journeys.iter();
-                let left = journeys.filter(|journey| !is_played(journey, worlds.people));
-                compared.not_seen.journeys = left.map(|journey| journey.id.clone()).collect();
-            }
-            Ok(compared)
+            self.judges(&input, worlds.people)
         })
     }
 
@@ -327,7 +342,7 @@ impl FourWay for Recorder {
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
         Box::pin(async move {
             let input = self.record_twice(twice).await?;
-            itself(&input, &(self.outside.compare)(&input))
+            self.judges_itself(&input)
         })
     }
 }

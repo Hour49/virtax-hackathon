@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The demo with real containers. Needs Linux, Docker and Rust. Ends with 0 only if all of it passed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker version --format 'Docker {{.Server.Version}}, {{.Server.Os}}/{{.Server.Arch}}'
+# One after the other: they look at everything with our label.
+exec cargo test --locked -p demo --test live -- --ignored --test-threads 1

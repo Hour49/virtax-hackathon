@@ -139,7 +139,7 @@ pub struct RebuildOrder {
     /// same broken answer again.
     pub try_number: u8,
     /// `None` on the first try, also after a merge that did not fit: the old change was right, for the older
-    /// release.
+    /// release. On a later one too, if all tries before it ended without an answer (`NoBuild::NoAnswer`).
     pub last_failure: Option<LastFailure>,
 }
 

@@ -1,0 +1,65 @@
+# Everybody goes home
+
+Four people have a version of the class app of their own, each in a machine of its own. Then nobody clicks any more. Our rule for idle machines
+([spec 01](../../docs/specs/01-fleet.md), "Smart forks") has to put all four to sleep. After that one person after the other comes back, and each has to find
+their wish and their last save.
+
+```bash
+evidence/everybody-home/live.sh                          # on virtax. Nobody else may be using the VM
+python3 evidence/everybody-home/test_everybody_home.py   # the script on fakes, without virtax
+cargo test --locked -p control --test everybody_home     # one visit, without virtax
+```
+
+The first one needs the VM of [infra](../../infra/README.md), with virtax's tool `virtax-module-look` in `~/live/bin` there (`spikes/live/setup.sh` puts it there).
+It keeps everything it says in a file of its own in `results/`, also when it fails.
+
+**It has not run on virtax yet** (24 December 2026).
+
+## What happens
+
+1. `control` starts with its own wiring, on a new database. Four people get their version, with code and checks that are stored in `evidence/`. **No AI is asked:** it
+   is off in the profile of this run.
+2. People save messages. Then everybody opens their app once more, and the script looks for the same things as at the end. So a check that can't see anything is
+   red before anybody sleeps.
+3. Nobody asks for a page. The script only asks virtax for its list of machines, until the four are "hibernated" in one and the same list.
+4. One person after the other opens their app. The machine of that person has to run then, and the machines of those who haven't come yet have to sleep on.
+
+| Person | Their wish | What has to be there when they come back |
+|---|---|---|
+| teacher-1 | who has missed two deadlines | their own last message |
+| parent-1 | put messages away | the message that they put away last is still away, and others are there |
+| parent-2 | everything for this week | the last message of their child. **They have nothing of their own to find:** a parent can't send messages in this app, and this wish saves nothing |
+| pupil-3 | how many tasks are handed in | their own last message |
+
+## The rules, written before the first run
+
+**The run is red if**
+
+- one of the four doesn't sleep in time. The limit comes from the times of our rule, and there is no number for it in the script
+- one of the four sleeps too early: before the time of our rule has passed since the beginning of that person's last visit. The script looks every five seconds
+- one of the four machines is removed, or somebody has another machine afterwards. Then it was not a sleep
+- our own records don't say that it sleeps. Then it was not our rule that did it
+- the visit of one person wakes the machine of another, also if it wakes a moment later: before the next person comes, the list has to stay as it should be for ten more
+  looks, one second apart
+- somebody misses their wish or their save, before or after, or gets a broken page. Our page "Starting" is not broken: they load it again, as it asks them to
+- an answered save is not in the database exactly once
+- a number about the memory is missing, or virtax gives no list. A missing answer is never taken for 0 or for "nothing"
+
+**Memory is written down and never judged.** It is read five times each: while all four are awake, while all four sleep, and when all are back. Each time there are
+three numbers: what virtax holds in memory for machines and points (its own tool counts shared pages once), what the whole server uses, and what virtax's storage
+uses. The output has every value. **It is published as well if the memory doesn't fall.**
+
+"It fell" is said only if all five looks while they slept lie below all five from before, by at least what one fork takes: 8 MiB in virtax's own count and 22 on the whole
+server ([spec 01](../../docs/specs/01-fleet.md), "Memory of one more fork"), and 64 of storage (the try below). "It rose" is the same the other way round. Everything else is
+"No clear change".
+
+## What it can't show
+
+- It is one run, on one server in a VM on a desktop. It says nothing about how fast or how small this is on real hardware, so we give no times.
+- Test programs take the place of the people. They ask over HTTP, as a browser does, but they draw nothing.
+- Four machines sleep, with one short night. The main app and the database stay awake, because our rule is only for people's own machines.
+- Sleeping isn't free: what was in memory goes to the disk. In our one try with one and two machines
+  ([the file](../machines/tries/sleep-small-2026-12-24-73f893a5.json)) the storage grew when they slept. So the storage stands beside the memory here.
+- Whoever stays away much longer finds their machine removed and gets a new one. Their saves are in the database and not in the machine, but this run doesn't show that.
+
+**However it ends, it removes what it made,** also after ctrl+c or `kill`, and also if that comes twice. After `kill -9` nothing cleans up.

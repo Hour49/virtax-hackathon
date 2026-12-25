@@ -60,6 +60,8 @@ pub enum Makes {
     /// The AI wrote this text into every file of the wish.
     Rebuilt(String),
     NotUsable,
+    /// The AI was asked, and no answer came back.
+    NoAnswer,
     NotNow,
     Ours,
 }
@@ -149,6 +151,7 @@ impl BuildAgain for FakeBuildAgain {
                     let why = "a planned answer that does not fit".to_owned();
                     return Err(NoBuild::NotUsable { why });
                 }
+                Some(Makes::NoAnswer) => return Err(NoBuild::NoAnswer),
                 Some(Makes::NotNow) => return Err(not_now("planned")),
                 Some(Makes::Ours) => {
                     let why = "planned".to_owned();

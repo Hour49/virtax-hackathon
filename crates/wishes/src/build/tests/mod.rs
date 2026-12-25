@@ -1,5 +1,6 @@
 //! Tests for the acceptance criteria of #38, through the public interface only.
 
+mod calls;
 mod cards;
 mod cards_on_a_wish;
 mod check;
@@ -13,6 +14,7 @@ mod no_start;
 mod on_a_wish;
 mod other_build;
 mod other_files;
+mod owner_checks;
 mod reasons;
 mod rebuild;
 mod runs;

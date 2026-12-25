@@ -114,6 +114,7 @@ impl Town {
             workspace: platform.clone(),
             dialer: platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
+            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
             clock,
             ids: Arc::new(FakeIds::default()),
             ai: Some(Ai {

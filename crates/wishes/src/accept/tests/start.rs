@@ -5,9 +5,11 @@ use super::stage::{
     CHANGE, Idea, NOTHING, Stage, WEEK, ana, both, calls_of_a_start, plans, play, steps,
 };
 use crate::accept::{Problem, Stands, Trying};
-use crate::build::{Card, NoCard};
+use crate::build::{Card, Misses, NoCard, OwnerChecks};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use yours_core::access::Role;
+use yours_core::formats::Label;
 use yours_core::formats::check::SavedCheck;
 use yours_core::ids::{BuildHash, Epoch, VersionId};
 use yours_core::ports::ledger::OperationLog;
@@ -303,6 +305,25 @@ fn a_start_without_cards_can_still_be_read() {
     );
     let asked = super::super::steps::Asked::read(&operation).unwrap();
     assert!(asked.shown(school_time()).cards.is_empty());
+}
+
+/// The page before the yes needs it, also after a restart.
+#[test]
+fn what_the_owners_checks_say_is_told() {
+    // The change takes away the only place with this text.
+    let gone = "FILE pages/tasks.php\nSEARCH\ntasks\nREPLACE\nlater\nEND\nDONE";
+    let idea = Idea {
+        change: CHANGE.replace("DONE", gone),
+        ..Idea::steps()
+    };
+    let stage = Stage::with(School::invented(), std::slice::from_ref(&idea));
+    stage.owner_follows("tasks");
+    stage.build(&idea);
+    let misses = Misses::Link(Label::new("tasks").unwrap());
+    let role = Role::Teacher;
+    let shown = trying(run(stage.program().start(&ana(), &steps())));
+    assert_eq!(shown.owner_checks, OwnerChecks::Fails { role, misses });
+    assert_eq!(run(stage.program().trying(&ana())), Ok(Some(shown)));
 }
 
 #[test]
