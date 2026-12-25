@@ -14,6 +14,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent.parent
 COPY, SWITCH, DOORMAN = HERE / "copy_switch/copy.sh", HERE / "copy_switch/switch.sh", ROOT / "apps/doorman/live.sh"
+UPDATE, RUN_10 = HERE / "golden-2-live.sh", ROOT / "evidence/golden-2/results/golden-2-2026-12-24-163738"
 VX = """#!/usr/bin/env bash
 # The lists and the machines of the test. A machine without a file gives no answer. `list` also takes away what `goes` names.
 case "$1 $2" in
@@ -90,6 +91,38 @@ class Saves(unittest.TestCase):
             with self.subTest(copied=copied):
                 _, said = run(f"begun=2000000000000 ended=2000000000001\n{lines_of(COPY, 'wrong() ')}\n{check}", copied=copied, saves=SAVES)
                 self.assertEqual(said.startswith("    ok"), ok, said)
+
+
+class History(unittest.TestCase):
+    """golden-2-live.sh asks evidence/history/check.py. The files are those of a stored run on virtax (run 10)."""
+
+    def setUp(self):
+        self.saves, self.looks = (pathlib.Path(f"{RUN_10}-{name}.txt").read_text() for name in ("saves", "looks"))
+
+    def asked(self, **files):
+        code, said = run(f'ROOT="{ROOT}"\n{lines_of(UPDATE, "nobody_saw_it_lost")}\necho "failed: $failed"', **files)
+        self.assertEqual(code, 0, said)
+        return said
+
+    def test_a_good_run(self):
+        said = self.asked(saves=self.saves, looks=self.looks)
+        self.assertIn("335 of them across the switch\n    ok  ", said)
+        self.assertIn("\nfailed: 0\n", said)
+
+    def test_an_answered_save_is_not_on_a_later_page(self):
+        looks = self.looks.splitlines()
+        last = max(looks, key=lambda line: json.loads(line)["asked"])
+        page = json.loads(last)
+        gone = page["saves"].pop(0)
+        looks[looks.index(last)] = json.dumps(page)
+        said = self.asked(saves=self.saves, looks="\n".join(looks) + "\n")
+        self.assertIn(f"WRONG missing {page['who']} {gone} ", said)
+        self.assertIn("got '1'\nfailed: 1\n", said)
+
+    def test_what_people_saw_was_not_kept(self):
+        for files in ({}, {"looks": ""}):
+            with self.subTest(files):
+                self.assertIn("got '2'\nfailed: 1\n", self.asked(saves=self.saves, **files))
 
 
 class LiveDatabase(unittest.TestCase):

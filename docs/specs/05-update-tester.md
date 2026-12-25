@@ -503,6 +503,8 @@ If a person decides, they need the two pages. But then the test worlds are gone,
 - **Whose:** one update, one version and one build. The pages of an earlier try are never shown for the next one.
 - **How long:** until the update is cleared up, also if it was stopped. `cleared_up` comes after they are gone.
 
+**A yes to something unseen is another yes.** If something was left out, or there is no pair at all, the owner's only yes is one that says so. It is written into the row of the update (`OwnerAnswer::also_unseen`). A row of an older program doesn't have it, and nobody knows then.
+
 How the owner sees them is in [03](03-router.md), "Two pages side by side".
 
 **The reason of every try** is kept too, by its number, because after three tries the first one can be the one that helps. The next try still gets only the last one that is about the change, so never "there was no answer". When the parent is built again, the tries and their reasons begin again.
@@ -691,7 +693,7 @@ If this has not run once on virtax by 30 December, it stays out, and [KNOWN.md](
 
 `apps/control/tests/golden-2-live.sh` updates the class app from release 1 to release 2 on real virtax while people use it. It keeps everything it says in `evidence/golden-2/results`, also when it fails. This plan was written before the first run.
 
-**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. Until run 8 the script called what the owner's buttons call. Since then the owner's part goes over HTTP to their real pages (`golden_2/live/owner.rs`; requests, and not a browser): they sign in, press "Begin", open the two pages of each question, and press "It is fine". Before that button, each pair has to be two different pages with text in them, or the run ends.
+**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. Until run 8 the script called what the owner's buttons call. Since then the owner's part goes over HTTP to their real pages (`golden_2/live/owner.rs`; requests, and not a browser): they sign in, press "Begin", open the two pages of each question, and press "It is fine". Before that button, each pair has to be two different pages with text in them, or the run ends. If the page of the update has a list of what nobody saw with live data, they press "I have read this" first, once for the whole list, and the output has a line for each wish on it ("ASKED TO READ"). The run ends if the list does not show exactly the wishes that the button counts for (by their IDs, `data-wish`), or if a build with a planted mistake is on it. A list that comes only after an answer, because a wish is built on another one, ends the run too: it asks nobody a second time.
 
 **The runs so far** (24 December 2026). The first three had stand-ins for sides that did not exist yet.
 

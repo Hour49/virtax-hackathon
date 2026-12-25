@@ -102,4 +102,4 @@ picture evidence/film/four-lines-4.png
 # The film ends at 2:58: the entry may have three minutes, and an upload can round a film up (the orchestrator,
 # 25 December 2026). The two seconds are the end card's, which has 6 in the plan.
 shot 2:54 2:58 end
-missing the end: "Wishtree", the address of the page and of the repository, one command, "Built on virtax 0.1.19", "Written by AI agents. What a person read is in the README"
+picture evidence/film/end.png

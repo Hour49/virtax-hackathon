@@ -12,6 +12,7 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 |---|---|
 | `fill.py` | `--run RESULT.txt --break-it PAGE.html --template index.template.html --out index.html [--shown FOLDER] [--wish-run FILE] [--draft]` |
 | `index.template.html` | The page, with a mark `{{name}}` for each value. `{{#draft}}...{{/draft}}` stays only in a draft, `{{^draft}}...{{/draft}}` only in the real page |
+| `404.html` | The page for every address that does not exist. `fill.py` writes a copy beside the front page. Without it, Cloudflare Pages answers an unknown address with the front page and 200, so a dead link looks alive. Below `/end-it/` and `/past-us/` a stricter rule allows no style in a page, so there it is plain text |
 | `pictures.sh` | `SHOWN OUT`: the eight pictures of the page from the pages that a run stored, and a copy of `no-conflict/no-conflict.png` |
 | `no-conflict/` | The block "Git said: no conflict": `make.py OUT` merges the ten wishes of first test 2 with git and opens the merged pages in containers (Docker and uv, no virtax, no AI). `said.txt`, `page.html` and `page.css` are what it gave on 24 December 2026. `picture.sh OUT` makes the page's picture of them, and `film.png` for the video |
 | `preview.sh` | `OUT`: `preview.png`, 1200 by 630, the picture that a shared link shows. It is the top of the filled page after "After the update", as a browser shows it |

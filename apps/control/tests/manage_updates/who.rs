@@ -4,7 +4,7 @@ use crate::browser::{APP, MANAGE};
 use crate::office::{OWNER, Office, presses};
 use crate::stage::{ANA, play};
 use control::manage::updates::{
-    BEGIN, FINE, GO_ON, LOOK, NOT_FINE, RELEASE, STOP, UPDATES, VERSION,
+    BEGIN, FINE, FINE_UNSEEN, GO_ON, LOOK, NOT_FINE, RELEASE, STOP, UPDATES, VERSION,
 };
 use yours_core::version::UpdateState;
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
@@ -27,7 +27,7 @@ fn for_everybody_else_there_is_no_such_page() {
         assert_eq!((page.status, page.text()), (404, unknown.text()));
         let look = ana.open(MANAGE, &format!("{LOOK}?{VERSION}=steps")).await;
         assert_eq!((look.status, look.text()), (404, unknown.text()));
-        for button in [BEGIN, STOP, GO_ON, FINE, NOT_FINE] {
+        for button in [BEGIN, STOP, GO_ON, FINE, FINE_UNSEEN, NOT_FINE] {
             let fields = [(RELEASE, "release-2"), (VERSION, "steps")];
             let page = presses(&mut ana, button, &form, &fields).await;
             assert_eq!(
@@ -67,7 +67,7 @@ fn whoever_is_not_signed_in_signs_in_first_and_changes_nothing() {
         let mut stranger = office.ours.browser();
         let page = stranger.open(MANAGE, UPDATES).await;
         assert_eq!(page.host, APP);
-        for button in [BEGIN, STOP, GO_ON, FINE, NOT_FINE] {
+        for button in [BEGIN, STOP, GO_ON, FINE, FINE_UNSEEN, NOT_FINE] {
             let page = presses(&mut stranger, button, "", &[(RELEASE, "release-2")]).await;
             assert_eq!((page.status, page.host.as_str()), (403, MANAGE), "{button}");
         }

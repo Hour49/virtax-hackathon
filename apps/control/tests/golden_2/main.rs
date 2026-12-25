@@ -23,6 +23,13 @@ mod on_the_page;
 #[allow(dead_code)]
 #[path = "../../../../crates/updates/tests/run/outside.rs"]
 mod outside;
+/// How the owner of the live run reads our pages. Here it gets the real ones.
+#[allow(dead_code)]
+#[path = "live/owner.rs"]
+mod owner;
+#[allow(dead_code)]
+#[path = "../copy_switch/live/savers.rs"]
+mod savers;
 #[allow(dead_code)]
 #[path = "../shell/stage.rs"]
 mod shell;

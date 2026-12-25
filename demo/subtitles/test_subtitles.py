@@ -95,7 +95,7 @@ class Shape(unittest.TestCase):
 
 class Lines(unittest.TestCase):
     def test_no_break_inside_of_a_count(self):
-        for sentence in ("Our target: nine of ten wishes survive an update.", "The five-copy comparison stops eleven of twenty harmless changes by mistake.",
+        for sentence in ("Our target: nine of ten wishes survive an update.", "The five-copy comparison stopped eleven of twenty harmless changes by mistake.",
                          "Saves sent up to 127 milliseconds later were in the copies."):
             for text in subtitles.split(sentence):
                 with self.subTest(text=text):
@@ -308,16 +308,66 @@ class Numbers(unittest.TestCase):
 
     def test_the_readme_has_another_number(self):
         # The 127 ms are said in the cut of 165 seconds only: in the film they stand on the drawing of 2:23.
-        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "1:55"), ("but 11 of 20 harmless", "but 12 of 20 harmless", "2:34"), ("asked about 8 more", "asked about 7 more", "2:34"),
+        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "1:55"),
                                ("**9 of 10 came out, but only 2 or 3 of the ten", "**9 of 10 came out, but only 2 or 4 of the ten", "2:34")):
             with self.subTest(new=new):
                 found = self.failed(readme=changed(README, old, new))
                 self.assertTrue(any(f"the shot at {shot}, said" in line for line in found), found)
 
     def test_the_words_have_another_number(self):
-        found = self.failed(plan=changed(PLAN, "The five-copy comparison stops eleven", "The five-copy comparison stops ten"))
+        found = self.failed(plan=changed(PLAN, "The five-copy comparison stopped eleven", "The five-copy comparison stopped ten"))
         self.assertEqual(len(found), 1, found)
         self.assertIn("film, the shot at 2:34, said", found[0])
+
+    def stored(self, change):
+        """The stored run of the harmless changes with one thing changed, in the place of the real one."""
+        result = json.loads((subtitles.ROOT / subtitles.FAULTS).read_text(encoding="utf-8"))
+        change(result)
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="faults-")))
+        (folder / "run.json").write_text(json.dumps(result), encoding="utf-8")
+        return mock.patch.object(subtitles, "FAULTS", str(folder / "run.json"))
+
+    def test_the_harmless_changes_are_counted_in_the_stored_run_of_their_day_and_not_in_the_readme(self):
+        # A later run changes the README's sentence. The film names the day of its run, so nothing of it turns red.
+        readme = changed(changed(README, "but 11 of 20 harmless", "but 10 of 20 harmless"), "asked about 8 more", "asked about 9 more")
+        self.assertEqual(self.failed(readme=readme), [])
+
+    def test_a_stored_run_that_counts_otherwise_is_red_wherever_the_film_has_its_numbers(self):
+        def one_more_asked(result):
+            with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
+            next(overall for overall in with_journeys if overall["says"] in ("failed", "unsure"))["says"] = "asks"
+        with self.stored(one_more_asked):
+            found = self.failed()
+        for place in ("film, the shot at 1:43, on the screen", "film, the shot at 2:34, said", "film, the shot at 2:34, on the screen",
+                      "165, the shot at 1:35, said", "165, the shot at 1:35, on the screen"):
+            self.assertTrue(any(line.startswith(place) for line in found), (place, found))
+
+    def test_each_of_the_two_counts_is_counted_alone(self):
+        # One harmless change fewer is stopped, or one fewer is asked about, and the other count stays as the film says it.
+        for count, was in (("stopped", "failed"), ("asked", "asks")):
+            def one_fewer(result, was=was):
+                with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
+                next(overall for overall in with_journeys if overall["says"] == was)["says"] = "same"
+            with self.subTest(count=count), self.stored(one_fewer):
+                found = self.failed()
+                self.assertTrue(any(line.startswith("film, the shot at 2:34, said") for line in found), found)
+
+    def test_the_day_that_the_film_names_is_the_day_of_the_stored_run(self):
+        with self.stored(lambda result: result.update(date="2026-12-23T16:22:00Z")):
+            found = self.failed()
+        for place in ("film, the shot at 1:43, on the screen", "film, the shot at 2:34, on the screen", "165, the shot at 1:35, on the screen"):
+            self.assertTrue(any(line.startswith(place) and "23 December" in line for line in found), (place, found))
+        # The voice names no day, so it is still right.
+        self.assertFalse(any(", said" in line for line in found), found)
+        found = self.failed(plan=changed(PLAN, "In a test on 24 December it also stopped", "In a test on 25 December it also stopped"))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("film, the shot at 1:43, on the screen", found[0])
+
+    def test_a_stored_run_that_is_not_there_is_red_and_not_skipped(self):
+        with mock.patch.object(subtitles, "FAULTS", "evidence/faults/results/no-such-run.json"):
+            found = self.failed()
+        self.assertGreaterEqual(len(found), 5, found)
+        self.assertTrue(all("no-such-run.json can't be read" in line for line in found), found)
 
     def test_the_screen_has_another_number(self):
         found = self.failed(plan=changed(PLAN, '"15 of the 31 scenes ran on virtax, 16 without it.', '"16 of the 31 scenes ran on virtax, 16 without it.'))

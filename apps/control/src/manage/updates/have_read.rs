@@ -62,7 +62,12 @@ impl UpdatePages {
         let wishes = unread.iter().map(|one| {
             let id = &one.question.version;
             let (wish, step) = (wish(id, versions), step_of(update, id));
-            format!("<li>{wish}{step}<p>{}</p></li>", one.without_an_answer())
+            // The live owner compares these IDs with those that the button counts for.
+            format!(
+                "<li data-wish=\"{}\">{wish}{step}<p>{}</p></li>",
+                escape(id.as_str()),
+                one.without_an_answer()
+            )
         });
         let list: Vec<_> = unread.iter().map(name_of).collect();
         let list = list.join(" ");
@@ -118,6 +123,8 @@ impl UpdatePages {
                 build: question.build,
                 by: session.person.clone(),
                 is_fine: true,
+                // They were asked about no page, so about none that could not be shown.
+                also_unseen: false,
             };
             if let Err(error) = self.outside.work.owner_says(&answer).await {
                 if number == 0 {

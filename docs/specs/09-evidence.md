@@ -111,7 +111,7 @@ their last save. The memory is written down and never judged. What makes the run
 
 At the end of a live update we count that each answered save is in the database once. That shows that nothing was lost. **It doesn't show that nobody saw it lost:** a page in between could have
 come without a save that was answered long before, or from the old release after one of the new. `evidence/history/check.py SAVES LOOKS` reads what the people of a run did and saw, and looks for that.
-It is only a reader of two files, so it costs a run nothing.
+It is only a reader of two files, so it costs a run nothing. `golden-2-live.sh` asks it once nobody writes any more, and anything but 0 is a failed check of the run.
 
 **What the run writes down.** No page is opened for it.
 
@@ -427,7 +427,7 @@ with its version or "without virtax" with what the file says about the fake, the
   will need a review first, and that sharing is not open yet.
 - **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
   Its title is "Try to break it · Wishtree".
-- **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. It has no others.
+- **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. Under "A broken version" it leads to `/past-us/`, and says that the database was a stand-in and nothing there is virtax. It has no others.
 
 | Line of a `--faults` file | `data-state` | What it says |
 |---|---|---|

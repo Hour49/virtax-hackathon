@@ -282,8 +282,8 @@ impl Change<'_> {
             VersionEvent::HadInTheCopy { build, person, had } => {
                 row.tries = Some(self.had_in_the_copy(build, person, had)?);
             }
-            VersionEvent::OwnerSays { build, by, is_fine } => {
-                row.tries = Some(self.owner_says(build, by, *is_fine)?);
+            VersionEvent::OwnerSays { build, answer } => {
+                row.tries = Some(self.owner_says(build, answer)?);
             }
         }
         Ok(())
@@ -359,19 +359,13 @@ impl Change<'_> {
         })
     }
 
-    fn owner_says(
-        &self,
-        build: &BuildHash,
-        by: &PersonId,
-        is_fine: bool,
-    ) -> Result<Tries, Refused> {
+    fn owner_says(&self, build: &BuildHash, answer: &OwnerAnswer) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
             let is_asked = tested(new, self.info) == Some(Verdict::LooksDifferent);
-            if !is_asked || !(is_fine || has_a_no(new)) {
+            if !is_asked || !(answer.is_fine || has_a_no(new)) {
                 return Err(Refused::NotAsked);
             }
-            let by = by.clone();
-            new.owner = Some(OwnerAnswer { by, is_fine });
+            new.owner = Some(answer.clone());
             Ok(())
         })
     }
