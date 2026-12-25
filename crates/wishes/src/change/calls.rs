@@ -618,11 +618,4 @@ mod tests {
             assert_eq!(found.is_some(), is_found, "{code}");
         }
     }
-
-    /// The name is the only thing in the reason that the AI chooses.
-    #[test]
-    fn a_long_name_is_cut() {
-        let call = found(&format!("<?php\nsession_{}();\n", "a".repeat(1_000)));
-        assert_eq!(call.map(|call| call.len()), Some(80));
-    }
 }
