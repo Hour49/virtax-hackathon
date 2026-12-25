@@ -1,11 +1,11 @@
-//! Which calls the app must not have, and what only looks like one (#243). What the dates and the formats say here about
-//! the clock is what PHP 8.5.14 did with them.
+//! Which calls the app must not have, and what only looks like one (#243). What the dates, `mktime` and the formats say here
+//! about the clock is what PHP 8.5.14 did with them, and so is which place of `fopen` is a file.
 
 use super::Forbidden::{Clock, Format, Keeps, NoDate, Random, Waits};
 use super::{Forbidden, apply, no_forbidden_call, parse};
 use std::fs;
 use std::path::{Path, PathBuf};
-use yours_core::formats::change::{FilePath, SourceFile};
+use yours_core::formats::change::{FilePath, MAX_CHANGE, SourceFile};
 use yours_testkit::build::file;
 
 const PAGE: &str = "pages/week.php";
@@ -43,9 +43,26 @@ fn every_name_of_the_list_is_found() {
             Random,
         ),
         (
-            "session_start, session_id, setcookie, setrawcookie, file_put_contents, fwrite, fputs, \
-             mkdir, unlink, rename, touch, copy, move_uploaded_file, apcu_store, apcu_fetch, \
-             pfsockopen, mysqli_connect, pg_pconnect, curl_init, new PDO",
+            "setcookie, setrawcookie, file_put_contents, fwrite, fputs, mkdir, unlink, rename, \
+             touch, copy, move_uploaded_file, pfsockopen, mysqli_connect, pg_pconnect, curl_init, \
+             new PDO",
+            Keeps,
+        ),
+        // All that the manual of PHP 8.5 has.
+        (
+            "session_abort, session_cache_expire, session_cache_limiter, session_commit, \
+             session_create_id, session_decode, session_destroy, session_encode, session_gc, \
+             session_get_cookie_params, session_id, session_module_name, session_name, \
+             session_regenerate_id, session_register_shutdown, session_reset, session_save_path, \
+             session_set_cookie_params, session_set_save_handler, session_start, session_status, \
+             session_unset, session_write_close",
+            Keeps,
+        ),
+        // All that the manual of APCu has.
+        (
+            "apcu_add, apcu_cache_info, apcu_cas, apcu_clear_cache, apcu_dec, apcu_delete, \
+             apcu_enabled, apcu_entry, apcu_exists, apcu_fetch, apcu_inc, apcu_key_info, \
+             apcu_sma_info, apcu_store",
             Keeps,
         ),
         ("sleep, usleep", Waits),
@@ -62,6 +79,32 @@ fn every_name_of_the_list_is_found() {
     }
     for mode in ["'rb'", "$mode"] {
         assert_eq!(opened(mode), None, "{mode}");
+    }
+}
+
+/// "Session" is an ordinary word in a school, so a page can have such a function of its own. Its name is never in the reason
+/// that the AI reads.
+#[test]
+fn a_function_of_the_page_itself_is_fine() {
+    let why = "`session_start()` in pages/week.php: the app keeps nothing itself and connects to nothing. Everything goes through `$api`, such as `$api->saveExtra()`.";
+    for name in [
+        "session_row",
+        "session_",
+        // These begin with a name of the list.
+        "session_start_text",
+        "apcu_fetch_all",
+        // PHP had it until 5.4.
+        "session_register",
+    ] {
+        let own = format!(
+            "function {name}(array $lesson): string {{ return h($lesson['title']); }}\n\
+             echo {name}($a);"
+        );
+        assert_eq!(found(&own), None, "{own}");
+        let page = format!("<?php\n{own}\nSession_Start();\n");
+        let reason = no_forbidden_call(&[], &[file(PAGE, &page)]);
+        let reason = reason.map_err(|error| error.to_string());
+        assert_eq!(reason, Err(why.to_owned()), "{page}");
     }
 }
 
@@ -253,6 +296,94 @@ fn a_fixed_date_begins_with_the_whole_date() {
     }
 }
 
+/// What it doesn't get, it takes from the clock.
+#[test]
+fn mktime_is_fine_only_with_all_six_parts() {
+    for maker in ["mktime", "gmmktime"] {
+        for parts in [
+            "0",
+            "0, 0, 0, 3, 7",
+            // The comma at the end is no sixth part, and neither is one in other brackets.
+            "\n    0,\n    0,\n    0,\n    3,\n    7,\n",
+            "0, 0, max(0, 1), 3, 7",
+            "0, 0, 0, [3, 4][0], 7",
+            "0, 0, 0, match ($a) { 1, 2 => 3 }, 7",
+            "0, null, 0, 3, 7, 2019",
+            "0, 0, NULL, 3, 7, 2019",
+            r"0, 0, 0, \null, 7, 2019",
+            "0, 0, 0, 3, null, 2019",
+            "0, 0, 0, 3, 7, null",
+            "0, 0, 0, 3, 7, null,",
+            "0, 0, 0, 3, 7, year: null",
+        ] {
+            let code = format!("$a = {maker}({parts});");
+            assert_eq!(found(&code), call(maker, Clock), "{code}");
+        }
+        for parts in [
+            "0, 0, 0, $month, 1, $year",
+            "\n    0,\n    0,\n    0,\n    (int) $month,\n    1,\n    (int) $year,\n",
+            "0, 0, 0, max(1, $month), 1, $year",
+            "year: 2019, month: 3, day: 7, hour: 0, minute: 0, second: 0",
+            // Nobody can tell here.
+            "0, 0, 0, $month ?? null, 1, $year",
+            "0, 0, 0, null ?? $month, 1, $year",
+            "0, 0, 0, $a ? 3 : null, 1, $year",
+            "0, 0, 0, month(null), 1, $year",
+            "...$parts",
+            "0, 0, 0, ...$day",
+        ] {
+            let code = format!("$a = {maker}({parts});");
+            assert_eq!(found(&code), None, "{code}");
+        }
+    }
+}
+
+/// In a long row of calls, each one could look for its end up to the end of the file. So it looks only so far, and passes if
+/// its end is farther away.
+#[test]
+fn a_row_of_mktime_can_t_hold_the_search() {
+    let row = "mktime(".repeat(MAX_CHANGE / "mktime(".len());
+    assert_eq!(found(&row), None);
+    let sum_of = |ones: usize| found(&format!("$a = mktime({}1);", "1 + ".repeat(ones)));
+    assert_eq!(sum_of(50), call("mktime", Clock));
+    assert_eq!(sum_of(60_000), None);
+}
+
+/// This is how PHP code makes a CSV text.
+#[test]
+fn fopen_is_fine_where_no_file_is() {
+    let csv = |path: &str, mode: &str| {
+        let code = format!(
+            "$out = fopen({path}, {mode});\nfputcsv($out, ['Task', 'Due']);\nfclose($out);"
+        );
+        found(&code)
+    };
+    for (path, mode) in [
+        ("'php://output'", "'w'"),
+        ("\"php://memory\"", "'w+'"),
+        ("'php://temp'", "'a+'"),
+        ("'php://temp/maxmemory:1048576'", "'x+'"),
+        // PHP takes them like this, too.
+        ("'PHP://Output'", "'c'"),
+    ] {
+        assert_eq!(csv(path, mode), None, "{path}");
+    }
+    for path in [
+        // This one writes a file.
+        "'php://filter/write=string.toupper/resource=/tmp/tasks'",
+        "'/tmp/php://memory'",
+        // It could be the one with the filter.
+        "'php://' . $place",
+    ] {
+        assert_eq!(csv(path, "'w'"), call("fopen", Keeps), "{path}");
+    }
+    // These two stay on the list, wherever they write.
+    for name in ["fwrite", "fputs"] {
+        let code = format!("$out = fopen('php://memory', 'w+');\n{name}($out, 'Task');");
+        assert_eq!(found(&code), call(name, Keeps), "{code}");
+    }
+}
+
 #[test]
 fn a_fixed_format_leaves_nothing_to_the_clock() {
     for (maker, name) in [
@@ -343,7 +474,8 @@ fn root() -> PathBuf {
 #[test]
 fn a_file_can_end_anywhere() {
     let mut texts = "<?php\n$a = new DateTimeImmutable($now);\nstrtotime('2026-12-24');\n\
-         DateTime::createFromFormat('Y-m-d|', $a);\necho 'ă', <<<TEXT\ntime (UTC)\nTEXT, \
+         DateTime::createFromFormat('Y-m-d|', $a);\nmktime(0, 0, 0, 3, 7, 2019);\n\
+         fopen('php://memory', 'w+');\necho 'ă', <<<TEXT\ntime (UTC)\nTEXT, \
          \"{$a['x']} time (UTC)\"; // time() ?>\n<?= '\\'time()' /* time() */ ?>\n"
         .as_bytes()
         .to_vec();
@@ -375,10 +507,12 @@ fn no_text_is_too_odd() {
         "#",
         "\n",
         "time(",
+        "mktime(",
         "new DateTime",
         "date_create_from_format('",
         "(",
         ")",
+        ",",
         "$",
         "{",
         "ș",
@@ -389,7 +523,7 @@ fn no_text_is_too_odd() {
             for third in pieces {
                 let code = [first, second, third].concat();
                 if let Some((name, _)) = found(&code) {
-                    let names = ["time", "new DateTime", "date_create_from_format"];
+                    let names = ["time", "mktime", "new DateTime", "date_create_from_format"];
                     assert!(names.contains(&name.as_str()), "{code}: {name}");
                 }
             }
