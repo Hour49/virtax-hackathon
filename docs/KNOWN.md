@@ -358,7 +358,7 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 14), and never by a person in a browser.
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 14, and the run with a wish made just before), and never by a person in a browser.
 - The building again of wishes by the AI has run on virtax eight times to the end (runs 5, 7, 8 and 10 to 14), with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In the eight runs, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
   the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 14. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
