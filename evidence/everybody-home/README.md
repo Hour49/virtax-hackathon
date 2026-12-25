@@ -13,7 +13,7 @@ cargo test --locked -p control --test everybody_home     # one visit, without vi
 The first one needs the VM of [infra](../../infra/README.md), with virtax's tool `virtax-module-look` in `~/live/bin` there (`spikes/live/setup.sh` puts it there).
 It keeps everything it says in a file of its own in `results/`, also when it fails.
 
-**It has not run on virtax yet** (24 December 2026).
+**It has run on virtax once, without a film, and passed** (25 December 2026, see "The run" below).
 
 ## What happens
 
@@ -65,6 +65,21 @@ anybody slept. When all four sleep and the memory has been read, the pointer cli
 
 The owner (teacher-2, who has no version) is in the profile of every run, so that the tree can be opened. The output says how long each person waited for their pages.
 That is for us, on a busy computer, and nothing to publish.
+
+## The run, 25 December 2026, 09:42 (`results/everybody-home-2026-12-25-074245*`, commit 961dfc8d)
+
+**26 checks, 0 failed.** One run, one try, not filmed. The script ended by itself after 537 s.
+
+- **All four machines slept by our rule,** and virtax's list and our own records both said so. Then parent-2, parent-1, pupil-3 and teacher-1 came back, one after the other. Each found their wish and their save (parent-2 has
+  no save of their own to find). Each visit woke the machine of that person and no other, and each person had the machine from before. All 6 answered saves were in the database once.
+- **Sleeping saved little memory here, and it cost storage.** What virtax holds in memory for machines and points fell from 365 to 322 MiB when the four slept, and it was 402 MiB when they were back, more than before. virtax's storage
+  rose from 3,264 to 4,032 MiB and stayed there. That is 768 MiB for four sleeps together, as much as our rule counts with (192 for each). The whole server used 2,987, then 2,722, then 2,819 MiB. It used less at the end than at the
+  beginning, with the same machines awake, so we can't say how much of that fall comes from the sleep. These are the middles of five looks each.
+- **So this run shows that people get their app and their saves back. It does not show that sleeping saves much memory.**
+- **What ran beside it:** three light script tests of ours, about 5 s together, in the first eight seconds (09:42:48 to 09:42:53, before anybody had a version), and the owner's other projects on the same computer during the whole
+  run. The load was 11 at the start and between 5 and 16 during the run, on 16 processors (`-load.txt`, every two seconds).
+
+The `.ledger` is `control`'s own, copied after it had stopped. `-saves.txt` has the answered saves.
 
 ## What it can't show
 

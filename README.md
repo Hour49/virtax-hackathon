@@ -115,7 +115,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | To know who is asking | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
-| Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. The more often it has slept, the sooner it is removed | [`policy`](crates/fleet/src/policy/mod.rs) |
+| Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) slept by this rule, and each person came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032 until the end | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 ## How it is built
 
@@ -142,11 +142,8 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 
 More: [each part](docs/specs), [the plan](SPEC.md).
 
-**Ten minutes? Three files:**
-
-- [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): a copy of the live database wakes up with open connections and locks
-- [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): the moment when everybody moves
-- [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, still wrong sometimes
+**Ten minutes? Three files:** [a copy of the live database](crates/updates/src/copy/mod.rs) that wakes up with open connections and locks,
+[the moment when everybody moves](crates/updates/src/switch/mod.rs), and [whose fault a changed page is](crates/updates/src/compare/step.rs), still wrong sometimes.
 
 ## Try it on Linux
 
@@ -195,7 +192,7 @@ More: [docs/KNOWN.md](docs/KNOWN.md).
 
 Coding agents wrote most of the code, tests and texts. People set the goals and took the large decisions.
 **The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
-(`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`).
+([counted from git](evidence/check-readme)).
 
 Our rule: an agent other than the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
