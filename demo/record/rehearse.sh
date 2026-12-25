@@ -63,7 +63,7 @@ shut cai2; shut kill
 sleep 1
 
 # 3. The update (1:00): the owner's page above, the four below.
-back "title=The update: the owner's page above, four people below&note=$NOTE, a draft for the owner's page"
+back "title=The update: a draft of the owner's page above, four people below&note=$NOTE"
 win owner 0 96 1920 360 "$owner_page" app
 win elia 0 456 480 560 "$elia/__dev/as/pupil-3" app
 win mira 480 456 480 560 "$mira/__dev/as/teacher-1" app
