@@ -13,16 +13,25 @@ use yours_core::version::{Build, WishState};
 use yours_testkit::build::{operation, version, wish as version_of};
 use yours_testkit::run;
 
+const OTHER: &str = "CHANGE 1\nNEW pages/other.php\nCONTENT\nother\nEND\nDONE";
+/// The page that `second` has made, and the one of `OTHER`.
+const BOTH: &str = "CHANGE 1\nNEW pages/second.php\nCONTENT\nsecond\nEND\nNEW pages/other.php\nCONTENT\nother\nEND\nDONE";
+
 /// The new wish stands on `second`. The other build of that one is there, and its row does not have it yet.
 fn stage() -> (Setup, Build) {
     let mut setup = on_two_wishes_with(TWO_BLOCKS);
-    let page = "CHANGE 1\nNEW pages/other.php\nCONTENT\nother\nEND\nDONE";
+    let other = another_build(&mut setup, "again", OTHER);
+    (setup, other)
+}
+
+/// Of `second`, with this change.
+fn another_build(setup: &mut Setup, id: &str, change: &str) -> Build {
     let machines = &setup.fakes.machines;
-    let other = machines.add_version("again", version_of("first"), "release-1", page);
+    let other = machines.add_version(id, version_of("first"), "release-1", change);
     let check = setup.record(&version("second")).build.unwrap().check;
-    let other = other.build.unwrap();
     setup.fakes.nothing_is_ours();
-    (setup, Build { check, ..other })
+    let other = other.build.unwrap();
+    Build { check, ..other }
 }
 
 fn is_built_again(setup: &Setup, other: Build) {
@@ -58,6 +67,21 @@ fn a_first_build_goes_on_with_what_its_first_step_has_seen() {
 #[test]
 fn a_wish_of_an_older_program_ends_if_the_wish_below_has_another_build() {
     let (setup, other) = stage();
+    ends_with(&setup, other);
+}
+
+/// Each file that the other build names is there as it was, so the files alone look right. But the AI would read a page that
+/// nobody gets any more.
+#[test]
+fn a_wish_of_an_older_program_ends_if_the_other_build_has_a_page_less() {
+    let (mut setup, other) = stage();
+    let both = another_build(&mut setup, "both", BOTH);
+    is_built_again(&setup, both);
+    ends_with(&setup, other);
+}
+
+/// An older program has begun the wish, and then `second` gets this build. Nobody pays for a question.
+fn ends_with(setup: &Setup, other: Build) {
     setup.fakes.model.faults.next((), ModelError::Busy);
     let end = setup.start_with(third());
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
@@ -70,9 +94,10 @@ fn a_wish_of_an_older_program_ends_if_the_wish_below_has_another_build() {
     let start = said["app"].as_object_mut().unwrap().remove("start");
     assert!(start.is_some(), "{said}");
     run(ledger.set_step(&id, 0, &StepState::Done(said))).unwrap();
-    is_built_again(&setup, other);
+    is_built_again(setup, other);
 
     assert_eq!(setup.go_on(), Ok(End::No(No::Updated)));
+    assert_eq!(setup.fakes.model.spent_micro_dollars(), 0);
     assert_eq!(setup.fakes.machines.worlds().len(), 0);
     let state = setup.record(&wish().version).state;
     assert_eq!(state, WishState::NotBuilt);
