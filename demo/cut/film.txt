@@ -21,7 +21,7 @@ line 0 5 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|
 line 0 5 strip The old app twice, to know the noise: the idea of Twitter's Diffy, 2015.
 # The opening ends on the stored sentence, without the tree of run 11 and its line (docs/DEMO.md, row 0:00).
 shot 0:17 0:20 mistake-sentence
-missing the stored sentence, letter by letter: "journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"
+picture evidence/film/stored-sentence.png
 line 0 3 box 1330 30 560 Planted by us. Only the|comparison stopped it, and the|owner was never asked about|that build. It also stops 11 of|20 harmless changes, and asks|a person about 8 more.
 line 0 3 strip The old app twice, to know the noise: the idea of Twitter's Diffy, 2015.
 shot 0:20 0:33 four-people
