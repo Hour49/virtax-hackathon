@@ -62,7 +62,7 @@ stop_answers() {
 
 # Afterwards `live` is the database at the kill, and nobody has started `control` again.
 begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
-    local begins at code=0 over_before gives_up_at
+    local begins at ended code=0 over_before gives_up_at
     over_before=$(times_over)
     live=$(live_database)
     gives_up_at=$(($(ms) + LONGEST * 1000))
@@ -86,7 +86,7 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
     expect "control ended by kill -9" 137 "$code"
     # A statement ends after 10 seconds. If this one had, control would have gone on to something else before the kill.
     expect "its statement still waited after the kill" 1 "$(of_the_lock "$live" 'NOT granted')"
-    echo "            the database was held for $((killed - at)) ms before the kill"
+    echo "            the database was held for $((ended - at)) ms, until the kill was over"
     cp "$work"/live.ledger* "$work/killed/"
     expect "the ledger was at this step" "$2: started" "$(python3 "$FOLDER/ledger.py" "$work/killed/live.ledger" step)"
     lets_go "$live"
@@ -102,6 +102,9 @@ starts_again() {
     took "$since" "control has repaired the switch and is ready"
 }
 
+# How many saves the kill took the answer from. One that got its answer after `killed` and before the kill is none of them.
+under_way() { awk -v at="$killed" '$1 <= at && $2 >= at && $4 == "unknown" { n++ } END { print n + 0 }' "$work/saves"; }
+
 # After the repair: the row, whether it is another database machine, and what became of every save.
 stands() { # TEXT "THE ROW" same|another
     local now which=another n
@@ -113,7 +116,7 @@ stands() { # TEXT "THE ROW" same|another
     some_saves 6
     rm -f "$work/saves.quick"
     stop_savers
-    n=$(awk -v at="$killed" '$1 <= at && $2 >= at { n++ } END { print n + 0 }' "$work/saves")
+    n=$(under_way)
     echo "            $n saves were under way at the kill"
     expect "$1: somebody had sent a save that had no answer at the kill" yes "$([ "$n" -gt 0 ] && echo yes)"
     nothing_lost "$now" "$1"

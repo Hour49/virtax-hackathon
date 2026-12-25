@@ -8,7 +8,7 @@
 # message to Cai in the app (parents can't send any), and Cai opens it. In the film the terminal has `kill -9` with the number of
 # `control` typed already, and Enter comes when the run says that it holds the database. Then the pointer presses the browser's
 # reload button, and the browser shows its own error page. The run starts `control` again, which nothing does by itself: the line
-# at the top says so all the time. The pointer reloads again and opens "Messages", and the message has to be there once.
+# at the top says so all the time, and that a script types the kill and moves the pointer. The pointer reloads again and opens "Messages", and the message has to be there once.
 #
 # The film begins before the owner's "Begin" and lasts for minutes. The shot is its end.
 set -uo pipefail
@@ -51,7 +51,7 @@ mira_writes_to_cai() {
 }
 cai_looks_at_it() {
     opens_from_the_menu cai Messages
-    is_there_once cai || gives_up "the message is there $(pages cai count "$(message)") times, and not once"
+    within 10 is_there_once cai || gives_up "the message is there $(pages cai count "$(message)") times, and not once"
     goes_to_the_end cai "$(message)"
     moves 1440 600
 }
@@ -77,7 +77,7 @@ stage_up
 starts_pages
 TESTS=$HERE/../../apps/control/tests own bash "$HERE/strip-live.sh" "$work" "$mark" "$STAGE_RUN/frame" >"$STAGE_RUN/strip.txt" 2>&1 &
 remember $!
-back "title=Our script holds the database at this step, so that the kill hits it, and starts the server again"
+back "title=Our script holds the database at this step, so that the kill hits it, and starts the server again. A script types the kill and moves the pointer"
 
 says "Mira writes to Cai"
 win mira 960 96 960 920 "$app" app
@@ -141,6 +141,7 @@ wait "$film" || { film=''; gives_up "the film is not complete"; }
 film=''
 [ -s "$STAGE_RUN/takes/kill.mp4" ] || gives_up "there is no film"
 cp "$TAKE_FACTS/run.json" "$STAGE_RUN/takes/kill.run.json"
+echo "This film counts only if the run ends with \"all checks passed\". What the run says is in $(jq -r .output "$TAKE_FACTS/run.json")" >>"$STAGE_RUN/takes/kill.notes.txt"
 says "the windows close"
 stage_down
 said=yes

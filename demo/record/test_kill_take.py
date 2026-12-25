@@ -65,7 +65,7 @@ def take(**env):
         (folder / "bin/node").chmod(0o755)
         (folder / "log").touch()
         facts = folder / "facts"
-        (facts / "run.json").write_text(json.dumps({"public": "127.0.0.1:18180", "work": "/work", "mark": "kill-x", "control": "4711"}))
+        (facts / "run.json").write_text(json.dumps({"public": "127.0.0.1:18180", "work": "/work", "mark": "kill-x", "control": "4711", "output": "/results/kill.txt"}))
         # The run holds the database when the film runs, and it starts `control` when the browser has shown its error.
         run = 'for one in ready:held dark:back; do until [ -e "$0/${one%:*}" ]; do [ -d "$0" ] || exit; sleep 0.02; done; [ -n "$NEVER" ] || touch "$0/${one#*:}"; done'
         helper = subprocess.Popen(["bash", "-c", run, facts], env=os.environ | {"NEVER": env.pop("NEVER", "")})
@@ -102,9 +102,11 @@ class TheTake(unittest.TestCase):
         self.assertLess(does.index("shut mira"), film)
 
     def test_the_screen_says_that_our_script_holds_and_starts_again(self):
-        _, does, _, _, _ = take()
+        _, does, _, _, said = take()
+        self.assertIn('It counts only if the run ends with "all checks passed"', said)
         title = [line for line in does if line.startswith("back ")]
-        self.assertEqual(title, ["back title=Our script holds the database at this step, so that the kill hits it, and starts the server again"])
+        self.assertEqual(title, ["back title=Our script holds the database at this step, so that the kill hits it, and starts the server again. "
+                                 "A script types the kill and moves the pointer"])
 
     def test_a_message_that_is_not_there_once_is_a_failed_take(self):
         for (code, _, filmed, _, said), times in zip(together(*(lambda n=n: take(MESSAGES=n) for n in "02")), "02"):

@@ -121,9 +121,16 @@ class Kill(unittest.TestCase):
 # demo/record/kill-take.sh, as far as the run sees it. ENTER and DARK can be left out.
 FILMED = f"""TAKE_FACTS=$work/facts TAKE_KILL_SECONDS=1 TAKE_DARK_SECONDS=1 TAKE_END_SECONDS=1; mkdir "$TAKE_FACTS"
 sees() {{ until [ -e "$TAKE_FACTS/$1" ]; do [ ! -e "$work/answers.stop" ] || exit 0; command sleep 0.02; done; }}
+# One save gets its answer before Enter. Another one is under way, and it ends in the moment in which `control` does.
+dies_with_a_save() {{
+    echo "$(cat "$TAKE_FACTS/run.json.at") $(ms) save-pupil-1-1 saved" >>"$work/saves"
+    kill -9 "$1"
+    while [ -e "/proc/$1" ] && ! grep -q ') Z' "/proc/$1/stat" 2>/dev/null; do :; done
+    echo "$(cat "$TAKE_FACTS/run.json.at") $(ms) save-pupil-2-1 unknown" >>"$work/saves"
+}}
 takes() {{
-    sees run.json; touch "$TAKE_FACTS/ready"; sees held; does "the take sees held"
-    [ -n "${{NO_ENTER:-}}" ] || kill -9 "$(jq -r .control "$TAKE_FACTS/run.json")"
+    sees run.json; ms >"$TAKE_FACTS/run.json.at"; touch "$TAKE_FACTS/ready"; sees held; does "the take sees held"
+    [ -n "${{NO_ENTER:-}}" ] || dies_with_a_save "$(jq -r .control "$TAKE_FACTS/run.json")"
     sees dead; [ -z "${{NO_DARK:-}}" ] || exit 0
     until grep -q "^lets go" "$work/calls"; do [ ! -e "$work/answers.stop" ] || exit 0; command sleep 0.02; done
     does "the browser is dark"; touch "$TAKE_FACTS/dark"
@@ -133,6 +140,7 @@ takes & kill_gets_ready
 {BEFORE}
 starts_again
 take_is_over
+[ ! -e "$work/saves" ] || echo "under way: $(under_way)"
 is_alive && echo 'control runs'"""
 COUNTS = "echo 'control starts' >>\"${0%/*}/calls\"; trap 'exit 0' TERM; echo ready; while :; do sleep 0.02; done"
 
@@ -142,6 +150,7 @@ class Filmed(unittest.TestCase):
         said, calls = run(FILMED, control=COUNTS)
         self.assertIn("the kill came from the terminal in the film", said)
         self.assertIn("control runs\nfailed: 0\n", said)
+        self.assertIn("under way: 1\n", said)
         self.assertEqual(calls, ["control starts", "begins", "trigger on release in db-1", "the take sees held", "lets go of db-1, control is dead",
                                  "the browser is dark", "control starts", "the take sees back"], said)
 

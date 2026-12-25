@@ -11,7 +11,7 @@ ends() {
     stage_down
     [ -z "$film" ] || wait "$film" 2>/dev/null || true
     [ -n "$said" ] || tells filmed "it failed at: $step"
-    [ -n "$said" ] && echo "the take is complete: $STAGE_RUN/takes/$TAKE.mp4" || { echo "THE TAKE FAILED at: $step" >&2; [ "$code" != 0 ] || code=1; }
+    [ -n "$said" ] && echo "the take is complete: $STAGE_RUN/takes/$TAKE.mp4. It counts only if the run ends with \"all checks passed\"" || { echo "THE TAKE FAILED at: $step" >&2; [ "$code" != 0 ] || code=1; }
     exit "$code"
 }
 trap ends EXIT
