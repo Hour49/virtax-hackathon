@@ -26,7 +26,7 @@ use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
-use yours_testkit::live::{DatabasePoint, FakeLive};
+use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
@@ -264,10 +264,13 @@ impl SchoolFiller for Filled {
         release: &'a ReleaseId,
     ) -> Answer<'a, (), StepError> {
         Box::pin(async move {
-            let rows = DatabasePoint::of_the_school(release);
-            let rows = rows.map_err(|error| StepError::Failed {
-                why: error.to_string(),
-            })?;
+            // The second release changes no data here, so both have the same school.
+            let school = FakeLive::new(School::invented(), release.clone());
+            let rows = school
+                .point(&World::Live)
+                .map_err(|error| StepError::Failed {
+                    why: error.to_string(),
+                })?;
             self.0.add_school(machine.clone(), rows);
             Ok(())
         })

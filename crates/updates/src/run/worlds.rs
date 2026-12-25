@@ -59,7 +59,7 @@ pub(super) enum NoWorld {
     NotStarted { serves: Serves, why: String },
     #[error("a database change of the new release failed: {why}")]
     DatabaseChange { why: String },
-    #[error("a check is about somebody who is not in the school of its test world")]
+    #[error("a check is about somebody who is not in the copy")]
     NobodyThere,
     #[error("there is no test world: {why}")]
     Ours { why: String },
