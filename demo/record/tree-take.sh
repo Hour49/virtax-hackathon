@@ -44,8 +44,8 @@ stage_up
 starts_pages
 TESTS=$HERE/../../apps/control/tests own bash "$HERE/strip-live.sh" "$work" "$mark" "$STAGE_RUN/frame" >"$STAGE_RUN/strip.txt" 2>&1 &
 remember $!
-# One line, and the page hides a second one: at most 118 signs.
-back "title=The owner's tree, and Cai's app. Nobody has clicked for some minutes. A script moves the pointer"
+# One line, and the page hides a second one: at most 118 signs. It stands there after the click too, so it says "slept".
+back "title=The owner's tree and Cai's app. Nobody had clicked for some minutes, so every fork slept. A script moves the pointer"
 
 says "the owner and Cai sign in"
 # Both end above the subtitles, which begin at y = 896. At 100 % the whole tree fits there, with what its signs mean.

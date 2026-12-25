@@ -152,7 +152,7 @@ class TheTake(unittest.TestCase):
         _, does, _, _, said = take()
         self.assertIn('It counts only if the run ends with "all checks passed"', said)
         title = [line for line in does if line.startswith("back ")]
-        self.assertEqual(title, ["back title=The owner's tree, and Cai's app. Nobody has clicked for some minutes. A script moves the pointer"])
+        self.assertEqual(title, ["back title=The owner's tree and Cai's app. Nobody had clicked for some minutes, so every fork slept. A script moves the pointer"])
         self.assertLessEqual(len(title[0].removeprefix("back title=")), 118)
 
 
