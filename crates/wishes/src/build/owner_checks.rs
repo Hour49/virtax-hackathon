@@ -37,9 +37,9 @@ pub enum OwnerChecks {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Misses {
-    /// `expect_text`
+    /// `expect_text`, if its place doesn't have the text or is missing. If the place is there twice, it is `Else`.
     Text(Text<4096>),
-    /// `expect_absent`: it is there.
+    /// `expect_absent`, only if its place has the text. If the place is missing or there twice, it is `Else`.
     NotAbsent(Text<4096>),
     /// `follow`, by its text.
     Link(Label),
@@ -50,10 +50,20 @@ pub enum Misses {
 }
 
 impl Misses {
-    fn of(step: &Step) -> Self {
+    /// A person reads it, so it may say no more than the reason does. If the place of a text is missing or there twice,
+    /// nobody has looked for the text.
+    fn of(step: &Step, reason: FailureReason) -> Self {
         match step {
-            Step::Expect(Expectation::ExpectText { contains, .. }) => Self::Text(contains.clone()),
-            Step::Expect(Expectation::ExpectAbsent { text, .. }) => Self::NotAbsent(text.clone()),
+            Step::Expect(Expectation::ExpectText { contains, .. })
+                if reason != FailureReason::AmbiguousTarget =>
+            {
+                Self::Text(contains.clone())
+            }
+            Step::Expect(Expectation::ExpectAbsent { text, .. })
+                if reason == FailureReason::ExpectationFailed =>
+            {
+                Self::NotAbsent(text.clone())
+            }
             Step::Do(Action::Follow(LinkTarget::Link { link, .. })) => Self::Link(link.clone()),
             Step::Do(Action::Submit(Submit {
                 form: FormTarget::Label { label, .. } | FormTarget::Heading { heading: label },
@@ -68,7 +78,9 @@ impl Misses {
                 }),
             )
             | Step::Expect(
-                Expectation::ExpectStatus(_)
+                Expectation::ExpectText { .. }
+                | Expectation::ExpectAbsent { .. }
+                | Expectation::ExpectStatus(_)
                 | Expectation::ExpectCount(_)
                 | Expectation::ExpectOrder { .. }
                 | Expectation::ExpectField(_)
@@ -189,7 +201,7 @@ impl Job {
             StepRun::Failed(failure) if !can_be_our_silence(failure) => {
                 let role = self.tools.known.role(person);
                 let role = role.ok_or_else(|| later("check: a person who is not in the school"))?;
-                let misses = Misses::of(step);
+                let misses = Misses::of(step, failure.reason);
                 Ok(Some(OwnerChecks::Fails { role, misses }))
             }
             StepRun::Passed | StepRun::Failed(_) | StepRun::NotReached => {

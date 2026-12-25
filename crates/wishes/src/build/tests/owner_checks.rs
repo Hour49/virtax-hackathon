@@ -281,11 +281,18 @@ fn each_kind_of_step_says_what_it_looked_for() {
         (json!({ "expect_status": 200 }), Misses::Else),
         (json!({ "open": "/assignments" }), Misses::Else),
     ] {
-        // The second step of the owner's check fails, and only with the wish.
-        let setup = setup_over(CODE, |number, run| {
+        // The second step of the owner's check fails, and only with the wish. As in the real runner: what is expected
+        // isn't so, and what should be clicked isn't there.
+        let expects = step.to_string().starts_with("{\"expect_");
+        let reason = if expects {
+            FailureReason::ExpectationFailed
+        } else {
+            FailureReason::NotFound
+        };
+        let setup = setup_over(CODE, move |number, run| {
             let has_wish = run.files.contains_key("pages/notes.php");
             match run.family {
-                None if has_wish => Ok(vec![(1, 2, FailureReason::NotFound)]),
+                None if has_wish => Ok(vec![(1, 2, reason)]),
                 None => Ok(vec![]),
                 Some(_) => honest(number, run),
             }
@@ -295,6 +302,38 @@ fn each_kind_of_step_says_what_it_looked_for() {
         let role = Role::Parent;
         let expected = OwnerChecks::Fails { role, misses };
         assert_eq!(checked(setup.start()).owner_checks, expected, "{step}");
+    }
+}
+
+/// If the place of a text is missing or there twice, nobody has looked for the text. It can stand elsewhere or nowhere.
+#[test]
+fn a_place_that_is_not_there_once_says_nothing_about_the_text() {
+    use FailureReason::{AmbiguousTarget, ExpectationFailed, NotFound};
+    let page = json!({ "page": true });
+    let expect = json!({ "expect_text": { "target": page, "contains": "22 Jan" } });
+    let absent = json!({ "expect_absent": { "target": page, "text": "22 Jan" } });
+    let text = Text::new("22 Jan").unwrap();
+    for (step, reason, misses) in [
+        (&expect, ExpectationFailed, Misses::Text(text.clone())),
+        (&expect, NotFound, Misses::Text(text.clone())),
+        (&expect, AmbiguousTarget, Misses::Else),
+        (&absent, ExpectationFailed, Misses::NotAbsent(text)),
+        (&absent, NotFound, Misses::Else),
+        (&absent, AmbiguousTarget, Misses::Else),
+    ] {
+        let setup = setup_over(CODE, move |number, run| {
+            let has_wish = run.files.contains_key("pages/notes.php");
+            match run.family {
+                None if has_wish => Ok(vec![(1, 2, reason)]),
+                None => Ok(vec![]),
+                Some(_) => honest(number, run),
+            }
+        });
+        with_checks(&setup, &[check("parent-1", json!([{ "open": "/" }, step]))]);
+        let role = Role::Parent;
+        let expected = OwnerChecks::Fails { role, misses };
+        let what = format!("{step} {reason:?}");
+        assert_eq!(checked(setup.start()).owner_checks, expected, "{what}");
     }
 }
 

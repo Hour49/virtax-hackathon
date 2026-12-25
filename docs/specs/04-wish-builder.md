@@ -102,7 +102,7 @@ This does not make a check complete. A page that simply prints the expected name
 | What came out | `OwnerChecks` | The page before the yes |
 |---|---|---|
 | All pass | `Passed` | Says nothing. It is no promise |
-| One fails, and in the normal app it passes | `Fails`: the role of the test person, and what the step looked for | The warning |
+| One fails, and in the normal app it passes | `Fails`: the role of the test person, and what the step looked for. If the place of a text is there twice, or a text that shouldn't be there has no place at all, only that a page isn't as it should be | The warning |
 | It fails there too, or something has no clear end | `NotTried`, as for a wish from before this was built | "Your wish is ready to try" says that we couldn't find out |
 
 **No clear end** means one of these:
