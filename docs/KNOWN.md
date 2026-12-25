@@ -124,10 +124,16 @@ State them plainly. The README and the video script are written from this file.
 - Whoever was left behind keeps the labels of the old release too, because the list of a release only says what changed since the one before.
   So if a label was renamed in the update that left them behind, their check doesn't find it in the next one, and the wish stops there. If a
   later release uses the old text for something else, the check finds the wrong thing.
-- If the owner confirms a wrong pair of labels, where the old text is gone and the new one belongs to another field, a check types into the
-  wrong field. An update notices that only if a page or a save then differs. Whether an entry is right, only the person who reads it can say.
-- If two labels in one form get a new text, an update asks the new app only whether the first of them is gone. If the second one is still there,
-  the wish is built all the same, fails its own check and is left behind. The tries are paid then, and the owner doesn't read which label it was.
+- If the owner confirms a wrong pair of labels, and the new text belongs to another field, a check types into the wrong field. An update notices
+  that only if a page or a save then differs. A step that only looks gets weaker too: if it says that a text is not in the field, it looks at
+  the other field, where that text never was, and always passes. So a broken version can come through if no page and no save differs. Whether
+  an entry is right, only the person who reads it can say.
+- Before a wish is built with a new label, an update asks the new app whether the old one is gone there. It doesn't notice every one that is
+  still there. Of two such labels in one form it asks only for the first. Once a form says that its label is gone, nothing more of that scene
+  is asked, so also no later form with the same label. It can't ask a form that only something of the wish finds. And if something in the step
+  is there twice that can be something else than the label, such as two rows with the same words, or two buttons in a form that is found by
+  its heading or its ID, it takes the label for gone. The wish is built all the same then, fails its own check and is left behind. The tries
+  are paid, and the owner doesn't read which label it was.
 - If a wish has a field on a page of its own that is called like one of the app, and a release renames the app's field, the check of the wish
   looks for the new text there too. The page of the wish still has the old one, so the wish is left behind.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
