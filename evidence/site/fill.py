@@ -17,7 +17,8 @@ because the page is made from the last run that passed. Runs with planted mistak
 The page also says whether our server can build a new wish. Without --wish-run it says that it can't yet. With
 --wish-run FILE, a stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
 it), it tells all stored runs in the folder of FILE: what those that passed did (the sentence, who kept it and who
-said no), and how many did not pass.
+said no), and how many did not pass. If a run in that folder went on through an update after the wish
+(wish-update-DATE-TIME.txt), it tells that one too, in a paragraph of its own.
 
 It ends with
     0  the page is written
@@ -86,6 +87,8 @@ PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
 NEVER_ASKED = "the owner was never asked about the build with the planted mistake"
 # How a stored run of golden path 1 is named: a wish from its sentence to the yes, through our server on virtax.
 WISH_RUN = re.compile(r"golden-1-\d{4}-\d\d-\d\d-\d{6}\.txt")
+# The same script with UPDATE=yes: the wish of that run then goes through an update in the same installation.
+WISH_UPDATE = re.compile(r"wish-update-\d{4}-\d\d-\d\d-\d{6}\.txt")
 COUNTS = ("no", "one", "two", "three", "four", "five", "six")
 
 # What a look can show that is neither the app nor an error: the kind in the run's file, and the words of the page.
@@ -352,18 +355,23 @@ def wish_passed(text):
     return bool(sums) and not any(int(failed) for failed in sums) and not re.search(r"^FAILED", text, re.M) and bool(re.search(r"^ended with: 0$", text, re.M))
 
 
-def wish_run(file, text):
-    """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
-    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
-    or from the wishes that it stored beside it, and the two have to agree."""
+def wish_day(text):
+    """The day of a stored run of evidence/golden-1/live.sh, whose head has to be whole."""
     command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
     if not command.startswith("evidence/golden-1/live.sh"):
         raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
     one(text, r"^virtax:\s+vx (\d+\.\d+\.\d+)\b", "the version of virtax in the wish's run")
     try:
-        day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ").date()
+        return datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ").date()
     except ValueError as error:
         raise Missing(f"the date of the wish's run can't be read: {error}") from error
+
+
+def wish_run(file, text):
+    """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
+    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
+    or from the wishes that it stored beside it, and the two have to agree."""
+    day = wish_day(text)
     try:
         wishes = [(wish["words"], wish["author"], wish["state"]) for wish in json.loads(file.with_name(f"{file.stem}-wishes.json").read_text(encoding="utf-8"))]
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -441,6 +449,41 @@ def wish_words(file):
     return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
             f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
+
+
+def wish_update_words(file):
+    """What the page says about a wish that went on through an update in the same installation. `file` is that of
+    `wish_words`, and the run lies beside it. The page has words for one such run that passed and in which the AI
+    wrote the wish again. With any other nothing is written, until somebody has looked."""
+    stored = [] if file is None else [other for other in sorted(file.parent.iterdir()) if WISH_UPDATE.fullmatch(other.name)]
+    if not stored:
+        return ""
+    if len(stored) > 1:
+        raise Missing(f"the page has words for one run of a wish with an update after it, and there are {len(stored)}: " + ", ".join(other.stem for other in stored))
+    text = stored[0].read_text(encoding="utf-8")
+    if not wish_passed(text):
+        raise Missing(f"the page has no words for a run of a wish with an update after it that did not pass: {stored[0].stem}")
+    day = wish_day(text)
+    sentence = one(text, r'^== three people, and the wish "(.+)" \(after \d+ s\)$', "the sentence of the wish that met an update")
+    end = one(text, r"^== what became of the wish: (.+)$", "what became of the wish in the update")
+    if end != "rebuilt by the AI":
+        raise Missing(f"the page has no words for what became of the wish in the update: {end}")
+    one(text, r"^\s+the update: (done), nobody stopped it, cleared up: true$", "the end of the update after the wish")
+    # The conditions stand on the page in fixed words, so the run has to say each of them.
+    one(text, r"^\s+(We chose the sentence ourselves, and we knew release 2 when we chose it\.)", "who chose the sentence, and what they knew")
+    one(text, r"^\s+(The owner is a program\.) .* The people are programs too\.$", "who the owner and the people were")
+    one(text, r"^    ok  (rule 3: \S+ opens their version, with all that was in the trial)" + GOT, "the version of its person after the update")
+    # Its old code, moved by git, got an error in the place of a page. Then the AI wrote it again, at its first try.
+    try:
+        wish = json.loads(one(text, r"^\s+the wish in it: (\{.*\})$", "the wish in the update's record"))
+        broke, tries, how = wish["last_failure"]["check_failed"]["observed"]["status"], wish["tries"]["number"], wish["tries"]["last"]["built"]["how"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise Missing(f"the wish in the update's record can't be read: {error!r}") from error
+    if (broke, tries, how) != (502, 2, "rebuilt"):
+        raise Missing(f"the page says that the code of the wish no longer worked and the AI wrote it again, and the record says: status {broke}, try {tries}, {how}")
+    return (f"Once, on {on(day)}, a wish that our server had built went on through an update in the same installation on virtax: “{sentence}” "
+            "Its code no longer worked on the new release, so the AI wrote it again, and it came along. "
+            "That is one run: we chose the sentence and knew the release, and test programs were the people and the owner.")
 
 
 def times(count):
@@ -650,7 +693,8 @@ def main(arguments):
             print("fill: nothing written: " + "; ".join(why), file=sys.stderr)
             return 2
         template = options.template.read_text(encoding="utf-8")
-        values = marks(run, history(options.run), wish_words(options.wish_run), why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
+        values = (marks(run, history(options.run), wish_words(options.wish_run), why) | {"wish_update_words": wish_update_words(options.wish_run)}
+                  | attacks(options.break_it.read_text(encoding="utf-8"), template))
         page, unused = fill(template, values, options.draft)
     except (Missing, OSError) as error:
         print(f"fill: nothing written: {error}", file=sys.stderr)

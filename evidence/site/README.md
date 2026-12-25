@@ -41,6 +41,11 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   run has. That a new open task was on the wish's page and the tasks that were handed in were not is said only of
   the runs whose own lines say it, with the count of those looks. Nothing is written if a run that passed has no stored
   wishes or wishes of a shape that the page has no words for. No time, no count of checks, and nothing of what the wish's own check said.
+- **A wish that then met an update:** if one stored run in the folder of `--wish-run` is called `wish-update-DATE-TIME.txt` (`UPDATE=yes evidence/golden-1/live.sh`),
+  the page tells it in a paragraph of its own: the day, the sentence, that its code no longer worked on the new release and the AI wrote it again, and
+  that it is one run, with a sentence that we chose while we knew the release, and test programs as the people and the owner. Each of these is read
+  from the run's own lines or from the update's record in it. Nothing is written if one of them is missing, if the run did not pass or ended in
+  another way, or if there are two such runs: the page has no words for these.
 - **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
   are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
   runs that passed, those that failed between the first and the last of them, and those before the first. "By a
