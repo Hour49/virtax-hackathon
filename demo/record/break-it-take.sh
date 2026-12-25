@@ -35,6 +35,8 @@ ends() {
     # Only in the script's own shell. The moves are a shell of their own, and one that is ended in its first moment
     # still has these traps (bash takes them off a moment after it forks): it would take the stage down a second time.
     [ "$BASHPID" = "$$" ] || return 0
+    # A second ctrl+c, or a TERM after it, would end this in its middle.
+    trap '' INT TERM
     # The moves first: a pointer that goes on after the film presses what nobody films.
     [ -z "$moves" ] || kill "$moves" 2>/dev/null || true
     stage_down

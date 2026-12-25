@@ -19,7 +19,14 @@ PATIENCE = 30  # seconds. Only a failing test waits that long.
 ONLINE = "https://wishtree.bogdantruta.com/break-it"
 LIB = r"""
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes"; export STAGE_RUN; echo stage_up >>"$LOG"; }
-stage_down() { echo stage_down >>"$LOG"; }
+# With DOWN_WAITS it begins, and goes on only when the test has made the file beside the log.
+stage_down() {
+    if [ -n "${DOWN_WAITS:-}" ]; then
+        echo "stage_down begins" >>"$LOG"
+        until [ -e "$LOG.go" ]; do read -rt 0.01 -u "$nothing"; done
+    fi
+    echo stage_down >>"$LOG"
+}
 stage_die() { echo "record: $*" >&2; exit 1; }
 win() { echo "win $*" >>"$LOG"; }
 point() { echo "point $1 $2" >>"$LOG"; }
@@ -197,6 +204,19 @@ class TheTake(unittest.TestCase):
             take.script.wait()
             self.until(lambda: not take.alive(), "the moves live on, and wait for a film that never comes")
             self.assertNotIn("wheel down", take.does())
+        finally:
+            take.close()
+
+    def test_a_second_ctrl_c_does_not_end_the_clean_up_in_its_middle(self):
+        take = Take(wait=False, FILM="waits", DOWN_WAITS="1")
+        try:
+            self.until(lambda: "take try-to-break-it 60" in take.does())
+            os.kill(take.script.pid, signal.SIGINT)
+            self.until(lambda: "stage_down begins" in take.does())
+            os.kill(take.script.pid, signal.SIGINT)
+            take.log.with_name("log.go").touch()
+            self.assertEqual(take.script.wait(timeout=PATIENCE), 130)
+            self.assertEqual(take.does()[-2:], ["stage_down begins", "stage_down"])
         finally:
             take.close()
 

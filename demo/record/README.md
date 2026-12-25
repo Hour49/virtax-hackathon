@@ -179,11 +179,12 @@ the page at https://wishtree.bogdantruta.com/break-it (sha256 `25fb7b76cde62494`
   later move was late by that much. That is why each move has its own moment now.
 - The films are not in the repository. The second take is the one for the film (`docs/DEMO.md`, row 2:02).
 
-`python3 demo/record/test_break_it_take.py` (8 tests) ran 150 times in a row without a failure, and each of eight rules,
-taken out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
+`python3 demo/record/test_break_it_take.py` ran 150 times in a row without a failure, and each of nine rules, taken
+out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
 script is killed before the film; they begin only when the film's file is there; without the page nothing starts; the
-press and each turn have their own moments; the notes name the script and the page; and only the script's own shell
-takes the stage down. The last one was found by the tests: a shell that bash has just forked still has the script's
+press and each turn have their own moments; the notes name the script and the page; only the script's own shell takes
+the stage down; and a second ctrl+c does not end the clean-up in its middle (vx-read). The one about the script's own
+shell was found by the tests: a shell that bash has just forked still has the script's
 traps for a moment, and one that was ended in that moment took the stage down a second time.
 
 ## Rules for a take
