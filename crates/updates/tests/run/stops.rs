@@ -67,7 +67,11 @@ fn a_new_app_that_fails_the_owners_check_stops_the_update() {
 /// It stays as large when it is asked again, so "not now" would never end. And the app did give an answer.
 #[test]
 fn a_page_of_the_new_app_that_we_cannot_read_stops_the_update() {
-    let (stage, why) = stops_after(|stage| *stage.new_app.lock().unwrap() = TOO_LARGE);
+    let (stage, why) = stops_after(|stage| {
+        // After a form nobody knows the address, and the text names the page.
+        stage.owner_only_reads();
+        *stage.new_app.lock().unwrap() = TOO_LARGE;
+    });
     assert!(
         why.contains("the page / is too large for our tests"),
         "{why}"

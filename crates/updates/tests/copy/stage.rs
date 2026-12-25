@@ -140,7 +140,10 @@ impl Stage {
             database: seam(&places, self.database.clone()),
             fleet: seam(&places, Arc::new(fleet)),
             connections: seam(&places, connections.clone()),
-            schools: seam(&places, Arc::new(FakeSchools(self.platform.clone()))),
+            schools: seam(
+                &places,
+                Arc::new(FakeSchools(self.platform.clone(), self.database.clone())),
+            ),
             limit: Arc::new(Limit(places.clone())),
             one_pause: one_pause.clone(),
         });

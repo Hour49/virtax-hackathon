@@ -13,7 +13,11 @@ mod wire;
 
 use stage::{Breaks, NEW, OLD, Stage, role_of};
 use std::collections::BTreeSet;
+use yours_core::formats::class_app_v1::MOST_ITEMS;
+use yours_core::text::Text;
+use yours_core::time::TextTime;
 use yours_core::version::OldVersionSafety;
+use yours_testkit::build::person;
 use yours_testkit::school::School;
 
 /// What each release has, by who may open it.
@@ -43,6 +47,15 @@ const SAVES: [(&str, &str); 4] = [
     ("pupil", "/assignment"),
     ("pupil", "/messages"),
     ("teacher", "/messages"),
+];
+
+/// The links of the menu, by their pages.
+const MENU: [(&str, &str); 5] = [
+    ("/assignments", "Assignments"),
+    ("/upcoming", "Upcoming work"),
+    ("/submissions", "Submissions"),
+    ("/new-assignment", "New assignment"),
+    ("/messages", "Messages"),
 ];
 
 fn pages_of(release: &str) -> Vec<(&'static str, &'static str)> {
@@ -89,6 +102,139 @@ async fn each_release_passes_its_own_checks_in_the_school_of_the_demo() {
         let stage = Stage::in_school(School::for_the_demo()).await;
         assert_eq!(stage.fails(release, Breaks::Nothing).await, None);
     }
+}
+
+/// The last message of the school once more, with another writer and text, and as many seconds after the time of the
+/// test school as it says. In a live school, everything is written after that time.
+fn writes(school: &mut School, from: &str, to: &str, text: &str, later: u64) {
+    let mut one = school.messages.last().unwrap().clone();
+    one.id = (u64::from(one.id) + 1).try_into().unwrap();
+    (one.from, one.to) = (person(from), person(to));
+    one.about_pupil = person("pupil-5");
+    one.text = Text::new(text).unwrap();
+    one.sent_at = TextTime(school.now.0.plus(later));
+    school.messages.push(one);
+}
+
+/// The sentence of our own check that must not be there. The repository is public, so everybody knows it.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn one_message_stops_no_update() {
+    let mut school = School::invented();
+    let text = "I am worried about speaking in front of everyone.";
+    writes(&mut school, "pupil-5", "teacher-2", text, 86_400);
+    assert_eq!(Stage::update_fails(NEW, school).await, None);
+}
+
+/// Nobody means any harm here: both have written as much as anybody may in one day.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn fifty_messages_stop_no_update() {
+    let mut school = School::invented();
+    for number in 0..50 {
+        let later = 86_400 + number;
+        writes(&mut school, "pupil-5", "teacher-2", "Good morning.", later);
+        writes(&mut school, "teacher-2", "pupil-5", "Good morning.", later);
+    }
+    assert_eq!(Stage::update_fails(NEW, school).await, None);
+}
+
+/// The list of tasks has a link for each, with its title.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn a_task_with_the_name_of_a_page_stops_no_update() {
+    let mut school = School::invented();
+    for (of, title) in (0..2).flat_map(|of| MENU.map(|(_, title)| (of, title))) {
+        let last = school.assignments.last().unwrap().id;
+        let of_class = ["class-7a", "class-7b"][of];
+        let mut its = school.assignments.iter();
+        let its = its.find(|one| one.class.as_str() == of_class);
+        let mut task = its.unwrap().clone();
+        task.id = (u64::from(last) + 1).try_into().unwrap();
+        task.title = Text::new(title).unwrap();
+        school.assignments.push(task);
+    }
+    assert_eq!(Stage::update_fails(NEW, school).await, None);
+}
+
+/// A teacher has one hand-in more than a list may have, so the whole list is refused. Nobody means any harm: two classes
+/// of 25 pupils are there after 21 tasks.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn more_hand_ins_than_a_list_may_have_stop_no_update() {
+    let mut school = School::invented();
+    let mut classes = school.classes.iter();
+    let class = classes.find(|class| class.id.as_str() == "class-7a");
+    let pupils = class.unwrap().pupils.clone();
+    let (task, hand_in) = (school.assignments[0].clone(), school.submissions[0].clone());
+    while school.submissions.len() <= MOST_ITEMS {
+        let mut next = task.clone();
+        next.id = (u64::from(school.assignments.last().unwrap().id) + 1)
+            .try_into()
+            .unwrap();
+        for pupil in &pupils {
+            let mut one = hand_in.clone();
+            one.id = (u64::from(school.submissions.last().unwrap().id) + 1)
+                .try_into()
+                .unwrap();
+            (one.assignment, one.pupil) = (next.id, pupil.clone());
+            school.submissions.push(one);
+        }
+        school.assignments.push(next);
+    }
+    for release in [OLD, NEW] {
+        let fails = Stage::update_fails(release, school.clone()).await;
+        assert_eq!(fails, None, "{release}");
+    }
+}
+
+/// As a wrong database change would leave them. The comparison takes that for what the release does, so nothing else
+/// notices it.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn old_rows_that_a_database_change_spoils_stop_the_update() {
+    type Spoils = fn(&mut School);
+    let spoils: [(&str, Spoils); 4] = [
+        ("a message", |school| {
+            school.messages[0].text = Text::new("?").unwrap();
+        }),
+        ("a title", |school| {
+            school.assignments[0].title = Text::new("?").unwrap();
+        }),
+        ("a hand-in", |school| {
+            school.submissions[0].work = Text::new("?").unwrap();
+        }),
+        ("all messages", |school| school.messages.clear()),
+    ];
+    let mut unnoticed = Vec::new();
+    for (what, spoil) in spoils {
+        let mut school = School::invented();
+        spoil(&mut school);
+        if Stage::update_fails(NEW, school).await.is_none() {
+            unnoticed.push(what);
+        }
+    }
+    assert_eq!(unnoticed, [""; 0]);
+}
+
+/// The check that reads live data may not follow a link by its text. So another one has to look at the menu.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn a_link_that_the_menu_has_lost_is_noticed() {
+    let mut unnoticed = Vec::new();
+    for release in [OLD, NEW] {
+        for (path, link) in MENU {
+            let pages = pages_of(release).into_iter();
+            for (role, _) in pages.filter(|(_, page)| *page == path) {
+                let stage = Stage::new().await;
+                let breaks = Breaks::HidesLink(role, link);
+                if stage.fails(release, breaks).await.is_none() {
+                    unnoticed.push((release, role, link));
+                }
+            }
+        }
+    }
+    assert_eq!(unnoticed, []);
 }
 
 #[tokio::test]

@@ -39,10 +39,10 @@ fn a_release_gets_one_school_and_its_machine_goes() {
     assert_eq!(stage.base(), Some(point.clone()));
     assert!(!program.places.calls().contains(&"make a school".into()));
 
-    let third = run(program
+    let other = run(program
         .copier
-        .school(&release("release-3"), &operation("school-5")));
-    assert_ne!(third, Ok(point), "two releases never share one");
+        .school(&release("release-1"), &operation("school-5")));
+    assert_ne!(other, Ok(point), "two releases never share one");
 }
 
 /// The first release got its base before there was a copier.

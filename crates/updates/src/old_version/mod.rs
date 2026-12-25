@@ -6,7 +6,7 @@ mod texts;
 
 use crate::copy::{Copier, WorldFailed};
 use crate::crawl::{Shows, look_around};
-use crate::run::asking::{Question, Says, says};
+use crate::run::asking::{Question, Says, in_time, says};
 use crate::run::new_app::owner_checks;
 use crate::run::worlds::people_of;
 use futures_util::{StreamExt, TryStreamExt, stream};
@@ -351,7 +351,9 @@ impl Mixed {
         };
         for (number, Question { check, wish }) in (1..).zip(questions) {
             let run = self.parts.checks.run(check, wish.as_ref(), world.of(app));
-            let run = run.await.map_err(|error| match error {
+            // On a slow server, or in an app that takes its time: nobody knows how it would have ended.
+            let run = in_time(&*self.parts.clock, run).await;
+            let run = run.ok_or(Stop::Unknown)?.map_err(|error| match error {
                 CheckError::NotTyped { .. } => failed(),
                 CheckError::BadCheck { .. } => Stop::Unknown,
                 CheckError::NotBegun(error) => Stop::Failed(error.into()),
@@ -360,7 +362,9 @@ impl Mixed {
             match says(run, check, number) {
                 Says::Passed => {}
                 Says::Failed(_) => return Err(failed()),
-                Says::Silent(_) | Says::Unsure { .. } => return Err(Stop::Unknown),
+                Says::Silent(_) | Says::TooSlow | Says::Unsure { .. } => {
+                    return Err(Stop::Unknown);
+                }
             }
         }
         Ok(())

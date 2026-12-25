@@ -37,6 +37,9 @@ struct State {
     made_by: OperationId,
     rows: BTreeMap<PointId, DatabasePoint>,
     of_one_moment: BTreeMap<PointId, bool>,
+    /// Machines with the test school of a release, and the points that were taken of them.
+    schools: BTreeMap<MachineId, DatabasePoint>,
+    of_schools: BTreeMap<PointId, MachineId>,
     times_back: usize,
 }
 
@@ -88,6 +91,8 @@ impl FakeDatabase {
                 made_by,
                 rows: BTreeMap::new(),
                 of_one_moment: BTreeMap::new(),
+                schools: BTreeMap::new(),
+                of_schools: BTreeMap::new(),
                 times_back: 0,
             }),
             faults: Faults::default(),
@@ -108,6 +113,11 @@ impl FakeDatabase {
     pub fn stands_still(&self) -> bool {
         let machine = lock(&self.state).machine.clone();
         self.platform.stands_still(&machine) == Ok(true)
+    }
+
+    /// This machine has a test school. A point of it holds these rows, and not those of the live database.
+    pub fn add_school(&self, machine: MachineId, rows: DatabasePoint) {
+        lock(&self.state).schools.insert(machine, rows);
     }
 
     /// The rows in this point. `None`: nobody waited until it was ready.
@@ -196,7 +206,24 @@ impl Points for FakeDatabase {
         machine: &'a MachineId,
         tag: &'a Tag,
     ) -> Answer<'a, PointId, PlatformError> {
-        self.platform.capture(machine, tag)
+        Box::pin(async move {
+            let is_school = {
+                let state = lock(&self.state);
+                let is_school = state.schools.contains_key(machine);
+                if !is_school && *machine != state.machine {
+                    // Its point would have the rows of the live database, and nobody would notice.
+                    let why = format!("nobody said what is in the database {machine}");
+                    return Err(PlatformError::Refused { why });
+                }
+                is_school
+            };
+            let point = self.platform.capture(machine, tag).await?;
+            if is_school {
+                let mut state = lock(&self.state);
+                state.of_schools.insert(point.clone(), machine.clone());
+            }
+            Ok(point)
+        })
     }
 
     fn ready<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError> {
@@ -205,7 +232,10 @@ impl Points for FakeDatabase {
             let now = self.live.point(&World::Live).map_err(store)?;
             let of_one_moment = self.platform.is_of_one_moment(point)?;
             let mut state = lock(&self.state);
-            state.rows.entry(point.clone()).or_insert(now);
+            let school = state.of_schools.get(point);
+            let school = school.and_then(|machine| state.schools.get(machine).cloned());
+            let rows = school.unwrap_or(now);
+            state.rows.entry(point.clone()).or_insert(rows);
             state.of_one_moment.insert(point.clone(), of_one_moment);
             Ok(())
         })

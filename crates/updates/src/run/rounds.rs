@@ -1,12 +1,15 @@
 //! One round of tests of a new build: everything that has no answer yet, until something fails.
 
 use super::Updates;
-use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame, without_the_wish};
+use super::asking::{
+    Blame, Failed, NoAnswer, Numbered, Question, Says, TOO_SLOW, blame, in_time, numbered,
+    without_the_wish,
+};
 use super::look::Begun;
-use super::new_app::owner_checks;
+use super::new_app::{owner_checks, worlds_of_the_owner};
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
-use super::worlds::{App, NoWorld, Wanted, people_of};
+use super::worlds::{App, Data, NoWorld, Wanted, people_of};
 use crate::plan::{Event, VersionEvent, rounds};
 use std::collections::BTreeSet;
 use yours_core::formats::Route;
@@ -46,7 +49,14 @@ pub(super) const MOST_WORLDS: usize = 5;
 /// It stands in the place of an address that the owner did not write down.
 const NOT_IN_THE_LIST: &str = "/a-page-that-is-not-in-the-owners-list";
 
-/// The tests run in a copy of the live data, so a page there is about real people: what it showed, and what
+/// Each wish was written and tested alone, so it may hide what the next check looks for. The owner's checks are written to
+/// go together, and the plain new app has passed them so.
+fn each_alone<'a>(data: &'a Data<'a>, checks: &'a [Question]) -> Vec<(&'a Data<'a>, Numbered<'a>)> {
+    let checks = numbered(checks).into_iter();
+    checks.map(|one| (data, vec![one])).collect()
+}
+
+/// Most tests run in a copy of the live data, so a page there is about real people: what it showed, and what
 /// its address asked for, is not stored and never gets to the AI. The step and the reason stay, and the page
 /// if the owner wrote it down: a version chooses its own addresses, and could put a word of a page there.
 fn without_page_text(why: LastFailure, known_pages: &BTreeSet<String>) -> LastFailure {
@@ -76,7 +86,7 @@ fn other_test(why: impl Into<String>) -> LastFailure {
 /// the plain new app, so it is not the fault of a version either.
 pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
     match error {
-        NoWorld::NobodyThere
+        NoWorld::NobodyThere { .. }
         | NoWorld::CannotStart {
             serves: Serves::Shared { .. } | Serves::Private { .. },
             ..
@@ -137,9 +147,13 @@ fn why_silent(part: Part, silent: NoAnswer) -> LastFailure {
 fn why_failed(part: Part, failed: Failed) -> LastFailure {
     let what = name_of(part);
     match failed {
-        Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
+        Failed::AtStep { failure, .. } if part == Part::OwnCheck => {
+            LastFailure::CheckFailed(failure)
+        }
         // What the page showed is only for the wish whose check it is.
-        Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
+        Failed::AtStep { failure, .. } => {
+            other_test(format!("{what} failed: {:?}", failure.reason))
+        }
         Failed::NotTyped { why } => not_typed(&why),
     }
 }
@@ -275,21 +289,24 @@ impl Updates {
             wish: Some(sides.old.family.clone()),
         }];
         let owners = owner_checks(&sides.release);
-        // Each wish was written and tested alone, so it may hide what the next check looks for. Those of the
-        // owner are written to go together, and the plain new app has passed them so.
-        let together = owners.len().max(1);
-        for (part, questions, in_a_world) in [
-            (Part::OwnCheck, &own, 1),
-            (Part::ParentChecks, &sides.inherited, 1),
-            (Part::OwnerChecks, &owners, together),
+        // The checks of wishes were frozen on the invented school. On live data, somebody else's task can fail them.
+        let school = Data::School(self.school(&going.record.to).await?);
+        let live = Data::Changed(&sides.release);
+        for (part, worlds) in [
+            (Part::OwnCheck, each_alone(&school, &own)),
+            (Part::ParentChecks, each_alone(&school, &sides.inherited)),
+            (
+                Part::OwnerChecks,
+                worlds_of_the_owner(&school, &live, &owners),
+            ),
         ] {
             if !round.parts.contains(&part) {
                 continue;
             }
             let mut says = Says::Passed;
-            let numbers = (1..).step_by(in_a_world);
-            for (first, some) in numbers.zip(questions.chunks(in_a_world)) {
-                says = says.and(self.in_a_fresh_world(going, sides, first, some).await?);
+            for (data, asked) in &worlds {
+                let next = self.in_a_fresh_world(going, sides, data, asked);
+                says = says.and(next.await?);
                 if matches!(says, Says::Failed(_)) {
                     break;
                 }
@@ -300,6 +317,10 @@ impl Updates {
                 }
                 Says::Passed => (Verdict::Passed, None),
                 Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(part, silent))),
+                Says::TooSlow => {
+                    let why = other_test(format!("{} {TOO_SLOW}", name_of(part)));
+                    (Verdict::Unsure, Some(why))
+                }
                 Says::Unsure { .. } => (Verdict::Unsure, None),
                 Says::Failed(failed) => (Verdict::Failed, Some(why_failed(part, failed))),
             };
@@ -314,13 +335,13 @@ impl Updates {
         &self,
         going: &Going,
         sides: &Sides,
-        first: usize,
-        questions: &[Question],
+        data: &Data<'_>,
+        asked: &[(usize, &Question)],
     ) -> Result<Says, Halt> {
         let wanted = Wanted {
             app: app_of(&sides.new)?,
-            people: people_of(questions.iter().map(|one| &one.check)),
-            new: Some(&sides.release),
+            people: people_of(asked.iter().map(|(_, one)| &one.check)),
+            data: data.clone(),
         };
         let world = match self.world(&going.record, &wanted).await {
             Ok(world) => world,
@@ -330,7 +351,7 @@ impl Updates {
                 return Ok(Says::Unsure { why });
             }
         };
-        let says = self.ask(&world, first, questions).await;
+        let says = self.ask(&world, asked).await;
         self.drop_worlds(&[world]).await.map_err(not_now)?;
         says.map_err(Halt::Unclear)
     }
@@ -347,15 +368,19 @@ impl Updates {
         let wanted = Wanted {
             app: self.app_without(&sides.new, &going.record.to).await?,
             people: people_of([check]),
-            new: Some(&sides.release),
+            data: Data::School(self.school(&going.record.to).await?),
         };
         let world = match self.world(&going.record, &wanted).await {
             Ok(world) => world,
             Err(error) => return unsure_without(error).map(|(verdict, _)| verdict),
         };
         let wish = Some(&sides.new.family);
-        let ran = self.parts.checks.run(check, wish, &world).await;
+        let run = self.parts.checks.run(check, wish, &world);
+        let ran = in_time(&*self.parts.clock, run).await;
         self.drop_worlds(&[world]).await.map_err(not_now)?;
+        let Some(ran) = ran else {
+            return Ok(Verdict::Unsure);
+        };
         match ran.map_err(blame) {
             Ok(run) => Ok(without_the_wish(&run, check)),
             Err(Blame::TheCode { .. } | Blame::Nobody { .. }) => Ok(Verdict::Unsure),
@@ -402,20 +427,21 @@ impl Updates {
             people.push(author.clone());
             people.sort();
         }
-        let wanted = |app, new| Wanted {
+        let wanted = |app, data| Wanted {
             app,
             people: people.clone(),
-            new,
+            data,
         };
+        let changed = Data::Changed(&sides.release);
         let old = self.app_without(&sides.old, &going.record.from);
         let old = old.await?;
         let new = self.app_without(&sides.new, &going.record.to).await?;
         let all: [_; MOST_WORLDS] = [
-            wanted(old.clone(), None),
-            wanted(old, None),
-            wanted(app_of(&sides.old)?, None),
-            wanted(new, Some(&sides.release)),
-            wanted(app_of(&sides.new)?, Some(&sides.release)),
+            wanted(old.clone(), Data::Live),
+            wanted(old, Data::Live),
+            wanted(app_of(&sides.old)?, Data::Live),
+            wanted(new, changed.clone()),
+            wanted(app_of(&sides.new)?, changed),
         ];
         let worlds = match self.worlds(&going.record, &all).await {
             Ok(worlds) => worlds,
@@ -508,14 +534,14 @@ impl Updates {
     /// One person after the other, each in a copy of their own.
     async fn records(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<(), Halt> {
         for person in &round.records_of {
-            let wanted = |app, new| Wanted {
+            let wanted = |app, data| Wanted {
                 app,
                 people: vec![person.clone()],
-                new,
+                data,
             };
             let all = [
-                wanted(app_of(&sides.old)?, None),
-                wanted(app_of(&sides.new)?, Some(&sides.release)),
+                wanted(app_of(&sides.old)?, Data::Live),
+                wanted(app_of(&sides.new)?, Data::Changed(&sides.release)),
             ];
             let (found, dropped) = match self.worlds(&going.record, &all).await {
                 Ok(worlds) => {
