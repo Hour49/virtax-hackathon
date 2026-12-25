@@ -215,6 +215,10 @@ def read(text):
     run["from"], run["to"] = record["from"], record["to"]
     if (read := sorted(wish for wish, version in versions.items() if was_only_read(version))) != run["only_read"]:
         raise Missing(f"by its record the owner had to read about {', '.join(read) or 'no wish'}, and by its lines about {', '.join(run['only_read']) or 'no wish'}")
+    # The owner is asked about these too, although no page looked different. The page has no words for it, and says of its wishes that their checks passed.
+    if nothing := sorted(wish for wish, version in versions.items() if last_built(version).get("found", {}).get("own_check") == "looks_different"):
+        raise Missing(f"the check of {', '.join(nothing)} proves nothing, and nobody has written how the page tells that")
+    run["asked_and_unseen"] = sorted(wish for wish, version in versions.items() if looked_different(last_built(version)) and check_unseen(last_built(version)))
 
     # Where each person is at the end: the machines that the ledger has, as the run printed them.
     private = {}
@@ -257,8 +261,8 @@ def read(text):
             "gits_broke": "this run" if first == 502 else "earlier runs" if GITS_VERSION_BROKE & rounds.keys() else "",
             # One answer can be tested in two rounds. If there were as many rounds as tries, each round was a try.
             "same_twice": last.get("how") == "rebuilt" and rounds.get(last.get("build")) == 2 and sum(rounds.values()) == tries,
-            "wish": wish, "became": became, "tries": tries, "found": last.get("found", {}),
-            "owner_said_fine": (last.get("owner") or {}).get("is_fine"), "old": (version.get("old_version") or {}).get("safety"),
+            "wish": wish, "became": became, "tries": tries,
+            "looked_different": looked_different(last), "old": (version.get("old_version") or {}).get("safety"),
         }
     return run
 
@@ -579,12 +583,26 @@ def refusals(run, shown, beside):
     return why
 
 
+def last_built(version):
+    """The last build of a wish, as the update's record has it. Empty: there is none."""
+    last = (version.get("tries") or {}).get("last")
+    return last.get("built") or {} if isinstance(last, dict) else {}
+
+
+def check_unseen(built):
+    """Whether no world with live data could do the check of its wish to the end (spec 05, "What nobody saw with live data")."""
+    return bool((built.get("not_seen") or {}).get("check_step"))
+
+
+def looked_different(built):
+    """Whether a page of it looked different, and the owner said yes to that."""
+    return built.get("found", {}).get("comparison") == "looks_different" and (built.get("owner") or {}).get("is_fine") is True
+
+
 def was_only_read(version):
-    """Whether every test of its last build passed, but no world with live data could do its check to the end, and the owner has read that (spec 05)."""
-    built = ((version.get("tries") or {}).get("last") or {})
-    built = built.get("built") or {} if isinstance(built, dict) else {}
-    return (bool((built.get("not_seen") or {}).get("check_step")) and "looks_different" not in built.get("found", {}).values()
-            and (built.get("owner") or {}).get("is_fine") is True)
+    """Whether every test of its last build passed, but nobody could do its check to the end with live data, and the owner has read that."""
+    built = last_built(version)
+    return check_unseen(built) and "looks_different" not in built.get("found", {}).values() and (built.get("owner") or {}).get("is_fine") is True
 
 
 # What became of a person, in the words of the page. The words are fixed, and the run chooses among them.
@@ -596,21 +614,21 @@ def outcome(person, run):
     became = they["became"]
     if became == "main":
         return "good", "Got the new release", "On the main app, as before. Nothing of the others' wishes is there."
-    asked = they["found"].get("comparison") == "looks_different" and they["owner_said_fine"] is True
+    asked = " It looked different from the old version, so it needed the owner's yes, and a test program gave it." if they["looked_different"] else ""
+    if they["wish"] in run["asked_and_unseen"]:
+        asked += " With the live data nobody could do its whole check, and the owner's page said so beside that question."
     read = " With the live data nobody could do its whole check, so the owner had to read that first, and a test program pressed the button." if they["wish"] in run["only_read"] else ""
     if became == "carried_over":
         if they["tries"] != 1:
             raise Missing(f"{person}: carried over, and {they['tries']} tries")
         chosen = " We chose this wish with the release known, so that one comes along by itself." if they["wish"] == CHOSEN else ""
-        return "good", "Came along by itself", f"The change still fitted the new release. Its check passed there, and nobody asked the AI.{read}{chosen}"
+        return "good", "Came along by itself", f"The change still fitted the new release. Its check passed there, and nobody asked the AI.{asked}{read}{chosen}"
     if became == "rebuilt":
         if they["tries"] == 1:
             words = "The AI wrote the change again for the new release, and its check passed at the first try."
         else:
             words = f"The AI wrote the change again for the new release. Its check passed at try {they['tries']}."
-        if asked:
-            words += " It looked different from the old version, so it needed the owner's yes, and a test program gave it."
-        return "good", "Written again by the AI", words + read
+        return "good", "Written again by the AI", words + asked + read
     if became == "kept":
         if they["old"] != "safe":
             raise Missing(f"{person} keeps an old version that was not found safe: {they['old']}")
@@ -662,6 +680,8 @@ def marks(run, past, wish, draft_because):
     switch_all = run["switch_saves"] + run["switch_not_saved"]
     read = len(run["only_read"])
     asked = len(run["asked"]) - read
+    unseen = len(run["asked_and_unseen"])
+    which = "" if unseen == asked == 1 else "each " if unseen == asked else "one of them " if unseen == 1 else f"{unseen} of them "
     values = {
         "day": run["day"], "virtax": run["virtax_version"], "commit": run["commit"].split()[0][:7],
         "saves_count": f"{thousands(run['saves'])} of {thousands(run['saves'])}" if run["saves_there"] else f"Not all of {thousands(run['saves'])}",
@@ -687,7 +707,8 @@ def marks(run, past, wish, draft_because):
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
                         "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
-                                                + ("one version" if asked == 1 else f"{asked} versions") + " that looked different"))
+                                                + ("one version" if asked == 1 else f"{asked} versions") + " that looked different"
+                                                + ("" if not unseen else f", {which}with a check that nobody could do to its end with the live data")))
                        + ("" if not read else (", and “I have read this” about " + ("one version" if read == 1 else f"{read} versions")
                                                + " whose whole check nobody could do with the live data")) + ".",
         "times_words": " We publish no time of this run: the computer was busy with other work." if run["busy"] else "",
