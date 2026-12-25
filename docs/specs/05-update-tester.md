@@ -593,7 +593,7 @@ saves are paused. But Postgres still writes older saves to their place then: the
 3. **Every way back lets the machine go on before it asks the database anything.** `control` can end while the machine stands still, and nobody else wakes it. This belongs to the same step as opening the database's gate, and is repeated with it: a pause whose answer got lost can still come after the
    machine was seen running, and then the gate does not open. Once the gate has opened, the switch no longer looks. A pause that came even later would be found at the next start of `control`.
 4. **`control` lets the live database go on at its start, before it connects to it.** Otherwise the connection waits for its time limit (15 seconds), the way back finds no database, and the next try comes a minute later. It does no harm if the machine runs.
-5. If the server goes down in the pause, virtax 0.1.19 can leave the machine stopped, where it starts one that ran (read in its source, `transitioned` in `cluster/src/apply.rs`, not tried). So "go on" also starts a machine that is stopped, from its disk.
+5. If the server goes down in the pause, virtax 0.1.19 can leave the machine stopped, where it starts one that ran (read in its source, `transitioned` in `cluster/src/apply.rs`, not tried). So "go on" also starts a machine that is stopped, from its disk. It runs before its Postgres answers, and `control` asks only once, so its first start can still fail then, and the next one works.
 6. If the pause or the going on fails, the switch goes back, and the update ends as it does today when the point itself is refused.
 7. The switch gets new steps by this, so a new `control` can't end a switch that an older one left open. It is put in place only when no switch is open.
 
@@ -606,7 +606,7 @@ saves are paused. But Postgres still writes older saves to their place then: the
 - **After a way back, the new live database is stopped by force, started again, and the answered saves are counted.** Until now, every run has read them from the running machine, so none could have noticed the fault. One good run does not show that the fault is gone, because it is rare. It shows that the disk
   of a way back can be used alone. `copy-switch-live.sh` has everything else for it. This one runs after the film.
 
-If this is not built, read and run once by 30 December, it stays out, and [KNOWN.md](../KNOWN.md) keeps the limit.
+If this has not run once on virtax by 30 December, it stays out, and [KNOWN.md](../KNOWN.md) keeps the limit.
 
 **After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
 
