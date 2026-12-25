@@ -137,7 +137,13 @@ class Cut(unittest.TestCase):
         rows = cut.read((HERE / "film.txt").read_text(encoding="utf-8"))
         self.assertEqual((rows[0]["start"], rows[-1]["end"]), (0, 178))
         # The subtitles count the seconds to the press of "Send my wish" from the first picture of the wish's take.
-        self.assertEqual([(row["start"], row["begin"]) for row in rows if row["name"] == "wish"], [(33, 0)])
+        self.assertEqual([(row["start"], row["begin"]) for row in rows if row["name"] == "wish"], [(31, 0)])
+        # The real kill is one piece of its take, without a cut, and nothing of ours stands on it: the take has its own line and strip.
+        kill = [row for row in rows if row.get("source", "").endswith("/kill.mp4")]
+        self.assertEqual([(row["start"], row["end"], row["lines"], row["top"]) for row in kill], [(5, 20, [], 0)])
+        self.assertLessEqual(kill[0]["begin"] + 15, 140.1)  # the take's length
+        # The terminal of the test program is not in the cut.
+        self.assertFalse([row["name"] for row in rows if "switch-terminal" in row.get("source", "")])
 
     def test_the_filmed_update_keeps_its_clock_and_only_jumps_forward(self):
         sys.dont_write_bytecode = True
@@ -145,7 +151,7 @@ class Cut(unittest.TestCase):
         import cut
         rows = [row for row in cut.read((HERE / "film.txt").read_text(encoding="utf-8")) if row.get("source", "").endswith("/update.mp4")]
         self.assertGreater(len(rows), 1)
-        self.assertEqual((rows[0]["start"], rows[-1]["end"]), (67, 105))
+        self.assertEqual((rows[0]["start"], rows[-1]["end"]), (65, 103))
         # The clock is in the take's own strip, so a jump is seen only if nothing of ours stands on the take.
         self.assertEqual({place for row in rows for _, _, place, _ in row["lines"]}, {"top"})
         self.assertEqual({row["top"] for row in rows}, {96})
