@@ -47,6 +47,8 @@ docker build -q -t "$RUN:plain" infra/images/postgres >/dev/null
 # A point is a disk as after a power cut, so each copy recovers first. Postgres then syncs every file on its own, which
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
 printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
+# For a copy, which gets the data of a point.
+printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN:postgres" | docker build -q -t "$RUN:postgres-empty" - >/dev/null
 for release in "release-1 class-app" "release-2 class-app-v2"; do
     read -r id guest <<<"$release"
     docker build -q -t "$RUN:plain" "guests/$guest" >/dev/null
@@ -77,10 +79,15 @@ export VX_UPDATE_RUN=$RUN VX_UPDATE_PROFILE=$work/live.json VX_UPDATE_SCRATCH=$w
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
+cd apps/control
+echo "== the stand-in's points"
+part="the stand-in's points"
+CARGO_MANIFEST_DIR=$PWD timeout -k 5 120 "$test_program" --ignored --nocapture points:: &
+program=$!
+wait "$program"
 echo "== the update"
 part='the update'
-cd apps/control
-CARGO_MANIFEST_DIR=$PWD timeout -k 5 "$(is_filmed && echo 2400 || echo 1000)" "$test_program" --ignored --nocapture &
+CARGO_MANIFEST_DIR=$PWD timeout -k 5 "$(is_filmed && echo 2400 || echo 1000)" "$test_program" --ignored --nocapture --skip points:: &
 program=$!
 code=0
 wait "$program" || code=$?

@@ -510,7 +510,7 @@ def our_updates(root):
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
         Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the last run that did not pass", pages), (len(looks), "pages of the last run that did not pass", pages)]),
-        Count("{} normal run with the repair, and the ledger on another disk, has passed", [
+        Count("{} normal runs with the repair, and the ledger on another disk, have passed", [
             (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one that did not, with the ledger on another disk", GOLDEN_2),
         ]),
     ]
