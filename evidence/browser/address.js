@@ -25,6 +25,7 @@ class Visit {
     const visit = new Visit();
     visit.stage = await startStage({
       name,
+      scripts: true, // the hostile page needs them
       outer: (label, path) => (label === "app" && path === "/" ? outer({ on: SETUPS.all, view: visit.view }) : undefined),
       around: () => ({ change }),
     });

@@ -88,6 +88,7 @@ pub const HIDES: &str = "hides what other checks look for";
 /// The same, the other way round: after an owner's check, the ones of the wishes fail.
 pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
+pub const TOO_LARGE: &str = "shows a page that our tests can't read";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 /// Another build: the same page twice would be the same build.
@@ -96,6 +97,7 @@ pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
+pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
@@ -234,9 +236,18 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             contract: 1.try_into().unwrap(),
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
         });
     }
     releases
+}
+
+/// Scene, step and reason, when a check fails in an app that does this.
+fn failure_of(text: &str) -> &'static [(u64, u64, FailureReason)] {
+    match text {
+        TOO_LARGE => &[(1, 1, FailureReason::PageTooLarge)],
+        _ => &[(1, 2, FailureReason::ExpectationFailed)],
+    }
 }
 
 fn check_of(who: &str) -> Check {
@@ -464,14 +475,15 @@ impl Eyes {
                 return Ok(run);
             }
             BROKEN => is_own,
+            TOO_LARGE => is_own || own == "main",
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
             HIDES => after_a_wish,
             DISTURBED => after_the_owner,
             _ => false,
         };
-        let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
-        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+        let planned = if fails { failure_of(&runs.text) } else { &[] };
+        Ok(check_run(check, planned).unwrap())
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
@@ -599,7 +611,12 @@ impl Eyes {
             return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
-        Ok(if new.text == LOSES {
+        let loses = match new.text.as_str() {
+            LOSES => true,
+            LOSES_ONE => *one.person == person("pupil-1"),
+            _ => false,
+        };
+        Ok(if loses {
             Verdict::Failed
         } else {
             Verdict::Passed
@@ -750,7 +767,7 @@ impl Stage {
         record.author = person(wish.people.first().unwrap_or(&"pupil-1"));
         record.parent = uses(wish.parent);
         let build = record.build.as_mut().unwrap();
-        build.check = check_of(TESTER);
+        build.check = check_of(TESTER).into();
         build.clean_point = run(self.fleet.publish(&new)).unwrap();
         build.files = [(page.path.clone(), Hash::of(&page.content))].into();
         let block = Block::New {

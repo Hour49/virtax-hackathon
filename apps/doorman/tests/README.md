@@ -149,6 +149,9 @@ version and raw outcomes. No live time is booked by this worker.
   or the second lookup fails/changes and the doorman refuses; control sees no
   connection/request. A fresh B connection is a positive control. Report if the
   platform prevents continuation: it is not proof of the proxy's comparison.
+  If B was too late in all three tries because the computer is slow, the script says
+  `NOT TESTED` and fails. `tests/test_live.py` tries that on stand-ins, together with
+  a doorman that hangs and one that does not compare its two answers.
 - **L4 — control boundary and worker outage:** directly call real control's local
   data endpoint with absent, incorrect and duplicate doorman keys: require 403
   and no data/save. Through the doorman, valid authorized traffic succeeds.

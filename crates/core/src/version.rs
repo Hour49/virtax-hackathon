@@ -1,7 +1,7 @@
 //! What the ledger keeps about versions, approvals and updates.
 
 use crate::formats::change::{Change, FilePath};
-use crate::formats::check::Check;
+use crate::formats::check::SavedCheck;
 use crate::formats::journey::JourneyId;
 use crate::formats::release::AppSource;
 use crate::ids::{
@@ -83,7 +83,8 @@ pub struct Build {
     /// `Hash::of` every changed file, as it is after the change. The diff itself is not stored: it
     /// follows from the release and the change.
     pub files: BTreeMap<FilePath, Hash>,
-    pub check: Check,
+    /// The locked check of the wish. After an update it can look for a label by another text.
+    pub check: SavedCheck,
     pub clean_point: PointId,
     pub made_by: MadeBy,
 }
@@ -103,11 +104,11 @@ impl BuildHash {
     /// place of its own: a release never changes its image, and every chain of builds ends at one.
     ///
     /// It hashes JSON, which keeps the parts apart. Approvals are stored with this hash, so another
-    /// format makes all of them worthless.
+    /// format makes all of them worthless. The new texts of a check are in it: another check is another build.
     pub fn of(
         on: &BuiltOn,
         files: &BTreeMap<FilePath, Hash>,
-        check: &Check,
+        check: &SavedCheck,
     ) -> Result<Self, serde_json::Error> {
         let bytes = serde_json::to_vec(&(on, files, check))?;
         Ok(Self(Hash::of(&bytes)))

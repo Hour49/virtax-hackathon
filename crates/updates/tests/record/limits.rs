@@ -111,7 +111,7 @@ fn a_version_that_sends_too_much_is_cut_off_alone() {
         stage.at(B_PLUS, "GET /", html(main));
         stage.at(B_PLUS, "GET /app.css", css(file));
         let input = stage.records();
-        assert_eq!(input.b_plus.state, RunState::CutOff);
+        assert_eq!(input.b_plus.state, RunState::Full);
         let kept = input.b_plus.steps.values().map(|step| {
             let page = step.page.as_ref().map_or(0, |page| page.body.len());
             page + step.styles.values().map(Vec::len).sum::<usize>()

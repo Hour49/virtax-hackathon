@@ -18,8 +18,10 @@ appear in the matching list in `names` or in that vocabulary. Only a link can ha
 another text: [one that the check typed](#a-link-by-a-text-that-the-check-typed).
 Labels also include submit button captions and radio-group legends. Keep names
 free of leading or trailing whitespace and line breaks. Comparison is
-case-sensitive. A new release must preserve existing names or have the owner
-revise the locked check explicitly; the code writer cannot change it.
+case-sensitive. A new release keeps the names, or its owner says which label has
+another text now (`label_renames` in `contracts/release`). A step then looks for
+the new text. The frozen check itself stays as it is, and the code writer can
+change neither.
 
 `records` is a list of at most 32 descriptions of this wish's small records:
 

@@ -22,7 +22,7 @@ mod headers {
     pub fn assert_protected(_: &http::Response<Vec<u8>>) {}
 }
 
-use control::frame::{self, Frame};
+use control::frame::{self, Frame, TestPerson};
 use control::manage::updates::shown::{self, ShownPages};
 use control::manage::updates::{self, UpdatePages};
 use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
@@ -40,6 +40,7 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::text::Text;
@@ -86,7 +87,7 @@ impl Dialer for Fills {
     }
 }
 
-async fn router(stage: &Stage, host: &str) -> Arc<Router> {
+async fn router(stage: &Stage, host: &str, app_has_scripts: bool) -> Arc<Router> {
     let watch = stage.watch.clone();
     let outside = Outside {
         live: watch.clone(),
@@ -99,7 +100,11 @@ async fn router(stage: &Stage, host: &str) -> Arc<Router> {
         clock: stage.clock.clone(),
         ids: Arc::new(FakeIds::default()),
     };
-    Arc::new(Router::start(outside, Settings::new("http", host)).await)
+    let settings = Settings {
+        app_has_scripts,
+        ..Settings::new("http", host)
+    };
+    Arc::new(Router::start(outside, settings).await)
 }
 
 fn page(command: &Value) -> Page {
@@ -123,7 +128,21 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
         clock: stage.clock.clone(),
         ids: Arc::new(browser::Numbers::default()),
     };
-    let mut settings = frame::Settings::new("http", host, browser::people());
+    let mut people = browser::people();
+    // The others who come in `evidence/golden-1/people.js`.
+    for (id, role) in [
+        ("pupil-3", Role::Pupil),
+        ("parent-2", Role::Parent),
+        ("teacher-1", Role::Teacher),
+    ] {
+        people.push(TestPerson {
+            id: person(id),
+            name: id.to_owned(),
+            role,
+            about: None,
+        });
+    }
+    let mut settings = frame::Settings::new("http", host, people);
     settings.has_ai = true;
     Frame::new(outside, settings)
 }
@@ -273,13 +292,19 @@ async fn listens(router: Arc<Router>) -> (Shell, u16) {
     (Shell::start(public, data, vec![], limits), port)
 }
 
-/// The first argument is what browsers see behind the label, with the port of the front.
+/// The first argument is what browsers see behind the label, with the port of the front. With `scripts` after it,
+/// the app is one that has scripts: the hostile pages attack with them.
 fn main() {
     let host = std::env::args().nth(1).unwrap();
+    let app_has_scripts = match std::env::args().nth(2).as_deref() {
+        None => false,
+        Some("scripts") => true,
+        Some(other) => panic!("there is no kind of app {other:?}"),
+    };
     let mut builder = tokio::runtime::Builder::new_current_thread();
     builder.enable_all().build().unwrap().block_on(async {
         let stage = Stage::new().await;
-        let router = router(&stage, &host).await;
+        let router = router(&stage, &host, app_has_scripts).await;
         let frame = Arc::new(frame(&stage, router.clone(), &host));
         let manage = updates(&stage, &frame, router.clone(), &host);
         let (shell, port) = listens(router.clone()).await;

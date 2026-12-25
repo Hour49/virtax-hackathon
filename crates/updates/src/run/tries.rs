@@ -217,6 +217,8 @@ impl Updates {
         Ok(TryOrder {
             parent: self.new_parent(record, &old.parent, parent).await?,
             old_parent: self.old_parent(&old).await?,
+            // As it is in the old build. No update uses the new labels of its release yet.
+            check: build_of(&old)?.check.clone(),
             old,
             version,
             release: record.to.clone(),

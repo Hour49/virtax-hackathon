@@ -1,0 +1,78 @@
+command:  apps/control/tests/copy-switch-live.sh copy
+commit:   28955c4ad208dd705af1d30bb594862635b69269
+date:     2026-12-24T20:33:53Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 90.30 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   a busy computer: jobs of ours in up to three build places, light jobs of ours, and heavy jobs of other projects of this computer's owner. No merge check: this run held heavy-1
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+virtax: vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+     36 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== 4. a copy while three people save (after 230 s)
+            take: 5672 ms Ok(GivenUp { why: "people waited for too long" })
+            take: 885 ms Ok(Point(PointId("pnt_93cb64e4cf0c0e06c66f")))
+    ok  it is a point: wanted and got 'yes'
+            a save during the copy waited 5985 ms at most, saved 10, given back 0, refused 0, unknown 0
+    ok  the router held the saves meanwhile: each one is saved, nobody was refused: wanted and got '0'
+== 3. what a copy begins with, and what the data service makes of it (after 247 s)
+            an untouched copy had 0 of the 5 connections of the live database at its first answer
+            world: 2767 ms 91773337cd524b3b61b92d79fd8aca11 mch_2582f26cc4284fc04836 mch_17ee5755ae32bd24afa9
+    ok  the live database has connections, none of them is left in a test world, and we are connected: wanted and got 'yes 0 yes'
+            gate: 175 ms Ok(()) Ok(()) Ok(())
+    ok  its gate opens, closes and opens: wanted and got 'Ok(()) Ok(()) Ok(())'
+    ok  every save that was answered before the copy began is in it: wanted and got '0'
+    ok  none that was sent after it ended is: wanted and got '0'
+            16 saves are in the copy, 43 were answered by now
+== 1. and 2. what a test world can reach (after 253 s)
+    ok  the VM reaches the live database at its address, so it listens there: wanted and got 'reached'
+    ok  the app of the test world does not: wanted and got 'blocked'
+    ok  its database does not: wanted and got 'blocked'
+            pass: 7 ms written
+            pass: 10 ms written
+    ok  the live app gets its data from the doorman: wanted and got '200'
+    ok  with the same pass, the app of the test world is refused: wanted and got '403'
+    ok  with its own one, it gets the data of its world: wanted and got '200'
+    ok  a machine with a way out reaches the internet and finds a name: wanted and got 'reached reached'
+    ok  the app of the test world does neither: wanted and got 'blocked blocked'
+    ok  its database does neither: wanted and got 'blocked blocked'
+== 9. the machine of a test world goes away under a query (after 275 s)
+            read: 73 ms rows
+    ok  the data service gets its rows from there: wanted and got 'yes'
+            read: 2001 ms still waits
+    ok  while somebody holds the table, the same question waits: wanted and got 'yes'
+            lose: 180 ms disconnect took 0 ms: Ok(()); the query: error: the database failed: list: connection closed
+    ok  disconnect ends at once: wanted and got 'yes'
+    ok  and the query has an error: wanted and got 'yes'
+== 7. everything of the update goes (after 278 s)
+            clear: 247 ms Ok(())
+    ok  the same machines, disks, networks and points as before the copy: wanted and got '2 2 2 2'
+== 5. a point that takes too long (after 278 s)
+            take-slowly: 5146 ms Ok(GivenUp { why: "people waited for too long" })
+    ok  it is given up after about 5 seconds: wanted and got 'yes'
+            a save meanwhile waited 5492 ms at most, saved 6, given back 0, refused 0, unknown 0
+    ok  somebody waited for a good part of that time: wanted and got 'yes'
+    ok  each save is saved, nobody was refused: wanted and got '0'
+    ok  nothing is left of it: wanted and got '2 2 2 2'
+== 8. an address that belongs to another machine now (after 284 s)
+            connect: 19 ms Err(Failed { why: "connect: SQLSTATE 28P01" })
+    ok  with the ID, somebody asks for a password there: wanted and got 'yes'
+    ok  and that is in its log: wanted and got 'yes'
+    ok  the next machine has the same address: wanted and got '10.64.0.4'
+            connect: 1 ms Err(Failed { why: "the machine could not be reached: it does not exist" })
+    ok  with the old ID, nobody is reached: there is no such machine: wanted and got 'yes'
+    ok  and nobody asked the other machine: wanted and got '0'
+            connect: 20 ms Err(Failed { why: "connect: SQLSTATE 28P01" })
+    ok  and the way was open: with its own ID, the other machine asks for a password: wanted and got 'yes'
+== and the live system (after 293 s)
+    ok  at the end: every line of the people can be read: wanted and got '0'
+    ok  at the end: each of 179 answered saves is there once: wanted and got '0'
+    ok  at the end: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+            one person sent 41 messages at most (50 are allowed), and 624 bytes (73728)
+    ok  no save was refused because somebody had sent too much: wanted and got 'yes'
+35 checks, 0 failed, 293 s
+all checks passed, everything removed
+
+ended with: 0

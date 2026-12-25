@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import personal
@@ -25,6 +27,10 @@ KEPT = ("subtype", "is_error", "stop_reason", "num_turns", "duration_ms", "durat
 
 class NoAnswer(Exception):
     """The call itself failed: a limit, the network, the login. It says nothing about a wish and is no try."""
+
+
+class NoRequest(Exception):
+    """The program ended without sending us one whole request, so nobody knows what it would send."""
 
 
 class Personal(Exception):
@@ -86,14 +92,48 @@ def ask(question, folder, system=SYSTEM):
     return report["result"], call
 
 
+class Listener(BaseHTTPRequestHandler):
+    """Takes the place of the model's address. It keeps each whole request for an answer, without its headers: they hold the login."""
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length)
+        if len(body) < length:
+            return  # the program ended in the middle of it, so nobody waits for an answer
+        if self.path.split("?")[0] == "/v1/messages" and body:
+            self.server.bodies.append(body)
+        answer = b'{"type":"error","error":{"type":"api_error","message":"nobody answers here"}}'
+        self.send_response(500)  # after a 400 the program sends other forms of its request, after this one nothing more
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(answer)))
+        self.end_headers()
+        self.wfile.write(answer)
+
+    def log_message(self, *_):
+        pass
+
+
 def request(question, system=SYSTEM):
-    """The request the program would send. It goes to a closed port of this computer, so nobody gets it."""
-    with empty_folder() as empty, tempfile.TemporaryDirectory(prefix="ft2-") as dump:
-        nowhere = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:9", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-                   "OTEL_LOGS_EXPORTER": "console", "OTEL_LOG_RAW_API_BODIES": f"file:{dump}"}
-        subprocess.run(command(system), input=question, capture_output=True, text=True, encoding="utf-8", cwd=empty,
-                       env=environment() | nowhere, timeout=60)
-        return json.loads(next(Path(dump).glob("*.request.json")).read_text(encoding="utf-8"))
+    """The request the program would send: the first one. Another one would only be about our refusal. It goes to a port of our own,
+    so no model gets it.
+
+    We don't take it from the file that the program can write of it (OTEL_LOG_RAW_API_BODIES): it can end before that file is whole."""
+    with empty_folder() as empty, ThreadingHTTPServer(("127.0.0.1", 0), Listener) as server:
+        server.bodies = []
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        nowhere = {"ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", "CLAUDE_CODE_MAX_RETRIES": "0"}
+        try:
+            done = subprocess.run(command(system), input=question, capture_output=True, text=True, encoding="utf-8", cwd=empty,
+                                  env=environment() | nowhere, timeout=60)
+        except subprocess.TimeoutExpired as late:
+            raise NoRequest("the program did not end within 60 s") from late
+        finally:
+            server.shutdown()
+    if not server.bodies:
+        # Hidden before it is cut: half an address or key is not known as one any more.
+        said = personal.hidden(done.stderr.strip() or done.stdout.strip())[-500:]
+        raise NoRequest(f"exit {done.returncode}, and not one whole request. The program said: {said or 'nothing'}")
+    return json.loads(server.bodies[0])
 
 
 def seen(body):

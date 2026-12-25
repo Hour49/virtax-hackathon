@@ -12,6 +12,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
+use tempfile::TempDir;
 
 const OFFLINE: &str = include_str!("../profiles/offline.json");
 
@@ -25,18 +26,16 @@ impl Drop for Program {
     }
 }
 
-fn profile(name: &str, text: &str) -> PathBuf {
-    let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    fs::write(&file, text).unwrap();
-    file
+/// Empty, and of this test only: another run in the same target folder can go on at the same time. It is gone after the
+/// test, also when that fails.
+fn own_folder() -> TempDir {
+    tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap()
 }
 
-/// Empty, and of this run only.
-fn own_folder(name: &str) -> PathBuf {
-    let folder = format!("{name}-{}", std::process::id());
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(folder);
-    fs::create_dir(&folder).unwrap();
-    folder
+fn profile(folder: &TempDir, name: &str, text: &str) -> PathBuf {
+    let file = folder.path().join(name);
+    fs::write(&file, text).unwrap();
+    file
 }
 
 /// Without any variable of ours, so that a key on this computer changes nothing.
@@ -250,7 +249,8 @@ fn starts(name: &str) -> Started {
     let text = OFFLINE
         .replace("127.0.0.1:8080", "127.0.0.1:0")
         .replace("127.0.0.1:8081", "127.0.0.1:0");
-    let mut command = control(&profile(name, &text));
+    let folder = own_folder();
+    let mut command = control(&profile(&folder, name, &text));
     let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
     let mut ready = String::new();
     let mut output = BufReader::new(program.0.stdout.take().unwrap());
@@ -359,10 +359,10 @@ fn in_the_offline_profile_the_owner_begins_an_update_and_sees_it_on_the_map() {
 fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     let silent = Silent::new();
     let public = free_address();
-    let folder = own_folder("silent");
-    let mut settings = silent.settings(&folder.join("ledger.sqlite"));
+    let folder = own_folder();
+    let mut settings = silent.settings(&folder.path().join("ledger.sqlite"));
     settings["public_address"] = public.clone().into();
-    let file = profile("live-silent.json", &settings.to_string());
+    let file = profile(&folder, "live-silent.json", &settings.to_string());
     let mut command = with_secrets(control(&file));
     let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
     let _called = silent.is_called_by(&mut program);
@@ -387,7 +387,6 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     let mut output = program.0.stdout.take().unwrap();
     output.read_to_string(&mut said).unwrap();
     assert_eq!(said, "", "it was never ready");
-    fs::remove_dir_all(folder).unwrap();
 }
 
 /// Each start finishes or takes back what is open in the ledger, so a second program would do that with the
@@ -395,15 +394,16 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
 #[test]
 fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended() {
     let silent = Silent::new();
-    let folder = own_folder("one-ledger");
-    let (ledger, link) = (folder.join("ledger.sqlite"), folder.join("link.sqlite"));
+    let folder = own_folder();
+    let ledger = folder.path().join("ledger.sqlite");
+    let link = folder.path().join("link.sqlite");
     symlink(&ledger, &link).unwrap();
     // The same profile twice, so its address is taken too. The answer has to be about the ledger all the same.
     let mut settings = silent.settings(&ledger);
     settings["public_address"] = free_address().into();
-    let by_name = profile("live-one-ledger.json", &settings.to_string());
+    let by_name = profile(&folder, "live-one-ledger.json", &settings.to_string());
     let by_link = silent.settings(&link).to_string();
-    let by_link = profile("live-one-ledger-link.json", &by_link);
+    let by_link = profile(&folder, "live-one-ledger-link.json", &by_link);
     let starts = |program: &str, profile: &PathBuf| {
         let mut command = Command::new(program);
         command.arg(profile).env_clear();
@@ -451,13 +451,13 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
     let (third, _called) = runs(first_database);
     refused(control, &by_name, &ledger);
     drop(third);
-    fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]
 fn a_wrong_start_names_the_setting() {
     let text = OFFLINE.replace("\"host\"", "\"hots\"");
-    let output = control(&profile("offline-wrong.json", &text)).output();
+    let folder = own_folder();
+    let output = control(&profile(&folder, "offline-wrong.json", &text)).output();
     let output = output.unwrap();
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8(output.stderr).unwrap();
@@ -470,6 +470,7 @@ fn a_wrong_start_names_the_setting() {
 fn a_port_that_is_taken_is_named_with_what_to_do() {
     let other = TcpListener::bind("127.0.0.1:0").unwrap();
     let taken = other.local_addr().unwrap().to_string();
+    let folder = own_folder();
     for setting in ["public_address", "data_address"] {
         let mut settings: serde_json::Value = serde_json::from_str(OFFLINE).unwrap();
         for one in ["public_address", "data_address"] {
@@ -477,7 +478,7 @@ fn a_port_that_is_taken_is_named_with_what_to_do() {
         }
         settings[setting] = taken.clone().into();
         let text = settings.to_string();
-        let file = profile(&format!("offline-taken-{setting}.json"), &text);
+        let file = profile(&folder, &format!("offline-taken-{setting}.json"), &text);
         let output = control(&file).output().unwrap();
         assert_eq!(output.status.code(), Some(1));
         assert_eq!(String::from_utf8(output.stdout).unwrap(), "");
@@ -499,7 +500,8 @@ fn an_address_that_cannot_be_used_is_named_and_not_called_taken() {
     let text = OFFLINE.replace("127.0.0.1:8080", "192.0.2.1:8080");
     // Plain http is only for this computer.
     let text = text.replace("\"http\"", "\"https\"");
-    let output = control(&profile("offline-foreign.json", &text)).output();
+    let folder = own_folder();
+    let output = control(&profile(&folder, "offline-foreign.json", &text)).output();
     let output = output.unwrap();
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8(output.stderr).unwrap();
@@ -513,7 +515,8 @@ fn an_address_that_cannot_be_used_is_named_and_not_called_taken() {
 #[test]
 fn a_secret_that_is_not_text_does_not_fit() {
     let live = include_str!("../profiles/live.json");
-    let mut command = control(&profile("live-odd-secret.json", live));
+    let folder = own_folder();
+    let mut command = control(&profile(&folder, "live-odd-secret.json", live));
     command.env("CONTROL_DOORMAN_KEY", OsStr::from_bytes(&[0xff; 40]));
     let output = command.output().unwrap();
     assert_eq!(output.status.code(), Some(1));

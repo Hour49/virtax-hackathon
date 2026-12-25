@@ -288,7 +288,10 @@ half "$c" /l3/same
 sleep 1
 expect "the same machine may send the rest later" 200 "$(rest "$c")"
 # The doorman waits 5 seconds for a request. On a busy computer the next machine can need longer, and then
-# nothing was tried, so it is done again. The pause is for the log: one line in 10 seconds.
+# nothing was tried, so it is done again. Only a try that was late before F was told to send the rest: after
+# that it can be the doorman that is slow, or never answers, and then the checks below are red.
+# The pause is for the log: one line in 10 seconds.
+tried=no
 for try in 1 2 3; do
     at=$(address "$c")
     half "$c" /l3/other
@@ -298,15 +301,23 @@ for try in 1 2 3; do
     f=$(fork_now "$point" "f$try" "$at")
     expect "F has the address of C" "$at $f" "$(address "$f") $(who_is "$at")"
     say "        open connections of $at at the doorman: $(in_vm ss -Htn state established src "$AT:80" | grep -c "$at" || true)"
+    told=$((($(date +%s%N) - from) / 1000000))
     got=$(rest "$f")
     took=$((($(date +%s%N) - from) / 1000000))
-    say "        $took ms after the point, F sent the rest and got: $got"
-    [ "$took" -ge 4500 ] || break
+    say "        F was told to send the rest $told ms after the first half, and $took ms after it F had got: $got"
+    [ "$took" -lt 4500 ] || got="$got, too late"
+    if [ "$took" -lt 4500 ] || [ "$told" -lt 3500 ]; then tried=yes; break; fi
     say "        too late to show anything"
     c=$f
     sleep 11
 done
 expect "control never heard of it" "" "$(heard /l3/other)"
+if [ "$tried" = yes ]; then
+    expect "F hears in time that it is refused" 403 "$got"
+else
+    say "NOT TESTED  half a request that another machine ends: F was too late in all three tries, so the line above shows nothing"
+    failed=1
+fi
 expect "a new connection of F works" 200 "$(call "$f" /l3/new "pass-of-$f")"
 
 say "== L2 again and L4: the real data endpoint, with real passes"
@@ -436,14 +447,21 @@ socket on
 expect "and B gets its data again" "200 pupil-2" "$(me "$b" "$pass_b")"
 
 # The app must be able to tell "refused" from "don't know", also when it is still sending.
+# Each request waits up to 5 seconds, so all of them up to 25. With less time than that for the command, a doorman
+# that hangs would look like a command that was cut off. But more than 10 seconds are still too long.
 answers() { # MACHINE BYTES: what 20 requests with so long a body get, four at a time
-    inside "$1" sh -c "head -c $2 /dev/zero | tr '\\0' x >/dev/shm/body
+    local from counted took
+    from=$(date +%s%N)
+    counted=$(vx machine exec "$1" --no-terminal --timeout 30s -- sh -c "head -c $2 /dev/zero | tr '\\0' x >/dev/shm/body
         for four in 1 2 3 4 5; do
             for one in 1 2 3 4; do
                 { s=\$({ printf 'POST /l4/silent HTTP/1.1\r\nHost: x\r\nContent-Length: $2\r\n\r\n'; cat /dev/shm/body; } |
                     nc -w 5 $AT 80 | head -1 | cut -d ' ' -f 2); echo \${s:-nothing}; } &
             done; wait
-        done" | sort | uniq -c | xargs
+        done" | sort | uniq -c | xargs) || true
+    took=$((($(date +%s%N) - from) / 1000000))
+    [ "$took" -lt 10000 ] || counted="$counted, but after $took ms"
+    echo "$counted"
 }
 before=$(heard_count)
 socket silent
@@ -456,7 +474,9 @@ expect "with the worker back, B gets its data once more" "200 pupil-2" "$(me "$b
 say "== the log of the doorman"
 log=$(in_vm sudo cat "$FILES/log")
 say "$log"
-expect "F was refused for being another machine, not for being late" 1 "$(grep -c 'the address changed its machine' <<<"$log" || true)"
+if [ "$tried" = yes ]; then
+    expect "F was refused for being another machine, not for being late" 1 "$(grep -c 'the address changed its machine' <<<"$log" || true)"
+fi
 expect "neither the key nor anything of a request is in it" "" \
     "$(grep -F -e "$key" -e "$pass_a" -e "$pass_b" -e "$pass_c" -e /v1/ -e /l4/ -e pass- -e /l1/ -e /l2/ -e /l3/ -e impostor <<<"$log" || true)"
 [ "$failed" = 0 ]
