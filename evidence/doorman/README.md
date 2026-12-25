@@ -6,7 +6,9 @@ apps/doorman/live.sh    # L1 to L4 of apps/doorman/tests/README.md, in the VM of
 
 The script keeps no file by itself. Each run that is stored here is its whole output, with a head that we wrote afterwards, and the load of the computer beside it. The times are not for publishing.
 
-## 24 December 2026, 22:26, commit 28955c4: failed
+**Two runs, of the same commit and the same script: the first one failed, the second one passed.** The first was on a very busy computer.
+
+## 24 December 2026, 22:26 (`results/live-2026-12-24-202619.txt`, commit 28955c4): failed
 
 virtax 0.1.19, one server in a VM (8 processors, 8 GiB) on a desktop with 16 processors. The computer was very busy: a load of 86 to 121, from other projects and from builds of ours. 61 checks were ok and 2 failed.
 
@@ -15,4 +17,16 @@ virtax 0.1.19, one server in a VM (8 processors, 8 GiB) on a desktop with 16 pro
 - **"F was refused for being another machine": this was not tested.** The next machine has to send the rest of a half request within 5 seconds. The script tried three times, and each time it was too late (14.0, 5.4 and 6.2 s). It says so itself, and still counts the check as failed.
 - The other checks about who a machine is were ok: two forks of one point, an address that is used again, a pass of somebody else, a false address, and a worker that is not there. **Half a request that another machine ends (L3) is not among them:** see above. One of the 61, "control never heard of it" in L3, shows nothing here, because the doorman had already given up on all three requests. So this run says nothing about that rule.
 
-No limit is raised because of this run. It is repeated once, at the same commit, on a quieter computer.
+No limit was raised because of this run. It was to be repeated once, at the same commit, on a quieter computer.
+
+## 25 December 2026, 02:41 (`results/live-2026-12-25-004154.txt`, commit 28955c4): passed
+
+That one repeat, with the script unchanged, on the same virtax and the same computer. The load was 16 to 22 this time. All 61 checks of the script were ok. (The first run has 63 lines for them, because it tried L3 three times and looks at the address of F in each try.)
+
+- **"A worker that never answers": all 20 requests got their 504.** That fits what we think about the first run, that the script's own limit cut off the last group. It does not prove it, and what the four missing requests got then is still not known.
+- **Half a request that another machine ends (L3) was tested this time, once.** The next machine, F, had the address of C, the half request was still open at the doorman, and F sent the rest in time. F got 403, `control` never heard of the request, and the doorman's log says why: "the address changed its machine". The first run had been too late for that in each of its three tries, as we wrote.
+- The other checks were ok in both runs.
+
+After it the server was empty: no machine, disk, network or point.
+
+**What the two runs do not show:** that the doorman gives its answers in time on a computer as busy as in the first run. There, 4 of 20 are missing.
