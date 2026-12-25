@@ -15,6 +15,7 @@ import unittest
 from test_update_take import HERE, LIB, together
 
 MORE = r"""
+win() { echo "win $1 $6 ${8:-1.5}" >>"$LOG"; echo 7 >"$STAGE_RUN/win-$1.pid"; }
 term() { echo "term $1" >>"$LOG"; echo 7 >"$STAGE_RUN/win-$1.pid"; }
 has_window() { :; }
 to_term() { echo "to_term" >>"$LOG"; }
@@ -36,6 +37,9 @@ for line in sys.stdin:
     back, dead = (facts / "back").exists(), (facts / "dead").exists()
     word, answer = " ".join(words), ""
     if what == "reload": last, answer = "reload", "88 130"
+    # Cai's message is below the end of his window until the wheel has turned BELOW times.
+    elif what == "where" and name == "cai" and ".prose" in word and pathlib.Path(os.environ["LOG"]).read_text().count("wheel") < int(os.environ.get("BELOW", "0")):
+        print(number, "no", "it is outside of the window", flush=True); continue
     elif what == "where": last, answer = word, "10 20"
     elif what == "pressed":
         log(f"press {last}")
@@ -63,6 +67,8 @@ def take(**env):
         (folder / "strip-live.sh").write_text("")
         (folder / "bin/node").write_text(NODE)
         (folder / "bin/node").chmod(0o755)
+        (folder / "bin/xdo").write_text('#!/bin/sh\n[ "$*" != "click 5" ] || echo wheel >>"$LOG"\n')
+        (folder / "bin/xdo").chmod(0o755)
         (folder / "log").touch()
         facts = folder / "facts"
         (facts / "run.json").write_text(json.dumps({"public": "127.0.0.1:18180", "work": "/work", "mark": "kill-x", "control": "4711", "output": "/results/kill.txt"}))
@@ -98,8 +104,17 @@ class TheTake(unittest.TestCase):
         self.assertNotIn("key Return, held: no", does[typed:])
         self.assertEqual([line for line in does[enter:] if line.startswith("press ")][:2], ["press reload"] * 2)
         sent = next(i for i, line in enumerate(does) if "Send message" in line and line.startswith("press"))
-        self.assertLess(sent, does.index("win cai http://app.localhost:18180/"))
+        self.assertLess(sent, does.index("win cai http://app.localhost:18180/ 1.5"))
+        # At 150 % the form of the real app is higher than her window (containers, 25 December 2026).
+        self.assertIn("win mira http://app.localhost:18180/ 1", does)
         self.assertLess(does.index("shut mira"), film)
+
+    def test_a_message_below_the_window_is_scrolled_to_and_one_that_never_comes_is_a_failed_take(self):
+        (code, does, _, _, said), (never, _, filmed, _, _) = together(lambda: take(BELOW="7"), lambda: take(BELOW="999"))
+        self.assertEqual(code, 0, said)
+        self.assertGreaterEqual(does[:does.index("take kill")].count("wheel"), 7)
+        self.assertEqual(never, 1)
+        self.assertIn("not in time: can_be_pressed cai", filmed)
 
     def test_the_screen_says_in_one_line_that_our_script_holds_kills_moves_and_starts_again(self):
         _, does, _, _, said = take()

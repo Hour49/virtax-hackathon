@@ -28,11 +28,22 @@ TAKE=kill
 message() { echo "app:.messages .prose:text-is(\"$MESSAGE\")"; }
 is_there_once() { [ "$(pages "$1" count "$(message)")" = 1 ]; }     # WINDOW
 can_be_pressed() { pages "$1" where "$2" >/dev/null; }              # WINDOW SELECTOR
-# The newest message and the form are at the end of the page. A press on the heading gives the keyboard to the app.
+# The form is at the end of the page, below all messages. A press on the heading gives the keyboard to the app.
 goes_to_the_end() { # WINDOW SELECTOR
     presses "$1" 'app:h1:text-is("Messages")'
     key End
     waits 10 can_be_pressed "$1" "$2"
+}
+# In the film with the wheel: after a key the app draws a frame around its page. Two more turns, so that the whole card is seen.
+turns_the_wheel() { DISPLAY=$SCREEN "$XDO" click 5; sleep 0.2; }
+scrolls_down_to() { # WINDOW SELECTOR, with the pointer over the page
+    for _ in $(seq 40); do
+        ! can_be_pressed "$1" "$2" || break
+        turns_the_wheel
+    done
+    turns_the_wheel
+    turns_the_wheel
+    waits 5 can_be_pressed "$1" "$2"
 }
 SEND='app:form button[type="submit"]:text-is("Send message")'
 # With the keyboard, in the real form. A press on a label gives it to the field, and in a closed list the first letters
@@ -52,7 +63,8 @@ mira_writes_to_cai() {
 cai_looks_at_it() {
     opens_from_the_menu cai Messages
     within 10 is_there_once cai || gives_up "the message is there $(pages cai count "$(message)") times, and not once"
-    goes_to_the_end cai "$(message)"
+    moves 480 600
+    scrolls_down_to cai "$(message)"
     moves 1440 600
 }
 reloads() {
@@ -81,7 +93,8 @@ remember $!
 back "title=Our script holds the database here so the kill hits it, types the kill, moves the pointer and starts the server again"
 
 says "Mira writes to Cai"
-win mira 960 96 960 920 "$app" app
+# Nobody films her, so it is at 100 %: at 150 % the form of the real app is higher than her window.
+win mira 960 96 960 920 "$app" app 1
 signs_in mira teacher-1
 mira_writes_to_cai
 shut mira
