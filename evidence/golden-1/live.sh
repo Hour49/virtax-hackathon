@@ -182,6 +182,7 @@ jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
 red_then_green "$work/live.ledger" parent-1 parent-2
+the_owners_checks_ran "$work/live.ledger" parent-1 parent-2
 the_cards_came "$work/live.ledger" parent-1 parent-2
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
