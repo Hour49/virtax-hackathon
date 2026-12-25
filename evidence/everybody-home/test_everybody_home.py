@@ -54,6 +54,7 @@ exec "${0%/*}/asks/clock"
     "bin/curl": '#!/bin/sh\necho "docker-content-digest: sha256:0000"\n',
     "bin/cargo": """#!/bin/sh
 [ "$1" != metadata ] || printf '{"target_directory": "%s"}' "$FOLDER/target"
+[ "$1" != build ] || echo "$*" >>"$FOLDER/builds"
 """,
     "target/debug/control": """#!/usr/bin/env bash
 trap 'exit 0' TERM
@@ -239,7 +240,9 @@ class Asked(Call):
         return 0
 
     def first_database(self, fake, words):
-        fake.mark = json.loads(pathlib.Path(words[0]).read_text())["virtax_mark"]
+        profile = json.loads(pathlib.Path(words[0]).read_text())
+        fake.mark = profile["virtax_mark"]
+        pathlib.Path(profile["ledger_file"]).write_text("a ledger")
         for name, kind in (("app", "machine"), ("database", "machine"), ("a-disk", "disk"), ("a-network", "network"), ("a-point", "point")):
             fake.add(name, kind, **({"phase": "running"} if kind == "machine" else {}))
 
@@ -311,7 +314,7 @@ def git(root, *command):
 class Run:
     """One run in a copy of the repo that has only what the script needs."""
 
-    def __init__(self, change=None, sign=None, **settings):
+    def __init__(self, change=None, sign=None, keep=False, **settings):
         with tempfile.TemporaryDirectory(prefix="everybody-home-") as name:
             folder = pathlib.Path(name)
             root = folder / "repo"
@@ -329,10 +332,13 @@ class Run:
                 (folder / program).write_text(text)
                 (folder / program).chmod(0o755)
             (folder / "tmp").mkdir()
+            (folder / "kept").mkdir()
+            if keep:
+                settings["KEEP"] = str(folder / "kept")
             for command in (("init", "-q"), ("add", "."), ("commit", "-qm", "all")):
                 git(root, *command)
             # With CI set, the script doesn't put its builds into a scope of systemd.
-            env = {key: value for key, value in os.environ.items() if key not in ("RESULTS", "OUTPUT_IS_KEPT", "LIVE_RUN_HOLDER")}
+            env = {key: value for key, value in os.environ.items() if key not in ("RESULTS", "OUTPUT_IS_KEPT", "LIVE_RUN_HOLDER", "KEEP")}
             fake = Fake(settings.pop("FAULT", ""), settings.pop("CUT", ""))
             env |= {"FAKE_PORT": str(fake.server_address[1]), "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "FOLDER": name, "TMPDIR": str(folder / "tmp"), "CI": "yes",
                     "LIVE_RUN_SIGN": str(folder / "sign"), **settings}
@@ -363,6 +369,9 @@ class Run:
             fake.server_close()
             self.things, self.night, self.visits = sorted(fake.things), fake.night, fake.visits
             self.desk, self.too_early = fake.desk, fake.too_early
+            builds = folder / "builds"
+            self.builds = [line.split() for line in builds.read_text().splitlines()] if builds.exists() else []
+            self.kept = {one.name for one in (folder / "kept").iterdir()}
             self.files = [str(one) for one in (folder / "tmp").iterdir()]
             self.stored = [one.read_text() for one in (root / "evidence/everybody-home").glob("results/*")]
 
@@ -376,6 +385,7 @@ RUNS = {
         "removed", "another machine", "all wake", "virtax did it by itself", "nobody can save", "no save before",
         "no save after", "lost in the database", "no tool", "the tool fails", "no number", "a word for a number",
         "nothing available", "no storage", "storage without a number", "no list", "an empty list")},
+    "removed, with a folder to keep": {"FAULT": "removed", "keep": True},
     "with an AI": {"change": ("apps/control/profiles/live.json", '"ai": "off"', '"ai": "claude"')},
     "somebody has the computer": {"sign": ("a live run\nholder 12\n", True)},
     "another holder": {"sign": ("a live run\nholder 12\n", True), "LIVE_RUN_HOLDER": "1"},
@@ -471,6 +481,18 @@ class EverybodyHome(unittest.TestCase):
         for name in ("no list", "an empty list"):
             with self.subTest(name):
                 self.red(name, "virtax gave no list")
+
+    def test_control_is_built_last_and_without_an_example_that_puts_the_fakes_into_it(self):
+        builds = [one for one in self.green("good").builds if one[one.index("-p") + 1] == "control"]
+        examples = [name for one in builds for flag, name in zip(one, one[1:]) if flag == "--example"]
+        self.assertEqual(sorted(examples), ["everybody-home-live", "golden-2-live"])
+        self.assertEqual([one for one in builds if "--bins" in one and "--example" in one], [], "in one command, the example turns `offline` on")
+        self.assertIn("--bins", builds[-1])
+
+    def test_a_red_run_keeps_its_ledger_if_there_is_a_folder_for_it(self):
+        kept = self.red("removed, with a folder to keep", "a machine is gone").kept
+        self.assertLessEqual({"live.ledger", "saves", "memory.awake", "desk.said", "savers.said"}, kept)
+        self.assertEqual(self.runs["removed"].kept, set())
 
     def test_no_ai_is_asked(self):
         self.assertEqual(self.red("with an AI", "the AI has to be off").visits, 0)

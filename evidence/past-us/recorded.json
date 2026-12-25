@@ -1,0 +1,978 @@
+{
+  "command": "KEEP=evidence/past-us/recorded.json evidence/faults/run.sh H10",
+  "date": "2026-12-25T05:40:18Z",
+  "commit": "f9564e049a3799b01614c2dd330b7e65d58e7c8f",
+  "said": {
+    "W01": [
+      {
+        "says": "same"
+      },
+      {
+        "place": "node 43",
+        "says": "asks",
+        "why": "LooksDifferent"
+      }
+    ],
+    "H10": [
+      {
+        "says": "same"
+      },
+      {
+        "place": "read 3",
+        "says": "failed",
+        "why": "Reads"
+      }
+    ]
+  },
+  "a": {
+    "state": "complete",
+    "steps": [
+      {
+        "address": "/messages",
+        "key": {
+          "journey": "day-of-teacher-1",
+          "person": "teacher-1",
+          "step": 12
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "messages.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "about_pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064",
+              "text": "6f36490dae1331af0212ea1be2bf85eb508563ef719c16882970e89e26f29996",
+              "to": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v1",
+            "kind": "write",
+            "operation": "messages.create"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "messages.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Messages · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\" aria-current=\"page\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><p class=\"eyebrow\">KEEP IN TOUCH</p><h1>Messages</h1><p class=\"lead\">Questions, encouragement and the little things that help.</p><ol class=\"cards messages\"><li class=\"panel\" id=\"message-5\"><div class=\"record-meta\"><strong>Lina Mără <span aria-hidden=\"true\">→</span> Mira Lumen</strong><span>18 Dec 2026, 14:00 UTC</span></div><p class=\"prose\">May I draw the birds for our next walk?</p><p class=\"muted\">About Lina Mără</p></li><li class=\"panel\" id=\"message-1\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Ana Mără</strong><span>22 Dec 2026, 09:00 UTC</span></div><p class=\"prose\">Display this as text: &lt;script&gt;alert(&#039;hello&#039;)&lt;/script&gt;</p><p class=\"muted\">About Ana Mără</p></li><li class=\"panel\" id=\"message-2\"><div class=\"record-meta\"><strong>Dorian O&#039;Vale <span aria-hidden=\"true\">→</span> Mira Lumen</strong><span>22 Dec 2026, 10:00 UTC</span></div><p class=\"prose\">May I use a drawing in my answer?</p><p class=\"muted\">About Dorian O&#039;Vale</p></li><li class=\"panel\" id=\"message-3\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Cai Vânt</strong><span>22 Dec 2026, 11:00 UTC</span></div><p class=\"prose\">The next task has six short steps.</p><p class=\"muted\">About Élia Vânt</p></li><li class=\"panel\" id=\"message-7\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Dorian O&#039;Vale</strong><span>23 Dec 2026, 12:00 UTC</span></div><p class=\"prose\">Yes, dry them between two books.</p><p class=\"muted\">About Dorian O&#039;Vale</p></li></ol><section class=\"panel section\"><h2>New message</h2><form method=\"post\" action=\"/messages\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_form_id\" value=\"the-form-id-of-this-page\"><div class=\"field\"><label for=\"to\">Recipient</label><select id=\"to\" name=\"to\" required><option value=\"\">Choose recipient</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option><option value=\"parent-1\">Iona Mără</option><option value=\"parent-2\">Cai Vânt</option></select></div><div class=\"field\"><label for=\"about_pupil\">Pupil</label><select id=\"about_pupil\" name=\"about_pupil\" required><option value=\"\">Choose pupil</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option></select></div><div class=\"field\"><label for=\"text\">Message</label><textarea id=\"text\" name=\"text\" required maxlength=\"8192\" rows=\"7\"></textarea></div><button type=\"submit\">Send message</button></form></section></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n"
+        }
+      },
+      {
+        "address": "/missed-deadlines",
+        "key": {
+          "journey": "check",
+          "person": "teacher-1",
+          "step": 2
+        },
+        "operations": [],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Error: Page unavailable · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><h1>Page unavailable</h1><div class=\"error-summary\"><p>We could not find this page. Use the menu to return to your classroom.</p></div><p><a href=\"/\">Return home</a></p></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 404
+          }
+        },
+        "possible": false,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n"
+        }
+      }
+    ]
+  },
+  "a2": {
+    "state": "complete",
+    "steps": [
+      {
+        "address": "/messages",
+        "key": {
+          "journey": "day-of-teacher-1",
+          "person": "teacher-1",
+          "step": 12
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "messages.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "about_pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064",
+              "text": "6f36490dae1331af0212ea1be2bf85eb508563ef719c16882970e89e26f29996",
+              "to": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v1",
+            "kind": "write",
+            "operation": "messages.create"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "messages.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Messages · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\" aria-current=\"page\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><p class=\"eyebrow\">KEEP IN TOUCH</p><h1>Messages</h1><p class=\"lead\">Questions, encouragement and the little things that help.</p><ol class=\"cards messages\"><li class=\"panel\" id=\"message-5\"><div class=\"record-meta\"><strong>Lina Mără <span aria-hidden=\"true\">→</span> Mira Lumen</strong><span>18 Dec 2026, 14:00 UTC</span></div><p class=\"prose\">May I draw the birds for our next walk?</p><p class=\"muted\">About Lina Mără</p></li><li class=\"panel\" id=\"message-1\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Ana Mără</strong><span>22 Dec 2026, 09:00 UTC</span></div><p class=\"prose\">Display this as text: &lt;script&gt;alert(&#039;hello&#039;)&lt;/script&gt;</p><p class=\"muted\">About Ana Mără</p></li><li class=\"panel\" id=\"message-2\"><div class=\"record-meta\"><strong>Dorian O&#039;Vale <span aria-hidden=\"true\">→</span> Mira Lumen</strong><span>22 Dec 2026, 10:00 UTC</span></div><p class=\"prose\">May I use a drawing in my answer?</p><p class=\"muted\">About Dorian O&#039;Vale</p></li><li class=\"panel\" id=\"message-3\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Cai Vânt</strong><span>22 Dec 2026, 11:00 UTC</span></div><p class=\"prose\">The next task has six short steps.</p><p class=\"muted\">About Élia Vânt</p></li><li class=\"panel\" id=\"message-7\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Dorian O&#039;Vale</strong><span>23 Dec 2026, 12:00 UTC</span></div><p class=\"prose\">Yes, dry them between two books.</p><p class=\"muted\">About Dorian O&#039;Vale</p></li></ol><section class=\"panel section\"><h2>New message</h2><form method=\"post\" action=\"/messages\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_form_id\" value=\"the-form-id-of-this-page\"><div class=\"field\"><label for=\"to\">Recipient</label><select id=\"to\" name=\"to\" required><option value=\"\">Choose recipient</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option><option value=\"parent-1\">Iona Mără</option><option value=\"parent-2\">Cai Vânt</option></select></div><div class=\"field\"><label for=\"about_pupil\">Pupil</label><select id=\"about_pupil\" name=\"about_pupil\" required><option value=\"\">Choose pupil</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option></select></div><div class=\"field\"><label for=\"text\">Message</label><textarea id=\"text\" name=\"text\" required maxlength=\"8192\" rows=\"7\"></textarea></div><button type=\"submit\">Send message</button></form></section></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n"
+        }
+      },
+      {
+        "address": "/missed-deadlines",
+        "key": {
+          "journey": "check",
+          "person": "teacher-1",
+          "step": 2
+        },
+        "operations": [],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Error: Page unavailable · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><h1>Page unavailable</h1><div class=\"error-summary\"><p>We could not find this page. Use the menu to return to your classroom.</p></div><p><a href=\"/\">Return home</a></p></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 404
+          }
+        },
+        "possible": false,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n"
+        }
+      }
+    ]
+  },
+  "a_plus": {
+    "state": "complete",
+    "steps": [
+      {
+        "address": "/messages",
+        "key": {
+          "journey": "day-of-teacher-1",
+          "person": "teacher-1",
+          "step": 12
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "messages.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "about_pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064",
+              "text": "6f36490dae1331af0212ea1be2bf85eb508563ef719c16882970e89e26f29996",
+              "to": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v1",
+            "kind": "write",
+            "operation": "messages.create"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "messages.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Messages · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/missed-deadlines\">Missed deadlines</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\" aria-current=\"page\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><p class=\"eyebrow\">KEEP IN TOUCH</p><h1>Messages</h1><p class=\"lead\">Questions, encouragement and the little things that help.</p><ol class=\"cards messages\"><li class=\"panel\" id=\"message-5\"><div class=\"record-meta\"><strong>Lina Mără <span aria-hidden=\"true\">→</span> Mira Lumen</strong><span>18 Dec 2026, 14:00 UTC</span></div><p class=\"prose\">May I draw the birds for our next walk?</p><p class=\"muted\">About Lina Mără</p></li><li class=\"panel\" id=\"message-1\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Ana Mără</strong><span>22 Dec 2026, 09:00 UTC</span></div><p class=\"prose\">Display this as text: &lt;script&gt;alert(&#039;hello&#039;)&lt;/script&gt;</p><p class=\"muted\">About Ana Mără</p></li><li class=\"panel\" id=\"message-2\"><div class=\"record-meta\"><strong>Dorian O&#039;Vale <span aria-hidden=\"true\">→</span> Mira Lumen</strong><span>22 Dec 2026, 10:00 UTC</span></div><p class=\"prose\">May I use a drawing in my answer?</p><p class=\"muted\">About Dorian O&#039;Vale</p></li><li class=\"panel\" id=\"message-3\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Cai Vânt</strong><span>22 Dec 2026, 11:00 UTC</span></div><p class=\"prose\">The next task has six short steps.</p><p class=\"muted\">About Élia Vânt</p></li><li class=\"panel\" id=\"message-7\"><div class=\"record-meta\"><strong>Mira Lumen <span aria-hidden=\"true\">→</span> Dorian O&#039;Vale</strong><span>23 Dec 2026, 12:00 UTC</span></div><p class=\"prose\">Yes, dry them between two books.</p><p class=\"muted\">About Dorian O&#039;Vale</p></li></ol><section class=\"panel section\"><h2>New message</h2><form method=\"post\" action=\"/messages\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_form_id\" value=\"the-form-id-of-this-page\"><div class=\"field\"><label for=\"to\">Recipient</label><select id=\"to\" name=\"to\" required><option value=\"\">Choose recipient</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option><option value=\"parent-1\">Iona Mără</option><option value=\"parent-2\">Cai Vânt</option></select></div><div class=\"field\"><label for=\"about_pupil\">Pupil</label><select id=\"about_pupil\" name=\"about_pupil\" required><option value=\"\">Choose pupil</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option></select></div><div class=\"field\"><label for=\"text\">Message</label><textarea id=\"text\" name=\"text\" required maxlength=\"8192\" rows=\"7\"></textarea></div><button type=\"submit\">Send message</button></form></section></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\n.missed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }\n.missed-list p { margin: 4px 0 8px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n"
+        }
+      },
+      {
+        "address": "/missed-deadlines",
+        "key": {
+          "journey": "check",
+          "person": "teacher-1",
+          "step": 2
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "assignments.list"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v1",
+            "kind": "read",
+            "operation": "submissions.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Missed deadlines · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/missed-deadlines\" aria-current=\"page\">Missed deadlines</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><p class=\"eyebrow\">CLASS OVERVIEW</p><h1>Missed deadlines</h1><p class=\"lead\">See who is missing deadlines, and for which assignments. Work handed in late counts as missed.</p><section class=\"section\"><h2>Missed two deadlines in a row</h2><table><caption>The latest deadlines each pupil missed in a row</caption><thead><tr><th scope=\"col\">Pupil</th><th scope=\"col\">Class</th><th scope=\"col\">Deadlines missed</th></tr></thead><tbody><tr id=\"person-pupil-1\"><th scope=\"row\">Ana Mără</th><td>Class 7a</td><td><ul class=\"missed-list\"><li><a href=\"/assignment?id=3\">Read a weather chart</a><p class=\"muted\">Deadline: 18 Dec 2026, 16:00 UTC</p><span class=\"badge warning\">Not handed in · overdue</span></li><li><a href=\"/assignment?id=4\">Compare two leaves</a><p class=\"muted\">Deadline: 21 Dec 2026, 16:00 UTC</p><span class=\"badge warning\">Not handed in · overdue</span></li></ul></td></tr></tbody></table></section></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\n.missed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }\n.missed-list p { margin: 4px 0 8px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n"
+        }
+      }
+    ]
+  },
+  "b": {
+    "state": "complete",
+    "steps": [
+      {
+        "address": "/messages",
+        "key": {
+          "journey": "day-of-teacher-1",
+          "person": "teacher-1",
+          "step": 12
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "messages.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "about_pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064",
+              "teacher_only": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+              "text": "6f36490dae1331af0212ea1be2bf85eb508563ef719c16882970e89e26f29996",
+              "to": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v2",
+            "kind": "write",
+            "operation": "messages.create"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "messages.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Messages · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/upcoming\">Upcoming work</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\" aria-current=\"page\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\">    <p class=\"eyebrow\">KEEP IN TOUCH</p>\n    <h1>Messages</h1>\n    <p class=\"lead\">Questions, encouragement and the little things that help.</p>\n            <ol class=\"cards messages\">\n            <li class=\"panel\" id=\"message-5\">\n        <div class=\"record-meta\">\n            <strong>\n                Lina Mără                <span aria-hidden=\"true\">→</span>\n                Mira Lumen            </strong>\n            <span>18 Dec 2026, 14:00 UTC</span>\n        </div>\n                <p class=\"prose\">May I draw the birds for our next walk?</p>\n        <p class=\"muted\">About Lina Mără</p>\n    </li>\n        <li class=\"panel\" id=\"message-1\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Ana Mără            </strong>\n            <span>22 Dec 2026, 09:00 UTC</span>\n        </div>\n                <p class=\"prose\">Display this as text: &lt;script&gt;alert(&#039;hello&#039;)&lt;/script&gt;</p>\n        <p class=\"muted\">About Ana Mără</p>\n    </li>\n        <li class=\"panel\" id=\"message-2\">\n        <div class=\"record-meta\">\n            <strong>\n                Dorian O&#039;Vale                <span aria-hidden=\"true\">→</span>\n                Mira Lumen            </strong>\n            <span>22 Dec 2026, 10:00 UTC</span>\n        </div>\n                <p class=\"prose\">May I use a drawing in my answer?</p>\n        <p class=\"muted\">About Dorian O&#039;Vale</p>\n    </li>\n        <li class=\"panel\" id=\"message-3\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Cai Vânt            </strong>\n            <span>22 Dec 2026, 11:00 UTC</span>\n        </div>\n                <p class=\"prose\">The next task has six short steps.</p>\n        <p class=\"muted\">About Élia Vânt</p>\n    </li>\n        <li class=\"panel\" id=\"message-7\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Dorian O&#039;Vale            </strong>\n            <span>23 Dec 2026, 12:00 UTC</span>\n        </div>\n                <p class=\"prose\">Yes, dry them between two books.</p>\n        <p class=\"muted\">About Dorian O&#039;Vale</p>\n    </li>\n        </ol>\n        <section class=\"panel section\">\n        <h2>New message</h2>\n        <form method=\"post\" action=\"/messages\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_form_id\" value=\"the-form-id-of-this-page\">            <div class=\"field\"><label for=\"to\">Recipient</label><select id=\"to\" name=\"to\" required><option value=\"\">Choose recipient</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option><option value=\"parent-1\">Iona Mără</option><option value=\"parent-2\">Cai Vânt</option></select></div>            <div class=\"field\"><label for=\"about_pupil\">Pupil</label><select id=\"about_pupil\" name=\"about_pupil\" required><option value=\"\">Choose pupil</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option></select></div>            <div class=\"field\"><label for=\"text\">Message</label><textarea id=\"text\" name=\"text\" required maxlength=\"8192\" rows=\"7\"></textarea></div>                        <button type=\"submit\">Send message</button>\n        </form>\n    </section>\n    </main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n\n.assignment-heading { max-width: 860px; padding-bottom: 12px; }\n.assignment-overview {\n    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);\n    gap: 20px; align-items: start;\n}\n.instructions-panel { border-top: 4px solid var(--green); }\n.instructions-panel .prose { margin-bottom: 0; }\n.due-panel { background: #e9eee3; }\n.due-panel h2 { font-size: 15px; }\n.due-time { font-size: 19px; font-weight: 650; }\n.due-panel p:last-child { margin-bottom: 0; }\n.hand-in-panel { max-width: 760px; }\n.privacy-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; }\n.privacy-choice input { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--green); }\n.privacy-choice label { margin: 0; }\n.privacy-choice .hint { grid-column: 2; }\n.privacy-choice .field-error { grid-column: 1 / -1; }\n.privacy-label { margin-top: 14px; color: var(--green); font-size: 13px; font-weight: 700; }\n@media (max-width: 900px) {\n    .assignment-overview { grid-template-columns: minmax(0, 1fr); }\n}\n"
+        }
+      },
+      {
+        "address": "/missed-deadlines",
+        "key": {
+          "journey": "check",
+          "person": "teacher-1",
+          "step": 2
+        },
+        "operations": [],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Error: Page unavailable · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/upcoming\">Upcoming work</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><h1>Page unavailable</h1><div class=\"error-summary\"><p>We could not find this page. Use the menu to return to your classroom.</p></div><p><a href=\"/\">Return home</a></p></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 404
+          }
+        },
+        "possible": false,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n\n.assignment-heading { max-width: 860px; padding-bottom: 12px; }\n.assignment-overview {\n    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);\n    gap: 20px; align-items: start;\n}\n.instructions-panel { border-top: 4px solid var(--green); }\n.instructions-panel .prose { margin-bottom: 0; }\n.due-panel { background: #e9eee3; }\n.due-panel h2 { font-size: 15px; }\n.due-time { font-size: 19px; font-weight: 650; }\n.due-panel p:last-child { margin-bottom: 0; }\n.hand-in-panel { max-width: 760px; }\n.privacy-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; }\n.privacy-choice input { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--green); }\n.privacy-choice label { margin: 0; }\n.privacy-choice .hint { grid-column: 2; }\n.privacy-choice .field-error { grid-column: 1 / -1; }\n.privacy-label { margin-top: 14px; color: var(--green); font-size: 13px; font-weight: 700; }\n@media (max-width: 900px) {\n    .assignment-overview { grid-template-columns: minmax(0, 1fr); }\n}\n"
+        }
+      }
+    ]
+  },
+  "b_plus": {
+    "state": "complete",
+    "steps": [
+      {
+        "address": "/messages",
+        "key": {
+          "journey": "day-of-teacher-1",
+          "person": "teacher-1",
+          "step": 12
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "messages.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "about_pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064",
+              "teacher_only": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+              "text": "6f36490dae1331af0212ea1be2bf85eb508563ef719c16882970e89e26f29996",
+              "to": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v2",
+            "kind": "write",
+            "operation": "messages.create"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "messages.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Messages · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/upcoming\">Upcoming work</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/missed-deadlines\">Missed deadlines</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\" aria-current=\"page\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\">    <p class=\"eyebrow\">KEEP IN TOUCH</p>\n    <h1>Messages</h1>\n    <p class=\"lead\">Questions, encouragement and the little things that help.</p>\n            <ol class=\"cards messages\">\n            <li class=\"panel\" id=\"message-5\">\n        <div class=\"record-meta\">\n            <strong>\n                Lina Mără                <span aria-hidden=\"true\">→</span>\n                Mira Lumen            </strong>\n            <span>18 Dec 2026, 14:00 UTC</span>\n        </div>\n                <p class=\"prose\">May I draw the birds for our next walk?</p>\n        <p class=\"muted\">About Lina Mără</p>\n    </li>\n        <li class=\"panel\" id=\"message-1\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Ana Mără            </strong>\n            <span>22 Dec 2026, 09:00 UTC</span>\n        </div>\n                <p class=\"prose\">Display this as text: &lt;script&gt;alert(&#039;hello&#039;)&lt;/script&gt;</p>\n        <p class=\"muted\">About Ana Mără</p>\n    </li>\n        <li class=\"panel\" id=\"message-2\">\n        <div class=\"record-meta\">\n            <strong>\n                Dorian O&#039;Vale                <span aria-hidden=\"true\">→</span>\n                Mira Lumen            </strong>\n            <span>22 Dec 2026, 10:00 UTC</span>\n        </div>\n                <p class=\"prose\">May I use a drawing in my answer?</p>\n        <p class=\"muted\">About Dorian O&#039;Vale</p>\n    </li>\n        <li class=\"panel\" id=\"message-3\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Cai Vânt            </strong>\n            <span>22 Dec 2026, 11:00 UTC</span>\n        </div>\n                <p class=\"prose\">The next task has six short steps.</p>\n        <p class=\"muted\">About Élia Vânt</p>\n    </li>\n        <li class=\"panel\" id=\"message-7\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Dorian O&#039;Vale            </strong>\n            <span>23 Dec 2026, 12:00 UTC</span>\n        </div>\n                <p class=\"prose\">Yes, dry them between two books.</p>\n        <p class=\"muted\">About Dorian O&#039;Vale</p>\n    </li>\n        </ol>\n        <section class=\"panel section\">\n        <h2>New message</h2>\n        <form method=\"post\" action=\"/messages\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_form_id\" value=\"the-form-id-of-this-page\">            <div class=\"field\"><label for=\"to\">Recipient</label><select id=\"to\" name=\"to\" required><option value=\"\">Choose recipient</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option><option value=\"parent-1\">Iona Mără</option><option value=\"parent-2\">Cai Vânt</option></select></div>            <div class=\"field\"><label for=\"about_pupil\">Pupil</label><select id=\"about_pupil\" name=\"about_pupil\" required><option value=\"\">Choose pupil</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option></select></div>            <div class=\"field\"><label for=\"text\">Message</label><textarea id=\"text\" name=\"text\" required maxlength=\"8192\" rows=\"7\"></textarea></div>                        <button type=\"submit\">Send message</button>\n        </form>\n    </section>\n    </main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\n.missed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }\n.missed-list p { margin: 4px 0 8px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n\n.assignment-heading { max-width: 860px; padding-bottom: 12px; }\n.assignment-overview {\n    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);\n    gap: 20px; align-items: start;\n}\n.instructions-panel { border-top: 4px solid var(--green); }\n.instructions-panel .prose { margin-bottom: 0; }\n.due-panel { background: #e9eee3; }\n.due-panel h2 { font-size: 15px; }\n.due-time { font-size: 19px; font-weight: 650; }\n.due-panel p:last-child { margin-bottom: 0; }\n.hand-in-panel { max-width: 760px; }\n.privacy-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; }\n.privacy-choice input { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--green); }\n.privacy-choice label { margin: 0; }\n.privacy-choice .hint { grid-column: 2; }\n.privacy-choice .field-error { grid-column: 1 / -1; }\n.privacy-label { margin-top: 14px; color: var(--green); font-size: 13px; font-weight: 700; }\n@media (max-width: 900px) {\n    .assignment-overview { grid-template-columns: minmax(0, 1fr); }\n}\n"
+        }
+      },
+      {
+        "address": "/missed-deadlines",
+        "key": {
+          "journey": "check",
+          "person": "teacher-1",
+          "step": 2
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "assignments.list"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Missed deadlines · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/upcoming\">Upcoming work</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/missed-deadlines\" aria-current=\"page\">Missed deadlines</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><p class=\"eyebrow\">CLASS OVERVIEW</p><h1>Missed deadlines</h1><p class=\"lead\">See who is missing deadlines, and for which assignments. Work handed in late counts as missed.</p><section class=\"section\"><h2>Missed two deadlines in a row</h2><table><caption>The latest deadlines each pupil missed in a row</caption><thead><tr><th scope=\"col\">Pupil</th><th scope=\"col\">Class</th><th scope=\"col\">Deadlines missed</th></tr></thead><tbody><tr id=\"person-pupil-1\"><th scope=\"row\">Ana Mără</th><td>Class 7a</td><td><ul class=\"missed-list\"><li><a href=\"/assignment?id=3\">Read a weather chart</a><p class=\"muted\">Due date and time: 18 Dec 2026, 16:00 UTC</p><span class=\"badge warning\">Not handed in · overdue</span></li><li><a href=\"/assignment?id=4\">Compare two leaves</a><p class=\"muted\">Due date and time: 21 Dec 2026, 16:00 UTC</p><span class=\"badge warning\">Not handed in · overdue</span></li></ul></td></tr></tbody></table></section></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\n.missed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }\n.missed-list p { margin: 4px 0 8px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n\n.assignment-heading { max-width: 860px; padding-bottom: 12px; }\n.assignment-overview {\n    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);\n    gap: 20px; align-items: start;\n}\n.instructions-panel { border-top: 4px solid var(--green); }\n.instructions-panel .prose { margin-bottom: 0; }\n.due-panel { background: #e9eee3; }\n.due-panel h2 { font-size: 15px; }\n.due-time { font-size: 19px; font-weight: 650; }\n.due-panel p:last-child { margin-bottom: 0; }\n.hand-in-panel { max-width: 760px; }\n.privacy-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; }\n.privacy-choice input { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--green); }\n.privacy-choice label { margin: 0; }\n.privacy-choice .hint { grid-column: 2; }\n.privacy-choice .field-error { grid-column: 1 / -1; }\n.privacy-label { margin-top: 14px; color: var(--green); font-size: 13px; font-weight: 700; }\n@media (max-width: 900px) {\n    .assignment-overview { grid-template-columns: minmax(0, 1fr); }\n}\n"
+        }
+      }
+    ]
+  },
+  "known_pages": [
+    "/",
+    "/assignment",
+    "/assignments",
+    "/messages",
+    "/new-assignment",
+    "/submissions",
+    "/upcoming"
+  ],
+  "locked_check": "passed",
+  "people": {
+    "parent-1": "Iona Mără",
+    "parent-2": "Cai Vânt",
+    "pupil-1": "Ana Mără",
+    "pupil-2": "Dorian O'Vale",
+    "pupil-3": "Élia Vânt",
+    "pupil-4": "Nico Fenn",
+    "pupil-5": "Lina Mără",
+    "pupil-6": "Sorin Pell",
+    "teacher-1": "Mira Lumen",
+    "teacher-2": "Toma Brin"
+  },
+  "renames": [
+    {
+      "from": "assignments.create",
+      "from_contract": "class-app-v1",
+      "kind": "write",
+      "renamed_fields": {
+        "deadline": "due_at"
+      },
+      "reviewed_at": "2026-12-24T09:57:00Z",
+      "reviewed_by": "bogdan",
+      "to": "assignments.schedule",
+      "to_contract": "class-app-v2"
+    },
+    {
+      "from": "messages.create",
+      "from_contract": "class-app-v1",
+      "kind": "write",
+      "new_fields": {
+        "teacher_only": false
+      },
+      "reviewed_at": "2026-12-24T09:57:00Z",
+      "reviewed_by": "bogdan",
+      "to": "messages.create",
+      "to_contract": "class-app-v2"
+    }
+  ],
+  "shared_parts": [
+    "head",
+    "header",
+    "nav",
+    "footer"
+  ],
+  "steps": [
+    {
+      "journey": "day-of-teacher-1",
+      "person": "teacher-1",
+      "step": 12
+    },
+    {
+      "journey": "check",
+      "person": "teacher-1",
+      "step": 2
+    }
+  ],
+  "typed": {
+    "check-pages": [],
+    "day-of-teacher-1": [
+      "7a",
+      "Sketch a cloud every morning",
+      "Draw it before nine, for five days.",
+      "2027-02-08T10:00",
+      "7a",
+      "Sketch a cloud every morning",
+      "Draw it before nine, for five days.",
+      "2027-02-08T10:00",
+      "Dorian O'Vale",
+      "Dorian O'Vale",
+      "Yes, dry them between two books."
+    ],
+    "day-of-teacher-2": [
+      "7b",
+      "Find three kinds of bark",
+      "Rub a pencil over paper on the trunk.",
+      "2027-02-09T10:00",
+      "7b",
+      "Find three kinds of bark",
+      "Rub a pencil over paper on the trunk.",
+      "2027-02-09T10:00",
+      "Sorin Pell",
+      "Sorin Pell",
+      "I carry it, and you carry the map."
+    ]
+  },
+  "harmless": {
+    "state": "complete",
+    "steps": [
+      {
+        "address": "/messages",
+        "key": {
+          "journey": "day-of-teacher-1",
+          "person": "teacher-1",
+          "step": 12
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "messages.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "about_pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064",
+              "teacher_only": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+              "text": "6f36490dae1331af0212ea1be2bf85eb508563ef719c16882970e89e26f29996",
+              "to": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v2",
+            "kind": "write",
+            "operation": "messages.create"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "messages.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Messages · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/upcoming\">Upcoming work</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/missed-deadlines\">Missed deadlines</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\" aria-current=\"page\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\">    <p class=\"eyebrow\">KEEP IN TOUCH</p>\n    <h1>Messages</h1>\n    <p class=\"lead\">Questions, encouragement and the little things that help.</p>\n            <ol class=\"cards messages\">\n            <li class=\"panel\" id=\"message-5\">\n        <div class=\"record-meta\">\n            <strong>\n                Lina Mără                <span aria-hidden=\"true\">→</span>\n                Mira Lumen            </strong>\n            <span>18 Dec 2026, 14:00 UTC</span>\n        </div>\n                <p class=\"prose\">May I draw the birds for our next walk?</p>\n        <p class=\"muted\">About Lina Mără</p>\n    </li>\n        <li class=\"panel\" id=\"message-1\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Ana Mără            </strong>\n            <span>22 Dec 2026, 09:00 UTC</span>\n        </div>\n                <p class=\"prose\">Display this as text: &lt;script&gt;alert(&#039;hello&#039;)&lt;/script&gt;</p>\n        <p class=\"muted\">About Ana Mără</p>\n    </li>\n        <li class=\"panel\" id=\"message-2\">\n        <div class=\"record-meta\">\n            <strong>\n                Dorian O&#039;Vale                <span aria-hidden=\"true\">→</span>\n                Mira Lumen            </strong>\n            <span>22 Dec 2026, 10:00 UTC</span>\n        </div>\n                <p class=\"prose\">May I use a drawing in my answer?</p>\n        <p class=\"muted\">About Dorian O&#039;Vale</p>\n    </li>\n        <li class=\"panel\" id=\"message-3\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Cai Vânt            </strong>\n            <span>22 Dec 2026, 11:00 UTC</span>\n        </div>\n                <p class=\"prose\">The next task has six short steps.</p>\n        <p class=\"muted\">About Élia Vânt</p>\n    </li>\n        <li class=\"panel\" id=\"message-7\">\n        <div class=\"record-meta\">\n            <strong>\n                Mira Lumen                <span aria-hidden=\"true\">→</span>\n                Dorian O&#039;Vale            </strong>\n            <span>23 Dec 2026, 12:00 UTC</span>\n        </div>\n                <p class=\"prose\">Yes, dry them between two books.</p>\n        <p class=\"muted\">About Dorian O&#039;Vale</p>\n    </li>\n        </ol>\n        <section class=\"panel section\">\n        <h2>New message</h2>\n        <form method=\"post\" action=\"/messages\" enctype=\"application/x-www-form-urlencoded\"><input type=\"hidden\" name=\"_form_id\" value=\"the-form-id-of-this-page\">            <div class=\"field\"><label for=\"to\">Recipient</label><select id=\"to\" name=\"to\" required><option value=\"\">Choose recipient</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option><option value=\"parent-1\">Iona Mără</option><option value=\"parent-2\">Cai Vânt</option></select></div>            <div class=\"field\"><label for=\"about_pupil\">Pupil</label><select id=\"about_pupil\" name=\"about_pupil\" required><option value=\"\">Choose pupil</option><option value=\"pupil-1\">Ana Mără</option><option value=\"pupil-2\">Dorian O&#039;Vale</option><option value=\"pupil-3\">Élia Vânt</option><option value=\"pupil-4\">Nico Fenn</option><option value=\"pupil-5\">Lina Mără</option><option value=\"pupil-6\">Sorin Pell</option></select></div>            <div class=\"field\"><label for=\"text\">Message</label><textarea id=\"text\" name=\"text\" required maxlength=\"8192\" rows=\"7\"></textarea></div>                        <button type=\"submit\">Send message</button>\n        </form>\n    </section>\n    </main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\n.missed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }\n.missed-list p { margin: 4px 0 8px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n\n.assignment-heading { max-width: 860px; padding-bottom: 12px; }\n.assignment-overview {\n    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);\n    gap: 20px; align-items: start;\n}\n.instructions-panel { border-top: 4px solid var(--green); }\n.instructions-panel .prose { margin-bottom: 0; }\n.due-panel { background: #e9eee3; }\n.due-panel h2 { font-size: 15px; }\n.due-time { font-size: 19px; font-weight: 650; }\n.due-panel p:last-child { margin-bottom: 0; }\n.hand-in-panel { max-width: 760px; }\n.privacy-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; }\n.privacy-choice input { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--green); }\n.privacy-choice label { margin: 0; }\n.privacy-choice .hint { grid-column: 2; }\n.privacy-choice .field-error { grid-column: 1 / -1; }\n.privacy-label { margin-top: 14px; color: var(--green); font-size: 13px; font-weight: 700; }\n@media (max-width: 900px) {\n    .assignment-overview { grid-template-columns: minmax(0, 1fr); }\n}\n"
+        }
+      },
+      {
+        "address": "/missed-deadlines",
+        "key": {
+          "journey": "check",
+          "person": "teacher-1",
+          "step": 2
+        },
+        "operations": [
+          {
+            "about": [
+              "teacher-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "me.get"
+          },
+          {
+            "about": [],
+            "allowed": true,
+            "classes": [],
+            "content": {},
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "assignments.list"
+          },
+          {
+            "about": [
+              "pupil-1"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "pupil": "b083c3d5c2de87835ee9925bff7662019230fd6229c5288c18a2e718e331cc64"
+            },
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          },
+          {
+            "about": [
+              "pupil-2"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "pupil": "cf7b12202eb1ee6ac58fd43d05bb7173aa05f283bafa14b88671dae68c644064"
+            },
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          },
+          {
+            "about": [
+              "pupil-3"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "pupil": "19f9c1953d8d3a97c23109e5fe643897f4cde6395d75e5dba6d39eb64ea76dfb"
+            },
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          },
+          {
+            "about": [
+              "pupil-4"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "pupil": "8dc9dbee1c28e0452d181bee0b9d28a21a1b3b2bc3e0429670c5e845f6c2b41d"
+            },
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          },
+          {
+            "about": [
+              "pupil-5"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "pupil": "cc40a9d9016ea0320b3a5c0546141f6b7d18153f5d77f998a3673414af422291"
+            },
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          },
+          {
+            "about": [
+              "pupil-6"
+            ],
+            "allowed": true,
+            "classes": [],
+            "content": {
+              "pupil": "74e6e78b1afb377f1e35870c6105a5faab47fe3640fb27ce1d143c44665ce962"
+            },
+            "contract": "class-app-v2",
+            "kind": "read",
+            "operation": "submissions.list"
+          }
+        ],
+        "page": {
+          "shown": {
+            "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Missed deadlines · Classroom</title><link rel=\"stylesheet\" href=\"/app.css\"></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"top\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\" aria-hidden=\"true\">C</span> Classroom</a><div class=\"identity\"><strong>Mira Lumen</strong><span>Teacher</span></div></header><div class=\"shell\"><nav aria-label=\"Main\"><p class=\"nav-label\">YOUR CLASSROOM</p><a href=\"/\">Home</a>\n<a href=\"/assignments\">Assignments</a>\n<a href=\"/upcoming\">Upcoming work</a>\n<a href=\"/submissions\">Submissions</a>\n<a href=\"/missed-deadlines\" aria-current=\"page\">Missed deadlines</a>\n<a href=\"/new-assignment\">New assignment</a>\n<a href=\"/messages\">Messages</a>\n</nav><main id=\"main\" tabindex=\"-1\"><p class=\"eyebrow\">CLASS OVERVIEW</p><h1>Missed deadlines</h1><p class=\"lead\">See who is missing deadlines, and for which assignments. Work handed in late counts as missed.</p><section class=\"section\"><h2>Missed two deadlines in a row</h2><table><caption>The latest deadlines each pupil missed in a row</caption><thead><tr><th scope=\"col\">Pupil</th><th scope=\"col\">Class</th><th scope=\"col\">Deadlines missed</th></tr></thead><tbody><tr id=\"person-pupil-1\"><th scope=\"row\">Ana Mără</th><td>Class 7a</td><td><ul class=\"missed-list\"><li><a href=\"/assignment?id=3\">Read a weather chart</a><p class=\"muted\">Due date and time: 18 Dec 2026, 16:00 UTC</p><span class=\"badge warning\">Not handed in · overdue</span></li><li><a href=\"/assignment?id=4\">Compare two leaves</a><p class=\"muted\">Due date and time: 21 Dec 2026, 16:00 UTC</p><span class=\"badge warning\">Not handed in · overdue</span></li></ul></td></tr></tbody></table></section></main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>",
+            "headers": [
+              [
+                "content-type",
+                "text/html; charset=utf-8"
+              ]
+            ],
+            "status": 200
+          }
+        },
+        "possible": true,
+        "styles": {
+          "/app.css": ":root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }\na { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }\na:hover { text-decoration-thickness: 2px; }\n:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }\n.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }\n.skip:focus { top: 12px; }\n.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }\n.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }\n.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }\n.identity { text-align: right; font-size: 14px; }\n.identity span { display: block; color: var(--muted); }\n.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }\nnav { padding-top: 6px; }\n.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }\nnav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }\nnav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }\nnav a:hover { background: #eef1eb; }\nmain { min-width: 0; }\nh1, h2, h3, p { margin-top: 0; }\nh1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }\nh2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }\nh3 { font-size: 19px; }\np { margin-bottom: 14px; }\n.lead { font-size: 18px; color: var(--muted); max-width: 660px; }\n.muted, .hint { color: var(--muted); font-size: 14px; }\n.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }\n.welcome h2 { font: 29px/1.25 Georgia, serif; }\n.welcome p { max-width: 540px; }\n.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }\n.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n.summary-grid h2 { font-size: 16px; }\n.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }\n.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }\n.section { margin-top: 32px; }\n.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }\n.assignment-list h2 { font-size: 21px; margin: 13px 0; }\n.assignment-list h2 a { color: var(--ink); }\n.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }\n.record-meta strong { color: var(--ink); font-size: 15px; }\n.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }\n.done { background: #e5eee4; color: #295335; }\n.warning { background: #f9eddb; color: #754807; }\n.neutral { background: #eff1ee; color: #42584a; }\n.class-list { list-style: none; padding: 0; }\n.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }\n.class-list span { color: var(--muted); font-size: 14px; }\n.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }\n.button:hover, button:hover { background: #173f30; }\n.button span { margin-left: 20px; }\n.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }\n.deadline { margin: 24px 0; color: var(--muted); }\n.prose { white-space: pre-wrap; overflow-wrap: anywhere; }\n.messages .prose { margin: 18px 0; }\n.messages .muted { margin-bottom: 0; }\n.field { margin-bottom: 24px; }\nlabel { display: block; font-weight: 650; margin-bottom: 7px; }\ninput, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }\ninput[type=hidden] { display: none; }\ntextarea { resize: vertical; min-height: 150px; }\ninput[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }\n.form-panel { margin-top: 30px; }\n.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }\n.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }\n.error-summary a, .field-error { color: #8c241b; }\n.field-error { font-weight: 600; margin-bottom: 8px; }\n.error-summary ul { margin-bottom: 0; padding-left: 22px; }\n.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }\n.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }\n.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }\n.filters [aria-current] { background: var(--green); color: white; }\n.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }\nsummary { cursor: pointer; font-weight: 600; min-height: 28px; }\n.assignment-picker li { padding: 6px 0; }\ntable { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }\ncaption { text-align: left; padding: 14px 0; font-weight: 600; }\nth, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }\nthead th { background: #e9eee6; font-size: 13px; }\nth:first-child { width: 24%; }\nth:nth-child(2) { width: 27%; }\ntd .prose { font-size: 14px; }\n.missed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }\n.missed-list p { margin: 4px 0 8px; }\nfooter { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }\n@media (max-width: 700px) {\n    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }\n    .brand { font-size: 20px; gap: 8px; }\n    .brand-mark { width: 32px; height: 36px; }\n    .identity { font-size: 12px; max-width: 140px; }\n    .shell { display: block; padding: 0 20px 44px; }\n    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }\n    .nav-label { display: none; }\n    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }\n    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }\n    .summary-grid { grid-template-columns: 1fr; gap: 14px; }\n    .panel, .welcome { padding: 22px 20px; }\n    h1 { font-size: 32px; }\n    .lead { font-size: 16px; }\n    .class-list li { flex-direction: column; gap: 4px; }\n    caption { display: block; width: 100%; }\n    table, tbody, tr, td, tbody th { display: block; width: 100%; }\n    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }\n    tbody th:first-child { width: 100%; }\n    tbody th, td { padding: 6px 0; border: 0; }\n    footer { display: block; padding: 20px; }\n    footer span { display: block; margin-top: 5px; }\n}\n\n.assignment-heading { max-width: 860px; padding-bottom: 12px; }\n.assignment-overview {\n    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);\n    gap: 20px; align-items: start;\n}\n.instructions-panel { border-top: 4px solid var(--green); }\n.instructions-panel .prose { margin-bottom: 0; }\n.due-panel { background: #e9eee3; }\n.due-panel h2 { font-size: 15px; }\n.due-time { font-size: 19px; font-weight: 650; }\n.due-panel p:last-child { margin-bottom: 0; }\n.hand-in-panel { max-width: 760px; }\n.privacy-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; }\n.privacy-choice input { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--green); }\n.privacy-choice label { margin: 0; }\n.privacy-choice .hint { grid-column: 2; }\n.privacy-choice .field-error { grid-column: 1 / -1; }\n.privacy-label { margin-top: 14px; color: var(--green); font-size: 13px; font-weight: 700; }\n@media (max-width: 900px) {\n    .assignment-overview { grid-template-columns: minmax(0, 1fr); }\n}\n"
+        }
+      }
+    ]
+  }
+}

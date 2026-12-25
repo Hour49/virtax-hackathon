@@ -4,6 +4,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[allow(dead_code)]
+#[path = "../../../crates/updates/tests/past_us/kept.rs"]
+mod kept;
+#[allow(dead_code)]
 #[path = "../../../crates/updates/tests/run/outside.rs"]
 mod outside;
 mod says;

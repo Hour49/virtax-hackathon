@@ -73,8 +73,8 @@ def commit():
     return f'<p data-commit>Made from commit {said("git", "rev-parse", "HEAD")[:12]}{more}.</p>'
 
 
-def program():
-    """Compiles end-it for the browser."""
+def program(example="end-it"):
+    """Compiles this example of yours-updates for the browser. evidence/past-us/build asks for another one."""
     try:
         library = said("rustc", "--print", "target-libdir", "--target", TARGET).strip()
     except (OSError, subprocess.CalledProcessError) as error:
@@ -84,14 +84,14 @@ def program():
     # Messages of a failed check name files. Nobody has to know where they are on this computer.
     home = os.environ.get("CARGO_HOME") or Path.home() / ".cargo"
     flags = [f"--remap-path-prefix={ROOT}=.", f"--remap-path-prefix={home}=cargo", "-Cstrip=symbols"]
-    command = ["cargo", "build", "--release", "--locked", "-p", "yours-updates", "--example", "end-it", "--target", TARGET,
+    command = ["cargo", "build", "--release", "--locked", "-p", "yours-updates", "--example", example, "--target", TARGET,
                "--message-format", "json-render-diagnostics"]
     built = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True, env=os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)})
     if built.returncode:
         raise NotMade("the program can't be built, see above")
     for line in built.stdout.splitlines():
         message = json.loads(line)
-        if message["reason"] == "compiler-artifact" and message["target"]["name"] == "end-it":
+        if message["reason"] == "compiler-artifact" and message["target"]["name"] == example:
             return Path(message["executable"])
     raise NotMade("cargo did not say where the program is")
 

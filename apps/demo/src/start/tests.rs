@@ -66,6 +66,7 @@ fn settings(check: bool) -> Settings {
         system: "linux",
         free_memory: Some(LEAST_MEMORY),
         recorded: vec![],
+        owner_checks: vec![],
         most_new: crate::MOST_NEW,
     }
 }

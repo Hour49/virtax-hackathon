@@ -6,6 +6,8 @@ a test that stops everything would catch every fault, too. The [list](../plans/f
 ```bash
 evidence/faults/run.sh                  # needs Docker, uv and jq. About three minutes after the build. With names, only these lines
 OLD_LABEL=1 evidence/faults/run.sh      # the same with a release 2 that has not renamed the label "Deadline"
+ASK_ABOUT_NAMES=1 evidence/faults/run.sh  # the same without the rule about names. Only this test program knows the variable, never the app
+KEEP=evidence/past-us/recorded.json evidence/faults/run.sh H10    # also records two steps for the page "Try to get a mistake past us"
 python3 evidence/faults/show.py FILE    # a result file as the table below. With --steps F02: step by step
 python3 evidence/faults/test_show.py    # the counting itself
 ```
@@ -31,6 +33,18 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
   the guess before the run. The people are the same ten here, so it shows only that nothing broke, and not how the rule does in another school.
 - **Once more on 25 December, with the owner's checks of #374** ([result](results/2026-12-25-002547.json), commit 71e54468). They read old rows on the pages of single tasks and type only in
   the invented school. The table is the same in every line. F06 is noticed by `work.json` now and no longer by `pages.json`, which doesn't open that page any more.
+- **A change that we dropped, 25 December.** If a version looks different after an update, the owner sees its old and its new pages side by side, four pairs at most. We wanted to show each
+  difference once, in eight pairs at most ([#334](https://github.com/Hour49/virtax-hackathon/pull/334)). Before it ran we wrote down [three conditions](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md),
+  and that we drop the change if one of them does not hold. In one run of the forty lines ([result](results/2026-12-25-055325.json)) two did not, by a [script](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/pairs.py) that counts them:
+  - *Every place that differs is on a pair:* **no.** In H08, where the release now does by itself what the wish asked for, the eight pairs were used up, and the start page was on none.
+  - *The 8 harmless changes that a person is asked about need at most 20 pairs together:* **no, they needed 27.**
+  - *A page that shows the names of other pupils (F13) is not grouped with the right one:* yes. For this one the run was made without the rule about names (`ASK_ABOUT_NAMES=1`), because
+    that rule stops F13 before anybody is asked.
+
+  So the change is not in the app, and we did not tune it until it passed. A [second run](results/2026-12-25-055548.json) with the rule about names gave the same answers as the run of #374
+  above. Both ran on the code of #334 (commit 12897f60), and no published number comes from them.
+- **The same code without the rule about names,** `ASK_ABOUT_NAMES=1`, as something to compare with ([result](results/2026-12-25-061216.json), commit 699c7350, without the change above): only F13 and F14
+  have another answer than with the rule. A person is asked about them, and nothing stops them. In F07 one step has another reason, and it is stopped both times.
 
 The part below is the run before, without the rule.
 
