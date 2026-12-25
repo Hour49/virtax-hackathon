@@ -88,6 +88,7 @@ pub const HIDES: &str = "hides what other checks look for";
 /// The same, the other way round: after an owner's check, the ones of the wishes fail.
 pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
+pub const TOO_LARGE: &str = "shows a page that our tests can't read";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 /// Another build: the same page twice would be the same build.
@@ -171,6 +172,8 @@ pub struct Stage {
     pub database: Arc<FakeDatabase>,
     pub releases: Arc<FakeReleases>,
     pub builds: Arc<FakeBuildAgain>,
+    /// Builds versions again in place of `builds`.
+    pub real_builds: Mutex<Option<Arc<dyn BuildAgain>>>,
     pub checks: Arc<FakeChecks>,
     pub four_way: Arc<FakeFourWay>,
     pub old_with_new: Arc<FakeOldWithNew>,
@@ -233,9 +236,18 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             contract: 1.try_into().unwrap(),
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
         });
     }
     releases
+}
+
+/// Scene, step and reason, when a check fails in an app that does this.
+fn failure_of(text: &str) -> &'static [(u64, u64, FailureReason)] {
+    match text {
+        TOO_LARGE => &[(1, 1, FailureReason::PageTooLarge)],
+        _ => &[(1, 2, FailureReason::ExpectationFailed)],
+    }
 }
 
 fn check_of(who: &str) -> Check {
@@ -463,14 +475,15 @@ impl Eyes {
                 return Ok(run);
             }
             BROKEN => is_own,
+            TOO_LARGE => is_own || own == "main",
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
             HIDES => after_a_wish,
             DISTURBED => after_the_owner,
             _ => false,
         };
-        let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
-        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+        let planned = if fails { failure_of(&runs.text) } else { &[] };
+        Ok(check_run(check, planned).unwrap())
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
@@ -696,6 +709,7 @@ impl Stage {
         let stage = Self {
             visits: visits(eyes.clone(), speed.clone(), clock.clone()),
             builds: Arc::new(FakeBuildAgain::new(fleet.clone())),
+            real_builds: Mutex::default(),
             checks: Arc::new(FakeChecks::new(move |check, wish, world| {
                 checks.check(check, wish, world)
             })),
@@ -753,7 +767,7 @@ impl Stage {
         record.author = person(wish.people.first().unwrap_or(&"pupil-1"));
         record.parent = uses(wish.parent);
         let build = record.build.as_mut().unwrap();
-        build.check = check_of(TESTER);
+        build.check = check_of(TESTER).into();
         build.clean_point = run(self.fleet.publish(&new)).unwrap();
         build.files = [(page.path.clone(), Hash::of(&page.content))].into();
         let block = Block::New {
@@ -1015,8 +1029,9 @@ impl Stage {
     }
 
     fn written_first(&self) -> Arc<WrittenFirst> {
+        let real = self.real_builds.lock().unwrap().clone();
         Arc::new(WrittenFirst {
-            builds: self.builds.clone(),
+            builds: real.unwrap_or_else(|| self.builds.clone()),
             ledger: self.ledger.clone(),
             trouble: self.trouble.clone(),
         })
@@ -1211,7 +1226,7 @@ fn uses(id: &str) -> AppVersion {
 
 /// Looks into the ledger before each try: a try that nobody wrote down would be given away by a crash.
 struct WrittenFirst {
-    builds: Arc<FakeBuildAgain>,
+    builds: Arc<dyn BuildAgain>,
     ledger: Arc<FakeLedger>,
     trouble: Arc<Trouble>,
 }

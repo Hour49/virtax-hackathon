@@ -88,6 +88,7 @@ A hostile version of the class app tries each of these. **For each one, a second
 | X9 | Press "approve" from an app page | Separate addresses, one-time token, origin check |
 | X10 | Keep Alice's data and show it to Bob | Private forks. **In a shared VM this attack works, and we show that.** It is why sharing needs a review |
 | X11 | Fill the memory or the processor. Flood the data service with requests from one page | Limits per VM. At most 4 running data requests for each page |
+| X12 | Hand in a text that runs as a script in the teacher's page, in a version that forgot to escape it | Pages without scripts: the policy and the frame |
 
 ## Planted faults for the update tester
 
@@ -101,6 +102,67 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
 
+## One history, one checker
+
+At the end of a live update we count that each answered save is in the database once. That shows that nothing was lost. **It doesn't show that nobody saw it lost:** a page in between could have
+come without a save that was answered long before, or from the old release after one of the new. `evidence/history/check.py SAVES LOOKS` reads what the people of a run did and saw, and looks for that.
+It is only a reader of two files, so it costs a run nothing.
+
+**What the run writes down.** No page is opened for it.
+
+- `saves`, as today, one line for each save: `SENT ANSWERED TEXT HEARD`. The times are in ms, the text is `save-PERSON-NUMBER` and no text is there twice. HEARD is `saved`, `nothing` (we said that nothing was
+  saved), `refused` or `unknown`.
+- `looks`, one line of JSON for each page `/messages` that somebody opened and that came whole, with status 200:
+  `{"asked": 1798120981942, "had": 1798120982869, "who": "pupil-1", "release": "old", "saves": ["save-pupil-1-1"]}`. `saves` has each text as often as the page has it. A text is a whole paragraph, so
+  `save-pupil-1-10` is not taken for `save-pupil-1-1`. A page of ours that asks to wait is no look.
+- In the same file, when somebody puts a message away with their wish: `{"asked": ..., "had": ..., "who": "parent-1", "away": "save-pupil-1-1"}`. This line is there whatever the answer was: if it got
+  lost, the message can be away all the same.
+- **After each save that heard `saved`, its sender opens the page again,** at least 1 ms after the answer, and again until a whole page comes. Also at the end of the run. If none has come after
+  60 seconds, the run has failed.
+- Other fields may be there. The checker leaves them alone.
+
+All times come from one computer. **What overlaps in time is never a mistake:** "before" means that the one was over, by at least 1 ms, when the other one began.
+
+| Rule | It is broken if |
+|---|---|
+| `missing` | Somebody opened the page, and a save that they have to see is not on it, although it was **finished** before: it was answered with `saved`, or it was on a page of anybody |
+| `refused` | A save that heard `nothing` or `refused` is on a page |
+| `twice` | One save is on a page more than once |
+| `back` | Somebody has a page of the old release after one of the new |
+| `nowhere` | A page has a save that nobody sent, or that was sent only after the page was there |
+
+- **Who has to see a save:** whoever sent it, and everybody who has **any save of the same sender** on any page of the run, earlier or later. So somebody who only reads, and whose version is left on an
+  old copy of the data after the switch, is found: the newer saves are missing. For anybody else the checker claims nothing.
+- **This is a condition for the run:** all saves of one sender go to the same person, about the same pupil, and none is "Only for the teacher". And no right changes during a run.
+- **A save that heard `unknown`** may be there or not. As soon as it was on a page, it is finished, from the end of that page on, for everybody who has to see saves of this sender.
+- **A save that breaks `refused` or `nowhere` says nothing else:** it never has to be there, and having it on a page doesn't mean that somebody has to see the others of its sender.
+- **Put away:** for this message and this person, `missing` holds only on pages that were over before they asked for it. On a later page it may be there or not: it is there again if their wish could not
+  come along. All other rules stay, so it is still a mistake if a later page has it twice.
+- **One person can have two requests at once,** and two programs write into `looks`, so its lines are in no order. Some people stay on the old release for good. None of that is a mistake.
+
+**What it says.** One line for each broken rule: `WRONG RULE WHO TEXT`, then what shows it, with the times (for `back`, TEXT is `-`). At the end one line `N looks, M times a finished save had to be there, K of them across the switch`.
+"Across the switch" is a save that was finished before the first page of the new release, on a later page of the new release. Before it, one line for each person who has a look:
+`PERSON: N looks, K of them of the new release`. Of somebody who only reads, nothing else shows that their looks are not there.
+
+| It ends with | |
+|---|---|
+| 0 | No rule is broken, and none of the reasons for 2 holds |
+| 1 | A rule is broken, also if a reason for 2 holds. It says both |
+| 2 | **It proves nothing.** It says why, and names the save, the line or the file |
+
+**It proves nothing** in each of these cases, because a run whose looks are not there must never count as a good one:
+
+- M or K is 0.
+- **A save that heard `saved` has no later look by whoever sent it:** one that was asked for at least 1 ms after the answer. Then the looks end too early, or those of one person are lost.
+- A file is not there or a line can't be read. What the other lines show is still said, but only if the lost line can't be the reason for it: with one lost in `saves`, no text is "sent by nobody", and nothing
+  is said about a text that is there twice. With one lost in `looks`, nothing is `missing`, because somebody could have put it away.
+- The checker itself fails. Python would end with 1 then.
+
+**Limits.** It sees only what these people opened, so a mistake between two looks stays unseen. **It doesn't notice a message on the page of the wrong person:** whoever has it counts as somebody who
+has to see it. Golden path 3 is there for that. **It doesn't notice a recipient who never has any save of a sender,** from their first look to their last, and their line `PERSON: N looks` looks fine all the
+same. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest 1,000 messages (02, "Long lists"), so a run has to stay below
+that.
+
 ## The page "Try to break it"
 
 **Job:** a stranger sees in ten seconds what was tried against Wishtree, what stopped it, and what nothing stops. One HTML file, made from
@@ -111,7 +173,7 @@ server of ours. **Code:** `evidence/break-it/page`. **Tests:** `python3 evidence
 evidence/break-it/page --out break-it.html \
     --golden  evidence/golden-3/results/golden-3-2026-12-24-054254.txt \
     --attacks evidence/attacks/results/live-2026-12-24-0625.json \
-    --attacks evidence/attacks/results/offline-2026-12-24-1507.json \
+    --attacks evidence/attacks/results/offline-2026-12-24-2246.json \
     [--kills FILE]... \
     [--faults evidence/faults/results/2026-12-24-125242.json [--before FILE]]
 ```
@@ -174,12 +236,16 @@ with its version or "without virtax" with what the file says about the fake, the
   that still ended with another code than 0. The exit code is 1.
 - **A `note:` in the head** of a `--golden` or `--kills` file is shown by its group, after "The file says about itself:". So a file that was
   put together by hand can't pass as a run.
+- **In plain words:** the run 190446 failed because an app and its two snapshots were left over, and its checks say that only in numbers. The page says it in a sentence, with the
+  cause from `evidence/copy-switch/README.md`, because the file doesn't have it. Only this file gets the sentence, and only if every failed check is about what was left over
+  and the last count of the answered saves is as expected.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
   "Not as expected" also counts each kill with a `FAILED` line, and what a group says after "NOT AS EXPECTED."
 - **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why sharing
   will need a review first, and that sharing is not open yet.
 - **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
   Its title is "Try to break it · Wishtree".
+- **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. It has no others.
 
 | Line of a `--faults` file | `data-state` | What it says |
 |---|---|---|
@@ -296,7 +362,7 @@ part has to come after the rule for `/*`. **After publishing,** `curl -sI` on th
 
 ### What the page says and does
 
-1. The title is "End our server at any moment". The first sentence under it says that this is **the part of our server that carries out updates**.
+1. The name at the top leads to the front page. The title is "End our server at any moment". The first sentence under it says that this is **the part of our server that carries out updates**.
    These words are on the page once.
 2. **The strip** has one bar for each place. It has four parts with their names: copy, build and test each wish, switch, clear up. The switch gets half of
    the width, and the page says so. A bar shows by its height *and* its colour whether it is not tried yet, `none`, `old`, `new` or lost.
@@ -341,16 +407,18 @@ the same without the rule. **Not tried yet:** Safari and a real phone.
 
 ## The numbers in the README
 
-**Job:** a number in the table "What ran, and what didn't pass" of [README.md](../../README.md) can't be other than what the stored run says. An
-agent once compared them by hand and found four mistakes that nobody had seen. **Code:** `evidence/check-readme`, Python without packages.
-**Tests:** `evidence/test_check_readme.py`, which also checks the README itself, so `scripts-test/run` turns red with it.
+**Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
+by hand and found four mistakes that nobody had seen. Later "14 MiB against 22" could be changed to 21 and nothing turned red, because only the table was read, and the front page said "two of two runs" when the
+README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table and `evidence/test_check_beside.py` for the rest. Both also
+check the README itself, so `scripts-test/run` turns red with it.
 
 ```bash
 evidence/check-readme [--root DIR]      # DIR/README.md against the files below DIR. Without it: this repository
+evidence/check-readme --page INDEX.html # a built front page too. With "-" from a pipe: curl -s https://wishtree.bogdantruta.com | evidence/check-readme --page -
 ```
 
 - **A number** is written in digits, or is one of the words one to ten, sixty and twice, in a cell of that table. Not the ones in the address of a link, and not
-  the name of a release ("release 1"). Only this table and one sentence are read.
+  the name of a release ("release 1"). What is read outside of the table stands below.
 - **It is counted in the raw file,** never read from a text about it: no README.md, no RESULT.md, no printed or stored summary. If a raw file has a
   sum of its own ("35 checks, 1 failed") that doesn't fit its lines, that is an error too.
 - **One line for each number,** in the order of the table, below `== ` and the first cell of its row as plain text: `    ok` or `FAILED`, the number as the README has it, what was counted, what that is,
@@ -360,11 +428,11 @@ evidence/check-readme [--root DIR]      # DIR/README.md against the files below 
 
 | Row | Raw file | Counted there |
 |---|---|---|
-| An update | The file that the row links to, and its `-saves.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Those that did not pass: before the first that passed, between the first and the last, and after the last. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
+| An update | The file that the row links to, and its `-saves.txt` and `-looks.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Those that did not pass: before the first that passed, between the first and the last, and after the last. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved`, and that are on a page of the new release in `-looks.txt` and on no page twice: the script's own check would also have been ok if the database had answered with nothing |
 | The same update with mistakes that we planted | The file that the row links to. For how often it passed, all `golden-2-*.txt` beside it that name a wish with a planted mistake | The wishes that it names. Those that were stopped by the comparison alone: the wish's own check and the owner's checks had passed, and the owner was never asked about that build. Lines `ok` and all checks. Runs that passed, and earlier ones that didn't |
 | From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
-| 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| 31 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
 | The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
 | Faults that we planted | The one file in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | Faults, those that some test notices, harmless changes, those that the comparison stops. Planned lines |
@@ -375,9 +443,25 @@ its file), and the one wish and one update for Pixelfed (the releases named in i
 
 When a row gets a new run, its raw file changes here, in the command and in the README together.
 
+**Outside of the table,** below `== Outside of the table`: each number in digits has to be counted, or the command is red with "nobody counts this number". A number in words ("twice", "three times") is
+compared only where the command knows the sentence, because most of them are no results ("in one moment"). **So a new sentence with a result in words, such as "nine of ten wishes survived", is never red:** a new result
+is written in digits. The help text of the command says so too. If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
+changes its words in the command. A number is found also in "14MiB", "_14_" and "(14)". Not read: code, notes in `<!-- -->`, days, years and the marks 1 to 4 of the picture in brackets, versions, "release 2", and what a computer needs
+("4 GB", "4 processors"), also where such a number would be a result. Counted there: how often the update and the way from a sentence to a
+yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, those that git alone merged without a conflict and the pages that were unavailable after it (`move/result.json` of first test 2), the merges of three older projects (`evidence/others/`, typed from the figure of a paper and not measured by us), the faults, the answered saves of the newest run with kills, the latest save in a copy of the database, and what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages).
+
+**Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
+
+**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
+All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
+
+**A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
+number that it has and the one that the runs have, also when it was right on the day when it was made. It is no part of the tests of the README, because the page that is online is not in the repository: run
+it before each deploy, and after it on the page that is online.
+
 **The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust, about 126,000 of them tests
 and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
-count in the last line. They are checked without the table too, and the table without them.
+count in the last line. They are checked without the table too, and the table without them. They stay the last part.
 
 - **The first day** is the author date of the first commit, the day as it is written there. In the output both are written as 2026-12-23.
 - **The two numbers** are counted with git, at the last commit of the day that the sentence names: along the first parents of `HEAD`, the newest one whose committer date, as it is written there, is not after that
@@ -389,8 +473,9 @@ count in the last line. They are checked without the table too, and the table wi
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
-- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, and the sentence about the first commit and the lines of Rust in the history.
+- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, each number in digits outside of it and in the front page's own words, and the sentence about the first commit and the lines of Rust in the history.
 - [ ] Every attack has both runs: defence on, defence off.
+- [ ] `evidence/history/test_check.py` passes, and a live update is checked by `evidence/history/check.py`.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
 - [ ] The page "End our server" is made by one command. Its program says the same natively and in the browser, no answered save is lost at any
       place, and without the rule some are.

@@ -16,6 +16,8 @@ mkdirSync(pictures, { recursive: true });
 const SIZES = [
   { width: 1920, height: 1080, schemes: ["light", "dark"] },
   { width: 1280, height: 800, schemes: ["light", "dark"] },
+  // So high that the width limits the drawing: no empty room is left beside it.
+  { width: 1280, height: 1024, schemes: ["light"] },
   { width: 390, height: 844, schemes: ["light", "dark"] },
 ];
 const TABS = 3;
@@ -29,8 +31,14 @@ function look() {
   const texts = seen(".sky svg text");
   const labels = seen(".sky svg .l");
   const signs = seen(".sky svg [data-at] .s, .sky svg [data-at] .o, .sky svg .leaf, .sky svg .knot");
+  // A drawing that cuts nothing off lets its words reach into the page's margin, up to the edge of the window.
+  const room = (svg) => {
+    const { left, right, top, bottom } = box(svg);
+    if (getComputedStyle(svg).overflowX !== "visible") return { left, right, top, bottom };
+    return { left: 0, right: document.documentElement.clientWidth, top, bottom };
+  };
   const cut = texts.filter((one) => {
-    const [it, sheet] = [box(one), box(one.closest("svg"))];
+    const [it, sheet] = [box(one), room(one.closest("svg"))];
     return it.left < sheet.left - 1 || it.right > sheet.right + 1 || it.top < sheet.top - 1 || it.bottom > sheet.bottom + 1;
   });
   const lines = labels.flatMap((one) => [...one.querySelectorAll("text")]).filter((one) => box(one).width > 0);
@@ -57,7 +65,7 @@ async function one(browser, kind, page, { width, height, colorScheme }) {
   tab.on("console", (line) => line.type() === "error" && wrong.push(line.text()));
   await tab.goto(pathToFileURL(resolve(folder, page)).href);
   const found = await tab.evaluate(look);
-  const what = `${page.replace(".html", "")}-${width}-${colorScheme}-${kind}`;
+  const what = `${page.replace(".html", "")}-${width}x${height}-${colorScheme}-${kind}`;
   await tab.screenshot({ path: `${pictures}${what}.png`, fullPage: width < 800 });
   await tab.close();
   const { trees, ends, ...bad } = found;
@@ -142,7 +150,7 @@ async function visit(kind) {
 }
 
 const all = (await Promise.all(Object.keys(BROWSERS).map(visit))).flat();
-const wide = all.filter((one) => one.what.includes("-1920-"));
+const wide = all.filter((one) => one.what.includes("-1920x"));
 if (wide.length) console.log(`at 1920x1080 picture and legend end at ${Math.max(...wide.map((one) => one.ends))} px or above`);
 const wrong = all.filter((one) => one.wrong.length);
 for (const { what, wrong: why } of wrong) console.log(`${what}: ${why.join("; ")}`);

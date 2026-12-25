@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use yours_core::formats::change::FilePath;
-use yours_core::formats::check::Check;
+use yours_core::formats::check::SavedCheck;
 use yours_core::ids::{BuildHash, Hash, ReleaseId};
 use yours_core::version::BuiltOn;
 
@@ -30,7 +30,7 @@ fn files(all: &[(&str, &str)]) -> Files {
 }
 
 /// A check whose names are these links and headings, and with one scene that opens `page`.
-fn check_with(links: Value, headings: Value, page: &str) -> Check {
+fn check_with(links: Value, headings: Value, page: &str) -> SavedCheck {
     let check = json!({
         "version": 1,
         "names": {
@@ -49,11 +49,11 @@ fn check_with(links: Value, headings: Value, page: &str) -> Check {
     serde_json::from_value(check).unwrap()
 }
 
-fn check() -> Check {
+fn check() -> SavedCheck {
     check_with(json!(["Steps"]), json!([]), "/")
 }
 
-fn hash(on: &BuiltOn, files: &Files, check: &Check) -> BuildHash {
+fn hash(on: &BuiltOn, files: &Files, check: &SavedCheck) -> BuildHash {
     BuildHash::of(on, files, check).unwrap()
 }
 
@@ -117,7 +117,7 @@ fn the_order_of_adding_and_a_restart_change_nothing() {
     assert_eq!(first, hash(&on, &files(&[STYLE, PAGE]), &check()));
 
     let stored = serde_json::to_string(&(&on, files(&[PAGE, STYLE]), check())).unwrap();
-    let (on, files, check): (BuiltOn, Files, Check) = serde_json::from_str(&stored).unwrap();
+    let (on, files, check): (BuiltOn, Files, SavedCheck) = serde_json::from_str(&stored).unwrap();
     assert_eq!(first, hash(&on, &files, &check));
 }
 

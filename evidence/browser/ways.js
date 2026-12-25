@@ -18,6 +18,7 @@ export async function tryWays(browser, ways = WAYS, state = {}) {
   const byLabel = new Map();
   const stage = await startStage({
     name: "localhost",
+    scripts: true, // most ways out are scripts
     outer: (label, path) => {
       const run = runs.get(path.match(/^\/run\/(\d+)$/)?.[1]);
       // Without an address of its own, our page is where the app is.

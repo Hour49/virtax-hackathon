@@ -12,8 +12,8 @@ uses none of our crates, so that both can use it.
 
 - **Keep `html5ever` out of the log, warnings too.** It writes a warning for each tag and text that has no place in a table:
   one page made it write 209,302. At debug level it also logs the words of the page. `control` drops all of it.
-- Reading is plain computing and blocks its thread. On a hostile page that can take about 0.25 s, which is an estimate from
-  the slowest pages that we tried.
+- Reading is plain computing and blocks its thread. The slowest page of 3,490 KiB that we tried took about 0.3 s of a processor
+  in a release build and 2.3 s in a debug build (25 December 2026, five pages at once on a busy desktop, one run).
 - It knows no styles and no scripts. A page can hide a text with a style, and we still see it.
 
 - `tree` gives out types of `scraper`. Take the same version of it, without its default features.
@@ -42,8 +42,8 @@ A page over one of them is `TooMuch`. We don't know then what stands on it, so i
 
 | Limit | Why |
 |---|---|
-| 512 KiB of source | The largest page. A table of 1,900 rows with a form in each fits |
-| 100,000 parts: elements and attributes | A few bytes can become many elements, because the parser opens each `<b>` that was never closed again in every paragraph. 27 KB can become 4 million elements |
+| 3,500 KiB of source | The largest page. The longest list of messages has to fit (spec 02, "Long lists"): 400 KiB of text, in which each `"` needs six bytes, are 2,400 KiB. 1 KiB of markup for each of the 1,000 messages, and 100 KiB for the rest of the page |
+| 100,000 parts: elements, attributes and comments | A few bytes can become many elements, because the parser opens each `<b>` that was never closed again in every paragraph. 27 KB can become 4 million elements |
 | 256 elements inside each other | We go through the page by calling ourselves. Without an end, that would crash the whole program |
 | 64 KiB of source that adds nothing to the page | One huge tag, or end tags of nothing. The parser works, and nothing else counts it |
 | 500 different names of over 7 bytes | The parser keeps them in a table with short lists, and a page can choose names that all end up in one list |

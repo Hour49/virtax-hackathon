@@ -22,6 +22,8 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 - **control** is one process with strict modules inside. It serves pages, runs the wish builder and the update tester, manages machines, and decides who may read what.
 - **doorman** is a very small program that runs as a virtax host service. Its only job is to say which VM is calling.
 - **Each version of the app** runs in its own VM. It has no route to the database, to the internet or to other VMs.
+- **The addresses:** `app`, `try` and `manage` show our own pages. `<random>` is a closed frame with something in it that a version may have written: the app itself inside `app` and `try`, and two kept pages side by side for the owner inside `manage` ([03](specs/03-router.md)).
+- **`sharing` and `[VM: shared]` are not open yet.** The rules are written, and nobody can share a version so far ([KNOWN.md](KNOWN.md)).
 
 ## Decisions
 
@@ -35,7 +37,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | D6 | AI-written checks are data, not programs | A check runs outside the VM. If it were code, hostile code would run on our server | Checks can only use the steps we support |
 | D7 | The data service offers typed operations, never SQL | Rules live in one place, and old versions obey new rules | We write the operations for each app |
 | D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system. virtax allows servers with nested virtualization | Slower. Published timings must say so. Tried on 24 December 2026 with virtax 0.1.19: forks, sleep, wake and host services work there |
-| D9 | The class app is written in PHP on `php:8.5-apache`, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | First test 1 measures whether that is true on virtax |
+| D9 | The class app is written in PHP on `php:8.5-apache`, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | Tried on virtax 0.1.19 in a nested VM on a desktop, with a stand-in app: in ten runs a changed file was served on the first request each time, and that added about 2 MiB to the fork ([spikes/live](../spikes/live/README.md)) |
 | D10 | The overcommit ratio is chosen when virtax is installed. We choose the size of each machine, and a fork has the size of its point | virtax starts a machine only if its declared size fits beside the memory in use, and if all declared sizes together stay under the server's memory times the ratio ([01](specs/01-fleet.md), "Room") | Changing the ratio means stopping every machine |
 
 ## Layers
@@ -65,11 +67,13 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/sharing` | Matching, factory, approval | `core` |
 | `crates/adapters/*` | The real side of each port | `core`, tokio, `tokio-stream`, `sha2`, `postgres-protocol`, `rustix` (only to end a program that we have started, with its children), and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
-| `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper` |
+| `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper`. `testkit` only in its tests and behind the feature `offline` |
 | `apps/doorman` | The host service | `core`, tokio, `hyper` and `tonic` with their helpers, virtax's `hosted.proto`. No database library |
 | `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
 
 **Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.
+
+**`control` has no fakes in it.** `cargo build -p control` makes a program that knows only the `live` profile. This is a rule for `control` only: a program that is made of fakes on purpose, such as a demo, depends on `testkit` itself and puts them into `wiring::Ports`. So `Ports`, `mount_with` and `SystemIds` are there without the feature. The `offline` profile runs on the fakes and needs `--features offline`. Without the feature, `control` refuses that profile, ends with an error code and prints the whole command to copy, with the feature in it. The tests turn the feature on by themselves, so a plain `cargo test` still runs every test of the offline profile. The people on the sign-in page and the time in a test world come from `contracts/seed.json`, which also fills the live database.
 
 **Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. `pages` is no feature: `checks` and `updates` need the same reader for hostile pages, so it has a crate of its own. `steps` is there for the same reason: both do the same steps on a page. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
 
@@ -91,6 +95,7 @@ No shared suite yet: `Releases`, `OpenYeses`, `FourWay`, `RecordsOfPeople`, `Old
 | `Identity` | Which VM has this address? | doorman | A table |
 | `LiveStore` | Reads, and **one** `save` call that does the whole save transaction of [02](specs/02-data-service.md). Also sessions, jobs, and who uses which version | Postgres | In memory. It cannot prove locking, so that is tested on real Postgres |
 | `ReleaseState` | Close and open the gate, run database changes, the switch, read which release is live | Postgres | In memory |
+| `Names` | Who is in the school of a world, for the comparison of an update | Postgres | The same people as `LiveStore`'s |
 | `Rebuild` | Make a version again on a new parent | `crates/wishes` | Fixed answers |
 | `Observations` | The data operations a machine made, and the pages it returned | `apps/control`, with `crates/access` and `Dialer` | A list |
 | `Releases` | Read a release and what the owner says about it | A folder, read by `apps/control` | A list |

@@ -12,7 +12,6 @@ use control::wiring::recovering::Recovering;
 use control::wiring::tidying::Tidying;
 use control::wiring::{WiringError, live};
 use std::collections::BTreeSet;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -186,11 +185,11 @@ async fn tidying_removes_what_the_ledger_does_not_explain() {
 /// Otherwise they would remove each other's machines.
 #[tokio::test]
 async fn two_ledgers_never_share_a_mark() {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let folder = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let mut marks = Vec::new();
     for file in ["mark-one.sqlite", "mark-other.sqlite", "mark-one.sqlite"] {
         let mut real = real();
-        real.ledger_file = folder.join(file);
+        real.ledger_file = folder.path().join(file);
         marks.push(live::marked(&real).await.unwrap().mark);
     }
     assert!(marks[0].starts_with(&real().virtax.mark));

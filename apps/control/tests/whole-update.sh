@@ -4,9 +4,15 @@
 # and under 300 MB.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
+#
+# With TAKE_FACTS, an empty folder, it is a rehearsal of the film: demo/record/update-take.sh, started beside this with
+# the same folder, presses the owner's buttons (take-hooks.sh). Every check is the same.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+die() { echo "whole update: $*" >&2; exit 1; }
+. "$ROOT/apps/control/tests/take-hooks.sh"
+take_folder_is_empty
 RUN=whole-update-$$-$RANDOM
 cd "$ROOT"
 
@@ -24,6 +30,7 @@ clean() {
     [ -z "$left" ] || docker image rm -f $left >/dev/null || code=1
     docker network rm "$RUN" >/dev/null 2>&1 || true
     rm -r "${work:?}"
+    take_hears over "$code" || true
     if [ "$code" = 0 ]; then echo "whole update: passed, $SECONDS s"; else echo "whole update: FAILED in $part, exit $code, $SECONDS s"; fi
     exit "$code"
 }
@@ -40,6 +47,8 @@ docker build -q -t "$RUN:plain" infra/images/postgres >/dev/null
 # A point is a disk as after a power cut, so each copy recovers first. Postgres then syncs every file on its own, which
 # takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
 printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
+# For a copy, which gets the data of a point.
+printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN:postgres" | docker build -q -t "$RUN:postgres-empty" - >/dev/null
 for release in "release-1 class-app" "release-2 class-app-v2"; do
     read -r id guest <<<"$release"
     docker build -q -t "$RUN:plain" "guests/$guest" >/dev/null
@@ -59,16 +68,26 @@ releases/make --to "$work/releases" --image "release-1=$VX_UPDATE_release_1" --i
 jq --arg work "$work" --arg app "$VX_UPDATE_release_1" --arg database "$(named postgres c)" \
     '.ledger_file = $work + "/ledger.sqlite" | .releases = $work + "/releases"
     | .app_image = $app | .database_image = $database' apps/control/profiles/live.json >"$work/live.json"
+# Somebody has to be allowed to press "Begin" on the owner's page.
+if is_filmed; then
+    jq '.owners = ["teacher-1"]' "$work/live.json" >"$work/with-owner.json"
+    mv "$work/with-owner.json" "$work/live.json"
+fi
 
 export VX_UPDATE_GATEWAY VX_UPDATE_release_1 VX_UPDATE_release_2
 export VX_UPDATE_RUN=$RUN VX_UPDATE_PROFILE=$work/live.json VX_UPDATE_SCRATCH=$work/apps
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
+cd apps/control
+echo "== the stand-in's points"
+part="the stand-in's points"
+CARGO_MANIFEST_DIR=$PWD timeout -k 5 120 "$test_program" --ignored --nocapture points:: &
+program=$!
+wait "$program"
 echo "== the update"
 part='the update'
-cd apps/control
-CARGO_MANIFEST_DIR=$PWD timeout -k 5 1000 "$test_program" --ignored --nocapture &
+CARGO_MANIFEST_DIR=$PWD timeout -k 5 "$(is_filmed && echo 2400 || echo 1000)" "$test_program" --ignored --nocapture --skip points:: &
 program=$!
 code=0
 wait "$program" || code=$?

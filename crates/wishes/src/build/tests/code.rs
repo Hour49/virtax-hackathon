@@ -12,7 +12,6 @@ use yours_core::access::Role;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::check::{Check, Failure, FailureReason, StepKind};
 use yours_core::ids::{Hash, PointId};
-use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Question;
@@ -20,7 +19,7 @@ use yours_core::ports::versions::CheckError;
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{MadeBy, Sharing, VersionRecord, WishState};
-use yours_testkit::build::{built, family, file, person, release, version};
+use yours_testkit::build::{family, file, looks_for, person, release, renamed, version};
 use yours_testkit::model::Recording;
 use yours_testkit::run;
 
@@ -43,7 +42,7 @@ fn check_in(answer: &str) -> Check {
     serde_json::from_value(answer["check"].clone()).unwrap()
 }
 
-fn checked(end: Result<End, crate::build::NotYet>) -> Checked {
+pub fn checked(end: Result<End, crate::build::NotYet>) -> Checked {
     match end {
         Ok(End::Checked(checked)) => *checked,
         other => panic!("{other:?}"),
@@ -526,34 +525,16 @@ fn a_wish_cannot_approve_itself() {
 
 /// An accepted version with one page more than its parent, and a check that looks for this page.
 fn accepted(setup: &mut Setup, id: &str, parent: AppVersion) -> PointId {
-    let ledger = setup.fakes.ledger.clone();
-    let from = match &parent {
-        AppVersion::Main => {
-            run(ledger.base(&release("release-1")))
-                .unwrap()
-                .unwrap()
-                .point
-        }
-        AppVersion::Wish(parent) => setup.record(parent).build.unwrap().clean_point,
-    };
-    let page = file(&format!("pages/{id}.php"), &format!("Page of {id}\n"));
-    let build = NewBuild {
-        version: version(id),
-        parent: from,
-        files: vec![page],
-    };
-    let point = run(setup.fakes.fleet.publish(&build)).unwrap();
-    let mut row = VersionRecord {
-        parent,
-        ..built(id)
-    };
-    let build = row.build.as_mut().unwrap();
-    build.clean_point = point.clone();
+    let page = format!("CHANGE 1\nNEW pages/{id}.php\nCONTENT\nPage of {id}\nEND\nDONE");
+    let machines = &setup.fakes.machines;
+    let row = machines.add_version(id, parent, "release-1", &page);
     let check = CHECK.replace("My notes", &format!("Page of {id}"));
-    build.check = check_in(&check.replace("Hello", id));
-    run(ledger.save_version(&row)).unwrap();
+    let check = check_in(&check.replace("Hello", id));
+    machines.change_version(id, |row| {
+        row.build.as_mut().unwrap().check = check.into();
+    });
     setup.fakes.nothing_is_ours();
-    point
+    row.build.unwrap().clean_point
 }
 
 #[test]
@@ -585,7 +566,8 @@ fn a_wish_on_a_wish_passes_both() {
         let own = if *id == wish().family {
             check_in(CHECK)
         } else {
-            setup.record(&version(id.as_str())).build.unwrap().check
+            let build = setup.record(&version(id.as_str())).build.unwrap();
+            build.check.to_run().clone()
         };
         assert_eq!(found.check, own);
     }
@@ -603,6 +585,32 @@ fn a_wish_on_a_wish_passes_both() {
     let note = "This part of the test belongs to an earlier wish. It worked before your change.";
     let failure: Failure = serde_json::from_str(what.strip_prefix(note).unwrap()).unwrap();
     assert_eq!(failure.reason, FailureReason::NotFound);
+}
+
+/// An update has given a label another text since they were made, and their pages have the new one. With the frozen
+/// check, no change on top of them could pass.
+#[test]
+fn an_earlier_wish_is_asked_with_the_labels_that_its_app_has_now() {
+    let answers = vec![check_says(1, CHECK), code_says(1, CODE)];
+    let mut setup = Setup::new(app(), answers, honest);
+    accepted(&mut setup, "first", AppVersion::Main);
+    accepted(&mut setup, "second", AppVersion::Wish(version("first")));
+    // Another text in each, so nobody can take the one for the other.
+    for (id, now) in [("first", "Shade"), ("second", "Tone")] {
+        let mut row = setup.record(&version(id));
+        let build = row.build.as_mut().unwrap();
+        build.check = renamed(&looks_for(&build.check, "Colour"), "Colour", now);
+        run(setup.fakes.ledger.save_version(&row)).unwrap();
+    }
+    let parent = AppVersion::Wish(version("second"));
+    checked(setup.start_with(NewWish { parent, ..wish() }));
+    let runs = setup.runs();
+    for id in ["first", "second"] {
+        let its = setup.record(&version(id)).build.unwrap().check;
+        let asked = runs.iter().filter(|one| one.family == Some(family(id)));
+        let asked: Vec<_> = asked.map(|one| &one.check).collect();
+        assert_eq!(asked, [its.to_run(); 2], "{id}");
+    }
 }
 
 #[test]
