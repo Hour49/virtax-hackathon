@@ -562,7 +562,7 @@ mod tests {
             ("fopen(path($a, 'r'), 'w');", true),
             ("fopen(path($a, 'w'), 'r');", false),
             ("fopen(\"{$a['x']}/b\", 'w');", true),
-            ("$a = [fopen(...), 'w'];", false),
+            ("both(fopen(...), 'w');", false),
         ] {
             let found = found(&format!("<?php\n{code}\n"));
             assert_eq!(found.is_some(), is_found, "{code}");
