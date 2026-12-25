@@ -19,12 +19,12 @@ and not yet what we measured: in our first test, with scripts and before our pro
 demo/start
 ```
 
-It says what to open, and plays what an AI answered to [three wishes](docs/DEMO.md) on 24 December. The test after that is real: the check has to fail without the wish and pass with it.
-Then you try it, and keep it or not. Containers stand in for virtax, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
+It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. Any other wish comes back. The test after that is real: the check has to fail without the wish and pass with it.
+Then you try it, and keep it or not. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
-and its check runs on invented data, not on those forks.
+its check runs on invented data, and the comparison on forks of the live database.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
@@ -110,9 +110,9 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 
 | We need | We use | Code |
 |---|---|---|
-| To test an update on real data while people work | A point of the running database machine, and forks of it | [`copy`](crates/updates/src/copy/mod.rs) |
+| To test an update on real data | A point of the running database machine, and forks of it | [`copy`](crates/updates/src/copy/mod.rs) |
 | To know who is asking | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
-| A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
+| A version that starts warm | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. The more often it has slept, the sooner it is removed | [`policy`](crates/fleet/src/policy/mod.rs) |
 
@@ -139,7 +139,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 - An attack has to work without its defence, or stopping it proves nothing.
 - The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
-More: [one text for each part](docs/specs), and [the plan](SPEC.md).
+More: [each part](docs/specs), [the plan](SPEC.md).
 
 **Ten minutes? Three files:**
 
@@ -160,9 +160,9 @@ cargo test
 
 The first command is for an update by our real code, with a fake app and fake machines: sign in as Mira Lumen,
 open "Updates", type `offline-2` and press "Begin". On an empty computer (a Debian 13 container
-with only git, curl, gcc and Rust) we have tried only this command, before it needed `--features offline`.
+with only git, curl, gcc and Rust) we have tried only this command, and our page answered, before it needed `--features offline`.
 
-`cargo test` leaves a `control` with fakes in it: `cargo build -p control` makes the real one again.
+`cargo test` leaves a `control` with fakes: `cargo build -p control` makes the real one.
 
 **With Docker and Python 3,** on Linux:
 
@@ -198,7 +198,7 @@ Coding agents wrote most of the code, tests and texts. People set the goals and 
 
 Our rule: an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
-<!-- MISSING: what a person has read (ask owner) -->
+<!-- MISSING: read by whom -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
 ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
 
