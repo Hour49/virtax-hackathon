@@ -40,10 +40,11 @@ do the AI's stored answers do when the checks know the new name?
 - **In wish 4 we know a gap that its check doesn't see.** The person wants what is still to do at the top. The update has a second list of tasks,
   "Upcoming work", and the AI didn't sort that one. This version would have gone to the person with a passed check. A judge might call that lost, and
   lost unnoticed is the worst outcome of the plan.
-- **What the product lacks.** An update hands in a list of its renamed data operations, which a person reviews
-  ([contracts/release](../../contracts/release/README.md)). For a renamed label there is no such list, so the owner would have to find the frozen checks
-  that use it and change them by hand. The new name has to get into the app's list of names too (`contracts/check/app-names.json`): the product's own
-  runner refuses all six checks with the new label, because it isn't there. By the contract that is right. So this section rests on `stand_in.py` alone.
+- **What the product lacked then.** An update hands in a list of its renamed data operations, which a person reviews
+  ([contracts/release](../../contracts/release/README.md)). For a renamed label there was no such list, so the owner would have had to find the frozen
+  checks that use it and change them by hand. Since #144 a release names its renamed labels too, a person reviews them, and an update gives such a
+  check the new text. The new name was not in the app's list of names either (`contracts/check/app-names.json`): the product's own runner refused all
+  six checks with the new label. By the contract that was right. So this section rests on `stand_in.py` alone.
 
 Command: `uv run renamed.py run --release2 <checkout>`. It printed `run/output-renamed.txt`, and every run is in `run/renamed/`.
 
