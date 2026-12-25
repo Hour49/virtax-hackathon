@@ -4,6 +4,7 @@
 
 use super::Found;
 use super::became::{MAX_WORDS, Place, WORD, Way, Word};
+use super::columns::Column;
 use super::lists::{
     self, Item, Looks, Order, Reading, how_often, is_like, same_difference, value_fits,
 };
@@ -101,7 +102,7 @@ const SPACES: [char; 4] = [' ', '\t', '\n', '\r'];
 const BETWEEN: [char; 10] = ['|', '/', '-', '–', '—', '·', ',', '.', ':', ';'];
 
 /// No row has so many cells. So the second cell of a table that stands in the third cell of a row has a number of its own.
-const CELLS: usize = 1 << 20;
+const CELLS: Column = 1 << 20;
 
 /// A namespace and a name in it. An `a` in a drawing is not the `a` of a page.
 pub(super) type Name<'a> = [&'a str; 2];
@@ -129,7 +130,7 @@ pub(super) struct Element<'a> {
     /// row on, and it is asked only once.
     way: usize,
     /// Which cell of its row it is, counted from 1. 0: it is no cell.
-    cell: usize,
+    cell: Column,
     /// How many nodes it is with all that is in it, and if any of them says something. Every list around it asks for these too.
     size: usize,
     says_something: bool,
@@ -351,7 +352,7 @@ impl<'a> Node<'a> {
     fn add_words<'n>(
         &'n self,
         around: usize,
-        column: usize,
+        column: Column,
         words: &mut Vec<Word<'n>>,
         looks: &Looks,
     ) {
@@ -662,7 +663,7 @@ impl<'a> Reader<'a, '_> {
                 }
                 Parsed::Element(_) => {
                     let is_cell = is_one_of(child, &["td", "th"]);
-                    cells += usize::from(is_cell);
+                    cells += Column::from(is_cell);
                     let cell = if is_cell { cells } else { 0 };
                     let child = ElementRef::wrap(child);
                     nodes.extend(child.map(|child| self.element(child, is_exact, cell)));
@@ -674,7 +675,7 @@ impl<'a> Reader<'a, '_> {
         nodes
     }
 
-    fn element(&mut self, source: ElementRef<'a>, is_exact: bool, cell: usize) -> Node<'a> {
+    fn element(&mut self, source: ElementRef<'a>, is_exact: bool, cell: Column) -> Node<'a> {
         let element = source.value();
         let name = [&*element.name.ns, &*element.name.local];
         let attributes = element.attrs.iter();
