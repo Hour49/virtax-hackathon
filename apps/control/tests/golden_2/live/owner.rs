@@ -272,31 +272,32 @@ fn encoded(text: &str) -> String {
     text.bytes().map(|byte| format!("%{byte:02X}")).collect()
 }
 
-/// The wishes that the button `HAVE_READ` counts for, each with what the owner reads about it. Empty if the page does
-/// not ask for it.
+/// The wishes that the button `HAVE_READ` counts for, each with the step that the owner reads about it. Empty if the page
+/// does not ask for it. The list above the button has to show these wishes and no others, in this order.
 pub fn to_read(page: &str) -> Result<Vec<(String, String)>, String> {
     let Some(form) = form_of(page, HAVE_READ) else {
         return Ok(vec![]);
     };
     let list = hidden(form, LIST).ok_or("the list does not say which builds are on it")?;
+    let wishes = list.split_whitespace();
+    let wishes: Vec<_> = wishes.filter_map(|one| one.split(':').next()).collect();
     // A person reads what is above the button.
     let above = page.split(&format!("action=\"{HAVE_READ}\"")).next();
-    let steps = above.unwrap_or_default().split(CAN_NOT_SEE).skip(1);
-    let steps: Vec<_> = steps.filter_map(|one| one.split('<').next()).collect();
-    let wishes: Vec<_> = list.split_whitespace().collect();
-    if wishes.is_empty() || wishes.len() != steps.len() {
-        let (many, shown) = (wishes.len(), steps.len());
+    let items = above.unwrap_or_default().split("<li data-wish=\"").skip(1);
+    let shown: Vec<_> = items
+        .filter_map(|item| {
+            let (wish, says) = item.split_once('"')?;
+            Some((wish, between(says, CAN_NOT_SEE, "<")?.trim()))
+        })
+        .collect();
+    if wishes.is_empty() || !shown.iter().map(|(wish, _)| wish).eq(&wishes) {
         return Err(format!(
-            "\"I have read this\" counts for {many} wishes, and the owner reads about {shown}"
+            "\"I have read this\" counts for {wishes:?}, and the owner reads about {shown:?}"
         ));
     }
-    let wishes = wishes
-        .iter()
-        .map(|one| one.split(':').next().unwrap_or_default());
-    let steps = steps.iter().map(|step| step.trim());
-    Ok(wishes
-        .zip(steps)
-        .map(|(wish, step)| (wish.to_owned(), step.to_owned()))
+    let all = shown.iter();
+    Ok(all
+        .map(|(wish, step)| ((*wish).to_owned(), (*step).to_owned()))
         .collect())
 }
 

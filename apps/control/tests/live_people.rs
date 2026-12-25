@@ -528,16 +528,19 @@ async fn whoever_leaves_the_button_to_the_pointer_checks_the_same_and_presses_no
     assert_eq!((lines.is_err(), pressed), (true, [0, 0]));
 }
 
+/// What the list shows: each wish with its step.
+type Shown<'a> = &'a [(&'a str, &'a str)];
+
 /// The page of the update with a list of these wishes, and a question about `steps`. Gives what the owner got, and the
 /// forms that they sent with "I have read this".
 async fn owner_reads(
     list: &str,
-    steps: &[&str],
+    shown: Shown<'_>,
     mistaken: &[&str],
     presses: Presses,
 ) -> (Result<Vec<String>, String>, Vec<String>) {
-    let shown = steps.iter().map(|step| {
-        format!("<li>A wish<p>With live data, nobody could do its own check from here on: {step}</p></li>")
+    let shown = shown.iter().map(|(wish, step)| {
+        format!("<li data-wish=\"{wish}\">A wish<p>With live data, nobody could do its own check from here on: {step}</p></li>")
     });
     let button = |action: &str, more: &str| {
         format!(
@@ -575,15 +578,15 @@ async fn owner_reads(
 }
 
 const TWO: &str = "put-away:b1 notes:b2";
-const TWO_STEPS: [&str; 2] = [
-    "journey check, step 2, on /messages",
-    "journey check, step 4",
+const SHOWN: [(&str, &str); 2] = [
+    ("put-away", "journey check, step 2, on /messages"),
+    ("notes", "journey check, step 4"),
 ];
 
 /// Without it, the update waits for ever: these wishes have no page of their own (#374).
 #[tokio::test]
 async fn the_owner_reads_what_nobody_saw_and_there_is_a_line_for_each_wish() {
-    let (lines, forms) = owner_reads(TWO, &TWO_STEPS, &[], Presses::Program).await;
+    let (lines, forms) = owner_reads(TWO, &SHOWN, &[], Presses::Program).await;
     let lines = lines.unwrap();
     let read = |wish: &str, step: &str| {
         format!(
@@ -592,7 +595,7 @@ async fn the_owner_reads_what_nobody_saw_and_there_is_a_line_for_each_wish() {
     };
     assert_eq!(
         lines[..2],
-        [read("put-away", TWO_STEPS[0]), read("notes", TWO_STEPS[1])]
+        [read("put-away", SHOWN[0].1), read("notes", SHOWN[1].1)]
     );
     assert!(
         lines.len() == 3 && lines[2].starts_with("steps: asked "),
@@ -605,7 +608,7 @@ async fn the_owner_reads_what_nobody_saw_and_there_is_a_line_for_each_wish() {
 
 #[tokio::test]
 async fn i_have_read_this_is_left_to_the_pointer_too() {
-    let (lines, forms) = owner_reads(TWO, &TWO_STEPS, &[], Presses::Pointer).await;
+    let (lines, forms) = owner_reads(TWO, &SHOWN, &[], Presses::Pointer).await;
     for (line, wish) in lines.unwrap().iter().zip(["put-away", "notes"]) {
         assert!(
             line.starts_with(&format!("{wish}: ASKED TO READ ")),
@@ -622,14 +625,18 @@ async fn i_have_read_this_is_left_to_the_pointer_too() {
 /// The button is a yes for all of them, and nobody says yes to a planted mistake or to a wish that is not shown.
 #[tokio::test]
 async fn the_owner_does_not_press_it_for_a_planted_mistake_or_for_a_wish_that_is_not_shown() {
-    let cases: [(&str, &[&str], &[&str]); 3] = [
-        (TWO, &TWO_STEPS, &["notes"]),
-        (TWO, &TWO_STEPS[..1], &[]),
+    let [away, notes] = SHOWN;
+    let cases: [(&str, Shown, &[&str]); 5] = [
+        (TWO, &SHOWN, &["notes"]),
+        (TWO, &[away], &[]),
         ("", &[], &[]),
+        // As many as there are, but another wish, and the two the other way round.
+        (TWO, &[away, ("steps", notes.1)], &[]),
+        (TWO, &[notes, away], &[]),
     ];
-    for (list, steps, mistaken) in cases {
-        let (lines, forms) = owner_reads(list, steps, mistaken, Presses::Program).await;
-        assert!(lines.is_err(), "{list}, {mistaken:?}: {lines:?}");
+    for (list, shown, mistaken) in cases {
+        let (lines, forms) = owner_reads(list, shown, mistaken, Presses::Program).await;
+        assert!(lines.is_err(), "{shown:?}, {mistaken:?}: {lines:?}");
         assert!(forms.is_empty(), "{forms:?}");
     }
 }

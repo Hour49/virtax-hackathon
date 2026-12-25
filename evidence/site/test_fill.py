@@ -455,6 +455,16 @@ class Writes(unittest.TestCase):
             self.assertEqual(filled.code, 2 if words else 0, filled.said)
             self.assertIn(words or "", filled.said)
 
+    def test_a_run_in_which_a_wish_was_only_read_writes_nothing(self):
+        """The page would count it as a version that looked different (#451)."""
+        run_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
+        for text, pressed in ((run_13, 'pressed "I have read this" 1 times'), (FILMED, 'left "I have read this" to the pointer')):
+            asked = re.search(r"^ +put-away: (asked .*)$", text, re.M)[1]
+            read = f"ASKED TO READ that nobody saw it with live data (journey check, step 2, on /messages), {pressed}"
+            filled = Filled(changed(text, asked, read), "--draft")
+            self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+            self.assertIn("the owner had to read that nobody saw put-away with live data", filled.said)
+
     def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
         run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
         broke = ("once because our server waited for a busy disk. In that run 1 of its 685 looks at a page showed an error page, and every answered save was there.")

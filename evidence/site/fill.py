@@ -187,6 +187,10 @@ def read(text):
     begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES, BY_POINTER)), text, re.M)
     answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
     pointer = begun == [BY_POINTER[0]]
+    # A filmed run has the pointer's yes for such a wish too, but nobody asked about a page that looks different.
+    only_read = re.findall(r"^ +(\S+): ASKED TO READ ", text, re.M)
+    if only_read:
+        raise Missing(f"the owner had to read that nobody saw {', '.join(only_read)} with live data, and the page has no sentence for that")
     yes = re.findall(rf"^    ok  {re.escape(POINTERS_YES)}: (\S+): wanted and got '.* true'$" if pointer
                      else r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
     if answered == [BY_PAGES_ANSWERS[1]] and sorted(yes) != sorted(run["asked"]):
