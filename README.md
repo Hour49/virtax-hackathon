@@ -13,8 +13,8 @@ one that failed. That every version comes along is our goal and not yet what we 
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
-Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
-again on a copy of the live system. The copy is a fork: virtax takes a snapshot of the running database machine, with its memory, and each test world goes on from it.
+Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built again,
+its check runs on invented data, and its pages and saves are compared on a copy of the live system. The copy is a fork of the running database machine, with its memory.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
@@ -105,7 +105,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 
 | We need | We use | Code |
 |---|---|---|
-| To test an update on real data while people work | A point of the running database machine. Saves wait for a moment, and each test world is a fork of it | [`copy`](crates/updates/src/copy/mod.rs) |
+| To test an update on real data while people work | A point of the running database machine, and forks of it. Saves wait for a moment | [`copy`](crates/updates/src/copy/mod.rs) |
 | To know who is asking, whatever the caller claims | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
