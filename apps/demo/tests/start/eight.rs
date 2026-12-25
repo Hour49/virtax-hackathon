@@ -323,6 +323,20 @@ async fn the_wait_has_a_limit_and_is_no_result_of_the_check() {
     ends(demo, shared).await;
 }
 
+/// The router waits so long for a page, and a visit of a check too. Later than that, the wish would hear that its app took too
+/// long, and that is a failed check. So the two times can't drift apart.
+#[test]
+fn whoever_waits_for_a_container_hears_it_from_us_and_not_from_the_router() {
+    // For a container that is free at the last moment and still has to start. (guess)
+    const TO_START: Duration = Duration::from_secs(5);
+    let router = control::router::Settings::new("http", "localhost");
+    let (ours, its) = (LONGEST_WAIT + TO_START, router.answer_time);
+    assert!(
+        ours < its,
+        "{ours:?} with the start, and the router waits {its:?}"
+    );
+}
+
 /// Until the page of their wish says this.
 async fn says(browser: &Browser, text: &str) -> String {
     let mut page = String::new();
