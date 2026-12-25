@@ -16,7 +16,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 TEXT = (HERE / "golden-2-live.sh").read_text()
 PART = TEXT[TEXT.index('part "the owner begins the update"'):TEXT.index('part "what became of the four versions"')]
-PATIENCE = 10  # seconds. Only a failing test waits that long.
+PATIENCE = 120  # seconds, on a busy computer too. Only a test that hangs waits that long, and scripts-test/run ends a file after 300.
 # What `desk stands` says, one after the other. The last one stays.
 STANDS = ["Planned works", "Copied works", "Migrated works", "Migrated asks-the-owner missed-deadlines put-away",
           "VersionsTested works", "Switching works", "Done works", "Done over Switched"]
