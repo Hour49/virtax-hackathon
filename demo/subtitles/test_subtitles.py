@@ -342,6 +342,16 @@ class Numbers(unittest.TestCase):
                       "165, the shot at 1:35, said", "165, the shot at 1:35, on the screen"):
             self.assertTrue(any(line.startswith(place) for line in found), (place, found))
 
+    def test_each_of_the_two_counts_is_counted_alone(self):
+        # One harmless change fewer is stopped, or one fewer is asked about, and the other count stays as the film says it.
+        for count, was in (("stopped", "failed"), ("asked", "asks")):
+            def one_fewer(result, was=was):
+                with_journeys = (line["comparison_with_the_owners_journeys"]["overall"] for line in result["lines"] if line["id"].startswith("H"))
+                next(overall for overall in with_journeys if overall["says"] == was)["says"] = "same"
+            with self.subTest(count=count), self.stored(one_fewer):
+                found = self.failed()
+                self.assertTrue(any(line.startswith("film, the shot at 2:34, said") for line in found), found)
+
     def test_the_day_that_the_film_names_is_the_day_of_the_stored_run(self):
         with self.stored(lambda result: result.update(date="2026-12-23T16:22:00Z")):
             found = self.failed()
