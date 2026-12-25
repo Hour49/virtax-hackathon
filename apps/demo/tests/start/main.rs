@@ -14,6 +14,7 @@ mod eight;
 mod ends;
 mod later;
 mod program;
+mod together;
 mod wish;
 
 use app::{Asked, Who};

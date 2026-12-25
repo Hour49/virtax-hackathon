@@ -19,6 +19,9 @@ use yours_core::ports::guest::{
     APP_HOST, DialError, Limits as PageLimits, Method, Page, PageRequest,
 };
 
+#[cfg(test)]
+mod limits;
+
 /// As long as the router waits for an app, and as much as it takes from one.
 const PAGE: PageLimits = PageLimits {
     time: Duration::from_secs(30),

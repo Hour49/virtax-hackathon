@@ -18,6 +18,9 @@ use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
+#[cfg(test)]
+mod limits;
+
 /// The code of the relay, for `php -r`.
 pub(super) const RELAY: &str = include_str!("relay.php");
 

@@ -11,6 +11,8 @@
 mod browser;
 #[path = "live/relay.rs"]
 mod relay;
+#[path = "live/rights.rs"]
+mod rights;
 #[path = "live/writes.rs"]
 mod writes;
 
