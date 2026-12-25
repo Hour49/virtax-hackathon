@@ -5,7 +5,7 @@
 use crate::app::Who;
 use crate::browser::Browser;
 use crate::docker::{At, Shared, StandIn};
-use crate::program::{Demo, PARROT, alive, begin, on_top, recorded, settings};
+use crate::program::{Demo, PARROT, alive, begin, on_top, owner_check, recorded, settings};
 use control::manage::wishes::work::Wishing;
 use demo::cast::{ANA, DORIAN, IONA, LOOKS, MIRA, TOMA};
 use demo::docker::Thing;
@@ -87,6 +87,39 @@ async fn a_wish_is_made_tried_and_kept_and_nobody_else_gets_it() {
     }
     demo.stops().await.unwrap();
     assert_eq!(StandIn::on(shared).left(), []);
+}
+
+/// Stands above everything about it, also if nobody could run the checks.
+pub const WARNING: &str = "At the next update";
+
+/// Without them, or with those of another release, the first page would say that we couldn't find out.
+#[tokio::test]
+async fn the_owners_checks_run_on_a_wish_and_say_nothing_if_they_pass() {
+    let (mut demo, public, _) = ready(StandIn::default(), settings(alive())).await;
+    let iona = Browser::sign_in(public, IONA).await;
+    makes(&iona, Role::Parent).await;
+    for path in ["/", "/trial/yes"] {
+        let page = iona.manage(path).await;
+        assert!(!page.contains(WARNING), "{path}: {page}");
+    }
+    demo.stops().await.unwrap();
+}
+
+#[tokio::test]
+async fn whoever_made_a_wish_that_fails_one_of_them_reads_it_before_the_yes() {
+    let mut settings = settings(alive());
+    let absent = format!(r#"{{"expect_absent":{{"target":{{"page":true}},"text":"{PARROT}"}}}}"#);
+    settings.owner_checks.push(owner_check(&absent));
+    let (mut demo, public, _) = ready(StandIn::default(), settings).await;
+    let iona = Browser::sign_in(public, IONA).await;
+    makes(&iona, Role::Parent).await;
+    for path in ["/", "/trial/yes"] {
+        let page = iona.manage(path).await;
+        assert!(page.contains(WARNING), "{path}: {page}");
+        let finds = format!("As a teacher, it finds \"{PARROT}\"");
+        assert!(page.contains(&finds), "{path}: {page}");
+    }
+    demo.stops().await.unwrap();
 }
 
 #[tokio::test]

@@ -17,6 +17,7 @@ use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use yours_core::access::Role;
+use yours_core::formats::check::Check;
 
 /// This process, but begun at another time: a program that has ended.
 pub fn over() -> Run {
@@ -53,8 +54,19 @@ pub fn settings(run: Run) -> Settings {
         system: "linux",
         free_memory: Some(LEAST_MEMORY),
         recorded: recorded(),
+        owner_checks: vec![owner_check(
+            r#"{"expect_text":{"target":{"page":true},"contains":"Hello, Toma Brin."}}"#,
+        )],
         most_new: MOST_NEW,
     }
+}
+
+/// A check of the owner that fits the app of the stand-in: this is so on Toma's first page.
+pub fn owner_check(expect: &str) -> Check {
+    let check = format!(
+        r#"{{"version":1,"names":{{"links":[],"headings":[],"labels":[],"records":[]}},"scenes":[{{"as":"teacher-2","steps":[{{"open":"/"}},{expect}]}}]}}"#
+    );
+    serde_json::from_str(&check).unwrap()
 }
 
 /// What each wish of these tests adds to the first page.

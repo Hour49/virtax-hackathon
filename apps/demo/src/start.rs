@@ -18,6 +18,7 @@ use std::sync::Arc;
 use tokio::net::TcpListener;
 use yours_core::access::Role;
 use yours_core::formats::change::SourceFile;
+use yours_core::formats::check::Check;
 
 mod later;
 #[cfg(test)]
@@ -40,6 +41,8 @@ pub struct Settings {
     pub free_memory: Option<u64>,
     /// The wishes that can be made, in the order in which the form names them.
     pub recorded: Vec<Recorded>,
+    /// The owner's, for each wish that is made.
+    pub owner_checks: Vec<Check>,
     /// `MOST_NEW`. Tests can have less.
     pub most_new: usize,
 }
@@ -320,11 +323,12 @@ impl Demo<'_> {
         let app = app.into_iter().map(|file| (file.path, file.content));
         let (homes, wants) = Homes::new(containers.clone(), app.collect(), self.settings.most_new);
         let recorded = self.settings.recorded.clone();
+        let owner_checks = self.settings.owner_checks.clone();
         let ready = async {
             for container in containers {
                 container.is_up().await?;
             }
-            Product::open(door, first, homes, versions, recorded).await
+            Product::open(door, first, homes, versions, recorded, owner_checks).await
         };
         let product = self.stop.or(ready).await?.map_err(Failed::Broken)?;
         Ok((product, wants))

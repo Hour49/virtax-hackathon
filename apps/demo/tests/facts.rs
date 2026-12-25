@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use demo::cast::{ANA, MIRA, WORK_OF_ANA, WORK_OF_DORIAN};
+use demo::owner_checks::owner_checks;
 use demo::recorded::{FAMILY, Player, Recorded, recorded};
 use demo::run::Run;
 use demo::school::school;
@@ -11,6 +12,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use yours_core::access::Role;
 use yours_core::formats::change::FilePath;
+use yours_core::formats::check::Check;
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::ports::model::{Model, ModelError, Question};
 use yours_core::version::{BuiltOn, WishState};
@@ -230,6 +232,33 @@ fn the_recorded_wishes_are_the_real_ones() {
         assert_eq!(wish.code.contains(FAMILY), role == Role::Pupil);
     }
     assert_eq!(ours.len(), 3);
+}
+
+/// All of release 1, in its order, but for the one text that is another one in the demo's school. If that stayed, two of
+/// the three would fail in the normal app, and no wish of the demo would hear what they say.
+#[test]
+fn the_owners_checks_are_those_of_release_1_with_the_texts_of_our_school() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../releases/release-1");
+    let read = |path: &str| std::fs::read_to_string(format!("{folder}/{path}")).unwrap();
+    let release: serde_json::Value = serde_json::from_str(&read("release.json")).unwrap();
+    let files = release["owner_checks"].as_array().unwrap().iter();
+    let files: Vec<_> = files
+        .map(|one| read(one["path"].as_str().unwrap()))
+        .collect();
+    let old = "\"Display this as text: <script>alert('hello')</script>\"";
+    let new = "\"Please bring a ruler tomorrow. We measure leaves in the garden.\"";
+    let with_it = files.iter().filter(|text| text.contains(old));
+    assert_eq!(with_it.count(), 2);
+    let wanted = files.iter().map(|text| text.replace(old, new));
+    let wanted: Vec<Check> = wanted
+        .map(|text| serde_json::from_str(&text).unwrap())
+        .collect();
+    assert_eq!(owner_checks().unwrap(), wanted);
+    let messages = school().messages;
+    let ours = messages
+        .iter()
+        .filter(|one| new.contains(one.text.as_str()));
+    assert_eq!(ours.count(), 1);
 }
 
 /// A question as the builder writes it, with the parts that say what it is about.
