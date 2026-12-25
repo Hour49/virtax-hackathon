@@ -7,6 +7,7 @@
 #
 # TAKE_FACTS is an empty folder, for a run in which Cai's return is filmed: film.sh beside this says what the run and the take
 # write there. Every check of the run stays.
+# KEEP is a folder for the ledger, the saves and what each program said. Without it they go with the work folder.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -57,6 +58,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,steps,memory.*,live.ledger*} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     take_hears over "$code" || true
     if [ "$code" = 0 ]; then say "all checks passed, everything removed"; else say "FAILED, see above"; fi
@@ -165,7 +167,9 @@ part "can the memory be read"
 memory empty "nothing of ours is there" || die "the memory can't be read: is virtax-module-look in the VM? spikes/live/setup.sh puts it there"
 
 part "build, the images, the doorman, and the first start of control"
-build -p control --bins --example golden-2-live --example everybody-home-live
+# Both examples first: the programs that `build_control` makes last have no fakes in them.
+build -p control --example everybody-home-live
+build_control golden-2-live
 bin=$(target_folder)/debug
 program=$bin/examples/golden-2-live
 home=$bin/examples/everybody-home-live

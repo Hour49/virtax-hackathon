@@ -22,7 +22,7 @@ It keeps everything it says in a file of its own in `results/`, also when it fai
 2. People save messages. Then everybody opens their app once more, and the script looks for the same things as at the end. So a check that can't see anything is
    red before anybody sleeps.
 3. Nobody asks for a page. The script only asks virtax for its list of machines, until the four are "hibernated" in one and the same list.
-4. One person after the other opens their app. The machine of that person has to run then, and the machines of those who haven't come yet have to sleep on.
+4. One person after the other opens their app, Cai (parent-2) first. The machine of that person has to run then, and the machines of those who haven't come yet have to sleep on.
 
 | Person | Their wish | What has to be there when they come back |
 |---|---|---|
@@ -52,6 +52,19 @@ uses. The output has every value. **It is published as well if the memory doesn'
 "It fell" is said only if all five looks while they slept lie below all five from before, by at least what one fork takes: 8 MiB in virtax's own count and 22 on the whole
 server ([spec 01](../../docs/specs/01-fleet.md), "Memory of one more fork"), and 64 of storage (the try below). "It rose" is the same the other way round. Everything else is
 "No clear change".
+
+## When it is filmed
+
+With `TAKE_FACTS` (an empty folder) a program that films can run beside it. [film.sh](film.sh) says what the two write there. Cai's window has been open since before
+anybody slept. When all four sleep and the memory has been read, the pointer clicks in it. **The click is not in the place of a check:**
+
+- virtax's list has to say that the click woke Cai's machine and no other.
+- After that the test program visits as Cai, as in every run, and everything above is checked. The others come back when the film is over.
+- Cai's first page after the sleep went to the browser then. So this run tries a visit to a sleeping machine with three people, and one without a film with four.
+- If the film fails, the run goes on without it, and the check "the film of this run" is red.
+
+The owner (teacher-2, who has no version) is in the profile of every run, so that the tree can be opened. The output says how long each person waited for their pages.
+That is for us, on a busy computer, and nothing to publish.
 
 ## What it can't show
 
