@@ -14,6 +14,7 @@ mod browser;
 #[path = "../shell/stage.rs"]
 mod shell;
 mod town;
+mod trial_saves;
 
 use author::{SAVED_BY_THE_TEST, WISH};
 use browser::Page;

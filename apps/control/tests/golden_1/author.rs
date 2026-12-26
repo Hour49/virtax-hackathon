@@ -2,6 +2,7 @@
 //! family of the wish only from the question.
 
 use crate::app::{FAMILY, FORM};
+use crate::trial_saves;
 use serde_json::json;
 use std::time::Duration;
 use tokio::time::sleep;
@@ -23,7 +24,8 @@ impl Author {
     pub fn new(takes: Duration) -> Self {
         let answers = [("wish-check", check()), ("wish-code", change())];
         let answers = answers.map(|(prompt, text)| Recording::new(prompt, &text).about(WISH));
-        let model = FakeModel::new(answers.into());
+        let answers = answers.into_iter().chain(trial_saves::answers());
+        let model = FakeModel::new(answers.collect());
         Self { model, takes }
     }
 }
