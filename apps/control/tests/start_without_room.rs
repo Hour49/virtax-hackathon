@@ -20,6 +20,7 @@ use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{MachineId, PointId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
+use yours_core::operation::{Go, Hook, Moment, When};
 use yours_core::ports::fleet::{Fleet, MadeFor, Retire, WorldCopy};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::Ledger;
@@ -27,7 +28,7 @@ use yours_core::ports::platform::{Disks, Machines, Networks, Points, Size, Tag, 
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState};
-use yours_fleet::machines;
+use yours_fleet::machines::{self, MachineFleet};
 use yours_testkit::build::{main_app, operation, release, school_time, update, version};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::gate::FakeGate;
@@ -35,7 +36,7 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault, Server};
 use yours_testkit::school::School;
-use yours_testkit::system::FakeClock;
+use yours_testkit::system::{FakeClock, FakeIds};
 use yours_updates::copy::{LiveMachine, MachineParts, PauseLimit};
 use yours_updates::pause::OnePause;
 use yours_updates::plan::{Versions, new_update};
@@ -306,4 +307,72 @@ async fn a_start_ends_a_way_back_although_a_wish_was_tested() {
         starts, [true; 3],
         "three starts, and the live database never had room. When the world was removed by hand, it had: {after}"
     );
+}
+
+/// The program ends when this step is done.
+struct EndsAfter(&'static str);
+
+impl Hook for EndsAfter {
+    fn at(&self, moment: &Moment<'_>) -> Go {
+        match (moment.step == self.0, moment.when) {
+            (true, When::Recorded) => Go::Stop,
+            _ => Go::On,
+        }
+    }
+}
+
+impl Stage {
+    /// The program ends while its fleet makes the test world of the wish. Both machines run, and no row names them.
+    async fn ends_in_the_middle_of_a_test_world(&self) {
+        let (ledger, platform) = (self.program().await.ledger, self.platform.clone());
+        let outside = machines::Outside {
+            machines: platform.clone(),
+            points: platform.clone(),
+            networks: platform.clone(),
+            disks: platform.clone(),
+            capacity: platform.clone(),
+            dialer: platform.clone(),
+            workspace: platform,
+            ledger: ledger.clone(),
+            clock: Arc::new(FakeClock::new(school_time())),
+            ids: Arc::new(FakeIds::default()),
+            hook: Arc::new(EndsAfter("app-arrived")),
+        };
+        let fleet = MachineFleet::new(outside, machines::Settings::default());
+        assert!(fleet.copy_world(&self.wish).await.is_err());
+        let rows = ledger.machines().await.unwrap();
+        assert!(rows.iter().all(|row| row.world == World::Live), "{rows:?}");
+    }
+
+    /// The new machine of the live database ends, and virtax doesn't have it any more.
+    async fn loses_the_live_database(&self) {
+        let all = Machines::list(self.platform.as_ref(), &Which::AllOurs).await;
+        for one in all.unwrap() {
+            if one
+                .tag
+                .is_some_and(|tag| tag.operation == operation(SWITCH))
+            {
+                let removed = Machines::remove(self.platform.as_ref(), &one.id).await;
+                removed.unwrap();
+            }
+        }
+        assert!(!self.has_the_live_database().await);
+    }
+}
+
+/// Only the fleet's tidying finds these machines, and that begins when the start is over too.
+#[tokio::test]
+async fn a_start_ends_a_way_back_although_a_test_world_is_half_made() {
+    let stage = Stage::on_the_way_back().await;
+    stage.ends_in_the_middle_of_a_test_world().await;
+    assert!(stage.starts().await);
+}
+
+/// The ledger says that it runs, but nobody was connected to it yet.
+#[tokio::test]
+async fn a_start_ends_a_way_back_that_has_lost_its_new_machine() {
+    let stage = Stage::on_the_way_back().await;
+    assert!(stage.starts().await);
+    stage.loses_the_live_database().await;
+    assert!(stage.starts().await);
 }
