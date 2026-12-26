@@ -136,6 +136,25 @@ impl Dialer for CutOff {
     }
 }
 
+fn played_by(
+    judge: impl Fn(&Played<'_>) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
+    fleet: &Arc<FakeFleet>,
+    model: &Arc<FakeModel>,
+) -> FakeChecks {
+    let runs = AtomicU8::new(1);
+    let (fleet, model) = (fleet.clone(), model.clone());
+    FakeChecks::new(move |check, _, world| {
+        let mut asked = model.asked().into_iter();
+        judge(&Played {
+            number: runs.fetch_add(1, Ordering::Relaxed),
+            check,
+            world,
+            fleet: &fleet,
+            is_with_the_wish: asked.any(|question| question.prompt == "wish-code"),
+        })
+    })
+}
+
 fn with_worlds(
     answers: &[(&str, u8, &str)],
     judge: impl Fn(&Played<'_>) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
@@ -165,18 +184,6 @@ fn with_worlds(
     let answers =
         answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
     let model = Arc::new(FakeModel::new(answers.collect()));
-    let runs = AtomicU8::new(1);
-    let (of_checks, asked) = (fleet.clone(), model.clone());
-    let checks = FakeChecks::new(move |check, _, world| {
-        let mut asked = asked.asked().into_iter();
-        judge(&Played {
-            number: runs.fetch_add(1, Ordering::Relaxed),
-            check,
-            world,
-            fleet: &of_checks,
-            is_with_the_wish: asked.any(|question| question.prompt == "wish-code"),
-        })
-    });
     let dialer = Arc::new(CutOff {
         platform: platform.clone(),
         ledger: ledger.clone(),
@@ -185,7 +192,7 @@ fn with_worlds(
     });
     let ports = Ports {
         model: model.clone(),
-        checks: Arc::new(checks),
+        checks: Arc::new(played_by(judge, &fleet, &model)),
         fleet: fleet.clone(),
         connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         workspace: platform.clone(),
