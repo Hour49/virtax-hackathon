@@ -4,12 +4,18 @@ use yours_core::text::Text;
 use yours_testkit::school::School;
 
 /// The invented school with other texts, so that it can be shown. The text of Ana's task 5 stays: it has six
-/// sentences, and she still has time for it.
+/// sentences, and she still has time for it. Class 7b has only short tasks there, so the text of its task 8 goes on:
+/// the form offers every pupil the wish that splits long ones.
 pub fn school() -> School {
     let mut school = School::invented();
     for task in &mut school.assignments {
-        if u64::from(task.id) == 5 {
-            says(&mut task.title, "Keep a field notebook");
+        match u64::from(task.id) {
+            5 => says(&mut task.title, "Keep a field notebook"),
+            8 => says(
+                &mut task.instructions,
+                "Choose a route. List two things to look for. Draw a small map of the way. Write down what you will pack.",
+            ),
+            _ => {}
         }
     }
     for message in &mut school.messages {

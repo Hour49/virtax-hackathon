@@ -196,6 +196,7 @@ demo/start --port 8090  # when 8080 is taken
 - **They are rows in the ledger, written through the ports** (`Fleet::publish`, `Ledger::replace_version`, `LiveStore::change_access`), as if they had been accepted. The words are those of `evidence/plans/wishes.md`, the hash is `BuildHash::of`, and `made_by` says "first test 2". Ana's family is `family-steps`, because her files save under that name.
 - **Our pages say so.** On every page of ours (`app`, `try`, `manage`), also where people sign in, stands: "Demo without virtax: containers stand in for its machines, and recorded answers for the AI. Ana's and Mira's wishes were made in first test 2." It is the sentence that `control` takes from whoever mounts it ([spec 03](03-router.md)). Whoever has not signed in has no page on `try` and `manage`: both send them to `app`. The pages of the app itself stay as they are.
 - **The school** is the invented one with other texts in three places: the title of task 5 is short, message 1 has no code in it, and Ana sees at least one task of three sentences or more that is still open. People, deadlines and hand-ins stay, so Ana is still the only one on Mira's list. `contracts/seed.json` doesn't change, because tests need it.
+- **Class 7b has such a task, too:** the text of its task 8 goes on for two more sentences. The form offers every pupil the wish that splits long tasks ([step 2](#step-2-make-a-wish)), and with short ones only, somebody tries it and finds the app as it was.
 - **The time stands still** at the school's "now", as in the offline profile. IDs are random.
 
 ### Who is asking for data
@@ -244,7 +245,7 @@ Containers stand in for virtax's machines, so this shows the product and not the
   ok  the school app is built
   ok  Ana and Mira have their versions, Toma has the normal app
   ok  the same address gives three different pages
-  ok  the hostile version got nothing of Ana's
+  ok  the hostile version, Dorian O'Vale's, got nothing of Ana's
 
 Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
   1  a normal window     choose Ana Mără     under "Assignments", the task "Keep a field notebook" has steps to tick
@@ -298,7 +299,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
-- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it." Each sentence that names a wish has a line of its own: in one block of text (tried in Chromium) nobody finds theirs.
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
 - **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |
