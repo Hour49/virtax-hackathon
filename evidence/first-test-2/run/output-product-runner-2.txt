@@ -1,6 +1,6 @@
-The repeat of output-product-runner.txt with the check runner of commit 7dfe27fb, which lets nothing count on a page with a status from 500 on.
-26 December 2026, once, in a container like GitHub's ubuntu-24.04 (2 processors). App, scripts and stored runs: commit 94f66ddc, with the world.py of today,
-which runs on Linux. Release 2: 3895c0e. No virtax, no AI.
+The repeat of output-product-runner.txt with the check runner of commit 3dbc95ee, which lets nothing count on a page with a status from 500 on, also no
+link and no form. 26 December 2026, once, in a container like GitHub's ubuntu-24.04 (2 processors). App, scripts and stored runs: commit 94f66ddc, with the
+world.py of today, which runs on Linux. Release 2: 3895c0e. No virtax, no AI.
 $ uv run product.py run --again <part> --release2 <checkout> --runner <program> --out <folder>      (once for each of the four parts)
 $ uv run product.py run --out <folder>
 85 pairs of runs with both runners (build-1: 18, build-2: 18, cross: 18, move: 31), 3198 steps. Each pair agrees with itself.
