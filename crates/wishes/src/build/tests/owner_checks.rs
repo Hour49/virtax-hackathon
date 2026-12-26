@@ -503,6 +503,40 @@ fn an_error_page_that_can_be_ours_warns_nobody() {
     }
 }
 
+/// From 500 on, the check runner lets no step pass that looks at the page, also not one that says what is not there. So the
+/// text need not be there, and nobody may read that it is.
+#[test]
+fn a_page_that_breaks_does_not_have_the_text_that_should_be_gone() {
+    let absent = json!({ "expect_absent": { "target": { "page": true }, "text": "22 Jan" } });
+    let has_it = Misses::NotAbsent(Text::new("22 Jan").unwrap());
+    for (status, misses) in [
+        (200, has_it.clone()),
+        (404, has_it),
+        (500, Misses::Else),
+        (501, Misses::Else),
+        (505, Misses::Else),
+        (599, Misses::Else),
+    ] {
+        let setup = setup_over(CODE, |number, run| {
+            let has_wish = run.files.contains_key("pages/notes.php");
+            match run.family {
+                None if has_wish => Ok(vec![(1, 2, FailureReason::ExpectationFailed)]),
+                None => Ok(vec![]),
+                Some(_) => honest(number, run),
+            }
+        });
+        with_checks(
+            &setup,
+            &[check("parent-1", json!([{ "open": "/" }, absent]))],
+        );
+        let checks = Arc::new(Shows(setup.checks(), status));
+        let made = checked(run(setup.builder_over(checks).start(wish())));
+        let role = Role::Parent;
+        let expected = OwnerChecks::Fails { role, misses };
+        assert_eq!(made.owner_checks, expected, "{status}");
+    }
+}
+
 /// The runs of the owner's checks end like this, whatever they found.
 struct EndsWith(Arc<dyn Checks>, fn(&mut CheckRun));
 
