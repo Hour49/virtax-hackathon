@@ -8,10 +8,8 @@
 //! **Green says that all is in order at the end of these evenings, and no more.** Nobody looks at:
 //! - points that stay;
 //! - the disk of the old live database while a way back is not over (`way_back_tidied.rs` does);
-//! - how long nobody can open a page, as long as it is less than an hour. The test of a wish can take the room of a way
-//!   back, and then everybody waits (docs/KNOWN.md). The longest times are printed;
-//! - whether `control` itself can start again meanwhile. Its start is only copied here (`lives`). It can't as long as the
-//!   test of a wish has that room (see `USUAL`);
+//! - how long nobody can open a page, as long as it is less than an hour. The longest times are printed;
+//! - the real start of `control`. It is only copied here (`lives`), and `start_without_room.rs` has the real one;
 //! - versions: nobody has a wish.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -64,8 +62,8 @@ use yours_updates::pause::OnePause;
 use yours_updates::plan::{Versions, new_update};
 use yours_updates::switch::{self, Ended, Order, Switcher};
 
-/// They end before 701, which is red: the program ends while the test of a wish has the room that the live database needs
-/// for its way back, and after that no start gets through.
+/// More would only take longer: 1 to 3,000 were in order when this was written. Number 701 was red before a way back
+/// could take the room of a wish's test.
 const USUAL: RangeInclusive<usize> = 1..=700;
 /// The program starts so often at most, and only the first few of them can end by themselves.
 const STARTS: usize = 14;
@@ -658,12 +656,17 @@ impl Town {
             }
         };
         let works = async {
-            // `start` waits for one recovery, and gives up without the live database. Then it is started again.
+            // `start` waits for one recovery. Without the live database, the fleet tidies, and all of it comes once more.
+            // If that is not enough, it gives up, and is started again.
             let connected = self.connects(&program).await;
             let _ = program.switcher.recover().await;
             if !connected && !self.connects(&program).await {
-                sleep(5 * A_SECOND).await;
-                return false;
+                let _ = program.fleet.tidy().await;
+                let _ = program.switcher.recover().await;
+                if !self.connects(&program).await {
+                    sleep(5 * A_SECOND).await;
+                    return false;
+                }
             }
             // `biased`: otherwise tokio takes them in a random order, and one number is another evening each time.
             tokio::select! {
