@@ -547,8 +547,17 @@ impl Job {
         let release = self.tools.ports.releases.release(&app.release).await;
         let renames = match release {
             Ok(release) => release.label_renames,
-            Err(ReleaseError::Missing) => vec![],
+            // A first release can be like this: its image comes from the settings.
+            Err(ReleaseError::Missing) => {
+                tracing::info!(
+                    release = %app.release,
+                    "nobody has written this release down, so a wish hears the names of the first one"
+                );
+                vec![]
+            }
+            // The only error with its text in the log: it is about the owner's own files, and nobody else says which one.
             Err(error @ (ReleaseError::Damaged { .. } | ReleaseError::Failed { .. })) => {
+                tracing::warn!(release = %app.release, %error, "the release can't be read");
                 return Err(later(error));
             }
         };

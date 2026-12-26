@@ -9,9 +9,13 @@ use serde_json::{Value, json};
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef, LabelRename};
 use yours_core::ids::Hash;
+use yours_core::ports::live::{LiveStore, ReleaseState, Switch};
+use yours_core::ports::model::ModelError;
 use yours_core::ports::updates::{NewRelease, ReleaseError};
-use yours_testkit::build::{label_rename, release};
+use yours_core::serves::World;
+use yours_testkit::build::{label_rename, operation, release};
 use yours_testkit::model::Recording;
+use yours_testkit::run;
 
 /// The names of the app in its first release.
 const FILE: &str = include_str!("../../../../../contracts/check/app-names.json");
@@ -24,24 +28,28 @@ const WORK: [&str; 2] = ["Work", "What you did"];
 /// An answer that ends the wish.
 const NO: &str = r#"{"no":"scripts"}"#;
 
+fn written_down(setup: &Setup, id: &str, label_renames: Vec<LabelRename>) {
+    let image = format!("app@sha256:{}", Hash::of(id.as_bytes()));
+    setup.fakes.releases.add(NewRelease {
+        id: release(id),
+        previous: None,
+        app: AppSource::Image {
+            reference: ImageRef::new(image).unwrap(),
+        },
+        migrations: vec![],
+        owner_checks: vec![],
+        contract: 1.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+        label_renames,
+    });
+}
+
 /// `None`: nobody has written the live release down.
 fn setup(renames: Option<Vec<LabelRename>>, answers: Vec<Recording>) -> Setup {
     let setup = Setup::new(app(), answers, honest);
-    if let Some(label_renames) = renames {
-        let image = format!("app@sha256:{}", Hash::of(b"release-1"));
-        setup.fakes.releases.add(NewRelease {
-            id: release("release-1"),
-            previous: Some(release("release-0")),
-            app: AppSource::Image {
-                reference: ImageRef::new(image).unwrap(),
-            },
-            migrations: vec![],
-            owner_checks: vec![],
-            contract: 1.try_into().unwrap(),
-            keeps: vec![],
-            renames: vec![],
-            label_renames,
-        });
+    if let Some(renames) = renames {
+        written_down(&setup, "release-1", renames);
     }
     setup
 }
@@ -206,6 +214,47 @@ fn already_leads_to_a_label_of_today() {
     let why = r#""look_at" has to be a text from KNOWN NAMES, letter for letter."#;
     let again = &setup.questions()[1];
     assert_eq!(part(again, "WHY IT CANNOT BE USED"), as_part(why));
+}
+
+/// Release 2 goes live, and everybody keeps what they use.
+fn switches(setup: &Setup) {
+    run(async {
+        let live = &setup.fakes.live;
+        let everyone = live.everyone(&World::Live).await.unwrap().into_iter();
+        let people = everyone.map(|(person, access)| (person, access.version().clone()));
+        let switch = Switch {
+            operation: operation("the-switch"),
+            from: release("release-1"),
+            to: release("release-2"),
+            people: people.collect(),
+        };
+        live.close_gate(&World::Live).await.unwrap();
+        live.switch(&World::Live, &switch).await.unwrap();
+        live.open_gate(&World::Live).await.unwrap();
+    });
+}
+
+/// It has read the files of release 1. With the names of the live release, the AI would hear a word that no page of these
+/// files has.
+#[test]
+fn a_wish_that_an_update_overtakes_keeps_the_names_of_its_own_release() {
+    let answers = vec![
+        check_says(1, "no test"),
+        check_says(2, CHECK),
+        code_says(1, CODE),
+    ];
+    let setup = setup(Some(vec![]), answers);
+    written_down(&setup, "release-2", vec![label_rename(OLD, NEW)]);
+    setup.fakes.model.faults.next((), ModelError::Busy);
+    let end = setup.start();
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    switches(&setup);
+    let live = run(setup.fakes.live.live(&World::Live)).unwrap();
+    assert_eq!(live.release, release("release-2"));
+    let end = setup.go_on();
+    let names = known_names(&setup);
+    assert!(names.len() > 1, "{end:?}");
+    assert!(names.iter().all(|names| names == FILE), "{names:#?}");
 }
 
 /// Nobody pays for a question with names that may be wrong.

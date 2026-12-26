@@ -399,6 +399,9 @@ State them plainly. The README and the video script are written from this file.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
+- **If the folder of the live release is damaged or can't be read, every new wish waits until it is whole again.** Our
+  questions need the labels of that release. The log says what is wrong with it. No page of the owner says that a wish
+  waits, and nothing checks this folder when the program starts, so the first wish finds it.
 - After a crash in the middle of the start of a trial, the page can say "Your wish has to wait" for some seconds
   although it goes on.
 - If the ledger can't say how somebody's wish ended, because its operation can't be read or was taken back by hand,
