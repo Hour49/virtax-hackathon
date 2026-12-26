@@ -9,6 +9,7 @@ mod connects;
 mod first_page;
 mod look;
 mod more_take;
+mod names_of_today;
 mod no_database;
 mod no_start;
 mod on_a_wish;
