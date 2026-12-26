@@ -44,6 +44,7 @@ The AI writes **search-and-replace blocks** in plain text: the file, the text to
 - At most 32 wishes can stand on each other (starting value), because an update tests each one with the checks of all that it stands on.
 - **If the wish ends because something below it is gone, doesn't make its files, or is one too many,** the person reads that the owner has to look at it. Only if the parent itself is gone, the person is asked to wish again: an update has built it again then.
 - **Trouble with the main app's machine only delays a wish,** also if virtax refuses to start it. A link in its files, or a file of another kind, ends the wish, and the owner has to look at it.
+- **A run counts only if its test world was there to the end** (`Job::unless_taken`). If the live database needs the room, our own side takes the world away in the middle ([05](05-update-tester.md), "6. Switch"). What the test says then looks like a broken version: a page without an answer, or data that is refused. So after each run, and after each start of an app, we ask the ledger if the world's machine still runs. If it doesn't, the wish waits and is tested again. That costs no try and no money, and no version can cause it. What comes after the wish's own test isn't repeated: a block, a card or the owner's checks then count as not tried.
 - **If the app doesn't work with the files of the wishes below,** one of them is the reason. Whoever made it can cause that on purpose, and the new wish would wait for ever. So if the app with these files, and without the change, doesn't start, or its machine is gone, in all three runs of a check, the wish ends, and the owner has to look at it. It is hardly our own trouble, because in each run the main app had just started in the same machine. One good run is enough to go on. If the main app itself doesn't start, or the database of the test world, the wish waits. It also waits if a run without the change takes over 120 seconds. A page that hangs, is too large or can't be shown is only a failed step for the check runner. If the test proves nothing for that reason, one of its three tries is used up. With the change in it, an app that doesn't work costs a try.
 
 ## Checks are data
@@ -108,7 +109,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 **No clear end** means one of these:
 
-- There is no release or no world, or the checks in one world take more than 120 seconds together.
+- There is no release or no world, our own side took the world away in the middle, or the checks in one world take more than 120 seconds together.
 - The check runner gives an error (any `CheckError`). `NotTyped` too, which an update counts against the version: it names no step, so we couldn't say what the check expects.
 - The first step that fails had no answer (`RequestFailed`), a page that is too large, or the status 502, 503 or 504. A later step that fails for real doesn't count then, because it can come from the first. In an update it does.
 
@@ -224,7 +225,7 @@ After that button the person is at `/?again=ID&card=1`, the form for a wish. In 
 | The AI takes long to answer | The wish waits for this answer as long as for any other, at most 10 minutes. Then it goes on without cards |
 | The answer is no JSON of this form | No cards |
 | A card breaks a rule, or its steps don't pass | This card is missing |
-| A test world can't be made or reached | This card and the ones after it are missing. Those that passed before stay |
+| A test world can't be made or reached, or our own side takes it away | This card and the ones after it are missing. Those that passed before stay |
 | A test world may still be there | The wish waits, as after every other run, and goes on later |
 | The program stops | The step begins again. The answer that was kept comes back and costs nothing |
 

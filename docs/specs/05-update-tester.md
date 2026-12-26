@@ -693,6 +693,12 @@ A pure function, for each version:
 
 On the way back, the pages are let in as soon as the old release takes saves again. The point goes after that, because a platform that is slow to make one can be slow to remove it too. After the switch nobody waits for a machine either: if the new main app is gone by then, the router starts one for the first page, as always.
 
+**If the way back has no room for the live database, the test worlds go.** The old machine is removed before the new one starts, and nobody keeps its room, so the test of a wish can have it. Until the way back is over, nobody gets in. So all test worlds are removed, also in the middle of a page, and the same step tries again at once (`Work::go_back`). A wish loses no try by that ([04](04-wish-builder.md), "The code change"), and the update's own worlds are gone before the switch begins. Only the answer "no room" does this. After any other error the tests stay, because their room wouldn't help.
+
+**If the new machine ends before we are connected to it, another one starts from the same point.** Nobody has saved anything in the first one, because the gate and the pages open only after this step. Only virtax's own word counts: the machine has failed, was stopped or is gone. One that gives no answer may still run, so it is kept and asked again.
+
+**`control` can't start without the live database,** so its start first ends a way back that is open. If the start would give up after that, the fleet tidies once: machines that were half made when the last program ended can have the room, and no row in the ledger names them ([01](01-fleet.md), "After a crash"). Then the way back and the connection are tried once more.
+
 A crash before the switch stops the update, also while it waits for the point: we don't know what ended the program, and it could do so each time. The same holds after a commit of step 3 or 6 without an answer (`Unknown`). If the program goes on, it remembers that it had lost the database, also when the way back has to wait for it (`switch/lost.rs`).
 
 **"Still the old release" must be final.** The switch may still be running in the database when we look, and finish a moment later. So the question first takes the same lock as the switch and waits for it. Only when the switch did not happen **and can't happen any more** may we go back. If the new release is live through our own switch, that is a success, also when we never got the answer.

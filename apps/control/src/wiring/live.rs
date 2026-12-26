@@ -122,10 +122,7 @@ pub async fn start<P: Platform>(
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
     steps.begins(StartStep::Unfinished);
-    let is_over = recovering.pass().await;
-    if connected.is_err() {
-        connect_live(&parts.database, &live.store).await?;
-    }
+    let is_over = end_unfinished(&recovering, &live, &parts.database, connected.is_ok()).await?;
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
     let fleet = live.fleet.as_ref();
     complete(real, ledger, store, &parts.copier, fleet, steps).await?;
@@ -144,6 +141,28 @@ pub async fn start<P: Platform>(
         ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
     })
+}
+
+/// Ends what the last program left in the middle, and makes sure that the live database is connected. `true`: nothing
+/// is cut off any more.
+async fn end_unfinished(
+    recovering: &Recovering,
+    live: &Live,
+    database: &LiveMachine,
+    is_connected: bool,
+) -> Result<bool, WiringError> {
+    let is_over = recovering.pass().await;
+    if is_connected || connect_live(database, &live.store).await.is_ok() {
+        return Ok(is_over);
+    }
+    // The start would end here. But a way back may only have no room, because of machines that were half made when the
+    // last program ended. No row names them, and nobody but the fleet's own tidying finds them.
+    if live.fleet.tidy().await.is_err() {
+        tracing::warn!("not all machines are tidied, and the regular work tries it again");
+    }
+    let is_over = recovering.pass().await;
+    connect_live(database, &live.store).await?;
+    Ok(is_over)
 }
 
 /// It asks nothing yet. A `claude` that is missing or signed out shows at the first wish.
@@ -333,7 +352,10 @@ impl UpdateParts {
 /// The last program may have ended while the machine stood still for the point of a switch. Then nobody else
 /// lets it go on, and it would not answer.
 async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<(), WiringError> {
-    let failed = not_connected("the live database (`first-database` makes it)");
+    let failed = not_connected(
+        "the live database (`first-database` makes it if this ledger never had one. After an update that went back, \
+         the log says what is missing: start again)",
+    );
     let machine = database.machine().await.map_err(|error| failed(&error))?;
     let goes_on = database.go_on().await;
     goes_on.map_err(|error| failed(&error))?;

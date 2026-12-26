@@ -169,7 +169,7 @@ The fleet keeps its own count and reserves room **before** it starts or wakes a 
 
 `Recovery::pass` runs at start and then every few minutes. The regular work (`Tidying`) calls it where it calls `tidy` now. It runs beside people's requests: requests don't wait for the first pass, and no pass waits for a request.
 
-1. Every operation of the fleet that began and did not end is ended: a removal is finished, everything else is undone (`tidy`).
+1. Every operation of the fleet that began and did not end is ended: a removal is finished, everything else is undone (`tidy`). `control` also does this point in the middle of its start, but only if it would give up otherwise, because half-made machines can have the room that a way back of the live database needs ([05](05-update-tester.md), "6. Switch").
 2. We list all machines, points, disks and networks with our mark, and **then** read the ledger: first the operations, then the rows.
 3. What is left over is removed (the table below). **Something without our mark is never touched.** The mark belongs to one ledger: it ends with a random name that the ledger got at its first use, so two programs with the same settings don't remove each other's machines. A copy of the ledger file has the same name, so only one of the two may ever be used. Two programs on the same file would finish or take back each other's work, so `control` and `first-database` lock an empty file beside it (`.in-use`), and the second one does not start. The operating system holds the lock, so a killed program leaves nothing behind.
 4. A machine that has a row and is in no list is asked how it is. Only "it does not exist" counts. Then its row becomes `gone`, and its disk and its network are removed. The live database's row is never changed, by this comparison or by `tidy`: its loss is only reported. While a way back of the live database is not over, the row of the old one says `retiring`, and its disk is the only place beside the point that still has what people saved. So only the way back itself removes it, once the new machine runs (`LiveMachine`), and it is repeated until it is through.
@@ -205,6 +205,7 @@ The last two lines could hit the live database, which an undone switch may have 
 | The platform reports a machine as failed | Retire it at once, also with open leases, and start a new one. In a test world: `CannotStart` |
 | We remove a machine that is just falling asleep | Let it fall asleep first (2.7 to 6.7 s in six runs). A stop in the middle took 30 s |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |
+| No room for the live database on its way back | The switch removes all test worlds at once and tries again ([05](05-update-tester.md), "6. Switch"). It takes no fork away from a person |
 | A woken fork has an old epoch | Retire it and start one of the current version |
 
 ## Done when
