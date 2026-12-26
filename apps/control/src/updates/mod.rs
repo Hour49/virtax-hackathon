@@ -24,7 +24,8 @@ pub const FIRST_PAUSE: Duration = Duration::from_secs(5);
 /// No pause is longer. (guess)
 pub const LONGEST_PAUSE: Duration = Duration::from_secs(5 * 60);
 /// The longest one while people wait at a closed door: as long as the router holds a page (`gate_time`). So whoever comes
-/// when everything works again waits about once, and a database that is away for hours is asked six times a minute at most.
+/// when everything works again waits about once, and a database that is away for hours is tried six times a minute at most.
+/// Each try may ask it twice.
 pub const LONGEST_WHILE_PEOPLE_WAIT: Duration = Duration::from_secs(10);
 /// How often it looks at the clock during a pause.
 pub const LOOK: Duration = Duration::from_secs(1);
