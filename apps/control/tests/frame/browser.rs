@@ -120,6 +120,7 @@ impl Ours {
             ours: self.clone(),
             cookies: BTreeMap::new(),
             trail: Vec::new(),
+            frames: BTreeMap::new(),
         }
     }
 
@@ -152,6 +153,8 @@ pub struct Browser {
     pub cookies: BTreeMap<String, BTreeMap<String, String>>,
     /// Every address that a redirect went to.
     pub trail: Vec<String>,
+    /// The addresses that each page of ours gave its frame here, the newest first.
+    frames: BTreeMap<String, Vec<String>>,
 }
 
 impl Browser {
@@ -205,6 +208,9 @@ impl Browser {
             let answer = self.ours.answer(request).await;
             assert_ne!(answer.status(), 501, "not built yet");
             self.take_cookies(&host, &answer);
+            if host != MANAGE {
+                self.assert_names_its_frames(format!("{host}{path}"), &answer);
+            }
             if host != MANAGE || answer.status() != 200 || self.ours.manage.is_some() {
                 assert_ours(&answer);
             }
@@ -262,11 +268,33 @@ impl Browser {
         }
     }
 
-    /// What is in a cookie is nowhere else: not in the page, and not in an address.
+    /// After "back", a browser loads our page anew and gives its frame the address that it had before. So the policy names the new
+    /// address first, and then those that the same page of ours gave its frame in this browser before: the newest eight, none that
+    /// nobody has asked for yet, and no others at all. Without a policy, Firefox lets the app leave them (`evidence/browser`).
+    fn assert_names_its_frames(&mut self, page: String, answer: &Response<Vec<u8>>) {
+        let html = String::from_utf8_lossy(answer.body());
+        let Some(source) = all(&html, "iframe", "src").pop() else {
+            return;
+        };
+        let (new, _) = split(&source);
+        let mut waiting = self.ours.stage.waiting.lock().unwrap();
+        let known = self.frames.entry(page).or_default();
+        known.retain(|address| !waiting.contains(address));
+        known.truncate(8);
+        known.insert(0, new.clone());
+        waiting.insert(new);
+        let policy = directives(&header(answer, "content-security-policy"));
+        let named = known.iter().map(|address| format!("https://{address}"));
+        assert_eq!(policy["frame-src"], named.collect::<Vec<_>>().join(" "));
+    }
+
+    /// What is in a cookie is nowhere else: not in the page, and not in an address. But the addresses of our frames are in a page
+    /// anyway, and open nothing without the code or the cookie of their view.
     fn assert_no_secret(&self, answer: &Response<Vec<u8>>) {
         let html = String::from_utf8_lossy(answer.body());
         let location = header(answer, "location");
-        for value in self.cookies.values().flat_map(BTreeMap::values) {
+        let all = self.cookies.values().flatten();
+        for (_, value) in all.filter(|(name, _)| !name.ends_with("frames")) {
             assert!(value.len() >= 32, "a cookie that can be guessed: {value}");
             assert!(!html.contains(value), "a cookie is in the page: {html}");
             assert!(!location.contains(value), "a cookie is in {location}");
@@ -331,6 +359,13 @@ impl Shown {
         assert_eq!(found.len(), 1, "{field} in {}", self.html);
         found[0].clone()
     }
+}
+
+/// The host of an address, and its path.
+pub fn split(address: &str) -> (String, String) {
+    let rest = address.strip_prefix("https://").unwrap();
+    let (host, path) = rest.split_once('/').unwrap();
+    (host.to_owned(), format!("/{path}"))
 }
 
 pub fn selector(what: &str) -> Selector {
