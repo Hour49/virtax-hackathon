@@ -6,6 +6,7 @@
 
 mod answers;
 mod around;
+mod back;
 mod bar;
 mod codes;
 mod door;
@@ -202,7 +203,7 @@ impl Frame {
             return Err(self.nothing_here());
         }
         let session = self.arrives(request, To::Try).await?;
-        self.trial_page(&session).await
+        self.trial_page(request.headers(), &session).await
     }
 
     fn is_at(&self, host: &str, label: &str) -> bool {

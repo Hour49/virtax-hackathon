@@ -210,8 +210,9 @@ pub enum Show {
 /// A new view: one session, person, version and epoch on a random address of its own.
 #[derive(Debug, Clone)]
 pub struct View {
-    /// `<label>.<host>`. It is also the only thing that `frame-src` may name.
+    /// `<label>.<host>`. Besides it, `frame-src` may only name those that the same page of ours had in this browser before.
     pub address: String,
+    pub show: Show,
     /// The path and query to open first. It ends with a code that works once and becomes a cookie.
     pub enter: Secret<String>,
     pub notice: Option<Notice>,

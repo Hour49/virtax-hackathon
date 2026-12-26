@@ -9,6 +9,9 @@ use control::frame::{NORMAL_APP, Pages, SESSION_COOKIE, SIGN_OUT};
 use control::router::OurPages;
 use http::{HeaderValue, Request};
 use std::sync::Arc;
+use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::serves::World;
+use yours_testkit::build::person;
 
 /// Our three pages with the app in them, and what Ana sees there.
 const PAGES: [(&str, &str, &str); 3] = [
@@ -155,6 +158,9 @@ impl Meanwhile {
                 stage.moves_to(ANA, "colours").await;
             }
             Self::TheyTryAnotherOne => {
+                let access = stage.live.access(&World::Live, &person(ANA)).await;
+                let epoch = access.unwrap().unwrap().last_epoch();
+                stage.change(ANA, AccessChange::EndTrial { epoch }).await;
                 stage.adds("notes", "release-1").await;
                 stage.tries(ANA, "notes").await;
             }

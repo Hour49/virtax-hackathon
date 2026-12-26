@@ -39,6 +39,8 @@ struct Record {
     forms: Option<Issued>,
     /// Our page about slow data has loaded itself again, and no page of the app was shown since.
     has_loaded_again: bool,
+    /// A browser has asked for this address, whatever the answer was. So "back" can bring it here.
+    was_asked_for: bool,
 }
 
 #[derive(Default)]
@@ -151,10 +153,12 @@ impl Router {
             cookie: Secret::new(random()),
             forms: Some(Issued::default()),
             has_loaded_again: false,
+            was_asked_for: false,
         };
         self.views().insert(record, now)?;
         Ok(View {
             address,
+            show,
             enter,
             notice,
             words: route.words,
@@ -167,8 +171,10 @@ impl Router {
         request: &Request<Vec<u8>>,
     ) -> Result<Authenticated, ViewRefused> {
         let address = headers::address(request)?;
-        let views = self.views();
-        let record = views.records.get(address).ok_or(ViewRefused::Credential)?;
+        let mut views = self.views();
+        let record = views.records.get_mut(address);
+        let record = record.ok_or(ViewRefused::Credential)?;
+        record.was_asked_for = true;
         let path = request
             .uri()
             .path_and_query()
@@ -196,6 +202,13 @@ impl Router {
             grant: record.grant.clone(),
             code,
         })
+    }
+
+    /// We gave this address out, and no browser has asked for it yet. `false` also if we don't know it, for example after a restart.
+    pub fn nobody_asked_for(&self, address: &str) -> bool {
+        let views = self.views();
+        let record = views.records.get(address);
+        record.is_some_and(|record| !record.was_asked_for)
     }
 
     /// The cookie of the view, once.
@@ -298,6 +311,7 @@ mod tests {
             cookie: secret("cookie"),
             forms: Some(Issued::default()),
             has_loaded_again: false,
+            was_asked_for: false,
         }
     }
 

@@ -1,13 +1,14 @@
 //! The pages with the app in them: one closed frame, and our bar above it.
 
 use super::answers::Page;
+use super::back::remember;
 use super::html::escape;
 use super::news;
 use super::whose;
 use super::wish_news::{self, Line};
 use super::{ALLOW_SCRIPTS, Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
-use http::{Request, StatusCode};
+use http::{HeaderMap, Request, StatusCode};
 use yours_core::ports::live::Session;
 use yours_core::serves::World;
 
@@ -52,7 +53,7 @@ impl Frame {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",
         };
-        let mut answer = self.around(&view, title, &bar, whose::STYLE);
+        let mut answer = self.around(request.headers(), &view, title, &bar, whose::STYLE);
         if show == Show::Current {
             news::was_said(&mut answer, person, &view);
         }
@@ -63,7 +64,7 @@ impl Frame {
     }
 
     /// Yes and no are links: `manage` asks once more before it changes anything.
-    pub(super) async fn trial_page(&self, session: &Session) -> Or<Answer> {
+    pub(super) async fn trial_page(&self, headers: &HeaderMap, session: &Session) -> Or<Answer> {
         let person = &session.person;
         let access = self.outside.live.access(&World::Live, person).await;
         let access = access.map_err(|error| self.failed(&error))?;
@@ -94,7 +95,7 @@ impl Frame {
             escape(&manage),
             escape(&app),
         );
-        Ok(self.around(&view, "Try your new version", &bar, ""))
+        Ok(self.around(headers, &view, "Try your new version", &bar, ""))
     }
 
     fn no_trial(&self) -> Box<Answer> {
@@ -112,9 +113,19 @@ impl Frame {
         }))
     }
 
-    /// The closed frame with the app, below our bar. The policy names its address and no other.
-    fn around(&self, view: &View, title: &str, bar: &str, style: &'static str) -> Answer {
+    /// The closed frame with the app, below our bar. The policy names its address, and those that "back" can bring this browser to.
+    fn around(
+        &self,
+        headers: &HeaderMap,
+        view: &View,
+        title: &str,
+        bar: &str,
+        style: &'static str,
+    ) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
+        let earlier = self.earlier(headers, view.show);
+        let mut frames = vec![origin.clone()];
+        frames.extend(earlier.iter().map(|label| self.origin(label)));
         let mut sandbox = SANDBOX.to_vec();
         if self.outside.router.settings().app_has_scripts {
             sandbox.push(ALLOW_SCRIPTS);
@@ -129,8 +140,10 @@ impl Frame {
             status: StatusCode::OK,
             title,
             body,
-            frames: Some(&origin),
+            frames: Some(&frames.join(" ")),
         };
-        self.page_with(&page, style)
+        let mut answer = self.page_with(&page, style);
+        remember(&mut answer, view, &earlier);
+        answer
     }
 }
