@@ -364,6 +364,9 @@ State them plainly. The README and the video script are written from this file.
   If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
 - What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
+- A trial sends nothing to others and changes nothing of an older wish. So a wish about a form that sets a task, hands in work or
+  sends a message can be tried only up to its button, and our page says so. If the same form also saves something of the new wish,
+  that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
 - The pages for wishes have run on virtax five times, with a real AI and one sentence each, and a test program made the clicks: four times as golden path 1 (below), and once with an update after it.

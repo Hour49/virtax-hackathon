@@ -34,6 +34,27 @@ fn a_save_that_the_trial_refused_has_our_page_and_not_the_apps() {
     });
 }
 
+/// A version can break over the refusal, or never answer. Each of its saves is certain then, so "we don't
+/// know whether this was saved" would be wrong.
+#[test]
+fn a_version_that_breaks_over_the_refusal_has_the_same_page() {
+    play(async {
+        let stage = Stage::new().await;
+        stage.tries(ANA, "steps").await;
+        let tab = stage.opens(ANA, Show::Trial).await;
+        let body = format!("_form_id={}&text=hello", tab.form().await);
+        stage.watch.saves_are(Saves::NotInATrial);
+        for plan in [Plan::Page(html(500, "an uncaught refusal")), Plan::Never] {
+            stage.watch.plan("/save", plan);
+            let ours = OurPage::NotInATrial {
+                typed: hello().unwrap(),
+            };
+            assert_eq!(stage.ours(&tab.post("/save", &body).await), ours);
+        }
+        stage.watch.assert_clean();
+    });
+}
+
 /// `"` becomes `&quot;`, so the text doesn't come back. The page for what is too large says that nothing was saved, and
 /// here something can be.
 #[test]

@@ -25,13 +25,16 @@ const TOO_MANY_SAVES: (&str, &str) = (
     "This version has saved too much today. Your last change was not saved.",
 );
 
-/// True for a message, for a tick of an older wish, and for a form that saves something of the new wish and sends a
-/// message, too. So it doesn't say that nothing was saved, or that what they sent goes out by itself after the yes.
+/// True for a message, for a tick of an older wish, and for a form that also changes something of the new wish. So it
+/// doesn't say what was saved in the trial, or that what they sent goes out by itself after the yes. And it doesn't take
+/// the yes for granted: a hostile version can bring this page up in its own trial.
 const NOT_IN_A_TRIAL: (&str, &str) = (
     "This is only a trial",
-    "Until you say yes, nothing is sent to others, and what you have saved before stays as it is. When you have said \
-     yes, please send it again.",
+    "Until you say yes, nothing is sent to others, and your own app stays as it is. If you keep this version, please \
+     send it again after your yes.",
 );
+/// Both answers lead away from this page, and no page after it has the text.
+const COPY_BEFORE: &str = "What you typed is below. Copy it before you say yes or no.";
 
 fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     match why {
@@ -144,6 +147,9 @@ impl OurPages for Pages {
             let _ = write!(body, "<p>{NOTHING_SAVED}</p>");
         }
         let has_text = typed.is_some_and(|typed| !typed.0.is_empty());
+        if has_text && matches!(page, OurPage::NotInATrial { .. }) {
+            let _ = write!(body, "<p>{COPY_BEFORE}</p>");
+        }
         let _ = match page {
             // "Open again" opens a new page, and the text here is gone then.
             OurPage::GivenBack { .. } if has_text => {

@@ -67,3 +67,30 @@ async fn our_page_says_that_it_is_only_a_trial_and_has_what_they_typed() {
     let text = page.text();
     assert!(text.contains("What I saw in the forest"), "{text}");
 }
+
+/// Our page asks them to send it again after their yes. Whoever does that leaves this page, and no page on the way has the
+/// text any more. So they have to hear it before they go, as they do before "Open again" (`frame/words.rs`: "Nobody may
+/// find that out too late").
+#[tokio::test(start_paused = true)]
+async fn whoever_does_what_our_page_says_hears_first_that_the_text_is_gone_then() {
+    let town = Town::new().await;
+    let mut ben = town.signs_in("Dorian O'Vale Class 7a").await;
+    let (ours, _) = ben.opens_the_app().await;
+    let page = ben.browser.follows(&ours, "Make a wish").await;
+    let typed = [("words", ABOUT_A_FORM)];
+    let page = ben.browser.presses(&page, "Send my wish", &typed).await;
+    let (_, ready) = ben.waits(page).await;
+    let bar = ben.browser.follows(&ready, "Try it").await;
+    let told = hands_in(&mut ben, &bar).await.text();
+    assert!(told.contains("What I saw in the forest"), "{told}");
+
+    let question = ben.browser.follows(&bar, "Yes, keep it").await;
+    let done = ben.browser.presses(&question, "Keep it", &[]).await;
+    let ours = ben.browser.follows(&done, "Open my app").await;
+    let first = ben.browser.looks_into(&ours).await;
+    let form = ben.browser.follows(&first, "Read it again").await;
+    for later in [&question, &done, &ours, &first, &form] {
+        assert!(!later.html.contains("What I saw"), "{}", later.text());
+    }
+    assert!(told.contains("Copy it before"), "{told}");
+}

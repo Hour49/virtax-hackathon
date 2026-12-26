@@ -6,9 +6,9 @@ mod support;
 
 use serde_json::json;
 use support::*;
-use yours_access::{Error, Operation, PageEnd};
+use yours_access::{Error, Operation, Output, PageEnd};
 use yours_core::access::Refusal;
-use yours_core::formats::class_app_v1::{NewSubmission, Write};
+use yours_core::formats::class_app_v1::{NewSubmission, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::ids::RequestId;
 use yours_core::ports::ledger::Ledger;
@@ -144,4 +144,32 @@ fn only_the_page_that_tried_to_save_hears_it() {
     rig.call(&access).unwrap_err();
     assert!(access.trial_did_not_save(&rig.pass.request));
     assert!(!access.trial_did_not_save(&other.pass.request));
+}
+
+/// A form can change what the same trial saved before, and send a message, too. The trial keeps the change and refuses the
+/// message. So our page must not say that what they have saved stays as it is. What is always true: their own app stays as
+/// it is.
+#[test]
+fn a_form_that_the_trial_refuses_can_change_what_the_trial_saved_before() {
+    let mut rig = tries();
+    let mut next_form = rig.pages[0].clone();
+    next_form.pass.request = RequestId::new("request-second").unwrap();
+    rig.pages.push(next_form.clone());
+    let access = rig.service();
+    let draft = |number, text: &str| save(number, put("version-trial", "draft", json!(text)));
+    rig.op = draft(1, "My first sentence");
+    rig.call(&access).unwrap();
+
+    rig.wire = Some(signed(&claims(&next_form.pass)));
+    rig.op = draft(2, "");
+    rig.call(&access).unwrap();
+    rig.op = message("teacher-1");
+    let refused = Err(Error::Refused(Refusal::TrialMayNotSave));
+    assert_eq!(rig.call(&access), refused);
+    // Now they read our page.
+    assert!(access.trial_did_not_save(&next_form.pass.request));
+
+    rig.op = Operation::Read(Read::Extra(extra("version-trial", "draft")));
+    let now = json!({ "found": true, "value": "" });
+    assert_eq!(rig.call(&access), Ok(Output::Read(now)));
 }
