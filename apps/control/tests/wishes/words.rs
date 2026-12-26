@@ -429,7 +429,7 @@ When you said yes, only your app changed. You can go back at any time.
     ("not built, on an old version", Says::Fine, "
 # We didn't build this wish
 > Tick off steps.
-The app was updated, and your version stayed as it was, so we couldn't add to it.
+The app was updated before we could begin with your wish.
 {old}
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)
@@ -718,7 +718,7 @@ fn sentences() -> Vec<(No, &'static str)> {
         ),
         (
             No::WaitsForUpdate,
-            "The app was updated, and your version stayed as it was, so we couldn't add to it.",
+            "The app was updated before we could begin with your wish.",
         ),
         (
             No::Owner {

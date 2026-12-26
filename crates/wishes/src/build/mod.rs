@@ -203,8 +203,9 @@ pub enum No {
     NoCode,
     #[error("The app was updated while we worked on your wish. Please ask again.")]
     Updated,
-    /// It was for a version from before the last update.
-    #[error("The app was updated, and your version stayed as it was, so we couldn't add to it.")]
+    /// It was for a version from before the last update. Whoever asked can use another one by now, so the text says nothing
+    /// about theirs.
+    #[error("The app was updated before we could begin with your wish.")]
     WaitsForUpdate,
     /// `reason` is for the owner and the log. `why` is for neither: it can quote what the AI wrote.
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
