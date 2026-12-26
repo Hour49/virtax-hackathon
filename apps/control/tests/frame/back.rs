@@ -2,7 +2,7 @@
 //! before. So our policy names earlier addresses, too. What real browsers do is in `evidence/browser/back.js`. Here is which addresses
 //! are named, and what stands there. `Browser` compares the policy of every page of ours with the whole rule.
 
-use crate::around::{closed_frame, enters};
+use crate::around::{Opened, closed_frame, enters};
 use crate::browser::{APP, Browser, Ours, Shown, TRY, all, directives, header, split, text};
 use crate::stage::{ANA, BEN, HOST, play};
 use control::frame::{NORMAL_APP, Pages, SESSION_COOKIE, SIGN_OUT};
@@ -10,6 +10,8 @@ use control::router::OurPages;
 use http::{HeaderValue, Request};
 use std::sync::Arc;
 use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::ports::system::Clock;
+use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::person;
 
@@ -195,8 +197,19 @@ impl Meanwhile {
     }
 }
 
-/// Never an empty frame, and never an old app or the one of somebody else. The page says how to go on, and no machine hears of the
-/// request, whatever a hostile page has put into its address.
+/// The page says how to go on, and no machine hears of the request, whatever a hostile page has put into its address.
+async fn a_page_of_ours_stands_at(ours: &Arc<Ours>, before: &Opened, about: &str) {
+    let machines = ours.stage.watch.leases();
+    let shown = before.asks(ours, "/?with=data").await;
+    let shown = Pages.html(&ours.stage.ours(&shown));
+    let shown = text(&String::from_utf8(shown).unwrap());
+    let way_on = "Press \"Open again\" above.";
+    assert!(shown.contains(way_on), "{about}: {shown}");
+    assert_eq!(ours.stage.watch.leases(), machines, "{about}");
+    ours.stage.watch.assert_clean();
+}
+
+/// Never an empty frame, and never an old app or the one of somebody else.
 #[test]
 fn at_an_address_that_is_over_stands_a_page_of_ours() {
     play(async {
@@ -218,16 +231,33 @@ fn at_an_address_that_is_over_stands_a_page_of_ours() {
                 if page.has_frame() {
                     assert!(named(&page).contains(&before.address), "{about}");
                 }
-                let stage = &browser.ours.stage;
-                let machines = stage.watch.leases();
-                let shown = before.asks(&browser.ours, "/?with=data").await;
-                let shown = Pages.html(&stage.ours(&shown));
-                let shown = text(&String::from_utf8(shown).unwrap());
-                let way_on = "Press \"Open again\" above.";
-                assert!(shown.contains(way_on), "{about}: {shown}");
-                assert_eq!(stage.watch.leases(), machines, "{about}");
-                stage.watch.assert_clean();
+                a_page_of_ours_stands_at(&browser.ours, &before, &about).await;
             }
+        }
+    });
+}
+
+/// Two tabs show the list of people, and our server is slow for a moment. Somebody picks Ana in one tab, and Ben in the other before the
+/// first answer is there. So the second request has no session that it could end, and Ana's goes on. But this browser is Ben's now.
+#[test]
+fn below_the_name_of_one_person_never_stands_the_app_of_another() {
+    play(async {
+        for path in ["/", NORMAL_APP] {
+            let ours = school().await;
+            let mut browser = ours.browser();
+            browser.signs_in(ANA).await;
+            let before = enters(&ours, &browser.open(APP, path).await).await;
+            let jar = browser.cookies.get_mut(APP).unwrap();
+            let session = Secret::new(jar.remove(SESSION_COOKIE).unwrap());
+            browser.signs_in(BEN).await;
+            let now = ours.stage.clock.now();
+            let session = ours.stage.live.session(&session, now).await.unwrap();
+            assert_eq!(session.unwrap().person, person(ANA));
+
+            let page = browser.open(APP, path).await;
+            assert!(page.text().contains("Dorian O'Vale"), "{}", page.text());
+            assert!(named(&page).contains(&before.address), "{path}");
+            a_page_of_ours_stands_at(&ours, &before, path).await;
         }
     });
 }

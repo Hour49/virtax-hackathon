@@ -224,6 +224,8 @@ The attack with and without the rule is X12 (spec 09).
 `frame-src` names the new address first, and then the newest 8 (starting value) that the same page of ours gave its frame in this browser before, and that
 somebody asked for. `/`, `/normal` and `try` have a list each. The browser keeps them in a cookie that only this address of ours can set, so it works also
 after a restart and when somebody else has signed in. Whatever the cookie says, only whole random names count, always under our own host.
+A browser has one person at a time: a sign-in ends the session before it. If two people are chosen in two tabs at the same moment, both sessions run. So our
+page also ends the open pages of any other session that it finds in the list, or the app of one person would stand below the name of the other.
 
 What a hostile page gains by it: if it knows an earlier address of this frame, it can move the frame there, with data in the address. No app hears an address
 from us; only a script in a page can read its own. If that view still runs, it is the same version of the same person. In every other case (another version, an

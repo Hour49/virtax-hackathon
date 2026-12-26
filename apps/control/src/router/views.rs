@@ -204,11 +204,22 @@ impl Router {
         })
     }
 
-    /// We gave this address out, and no browser has asked for it yet. `false` also if we don't know it, for example after a restart.
-    pub fn nobody_asked_for(&self, address: &str) -> bool {
-        let views = self.views();
-        let record = views.records.get(address);
-        record.is_some_and(|record| !record.was_asked_for)
+    /// Can "back" lead from our page with the view `now` to this address, which the same browser had before? Not if its frame has never
+    /// asked for it: each "back" makes one of those, and they would push out the right one. Yes if we don't know it, for example after a
+    /// restart.
+    ///
+    /// A view of another session ends here. If two people are chosen in two tabs at the same moment, both sessions run, and the app of
+    /// one of them must not stand below the name of the other.
+    pub fn back_leads_to(&self, address: &str, now: &str) -> bool {
+        let mut views = self.views();
+        let session = views.records.get(now).map(|now| now.grant.session.clone());
+        let Some(before) = views.records.get_mut(address) else {
+            return true;
+        };
+        if session.is_none_or(|now| now.expose() != before.grant.session.expose()) {
+            (before.forms, before.code) = (None, None);
+        }
+        before.was_asked_for
     }
 
     /// The cookie of the view, once.

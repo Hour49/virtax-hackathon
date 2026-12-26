@@ -123,7 +123,7 @@ impl Frame {
         style: &'static str,
     ) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
-        let earlier = self.earlier(headers, view.show);
+        let earlier = self.earlier(headers, view);
         let mut frames = vec![origin.clone()];
         frames.extend(earlier.iter().map(|label| self.origin(label)));
         let mut sandbox = SANDBOX.to_vec();

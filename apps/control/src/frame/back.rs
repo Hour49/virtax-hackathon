@@ -25,18 +25,18 @@ fn list(show: Show) -> &'static str {
 impl Frame {
     /// The labels of the addresses that this page of ours gave its frame in this browser before, the newest first. Whatever the cookie
     /// says, only whole random names count. The caller puts our own host behind each.
-    pub(super) fn earlier<'a>(&self, headers: &'a HeaderMap, show: Show) -> Vec<&'a str> {
-        let labels = cookie(headers, list(show)).unwrap_or_default().split('.');
+    pub(super) fn earlier<'a>(&self, headers: &'a HeaderMap, now: &View) -> Vec<&'a str> {
+        let all = cookie(headers, list(now.show)).unwrap_or_default();
+        let labels = all.split('.').filter(|one| FormId::new(*one).is_ok());
+        let router = &self.outside.router;
         labels
-            .filter(|label| FormId::new(*label).is_ok())
-            // Each "back" makes one more that its frame never asks for. They would push out the right one.
-            .filter(|label| !self.outside.router.nobody_asked_for(&self.host(label)))
+            .filter(|label| router.back_leads_to(&self.host(label), &now.address))
             .take(MOST)
             .collect()
     }
 }
 
-/// They are no secret: nobody gets in without the code or the cookie of the view.
+/// They are no secret: nobody gets in without the code or the cookie of the view. Whoever knows one can only end that view.
 pub(super) fn remember(answer: &mut Answer, view: &View, earlier: &[&str]) {
     let new = view.address.split('.').next().unwrap_or_default();
     let labels = [&[new], earlier].concat().join(".");
