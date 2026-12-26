@@ -773,7 +773,7 @@ fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
     assert_eq!(end, Ok(End::No(No::WaitsForUpdate)));
     assert_eq!(
         No::WaitsForUpdate.to_string(),
-        "Your version still waits for the last update of the app. You can make a new wish when it is done."
+        "The app was updated, and your version stayed as it was, so we couldn't add to it."
     );
     assert_eq!(setup.state(), WishState::NotBuilt);
     assert_eq!(setup.model.asked(), []);
