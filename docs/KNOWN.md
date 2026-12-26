@@ -29,8 +29,6 @@ State them plainly. The README and the video script are written from this file.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
-- A check notices a page that breaks only if it expects something there. It can open such a page, follow a link in its menu and
-  pass, although a person gets our own page in its place, without that menu.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left

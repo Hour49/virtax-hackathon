@@ -90,6 +90,11 @@ impl Screen {
         };
         to.ok_or(FailureReason::RequestFailed)
     }
+
+    /// From 500 on, the router shows people our own page, so nobody ever sees this one.
+    fn is_seen(&self) -> bool {
+        self.status.is_none_or(|status| u64::from(status) < 500)
+    }
 }
 
 /// One request. Every address is a `Route`, so none leaves the app. It is not `Clone`, and sending uses
@@ -191,6 +196,10 @@ impl<'a> Play<'a> {
                 Request::Post(screen.destination(form.address)?, form.body)
             }
         };
+        // Nobody can click on a page that they never see.
+        if !matches!(action, Action::Open(_)) && !screen.is_seen() {
+            return Err(FailureReason::ExpectationFailed.into());
+        }
         self.go(request).await
     }
 
@@ -298,14 +307,12 @@ impl<'a> Play<'a> {
                 saved.ok_or(FailureReason::RecordNotFound)? == *equals.as_json()
             }
         };
-        // From 500 on, the router shows people our own page, so nobody ever sees this one. Nothing on it counts, also not
-        // that something is missing.
-        let is_seen = screen.status.is_none_or(|status| u64::from(status) < 500);
+        // Nothing counts on a page that nobody sees, also not that something is missing.
         let asks_elsewhere = matches!(
             expected,
             Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }
         );
-        if holds && (is_seen || asks_elsewhere) {
+        if holds && (screen.is_seen() || asks_elsewhere) {
             Ok(())
         } else {
             Err(FailureReason::ExpectationFailed.into())

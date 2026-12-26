@@ -64,7 +64,7 @@ The check is written first, so the code must use the same names, or correct code
 
 **A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works. **If two things on the page fit, the step fails.** It never takes the first one. A check can say where to look (`within`: one row, one list item, or one element with an ID made from data). Fitting two things *without* the wish means the check is bad and is written again. If it happens only *with* the wish, the new code put something on the page twice, and it goes back to the AI that writes the code.
 
-**On a page that breaks, nothing counts.** From the status 500 on, the router shows people our own page, so nobody ever sees what the app wrote there. Each step that expects something on such a page fails, also one that says what is not there: otherwise a wish that takes something away could pass its check by breaking the page. Only the status itself and a saved record still count.
+**On a page that breaks, nothing counts.** From the status 500 on, the router shows people our own page, so nobody ever sees what the app wrote there. Each step that expects something on such a page fails, also one that says what is not there: otherwise a wish that takes something away could pass its check by breaking the page. A link or a form there fails too: otherwise a wish could break the home page, and its check would go on through the menu. Only the status itself and a saved record still count.
 
 Two rules for whoever writes or reviews a check:
 

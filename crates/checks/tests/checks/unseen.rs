@@ -1,6 +1,6 @@
 //! What counts on an answer from 500 on. No person ever sees that page, because the router shows ours in its place.
 
-use crate::site::{Site, check, in_the_app, page, run, steps};
+use crate::site::{Site, check, in_the_app, page, redirect, run, steps};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use yours_core::formats::check::FailureReason;
@@ -76,6 +76,34 @@ fn a_target_that_is_missing_or_there_twice_keeps_its_reason() {
         let (words, _) = steps(site, json!([{"open": "/"}, absent]));
         assert_eq!(words, ["ok", reason]);
     }
+}
+
+/// The app's error page has its whole menu. So a wish that adds a page and breaks the home page could pass its check, which
+/// opens the home page and follows the new link.
+#[test]
+fn nobody_clicks_on_a_page_that_they_never_see() {
+    let says = |status: u16, step: &Value| {
+        let site = Site::new().on("GET /", page(status, in_the_app(TASKS)));
+        let site = site.page("/assignments", TASKS).page("/sent", TASKS);
+        let site = site.on("POST /send", redirect(303, "/sent"));
+        let scene = json!([{"open": "/"}, step, {"expect_status": 200}, {"open": "/sent"}]);
+        let (words, site) = steps(site, scene);
+        (words.join(" "), site.asked().len())
+    };
+    let follows = json!({"follow": {"link": "Assignments"}});
+    let sends = json!({"submit": {"form": {"label": "Send message"}, "fields": []}});
+    for (step, asked) in [(follows, 3), (sends, 4)] {
+        for status in [200, 404, 499] {
+            let goes_on = ("ok ok ok ok".to_owned(), asked);
+            assert_eq!(says(status, &step), goes_on, "{status}: {step}");
+        }
+        for status in [500, 502, 599] {
+            let ends = ("ok expectation_failed - -".to_owned(), 1);
+            assert_eq!(says(status, &step), ends, "{status}: {step}");
+        }
+    }
+    let missing = json!({"follow": {"link": "Falling behind"}});
+    assert_eq!(says(502, &missing).0, "ok not_found - -");
 }
 
 /// The message is saved, and then the app can't make the page that says so.
