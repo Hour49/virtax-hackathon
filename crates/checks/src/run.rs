@@ -298,7 +298,14 @@ impl<'a> Play<'a> {
                 saved.ok_or(FailureReason::RecordNotFound)? == *equals.as_json()
             }
         };
-        if holds {
+        // From 500 on, the router shows people our own page, so nobody ever sees this one. Nothing on it counts, also not
+        // that something is missing.
+        let is_seen = screen.status.is_none_or(|status| u64::from(status) < 500);
+        let asks_elsewhere = matches!(
+            expected,
+            Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }
+        );
+        if holds && (is_seen || asks_elsewhere) {
             Ok(())
         } else {
             Err(FailureReason::ExpectationFailed.into())
