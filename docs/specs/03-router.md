@@ -204,7 +204,7 @@ The second line is needed because the machine hears only "refused" when we give 
 
 ## Browser protection
 
-A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all layers below, nothing got out. On 24 December we tried again with our real router and a stand-in for our outer page (Chromium 159 and Firefox 159, more ways, four runs on one computer): again nothing got out. Preconnect and DNS prefetch in both browsers, and WebRTC in Firefox, also failed without protection, so for those we know nothing.
+A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all layers below, nothing got out. On 24 December we tried again with our real router and a stand-in for our outer page (Chromium 159 and Firefox 159, more ways, four runs on one computer): again nothing got out. On 26 December once more, with a policy that also names an earlier address of the frame (Chromium 153 and Firefox 162, two runs on one computer): nothing got out. Preconnect and DNS prefetch in both browsers, and WebRTC in Firefox, also failed without protection, so for those we know nothing.
 
 | Layer | What it does |
 |---|---|

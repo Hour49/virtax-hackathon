@@ -34,6 +34,7 @@ an engine that does not start. It builds the page first, or takes a folder: `npm
 - **`programs.js`:** `npm run programs`. The programs of the live runs and of the film (`person.js`, [`people.js`](../golden-1/people.js), [`pages.mjs`](../../demo/record/pages.mjs)), as they are, at the real router and our real outer page, with stand-ins for the app's pages. The app's frame runs no scripts, and this shows that these programs still work in it. `CHROME=PROGRAM` takes another Chromium for `pages.mjs`, such as the one that the film uses.
 - **`pupil.js`:** a teacher opens a page with a pupil's text in it (X12 of [`evidence/attacks`](../attacks/README.md), which starts it).
 - **`person.js`:** one person at a running `control` on virtax: comes while it starts, signs in, saves, and looks again after a restart. `apps/control/tests/live-start.sh control` calls it.
-- **`results/`:** raw results with date and browser versions. One run for each file.
+- **`results/`:** raw results with date and browser versions. One run for each file. The one of 26 December is the first with a policy that also names an earlier address of the frame, as our real page does since then.
+  The same ways are stopped by the same layers as before. It ran on Windows 11, with the program of the real router in a container.
 
 `npm test` fails if a way gets out with all layers on, or if one no longer gets out without them.
