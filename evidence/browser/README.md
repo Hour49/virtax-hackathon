@@ -6,6 +6,12 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
 
+`npm run back` leaves the app by our own bar and presses **"back"**: to the wishes, to the normal app and to the question after a yes, and once more after somebody else has signed in. The app has to be
+there again, or a page of ours that says how to go on. Its pictures go into `scratch/`.
+
+`npm run earlier` is a **hostile page that knows an earlier address of its frame**, and moves the frame there with data in the address: its own, the one of somebody who has signed out, of an old
+version, of a trial, of the normal app, of another browser, and a made-up name. It fails if a request arrives where it may not, or if any app but its own hears of one.
+
 `npm run shown` opens the **pages that the owner compares** in an update (spec 03, "Two pages side by side") on their real addresses (`apps/control/src/manage/updates/shown.rs`). They are hostile: 12 ways out while they load, and 6 with a click. The page around them is a stand-in.
 
 `npm run starting` shows what a person sees while their machine **still starts**: the page in the frame comes back to the app by itself, and the answer to a form stays, with what was typed.

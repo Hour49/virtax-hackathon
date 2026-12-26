@@ -54,6 +54,28 @@ async function goesBack(browser, stage, name, way) {
   return { way, ...seen };
 }
 
+/** Somebody else sits down at the same computer, and presses "back" until they are where the first person was. */
+async function afterAnotherPerson(browser, stage) {
+  const tab = await (await browser.newContext()).newPage();
+  tab.setDefaultTimeout(8_000);
+  const signIn = (person) => tab.locator(`form[action="/sign-in"] [value="${person}"]`).click();
+  const shows = (heading) => tab.frameLocator("iframe").getByRole("heading", { name: heading }).waitFor();
+  await tab.goto(`http://app.${stage.host}/`);
+  await signIn("pupil-1");
+  await tab.frameLocator("iframe").getByRole("link", { name: "Tasks" }).click();
+  await shows("Tasks of the app");
+  await tab.locator('form[action="/sign-out"] button').click();
+  await signIn("parent-1");
+  await shows("Home of the app");
+  await tab.goBack();
+  await tab.goBack();
+  // Not the app of the first person, not nothing, and not an error page of the browser: `frame-stage` marks every page of ours.
+  const right = await tab.frameLocator("iframe").locator("#ours").waitFor({ timeout: 3_000 }).then(() => true, () => false);
+  const seen = await inTheFrame(tab);
+  await tab.context().close();
+  return { way: "to another person's app, twice", ...seen, right };
+}
+
 async function visit(name) {
   const browser = await BROWSERS[name]();
   const stage = await startStage({ name: "localhost" });
@@ -61,13 +83,15 @@ async function visit(name) {
   await stage.page("/tasks", page("Tasks"));
   await stage.ask({ do: "move", person: "pupil-2", version: "steps" });
   await stage.ask({ do: "try", person: "pupil-3", version: "steps" });
-  const ends = await Promise.all(Object.keys(WAYS).map((way) => goesBack(browser, stage, name, way)));
-  for (const { way, text, address } of ends) {
-    console.log(`${text.includes("of the app") ? "    ok  " : "FAILED  "}${name} ${browser.version()}, ${way} and back: "${text}" at ${address}`);
+  const ways = Object.keys(WAYS).map((way) => goesBack(browser, stage, name, way));
+  const ends = await Promise.all([...ways, afterAnotherPerson(browser, stage)]);
+  for (const one of ends) {
+    one.right ??= one.text.includes("of the app");
+    console.log(`${one.right ? "    ok  " : "FAILED  "}${name} ${browser.version()}, ${one.way} and back: "${one.text}" at ${one.address}`);
   }
   await browser.close();
   stage.end();
-  const lost = ends.filter(({ text }) => !text.includes("of the app")).map(({ way }) => way);
+  const lost = ends.filter(({ right }) => !right).map(({ way }) => way);
   assert.deepEqual(lost, [], `${name}: after "back" the frame doesn't have the app`);
 }
 

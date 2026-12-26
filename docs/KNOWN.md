@@ -480,6 +480,10 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - **One of these reasons can be untrue.** If no AI answered, or its answer was cut off or could not be used, no new version of a wish was built. Its person still reads "the new one did not work in our tests", and the page with the past of a wish says the same.
   There was nothing to test then (`why_not` in `crates/core/src/choice.rs`). We repair this only after the event.
+- **"Back" in the browser finds the app again in Chromium and Firefox, with three limits.** It knows the last eight pages of the app for each
+  page of ours in this browser, and the frame stays empty for an older one. If the last page in the app was the answer to a form that did not lead on to another
+  page, Chromium shows an empty frame and Firefox "Document Expired". In the class app that happens only after a save that did not work. And what somebody
+  typed and did not save is gone after "Normal app" and "back". We never opened the app in Safari: Chromium and Firefox are what we tried.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but

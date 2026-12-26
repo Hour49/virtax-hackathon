@@ -210,7 +210,7 @@ A content security policy alone is **not enough**. We tried a hostile page in Ch
 |---|---|
 | **1. Content security policy** | Images, styles, forms and connections only to the same address. **No scripts** (below). No service workers, no frames and no `<object>` or `<embed>` |
 | **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address. **No scripts** here either |
-| **`frame-src` on our own page** | The frame can only show the random address it was made for. Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
+| **`frame-src` on our own page** | The frame can only show the random address it was made for, and the last ones that it had before ("Back", below). Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
 | **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
 
 **No scripts, unless the app needs them.** What people type is in the pages of others: a pupil's hand-in is in the teacher's. A version that forgets to
@@ -219,6 +219,16 @@ router's setting `app_has_scripts` is `false`, for the policy (`script-src 'none
 (no `allow-scripts`). Each of the two is enough alone. The class app has no script, and `control` can't be told otherwise in its settings file. Another app would
 need `true`, and then this protection is gone for it. The hostile pages of `evidence/browser` run with `true`, or most of their attacks would not even begin.
 The attack with and without the rule is X12 (spec 09).
+
+**"Back" in the browser** loads our page anew, which has a new random address for the app, but it gives the frame the address that it had before. So
+`frame-src` names the new address first, and then the newest 8 (starting value) that the same page of ours gave its frame in this browser before, and that
+somebody asked for. `/`, `/normal` and `try` have a list each. The browser keeps them in a cookie that only this address of ours can set, so it works also
+after a restart and when somebody else has signed in. Whatever the cookie says, only whole random names count, always under our own host.
+
+What a hostile page gains by it: if it knows an earlier address of this frame, it can move the frame there, with data in the address. No app hears an address
+from us; only a script in a page can read its own. If that view still runs, it is the same version of the same person. In every other case (another version, an
+update, the session is over, a restart) a page of ours answers there and says how to go on, and no app hears of the request. It can't move the frame to the
+normal app, to a trial, to a frame of another browser or to a made-up name.
 
 Also:
 
