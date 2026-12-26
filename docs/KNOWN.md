@@ -132,7 +132,7 @@ State them plainly. The README and the video script are written from this file.
   invented school now. With messages, two ways stay for one person, and both take six days of the longest messages: see "One person can still stop an update for everybody
   with long messages" and "The same six days are enough in another way". Found by reading, not tried on virtax.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
-  by making the wish again.
+  by making the wish again in the normal app. Nothing can be added to an old version, and the page says so.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
   question for each such wish. A merge needs the old app, and the switch has removed its clean point, the only place where its
   files come from.
