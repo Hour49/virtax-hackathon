@@ -24,9 +24,14 @@ class Visitor {
   constructor(browser, stage) {
     Object.assign(this, { browser, stage, app: `http://app.${stage.host}/` });
   }
+  /** The tabs from before stay open. */
+  async takesANewTab() {
+    this.context ??= await this.browser.newContext();
+    this.context.setDefaultTimeout(15_000);
+    this.tab = await this.context.newPage();
+  }
   async signsIn(person) {
-    this.tab ??= await (await this.browser.newContext()).newPage();
-    this.tab.setDefaultTimeout(15_000);
+    if (!this.tab) await this.takesANewTab();
     await this.tab.goto(this.app);
     await this.tab.locator(`form[action="/sign-in"] [value="${person}"]`).click();
     return this.address();
@@ -88,6 +93,8 @@ async function attack(browser, protection, change) {
   const moves = async (one, to, way) => {
     const mine = ++number;
     await stage.page(`/hostile?${mine}`, hostile(way, `http://${to}/heard?${mine}`, mine));
+    // A refresh can come late. So each try has a tab of its own, and nothing ends it.
+    await one.takesANewTab();
     await one.opens(one.app);
     // The page moves on while it loads, so nobody waits for its end.
     one.frame.evaluate((path) => { location = path; }, `/hostile?${mine}`).catch(() => {});
@@ -103,8 +110,11 @@ async function attack(browser, protection, change) {
   }));
   return { stage, protection, table, last: async () => {
     const one = new Visitor(browser, stage);
-    const mine = await moves(one, await one.signsIn("pupil-2"), "link");
-    await stage.until(({ path }) => path === `/heard?${mine}`);
+    const own = await one.signsIn("pupil-2");
+    for (const way of Object.keys(WAYS)) {
+      const mine = await moves(one, own, way);
+      await stage.until(({ path }) => path === `/heard?${mine}`);
+    }
   } };
 }
 
@@ -113,7 +123,7 @@ async function visit(name) {
   const without = (pairs) => pairs.filter(([header]) => header !== "connection-allowlist");
   const runs = [await attack(browser, "as it is")];
   if (name === "chromium") runs.push(await attack(browser, "without Connection-Allowlist", without));
-  // "Stopped" is not decided by waiting: once a last one has arrived where it may, the others would have arrived too.
+  // "Stopped" is not decided by waiting: once a last one of each way has arrived where it may, the others would have arrived too.
   await runs.at(-1).last();
   const wrong = [];
   for (const { stage, protection, table } of runs) {
