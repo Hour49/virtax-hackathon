@@ -6,6 +6,7 @@ mod ledger;
 #[allow(dead_code)]
 #[path = "../switch/outside.rs"]
 mod outside;
+mod room;
 #[allow(dead_code)]
 #[path = "../switch/stage.rs"]
 mod stage;
