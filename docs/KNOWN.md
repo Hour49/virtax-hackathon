@@ -326,7 +326,8 @@ State them plainly. The README and the video script are written from this file.
   loses no try, and nobody pays again. But if it had passed its own test already, some of what is shown before the yes can be missing: what the AI
   decided, which parts nobody has tested, and what the owner's checks say. And the room can be taken again, if another test begins in that moment or
   if a machine has it that is no test, such as the one from which a version is just being made. Then everybody waits for the next try, 5 to 10
-  seconds later. Tested on fakes only, not on virtax, so nobody knows how long virtax takes to remove a test.
+  seconds later, and that can happen several times in a row. Tested on fakes only, not on virtax, so nobody knows how long virtax takes to remove
+  a test.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets
