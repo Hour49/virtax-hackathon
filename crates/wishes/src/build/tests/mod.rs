@@ -7,6 +7,7 @@ mod check;
 mod code;
 mod connects;
 mod first_page;
+mod labels_of_today;
 mod look;
 mod more_take;
 mod names_of_today;

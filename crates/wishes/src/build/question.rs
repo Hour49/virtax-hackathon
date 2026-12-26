@@ -38,9 +38,6 @@ const CARDS: Prompt = Prompt {
     text: include_str!("prompts/wish-cards-1.md"),
 };
 
-/// The names that the app keeps in every release.
-pub(super) const KNOWN_NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
-
 /// The name of a part and its text. Whatever is not ours goes into one, and never into the instructions.
 type Part = (String, String);
 
@@ -107,6 +104,8 @@ fn who(role: Role) -> Part {
 pub(super) struct AboutCheck<'a> {
     pub files: &'a Files,
     pub school: &'a str,
+    /// Of the app, in the release that the wish is built on.
+    pub known_names: &'a str,
     pub role: Role,
     pub words: &'a WishWords,
     pub last: Option<Unusable>,
@@ -116,7 +115,7 @@ impl AboutCheck<'_> {
     pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
         let mut parts = app_and_school(self.files, self.school);
         parts.extend([
-            part("KNOWN NAMES", KNOWN_NAMES),
+            part("KNOWN NAMES", self.known_names),
             who(self.role),
             part("THE WISH", self.words.as_str()),
         ]);
@@ -160,6 +159,8 @@ impl AboutCode<'_> {
 pub(super) struct AboutCards<'a> {
     pub files: &'a Files,
     pub school: &'a str,
+    /// As in the question about the check.
+    pub known_names: &'a str,
     pub role: Role,
     pub words: &'a WishWords,
     pub change: &'a Change,
@@ -170,7 +171,7 @@ impl AboutCards<'_> {
     pub(super) fn question(self, settings: &Settings) -> Question {
         let mut parts = app_and_school(self.files, self.school);
         parts.extend([
-            part("KNOWN NAMES", KNOWN_NAMES),
+            part("KNOWN NAMES", self.known_names),
             who(self.role),
             part("THE WISH", self.words.as_str()),
             part("THE CHANGE", as_reply(self.change)),

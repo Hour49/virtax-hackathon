@@ -63,7 +63,7 @@ pub struct Ports {
     pub store: Arc<dyn LiveStore>,
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
-    /// The owner's checks of the live release are in it.
+    /// The owner's checks of the live release are in it, and the labels that it has renamed.
     pub releases: Arc<dyn Releases>,
     pub clock: Arc<dyn Clock>,
     /// The one of the whole program, or two could work on the same wish.
@@ -257,6 +257,7 @@ struct Tools {
     ports: Ports,
     /// The test school as the AI gets it.
     school: String,
+    /// With the names of the first release. `Job::known` has those of the live one.
     known: Known,
     /// Those of the test worlds that the builder makes.
     databases: TestDatabases,
@@ -270,7 +271,7 @@ struct NotUsable(String);
 const KIND: &str = "build-wish";
 
 impl Builder {
-    /// Reads the test school and the names that the app keeps. Both are built in.
+    /// Reads the test school and the names of the app. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
         let tools = Tools {
             databases: TestDatabases::new(ports.connections.clone()),

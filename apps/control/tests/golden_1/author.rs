@@ -16,7 +16,7 @@ pub const SAVED_BY_THE_TEST: &str = "Written by the test";
 pub struct Author {
     pub model: FakeModel,
     /// So long each answer takes.
-    takes: Duration,
+    pub takes: Duration,
 }
 
 impl Author {

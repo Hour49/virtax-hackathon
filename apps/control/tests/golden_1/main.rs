@@ -7,6 +7,7 @@
 //! databases, the ledger, the clock and the AI are fakes.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod after_an_update;
 mod app;
 mod author;
 mod browser;
