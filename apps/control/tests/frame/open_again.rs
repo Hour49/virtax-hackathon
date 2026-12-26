@@ -43,10 +43,11 @@ async fn opens_again(who: &mut Browser, tab: &Shown, said: &OurPage) -> Shown {
     who.open(&tab.host, &link).await
 }
 
-/// The made-up random numbers begin again with our program. Others use up those that the cookies have from before.
-async fn others_come(ours: &Arc<Ours>) {
+/// The made-up random numbers begin again with our program, and real ones never come twice. So others open the app first,
+/// and this browser gets high ones, in its cookies and as an address, which the next program doesn't reach.
+async fn others_come_first(ours: &Arc<Ours>) {
     for _ in 0..20 {
-        ours.browser().open(APP, "/").await;
+        ours.browser().signs_in("pupil-2").await;
     }
 }
 
@@ -98,6 +99,7 @@ fn whoever_clicks_after_a_restart_opens_the_same_app_again() {
     ] {
         play(async {
             let before = Ours::new().await;
+            others_come_first(&before).await;
             before.stage.moves_to(ANA, "colours").await;
             before.stage.tries(ANA, "steps").await;
             let mut ana = before.browser();
@@ -107,7 +109,6 @@ fn whoever_clicks_after_a_restart_opens_the_same_app_again() {
             let mut stage = before.stage.clone();
             stage.restart().await;
             let ours = Ours::around(stage, |_| {}, |_, _| None);
-            others_come(&ours).await;
             ana.ours = ours.clone();
 
             let said = clicks(&ours.stage, &frame).await;
@@ -126,13 +127,13 @@ fn whoever_clicks_after_a_restart_opens_the_same_app_again() {
 fn after_a_restart_of_the_demo_they_choose_who_they_are_again() {
     play(async {
         let before = Ours::new().await;
+        others_come_first(&before).await;
         before.stage.moves_to(ANA, "steps").await;
         let mut ana = before.browser();
         let tab = ana.signs_in(ANA).await;
         let frame = enters(&before.stage, &tab).await;
         // Everything is new, also what stands in for the database.
         let ours = Ours::new().await;
-        others_come(&ours).await;
         ana.ours = ours.clone();
 
         let said = clicks(&ours.stage, &frame).await;
