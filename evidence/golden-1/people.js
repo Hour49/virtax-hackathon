@@ -49,6 +49,8 @@ const LONGEST_START = 2 * 60_000;
 const OURS = [
   STARTING,
   "This is not allowed",
+  "This page is not open here",
+  "You are not signed in here any more",
   "This page could not be shown",
   "This page is out of date",
   "One moment, we are updating",

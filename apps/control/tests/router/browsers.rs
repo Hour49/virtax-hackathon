@@ -3,7 +3,7 @@
 
 use crate::forms::given_back;
 use crate::headers::ancestors;
-use crate::stage::{ANA, Plan, Stage, Tab, all, html, play, text};
+use crate::stage::{ANA, Plan, Stage, Tab, all, hello, html, play, text};
 use control::router::{GivenBack, OurPage, Show, Typed};
 use http::{HeaderValue, Method, Request};
 use yours_core::ports::live::LiveStore;
@@ -87,7 +87,7 @@ fn cookies_of_somebody_else_change_nothing() {
             let mut request = tab.page("/");
             let cookie = HeaderValue::from_bytes(&cookie).unwrap();
             request.headers_mut().insert("cookie", cookie);
-            assert_eq!(stage.ours(&stage.ask(request).await), OurPage::Refused);
+            assert_eq!(stage.ours(&stage.ask(request).await), OurPage::NotOpen);
         }
         stage.watch.assert_clean();
     });
@@ -143,7 +143,7 @@ fn text_is_given_back_when_the_view_is_unknown() {
         ];
         for request in cases {
             let answer = stage.ask(request).await;
-            assert_eq!(stage.ours(&answer), OurPage::Refused);
+            assert_eq!(stage.ours(&answer), OurPage::NotOpen);
             assert_eq!(ancestors(&answer), BOTH);
         }
         let mut large = save();
@@ -169,8 +169,9 @@ fn text_is_given_back_when_the_session_has_ended() {
         assert_eq!(stage.ours(&stage.ask(stranger).await), form_over());
 
         stage.live.end_session(&key).await.unwrap();
-        assert_eq!(stage.ours(&tab.post("/steps", &save).await), form_over());
-        assert_eq!(stage.ours(&tab.get("/steps").await), OurPage::Refused);
+        let over = |typed| OurPage::SignedOut { typed };
+        assert_eq!(stage.ours(&tab.post("/steps", &save).await), over(hello()));
+        assert_eq!(stage.ours(&tab.get("/steps").await), over(None));
         assert_eq!(stage.watch.sent().len(), 1);
         stage.watch.assert_clean();
     });
@@ -313,7 +314,7 @@ fn a_request_of_another_site_costs_nothing() {
                 // It learns nothing from that: a made-up address gets the same.
                 assert_eq!(all(&answer, "location"), ["https://app.yours.test/"]);
             } else {
-                assert_eq!(stage.ours(&answer), OurPage::Refused, "{part}");
+                assert_eq!(stage.ours(&answer), OurPage::NotOpen, "{part}");
             }
         }
         assert_eq!(stage.watch.leases().len(), leases);
@@ -345,7 +346,12 @@ fn a_request_of_another_site_changes_nothing_even_with_the_cookie() {
                     save.headers_mut().insert("origin", origin);
                 }
                 let answer = stage.ask(save).await;
-                assert_eq!(stage.ours(&answer), OurPage::Refused, "{origin:?} {part}");
+                // For a tab of its own the answer never depends on the cookie, so there it is the one of the door.
+                let said = match part {
+                    "document" => OurPage::NotOpen,
+                    _ => OurPage::Refused,
+                };
+                assert_eq!(stage.ours(&answer), said, "{origin:?} {part}");
             }
         }
         assert_eq!(stage.watch.sent().len(), before);

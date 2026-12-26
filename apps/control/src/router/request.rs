@@ -120,9 +120,9 @@ impl Visit {
             .say_failed(error, router.outside.clock.now());
         match error {
             // The session has ended. The text goes back, and nothing else does.
-            ViewError::NoSession => self
-                .give_back(GivenBack::FormOver)
-                .unwrap_or(OurPage::Refused),
+            ViewError::NoSession => OurPage::SignedOut {
+                typed: self.typed(),
+            },
             ViewError::NoTrial => self.moved(),
             ViewError::Store(_) | ViewError::Ledger(_) => self.failed(),
         }
@@ -160,8 +160,9 @@ impl Router {
         self.our_page(self.at_the_door(request))
     }
 
-    /// We don't know this view, for example after a restart. Nothing is sent to an app. A form that
-    /// was sent from the same address gets its text back, because nobody else can see it there.
+    /// We don't know this view, for example after a restart, or the key doesn't fit. Nothing is sent to an
+    /// app, and the answer depends only on the request: nobody learns whether there is such a view. A form
+    /// that was sent from the same address gets its text back, because nobody else can see it there.
     fn at_the_door(&self, request: &Request<Vec<u8>>) -> OurPage {
         if request.body().len() > self.settings.request_bytes {
             return OurPage::TooLarge;
@@ -177,7 +178,7 @@ impl Router {
                     Err(forms::TooManyFields) => OurPage::TooLarge,
                 }
             }
-            Ok(_) | Err(_) => OurPage::Refused,
+            Ok(_) | Err(_) => OurPage::NotOpen,
         }
     }
 
@@ -341,7 +342,7 @@ impl Router {
         }
         // Only now, so that somebody who hears "try again" can.
         let Some(cookie) = self.use_code(&visit.grant, code) else {
-            return self.our_page(OurPage::Refused);
+            return self.our_page(OurPage::NotOpen);
         };
         // Our outer page is another site than this address wherever browsers refuse cookies for the
         // parent domain, so `Strict` would drop it in our frame. What protects a save is its `Origin`.

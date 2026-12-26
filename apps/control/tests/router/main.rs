@@ -8,6 +8,7 @@
 mod after_update;
 mod browsers;
 mod bytes;
+mod door;
 mod forms;
 mod gate;
 mod headers;
