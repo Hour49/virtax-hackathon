@@ -2,7 +2,7 @@
 //! of the code learns after trouble with the check.
 
 use super::steps::{Asked, plan};
-use super::{Builder, End, NewWish, No, NotYet, Ports, Settings};
+use super::{Builder, End, Misses, NewWish, No, NotYet, OwnerChecks, Ports, Settings};
 use crate::owner::ForOwner;
 use crate::versions::Machines;
 use serde_json::json;
@@ -12,10 +12,12 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
 use yours_core::Answer;
 use yours_core::access::Role;
+use yours_core::formats::Label;
 use yours_core::formats::check::Check;
 use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound, RequestFailed};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::MachineId;
+use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
@@ -24,6 +26,7 @@ use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::model::{ModelError, Question};
+use yours_core::ports::updates::NewRelease;
 use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
@@ -42,6 +45,7 @@ use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 
 const CHECK: &str = r#"{"says":"It looks for a new page.","check":{"version":1,
 "names":{"links":["My notes"],"headings":["My notes"],"labels":[],"records":[]},"scenes":[{"as":"teacher-1",
@@ -56,6 +60,7 @@ struct Setup {
     fleet: Arc<FakeFleet>,
     model: Arc<FakeModel>,
     dialer: Arc<CutOff>,
+    releases: Arc<FakeReleases>,
     builder: Builder,
     /// All that was there before the first wish.
     before: Vec<String>,
@@ -98,8 +103,25 @@ struct Played<'a> {
     check: &'a Check,
     world: &'a TestWorld,
     fleet: &'a FakeFleet,
+    ledger: &'a FakeLedger,
     /// Somebody has asked for the code.
     is_with_the_wish: bool,
+    is_of_the_owner: bool,
+}
+
+/// Our own side takes the world away.
+impl Played<'_> {
+    /// It has only begun. The machine still runs, and the data service refuses it already.
+    fn begins_to_go(&self) {
+        let row = run(self.ledger.machine(&self.world.app)).unwrap().unwrap();
+        let state = MachineState::Retiring;
+        run(self.ledger.save_machine(&MachineRecord { state, ..row })).unwrap();
+    }
+
+    fn goes(&self) {
+        let world = Retire::World(self.world.id.clone());
+        run(self.fleet.retire(&world)).unwrap();
+    }
 }
 
 /// Passes on what the builder sends. So many times first, the machine goes away with its test world before the answer
@@ -139,18 +161,22 @@ impl Dialer for CutOff {
 fn played_by(
     judge: impl Fn(&Played<'_>) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
     fleet: &Arc<FakeFleet>,
+    ledger: &Arc<FakeLedger>,
     model: &Arc<FakeModel>,
 ) -> FakeChecks {
     let runs = AtomicU8::new(1);
-    let (fleet, model) = (fleet.clone(), model.clone());
-    FakeChecks::new(move |check, _, world| {
+    let (fleet, ledger, model) = (fleet.clone(), ledger.clone(), model.clone());
+    FakeChecks::new(move |check, family, world| {
         let mut asked = model.asked().into_iter();
         judge(&Played {
             number: runs.fetch_add(1, Ordering::Relaxed),
             check,
             world,
             fleet: &fleet,
+            ledger: &ledger,
             is_with_the_wish: asked.any(|question| question.prompt == "wish-code"),
+            // The check of a wish has a family.
+            is_of_the_owner: family.is_none(),
         })
     })
 }
@@ -190,9 +216,10 @@ fn with_worlds(
         fleet: fleet.clone(),
         times: AtomicU8::new(0),
     });
+    let releases = Arc::new(FakeReleases::default());
     let ports = Ports {
         model: model.clone(),
-        checks: Arc::new(played_by(judge, &fleet, &model)),
+        checks: Arc::new(played_by(judge, &fleet, &ledger, &model)),
         fleet: fleet.clone(),
         connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         workspace: platform.clone(),
@@ -200,7 +227,7 @@ fn with_worlds(
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
-        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
+        releases: releases.clone(),
         clock,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
     };
@@ -212,6 +239,7 @@ fn with_worlds(
         fleet,
         model,
         dialer,
+        releases,
     }
 }
 
@@ -920,15 +948,22 @@ fn waits_three_times_and_is_built(setup: &Setup, name: &str) {
 /// (`yours_updates::switch`). Whatever the test says then, it is no word about the wish.
 #[test]
 fn a_test_whose_world_is_taken_away_uses_no_try() {
-    type Says = fn(&Check) -> Result<CheckRun, CheckError>;
-    let ways: [(&str, Says); 3] = [
-        ("a page was cut off", |check| {
-            Ok(check_run(check, &[(1, 1, RequestFailed)]).unwrap())
+    type Says = fn(&Played<'_>) -> Result<CheckRun, CheckError>;
+    let ways: [(&str, Says); 4] = [
+        ("its data was refused", |played| {
+            played.begins_to_go();
+            without_the_wish(played.check)
         }),
-        ("the next page has no machine", |_| {
+        ("a page was cut off", |played| {
+            played.goes();
+            Ok(check_run(played.check, &[(1, 1, RequestFailed)]).unwrap())
+        }),
+        ("the next page has no machine", |played| {
+            played.goes();
             Err(VisitError::NotATest.into())
         }),
-        ("a request got no answer", |_| {
+        ("a request got no answer", |played| {
+            played.goes();
             let why = "its machine is gone".to_owned();
             Err(VisitError::from(DialError::NoAnswer { why }).into())
         }),
@@ -938,12 +973,11 @@ fn a_test_whose_world_is_taken_away_uses_no_try() {
         // Two runs without the wish, and then two with it.
         for first in 1..=4 {
             let setup = with_worlds(&answers, move |played| {
-                if !(first..first + 3).contains(&played.number) {
-                    return as_it_should(played);
+                if (first..first + 3).contains(&played.number) {
+                    says(played)
+                } else {
+                    as_it_should(played)
                 }
-                let world = Retire::World(played.world.id.clone());
-                run(played.fleet.retire(&world)).unwrap();
-                says(played.check)
             });
             waits_three_times_and_is_built(&setup, &format!("{name}, run {first}"));
         }
@@ -957,4 +991,49 @@ fn an_app_whose_world_is_taken_away_while_it_starts_uses_no_try() {
     let setup = with_worlds(&answers, as_it_should);
     setup.dialer.times.store(3, Ordering::Relaxed);
     waits_three_times_and_is_built(&setup, "at the start");
+}
+
+/// The live release has the check of the wish as one of the owner. In the app with the wish it finds nothing, and in the
+/// normal app it passes.
+fn says_of_the_owners_check(is_taken: bool) -> OwnerChecks {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    let runs = AtomicU8::new(0);
+    let setup = with_worlds(&answers, move |played| {
+        if !played.is_of_the_owner || runs.fetch_add(1, Ordering::Relaxed) > 0 {
+            return as_it_should(played);
+        }
+        if is_taken {
+            played.begins_to_go();
+        }
+        without_the_wish(played.check)
+    });
+    let answer: serde_json::Value = serde_json::from_str(CHECK).unwrap();
+    let check = serde_json::from_value(answer["check"].clone()).unwrap();
+    let reference = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
+    setup.releases.add(NewRelease {
+        id: release("release-1"),
+        previous: None,
+        app: AppSource::Image { reference },
+        migrations: vec![],
+        owner_checks: vec![check],
+        contract: 1.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+        label_renames: vec![],
+    });
+    match run(setup.builder.start(wish())) {
+        Ok(End::Checked(made)) => made.owner_checks,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Its person would read that the next update won't bring this version along, and nobody has seen that.
+#[test]
+fn an_owners_check_whose_world_is_taken_away_says_nothing() {
+    let fails = OwnerChecks::Fails {
+        role: Role::Teacher,
+        misses: Misses::Link(Label::new("My notes").unwrap()),
+    };
+    assert_eq!(says_of_the_owners_check(false), fails);
+    assert_eq!(says_of_the_owners_check(true), OwnerChecks::NotTried);
 }

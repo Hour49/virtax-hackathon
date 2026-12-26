@@ -21,10 +21,10 @@ use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{MachineId, PointId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Go, Hook, Moment, When};
-use yours_core::ports::fleet::{Fleet, MadeFor, Retire, WorldCopy};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, Retire, WorldCopy};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::platform::{Disks, Machines, Networks, Points, Size, Tag, Which};
+use yours_core::ports::platform::{Disks, Machines, Networks, Phase, Points, Size, Tag, Which};
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState};
@@ -344,6 +344,20 @@ impl Stage {
         assert!(rows.iter().all(|row| row.world == World::Live), "{rows:?}");
     }
 
+    /// Nobody knows yet if the main app will run again.
+    async fn has_an_app_that_is_still_starting(&self) {
+        let ledger = self.program().await.ledger;
+        let mut rows = ledger.machines().await.unwrap().into_iter();
+        let is_app = |row: &MachineRecord| matches!(row.purpose, Purpose::App(_));
+        let app = rows.find(is_app).unwrap();
+        self.platform.never_sleeps(&app.id).unwrap();
+        assert!(self.platform.sleep(&app.id).await.is_err());
+        assert_eq!(self.platform.phase(&app.id).await, Ok(Phase::Moving));
+        let state = MachineState::Unknown;
+        let row = MachineRecord { state, ..app };
+        ledger.save_machine(&row).await.unwrap();
+    }
+
     /// The new machine of the live database ends, and virtax doesn't have it any more.
     async fn loses_the_live_database(&self) {
         let all = Machines::list(self.platform.as_ref(), &Which::AllOurs).await;
@@ -366,6 +380,17 @@ async fn a_start_ends_a_way_back_although_a_test_world_is_half_made() {
     let stage = Stage::on_the_way_back().await;
     stage.ends_in_the_middle_of_a_test_world().await;
     assert!(stage.starts().await);
+}
+
+/// The live database only needs the room of the others.
+#[tokio::test]
+async fn a_start_ends_a_way_back_although_one_machine_can_not_be_tidied() {
+    let stage = Stage::on_the_way_back().await;
+    stage.ends_in_the_middle_of_a_test_world().await;
+    stage.has_an_app_that_is_still_starting().await;
+    assert!(stage.starts().await);
+    let tidied = stage.program().await.fleet.tidy().await;
+    assert_eq!(tidied, Err(FleetError::StillStarting));
 }
 
 /// The ledger says that it runs, but nobody was connected to it yet.
