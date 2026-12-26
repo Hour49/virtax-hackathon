@@ -35,7 +35,7 @@ struct Record {
     code: Option<Secret<String>>,
     code_until: Time,
     cookie: Secret<String>,
-    /// `None`: the view was pushed out by newer ones of its person.
+    /// `None`: the view is over. Newer ones of its person have pushed it out, or our page with another session has ended it.
     forms: Option<Issued>,
     /// Our page about slow data has loaded itself again, and no page of the app was shown since.
     has_loaded_again: bool,
