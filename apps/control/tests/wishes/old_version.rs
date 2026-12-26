@@ -5,7 +5,11 @@ use crate::buttons::kept;
 use crate::reader::read;
 use crate::stage::{ANA, play};
 use crate::town::{CLOCK, STEPS, Town, is, reads, typed};
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::AccessChange;
 use yours_core::serves::AppVersion;
+use yours_core::version::VersionRecord;
+use yours_testkit::build::{built, family, release};
 
 /// 1. The update is over. Ana's `steps` could not be built again, and her old version is safe with the new data, so she
 ///    stays on it.
@@ -104,5 +108,49 @@ fn a_wish_in_line_ends_with_the_update_and_its_words_are_kept() {
         is(&page, "not built");
         assert_eq!(typed(&page), STEPS);
         is(&ben.sends(&page, STEPS).await, "in line, it is next");
+    });
+}
+
+/// Ana's wish is in line when the update comes, and its turn is right after the switch. Until the update has cleared up, the
+/// build of her old version is still there, so the builder ends the wish because of its release. It does that whatever
+/// became of her: she stays on her old version, or a new one came along, or she got the normal app. The page may not say of her
+/// version what isn't so. Our bar says at the same time which of the three it was.
+#[test]
+fn a_wish_that_an_update_overtook_says_nothing_wrong_about_her_version() {
+    play(async {
+        let mut wrong = vec![];
+        for now_uses in ["steps", "steps-again", "main"] {
+            let town = Town::new().await;
+            let stage = town.stage();
+            stage.moves_to(ANA, "steps").await;
+            let mut ana = town.signs_in(ANA).await;
+            let page = ana.opens("/").await;
+            is(&ana.sends(&page, CLOCK).await, "in line, it is next");
+
+            is_updated(&town, &["steps"]).await;
+            if now_uses == "steps-again" {
+                let mut again = VersionRecord {
+                    family: family("steps"),
+                    ..built(now_uses)
+                };
+                again.build.as_mut().unwrap().release = release("release-2");
+                stage.ledger.save_version(&again).await.unwrap();
+            }
+            let to = AppVersion::try_from(now_uses.to_owned()).unwrap();
+            stage.change(ANA, AccessChange::MoveTo(to)).await;
+            town.builds().await;
+
+            let page = ana.opens("/").await;
+            let text = read(&page.html);
+            assert!(text.contains("We didn't build this wish"), "{text}");
+            let has_a_field = !page
+                .all("form[action=\"/wish\"] textarea", "name")
+                .is_empty();
+            assert_eq!(has_a_field, now_uses != "steps", "{text}");
+            if now_uses != "steps" && text.contains("your version stayed as it was") {
+                wrong.push((now_uses, text));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     });
 }
