@@ -1,7 +1,8 @@
 //! Random addresses, the code that opens one, and when it is over.
 
 use crate::stage::{ANA, BEN, HOST, Stage, all, enter, play, text};
-use control::router::{OurPage, Show, ViewError};
+use control::frame::Pages;
+use control::router::{OurPage, OurPages, Show, ViewError};
 use yours_core::choice::{Notice, WhyNot};
 use yours_core::ids::UpdateId;
 use yours_core::ports::ledger::Ledger;
@@ -448,5 +449,21 @@ fn a_restart_ends_every_view() {
         let answer = stage.ask(tab.page("/")).await;
         assert_eq!(stage.ours(&answer), OurPage::Refused);
         assert!(stage.watch.leases().is_empty());
+    });
+}
+
+/// Ana has the app open while our program starts again, and clicks. She did open that page here.
+#[test]
+fn whoever_clicks_after_a_restart_is_not_called_a_stranger() {
+    play(async {
+        let mut stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        stage.restart().await;
+        let answer = stage.ask(tab.page("/")).await;
+        let html = String::from_utf8(Pages.html(&stage.ours(&answer))).unwrap();
+        assert!(
+            !html.contains("did not come from a page that you opened here"),
+            "{html}"
+        );
     });
 }

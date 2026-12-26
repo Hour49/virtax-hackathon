@@ -15,6 +15,8 @@ mod browser;
 mod shell;
 mod town;
 
+mod visitors;
+
 use author::{SAVED_BY_THE_TEST, WISH};
 use browser::Page;
 use serde_json::json;
