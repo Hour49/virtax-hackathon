@@ -62,6 +62,13 @@ The check is written first, so the code must use the same names, or correct code
   It is also always told how to use them: a heading comes first in its own `section`, a field has a `label`, radio buttons have a `fieldset` with a `legend`. Otherwise code that looks right would not be found.
 - **Expectations:** who must be listed, how many, in which order. The call that writes the code never gets these.
 
+**The names of the app are those of today.** *Built on 26 December and tested on fakes, not with a real AI or on virtax.* The questions about the check and about the cards list the links, headings and labels that the app has already. The list is `contracts/check/app-names.json`, with the new text of each label that the live release has renamed (`label_renames`). If it has renamed none, the question is the same to the letter as before.
+
+- **A check that looks for an old label is refused before it runs,** and the try is used up. The next question says what the app calls it now. Without the wish, such a check would fail as if the wish were missing, so it would be locked, and no code could pass it.
+- **A label that the check declares is the wish's own,** also with an old text. An update has the same rule.
+- **If a step looks for a new label that the check doesn't declare, our code declares it.** The check runner knows only the names of the first release.
+- **If the release can't be read, the wish waits,** and nobody pays for a question. At the question about the cards the wish is built already, so there it goes on without cards.
+
 **A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works. **If two things on the page fit, the step fails.** It never takes the first one. A check can say where to look (`within`: one row, one list item, or one element with an ID made from data). Fitting two things *without* the wish means the check is bad and is written again. If it happens only *with* the wish, the new code put something on the page twice, and it goes back to the AI that writes the code.
 
 Two rules for whoever writes or reviews a check:

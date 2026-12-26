@@ -139,6 +139,10 @@ State them plainly. The README and the video script are written from this file.
 - Whoever was left behind keeps the labels of the old release too, because the list of a release only says what changed since the one before.
   So if a label was renamed in the update that left them behind, their check doesn't find it in the next one, and the wish stops there. If a
   later release uses the old text for something else, the check finds the wrong thing.
+- **A third release can't rename a label again, and new wishes would be built with the oldest name.** The list of a release can only name labels of the
+  first one, so "Due date and time" can't get another text. The questions about a new wish follow only the list of the live release: with a
+  third one that says nothing about this field, they would call it "Deadline" again. And a wish that is made on release 2 and uses the
+  new label counts it as its own, so no later list would change it. We have two releases, so nothing of this can happen yet.
 - If the owner confirms a wrong pair of labels, and the new text belongs to another field, a check types into the wrong field. An update notices
   that only if a page or a save then differs. A step that only looks gets weaker too: if it says that a text is not in the field, it looks at
   the other field, where that text never was, and always passes. So a broken version can come through if no page and no save differs. Whether
