@@ -25,6 +25,14 @@ const TOO_MANY_SAVES: (&str, &str) = (
     "This version has saved too much today. Your last change was not saved.",
 );
 
+/// True for a message, for a tick of an older wish, and for a form that saves something of the new wish and sends a
+/// message, too. So it doesn't say that nothing was saved, or that what they sent goes out by itself after the yes.
+const NOT_IN_A_TRIAL: (&str, &str) = (
+    "This is only a trial",
+    "Until you say yes, nothing is sent to others, and what you have saved before stays as it is. When you have said \
+     yes, please send it again.",
+);
+
 fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     match why {
         GivenBack::AppUpdated => (
@@ -96,6 +104,7 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
             "We don't know whether this was saved. Please look before you send it again.",
         ),
         OurPage::TooManySaves { .. } => TOO_MANY_SAVES,
+        OurPage::NotInATrial { .. } => NOT_IN_A_TRIAL,
         OurPage::GivenBack { why, .. } => given_back(*why),
     };
     (title, text.into())
@@ -114,6 +123,7 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         | OurPage::Failed { typed, .. } => typed.as_ref(),
         OurPage::SaveUnknown { typed }
         | OurPage::TooManySaves { typed }
+        | OurPage::NotInATrial { typed }
         | OurPage::GivenBack { typed, .. } => Some(typed),
     }
 }
@@ -125,7 +135,9 @@ impl OurPages for Pages {
         // An app can save several times for one page, and the first ones may have been saved.
         let some_may_be_saved = matches!(
             page,
-            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+            OurPage::SaveUnknown { .. }
+                | OurPage::TooManySaves { .. }
+                | OurPage::NotInATrial { .. }
         );
         if typed.is_some() && !some_may_be_saved {
             // Writing to a `String` cannot fail.
@@ -149,6 +161,7 @@ impl OurPages for Pages {
             | OurPage::Failed { .. }
             | OurPage::SlowData { .. }
             | OurPage::TooManySaves { .. }
+            | OurPage::NotInATrial { .. }
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

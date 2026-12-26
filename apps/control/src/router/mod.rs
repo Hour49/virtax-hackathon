@@ -105,6 +105,8 @@ pub enum Saves {
     Known,
     /// The same, and we refused at least one, because this version saved too much today.
     TooMany,
+    /// The same, and at least one was refused, because a trial doesn't save that.
+    NotInATrial,
     /// At least one got no answer from the database, or is still running.
     Uncertain,
 }
@@ -149,6 +151,9 @@ pub enum OurPage {
     SaveUnknown { typed: Typed },
     /// "This version has saved too much today. Your last change was not saved." The app heard only "refused".
     TooManySaves { typed: Typed },
+    /// "This is only a trial." At least one save has to wait for the yes. The app heard only "refused", and what the
+    /// trial does save can be saved, also from the same form.
+    NotInATrial { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
 }
@@ -181,7 +186,10 @@ impl OurPage {
     pub fn status(&self) -> u16 {
         match self {
             Self::Refused => 403,
-            Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
+            Self::Moved
+            | Self::AfterUpdate { .. }
+            | Self::GivenBack { .. }
+            | Self::NotInATrial { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
             Self::TooManySaves { .. } => 429,

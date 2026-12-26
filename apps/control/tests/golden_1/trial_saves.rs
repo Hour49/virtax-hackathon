@@ -21,9 +21,8 @@ async fn hands_in(who: &mut Person, ours: &Page) -> Page {
 ///
 /// 1. A pupil makes a wish about handing in work. Its test hands in work, passes, and the wish is ready to try.
 /// 2. They try it and press "Hand in". A trial doesn't save that, and that is right.
-/// 3. Below our bar they read only what the app says about any refusal, "check your access". Nothing of ours says that
-///    it is the trial. The page before it says "Only the new part can save something", and here the new part is the
-///    form. So a version that is right looks broken, and "No, remove it" stands right above it.
+/// 3. Without a page of ours they would read only what the app says about any refusal, "check your access". So a version
+///    that is right would look broken, and "No, remove it" stands right above it.
 /// 4. After a yes, the same button on the same page works.
 #[tokio::test(start_paused = true)]
 async fn somebody_who_tries_a_version_hears_from_us_what_a_trial_does_not_save() {
@@ -49,4 +48,22 @@ async fn somebody_who_tries_a_version_hears_from_us_what_a_trial_does_not_save()
 
     let (bar, text) = (bar.text(), in_the_trial.text());
     assert!(!text.contains(REFUSED), "our bar: {bar}\nbelow it: {text}");
+}
+
+/// What they read in its place. The page is ours, so it says why, and what they typed is not lost.
+#[tokio::test(start_paused = true)]
+async fn our_page_says_that_it_is_only_a_trial_and_has_what_they_typed() {
+    let town = Town::new().await;
+    let mut ben = town.signs_in("Dorian O'Vale Class 7a").await;
+    let (ours, _) = ben.opens_the_app().await;
+    let page = ben.browser.follows(&ours, "Make a wish").await;
+    let typed = [("words", ABOUT_A_FORM)];
+    let page = ben.browser.presses(&page, "Send my wish", &typed).await;
+    let (_, ready) = ben.waits(page).await;
+    let bar = ben.browser.follows(&ready, "Try it").await;
+
+    let page = hands_in(&mut ben, &bar).await;
+    assert_eq!(page.heading(), "This is only a trial");
+    let text = page.text();
+    assert!(text.contains("What I saw in the forest"), "{text}");
 }

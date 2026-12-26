@@ -69,7 +69,9 @@ impl Visit {
 
     fn failed(&self) -> OurPage {
         OurPage::Failed {
-            offers_normal_app: self.grant.binding.displayed != AppVersion::Main,
+            // The bar of a trial has no link to it, and their own app is as it was.
+            offers_normal_app: self.grant.binding.displayed != AppVersion::Main
+                && self.grant.show != Show::Trial,
             typed: self.typed(),
         }
     }
@@ -112,6 +114,11 @@ impl Visit {
     fn too_many_saves(&self) -> OurPage {
         self.typed()
             .map_or_else(|| self.failed(), |typed| OurPage::TooManySaves { typed })
+    }
+
+    fn not_in_a_trial(&self) -> OurPage {
+        self.typed()
+            .map_or_else(|| self.failed(), |typed| OurPage::NotInATrial { typed })
     }
 
     fn route_error(&self, router: &Router, error: &ViewError) -> OurPage {
@@ -501,6 +508,7 @@ impl Router {
         match ended.map(|ended| ended.saves) {
             Some(Saves::Uncertain) => return self.our_page(visit.unknown()),
             Some(Saves::TooMany) => return self.our_page(visit.too_many_saves()),
+            Some(Saves::NotInATrial) => return self.our_page(visit.not_in_a_trial()),
             Some(Saves::Known) | None => {}
         }
         // A save has its own pages, and is never sent again.

@@ -62,6 +62,13 @@ fn pages(typed: Option<Typed>) -> Vec<(OurPage, &'static str)> {
             "This version has saved too much today. Your last change was not saved.",
         ),
         (
+            OurPage::NotInATrial {
+                typed: must.clone(),
+            },
+            "This is only a trial Until you say yes, nothing is sent to others, and what you have saved before stays as it \
+             is. When you have said yes, please send it again.",
+        ),
+        (
             given_back(GivenBack::AppUpdated),
             "The app was updated, please check and send again.",
         ),
@@ -136,7 +143,9 @@ fn only_the_pages_that_know_say_that_nothing_was_saved() {
         let says = text(&html(&page)).contains("Nothing was saved");
         let knows = !matches!(
             page,
-            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+            OurPage::SaveUnknown { .. }
+                | OurPage::TooManySaves { .. }
+                | OurPage::NotInATrial { .. }
         );
         assert_eq!(says, knows, "{page:?}");
     }
