@@ -1,6 +1,7 @@
 //! The plan of a wish, and what its steps do. All that a step knows is the input and what the done steps
 //! say.
 
+use super::answer::Known;
 use super::app::{App, Start, as_text, read};
 use super::blocks::Missed;
 use super::cards::Cards;
@@ -20,6 +21,7 @@ use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Change, change_version};
 use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::platform::PlatformError;
+use yours_core::ports::updates::ReleaseError;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{Sharing, VersionRecord, WishState};
 
@@ -539,11 +541,36 @@ impl Job {
         Ok(Err(Done::Unusable(Unusable { answer: None, why })))
     }
 
+    /// What an answer is held against in the release of this app. If nobody has written the release down, nobody has said
+    /// that it renames a label.
+    pub(super) async fn known(&self, app: &App) -> Result<Known, Stop> {
+        let release = self.tools.ports.releases.release(&app.release).await;
+        let renames = match release {
+            Ok(release) => release.label_renames,
+            // A first release can be like this: its image comes from the settings.
+            Err(ReleaseError::Missing) => {
+                tracing::info!(
+                    release = %app.release,
+                    "nobody has written this release down, so a wish hears the names of the first one"
+                );
+                vec![]
+            }
+            // The only error with its text in the log: it is about the owner's own files, and nobody else says which one.
+            Err(error @ (ReleaseError::Damaged { .. } | ReleaseError::Failed { .. })) => {
+                tracing::warn!(release = %app.release, %error, "the release can't be read");
+                return Err(later(error));
+            }
+        };
+        self.tools.known.in_release(renames).map_err(later)
+    }
+
     async fn check(&self, app: &App, last: Option<Unusable>, try_number: u8) -> Result<Done, Stop> {
         let Asked { wish, settings } = &self.asked;
+        let known = self.known(app).await?;
         let about = AboutCheck {
             files: &app.files,
             school: &self.tools.school,
+            known_names: known.names(),
             role: wish.role,
             words: &wish.words,
             last,
@@ -553,13 +580,13 @@ impl Job {
             Ok(answer) => answer,
             Err(done) => return Ok(done),
         };
-        let frozen = self.freeze(app, &answer).await;
+        let frozen = self.freeze(app, &known, &answer).await;
         used_up(frozen.map(Done::Frozen), answer)
     }
 
     /// From an answer to a check that counts.
-    async fn freeze(&self, app: &App, answer: &str) -> Result<FrozenCheck, Stop> {
-        let draft = self.tools.known.draft(answer)?;
+    async fn freeze(&self, app: &App, known: &Known, answer: &str) -> Result<FrozenCheck, Stop> {
+        let draft = known.draft(answer)?;
         self.save(WishState::Sorted).await?;
         let family = &self.asked.wish.family;
         let first = self.run(app, &[], family, &draft.check).await?;

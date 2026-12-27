@@ -143,6 +143,10 @@ State them plainly. The README and the video script are written from this file.
 - Whoever was left behind keeps the labels of the old release too, because the list of a release only says what changed since the one before.
   So if a label was renamed in the update that left them behind, their check doesn't find it in the next one, and the wish stops there. If a
   later release uses the old text for something else, the check finds the wrong thing.
+- **A third release can't rename a label again, and new wishes would be built with the oldest name.** The list of a release can only name labels of the
+  first one, so "Due date and time" can't get another text. The questions about a new wish follow only the list of the live release: with a
+  third one that says nothing about this field, they would call it "Deadline" again. And a wish that is made on release 2 and uses the
+  new label counts it as its own, so no later list would change it. We have two releases, so nothing of this can happen yet.
 - If the owner confirms a wrong pair of labels, and the new text belongs to another field, a check types into the wrong field. An update notices
   that only if a page or a save then differs. A step that only looks gets weaker too: if it says that a text is not in the field, it looks at
   the other field, where that text never was, and always passes. So a broken version can come through if no page and no save differs. Whether
@@ -427,6 +431,9 @@ State them plainly. The README and the video script are written from this file.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
+- **If the folder of the live release is damaged or can't be read, every new wish waits until it is whole again.** Our
+  questions need the labels of that release. The log says what is wrong with it. No page of the owner says that a wish
+  waits, and nothing checks this folder when the program starts, so the first wish finds it.
 - After a crash in the middle of the start of a trial, the page can say "Your wish has to wait" for some seconds
   although it goes on.
 - If the ledger can't say how somebody's wish ended, because its operation can't be read or was taken back by hand,

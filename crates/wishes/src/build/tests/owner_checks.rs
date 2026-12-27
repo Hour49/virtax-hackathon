@@ -373,7 +373,10 @@ fn trouble_warns_nobody() {
         },
     ] {
         let setup = setup(NO_DATES);
-        setup.fakes.releases.faults.next((), error);
+        // The question about the check needs the release, too. After run 2, that check is locked.
+        setup.after_run(2, move |setup| {
+            setup.fakes.releases.faults.next((), error);
+        });
         let made = checked(setup.start());
         assert_eq!(made.owner_checks, OwnerChecks::NotTried);
     }
