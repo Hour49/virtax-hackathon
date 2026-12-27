@@ -16,5 +16,6 @@ mod requests;
 mod rules;
 mod slow_data;
 mod stage;
+mod trial_saves;
 mod views;
 mod watch;

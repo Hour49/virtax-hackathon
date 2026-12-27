@@ -216,7 +216,7 @@ We can't go on with your wish right now. It is kept. We try again by ourselves.
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for 7 more days. Until you say yes, your app stays as it is.
 ## Look at this yourself
 The test can't tell if this is right:
@@ -231,7 +231,7 @@ The test can't tell if this is right:
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for 7 more days. Until you say yes, your app stays as it is.
 ## Look around yourself
 A test can't see everything.
@@ -242,7 +242,7 @@ A test can't see everything.
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for 7 more days. Until you say yes, your app stays as it is.
 {decided}
 ## Look around yourself
@@ -260,7 +260,7 @@ It becomes your app. You can go back at any time.
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for 7 more days. Until you say yes, your app stays as it is.
 {fails}
 ## Look around yourself
@@ -272,7 +272,7 @@ A test can't see everything.
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for 7 more days. Until you say yes, your app stays as it is.
 ## At the next update
 We couldn't find out if this version will come along.
@@ -614,7 +614,7 @@ Something went wrong on our side. We try again by ourselves."),
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for 1 more day. Until you say yes, your app stays as it is.
 ## Look around yourself
 A test can't see everything.
@@ -625,7 +625,7 @@ A test can't see everything.
 # Your wish is ready to try
 > Tick off steps.
 [*Try it*](https://try.yours.test/)
-It is your own app with the change. Only the new part can save something.
+It is your own app with the change. While you try it, nothing is sent to others.
 You can try it for less than an hour. Until you say yes, your app stays as it is.
 ## Look around yourself
 A test can't see everything.

@@ -25,6 +25,17 @@ const TOO_MANY_SAVES: (&str, &str) = (
     "This version has saved too much today. Your last change was not saved.",
 );
 
+/// True for a message, for a tick of an older wish, and for a form that also changes something of the new wish. So it
+/// doesn't say what was saved in the trial, or that what they sent goes out by itself after the yes. And it doesn't take
+/// the yes for granted: a hostile version can bring this page up in its own trial.
+const NOT_IN_A_TRIAL: (&str, &str) = (
+    "This is only a trial",
+    "Until you say yes, nothing is sent to others, and your own app stays as it is. If you keep this version, please \
+     send it again after your yes.",
+);
+/// Both answers lead away from this page, and no page after it has the text.
+const COPY_BEFORE: &str = "What you typed is below. Copy it before you say yes or no.";
+
 fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     match why {
         GivenBack::AppUpdated => (
@@ -96,6 +107,7 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
             "We don't know whether this was saved. Please look before you send it again.",
         ),
         OurPage::TooManySaves { .. } => TOO_MANY_SAVES,
+        OurPage::NotInATrial { .. } => NOT_IN_A_TRIAL,
         OurPage::GivenBack { why, .. } => given_back(*why),
     };
     (title, text.into())
@@ -114,6 +126,7 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         | OurPage::Failed { typed, .. } => typed.as_ref(),
         OurPage::SaveUnknown { typed }
         | OurPage::TooManySaves { typed }
+        | OurPage::NotInATrial { typed }
         | OurPage::GivenBack { typed, .. } => Some(typed),
     }
 }
@@ -125,13 +138,18 @@ impl OurPages for Pages {
         // An app can save several times for one page, and the first ones may have been saved.
         let some_may_be_saved = matches!(
             page,
-            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+            OurPage::SaveUnknown { .. }
+                | OurPage::TooManySaves { .. }
+                | OurPage::NotInATrial { .. }
         );
         if typed.is_some() && !some_may_be_saved {
             // Writing to a `String` cannot fail.
             let _ = write!(body, "<p>{NOTHING_SAVED}</p>");
         }
         let has_text = typed.is_some_and(|typed| !typed.0.is_empty());
+        if has_text && matches!(page, OurPage::NotInATrial { .. }) {
+            let _ = write!(body, "<p>{COPY_BEFORE}</p>");
+        }
         let _ = match page {
             // "Open again" opens a new page, and the text here is gone then.
             OurPage::GivenBack { .. } if has_text => {
@@ -149,6 +167,7 @@ impl OurPages for Pages {
             | OurPage::Failed { .. }
             | OurPage::SlowData { .. }
             | OurPage::TooManySaves { .. }
+            | OurPage::NotInATrial { .. }
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

@@ -24,6 +24,12 @@ pub const HOME: &str = "<h1>Home</h1>\n<p>Your tasks</p>\n";
 pub const FORM: &str = "{form}";
 /// The AI has to put the family of the wish here. `{note f7c2}` is then what the person saved with it.
 pub const FAMILY: &str = "the-family";
+/// In a file: what is sent from this page is work for assignment 5. That is a save of the app itself, and not a
+/// small record of a wish.
+pub const HANDS_IN: &str = "{hands in}";
+/// What the class app says about every refusal (`DataFailure` in its `lib/api.php`). Its machine learns no more.
+pub const REFUSED: &str =
+    "The data service refused this request. Reopen the page and check your access.";
 const KEY: &str = "step";
 
 /// Who was shown a page of the live system, and from which files.
@@ -66,6 +72,9 @@ impl App {
         let text = String::from_utf8(text.clone()).unwrap();
         let form = header(visit, "x-app-form-id");
         let text = text.replace(FORM, form);
+        if text.contains(HANDS_IN) {
+            return self.hands_in(visit, machine.as_str(), &text).await;
+        }
         let Some((before, rest)) = text.split_once("{note ") else {
             return html(200, &text);
         };
@@ -73,10 +82,7 @@ impl App {
         let path = format!("/v1/extras/{family}/{KEY}");
         if visit.request.method == Method::Post {
             let sent = json!({ "value": sent(&visit.request.body) }).to_string();
-            let headers = format!(
-                "x-app-form-id: {form}\r\nx-app-step: 1\r\nContent-Type: application/json; charset=utf-8\r\n"
-            );
-            let line = format!("PUT {path}");
+            let (headers, line) = (saves(form), format!("PUT {path}"));
             let saved = self.ask(visit, machine.as_str(), &line, &headers, &sent);
             if status(&saved.await) != "200" {
                 return html(409, "not saved");
@@ -92,6 +98,20 @@ impl App {
         let note: Value = serde_json::from_str(answer.rsplit("\r\n\r\n").next().unwrap()).unwrap();
         let note = note["value"].as_str().unwrap_or("nothing yet");
         html(200, &format!("{before}{note}{after}"))
+    }
+
+    /// The page with the form, and what became of it on top.
+    async fn hands_in(&self, visit: &Visit<'_>, machine: &str, page: &str) -> Page {
+        if visit.request.method != Method::Post {
+            return html(200, &page.replace(HANDS_IN, ""));
+        }
+        let work = json!({ "assignment": 5, "work": sent(&visit.request.body) }).to_string();
+        let headers = saves(header(visit, "x-app-form-id"));
+        let saved = self.ask(visit, machine, "POST /v1/submissions", &headers, &work);
+        match status(&saved.await) {
+            "201" => html(200, &page.replace(HANDS_IN, "Handed in.")),
+            _ => html(403, &page.replace(HANDS_IN, REFUSED)),
+        }
     }
 
     /// What the doorman makes of the app's request.
@@ -111,6 +131,13 @@ impl App {
         );
         self.data.ask(ask.as_bytes()).await
     }
+}
+
+/// The headers of a save, besides the pass.
+fn saves(form: &str) -> String {
+    format!(
+        "x-app-form-id: {form}\r\nx-app-step: 1\r\nContent-Type: application/json; charset=utf-8\r\n"
+    )
 }
 
 /// The only field besides the ID of the form.

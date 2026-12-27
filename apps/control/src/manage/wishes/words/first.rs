@@ -291,7 +291,7 @@ fn waiting(changes: bool) -> String {
 
 fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_>) -> String {
     format!(
-        "{}{}<p>It is your own app with the change. Only the new part can save something.</p>\
+        "{}{}<p>It is your own app with the change. While you try it, nothing is sent to others.</p>\
          <p>You can try it for {}. Until you say yes, your app stays as it is.</p>{}{}{}{}\
          <h2>Did you try it?</h2>{}",
         quote(words),

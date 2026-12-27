@@ -62,6 +62,13 @@ fn pages(typed: Option<Typed>) -> Vec<(OurPage, &'static str)> {
             "This version has saved too much today. Your last change was not saved.",
         ),
         (
+            OurPage::NotInATrial {
+                typed: must.clone(),
+            },
+            "This is only a trial Until you say yes, nothing is sent to others, and your own app stays as it is. If you keep \
+             this version, please send it again after your yes.",
+        ),
+        (
             given_back(GivenBack::AppUpdated),
             "The app was updated, please check and send again.",
         ),
@@ -136,7 +143,9 @@ fn only_the_pages_that_know_say_that_nothing_was_saved() {
         let says = text(&html(&page)).contains("Nothing was saved");
         let knows = !matches!(
             page,
-            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+            OurPage::SaveUnknown { .. }
+                | OurPage::TooManySaves { .. }
+                | OurPage::NotInATrial { .. }
         );
         assert_eq!(says, knows, "{page:?}");
     }
@@ -208,6 +217,27 @@ fn whoever_has_to_open_the_app_again_hears_to_copy_the_text_first() {
         let says = text(&html(&OurPage::GivenBack { why, typed }));
         assert!(!says.contains("Copy it"), "{why:?}: {says}");
     }
+}
+
+/// The same for the yes: it leads away from this page, and what stands here is gone then.
+#[test]
+fn whoever_has_to_say_yes_first_hears_to_copy_the_text_before() {
+    let says = |typed| text(&html(&OurPage::NotInATrial { typed }));
+    // With nothing to copy, it would only be in the way.
+    assert!(!says(Typed(vec![])).contains("Copy it"));
+    let with_text = says(typed());
+    assert!(with_text.contains("Copy it before"), "{with_text}");
+}
+
+/// The bar of a trial has no "More" and no "Normal app", so the page can't send anybody there.
+#[test]
+fn our_page_in_a_trial_names_only_links_that_are_there() {
+    let html = html(&OurPage::NotInATrial { typed: typed() });
+    let says = text(&html);
+    for name in ["\"More\"", "\"Normal app\""] {
+        assert!(!says.contains(name), "{says}");
+    }
+    assert_eq!(all(&html, "a", "href"), ["/"]);
 }
 
 /// The page is on the app's address, where a form would go to the app without a form ID, and nothing in
