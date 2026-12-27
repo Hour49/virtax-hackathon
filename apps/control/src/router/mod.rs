@@ -120,8 +120,13 @@ pub struct PassError {
 /// What we say ourselves in the frame, in place of the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OurPage {
-    /// Not signed in here, a wrong origin, or a request that no browser sends.
+    /// A wrong origin, or a request that no browser sends.
     Refused,
+    /// We don't know this view, or the key doesn't fit, for example after a restart of ours. Nothing was sent. It is the
+    /// same for everybody and every address, so nobody learns whether there is such a view.
+    NotOpen,
+    /// The session of this view is over: they signed out, chose another person, or it was too long ago. Nothing was sent.
+    SignedOut { typed: Option<Typed> },
     /// The request is over a limit: its bytes, its headers or the number of its fields. Nothing was sent,
     /// and the text is not here.
     TooLarge,
@@ -192,6 +197,7 @@ impl OurPage {
             | Self::NotInATrial { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
+            Self::NotOpen | Self::SignedOut { .. } => 403,
             Self::TooManySaves { .. } => 429,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
             Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,

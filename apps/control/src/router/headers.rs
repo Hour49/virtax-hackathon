@@ -257,6 +257,8 @@ impl Router {
                 OurPage::Refused
                 | OurPage::TooLarge
                 | OurPage::TooSlow
+                | OurPage::NotOpen
+                | OurPage::SignedOut { .. }
                 | OurPage::Moved
                 | OurPage::AfterUpdate { .. }
                 | OurPage::Starting { .. }

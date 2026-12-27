@@ -383,7 +383,8 @@ State them plainly. The README and the video script are written from this file.
 ## The pages for people, Pixelfed, and what has run on virtax
 
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
-  can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+  can start and stop an update. Leave that list empty there, or put the whole demo behind a login. Visitors who choose the same person
+  there also share that person's 32 open pages and 50 messages a day.
 - Sharing a version is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
   rows in Postgres. `control` doesn't call it yet. The factory isn't built either, so no real version can get as far as the owner's yes.
 - Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. Their page

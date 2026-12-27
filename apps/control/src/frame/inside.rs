@@ -1,6 +1,7 @@
 //! What we say inside the frame, in place of the app. The page is on the app's address, so it has no
 //! form, and its links stay there. The way to a new address is the link "Open again" above the frame.
 
+use super::hop::SIGNED_OUT;
 use super::html::{escape, inside};
 use super::news;
 use crate::router::{GivenBack, OurPage, OurPages, Typed};
@@ -20,6 +21,15 @@ const NOTHING_SAVED: &str = "Nothing was saved.";
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
      link \"Normal app\" above. On a phone it is behind \"More\". You keep your version.";
 
+const REFUSED: (&str, &str) = (
+    "This is not allowed",
+    "The request did not come from a page that you opened here. Nothing was sent to the app.",
+);
+/// The same for everybody and every address, so it has to be true for one that never was, too.
+const NOT_OPEN: (&str, &str) = (
+    "This page is not open here",
+    "This happens after our server has started again, for example. Nothing was sent to the app.",
+);
 const TOO_MANY_SAVES: (&str, &str) = (
     "Too much was saved today",
     "This version has saved too much today. Your last change was not saved.",
@@ -52,10 +62,9 @@ fn given_back(why: GivenBack) -> (&'static str, &'static str) {
 /// The title and the text.
 fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
     let (title, text) = match page {
-        OurPage::Refused => (
-            "This is not allowed",
-            "The request did not come from a page that you opened here. Nothing was sent to the app.",
-        ),
+        OurPage::Refused => REFUSED,
+        OurPage::NotOpen => NOT_OPEN,
+        OurPage::SignedOut { .. } => SIGNED_OUT,
         OurPage::TooLarge => (
             "That was too large",
             "It is too much for one page, so nothing was saved. If you go back, some browsers still have what you typed, and \
@@ -116,12 +125,14 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
 fn typed(page: &OurPage) -> Option<&Typed> {
     match page {
         OurPage::Refused
+        | OurPage::NotOpen
         | OurPage::TooLarge
         | OurPage::TooSlow
         | OurPage::Moved
         | OurPage::SlowData { .. }
         | OurPage::AfterUpdate { .. } => None,
-        OurPage::Starting { typed }
+        OurPage::SignedOut { typed }
+        | OurPage::Starting { typed }
         | OurPage::Updating { typed }
         | OurPage::Failed { typed, .. } => typed.as_ref(),
         OurPage::SaveUnknown { typed }
@@ -152,12 +163,14 @@ impl OurPages for Pages {
         }
         let _ = match page {
             // "Open again" opens a new page, and the text here is gone then.
-            OurPage::GivenBack { .. } if has_text => {
+            OurPage::GivenBack { .. } | OurPage::SignedOut { .. } if has_text => {
                 write!(body, "<p>{}</p>", escape(COPY_FIRST))
             }
             OurPage::Moved
             | OurPage::AfterUpdate { .. }
             | OurPage::GivenBack { .. }
+            | OurPage::NotOpen
+            | OurPage::SignedOut { .. }
             | OurPage::Refused => {
                 write!(body, "<p>{}</p>", escape(OPEN_AGAIN))
             }
