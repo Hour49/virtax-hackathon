@@ -340,11 +340,12 @@ State them plainly. The README and the video script are written from this file.
   and removes the old disk only then. But if somebody ends that switch by hand in the ledger, the disk stays until the next way back removes it,
   and until then the log warns every minute with the ID of the old machine: "not done, the next pass tries again". The disk stays on purpose:
   until the new database runs, it is the only place beside the snapshot that has what people saved. Tested on fakes only.
-- **If the new database machine of a way back ends before we are connected to it, nobody gets in until a person helps.** Every later try asks for the
-  same machine and starts no other one, and a restart of `control` doesn't change that. Nothing is lost: the snapshot and the old disk are still
-  there. Once that machine's row in the ledger says `gone`, the next try starts another one. Seen on fakes only, not on virtax.
-- **While the live database goes back, the test of a wish can take its room.** The old machine is gone by then, and nobody keeps its room for the
-  new one. Everybody waits until that test is over, and nothing is lost. Seen on fakes only, not on virtax.
+- **If the live database has no room on its way back, the tests of the wishes are cut off for it.** Such a wish is tested again a little later. It
+  loses no try, and nobody pays again. But if it had passed its own test already, some of what is shown before the yes can be missing: what the AI
+  decided, which parts nobody has tested, and what the owner's checks say. And the room can be taken again, if another test begins in that moment or
+  if a machine has it that is no test, such as the one from which a version is just being made. Then everybody waits for the next try, 5 to 10
+  seconds later, and that can happen several times in a row. Tested on fakes only, not on virtax, so nobody knows how long virtax takes to remove
+  a test.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets

@@ -16,7 +16,7 @@ use yours_core::operation::{Found, Made, SoFar, Step, StepError};
 use yours_core::ports::fleet::{FleetError, Retire};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{StoreError, Switch, SwitchError};
-use yours_core::ports::platform::{PlatformError, Which};
+use yours_core::ports::platform::{PlatformError, Tag, Which};
 use yours_core::ports::updates::YesNotWritten;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState};
@@ -146,10 +146,7 @@ impl Step for Work {
                     let opened = self.parts.release.open_gate(&World::Live).await;
                     opened.map_err(store)
                 }
-                Does::Migrate => {
-                    let point = point(so_far)?;
-                    self.parts.database.go_back(&point, &so_far.tag).await
-                }
+                Does::Migrate => self.go_back(&point(so_far)?, &so_far.tag).await,
                 // A yes stays a yes, `PauseSaves` lets the machine go on, and `Begin` removes the point. The others
                 // change nothing, or come only after the switch.
                 Does::WriteDownYeses
@@ -229,6 +226,32 @@ impl Work {
             }
         }
         Ok(Value::Null)
+    }
+
+    /// Nobody gets in before this is over, not even `control` at its next start. So if there is no room for the machine,
+    /// the test worlds go, and it is tried again at once. A wish whose test ends that way is tested again later, and has
+    /// lost no try (`yours_wishes::build`). The update's own tests are over by now.
+    async fn go_back(&self, point: &PointId, tag: &Tag) -> Result<(), StepError> {
+        let database = &self.parts.database;
+        match database.go_back(point, tag).await {
+            Err(StepError::Platform(PlatformError::Full { .. })) => {}
+            answer => return answer,
+        }
+        let rows = self.parts.ledger.machines().await.map_err(ledger)?;
+        let there = rows
+            .into_iter()
+            .filter(|row| row.state != MachineState::Gone);
+        let tests: BTreeSet<_> = there
+            .filter_map(|row| match row.world {
+                World::Test(id) => Some(id),
+                World::Live => None,
+            })
+            .collect();
+        for test in tests {
+            // If one can't go, the room of the others may do. The tidying goes on with that one, and says so.
+            let _left = self.parts.fleet.retire(&Retire::World(test)).await;
+        }
+        database.go_back(point, tag).await
     }
 
     async fn wait_for<T>(

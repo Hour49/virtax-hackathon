@@ -144,8 +144,8 @@ impl Job {
     ) -> Result<Vec<Option<OwnerChecks>>, Stop> {
         let says = match self.new_world(fresh, checks).await {
             Ok(world) => {
-                self.play_in(&world, checks, ends_with_the_first_failure)
-                    .await
+                let says = self.play_in(&world, checks, ends_with_the_first_failure);
+                self.unless_taken(&world, says.await).await
             }
             Err(stop) => Err(stop),
         };
