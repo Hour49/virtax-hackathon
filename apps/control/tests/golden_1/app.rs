@@ -22,6 +22,8 @@ use yours_testkit::platform::FakePlatform;
 pub const HOME: &str = "<h1>Home</h1>\n<p>Your tasks</p>\n";
 /// In a file: the ID of the form that this page may send.
 pub const FORM: &str = "{form}";
+/// In a file: this page throws. Then the class app shows its own page with the status 502.
+pub const THROWS: &str = "{throws}";
 /// The AI has to put the family of the wish here. `{note f7c2}` is then what the person saved with it.
 pub const FAMILY: &str = "the-family";
 /// In a file: what is sent from this page is work for assignment 5. That is a save of the app itself, and not a
@@ -70,6 +72,9 @@ impl App {
             return html(404, "no such page");
         };
         let text = String::from_utf8(text.clone()).unwrap();
+        if text.contains(THROWS) {
+            return html(502, "<h1>Page unavailable</h1>");
+        }
         let form = header(visit, "x-app-form-id");
         let text = text.replace(FORM, form);
         if text.contains(HANDS_IN) {

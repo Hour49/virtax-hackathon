@@ -70,7 +70,11 @@ about a step is the library's. Does it come to the same results?
   product's runner is: a page that refuses a form shows again what was typed, and that must not count as saved. The contract should have that sentence.
 - **What this doesn't show** is that the two always agree. `stand_in.py` names its known gaps at its top, such as line breaks in `pre`. None of them
   made a difference here.
+- **Since 26 December 2026 the two differ on a page that breaks.** For the product's runner, nothing on such a page counts any more, also no link and no
+  form, because people never see it ([contracts/check](../../contracts/check/README.md)). We made the repeat once more with it: 16 of the 3,198 steps have
+  another result, all of them "this text is not there" in the merges of wishes 3 and 8. git had broken these pages, and the runs had failed already, so the
+  counted result stays. No check uses a link or a form on these pages, and all other steps are as in the table (`run/output-product-runner-2.txt`).
 
 Commands: `uv run product.py run --again <part> --release2 <checkout> --runner <program>` for each of the four parts, then `uv run product.py run`,
 which compares what is stored. `run/output-product-runner.txt` has what they printed, also for a control with `stand_in.py` itself, which gave exactly
-the stored results. Every run is in `run/product-runner/`.
+the stored results. Every run of the first repeat is in `run/product-runner/`. Of the second one, only what it printed is stored.

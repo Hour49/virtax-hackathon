@@ -10,6 +10,7 @@
 mod after_an_update;
 mod app;
 mod author;
+mod broken_page;
 mod browser;
 #[allow(dead_code)]
 #[path = "../shell/stage.rs"]

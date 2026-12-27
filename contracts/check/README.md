@@ -235,7 +235,10 @@ encoded backslashes, controls and fragment delimiters are refused. Follow at
 most five redirects; GET navigation follows 301/302/303/307/308 as GET. A POST
 may redirect with 301, 302 or 303, always to a GET. Refuse 307 and 308 after a POST,
 so the runner never repeats a write. A final 4xx/5xx page is observable by
-`expect_status`.
+`expect_status`. On a final 5xx page, which the router never shows to people, every
+expectation that would pass is `expectation_failed`, also `expect_absent`, and so is
+every `follow` or `submit` that would be sent; `open`, `expect_status` and
+`expect_record` work as on any other page.
 
 A failed action (`open`, `follow` or `submit`) ends its scene, and the later steps
 of that scene are not reached. A failed expectation does not: the next step runs.
