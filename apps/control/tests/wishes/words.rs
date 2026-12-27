@@ -6,7 +6,7 @@
 use crate::reader::{everything, names, read};
 use control::frame::{ManagePage, Says};
 use control::manage::wishes::places::Unsure;
-use control::manage::wishes::stands::{App, At, Became, Choice, Earlier, Now, Page};
+use control::manage::wishes::stands::{App, At, Became, Choice, Earlier, NotHere, Now, Page};
 use control::manage::wishes::words::{self, Around, NotSent, Shows};
 use std::collections::BTreeSet;
 use std::num::NonZeroU8;
@@ -22,7 +22,7 @@ use yours_wishes::build::{Card, Misses, No, OwnerChecks};
 use yours_wishes::owner::ForOwner;
 
 /// These stand on several pages.
-const PARTS: [(&str, &str); 9] = [
+const PARTS: [(&str, &str); 10] = [
     (
         "{send}",
         "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private.
@@ -37,6 +37,12 @@ Wishes need an AI, and none is set up here. Everything else works.",
         "{another's}",
         "## You can't change this app yet
 Your app is made from the wish of somebody else, and we can't add to such an app yet.
+[Choose another app](/?app)",
+    ),
+    (
+        "{old}",
+        "## You can't change this app yet
+Your version is from before the last update of the app. The next update tries again to bring it along. In the normal app you can make a wish now.
 [Choose another app](/?app)",
     ),
     (
@@ -81,7 +87,7 @@ So this version will probably not come along. We then try to build your wish aga
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 74] = [
+const PAGES: [(&str, Says, &str); 78] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -411,6 +417,31 @@ Your app is made from the wish of somebody else, and we can't add to such an app
 [*Open my app*](https://app.yours.test/)
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)"),
+    ("their own app, an old version", Says::Fine, "
+# This is your app now
+> Tick off steps.
+When you said yes, only your app changed. You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this
+{old}"),
+    ("not built, on an old version", Says::Fine, "
+# We didn't build this wish
+> Tick off steps.
+The app was updated before we could begin with your wish.
+{old}
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this"),
+    ("an earlier wish again, on an old version", Says::Fine, "
+# You can't change this app yet
+Your version is from before the last update of the app. The next update tries again to bring it along. In the normal app you can make a wish now.
+[Choose another app](/?app)
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this"),
     ("the app of somebody else, no AI", Says::Fine, "
 # This is your app now
 You can go back at any time.
@@ -552,6 +583,12 @@ Your app is made from the wish of somebody else, and we can't add to such an app
 Your wish was not sent. You can copy it from here:
 [to copy: And a clock.]
 [*Choose another app*](/?app)"),
+    ("on an old version", Says::NotPossible, "
+# You can't change this app yet
+Your version is from before the last update of the app. The next update tries again to bring it along. In the normal app you can make a wish now.
+Your wish was not sent. You can copy it from here:
+[to copy: And a clock.]
+[*Choose another app*](/?app)"),
     ("nothing typed", Says::NotUnderstood, "
 # Make a wish
 ! Write your wish first.
@@ -681,7 +718,7 @@ fn sentences() -> Vec<(No, &'static str)> {
         ),
         (
             No::WaitsForUpdate,
-            "Your version still waits for the last update of the app. You can make a new wish when it is done.",
+            "The app was updated before we could begin with your wish.",
         ),
         (
             No::Owner {
@@ -795,7 +832,7 @@ pub fn alone(now: Now) -> Page {
         now,
         apps: vec![],
         earlier: vec![],
-        on_another_wish: false,
+        not_here: None,
     }
 }
 
@@ -829,7 +866,7 @@ fn on_another(now: Now, wishes: &[(&str, Became)]) -> Page {
         now,
         apps: vec![normal],
         earlier: earlier(wishes),
-        on_another_wish: true,
+        not_here: Some(NotHere::AnothersWish),
     }
 }
 
@@ -870,7 +907,7 @@ pub fn shown(name: &str) -> ManagePage<'static> {
         now,
         apps,
         earlier,
-        on_another_wish: false,
+        not_here: None,
     };
     let own = Now::Own {
         words: Some(steps()),
@@ -908,7 +945,7 @@ fn with_apps(name: &str) -> ManagePage<'static> {
         now,
         apps,
         earlier,
-        on_another_wish: false,
+        not_here: None,
     };
     let own = Now::Own {
         words: Some(steps()),
@@ -954,7 +991,9 @@ fn with_apps(name: &str) -> ManagePage<'static> {
                 ("three", Became::OutOfDate),
             ]),
         ))),
-        name => for_another(name).unwrap_or_else(|| answer(name)),
+        name => for_another(name)
+            .or_else(|| for_an_old_version(name))
+            .unwrap_or_else(|| answer(name)),
     }
 }
 
@@ -977,6 +1016,26 @@ fn for_another(name: &str) -> Option<ManagePage<'static>> {
         ))),
         _ => return None,
     })
+}
+
+/// A page `/` for somebody who stayed on their version when the app was updated.
+fn for_an_old_version(name: &str) -> Option<ManagePage<'static>> {
+    let page = |now| Page {
+        apps: apps(Choice::Possible, Choice::InUse),
+        not_here: Some(NotHere::OldVersion),
+        ..alone(now)
+    };
+    let words = steps();
+    let now = match name {
+        "their own app, an old version" => Now::Own { words: Some(words) },
+        "not built, on an old version" => Now::NotBuilt {
+            words,
+            no: No::WaitsForUpdate,
+        },
+        "an earlier wish again, on an old version" => Now::Again { words, card: None },
+        _ => return None,
+    };
+    Some(made(&first(&page(now))))
 }
 
 /// A page `/` with nothing below it.
@@ -1036,6 +1095,7 @@ fn later() -> Problem {
 fn answer(name: &str) -> ManagePage<'static> {
     let (words, typed, id) = (&steps(), "And a clock.", &version("steps"));
     let not_sent = |typed, why| made(&Shows::NotSent { typed, why });
+    let not_here = |why| made(&Shows::NotHere { typed, why });
     let ends = |to, is_tried| {
         made(&Shows::EndsTheWish {
             wish: id,
@@ -1048,7 +1108,7 @@ fn answer(name: &str) -> ManagePage<'static> {
         now: Now::Normal,
         apps: apps(Choice::InUse, Choice::Possible),
         earlier: vec![],
-        on_another_wish: false,
+        not_here: None,
     };
     let not_there = |problem| {
         made(&Shows::First {
@@ -1061,7 +1121,8 @@ fn answer(name: &str) -> ManagePage<'static> {
         "another app, but an update" => not_there(&Problem::Updating),
         "another app, but trouble" => not_there(&later()),
         "one at a time" => made(&Shows::OneAtATime { typed }),
-        "on the wish of somebody else" => made(&Shows::OnAnotherWish { typed }),
+        "on the wish of somebody else" => not_here(NotHere::AnothersWish),
+        "on an old version" => not_here(NotHere::OldVersion),
         "nothing typed" => not_sent("", NotSent::Empty),
         "too long" => not_sent(typed, NotSent::TooLong),
         "a form from another session" => not_sent(typed, NotSent::TooOld),
@@ -1398,7 +1459,7 @@ fn every_button_and_every_field_has_a_name_of_its_own() {
         now: Now::Normal,
         apps: apps.into(),
         earlier: earlier.into(),
-        on_another_wish: false,
+        not_here: None,
     };
     let names = names(&made(&first(&page)).body);
     let different: BTreeSet<_> = names.iter().collect();

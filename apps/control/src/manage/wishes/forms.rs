@@ -1,7 +1,7 @@
 //! The buttons of these pages that change something. **Nothing changes before `Frame::is_deed` has said that it is
 //! our own button, pressed in this session, for exactly this deed.**
 
-use super::stands::{Facts, Now, Unclear};
+use super::stands::{Facts, NotHere, Now, Unclear};
 use super::words::{CARD, NUMBER, NotSent, Shows, VERSION, WORDS};
 use super::{Answer, Asks, THE_APP, Wishes};
 use crate::router::field;
@@ -67,8 +67,8 @@ enum Taken {
     Yes,
     /// They have an open one.
     OneIsOpen,
-    /// They use the app of somebody else.
-    OnAnotherWish,
+    /// Nobody can add to the app that they use.
+    NotHere(NotHere),
     /// There is no AI.
     NoAi,
 }
@@ -131,7 +131,7 @@ impl Wishes {
                 self.parts.frame.manage_goes_to("/")
             }
             Ok(Taken::OneIsOpen) => self.shows(asks, &Shows::OneAtATime { typed }),
-            Ok(Taken::OnAnotherWish) => self.shows(asks, &Shows::OnAnotherWish { typed }),
+            Ok(Taken::NotHere(why)) => self.shows(asks, &Shows::NotHere { typed, why }),
             Ok(Taken::NoAi) => no_ai(),
             Err(unclear) => {
                 tracing::error!(%unclear, "nobody knows if a wish was written down");
@@ -159,8 +159,8 @@ impl Wishes {
             return Ok(Taken::NoAi);
         }
         // Before the question if one is open: waiting for that one would not help them.
-        if facts.uses_another_wish() {
-            return Ok(Taken::OnAnotherWish);
+        if let Some(why) = facts.not_here() {
+            return Ok(Taken::NotHere(why));
         }
         if self.page(&facts).await?.now.is_open() {
             return Ok(Taken::OneIsOpen);
