@@ -313,7 +313,7 @@ These are targets, not results.
 | It is fast enough | Time to the first answer: new fork, woken fork, running fork. Length of the pause during a live copy | Published |
 | Smart forks help | The same clicks with: always keep, always delete, the simple rule, and the best possible choice | The rule beats both fixed choices |
 
-**24 December, against the targets:** 6 of 10 wishes survived ([result](evidence/first-test-2/RESULT.md)). Our tests noticed 19 of 20 planted faults, two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but stopped 11 of 20 harmless changes by mistake and asked a person about 8 more ([result](evidence/faults/README.md)). On 25 December it was 7 and 12: we had repaired four of these mistakes after seeing them. The price: our tests stop 18 of the 20 faulty versions and no longer 19, and only ask a person about one that forgets a piece of a list. One attack still works ([list](evidence/attacks/README.md)).
+**24 December, against the targets:** 6 of 10 wishes survived ([result](evidence/first-test-2/RESULT.md)). Our tests noticed 19 of 20 planted faults, two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but stopped 11 of 20 harmless changes by mistake and asked a person about 8 more ([result](evidence/faults/README.md)). On 25 December it was 7 and 12: we had repaired four of these mistakes after seeing them. The price: our tests stop 18 of the 20 faulty versions and no longer 19, and only ask a person about one that forgets a piece of a list. Two attacks still work ([list](evidence/attacks/README.md)).
 
 We measure on one desktop. Anything about larger scale is an estimate and is labelled that way.
 

@@ -62,10 +62,10 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
 
 ## Check us in five minutes
 
-1. **Recount it.** `evidence/check-readme` needs only Python, git and the whole history. It counts each number of the table,
+1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history. It counts each number of the table,
    and each result in digits outside of it, in the raw files.
    Only the lines of Rust may be five percent off.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests (with Rust, Docker, uv and jq).
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (on Linux, with Rust, gcc, Docker, uv and jq).
    `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
 3. **Take one save out, and see if we notice.** In the last run, pages had to show one of the 32 saves 1,614 times, 283 of them across the switch, and always did.
    In bash, this hides one save from one page:
@@ -162,18 +162,18 @@ More: [each part](docs/specs), [the plan](SPEC.md).
 ```bash
 # our server on fakes. Then open http://app.localhost:8080
 cargo run -p control --features offline -- apps/control/profiles/offline.json
-# the tests without Docker. They need at least Python 3 too
+# the tests without Docker. They need Python 3 too
 cargo test
 ```
 
 The first command runs our real update code with a fake app and fake machines: sign in as Mira Lumen,
-open "Updates", type `offline-2` and press "Begin". In a Debian 13 container
-with only git, curl, gcc and Rust, only this command was tried, before it needed `--features offline`: our page answered.
+open "My wishes", then "Updates", type `offline-2` and press "Begin". On 25 December, both commands and `demo/start` ran
+in `ubuntu:24.04` containers with only git, curl and what is named here.
 
 **With Docker and Python 3:**
 
 ```bash
-# the attacks that need no virtax. Needs Rust, a C compiler, jq and the browsers of evidence/browser too
+# the attacks that need no virtax. Needs Rust, gcc, jq, Node and the browsers of evidence/browser too
 evidence/attacks/run.sh
 ```
 
