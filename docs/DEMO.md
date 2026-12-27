@@ -288,7 +288,7 @@ Containers stand in for virtax's machines, so this shows the product and not the
   ok  two releases of the school app built                                31 s
   ok  Ana and Mira have their versions, Toma has the normal app
   ok  the same address gives three different pages
-  ok  the hostile version got nothing of Ana's
+  ok  the hostile version, Dorian O'Vale's, got nothing of Ana's
 
 Open http://app.localhost:8080 in three places. All private windows of one browser share their sign-in, so the third needs another browser:
   1  a normal window     choose Ana Mără     under "Assignments", the task "Keep a field notebook" has steps to tick
