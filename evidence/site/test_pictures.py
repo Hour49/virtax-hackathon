@@ -67,7 +67,8 @@ class Pictures(unittest.TestCase):
         made = Made(ALL)
         self.assertEqual(made.code, 0, made.said)
         # These pictures of the page are not of the run, so they are stored and only copied.
-        for name, stored in (("no-conflict.png", "no-conflict/no-conflict.png"), ("machines-wide.svg", "../every-machine/wide.svg"), ("machines-narrow.svg", "../every-machine/narrow.svg")):
+        for name, stored in (("no-conflict.png", "no-conflict/no-conflict.png"), ("machines-wide.svg", "../every-machine/wide.svg"), ("machines-narrow.svg", "../every-machine/narrow.svg"),
+                             ("tree.svg", "../golden-2/tree/tree.svg")):
             self.assertEqual(made.pictures.pop(name, None), (HERE / stored).read_bytes(), name)
         self.assertEqual(sorted(made.pictures), sorted(f"{name}.png" for name in ALL))
         for name, picture in made.pictures.items():

@@ -51,6 +51,10 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   ledger. The two drawings are stored beside it, and `pictures.sh` copies them as `machines-wide.svg` and `machines-narrow.svg`. The narrow one is for screens up to 1,100 px, because letters
   that get smaller with the drawing can't be read there. Nothing is written if the counts don't fit, if the drawings are of another run, or if other machines are left than the three that the
   drawings name. Without such a run the page has no figure.
+- **The tree and its red crosses** are of run 8, whatever run the page is made from, and the text below it says so. The drawing is `evidence/golden-2/tree/tree.svg`, made from the ledger of that run; `pictures.sh` copies it.
+  What opens at a cross is the reason that the run stored in the update's record, with the words that `fill.py` has for it, and as our server gave it to the AI (without what stood on the page). The drawing knows only how many
+  tries of a wish failed, and not which cross is which: so the page puts a letter at each one, and says beside the letter which try it is. Nothing is written if the drawing has another number of crosses at a branch than the run has
+  failed tries, if a reason has no words here, or if somebody was on a version that failed. No script: they are `<details>`, and a letter in the drawing is a link to its text, which today's browsers open.
 - **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
   are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
   runs that passed, those that failed between the first and the last of them, and those before the first. "By a
