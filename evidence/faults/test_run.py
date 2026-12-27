@@ -24,27 +24,31 @@ PROGRAMS = {
     "uv": """#!/usr/bin/env bash
 [ -n "$SAYS" ] || { echo "the texts don't fit" >&2; exit 1; }
 echo '[{"id": "W01", "wish": 1, "old_with_wish": "old-01", "new": "new", "new_with_wish": "w01"}]' >"$4/plan.json"
+[ -z "$WRITES" ] || { mkdir -p "$(dirname "$WRITES")"; echo new >"$WRITES"; }
 echo "$SAYS"
 """,
     "cargo": """#!/usr/bin/env bash
 touch "$BUILT"
 echo '{"reason": "compiler-artifact", "target": {"name": "faults"}, "executable": "/bin/sh"}'
 """,
+    # Only looked for, never called.
+    "cc": "#!/bin/sh\n",
     "docker": """#!/usr/bin/env bash
 for one in "$@"; do case $one in *:/said) echo '{"id": "W01"}' >"${one%:/said}/lines" ;; esac; done
 """,
 }
 
 
-def whole_run(says):
-    """All of run.sh in a repository of its own. versions.py says this, or ends with an error if it is empty. What run.sh did, its results,
-    and if it has built anything."""
+def whole_run(says, writes=""):
+    """All of run.sh in a repository of its own. versions.py says this, or ends with an error if it is empty, and it writes this file. What
+    run.sh did, its results, and if it has built anything."""
     with tempfile.TemporaryDirectory(prefix="faults-") as name:
         folder = pathlib.Path(name)
         repo, programs = folder / "repo", folder / "bin"
         here = repo / "evidence/faults"
         here.mkdir(parents=True)
         shutil.copy(pathlib.Path(__file__).with_name("run.sh"), here)
+        shutil.copy(pathlib.Path(__file__).parents[2] / ".gitignore", repo)
         programs.mkdir()
         for program, text in PROGRAMS.items():
             (programs / program).write_text(text, encoding="utf-8")
@@ -52,7 +56,7 @@ def whole_run(says):
         git = ["git", "-C", str(repo), "-c", "user.name=a test", "-c", "user.email=test@example.invalid"]
         for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "all"]):
             subprocess.run(git + command, check=True, env=os.environ | {"GIT_CONFIG_GLOBAL": "/dev/null"})
-        env = os.environ | {"PATH": f"{programs}:{os.environ['PATH']}", "TMPDIR": name, "SAYS": says, "BUILT": str(folder / "built")}
+        env = os.environ | {"PATH": f"{programs}:{os.environ['PATH']}", "TMPDIR": name, "SAYS": says, "WRITES": writes, "BUILT": str(folder / "built")}
         done = subprocess.run(["bash", here / "run.sh"], env=env, capture_output=True, text=True, timeout=60)
         results = [json.loads(file.read_text(encoding="utf-8")) for file in here.glob("results/*.json")]
         return done, results, (folder / "built").exists()
@@ -69,6 +73,15 @@ class NewLabels(unittest.TestCase):
     def test_if_the_release_and_the_run_do_not_fit_nothing_is_built_and_there_is_no_result(self):
         done, results, built = whole_run("")
         self.assertEqual((done.returncode, done.stderr, results, built), (1, "the texts don't fit\n", [], False))
+
+
+class ItsCommit(unittest.TestCase):
+    def test_a_result_says_that_files_were_changed_only_if_somebody_changed_one(self):
+        """versions.py imports contracts/rules.py, and Python keeps a compiled one beside it."""
+        for writes, changed in (("contracts/__pycache__/rules.cpython-312.pyc", False), ("contracts/rules.py", True)):
+            with self.subTest(writes):
+                done, results, _ = whole_run("a text", writes)
+                self.assertEqual(["with changes that are not committed" in result["commit"] for result in results], [changed], done.stderr)
 
 
 class ClearingUp(unittest.TestCase):
