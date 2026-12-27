@@ -152,6 +152,15 @@ def forget(line):
     return change
 
 
+def now_says(line, word):
+    """The comparison comes to another end about this line. Its steps stay, so a fault is still noticed."""
+    def change(result):
+        its = next(one for one in result["lines"] if one["id"] == line)
+        for kind in ("comparison", "comparison_with_the_owners_journeys"):
+            its[kind]["overall"] = {"says": word}
+    return change
+
+
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
 GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-2246.json"
@@ -331,6 +340,12 @@ def a_page_less_was_only_named():
     name = f"{update()}.txt"
     line = next(line for line in read(name).splitlines() if re.match(r" +missed-deadlines: (?:asked \"[^\"]*\", )?\d+ pairs of pages", line))
     return once(name, line, line.replace(" on /upcoming", " on /messages"))
+
+
+def after_the_question(wish, more):
+    """More text right after the line of the update's run about the question of this wish."""
+    line = next(line for line in read(f"{update()}.txt").splitlines() if re.match(rf" +{wish}: asked \"", line))
+    return once(f"{update()}.txt", line, line + more)
 
 
 def the_other_run_that_passed_did_not():
@@ -547,6 +562,11 @@ CHANGES = {
     "a fault less was noticed before the rule": ([FAULTS], lambda: with_json(faults_before(), forget("F01")), [-1, 1]),
     "no harmless change is stopped": ([FAULTS], lambda: with_json(faults(), no_harmless_change_is_stopped), []),
     "a planned fault less": ([FAULTS], one_planned_fault_less, [-1]),
+    "one faulty version is not stopped any more": ([FAULTS], lambda: with_json(faults(), now_says("F14", "asks")), [-1]),
+    "the run is from another day": ([FAULTS], lambda: with_json(faults(), lambda result: result.update(date="2026-12-26T09:00:00Z")), [1]),
+    "the film's run stopped one more": ([FAULTS], lambda: with_json(faults_before(), now_says("H01", "failed")), [1]),
+    "the film's run asked about one more": ([FAULTS], lambda: with_json(faults_before(), now_says("H01", "asks")), [1]),
+    "the film's run is from another day": ([FAULTS], lambda: with_json(faults_before(), lambda result: result.update(date="2026-12-23T16:22:00Z")), [-1]),
     "the wish is gone in one run": ([PIXELFED_ROW], lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
     "another check of one run failed": ([PIXELFED_ROW], lambda: once(PIXELFED, ANSWERED, ANSWERED.replace("ok  ", "FAILED  ")), [-1]),
     "two wishes": ([PIXELFED_ROW], two_wishes_laid_over_the_release, [1]),
@@ -665,6 +685,20 @@ class CheckReadme(unittest.TestCase):
                 if wanted:
                     differ = Counter(now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now))
                     self.assertLessEqual(Counter(wanted), differ, said)
+
+    def test_an_update_in_which_a_list_may_have_been_read_in_pieces_is_refused(self):
+        """The README says that a page differed, and the two pages may have looked the same (H11, #260)."""
+        for wish in ("missed-deadlines", "put-away"):
+            with self.subTest(wish=wish):
+                code, said = check(after_the_question(wish, f"\n            {wish}: LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES, and our page can't say which"))
+                self.assertEqual(code, 1, "it takes the run")
+                self.assertEqual({where.startswith(UPDATE) for where, _ in failed(said)}, {True}, said)
+                self.assertIn(f"{wish} may only have read a list in smaller pieces", failed(said)[0][1])
+
+    def test_a_page_counts_once_also_if_the_owner_reads_more_about_a_step_on_it(self):
+        """As since H11: "journey check, step 9, on /assignments: ..., and it may look different too"."""
+        code, said = check(after_the_question("missed-deadlines", "; journey check, step 99, on /assignments: and it is said twice"))
+        self.assertEqual((code, failed(said)), (0, []), said)
 
     def test_a_planted_run_that_passes_leaves_how_often_the_update_passed_as_it_is(self):
         before = counts(check()[1])

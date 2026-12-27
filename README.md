@@ -52,7 +52,7 @@ our check typed into "Deadline", a field that the release had renamed. In the la
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but 11 of 20 harmless changes were stopped by mistake, and a person is asked about 8 more.** These 40 of 60 planned ran before the release named its new label |
+| **Faults that we planted** | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule (before it: 17 of 20), but 7 of 20 harmless changes were stopped by mistake, and a person is asked about 12 more** (25 December; the film has 24 December: 11 and 8). The price: only 18 of 20 faulty versions are stopped, and a forgotten piece of a list is only asked about. We made that rule, and the repairs for harmless changes, after seeing the mistakes. 40 of 60 planned ran |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
@@ -91,10 +91,9 @@ None needs virtax. Of what ran there you have only the raw files.
 and in 3 of these 4 a page was unavailable (502): one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
 That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such merges](https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf) did not build or failed a test.
 
-**After an update every page may differ, so we must find out whose fault that is.** The same clicks run
-in [five worlds](crates/updates/src/compare/step.rs): the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
-two is noise. What the release changed for everybody should not be blamed on the wish, but a new page or an
-unannounced new label still is: that alone caused five of the eleven mistakes above.
+**After an update every page may differ. Whose fault is that?** The same clicks run
+in [five worlds](crates/updates/src/compare/step.rs): the old app twice and once with the wish, the new app without and with it. Differences between the first two
+are noise. The release's own changes should not be blamed on the wish, but a new page is: two of the seven mistakes above.
 
 **None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
 compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),

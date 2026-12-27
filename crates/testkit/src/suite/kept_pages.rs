@@ -59,8 +59,10 @@ pub fn pages(of: &str, about: &str, text: &str) -> SideBySide {
                 place: "journey check, step 2, on /messages".to_owned(),
                 old: page("old"),
                 new: page("new"),
+                in_pieces: true,
             }],
             left_out: vec!["journey check, step 3".to_owned()],
+            in_pieces: true,
         },
     }
 }

@@ -484,10 +484,12 @@ fn one_pair() -> Differs {
         place: "journey check, step 1, on /steps".to_owned(),
         old: page("Late: two"),
         new: page("Two are late"),
+        in_pieces: false,
     };
     Differs {
         pairs: vec![pair],
         left_out: vec![],
+        in_pieces: false,
     }
 }
 

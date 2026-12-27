@@ -1,5 +1,7 @@
 //! The owner looks at the two pages side by side and answers.
 
+mod in_pieces;
+
 use crate::browser::{MANAGE, NASTY, Shown, directives, header};
 use crate::office::{OWNER, Office, buttons, presses};
 use crate::stage::play;
@@ -46,6 +48,7 @@ pub fn pair(name: &str) -> PagePair {
         place: format!("journey check, {name}, on /messages"),
         old: page("before"),
         new: page("after"),
+        in_pieces: false,
     }
 }
 
@@ -62,6 +65,7 @@ pub fn pages(names: &[&str]) -> Differs {
     Differs {
         pairs: names.iter().map(|name| pair(name)).collect(),
         left_out: vec![],
+        in_pieces: false,
     }
 }
 
@@ -218,6 +222,7 @@ fn it_names_what_was_left_out() {
         let with = |pairs| Differs {
             pairs,
             left_out: left_out.clone(),
+            in_pieces: false,
         };
         let mut texts = BTreeSet::new();
         for (pairs, shown) in [(vec![pair("one")], 2), (vec![], 0)] {

@@ -152,6 +152,11 @@ State them plainly. The README and the video script are written from this file.
 - If a try with a new label fails, and the next one ends because the old label is suddenly there again, the question to the AI after that
   has neither reason. It takes a wish that is built on another wish, and that one has to answer differently the second time (found by
   reading, not run).
+- Asking for the old label can also use up the first try, before anything is built. Only the first try merges the old change into the new
+  release, so then the AI is asked at once. That costs a question, and the person gets a rebuilt version although their old change may still
+  fit. It takes an answer that is not the same each time. A wish that is built on another wish gets there if that one answers differently the
+  second time, or did not start in time at first. A wish directly on the main app gets there only if the new app itself shows the old label
+  one time and not the next (found by reading, not run).
 - If a wish has a field on a page of its own that is called like one of the app, and a release renames the app's field, the check of the wish
   looks for the new text there too. The page of the wish still has the old one, so the wish is left behind.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
@@ -201,22 +206,34 @@ State them plainly. The README and the video script are written from this file.
   stop. The old rows themselves are still read in the copy of the live data, on the pages of single tasks.
   The test of an old version still opens all three with live data. In such a school no old version counts as safe, and its people get the main app until they
   have a new version. The update goes on for everybody else.
-- **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
-  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. All of this was measured before release 2 had its entry for the renamed label (#144). For two of the 19, names of other pupils on a page or
-  in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
-  new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+- **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 7 of 20 harmless changes by mistake** (`evidence/faults/`,
+  containers, no virtax, one run on 25 December). It asks a person about 12 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
+  in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the seven false alarms,
+  two come only from a page that is new in the release, and five from the change itself: other reads, other saves, another order, another button, and a menu in place of links.
   "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
-  compare with. Counted without it, our tests stop 19 of the 20 faulty versions and 11 of the 20 harmless ones, and ask a person about 1 and 8 more.
+  compare with. Counted without it, our tests stop 18 of the 20 faulty versions and 7 of the 20 harmless ones, and ask a person about 2 and 12 more.
+- **On 24 December the comparison stopped 11 of these harmless changes and asked about 8 more.** The film shows these two numbers, with their day. Of the four that it no
+  longer stops, three were stopped only because of one renamed label, and release 2 says now what the new one is (#144). The fourth reads a list in smaller
+  pieces, and has a rule of its own now (#260). We had seen all four stopped before we made these repairs, so this is no proof for changes that we have not
+  seen. **It has a price:** before, our tests stopped 19 of the 20 faulty versions. The wrong order was stopped only by accident, because of that label, and now a
+  person is asked about it. The other half of the price is further down: a version that forgets a class is no longer stopped.
 - **A rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place,** and that can be wrong:
   if the old version wrote the same name in another way (only the first name, or a tag or `&nbsp;` in the middle), a right version is stopped, too.
 - **That rule takes the names from the copy of the live data that the test runs in,** so it knows whoever is in the school. If somebody
   there has an ordinary word as a name, a version that writes this word is stopped although it is right. If the names can't be read, the
   update says "not now". Nobody notices if a page names somebody whose name is a part of the reader's own (Maria Pop, if Ana Maria Pop reads). It looks for mistakes: whoever wants to hide a name can. This ran on fakes only: our own test school and the one of the demo have the same ten people.
-- **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
+- **A rebuilt wish that reads a teacher's whole list pupil by pupil is stopped by mistake.** Our data service writes such a list down as the one of whoever
+  asks, and the comparison doesn't know who is a teacher. A pupil's page that asks for another pupil's work would look the same, and that has to be stopped.
+- If a rebuilt wish reads all tasks class by class, a person is asked, and often no page looks different. The page of the question says why. But the
+  list of the update, the map and what people hear after it still say that a page looks different. And if the kept pages can't be read, the question
+  can only say that it is one of the two.
+- **If a rebuilt wish forgets a class on a page that it changes, the comparison no longer stops it and only asks a person.** It can't tell such a version from one
+  that reads all classes one by one. So the owner has to notice what is missing. None of the faults that we planted forgets a class, so we don't know how often
+  somebody would.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - **A rebuilt wish that is right is stopped if a page that is new in the release looks different with it,** because the old app has no such page to compare with.
-  That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
+  That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the seven false alarms come only from this
   (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
 - **Whether a new wish will come along at the next update is only a guess.** Before the yes, the owner's checks of today's release run on it, and

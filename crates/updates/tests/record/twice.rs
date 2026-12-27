@@ -180,7 +180,7 @@ fn what_each_verdict_means_for_the_release() {
     let input = a_release().tries_twice().unwrap();
     let at = || Some(key(&of_check(1), 2, "teacher-1"));
     assert_eq!(itself(&input, &whole(Verdict::Same)), Ok(Itself::Same));
-    for kind in [Look::Noise, Look::LooksDifferent] {
+    for kind in [Look::Noise, Look::LooksDifferent, Look::ReadInPieces] {
         differs(&input, Verdict::NeedsPerson(reason(kind, at())));
     }
     for kind in [

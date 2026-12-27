@@ -92,6 +92,8 @@ GITS_VERSION_BROKE = {"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # the page names it apart, and never counts it as one that passed or did not pass.
 PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
+# The owner's page could not say which of the two it was. The update's record says "looks_different" for both (H11, #260).
+IN_PIECES = re.compile(r"^ +(\S+): LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES\b", re.M)
 # What a run with planted mistakes says of each of them when the build that had it never got to the owner.
 NEVER_ASKED = "the owner was never asked about the build with the planted mistake"
 # How a stored run of golden path 1 is named: a wish from its sentence to the yes, through our server on virtax.
@@ -183,6 +185,8 @@ def read(text):
         if not found:
             raise Missing(f"what the owner was asked about can't be read: {asked}")
         run["asked"] = found.group(1).split()
+    if in_pieces := IN_PIECES.findall(text):
+        raise Missing(f"{', '.join(in_pieces)} may only have read a list in smaller pieces, and the page would say that it looked different")
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
     if run["command"].split()[0].removeprefix("./") != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
