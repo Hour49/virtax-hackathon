@@ -68,8 +68,8 @@ The layout is that of `evidence/first-test-2/run`, so the live test can read it 
 | Built on | release 1, `guests/class-app`, as copied from commit `d7626be`. The app, the contracts and the merge code are unchanged since, up to `c7c9316` |
 | Expected | The merge fits and no page breaks. Its own check passes on release 2. Nobody asks the AI |
 
-Not known: what the product's comparison of old and new says about it. Build 1 adds two rules to `public/app.css`, and release 2
-changes that file too.
+The product's comparison of old and new passes it too, in every stored live run that had this wish (`evidence/golden-2/results/`). Build 1
+adds two rules to `public/app.css`, and release 2 changes that file too.
 
 ## How it was run
 

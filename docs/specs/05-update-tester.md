@@ -375,7 +375,7 @@ While a piece is running, the owner can't begin an update or go on without an an
 ## 1. Copy
 
 1. The **router** holds new requests that save, and gives running ones 1 second to finish ([03](03-router.md), "The gate"). Reads continue. Then close the gate for saves in the **database** (see [02](02-data-service.md)). It is the last line of defence: whoever still saves is refused. Pause limit: 5 seconds for all of it (starting value), counted from the moment the router holds the first save. Otherwise open both again and try later.
-2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 1.5 s (seen in a nested VM, no measure of virtax's speed).
+2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 2.1 s in 33 runs (seen in a nested VM, no measure of virtax's speed).
 3. Open the database's gate, and only then let the held saves go. If the gate does not open, they stay held, and people get their text back after 10 seconds.
 4. Start the test databases from that point, and **end all old connections in each copy first.** They hold their locks: in 60 of 60 copies the gate could not be closed until they were ended (we held a lock on purpose in every run).
 5. The copies start with a closed gate, and only the update tester opens it. Whether saving is open is read from the `gate` row, never from the lock.
