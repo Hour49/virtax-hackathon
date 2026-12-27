@@ -136,6 +136,10 @@ State them plainly. The README and the video script are written from this file.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
   question for each such wish. A merge needs the old app, and the switch has removed its clean point, the only place where its
   files come from.
+- Whoever was left behind through a whole update is compared in the next one with the main app of the release in between, and not with the
+  one that their version was built on. So the owner can be asked about a page that only that release has changed, although the new version
+  is right. It takes a third release. Seen with the real comparison on four pages, not on virtax. Not tried: a release in between that also
+  asks for its data in another way.
 - Whoever was left behind keeps the labels of the old release too, because the list of a release only says what changed since the one before.
   So if a label was renamed in the update that left them behind, their check doesn't find it in the next one, and the wish stops there. If a
   later release uses the old text for something else, the check finds the wrong thing.
@@ -332,6 +336,15 @@ State them plainly. The README and the video script are written from this file.
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
   happened, the update still stops the first time.
+- **If nobody finishes a way back of the live database, the disk of the old one stays.** The program repeats such a way back until it is through,
+  and removes the old disk only then. But if somebody ends that switch by hand in the ledger, the disk stays until the next way back removes it,
+  and until then the log warns every minute with the ID of the old machine: "not done, the next pass tries again". The disk stays on purpose:
+  until the new database runs, it is the only place beside the snapshot that has what people saved. Tested on fakes only.
+- **If the new database machine of a way back ends before we are connected to it, nobody gets in until a person helps.** Every later try asks for the
+  same machine and starts no other one, and a restart of `control` doesn't change that. Nothing is lost: the snapshot and the old disk are still
+  there. Once that machine's row in the ledger says `gone`, the next try starts another one. Seen on fakes only, not on virtax.
+- **While the live database goes back, the test of a wish can take its room.** The old machine is gone by then, and nobody keeps its room for the
+  new one. Everybody waits until that test is over, and nothing is lost. Seen on fakes only, not on virtax.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets

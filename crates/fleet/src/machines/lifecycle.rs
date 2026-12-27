@@ -1,4 +1,5 @@
 use super::{
+    compare::is_of_live,
     coordinator::{Coordinator, Key},
     decisions::{self, Idle},
     locks::{Held, Names},
@@ -341,6 +342,11 @@ impl Coordinator {
     /// It never waits for a guest: a machine that runs and was not asked for its health yet stays
     /// `Unknown` until somebody wants it.
     async fn tidy_one(&self, seen: &MachineRecord) -> Result<(), FleetError> {
+        // The live database belongs to whoever goes back with it. While that is not over, its row is `Retiring`, and
+        // its disk is the only other place that has what people saved.
+        if is_of_live(seen) {
+            return Ok(());
+        }
         let Some((held, mut row)) = self.idle_row(seen).await? else {
             return Ok(());
         };

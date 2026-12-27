@@ -276,6 +276,14 @@ impl Updates {
         self.parts.copier.is_pausing()
     }
 
+    /// A copy or a switch has begun and is not over, so people may wait for their page, or to save. Only `go_on` and
+    /// `recover` let them in. Ask it after `NotNow`.
+    pub async fn keeps_people_waiting(&self) -> Result<bool, LedgerError> {
+        let open = self.parts.ledger.open_operations().await?;
+        let kinds = [crate::copy::KIND, crate::switch::KIND];
+        Ok(open.iter().any(|one| kinds.contains(&one.kind.as_str())))
+    }
+
     /// The owner's answer to a question, also while a piece of work is running. A "no" makes this try fail, and
     /// the next one gets the reason, unless its check proves nothing: then there is no next one. It may be changed
     /// until the tests are over.
