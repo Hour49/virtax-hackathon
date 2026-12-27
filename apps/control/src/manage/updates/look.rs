@@ -183,7 +183,8 @@ impl UpdatePages {
         }
         let mut shown =
             "<p class=\"quiet\">You see the pages without the app's pictures, and without what a \
-                         script would do. Nothing in them can be used.</p>"
+                         script would do. Nothing in them can be used. If a frame stays empty, load \
+                         this page again.</p>"
                 .to_owned();
         let mut frames = Vec::new();
         for (number, pair) in differs.pairs.iter().enumerate() {

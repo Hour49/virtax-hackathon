@@ -524,6 +524,14 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - **One of these reasons can be untrue.** If no AI answered, or its answer was cut off or could not be used, no new version of a wish was built. Its person still reads "the new one did not work in our tests", and the page with the past of a wish says the same.
   There was nothing to test then (`why_not` in `crates/core/src/choice.rs`). We repair this only after the event.
+- **"Back" in the browser finds the app again in Chromium and Firefox, with some limits.** In Firefox, what somebody typed and did not save is gone then.
+  Chromium puts it back into its field, but not after "Open again". Our page knows the last eight pages of the app for each page of ours in this browser, and
+  the frame stays empty for an older one. It can also stay empty in one of two tabs that open the app at nearly the same moment. Each "back" counts as one of the
+  32 pages that a person can have open: after 32 of them the frame says "Your app has changed since you opened it", and "Open again" helps. If the last page in
+  the app was the answer to a form that did not lead on to another page, Chromium shows an empty frame and Firefox "Document Expired". In the class app that
+  happens only after a save that did not work. We never opened the app in Safari: Chromium and Firefox are what we tried.
+- **After "back" to the owner's page with two pages side by side, both stay empty,** in Firefox always and in Chromium after some minutes. The page says
+  what helps: "If a frame stays empty, load this page again." The answers stand under them all the same, so a yes can come from an owner who has seen neither page.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
