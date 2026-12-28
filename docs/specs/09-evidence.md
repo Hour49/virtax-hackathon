@@ -725,7 +725,7 @@ Everything can be done with the keyboard, and at 390 px without scrolling sidewa
 
 **Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
 by hand and found four mistakes that nobody had seen. Later "14 MiB against 22" could be changed to 21 and nothing turned red, because only the table was read, and the front page said "two of two runs" when the
-README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table and `evidence/test_check_beside.py` for the rest. Both also
+README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table, `evidence/test_check_beside.py` for the rest and `evidence/test_check_counted.py` for the next update run. They also
 check the README itself, so `scripts-test/run` turns red with it.
 
 ```bash
@@ -739,6 +739,12 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
   sum of its own ("35 checks, 1 failed") that doesn't fit its lines, that is an error too.
 - **One line for each number,** in the order of the table, below `== ` and the first cell of its row as plain text: `    ok` or `FAILED`, the number as the README has it, what was counted, what that is,
   and the raw file from the root. The last line is `N numbers, M failed`.
+- **No update run can be left out.** A stored file of a run without the run's own file, or without its end, is red. After run 17, each normal run has a sentence of its own in the README, with a link to it. That is one of these, and `check-readme` counts its numbers:
+  - "After release 2 had named its new label, the update passed on DAY: [all N checks](RUN.txt) were ok, all N wishes came along, and each of N confirmed saves was there once."
+  - "On DAY the update [failed again](RUN.txt): N of N checks were ok." If it broke off: "On DAY the update [failed again](RUN.txt): it broke off after N checks that were ok."
+  - A run that passed, and in which a version may only have read a list in smaller pieces, has no such sentence. `evidence/golden-2/README.md` has to say then: "`results/RUN*`: It counts as a pass, and the main README leaves it out: a version may only have read a list in smaller pieces."
+
+  All its raw files have to be there; of one that broke off before the switch, its own file and the load. The row of the table goes on counting the six that passed before release 2 named its new label, and every one that failed.
 - **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
   that nobody counts, words around a number that the command no longer finds, a raw file that is missing or can't be read, no such table.
 
