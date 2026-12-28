@@ -85,6 +85,16 @@ class Waiting(unittest.TestCase):
         self.assertEqual(waiting.others(load, 15, 35), 2)
         self.assertIsNone(waiting.others(load, 50, 60))
 
+    def test_on_a_busy_computer_it_says_nothing_about_the_busy_computer(self):
+        self.assertIn("counts for both questions", waiting.counts_for(4.0, 4.0))
+        for before, during in ((4.01, 1.0), (1.0, 4.01), (1.0, None)):
+            self.assertIn("says nothing about the busy computer", waiting.counts_for(before, during))
+
+    def test_which_programs_of_others_used_the_most(self):
+        load = [{"at": 10, "most": {"node": 9}}, {"at": 20, "most": {"node": 1, "python": 3}}, {"at": 30, "most": {"python": 1}}, {"at": 31}]
+        self.assertEqual(waiting.most_used(load, 15, 30), [("python", 2.0), ("node", 0.5)])
+        self.assertEqual(waiting.most_used(load, 50, 60), [])
+
 
 if __name__ == "__main__":
     unittest.main()

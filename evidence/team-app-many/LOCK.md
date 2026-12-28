@@ -57,12 +57,22 @@ If it is the lock, a lock for each team could help, or saves that share one writ
 
 Other projects were working on the same computer, and tests of ours too. We didn't record who used how much. We didn't raise the limit after the fact, although it was missed by little.
 
-**Why it didn't run anyway.** The plan above says that the part of the time in which the lock was taken counts on a busy computer too. But when the computer was kept free for the run, the rule for it was not to start above a load of 4, and `measure` does the same. The two don't fit together: the question about the lock stayed open because of a limit that only the question about the busy computer needs.
+**Why it didn't run anyway.** The plan above says that the part of the time in which the lock was taken counts on a busy computer too. Not to start above a load of 4 was an order for that afternoon, and stricter than the plan. So the question about the lock stayed open because of a limit that only the question about the busy computer needs.
 
 **The trial before it** ran at 14:42 with three versions and 47 people, on the busy computer: the load was 12 before it, and other programs used 4.9 threads while everybody saved. Its files are `results/trial*.jsonl`. `waiting.py` prints for it that the lock was taken 4 to 17 % of the time in the 15 moments, and "verdict: not the lock". **That doesn't count.** We had said so before we saw it: a trial is for the tools, and it had fewer people and fewer versions.
 
 It showed two mistakes in `waiting.py`, both repaired before `measure quiet` began, each with a test: it took a shared lock of the gate, which has nearly the same name, for the lock of the saves, and it looked for the person of a save in the wrong statement. With them, not one save fitted a press, and it gave a verdict all the same. Since the review it gives none if more than 5 % fit no press.
 
-It may get one more try, with the same command and the limits above. If the computer isn't quiet then either, the answer stays "not known":
+## The second try: what we decided before it
 
-    evidence/team-app-many/measure quiet   # needs Docker; waits up to 10 minutes for the load, then takes about 8
+**Written on 28 December 2026 at 15:05, after the first try was given up and before the second.** One rule is another one now, the first in this list. The second try is on the same evening:
+
+- It waits up to 10 minutes for a load under 4, and **then it starts also above it**.
+- If the load is above 4 at the start, or other programs use more than 4 threads while everybody saves, it answers only whether it is the lock, for a computer with that load. It says nothing about the busy computer then. The plan above said so from the start.
+- The limits of 80 %, 40 % and 12 of 15 moments stay as they are, and so does the one of 5 %.
+- `load.py` also writes down which programs of others used the most, by general names such as `node` or `cargo`. Any other name is "another program".
+- It is one run, and it counts whatever comes out.
+
+**We decided this after the trial had printed "not the lock".** The trial still doesn't count.
+
+    evidence/team-app-many/measure evening   # needs Docker; waits up to 10 minutes, then takes about 8

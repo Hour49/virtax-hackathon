@@ -9,7 +9,7 @@ import argparse
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean, median
 
@@ -125,6 +125,22 @@ def others(load, begin, end):
     return mean(own) if own else None
 
 
+def most_used(load, begin, end):
+    """The names of those programs, with their threads on average."""
+    lines = [line["most"] for line in load if begin <= line["at"] <= end and "most" in line]
+    used = Counter()
+    for line in lines:
+        used.update(line)
+    return [(name, threads / len(lines)) for name, threads in used.most_common(3)]
+
+
+def counts_for(before, during):
+    """What a run at this load can answer (LOCK.md, "When the run says nothing")."""
+    if before > 4 or during is None or during > 4:
+        return "the computer was busy: the verdict on the lock is for a computer with this load, and the run says nothing about the busy computer"
+    return "the computer was quiet: the run counts for both questions"
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("run")
@@ -153,6 +169,9 @@ def main():
         load, begin = read(ask.load), min(press["at"] for press in presses)
         end = max(press["at"] + press["ms"] for press in presses)
         print(f"load of the last minute before the run: {load[0]['load']}; programs of others while everybody saved: {others(load, begin, end)} threads")
+        if names := most_used(load, begin, end):
+            print("the most of that: " + ", ".join(f"{name} {threads:.1f}" for name, threads in names))
+        print(counts_for(load[0]["load"], others(load, begin, end)))
     if ask.keep:
         Path(ask.keep).write_text("".join(json.dumps(press) + "\n" for press in presses), encoding="utf-8")
 
