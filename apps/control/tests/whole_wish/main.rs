@@ -11,12 +11,9 @@
 mod apps;
 #[path = "../whole_update/docker.rs"]
 mod docker;
-#[path = "../golden_1/live/line.rs"]
-mod line;
 mod person;
 mod second_app;
 mod stage;
-mod stands;
 #[path = "../whole_update/virtax.rs"]
 mod virtax;
 #[allow(dead_code)]
@@ -24,8 +21,7 @@ mod virtax;
 mod wire;
 
 use control::shell::log::log;
-use control::shell::settings::{LiveSchool, Way};
-use control::wiring::live;
+use control::shell::settings::Way;
 use person::{Page, Person};
 use stage::{Open, Server};
 use std::collections::BTreeSet;
@@ -448,22 +444,13 @@ async fn a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_tr
     on_the_stage(second_app::fails_its_own_test).await;
 }
 
-/// For the people and the owner of `evidence/golden-1`, who are other programs: a wish, and then release 2.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs the images of whole-wish.sh, and whoever asks it"]
-async fn a_wish_goes_through_an_update_while_the_script_asks() {
-    on_the_stage(stands::answers).await;
-}
-
 async fn on_the_stage<F>(path: impl FnOnce(Arc<Server>, Arc<Open>) -> F)
 where
     F: Future<Output = ()> + Send + 'static,
 {
     let _ = log(LevelFilter::INFO, std::io::stderr).try_init();
     let server = Arc::new(Server::new().await);
-    let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
-    let database = live::first_database(server.real(), LiveSchool::Test, platform, streams).await;
-    let database = database.unwrap();
+    let database = server.makes_the_database().await.unwrap();
     let open = Arc::new(server.opens().await);
     // In a task of its own, so that a failure can still be explained.
     let went = tokio::spawn(path(server.clone(), open.clone())).await;

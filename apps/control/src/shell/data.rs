@@ -58,19 +58,15 @@ pub(super) enum Error {
 }
 
 impl DataEndpoint {
-    pub fn new(key: Secret<String>, access: Arc<Access>) -> Self {
+    /// `app`: the same contract as the one of the store, and `None` for the class app. Nobody can leave it out: then the
+    /// app of a package would be refused everything. Whoever has the `Parts` of the wiring takes `Parts::data_endpoint`.
+    pub fn new(key: Secret<String>, access: Arc<Access>, app: Option<Arc<Contract>>) -> Self {
         Self {
             key,
             access,
-            app: None,
+            app,
             refusals: Refusals::default(),
         }
-    }
-
-    /// The same contract as the one of the store. `None`: the class app.
-    pub fn with_app(mut self, app: impl Into<Option<Arc<Contract>>>) -> Self {
-        self.app = app.into();
-        self
     }
 
     fn authenticate(&self, headers: &HeaderMap) -> Result<(), Error> {
@@ -240,8 +236,8 @@ mod tests {
             fixed_time: None,
         };
         let wire = access.open(page).unwrap();
-        let door = DataEndpoint::new(Secret::new(KEY.to_owned()), access);
-        let door = door.with_app(Arc::new(club::contract()));
+        let contract = Some(Arc::new(club::contract()));
+        let door = DataEndpoint::new(Secret::new(KEY.to_owned()), access, contract);
         let (method, address) = line;
         let mut request = Request::builder()
             .method(method)

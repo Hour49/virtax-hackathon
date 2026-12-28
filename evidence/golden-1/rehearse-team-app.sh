@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # `apps/control/tests/whole-wish.sh package-people` builds everything and starts this: the people of live.sh with APP=team-app in
-# Chromium, and the look behind the pages. In the place of virtax and the AI is the stage of whole_wish/ with stored answers.
-# So the scripts of the live run are tried here, and nothing is said about virtax.
+# Chromium, and the look behind the pages. The program is the one of the live run, golden-1-live. With `stands` in place of `serve`
+# it has containers and a fake for virtax (golden_1/live/stands.rs), and the AI's answers are stored ones. So the scripts and the
+# program of the live run are tried here, and nothing is said about virtax and the doorman.
 # With KEEP, a folder, the pictures and what everybody said are kept there.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-[ $# = 3 ] || { echo "apps/control/tests/whole-wish.sh package-people starts this" >&2; exit 2; }
-its=$1 test_program=$2 test=$3
+[ $# = 2 ] || { echo "apps/control/tests/whole-wish.sh package-people starts this" >&2; exit 2; }
+its=$1 program=$2
 . "$ROOT/infra/lib.sh"
 . "$ROOT/apps/control/tests/live-helpers.sh"
 . "$HERE/helpers.sh"
@@ -17,7 +18,6 @@ WORDS='Let me tick on a task that I am waiting for it. And give me a page with e
 RUN=$VX_WISH_RUN AUTHOR=ravi-menonte REFUSER=greta-sommerfeld NAMES=$ROOT/guests/team-app/package/names.json
 work=$its/people
 mkdir "$work" "$work/shots"
-mkfifo "$work/ask" "$work/answer"
 
 # In the place of `vx`.
 asks() { echo "$*" >&"$ask"; hears 60; echo "$heard"; } # WORD...
@@ -40,13 +40,11 @@ trap 'clean 129' HUP
 trap 'clean 130' INT
 trap 'clean 143' TERM
 
-part "the stage"
-export VX_WISH_ANSWERS=$work/answer CARGO_MANIFEST_DIR=$ROOT/apps/control
-timeout -k 5 800 "$test_program" --ignored --nocapture --exact "$test" <"$work/ask" >"$work/test.said" 2>"$work/control.said" &
-control=$!
-exec {ask}>"$work/ask" {answer}<"$work/answer"
+part "the first start of control"
+start_program "$program" stands
 hears 300
-address=$heard
+[ "$heard" = ready ] || die "control said '$heard'"
+address=$(asks public)
 database=$(asks databases)
 
 part "three people of the second app, and a wish"
@@ -54,12 +52,7 @@ COLLEAGUE=emeka-strand PEOPLE="$AUTHOR linnea-croft $REFUSER" start_people 700 "
 hear_the_people
 part "at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
-exec {ask}>&-
-ask=''
-code=0
-wait "$control" || code=$?
-control=''
-expect "the stage ended well" 0 "$code"
+stop_control
 red_then_green "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
 the_owners_checks_ran "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
 ends

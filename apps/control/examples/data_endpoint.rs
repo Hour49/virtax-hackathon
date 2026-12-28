@@ -184,7 +184,7 @@ async fn main() -> Result<(), Failure> {
         vec![],
     ));
     let heard = Heard {
-        endpoint: DataEndpoint::new(Secret::new(key), access.clone()),
+        endpoint: DataEndpoint::new(Secret::new(key), access.clone(), None),
         log: Mutex::new(File::create(log)?),
     };
     let limits = Limits {

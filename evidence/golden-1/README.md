@@ -154,7 +154,7 @@ itself, because the script has to read the ledger, and whoever opens the file a 
 and the answer comes through the connection that is already there.
 
 **Which kind of build it is.** The live profile uses no fake: virtax, the databases, the ledger, the clock and the AI are the real ones.
-But `golden-1-live` contains the test kit with its fakes, because the rehearsal needs them. The live profile takes nothing from there.
+But `golden-1-live` contains the test kit with its fakes, because the rehearsals need them: `whole-wish.sh update` and `package-people` start the same program with containers in place of virtax. The live profile takes nothing from there.
 In the run of 24 December it still took two things, both of the invented school: the people whom one can choose at the sign-in, and the fixed
 time of the test worlds. Now they come from `contracts/seed.json`. `control` itself, built with `cargo build -p control`, has no test kit in it.
 
