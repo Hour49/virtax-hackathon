@@ -1,6 +1,7 @@
 """What own_test, red_without, why_stopped, stopped_in, owner_checks_of and cards_of in helpers.sh make of what the builder writes into the log and into the ledger, and
 what the end of live.sh says about the AI."""
 import json
+import os
 import sqlite3
 import subprocess
 import tempfile
@@ -216,6 +217,23 @@ class TheWishThatHasToBeStopped(unittest.TestCase):
         code, red, said = end_of_live([SHOWN], [SHOWN], app="STOPPED='Something bad.'\n")
         self.assertEqual((code, len(red)), (1, 2), said)
         self.assertIn("pupil-3's wish was stopped", red[0])
+
+
+class OneWish(unittest.TestCase):
+    """The run for the film: nobody says no."""
+    def test_the_end_asks_about_the_only_wish_and_about_no_other(self):
+        code, red, said = end_of_live([SHOWN], [SHOWN], app="REFUSER=''\n")
+        self.assertEqual((code, red), (0, []), said)
+        self.assertIn("the cards of parent-1's wish", said)
+        self.assertNotIn("parent-2", said)
+        code, red, said = end_of_live([], [SHOWN], app="REFUSER=''\n")
+        self.assertEqual((code, len(red)), (1, 1), said)
+
+    def test_live_sh_takes_the_teacher_only_with_an_update(self):
+        for who, update in (("teacher-1", ""), ("pupil-3", "yes"), ("parent-2", "")):
+            ran = subprocess.run(["bash", str(HERE / "live.sh")], capture_output=True, text=True, env={"PATH": os.environ["PATH"], "WISHER": who, "UPDATE": update})
+            self.assertEqual((ran.returncode, ran.stdout), (2, ""), ran.stderr)
+            self.assertIn("WISHER is", ran.stderr)
 
 
 class TheOwnersChecks(unittest.TestCase):
