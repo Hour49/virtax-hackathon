@@ -425,13 +425,15 @@ fn an_open_wish_from_before_this_step_goes_on_without_it() {
 
 /// Otherwise somebody could take the question out of the plan, and the wish would be built without an answer.
 #[test]
-fn a_plan_with_only_a_part_of_this_step_waits() {
-    let parts: [fn(&str) -> bool; 3] = [
+fn a_plan_that_no_program_made_waits() {
+    let others: [fn(&str) -> bool; 4] = [
         |name| name != "okay-1",
         |name| name != "okay-2",
         |name| !["okay-2", "okay-3"].contains(&name),
+        // The step about cards is older than this one, so no program ever made such a plan.
+        |name| name != "cards",
     ];
-    for is_there in parts {
+    for is_there in others {
         let setup = left_after(1, is_there);
         let end = setup.go_on();
         assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
