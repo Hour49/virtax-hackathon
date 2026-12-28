@@ -110,12 +110,15 @@ impl FakeLedger {
     }
 
     /// Another program wrote this operation, so its steps are others.
-    pub fn change_plan(&self, id: &OperationId, change: impl FnOnce(&mut Operation)) {
-        let changed = self.change_operation(id, |operation| {
+    pub fn change_plan(
+        &self,
+        id: &OperationId,
+        change: impl FnOnce(&mut Operation),
+    ) -> Result<(), LedgerError> {
+        self.change_operation(id, |operation| {
             change(operation);
             Ok(())
-        });
-        changed.unwrap();
+        })
     }
 
     fn call<T>(

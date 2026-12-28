@@ -154,7 +154,7 @@ fn trouble_waits_longer_each_time() {
 
 /// So the works may repeat every "later", and no trouble makes a wish dearer.
 #[test]
-fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
+fn what_cost_nothing_waits_for_the_same_question() {
     type Plan = fn(&Town);
     let costs_nothing: [(&str, Plan); 5] = [
         ("busy", |town| town.model.faults.next((), ModelError::Busy)),
@@ -195,6 +195,12 @@ fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
             assert_eq!(asked.len(), 5, "{what}");
             assert_eq!(Books::of(&town).await, books, "{what}");
         }
+    });
+}
+
+#[test]
+fn what_was_paid_uses_up_a_try() {
+    play(async {
         let why = "the connection broke".to_owned();
         for paid in [
             ModelError::NoText,

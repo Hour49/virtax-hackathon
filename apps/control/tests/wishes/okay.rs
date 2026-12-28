@@ -117,7 +117,7 @@ fn an_older_wish_does_not_say_that_it_was_checked() {
         ben.sends(&page, STEPS).await;
         let wish = town.made().await.pop().unwrap().id;
         let id = OperationId::new(wish.as_str()).unwrap();
-        town.stage().ledger.change_plan(&id, |operation| {
+        let changed = town.stage().ledger.change_plan(&id, |operation| {
             let before = operation.steps.len();
             operation
                 .steps
@@ -128,6 +128,7 @@ fn an_older_wish_does_not_say_that_it_was_checked() {
                 "a new wish has these steps"
             );
         });
+        changed.unwrap();
         town.porter.turns.hold(true);
         let works = town.works();
         settle().await;
