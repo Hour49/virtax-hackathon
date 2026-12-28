@@ -93,7 +93,7 @@ Only on Postgres, with two connections: a role that is taken away while a save r
 ## Done when
 
 - [x] Every rule in the table has its test, and each was seen red with the rule off (28 December).
-- [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update don't either, since it can have one.
+- [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update don't either, except in a reason: an update that stops or waits can still say "school" there, such as "the invented school".
 - [x] A wish on it goes from the sentence to the yes in containers (28 December).
 - [x] The same on virtax (28 December, the second of two runs. The first one failed by a mistake of ours). One wish, one yes and one no.
 - [x] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored (28 December, in containers, [the runs](../../evidence/team-app-many/README.md)).
