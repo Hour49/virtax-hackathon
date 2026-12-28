@@ -3,7 +3,7 @@
 **Job:** let up to five other people use a change that one person has kept, without sharing a machine.
 **Code:** `crates/sharing` (new files), `apps/control/src/manage/shared` (new folder), one question in the router. **Needs:** 01 to 05, and the widget ([12](12-wish-widget.md)), which is merged first.
 
-**State, 28 December 2026: built. It has run on virtax once, and passed** ([the run, and what it does not show](../../evidence/shared-branch/README.md)): in the class app, with one person who joined, and test programs as all the people, the owner too. Everything else here has run offline only, with fakes for virtax, the databases and the AI: at most five who join, an update of a shared branch, and a harmful change that is shared. Shared machines ([06](06-sharing.md)) stay closed. This is the smaller way, and nothing of it leads there.
+**State, 28 December 2026: built. It has run on virtax once, and passed** ([the run, and what it does not show](../../evidence/shared-branch/README.md)): in the class app, with one person who joined, and test programs as all the people, the owner too. Everything else here has run offline only, with fakes for virtax, the databases and the AI: at most five who join, and an update of a shared branch. A harmful change that is shared was not tried, on virtax or offline. Two things that stand against one have tests: the rule about roles, and that the owner's page shows the whole code. Shared machines ([06](06-sharing.md)) stay closed. This is the smaller way, and nothing of it leads there.
 
 ## The way
 
