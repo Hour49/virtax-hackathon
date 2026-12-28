@@ -26,7 +26,7 @@ export const STEPS: Step[] = [
 ]
 export const MADE = 'A drawing with invented people. No person has made a wish with it yet, only our test programs.'
 /** Where Mira's pages come from. That version was made before the run, and not through the button. The film take of 28 December went the whole way, but its pages are not the ones shown here. */
-export const FROM = 'Mira’s page is from a stored update run of 25 December, and that version was built before it, outside of our server. On 28 December the same sentence went the whole way once on virtax: from the button to “Keep it”, and then through an update. We had chosen the sentence, and test programs were the people, also the owner of the app.'
+export const FROM = 'Mira’s page is from a stored update run of 25 December, and that version was built before it, outside of our server. On 28 December the same sentence went the whole way once on virtax: from the button to “Keep it”, and then through an update. We had chosen the sentence and knew the update, and test programs were the people, also the owner of the app.'
 export const NOTHING_LEFT = 'Mira said no. The copy is gone, and Mira’s app is as it was.'
 
 export type Part = { name: string; what: string; why: string; fails: string; code: string }
