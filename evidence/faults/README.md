@@ -14,7 +14,7 @@ python3 evidence/faults/test_show.py    # the counting itself
 
 **No virtax, no AI, no key.** Real: both releases of the class app in containers, the data endpoint with its rules, the check runner, the recorder, the
 comparison, and the checks and journeys of the owner. Fakes: virtax and the database, and a stand-in for the doorman. Until 28 December 2026 that one let the pages of the app through one
-after the other, so in the results here no two pages ran together. The versions are the ones that the AI built in
+after the other, so in the results here no two pages of one wish ran together. The versions are the ones that the AI built in
 [first test 2](../first-test-2/RESULT.md).
 
 ## The newest run: all forty lines, 25 December 2026
