@@ -18,6 +18,8 @@ git can't move it. Whoever asks for it again after that gets the same change, wh
 
 And it has the answers to three sentences on the app of a package, from evidence/team-app-wishes. The code of one keeps small records under the ID that
 its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed.
+For two of them it has the answer of the AI to an update too, from evidence/team-app-wishes/again: release 2 has renamed a field that their code uses. It is only
+for the stored code, and for the failure that the AI heard of. With a file `unanswered`, nobody can build them again.
 """
 import hashlib
 import json
@@ -33,6 +35,8 @@ SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
 # On guests/team-app, by a guest, on 28 December 2026.
 PACKAGE_WISH = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
 PACKAGE_RUNS, PACKAGE_FAMILY = EVIDENCE / "team-app-wishes/run", "'d4b1'"
+# The same two wishes, built again for release 2.
+PACKAGE_AGAIN = EVIDENCE / "team-app-wishes/again"
 # The role that each run of the AI was for.
 PACKAGE_ROLES = {"waiting-for": "guest", "busy-people": "admin", "paste-a-list": "member"}
 MODEL = "claude-opus-5-6"
@@ -104,7 +108,31 @@ def stored(sentence, prompt):
     return result["role"], text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
 
 
-def answer(instructions, model, question, is_wrong=False, collides=False):
+def built_again(sentence, prompt, about):
+    """The answer to an update on the package, its tokens and its price. `None`: the AI was never asked for this one."""
+    kind, _ = prompt.rsplit("-", 1)
+    for result_file in sorted(PACKAGE_AGAIN.glob("*/result.json")):
+        result = json.loads(result_file.read_text(encoding="utf-8"))
+        if result["words"] != sentence:
+            continue
+        name = result_file.parent.name
+        if about["AN EARLIER CHANGE"].strip() != (PACKAGE_RUNS / name / f"{kind}-try-1.txt").read_text(encoding="utf-8").strip():
+            raise Unknown(f"{prompt}: AN EARLIER CHANGE is not the stored code")
+        # What a page showed can differ. Another step or reason is another question, such as the one of the next try.
+        try:
+            failed = json.loads(about.get("WHAT HAPPENED", ""))
+            same = all(failed[one] == result["what_failed"]["check_failed"][one] for one in ("scene", "step", "operation", "reason"))
+        except (ValueError, KeyError, TypeError):
+            same = False
+        if not same:
+            raise Unknown(f"{prompt}: the AI heard of another failure. WHAT HAPPENED: {about.get('WHAT HAPPENED')}")
+        [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
+        text = (result_file.parent / f"{kind}-try-{asked['try']}.txt").read_text(encoding="utf-8")
+        return text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
+    return None
+
+
+def answer(instructions, model, question, is_wrong=False, collides=False, unanswered=False):
     """Which question it is, and what `claude --output-format json` would print."""
     prompt = PROMPTS.get(hashlib.sha256(instructions).hexdigest())
     if not prompt:
@@ -118,6 +146,11 @@ def answer(instructions, model, question, is_wrong=False, collides=False):
     # An update asks without the role: the earlier change shows for whom it is.
     is_code = prompt.startswith(("wish-code-", "app-wish-code-"))
     is_the_update = is_code and sentence == SECOND and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about
+    if prompt.startswith("app-wish-code-") and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about and not unanswered:
+        found = built_again(sentence, prompt, about)
+        if found:
+            text, read, written, price = found
+            is_the_update = True
     if about.get("WHO ASKS", "").strip() != role and not is_the_update:
         raise Unknown(f"{prompt}: WHO ASKS is {about.get('WHO ASKS')!r}, and not {role!r}")
     if again and not is_the_update:
@@ -129,7 +162,7 @@ def answer(instructions, model, question, is_wrong=False, collides=False):
             raise Unknown(f"{prompt}: THE CHANGE is not the stored code")
     if collides and is_code and sentence == SECOND:
         text = COLLIDES + text.removeprefix("CHANGE 1\n")
-    elif is_the_update:
+    elif is_the_update and sentence == SECOND:
         for old, new in RENAMED.items():
             if old not in text:
                 raise Unknown(f"{prompt}: the stored code has no {old}")
@@ -167,7 +200,7 @@ def main():
         instructions = Path(after("--system-prompt-file")).read_bytes()
         sys.stdin.reconfigure(encoding="utf-8")
         prompt, line = answer(instructions, after("--model"), sys.stdin.read(),
-                              *((config / name).exists() for name in ("wrong", "collides")))
+                              *((config / name).exists() for name in ("wrong", "collides", "unanswered")))
     except Unknown as why:
         with said.open("a", encoding="utf-8") as file:
             file.write(f"REFUSED {' '.join(str(why).split())}\n")

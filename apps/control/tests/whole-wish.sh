@@ -13,6 +13,8 @@
 # `whole-wish.sh package` starts the same `control` with the app of guests/team-app and its package (spec 10), in place of
 # the class app: people work in their teams, and then a wish goes from the sentence to the yes, with the
 # answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
+# `whole-wish.sh package-people` is the rehearsal of evidence/golden-1/live.sh with APP=team-app: the people of that run in Chromium, on the
+# second app, with the same stored answers. It needs `npm ci --ignore-scripts` in evidence/browser too.
 #
 # `whole-wish.sh package-update`: two people of the team app have a wish, and its owner begins release 2, which has contract 2
 # (guests/team-app-v2). One wish comes along. The other one reads a field that has another name there, and is built again
@@ -29,7 +31,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | package-update | many]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | package-people | package-update | many]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -69,7 +71,7 @@ printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
 NEXT_APP=
-case $first in package | many) APP=guests/team-app ;; next) APP=guests/team-app NEXT_APP=guests/team-app-v2 ;; comes) APP=guests/class-app NEXT_APP=guests/class-app-v2 ;; *) APP=guests/class-app ;; esac
+case $first in package | people | many) APP=guests/team-app ;; next) APP=guests/team-app NEXT_APP=guests/team-app-v2 ;; comes) APP=guests/class-app NEXT_APP=guests/class-app-v2 ;; *) APP=guests/class-app ;; esac
 docker build -q -t "$RUN-$first:plain" "$APP" >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
@@ -122,7 +124,7 @@ wish() { # CASE TEST
     # that was reserved for it, about 2 dollars. With a cap of 5, the update could not ask for the code any more, and would wait for ever.
     # `many` asks for 16 wishes, and each stored answer counts with its price. On a busy computer they take many minutes.
     local cap=10000000 at_once=1 longest=800
-    [ "$first" != next ] || cap=20000000 # as in `update`, and it asks again and again for a wish that has no answer
+    [ "$first" != next ] || { cap=20000000; longest=1500; } # as in `update`, and it asks again and again for a wish that has no answer
     [ "$first" != many ] || { cap=40000000; at_once=4; longest=2400; }
     jq --arg its "$its" --argjson cap "$cap" --argjson at_once "$at_once" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
@@ -137,6 +139,8 @@ wish() { # CASE TEST
         apps/control/profiles/live.json >"$its/live.json"
     if [ "$first" = comes ]; then
         "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$test_program" "$2" "$updater" &
+    elif [ "$first" = people ]; then
+        "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$test_program" "$2" &
     else
         CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 "$longest" "$test_program" --ignored --nocapture --exact "$2" &
     fi
@@ -150,6 +154,10 @@ if [ "$first" = comes ]; then
         jq -r 'select(.reason == "compiler-artifact" and .target.name == "golden-2-live" and .executable).executable')
     [ -x "$updater" ]
     for case in $CASES; do wish "$case" a_wish_goes_through_an_update_while_the_script_asks; done
+    exit
+fi
+if [ "$first" = people ]; then
+    wish people a_wish_goes_through_an_update_while_the_script_asks
     exit
 fi
 if [ "$first" = package ]; then
