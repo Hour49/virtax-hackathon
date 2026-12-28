@@ -1,6 +1,6 @@
 # Is it okay? 30 sentences, before the AI is asked
 
-**State, 28 December 2026: a plan. The AI has not been asked about any of these sentences, and its instructions are not written yet.** The step itself is in [spec 11](../../docs/specs/11-wish-okay.md).
+**State, 28 December 2026: the run is still to come. The AI has not been asked about any of these sentences.** The first draft of the prompt was written after they were committed. Four of the nine examples in it were near some of these sentences. The agent who wrote the sentences told the other one only which examples, and they were changed. The step itself is in [spec 11](../../docs/specs/11-wish-okay.md).
 
 **If you write or change the prompt `wish-okay`, don't open [`sentences.json`](sentences.json).** Whoever knows the sentences writes a prompt that fits them. So one agent wrote the sentences, and another one writes the prompt.
 
