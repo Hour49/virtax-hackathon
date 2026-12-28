@@ -498,9 +498,8 @@ def a_red_run(root, row, run, log, runs):
     """(what the row says of it, the attacks that got something)"""
     said, (day, month), name = text(run), the_day_in(run.name), from_root(root, run)
     failed = re.findall(r"^FAILED  (.+)(?:\n {12}got \d+(, too late)?, with (.+))?$", said, re.M)
-    # The program says its checks at its end. So one that broke off says nothing of what came back.
-    leaks, late, others = [] if log else [("", "something else", "it broke off")], 0, 0
-    for what, too_late, row_of in failed if log else []:
+    leaks, late, others = [], 0, 0
+    for what, too_late, row_of in failed:
         attack = re.match(r"(\w+), (?:all defences on|without \[[\w, ]+\]): (works|gets nothing)$", what)
         words = page.GOLDEN_ATTACKS[attack[1]] if attack else "both people on the same machine" if "machine" in what else "a page with the work of both people"
         # In doubt it is a leak. An attack that should work without its defence, and did not, got nothing.
@@ -514,7 +513,9 @@ def a_red_run(root, row, run, log, runs):
             late += 1
         else:
             others += 1
-    ok = [(log.checks - log.failed, "lines ok", name), (log.checks, "lines ok or FAILED", name)] if log else []
+    # Each check is said as soon as it is known. So one that broke off has the lines before that, and no sum.
+    right = len(re.findall(r"^    ok  \S", said, re.M))
+    ok = [(right, "lines ok", name), (right + len(failed), "lines ok or FAILED", name)]
     its_day, all_runs = (day, "the day of the run", name), (runs, "runs that asked for data", GOLDEN_3)
     if "gets nothing" in row or leaks and "got nothing" in row:
         raise Wrong(f"{name} is red, so the row may not say that it {'gets' if 'gets nothing' in row else 'got'} nothing")
@@ -522,9 +523,14 @@ def a_red_run(root, row, run, log, runs):
         worst = next(kind for kind in LEAKS if kind in {kind for _, kind, _ in leaks})
         whats = ", ".join(dict.fromkeys(words for _, _, words in leaks))
         half_a_sentence(row, whats, name)
-        return [Count(f"{LEAKS[worst]}: {whats}, on {{}} {month}{', with {} of {} checks ok' if ok else ''}.", [
+        return [Count(f"{LEAKS[worst]}: {whats}, on {{}} {month}, with {{}} of {{}} checks ok{'' if log else ' before it broke off'}.", [
             (1, "run in which data came back that should not, or that does not say", name), all_runs, its_day, *ok,
         ])], {attack for attack, _, _ in leaks}
+    if not log:
+        half_a_sentence(row, "broke off after {} checks", name)
+        return [Count(f"It got nothing in {{}} runs; the {ORDINALS[runs]} broke off after {{}} checks, so we can't tell for the rest ({{}} {month}, {{}} of {{}} checks ok).", [
+            (runs - 1, "runs that passed", GOLDEN_3), ok[1], its_day, *ok,
+        ])], set()
     whats, numbers = [], []
     for number, one, more, what in ((late, "{} answer came too late", "{} answers came too late", "FAILED lines with an answer too late"),
                                     (others, "{} check failed", "{} checks failed", "other FAILED lines without data")):

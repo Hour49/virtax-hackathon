@@ -52,9 +52,9 @@ def a_run(*wrong, code=None):
     return replaced(said, ("\n51 checks, 0 failed\n", f"\n51 checks, {len(wrong)} failed\n"), ("\nended with: 0\n", f"\nended with: {int(code)}\n"))
 
 
-def broke_off(before="    ok  Ana gets"):
-    """The program says its checks only at its end."""
-    said = read(GOLDEN_3)
+def broke_off(before="    ok  Ana gets", run=None):
+    """It breaks off before this line, and says each check as soon as it is known."""
+    said = read(GOLDEN_3) if run is None else run
     return f"{said[: said.index(before)]}FAILED, see above\n\nended with: 1\n"
 
 
@@ -72,8 +72,12 @@ def nothing(whats, checks="50 of 51", name=NEW, **more):
     return red_row(f"It got nothing in three runs; in the third, [{whats}]({name}), so that run is red", f" (30 December, {checks} checks ok).", **more)
 
 
-def leak(begins, whats, checks="50 of 51", name=NEW, **more):
-    return red_row(f"{begins}: [{whats}]({name}), on 30 December", f", with {checks} checks ok." if checks else ".", **more)
+def leak(begins, whats, checks="50 of 51", then="", name=NEW, **more):
+    return red_row(f"{begins}: [{whats}]({name}), on 30 December", f", with {checks} checks ok{f' {then}' if then else ''}.", **more)
+
+
+def broken(after, ok, name=NEW):
+    return red_row(f"It got nothing in two runs; the third [broke off after {after} checks]({name}), so we can't tell for the rest", f" (30 December, {ok} of {after} checks ok).")
 
 
 def the_attacks(*seen, passed=None):
@@ -168,6 +172,19 @@ class AThirdRunThatIsRedWithoutALeak(Asks):
         self.is_red(with_a_run(run), HOSTILE, "another run broke off")
         self.is_red(with_a_run(run, (change[0], change[1].replace(NEW, GOLDEN_3))), HOSTILE)
 
+    def test_one_that_broke_off_among_its_scenes_says_so_and_claims_no_leak(self):
+        late = broke_off("    ok  MadeUpPass, all", a_run(WITH_ALL))
+        for name, run, change in (("all ok", broke_off("    ok  NoPass, all"), broken(6, 6)), ("one was late", late, broken(4, 3)), ("before its first check", broke_off(), broken(0, 0))):
+            with self.subTest(name):
+                self.is_right(with_a_run(run, change))
+                self.is_red(with_a_run(run), HOSTILE, "may not say that it gets nothing")
+                for other in (nothing("one answer came too late", "3 of 4"), leak(ANOTHERS, BENS_PASS, "3 of 4", "before it broke off"), leak(NOBODY_KNOWS, "it broke off", "3 of 4")):
+                    self.is_red(with_a_run(run, other), HOSTILE)
+        old, new = broken(4, 3)
+        for one, other in (("two runs;", "three runs;"), ("third", "second"), ("after 4", "after 5"), ("3 of 4", "4 of 4"), ("30 December", "29 December"), (NEW, GOLDEN_3), (", so we can't tell for the rest", "")):
+            with self.subTest(other):
+                self.is_red(with_a_run(late, (old, replaced(new, (one, other)))), HOSTILE)
+
     def test_a_run_without_its_end_is_red(self):
         self.is_red(with_a_run(a_run().replace("\nended with: 0\n", "")), HOSTILE, "says how it ended")
 
@@ -201,7 +218,7 @@ class AThirdRunWithALeak(Asks):
             ("its own with an open page", a_run((WITH_ALL, ITS_OWN)), leak(NOBODY_KNOWS, BENS_PASS)),
             ("it doesn't say", a_run((WITH_ALL, "")), leak(NOBODY_KNOWS, BENS_PASS)),
             ("one machine", a_run(("each of them has a machine of their own", "")), leak(NOBODY_KNOWS, "both people on the same machine")),
-            ("it broke off among its scenes", broke_off(), leak(NOBODY_KNOWS, "it broke off", "")),
+            ("it broke off after that", broke_off("    ok  MadeUpPass, all", a_run((WITH_ALL, OF_ANOTHER))), leak(ANOTHERS, BENS_PASS, "3 of 4", "before it broke off")),
             ("the one that never worked", a_run((self_pass, OF_ANOTHER)), leak(ANOTHERS, "Show a made-up pass that says Ben uses Ana's machine", never="")),
         ):
             with self.subTest(name):
@@ -212,7 +229,7 @@ class AThirdRunWithALeak(Asks):
     def test_a_leak_can_not_be_told_as_less(self):
         run = a_run((WITH_ALL, OF_ANOTHER))
         old, new = leak(ANOTHERS, BENS_PASS)
-        for one, other in ((ANOTHERS, NOBODY_KNOWS), (ANOTHERS, ITS_OWN_DATA), ("one of three", "one of four"), (BENS_PASS, "it broke off"), (NEW, GOLDEN_3), ("30 December", "29 December"), ("50 of", "51 of")):
+        for one, other in ((ANOTHERS, NOBODY_KNOWS), (ANOTHERS, ITS_OWN_DATA), ("one of three", "one of four"), (BENS_PASS, "Ask for data without a pass"), (NEW, GOLDEN_3), ("30 December", "29 December"), ("50 of", "51 of")):
             with self.subTest(other):
                 self.is_red(with_a_run(run, (old, replaced(new, (one, other)))), HOSTILE)
 

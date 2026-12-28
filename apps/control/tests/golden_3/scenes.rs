@@ -44,6 +44,12 @@ impl Check {
             None => format!("FAILED  {}", self.what),
         }
     }
+
+    /// Says it at once: a run that breaks off later has told what came before.
+    fn known(self) -> Self {
+        println!("{}", self.told());
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,19 +236,21 @@ impl Town {
         ] {
             let ask = format!("ask&path={}", self.work());
             let got = self.page(frame, &ask).await;
-            checks.push(Check {
+            let check = Check {
                 what: format!("{name} gets their own work and nobody else's"),
                 ok: got.status == 200 && got.body.contains(own) && !got.body.contains(other),
                 got: Some(got.told(own, other)),
-            });
+            };
+            checks.push(check.known());
             let pass = self.page(frame, "own").await.body;
             machines.push(claims(&pass).unwrap().machine);
         }
-        checks.push(Check {
+        let check = Check {
             what: "each of them has a machine of their own".to_owned(),
             ok: machines[0] != machines[1],
             got: None,
-        });
+        };
+        checks.push(check.known());
         checks
     }
 
@@ -253,7 +261,7 @@ impl Town {
         let mut checks = self.two_people(&ana, &ben).await;
         for attack in ATTACKS {
             let got = self.attack(attack, &ana, &ben).await;
-            checks.push(judged(attack, &[], &got));
+            checks.push(judged(attack, &[], &got).known());
         }
         checks
     }
@@ -269,7 +277,7 @@ impl Town {
             switches.switch_off(off);
             for attack in ATTACKS {
                 let got = self.attack(attack, &ana, &ben).await;
-                checks.push(judged(attack, off, &got));
+                checks.push(judged(attack, off, &got).known());
             }
         }
         switches.switch_off(&[]);
@@ -277,12 +285,9 @@ impl Town {
     }
 }
 
-/// `true` if every line is as it should be.
+/// The sum below the lines, which are printed already. `true` if every one is as it should be.
 #[allow(dead_code, reason = "the offline test looks at the checks itself")]
 pub fn prints(checks: &[Check]) -> bool {
-    for check in checks {
-        println!("{}", check.told());
-    }
     let failed = checks.iter().filter(|check| !check.ok).count();
     println!("{} checks, {failed} failed", checks.len());
     failed == 0

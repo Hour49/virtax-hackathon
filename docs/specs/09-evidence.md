@@ -756,8 +756,11 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
     something else was in it. Never the answer itself, because a pass could be in it. The row says by that, with a link at the words in brackets, and then "The first two had 51 of 51 checks.":
     - data of another person: "It got another person's data in one of three runs: [what it did](RUN.txt), on DAY, with N of M checks ok." The words for what it did are those of the page "Try to break it".
     - data of its own person without a page or after it: "It got its own person's data without an open page in one of three runs: ..."
-    - the output can't tell, also if the run broke off among its scenes: "We can't tell whether it got another person's data in one of three runs, so we call it a leak: ..."
+    - the output of a check can't tell: "We can't tell whether it got another person's data in one of three runs, so we call it a leak: ..."
     - nothing: "It got nothing in three runs; in the third, [one answer came too late](RUN.txt), so that run is red (DAY, N of M checks ok)." Or "[N checks failed]", or "[each check was ok but it ended with an error]".
+
+    - the run broke off among its scenes, and no line before that shows data: "It got nothing in two runs; the third [broke off after N checks](RUN.txt), so we can't tell for the rest (DAY, N of M checks ok)." The program says each check as
+      soon as it is known. If a line does show data, it is one of the first three, with "before it broke off" at its end.
 
     The worst of these decides, and it doesn't matter which defences were on. A run that broke off before its first scene says nothing of the version: "On DAY [another run broke off](RUN.txt) before it asked for anything."
     There are words for one red run, the newest one. After a leak its cause comes before everything else.
