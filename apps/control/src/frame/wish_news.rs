@@ -20,22 +20,24 @@ use yours_wishes::build::{self, End, Look, No, NotYet};
 pub(super) enum Line {
     Update(Notice),
     Ready,
+    /// They try the change of somebody else (spec 13).
+    Tries,
     /// This wish came to nothing, and this browser has not said it yet.
     NotBuilt(VersionId),
 }
 
 impl Line {
     /// The first that fits. What is not said this time waits for the next one. `latest` is the wish that they made
-    /// last, if we know it.
+    /// last, if we know it. `trial`: `Ready` or `Tries`, if one runs.
     pub(super) fn choose(
         update: Option<News>,
-        is_ready: bool,
+        trial: Option<Self>,
         latest: Option<&VersionRecord>,
         headers: &HeaderMap,
     ) -> Option<Self> {
         match update {
             Some(News::First(notice)) => Some(Self::Update(notice)),
-            _ if is_ready => Some(Self::Ready),
+            _ if trial.is_some() => trial,
             Some(News::Again(notice)) => Some(Self::Update(notice)),
             None => latest
                 .filter(|wish| wish.state == WishState::NotBuilt)
@@ -57,6 +59,18 @@ pub(super) fn was_said(answer: &mut Answer, wish: &VersionRecord) {
 }
 
 impl Frame {
+    /// The line while this version is tried.
+    pub(super) async fn line_of_a_trial(&self, person: &PersonId, tried: &VersionId) -> Line {
+        match self.outside.ledger.version(tried).await {
+            Ok(Some(version)) if version.author != *person => Line::Tries,
+            Ok(_) => Line::Ready,
+            Err(error) => {
+                tracing::warn!(%error, "our bar can't say whose change is tried");
+                Line::Ready
+            }
+        }
+    }
+
     /// The wish that they made last. `Ok(None)`: they have never made one. An update makes a new version of an
     /// older wish in the same family, and that is no new wish.
     pub(super) async fn latest_wish(
@@ -83,6 +97,11 @@ impl Frame {
             Line::Ready => {
                 let link = (self.try_address(), "Try it");
                 ("Your wish is ready.".to_owned(), Some(link))
+            }
+            Line::Tries => {
+                let link = (self.try_address(), "Try it");
+                let says = "You are trying a change that somebody else has made.";
+                (says.to_owned(), Some(link))
             }
             Line::NotBuilt(wish) => {
                 let (says, text) = if self.can_do_it_already(wish).await {

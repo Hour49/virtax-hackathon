@@ -3,7 +3,7 @@
 **Job:** let up to five other people use a change that one person has kept, without sharing a machine.
 **Code:** `crates/sharing` (new files), `apps/control/src/manage/shared` (new folder), one question in the router. **Needs:** 01 to 05, and the widget ([12](12-wish-widget.md)), which is merged first.
 
-**State, 28 December 2026: a plan. Nothing of it is built.** Shared machines ([06](06-sharing.md)) stay closed. This is the smaller way, and nothing of it leads there.
+**State, 28 December 2026: built, and it has run offline only,** with fakes for virtax, the databases and the AI. Shared machines ([06](06-sharing.md)) stay closed. This is the smaller way, and nothing of it leads there.
 
 ## The way
 
@@ -71,7 +71,7 @@ It is what it is today: one new build for all who use it, tested once, with the 
 
 All of them work without scripts, on `manage`, each button with its own form field (`deed_field`).
 
-**In the widget** (agreed with its author on 28 December, and valid once spec 12 is approved) the first two stand in its slots `others` and `share`. We give finished markup, all of it escaped, without a script, a style or an `id`, or nothing at all. `others` is below the form for a wish, never in the closed button, and empty while a wish is open. `share` is on the line of their own change that is in use. The widget sends a form to the address that it stands on (`app` or `try`), so our buttons have to count from there too. How `Frame` checks that is in spec 12, and we add no check of our own beside it.
+**In the widget** the first two stand in its slots `others` and `share`. We give finished markup, all of it escaped, without a script, a style or an `id`, or nothing at all. `others` is below the form for a wish, never in the closed button, and empty while a wish is open. `share` is on the line of their own change that is in use. The widget sends a form to the address that it stands on (`app` or `try`), so our buttons have to count from there too. How `Frame` checks that is in spec 12, and we add no check of our own beside it.
 
 | Page | Who | What |
 |---|---|---|

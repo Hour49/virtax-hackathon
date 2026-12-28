@@ -138,6 +138,22 @@ fn the_whole_way_stays_in_the_panel() {
     });
 }
 
+/// The line below our bar, for whoever has no scripts. It is nobody's own wish.
+#[test]
+fn the_line_below_the_bar_says_whose_change_it_is() {
+    play(async {
+        let (town, ..) = opened().await;
+        let mut ben = town.signs_in(BEN).await;
+        tries(&town, &ben).await;
+        let page = ben.browser.open(APP, "/").await.text();
+        assert!(!page.contains("Your wish is ready"), "{page}");
+        assert!(
+            page.contains("that somebody else has made. Try it"),
+            "{page}"
+        );
+    });
+}
+
 /// **Rule 1, on this address too.** The field is right, because it follows from the teacher's own session.
 #[test]
 fn a_teacher_gets_nothing_of_it_in_the_panel() {

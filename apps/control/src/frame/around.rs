@@ -41,9 +41,13 @@ impl Frame {
             Show::Current | Show::Trial => {
                 let now = self.outside.clock.now();
                 let trial = access.as_ref().and_then(|access| access.trial_at(now));
+                let trial = match trial {
+                    Some(trial) => Some(self.line_of_a_trial(person, &trial.version).await),
+                    None => None,
+                };
                 let headers = request.headers();
                 let update = news::to_say(headers, person, &view);
-                Line::choose(update, trial.is_some(), latest.as_ref(), headers)
+                Line::choose(update, trial, latest.as_ref(), headers)
             }
         };
         let mut bar = self.bar(&session, access.as_ref(), show, &view, has_no_wish);
