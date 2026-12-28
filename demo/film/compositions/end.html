@@ -1,17 +1,18 @@
 <!-- The end card: the name, the page's address, the repository's address (public from 2 January 2027), the version of
-     virtax that the cluster ran, and who wrote and who speaks. The tree is the opening's, with the same shapes. -->
+     virtax that the cluster ran, and who wrote and who speaks. The tree is the one tree as the film left it: Mira's
+     branch on the app that got an update (assets/one-tree.js, place 7). -->
 <template>
   <style>
     #root {
       position: absolute;
       inset: 0;
     }
-    #ed-above {
-      transform: translateX(-420px);
+    #ed-tree {
+      left: 20px;
     }
     #ed-card {
       position: absolute;
-      left: 1010px;
+      left: 1120px;
       top: 250px;
       color: var(--on-sky);
     }
@@ -38,32 +39,8 @@
     }
   </style>
   <div id="root" class="wt-scene" data-composition-id="end" data-width="1920" data-height="1080">
-    <div id="ed-above" class="wt-above" data-layout-allow-overflow>
-      <svg id="ed-tree" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round">
-        <g stroke="#1b2340" stroke-width="3">
-          <path d="M288 170 V204" />
-          <path d="M728 176 V204" />
-          <path d="M1192 176 V204" />
-        </g>
-        <g class="wt-leaves"></g>
-        <!-- each wood: a wide dark shape, and the colour of whose it is on it -->
-        <path class="wt-wood" data-w="30,14" data-fill="#1b2340" d="M956 300 C 900 120 520 78 288 170" />
-        <path class="wt-wood" data-w="22,7" data-fill="#5cc8a8" data-leaf="elia" d="M956 300 C 900 120 520 78 288 170" />
-        <path class="wt-wood" data-w="30,14" data-fill="#1b2340" d="M958 380 C 930 230 830 176 728 176" />
-        <path class="wt-wood" data-w="22,7" data-fill="#f2b134" data-leaf="mira" d="M958 380 C 930 230 830 176 728 176" />
-        <path class="wt-wood" data-w="30,14" data-fill="#1b2340" d="M962 380 C 990 230 1090 176 1192 176" />
-        <path class="wt-wood" data-w="22,7" data-fill="#a394f2" data-leaf="cai" d="M962 380 C 990 230 1090 176 1192 176" />
-        <path class="wt-wood" data-w="30,12" data-fill="#1b2340" d="M964 300 C 1010 150 1200 84 1372 112" />
-        <path class="wt-wood" data-w="22,5" data-fill="#f4f7f8" data-leaf="everyone" d="M964 300 C 1010 150 1200 84 1372 112" />
-        <path class="wt-wood" data-w="30,12" data-fill="#1b2340" d="M960 240 C 950 170 900 96 820 60" />
-        <path class="wt-wood" data-w="22,5" data-fill="#f4f7f8" data-leaf="everyone" d="M960 240 C 950 170 900 96 820 60" />
-        <path class="wt-wood" data-w="30,12" data-fill="#1b2340" d="M960 220 C 968 150 1010 80 1080 40" />
-        <path class="wt-wood" data-w="22,5" data-fill="#f4f7f8" data-leaf="everyone" d="M960 220 C 968 150 1010 80 1080 40" />
-        <!-- the trunk: the app that everybody has -->
-        <path class="wt-wood" data-w="78,34" data-fill="#1b2340" d="M960 940 C 952 700 968 420 960 150" />
-        <path class="wt-wood" data-w="70,26" data-fill="#f4f7f8" d="M960 940 C 952 700 968 420 960 150" />
-      </svg>
-
+    <div class="wt-world" data-layout-allow-overflow>
+      <svg id="ed-tree" class="wt-tree" viewBox="0 0 800 680"></svg>
     </div>
     <div id="ed-card">
       <div id="ed-name">Wishtree</div>
@@ -78,7 +55,7 @@
   </div>
   <script>
     (() => {
-      WT.grow("#ed-tree");
+      document.getElementById("ed-tree").innerHTML = WT.tree(7);
       const tl = gsap.timeline({ paused: true });
       tl.fromTo("#ed-name", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power2.out" }, 0.2);
       tl.fromTo(".ed-l", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.3, ease: "power2.out" }, 0.6);
