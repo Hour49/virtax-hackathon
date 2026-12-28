@@ -36,8 +36,57 @@ A person belongs to one or more teams and has one role in each. Somebody can be 
 
 ## How the code is built
 
-- PHP on the server, HTML and CSS. No scripts, no database, no sessions, no clock: the time is `$space->now`.
-- A page is a file in `pages/`. It returns `menu` (text, or `null`), `roles`, `order` and a `handler` that gets the `Workspace $space`, prints the content and returns the title. A new page needs no other change. Its first heading is `page_heading('Title')`.
-- `$space` knows the person (`id`, `now`, `today()`), their `teams()`, `members()`, `projects()`, `name($id)` and `may_work($team)`.
-- `$space->api->items('tasks.list', ['project' => 4])` reads rows, `$space->api->save('comments.create', [...])` saves one. The operations and their fields are in the contract. The small records of one person are `extra`, `saveExtra` and `deleteExtra`.
-- `h()` around everything that people wrote. `task_list()`, `task_row()` and `task_card()` show tasks (`$requireLibrary('task-view')`), and `empty_state()` says that there is nothing.
+PHP on the server, HTML and CSS. A page is a file in `pages/`, without subfolders: `pages/my-notes.php` is `/my-notes`. This is a whole one, where `f7c2` stands in the place of the FAMILY ID of the wish:
+
+```php
+<?php
+declare(strict_types=1);
+
+$handler = static function (Workspace $space): string
+{
+    $tasks = $space->api->items('tasks.list', ['assignee' => $space->id]);
+    $errors = [];
+    $sent = posted_id('task');
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!in_array($sent, array_column($tasks, 'id'), true)) { throw new PageError('This task is not yours any more.', 404); }
+        check_text($errors, 'note', 'Note', 1000);
+        save_or_error(fn(): array => $space->api->saveExtra('f7c2', 'task-' . $sent, ['text' => posted('note')]), '/my-notes', $errors);
+    }
+    errors($errors);
+    page_heading('My notes');
+    if (!$tasks) { empty_state('No tasks yet', 'A note belongs to one of your tasks.'); }
+    echo '<ul class="rows">';
+    foreach ($tasks as $task) {
+        $id = $task['id'];
+        $saved = $space->api->extra('f7c2', 'task-' . $id);
+        $text = $id === $sent ? posted('note') : ($saved['value']['text'] ?? '');
+        echo '<li class="row">';
+        echo '<div class="row-main">';
+        echo '<h3><a class="task-title" href="/task?id=' . h($id) . '">' . h($task['title']) . '</a></h3>';
+        form_start('/my-notes', 'inline');
+        hidden('task', $id);
+        echo '<div class="field">';
+        echo '<label for="note-' . h($id) . '">Note</label>';
+        echo '<input type="text" id="note-' . h($id) . '" name="note" maxlength="1000" value="' . h($text) . '">';
+        echo '</div>';
+        echo '<button class="quiet" type="submit">Save note</button>';
+        echo '</form>';
+        echo '</div>';
+        echo '</li>';
+    }
+    echo '</ul>';
+    return 'My notes';
+};
+return ['menu' => 'My notes', 'roles' => ['admin', 'member', 'guest'], 'order' => 45, 'handler' => $handler];
+```
+
+- `menu` is the text of its link in the menu, or `null` for none. `roles`: whoever has one of these in any team can open it. The handler returns the title.
+- **The person and the time:** `$space->id`, `$space->now` (a time), `$space->today()` (a day), `day_after($space->now, 7)`. `$space->me['now']` is the same as `$space->now`.
+- **Their teams:** `teams()` (id => id, name, purpose, role), `working_teams()` (without those where they are a guest), `is_admin($team)`, `may_work($team)`.
+- **People and projects:** `members($team)` (rows with `person` and `role`), `name($personId)`, `projects()` (id => row), `project($id)`, `task($id)`.
+- **Reading:** `$space->api->items('tasks.list', ['project' => 4])` gives the rows of an operation in the contract. The person's rights are applied already.
+- **Saving:** `save_or_error(fn(): array => $space->api->save('comments.create', ['task' => 3, 'text' => $text]), '/task?id=3', $errors)`. It opens the page behind it, or puts a message into `$errors`. The body has exactly the fields of the operation, optional ones as `null`. An operation with `saw` also takes `from`: the value that the person had in front of them.
+- **Small records** of one person: `extra`, `saveExtra` and `deleteExtra`, as above.
+- **Forms:** `form_start()` makes the form and its hidden ID. `field()`, `choices()` and `hidden()` make fields. `field()` shows what was just typed, and never what was saved before.
+- **Showing:** `h()` around everything. `day($day, $space->now)` is "Thu 31 Dec", `when($time)` is "31 Dec 2026, 09:00 UTC". With `$requireLibrary('task-view');` at the top of the file there are `task_list($title, $tasks, $space)`, `task_row()`, `task_card()`, `task_title()`, `state_label()`, `priority_label()` and `due_label()`. `task_list()` makes a section with its heading, and nothing at all if there are no tasks.
+- **Classes:** `section`, `rows` and `row`, `tiles` and `tile`, `panel`, `facts`, `muted`, `button`, `quiet`, `inline`, `columns`.
