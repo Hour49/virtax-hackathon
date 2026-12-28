@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, stdin};
 use std::sync::Arc;
 use yours_core::app::{AppRead, Contract, Data, Row};
-use yours_core::formats::release::OperationName;
+use yours_core::formats::release::{ContractName, OperationName};
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::live::{DataError, Saved};
 use yours_core::serves::World;
@@ -40,22 +40,28 @@ fn answer(
 ) -> Option<Result<Value, DataError>> {
     let mut who = Visitor::new(&request.person);
     who.now = data.now;
+    let in_it = ContractName::new(contract.name()).unwrap();
     if request.operation == "me.get" {
         if !request.filters.is_empty() {
             return None;
         }
-        return Some(run(store.read_app(&who.arrive(), &AppRead::Me, who.now)));
+        return Some(run(store.read_app(
+            &who.arrive(),
+            &in_it,
+            &AppRead::Me,
+            who.now,
+        )));
     }
     let operation = OperationName::new(&request.operation).ok()?;
     let Some(body) = &request.body else {
         let filters = request.filters.iter();
         let filters = filters.map(|(name, text)| (name.as_str(), text.as_str()));
         let read = contract.ask_read(operation, &filters.collect()).ok()?;
-        return Some(run(store.read_app(&who.arrive(), &read, who.now)));
+        return Some(run(store.read_app(&who.arrive(), &in_it, &read, who.now)));
     };
     let write = contract.ask_write(operation, body.clone()).ok()?;
     let from = who.clone().sends(&request.form).arrive();
-    let saved = run(store.save_app(&from, step(1), &write, who.now));
+    let saved = run(store.save_app(&from, step(1), &in_it, &write, who.now));
     Some(saved.map(|saved| match saved {
         Saved::Now(answer) | Saved::Before(answer) => answer,
     }))

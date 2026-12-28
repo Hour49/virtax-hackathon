@@ -2,7 +2,7 @@
 
 What the owner of [Tidewater](../team-app/README.md) changes for everybody. It is there so that an update of the second app means something.
 
-**State, 28 December 2026.** The app runs with its stand-in, and its tests pass. **No update to it has run on Wishtree yet:** the data service can't read a second contract so far ([spec 10](../../docs/specs/10-contract-format.md), "The next contract").
+**State, 28 December 2026.** The app runs with its stand-in, and its tests pass. **An update to it has passed on Wishtree in containers, and not on virtax** ([the runs](../../evidence/team-app-update/README.md)). How a package gets its second contract is in [spec 10](../../docs/specs/10-contract-format.md), "The next contract".
 
 ## What changes
 

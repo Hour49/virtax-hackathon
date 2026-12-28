@@ -65,8 +65,8 @@ impl ReleaseFolder {
         }
     }
 
-    /// The releases of this app instead. All of them have the one contract that the package has now. `None`: still those
-    /// of the class app.
+    /// The releases of this app instead. Each has one of the contracts of the package. `None`: still those of the class
+    /// app.
     pub fn of(self, package: Option<Arc<AppPackage>>) -> Self {
         Self { package, ..self }
     }
@@ -144,7 +144,7 @@ impl Found {
         }
         let text = std::str::from_utf8(&self.manifest);
         let text = text.map_err(|_| damaged(format!("{MANIFEST} is not UTF-8")))?;
-        // A rename leads from an older contract, and a package has none. So with a package, each rename is refused.
+        // The contract of a package says itself what has another name. So a release of one can't say it, and is refused.
         let catalogs = match package {
             Some(_) => Vec::new(),
             None => catalogs()?,
@@ -170,11 +170,20 @@ impl Found {
         // A list that can't be used is refused here, before anything begins.
         let label_renames = release
             .label_renames(
-                &our_labels(package.map_or(NAMES, |its| &its.names))?,
+                &our_labels(
+                    package.map_or(NAMES, |its| its.names_before(release.data_contract.version)),
+                )?,
                 &checks,
             )
             .map_err(|error| damaged(error.to_string()))?
             .to_vec();
+        let renames = match package {
+            Some(package) => package.renames_to(release.data_contract.version),
+            None => {
+                let renames = Vec::from(release.operation_renames).into_iter();
+                Ok(renames.map(Into::into).collect())
+            }
+        };
         Ok(NewRelease {
             owner_checks: checks,
             id: release.id,
@@ -183,8 +192,9 @@ impl Found {
             migrations: release.migrations.into(),
             contract: release.data_contract.version,
             keeps: release.data_contract.keeps.into(),
-            renames: release.operation_renames.into(),
+            renames: renames.map_err(|error| failed("the names in the contracts", &error))?,
             label_renames,
+            endless_pages: [].into(),
         })
     }
 
@@ -195,13 +205,14 @@ impl Found {
     ) -> Result<(), ReleaseError> {
         let contract = &release.data_contract;
         let version = u64::from(contract.version);
-        let app = package.map_or(CLASS_APP, |package| package.contract.app.as_str());
+        let app = package.map_or(CLASS_APP, |package| package.contracts.first().app.as_str());
         if contract.name.as_str() != app {
             return Err(damaged(format!("it is not a release of {app}")));
         }
         let schema = match package {
             Some(package) => {
-                (package.contract.number == contract.version).then_some(package.contract.text())
+                let ours = package.contracts.numbered(contract.version);
+                ours.map(|ours| ours.text())
             }
             None => {
                 let ours = OURS.iter().find(|ours| ours.version == version);

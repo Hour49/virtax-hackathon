@@ -12,8 +12,12 @@ fn setup() -> suite::app::Setup {
     let test_world = World::Test(TestWorldId::new("test-1").unwrap());
     let fake = FakeLive::default();
     for world in [World::Live, test_world.clone()] {
-        let contract = Arc::new(club::contract());
-        fake.add_app(world, contract, &club::data(), release("release-1"));
+        fake.add_app(
+            world,
+            club::contracts(),
+            &club::data(),
+            release("release-1"),
+        );
     }
     let fake = Arc::new(fake);
     suite::app::Setup {
@@ -28,4 +32,9 @@ fn setup() -> suite::app::Setup {
 #[test]
 fn the_fake_passes_the_suite() {
     run(suite::app::run(async || setup()));
+}
+
+#[test]
+fn the_fake_passes_the_suite_of_the_next_contract() {
+    run(suite::app_next::run(async || setup()));
 }

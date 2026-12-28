@@ -40,7 +40,7 @@ pub const FAMILY: &str = "d4b1";
 /// The folders of the app that a change can reach.
 const FOLDERS: [&str; 3] = ["lib", "pages", "public"];
 
-type Files = BTreeMap<FilePath, Vec<u8>>;
+pub type Files = BTreeMap<FilePath, Vec<u8>>;
 
 /// The folder of the app, and its package read.
 pub struct Folder {
@@ -72,16 +72,7 @@ impl Folder {
     }
 
     fn files(&self) -> Files {
-        let mut files = Files::new();
-        for folder in FOLDERS {
-            for entry in std::fs::read_dir(self.app.join(folder)).unwrap() {
-                let entry = entry.unwrap();
-                let name = entry.file_name().into_string().unwrap();
-                let path = FilePath::new(format!("{folder}/{name}")).unwrap();
-                files.insert(path, std::fs::read(entry.path()).unwrap());
-            }
-        }
-        files
+        files_in(&self.app)
     }
 
     /// Every file that the change touches, as it is after it.
@@ -90,6 +81,20 @@ impl Folder {
         let files = files.map(|(path, content)| SourceFile { path, content });
         apply(&files.collect::<Vec<_>>(), change.as_slice()).unwrap()
     }
+}
+
+/// All that a change can reach in the folder of an app.
+pub fn files_in(app: &Path) -> Files {
+    let mut files = Files::new();
+    for folder in FOLDERS {
+        for entry in std::fs::read_dir(app.join(folder)).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().into_string().unwrap();
+            let path = FilePath::new(format!("{folder}/{name}")).unwrap();
+            files.insert(path, std::fs::read(entry.path()).unwrap());
+        }
+    }
+    files
 }
 
 /// The app in one container, which is every fake machine in turn, as in `tests/first_wish`.
@@ -206,7 +211,7 @@ impl Stage {
             vec![],
         );
         let access = Arc::new(access.with_app(live.clone()));
-        let contract = Some(folder.contract.clone());
+        let contract = Some(folder.contract.clone().into());
         let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), contract);
         let image = format!("team-app@sha256:{}", "a".repeat(64));
         let reference = ImageRef::new(image).unwrap();
@@ -255,7 +260,7 @@ impl Stage {
         let log: Arc<dyn OperationLog> = self.ledger.clone();
         let package = self.folder.package.clone();
         let people = package.people.iter().map(|one| one.id.clone());
-        let checks = CheckRunner::of(&package.names, people, self.visits.clone());
+        let checks = CheckRunner::of([package.names.as_str()], people, self.visits.clone());
         let ports = Ports {
             model,
             checks: Arc::new(checks.unwrap()),
@@ -286,7 +291,7 @@ impl Stage {
             parent: AppVersion::Main,
             at: self.folder.data.now,
         };
-        let builder = Builder::for_package(ports, settings, package).unwrap();
+        let builder = Builder::for_package(ports, settings, package, vec![]).unwrap();
         let end = builder.start(wish).await;
         let steps = self.ledger.operation(&operation(WISH)).await.unwrap();
         let steps = steps.unwrap().steps.into_iter();

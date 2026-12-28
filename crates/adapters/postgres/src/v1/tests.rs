@@ -243,7 +243,7 @@ async fn a_change_that_reaches_no_database_has_failed() {
     let settings = Secret::new("host=127.0.0.1 port=1 user=app".to_owned());
     let pool = Arc::new(Pool::new(&settings).unwrap());
     let change = [migration(v2::CHANGE_ID, v2::CHANGE)];
-    let failed = migrate::migrate(&pool, &change).await;
+    let failed = migrate::migrate(&pool, None, &change).await;
     assert!(
         matches!(failed, Err(StoreError::Failed { .. })),
         "{failed:?}"

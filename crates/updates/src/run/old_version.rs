@@ -95,7 +95,7 @@ impl Updates {
                 Ok(safety) => safety,
                 Err(error) => match blame(error) {
                     Blame::TheCode { .. } => Some(OldVersionSafety::Unsafe),
-                    Blame::Nobody { .. } => None,
+                    Blame::Nobody { .. } | Blame::TheCheck { .. } => None,
                     Blame::Us { why } => return Err(Halt::Unclear(why)),
                 },
             };

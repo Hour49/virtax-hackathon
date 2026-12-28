@@ -42,6 +42,15 @@ pub(super) fn step_of(update: &UpdateRecord, version: &VersionId) -> String {
     })
 }
 
+fn why(is_school: bool) -> String {
+    let place = if is_school { "school" } else { "app" };
+    format!(
+        "These wishes have passed every test. But their own checks need something that is not in your {place}, such as a \
+         task. So nobody has seen with your data what comes after that, and their people get them only after you have \
+         read this:"
+    )
+}
+
 impl UpdatePages {
     /// Empty if there is nothing to read.
     pub(super) fn to_read(
@@ -82,9 +91,8 @@ impl UpdatePages {
             escape(&list)
         );
         format!(
-            "<h2>Nobody has seen these with live data</h2><p>These wishes have passed every test. But their own checks \
-             need something that is not in your school, such as a task. So nobody has seen with your data what comes \
-             after that, and their people get them only after you have read this:</p><ul>{}</ul>{}",
+            "<h2>Nobody has seen these with live data</h2><p>{}</p><ul>{}</ul>{}",
+            why(frame.is_school()),
             wishes.collect::<String>(),
             button.form(&shown)
         )
@@ -136,5 +144,18 @@ impl UpdatePages {
             }
         }
         self.done(session, None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::why;
+
+    #[test]
+    fn only_the_owner_of_the_class_app_has_a_school() {
+        assert!(why(true).contains("is not in your school, such as"));
+        let of_a_package = why(false);
+        assert!(of_a_package.contains("is not in your app, such as"));
+        assert!(!of_a_package.contains("school"), "{of_a_package}");
     }
 }

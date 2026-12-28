@@ -106,7 +106,7 @@ async fn run() -> Result<(), StartError> {
         .map_err(|_| StartError::Listen { part: "data" })?;
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
-    let steps = Arc::new(StartSteps::of(settings.package.is_some()));
+    let steps = Arc::new(StartSteps::of(!settings.package.is_empty()));
     let meanwhile = Entrance {
         door: Box::new(meanwhile),
         site: Arc::new(Public::new(&settings.host, starting(&steps))),

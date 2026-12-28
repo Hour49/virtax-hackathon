@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::journey::JourneyId;
-use yours_core::formats::release::Rename;
+use yours_core::formats::release::RenamedOperation;
 use yours_core::ids::PersonId;
 use yours_core::ports::guest::Page;
 use yours_core::ports::versions::DataOperation;
@@ -37,7 +37,7 @@ pub struct CompareInput {
     /// is compared on its own. Otherwise a wish that adds a line to the menu would touch every page.
     pub shared_parts: Vec<String>,
     /// The reviewed list of the release, with the names of operations and of their fields.
-    pub renames: Vec<Rename>,
+    pub renames: Vec<RenamedOperation>,
     /// What the check of the wish says about the version that is tested.
     pub locked_check: LockedCheck,
     /// The addresses of all pages, without a query.

@@ -7,7 +7,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::journey::JourneyId;
-use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName, Rename};
+use yours_core::formats::release::{
+    ContractName, FieldName, OperationKind, OperationName, RenamedOperation,
+};
 use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::guest::Page;
 use yours_core::ports::versions::DataOperation;
@@ -104,7 +106,7 @@ struct InputForm {
     b: RunForm,
     b_plus: RunForm,
     shared_parts: Vec<String>,
-    renames: Vec<Rename>,
+    renames: Vec<RenamedOperation>,
     #[serde(with = "LockedCheckForm")]
     locked_check: LockedCheck,
     known_pages: BTreeSet<String>,

@@ -411,6 +411,7 @@ pub fn with_check(steps: &Value) -> FakeReleases {
         keeps: vec![],
         renames: vec![],
         label_renames: vec![],
+        endless_pages: [].into(),
     });
     releases
 }

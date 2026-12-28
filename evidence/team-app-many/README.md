@@ -76,5 +76,6 @@ Each cell is the median and the longest. **In runs 1 to 5 that is mostly the que
     VX_WISH_RAW=FILE.jsonl apps/control/tests/whole-wish.sh many   # 5 to 8 minutes, needs Docker
     evidence/team-app-many/count.py                                # counts the stored files of runs 1 to 8 again
     evidence/team-app-many/count.py evidence/team-app-many/results/{evening,together}.jsonl    # and those of the seventh and the ninth
+    evidence/team-app-many/pages.py evidence/team-app-many/results/together-pages.jsonl        # where the pages of the ninth waited
 
 `results/run-N.jsonl` has one line for each press: who, in which app, what it should save, the answer and the time. From run 4 on, one more line has the rows of the database. `results/run-N.txt` is the output of each run, also of the one that failed and the one that we stopped, with its commit, times and load on top. On dev1: Ryzen 7 9800X3D (8 cores, 16 threads), 30 GB, Debian 13, Docker. The commit of run 6 is 81160eb6, and those of the others are in the table of times.

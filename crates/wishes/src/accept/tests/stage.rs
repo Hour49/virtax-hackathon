@@ -286,6 +286,7 @@ impl Stage {
             keeps: vec![],
             renames: vec![],
             label_renames: vec![],
+            endless_pages: [].into(),
         });
     }
 

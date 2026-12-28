@@ -68,6 +68,7 @@ fn renamed() -> FakeReleases {
         keeps: vec![],
         renames: vec![],
         label_renames: vec![label_rename(OLD, NEW)],
+        endless_pages: [].into(),
     });
     releases
 }

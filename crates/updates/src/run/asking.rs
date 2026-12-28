@@ -40,6 +40,10 @@ pub(crate) enum Says {
     Silent(NoAnswer),
     /// It was cut off after `LONGEST_CHECK`. Once can be a slow moment, so that proves nothing either.
     TooSlow,
+    /// The check itself can't be used here, and asking again would not change it.
+    NoCheck {
+        why: String,
+    },
     Unsure {
         why: String,
     },
@@ -133,6 +137,10 @@ pub(super) enum Blame {
     Nobody {
         why: String,
     },
+    /// The same, and it is the check that can't be used. In the plain new app, that is the owner's to repair.
+    TheCheck {
+        why: String,
+    },
     Us {
         why: String,
     },
@@ -142,10 +150,10 @@ pub(super) fn blame(error: CheckError) -> Blame {
     let why = error.to_string();
     match error {
         CheckError::NotTyped { .. } => Blame::TheCode { why },
+        CheckError::BadCheck { .. } => Blame::TheCheck { why },
         // `NotATest`: the machine is gone, and it can switch itself off.
         // The others: nobody says which of the apps it was.
-        CheckError::BadCheck { .. }
-        | CheckError::Visit(
+        CheckError::Visit(
             VisitError::Dial(_) | VisitError::NotShown { .. } | VisitError::NotATest,
         ) => Blame::Nobody { why },
         CheckError::NotBegun(_) | CheckError::Visit(VisitError::Store(_)) => Blame::Us { why },
@@ -255,6 +263,7 @@ impl Updates {
                 Some(Err(error)) => match blame(error) {
                     Blame::TheCode { why } => Says::Failed(Failed::NotTyped { why }),
                     Blame::Nobody { why } => Says::Unsure { why },
+                    Blame::TheCheck { why } => Says::NoCheck { why },
                     Blame::Us { why } => return Err(why),
                 },
             };

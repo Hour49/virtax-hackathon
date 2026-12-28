@@ -3,6 +3,7 @@
 use serde_json::Value;
 use yours_core::access::Role;
 use yours_core::app::{Contract, Data, Kind, PEOPLE, Roles};
+use yours_core::formats::release::ContractVersion;
 use yours_core::ids::PersonId;
 
 /// In bytes. A longer text of the test data is no title.
@@ -11,6 +12,8 @@ const TITLE: usize = 200;
 /// All of it comes from the owner's folder. The AI reads the four texts as they are.
 #[derive(Debug, Clone)]
 pub struct Package {
+    /// Of its contract. A release says which one it has.
+    pub number: ContractVersion,
     /// `about.md`: what the app is, who sees what, and how its code is built.
     pub about: String,
     /// `contract.json`.
@@ -47,6 +50,7 @@ impl Package {
             })
         });
         Self {
+            number: contract.number,
             people: people.collect(),
             titles: titles.collect(),
             about,
