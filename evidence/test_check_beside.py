@@ -27,6 +27,8 @@ SECONDS = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-2026-12-25-5f44be55.json"
 EARLIER_UPDATE = "evidence/golden-2/results/golden-2-2026-12-24-163738.txt"
 EXPECTED = "evidence/faults/EXPECTED-3.md"
+# It did not pass, and came after all that did.
+NEWEST = "evidence/golden-2/results/golden-2-2026-12-25-091235"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
 
 
@@ -79,6 +81,16 @@ def more_memory(kind):
 def the_newest_run_showed_one_page_less():
     name = did_not_pass(newest=True).replace(".txt", "-pages.txt")
     return {name: read(name).split("\n", 1)[1]}
+
+
+def the_newest_run_showed_no_error():
+    return once(f"{NEWEST}-pages.txt", " told-it-is-slow ", " page ")
+
+
+def the_newest_run_left_a_wish_behind():
+    """Nobody is on the new version of Cai's wish at the end."""
+    [line] = [line for line in read(f"{NEWEST}.txt").splitlines(keepends=True) if '"live" {"app":{"kind":"private"' in line and '"parent-2"' in line]
+    return once(f"{NEWEST}.txt", line, "")
 
 
 def the_command():
@@ -210,6 +222,8 @@ RAW = {
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
     "a save less in the last update that passed": ([OUTSIDE], a_save_of_the_last_update_was_given_back, "none twice"),
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
+    "the newest run showed no error": ([OUTSIDE], the_newest_run_showed_no_error, "error pages of the newest run"),
+    "the newest run left a wish behind": ([OUTSIDE], the_newest_run_left_a_wish_behind, "3 of 4 wishes came along"),
     "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
     "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),
     "one save is hidden from one page": ([OUTSIDE], one_save_is_hidden, "missing parent-1"),
