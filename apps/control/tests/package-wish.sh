@@ -30,6 +30,10 @@ cd "$ROOT"
 clean() {
     local code=$?
     trap - EXIT
+    if [ "$code" != 0 ]; then
+        docker inspect -f 'the container: {{.State.Status}}, exit {{.State.ExitCode}}, out of memory: {{.State.OOMKilled}}' "$RUN" || true
+        docker logs --tail 20 "$RUN" || true
+    fi
     docker rm -fv "$RUN" >/dev/null 2>&1 || true
     docker network rm "$RUN" >/dev/null 2>&1 || true
     docker image rm "$RUN" >/dev/null 2>&1 || true

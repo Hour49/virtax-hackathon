@@ -11,7 +11,7 @@ use yours_wishes::change::{apply, no_forbidden_call, parse};
 fn read(app: &Path, folder: &str, files: &mut Vec<SourceFile>) {
     for entry in fs::read_dir(app.join(folder)).unwrap() {
         let name = entry.unwrap().file_name().into_string().unwrap();
-        let path = FilePath::new(&format!("{folder}/{name}")).unwrap();
+        let path = FilePath::new(format!("{folder}/{name}")).unwrap();
         let content = fs::read(app.join(folder).join(name)).unwrap();
         files.push(SourceFile { path, content });
     }

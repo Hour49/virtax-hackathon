@@ -1,0 +1,262 @@
+{
+  "names": {
+    "headings": [
+      "What I wait for"
+    ],
+    "labels": [
+      "I am waiting for this",
+      "Save tick"
+    ],
+    "links": [
+      "What I wait for"
+    ],
+    "records": [
+      {
+        "example": {
+          "waiting": true
+        },
+        "key_pattern": "task-{task}",
+        "meaning": "This person has ticked that they are waiting for this task.",
+        "name": "waiting"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "hugo-nightingale-roux",
+      "steps": [
+        {
+          "open": "/task?id=1"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": ""
+          }
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ],
+            "form": {
+              "label": "Save tick"
+            }
+          }
+        },
+        {
+          "open": "/task?id=8"
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ],
+            "form": {
+              "label": "Save tick"
+            }
+          }
+        },
+        {
+          "open": "/task?id=13"
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ],
+            "form": {
+              "label": "Save tick"
+            }
+          }
+        },
+        {
+          "open": "/task?id=11"
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ],
+            "form": {
+              "label": "Save tick"
+            }
+          }
+        },
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "What I wait for"
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "heading": "What I wait for"
+            },
+            "texts": [
+              "Check the contract for the brass band",
+              "Draft the Saturday running order",
+              "Answer the Lanternfish offer",
+              "Choose the route for the street parade"
+            ]
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "What I wait for"
+            },
+            "text": "Find an hour for the string quartet"
+          }
+        },
+        {
+          "open": "/task?id=13"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": "on"
+          }
+        },
+        {
+          "expect_record": {
+            "equals": {
+              "waiting": true
+            },
+            "parameters": {
+              "task": 13
+            },
+            "record": "waiting"
+          }
+        },
+        {
+          "open": "/task?id=3"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "as": "tamar-eliasvili",
+      "steps": [
+        {
+          "open": "/task?id=13"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": ""
+          }
+        },
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "What I wait for"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "What I wait for"
+            },
+            "text": "Check the contract for the brass band"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "What I wait for"
+            },
+            "text": "Draft the Saturday running order"
+          }
+        }
+      ]
+    },
+    {
+      "as": "hugo-nightingale-roux",
+      "steps": [
+        {
+          "open": "/task?id=1"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": "on"
+          }
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": ""
+              }
+            ],
+            "form": {
+              "label": "Save tick"
+            }
+          }
+        },
+        {
+          "open": "/task?id=1"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": ""
+          }
+        },
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "What I wait for"
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "heading": "What I wait for"
+            },
+            "texts": [
+              "Check the contract for the brass band",
+              "Answer the Lanternfish offer",
+              "Choose the route for the street parade"
+            ]
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "What I wait for"
+            },
+            "text": "Draft the Saturday running order"
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

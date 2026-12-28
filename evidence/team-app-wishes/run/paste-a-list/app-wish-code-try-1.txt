@@ -1,0 +1,53 @@
+CHANGE 1
+FILE pages/board.php
+SEARCH
+    move_task($space, $address, $errors);
+REPLACE
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && posted('save') === 'many') {
+        if (!$space->may_work($project['team'])) { throw new PageError('Guests of this team can read and comment, but not add tasks.', 403); }
+        check_text($errors, 'titles', 'One task per line', 50000);
+        $titles = [];
+        foreach ($errors ? [] : explode("\n", str_replace("\r", "\n", posted('titles'))) as $index => $line) {
+            $line = trim($line);
+            if ($line === '') { continue; }
+            if (strlen($line) > 200) { $errors['titles'] ??= 'Line ' . ($index + 1) . ' is too long. Use at most 200 letters.'; }
+            $titles[] = $line;
+        }
+        if (count($titles) > 200) { $errors['titles'] = 'Add at most 200 tasks at once.'; }
+        save_or_error(function () use ($space, $project, $titles): void {
+            foreach ($titles as $index => $title) {
+                // If a save fails, the field shows only the lines that are not confirmed yet.
+                $_POST['titles'] = implode("\n", array_slice($titles, $index));
+                $space->api->save('tasks.create', ['project' => $project['id'], 'title' => $title, 'details' => '',
+                    'priority' => 'normal', 'assignee' => null, 'due' => null]);
+            }
+        }, $address, $errors);
+    } else {
+        move_task($space, $address, $errors);
+    }
+END
+FILE pages/board.php
+SEARCH
+    <?php
+    return $project['name'];
+REPLACE
+    <?php if ($space->may_work($project['team'])): ?>
+    <div class="panel narrow" id="many-tasks">
+        <?php form_start($address); ?>
+            <?php hidden('save', 'many'); ?>
+            <?php field('titles', 'One task per line', $errors, 'textarea', 50000, 'Paste a list. Every line becomes a task in To do.'); ?>
+            <button type="submit">Add all tasks</button>
+        </form>
+    </div>
+    <?php endif; ?>
+    <?php
+    return $project['name'];
+END
+FILE public/app.css
+SEARCH
+.column-empty { padding: 16px 4px; color: var(--muted); font-size: 13px; }
+REPLACE
+.column-empty { padding: 16px 4px; color: var(--muted); font-size: 13px; }
+.board + .panel { margin-top: 24px; }
+END
+DONE

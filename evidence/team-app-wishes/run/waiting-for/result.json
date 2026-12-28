@@ -1,0 +1,46 @@
+{
+  "as": "ravi-menonte",
+  "blocks": 5,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [
+    {
+      "block": 5,
+      "file": "public/app.css",
+      "with": []
+    }
+  ],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 79462,
+      "list_price_micro_dollars": 388488,
+      "output_tokens": 3532,
+      "prompt": "app-wish-check-1",
+      "seconds": 29,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 77687,
+      "list_price_micro_dollars": 364808,
+      "output_tokens": 2703,
+      "prompt": "app-wish-code-1",
+      "seconds": 21,
+      "try": 1
+    }
+  ],
+  "says": "The test ticks four tasks as things you wait for and opens the new page: exactly these four must be there, what is due first on top and a task without a date at the bottom. Then it takes one tick away again, and checks that another guest in your team sees none of your ticks.",
+  "seconds": 52,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
+}

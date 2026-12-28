@@ -1,0 +1,46 @@
+{
+  "as": "emeka-strand",
+  "blocks": 3,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [
+    {
+      "block": 3,
+      "file": "public/app.css",
+      "with": []
+    }
+  ],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 79546,
+      "list_price_micro_dollars": 368704,
+      "output_tokens": 2526,
+      "prompt": "app-wish-check-1",
+      "seconds": 22,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 77615,
+      "list_price_micro_dollars": 369140,
+      "output_tokens": 2934,
+      "prompt": "app-wish-code-1",
+      "seconds": 25,
+      "try": 1
+    }
+  ],
+  "says": "The test pastes a list of three lines, with an empty line in between, on the board of a project. Each written line must become its own task in To do, the other columns and another project must stay as they are, and a guest of the team must see the new tasks but not the form.",
+  "seconds": 48,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "On the board of a project, let me add many tasks at once: I paste a list, and every line becomes a task in To do."
+}
