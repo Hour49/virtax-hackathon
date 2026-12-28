@@ -444,6 +444,7 @@ def the_other_run_that_passed_did_not():
     return once(min(names), "\nended with: 0\n", "\nended with: 1\n")
 
 
+NEWEST_APART = " The newest run, counted apart, [passed too](#what-doesnt-work)."
 PLANTED, NOT_PLANTED = "wishes with a planted mistake: ", "wishes with a planted mistake: none"
 
 
@@ -803,7 +804,7 @@ class CheckReadme(unittest.TestCase):
         """Without a planted mistake it is a run after them, and the row has to say so. With one it is one more planted run, and never a run after them."""
         before = counts(check()[1])
         new, normal = "evidence/golden-2/results/golden-2-2099-01-01-000000.txt", did_not_pass(newest=True)
-        code, said = check({new: read(normal)})
+        code, said = check({new: read(normal), "README.md": README.replace(NEWEST_APART, "")})
         self.assertEqual(code, 1, said)
         [(where, line)] = [red for red in failed(said) if red[0].startswith(UPDATE)]
         self.assertIn("after the last that passed", line)

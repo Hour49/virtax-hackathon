@@ -748,6 +748,7 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
   - **What it doesn't notice, so somebody has to change it by hand:** after a pass two more sentences of the README are untrue. Cai's wish "came along once, in a run that failed", and "Four normal runs with the repair, and the ledger on another disk, have passed". Run 18, on 28 December 2026, was that pass, and both were changed with it. "Three updates on virtax had this pause" is not noticed either.
 
   All its raw files have to be there; of one that broke off before the switch, its own file and the load. The row of the table goes on counting the six that passed before release 2 named its new label, and every one that failed.
+  While the newest normal run is one that passed and has a sentence of its own, the row also points to it, in these words only: "The newest run, counted apart, [passed too](#what-doesnt-work)." Otherwise the row may not speak of a newest run (28 December 2026).
 - **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
   that nobody counts, words around a number that the command no longer finds, a raw file that is missing or can't be read, no such table.
 

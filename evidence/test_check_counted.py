@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from test_check_beside import AFTER_THEM, red
-from test_check_readme import NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, call, counts, check, failed, read, side_by_side, tree, update
+from test_check_readme import NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, call, counts, check, failed, read, side_by_side, tree, update
 
 RESULTS = "evidence/golden-2/results"
 TABLE_ROW = "An update from beginning to end"
@@ -44,14 +44,15 @@ def a_run(passed=True, more=""):
 
 
 def the_readme(sentence, newest=True, doubt=""):
-    """The README as it has to be after the run. `newest`: it passed, so the result at the top and the command are about it."""
+    """The README as it has to be after the run. `newest`: it passed, so the result at the top and the command are about it. `doubt`, or a run that
+    did not pass: the row says nothing of the newest run."""
     words = replaced(README, ("each of 31 confirmed saves was there once.\n", f"each of 31 confirmed saves was there once. {sentence}\n"))
     if newest:
         old = "golden-2-2026-12-28-150806"
         words = replaced(words, (f"[4 of 4 came along]({RESULTS}/{old}.txt), and each of 31 confirmed", f"[4 of 4 came along]({NEW}.txt), and each of 33 confirmed"),
-                         ("confirmed saves was there once. That is our goal", f"confirmed saves was there once{doubt}. That is our goal"),
+                         ("confirmed saves was there once. One such run", f"confirmed saves was there once{doubt}. One such run"),
                          (f"run={RESULTS}/{old}\n", f"run={NEW}\n"), ("one of the 31 saves 1,493 times, 276 of them", "one of the 33 saves 1,931 times, 290 of them"))
-    return words
+    return words if newest and not doubt else replaced(words, (NEWEST_APART, ""))
 
 
 def asks(run, readme, without=(), files=FILES, folders=FOLDERS, more=None):
@@ -86,6 +87,15 @@ class ARunThatPassed(unittest.TestCase):
                 code, said = asks(a_run(), replaced(the_readme(PASSED.format(NEW)), (old, new)))
                 self.assertEqual(code, 1, said)
                 self.assertIn("  seven  6  ", said)
+
+    def test_the_row_points_to_the_newest_run_in_these_words_only(self):
+        right = the_readme(PASSED.format(NEW))
+        for words in ("", " The newest run passed too.", " The newest run, counted apart, passed too.", NEWEST_APART * 2, NEWEST_APART.replace("counted apart", "the seventh"),
+                      NEWEST_APART.replace("#what-doesnt-work", RUNS), f"{NEWEST_APART[:-1]}, so seven times."):
+            with self.subTest(words):
+                code, said = asks(a_run(), replaced(right, (NEWEST_APART, words)))
+                self.assertEqual(code, 1, said)
+                self.assertTrue(failed(said)[0][0].startswith(TABLE_ROW), said)
 
     def test_each_number_of_its_sentence_is_counted(self):
         sentence = PASSED.format(NEW)
@@ -144,8 +154,13 @@ class ARunThatDidNotPass(unittest.TestCase):
         code, said = asks(a_run(passed=False), self.its_readme())
         self.assertEqual((code, failed(said), red(said, OUTSIDE)), (0, [], []), said)
 
+    def test_the_row_may_not_say_that_the_newest_run_passed(self):
+        code, said = asks(a_run(passed=False), replaced(self.its_readme(), (" Not counted: two runs", f"{NEWEST_APART} Not counted: two runs")))
+        self.assertEqual(code, 1, said)
+        self.assertIn("the row may not say", failed(said)[0][1])
+
     def test_a_readme_that_leaves_it_out_is_red(self):
-        code, said = asks(a_run(passed=False), README)
+        code, said = asks(a_run(passed=False), replaced(README, (NEWEST_APART, "")))
         self.assertEqual(code, 1, said)
         [(row, line)] = failed(said)
         self.assertTrue(row.startswith(TABLE_ROW), said)

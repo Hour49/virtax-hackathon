@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_check_readme import (
-    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
+    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -427,7 +427,7 @@ def before_the_newest_pass():
     then = README
     for old, was in ((f"[4 of 4 came along]({results}/{new}.txt), and each of 31 confirmed", f"[3 of 4 came along]({update()}.txt), and each of 32 confirmed"),
                      (f"run={results}/{new}\n", f"run={update()}\n"), ("one of the 31 saves 1,493 times, 276 of them", "one of the 32 saves 1,614 times, 283 of them"),
-                     ("The run after them failed too: all four", "The newest run failed too: all four"),
+                     ("The run after them failed too: all four", "The newest run failed too: all four"), (NEWEST_APART, ""),
                      (f" After release 2 had named its new label, the update passed on 28 December: [all 48 checks]({results}/{new}.txt) were ok, "
                       "all 4 wishes came along, and each of 31 confirmed saves was there once.", "")):
         then = the_same(then, old) and then.replace(old, was)
