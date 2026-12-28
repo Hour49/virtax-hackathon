@@ -279,12 +279,22 @@ impl Recorder {
             play(&mut two, step).await?;
         }
         // How near it came to its limits. The pages are the owner's own app on a copy, and only their size is said.
+        let seconds = self.outside.clock.now().since(begin);
         tracing::info!(
             steps = steps.len(),
-            seconds = self.outside.clock.now().since(begin),
+            seconds,
             bytes = ?two.each_ref().map(World::bytes),
             "the plain new app was recorded twice"
         );
+        // A second time would take as long again, for ever, and nobody has lost anything by a stop here.
+        let done = two.iter().map(World::done).min().unwrap_or_default();
+        if done < steps.len() && seconds > limits.time.as_secs() {
+            return Err(bad(&format!(
+                "after {} minutes, only {done} of {} steps were done, and there is no more time",
+                limits.time.as_secs() / 60,
+                steps.len()
+            )));
+        }
         let [first, second] = two.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
             a: first.clone(),

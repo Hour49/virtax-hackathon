@@ -149,6 +149,27 @@ fn a_new_app_whose_pages_are_too_large_together_is_not_asked_again() {
     );
 }
 
+/// It would take as long the next time, so the owner hears how far it came. Without that, the update tries again for ever.
+#[test]
+fn a_new_app_that_takes_too_long_is_not_asked_again() {
+    let mut stage = new_app();
+    stage.owner_checks = vec![check(&[(
+        "pupil-1",
+        json!(vec![json!({"open": "/form"}); 12]),
+    )])];
+    for world in [B, B_PLUS] {
+        stage.at(world, "GET /form", html("").takes(60));
+    }
+    let says = stage.compares_with_itself();
+    let Err(CheckError::BadCheck { why }) = says else {
+        panic!("{says:?}");
+    };
+    assert_eq!(
+        why,
+        "after 10 minutes, only 6 of 12 steps were done, and there is no more time"
+    );
+}
+
 /// A moment later it can answer again. That is so in both worlds.
 #[test]
 fn a_new_app_that_gives_no_answer_is_asked_again() {
