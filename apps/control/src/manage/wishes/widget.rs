@@ -255,7 +255,7 @@ pub fn list(spots: &[Spot], view: &str) -> Piece {
     let wish = wish_in(view);
     let lines = spots.iter().map(|spot| {
         let (to, name) = (spot.query(), escape(&spot.place));
-        format!("<li><a class=\"button wide\" href=\"{wish}{to}\"><bdi>{name}</bdi></a></li>")
+        format!("<li><a class=\"button wide\" href=\"{wish}{to}\">{name}</a></li>")
     });
     let lines: String = lines.collect();
     let below = format!(

@@ -201,10 +201,24 @@
     if (["kept", "trying"].includes(piece()?.dataset.state)) opens(true);
   }
   const began = begins();
-  // On `try` they can keep the change only once it is there. The first answer can be from before that.
+  // The first answer can be from before the app was there. Then they could not keep the change on `try`, and not point on `app`.
   app.addEventListener("load", async () => {
     await began;
     const waits = piece()?.dataset.state === "trying" && !panel.querySelector('form[action="/trial/yes"]');
     if (waits) look(WISH, { quietly: true });
+    if (cantPoint()) offersToPoint().catch(() => {});
   });
+
+  const POINTS = 'a[href$="&point"]';
+  function cantPoint() {
+    const form = panel.querySelector('form[action="/wish"]');
+    return form && !panel.querySelector(POINTS) ? form : null;
+  }
+
+  /** Only the link comes in, so what they are typing stays as it is. */
+  async function offersToPoint() {
+    const { next } = await ask(WISH);
+    const line = next?.querySelector(POINTS)?.closest("p");
+    if (line) cantPoint()?.after(line);
+  }
 })();
