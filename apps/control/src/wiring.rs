@@ -554,6 +554,11 @@ pub enum WiringError {
          the old file back. The next contract of an app comes in a folder of its own, behind the others."
     )]
     OtherContract,
+    #[error(
+        "{release} is live and has a later contract than the first one, and the folder of the releases (setting `releases`) \
+         doesn't have it. Put it back."
+    )]
+    ReleaseGone { release: ReleaseId },
     /// It was built without the feature `offline`.
     #[error("this program has no fakes in it, so it can't run the offline profile")]
     NoFakes,

@@ -120,6 +120,7 @@ It says only what a machine can't guess: `"owner": {"type": "ref", "to": "people
 - **The tables.** The one migration of the release is its `contract.json`. Our program makes the SQL from the two contracts: columns get their new names, and new columns and tables are added. No value changes.
 - **Old versions go on in contract 1,** on the same rows, under their old names, and **with the rights of contract 2**. They get only the fields that they know. What they save leaves a new field empty (`null`).
 - **The same save again** gets the same answer, also if the change came in between.
+- **`control` doesn't start** if the live tables have a later contract and the live release isn't in the folder of the releases. Only a first release may be missing there: its image can come from the settings.
 - **The comparison of an update** knows from `was` which fields are the same ones, so the release has no `operation_renames`.
 
 **The release needs its facts file too** (`releases/<ID>.facts.json`, [spec 05](05-update-tester.md#what-the-owner-says-about-the-app)): the days of its people, the parts that all pages share, and the list of pages. An app with a page that links on without an end, such as a calendar, names it there as `endless_pages`. Otherwise nobody can say that every page was seen, and a wish that made it through its tests can still end as "we don't know".

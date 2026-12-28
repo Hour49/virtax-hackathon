@@ -15,10 +15,13 @@ use std::sync::Arc;
 use tempfile::TempDir;
 use yours_access::ActivePage;
 use yours_core::access::Role;
+use yours_core::formats::release::{AssetPath, Migration, MigrationId};
 use yours_core::ids::RequestId;
+use yours_core::ports::live::ReleaseState;
 use yours_core::serves::World;
 use yours_testkit::build::{Visitor, release};
 use yours_testkit::live::FakeLive;
+use yours_testkit::updates::FakeReleases;
 
 const OFFLINE: &str = include_str!("../../profiles/offline.json");
 const LIVE: &str = include_str!("../../profiles/live.json");
@@ -287,4 +290,34 @@ async fn a_database_that_was_made_for_another_contract_ends_the_start() {
     let changed = Arc::new(AppPackage::read(folder.path()).unwrap());
     let error = hosted(changed).fits_its_database().await;
     assert_eq!(error, Err(WiringError::OtherContract));
+}
+
+/// Without it, everybody would take the live release for one with the first contract.
+#[tokio::test]
+async fn a_live_release_with_the_next_contract_that_nobody_wrote_down_ends_the_start() {
+    let package = AppPackage::read_all(&[team_app(), team_app_2()]).unwrap();
+    let package = Arc::new(package.unwrap());
+    let live = Arc::new(FakeLive::default());
+    let (contracts, first) = (package.contracts.clone(), release("release-1"));
+    live.add_app(World::Live, contracts, &package.data, first.clone());
+    let hosted = Hosted {
+        package: package.clone(),
+        store: live.clone(),
+    };
+    let nothing = FakeReleases::default();
+    let knows = || hosted.knows_the_live_release(&*live, &nothing);
+    // The image of the first one can come from the settings.
+    assert_eq!(knows().await, Ok(()));
+
+    let next = package.contracts.all().last().unwrap().hash();
+    let change = Migration {
+        id: MigrationId::new("contract-2").unwrap(),
+        path: AssetPath::new("contracts/contract.json").unwrap(),
+        sha256: next,
+    };
+    live.close_gate(&World::Live).await.unwrap();
+    live.migrate(&World::Live, &[change]).await.unwrap();
+    live.open_gate(&World::Live).await.unwrap();
+    let gone = WiringError::ReleaseGone { release: first };
+    assert_eq!(knows().await, Err(gone));
 }

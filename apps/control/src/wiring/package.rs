@@ -14,6 +14,7 @@ use yours_core::app::{Contract, Contracts, Data, Roles, Row};
 use yours_core::formats::release::{ContractVersion, Migration, RenamedOperation};
 use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::ports::app_store::AppStore;
+use yours_core::ports::live::ReleaseState;
 use yours_core::ports::updates::{ReleaseError, Releases};
 use yours_core::ports::versions::Observations;
 use yours_core::serves::World;
@@ -99,6 +100,29 @@ impl Hosted {
         let made_for = made_for.map_err(|error| not_connected("the live database")(&error))?;
         let place = self.package.contracts.place(&made_for);
         place.map(drop).ok_or(WiringError::OtherContract)
+    }
+
+    /// Only the first release may be missing in the folder of the releases, because its image can come from the settings.
+    /// Whoever misses it takes it for one with the first contract. If the live tables have a later one, that would be wrong.
+    /// Not in the middle of an update: the tables change before the release does.
+    pub async fn knows_the_live_release(
+        &self,
+        state: &dyn ReleaseState,
+        releases: &dyn Releases,
+    ) -> Result<(), WiringError> {
+        let failed = not_connected("the live database");
+        let made_for = self.store.made_for(&World::Live).await;
+        let made_for = made_for.map_err(|error| failed(&error))?;
+        if self.package.contracts.place(&made_for) == Some(0) {
+            return Ok(());
+        }
+        let live = state.live(&World::Live).await;
+        let release = live.map_err(|error| failed(&error))?.release;
+        match releases.release(&release).await {
+            Err(ReleaseError::Missing) => Err(WiringError::ReleaseGone { release }),
+            // Whoever needs it says what is wrong with it.
+            Ok(_) | Err(ReleaseError::Damaged { .. } | ReleaseError::Failed { .. }) => Ok(()),
+        }
     }
 }
 

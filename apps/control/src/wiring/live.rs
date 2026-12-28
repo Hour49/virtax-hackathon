@@ -131,12 +131,19 @@ pub async fn start<P: Platform>(
     let schools = databases::test_worlds(app, &platform, &databases, image, size);
     let contracts = package.as_ref().map(|package| package.contracts.clone());
     let parts = UpdateParts::new(&live, &platform, schools, database, &mounted, package);
+    let known_releases = releases.clone();
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
     steps.begins(StartStep::Unfinished);
     let is_over = end_unfinished(&recovering, &live, &parts.database, connected.is_ok()).await?;
     if let Some(hosted) = &hosted {
         hosted.fits_its_database().await?;
+        if is_over {
+            let written_down = known_releases.as_ref();
+            hosted
+                .knows_the_live_release(&*live.store, written_down)
+                .await?;
+        }
     }
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
     let fleet = live.fleet.as_ref();
