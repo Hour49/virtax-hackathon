@@ -88,7 +88,7 @@ pub(super) enum Taken {
 
 impl Wishes {
     /// From our own page on the address that got it. That alone allows no change.
-    fn is_from_here(&self, asks: &Asks<'_>) -> bool {
+    pub(super) fn is_from_here(&self, asks: &Asks<'_>) -> bool {
         self.parts.frame.is_from(asks.request, asks.place)
     }
 
@@ -216,28 +216,18 @@ impl Wishes {
         }
     }
 
-    /// The same, and what the trials say to it.
-    pub(super) async fn decided(
-        &self,
-        asks: &Asks<'_>,
-        decision: Decision,
-    ) -> Result<(VersionId, Result<Stands, Problem>), Answer> {
-        let wish = self.is_decided_about(asks, decision)?;
-        let trials = &self.parts.trials;
-        let said = match decision {
-            Decision::Yes => trials.yes(asks.person(), &wish).await,
-            Decision::No => trials.no(asks.person(), &wish).await,
-        };
-        Ok((wish, said))
-    }
-
     /// "Keep it" and "Remove it", for exactly the wish that the page showed. If that one was decided before, the
     /// first answer counts, and `/` shows what is true. After a "no" to a card comes the form for a wish.
     pub(super) async fn decide(&self, asks: &Asks<'_>, decision: Decision) -> Answer {
         let frame = &self.parts.frame;
-        let (wish, said) = match self.decided(asks, decision).await {
-            Ok(decided) => decided,
+        let wish = match self.is_decided_about(asks, decision) {
+            Ok(wish) => wish,
             Err(answer) => return answer,
+        };
+        let trials = &self.parts.trials;
+        let said = match decision {
+            Decision::Yes => trials.yes(asks.person(), &wish).await,
+            Decision::No => trials.no(asks.person(), &wish).await,
         };
         let card = match decision {
             Decision::Yes => None,

@@ -38,6 +38,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 
 pub(crate) use forms::field;
@@ -219,6 +220,16 @@ pub enum Show {
     Trial,
     /// On `app`: the main app, although the person has a version. It is the way out of a broken one.
     NormalApp,
+}
+
+/// What an open view shows, for the panel beside its frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InFrame {
+    pub show: Show,
+    /// What the person uses or tries.
+    pub version: AppVersion,
+    /// What answers. It is the normal app if that version can't start.
+    pub displayed: AppVersion,
 }
 
 /// A new view: one session, person, version and epoch on a random address of its own.

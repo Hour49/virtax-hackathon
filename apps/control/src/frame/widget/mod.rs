@@ -10,9 +10,9 @@ use super::manage::{Says, deed_form};
 use super::news::REMEMBERED;
 use super::whose::short;
 use super::{Answer, Frame, Or, SESSION_COOKIE};
-use crate::router::{address, cookie};
+use crate::router::{InFrame, address, cookie};
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
-use yours_core::ids::{Hash, PersonId, VersionId};
+use yours_core::ids::{FormId, Hash, PersonId, VersionId};
 use yours_core::ports::live::Session;
 use yours_core::version::WishWords;
 
@@ -80,6 +80,14 @@ impl Frame {
         let (title, why) = SIGNED_OUT;
         let session = self.known(key).await?;
         session.ok_or_else(|| self.says(StatusCode::FORBIDDEN, title, why))
+    }
+
+    /// What stands in the frame beside the panel. `label` is the first one of its address. `None`: a view that isn't of this
+    /// session, or that we don't know.
+    pub fn in_frame(&self, session: &Session, label: &str) -> Option<InFrame> {
+        FormId::new(label).ok()?;
+        let router = &self.outside.router;
+        router.in_frame(&session.key, &self.host(label))
     }
 
     /// The hidden field of a form on this address, as `deed_field` makes it for `manage`.

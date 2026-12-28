@@ -4,7 +4,7 @@
 use crate::browser::{APP, Shown, TRY};
 use crate::buttons::kept;
 use crate::stage::{BEN, play, settle};
-use crate::town::{CLOCK, NOT_OKAY, Person, SCRIPTS, STEPS, Town, fields, shown, typed};
+use crate::town::{CLOCK, NOT_OKAY, Person, SCRIPTS, STEPS, Town, fields, in_view, shown, typed};
 use control::frame::FORM_ID;
 use control::manage::wishes::words::{VERSION, WORDS};
 use http::{Request, Response};
@@ -28,7 +28,13 @@ async fn answer(town: &Town, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
 }
 
 async fn looks(town: &Town, who: &Person, host: &str, path: &str) -> Shown {
-    shown(answer(town, who.browser.get(host, path)).await)
+    // Our script asks from a page, and each look here is one in a new tab.
+    let view = town.opens_a_tab(who, host).await;
+    let path = match view {
+        Some(view) => in_view(path, &view),
+        None => path.to_owned(),
+    };
+    shown(answer(town, who.browser.get(host, &path)).await)
 }
 
 /// The form of this piece, with these values in place of its own or besides them.
@@ -139,7 +145,9 @@ fn the_dot_goes_away_when_it_was_read() {
         let has_dot = |page: &Shown| !page.all("section.wish[data-news]", "class").is_empty();
         let (town, mut ben) = wished(SCRIPTS).await;
         assert!(has_dot(&looks(&town, &ben, APP, WISH).await));
-        let read = answer(&town, ben.browser.get(APP, "/wish?read")).await;
+        let view = town.opens_a_tab(&ben, APP).await.unwrap();
+        let read = ben.browser.get(APP, &in_view("/wish?read", &view));
+        let read = answer(&town, read).await;
         let cookie = read.headers()["set-cookie"].to_str().unwrap();
         let (cookie, _) = cookie.split_once(';').unwrap();
         let (name, value) = cookie.split_once('=').unwrap();

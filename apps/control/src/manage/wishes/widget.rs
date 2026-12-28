@@ -10,8 +10,8 @@ use super::words::parts::{
     act, bright, card_lines, deed_field, hidden, in_a_field, press, quote, sentence, to_copy,
     where_they_go,
 };
-use super::words::{Around, NUMBER, NotSent, Shows, VERSION, WORDS, says};
-use super::{USE, WISH};
+use super::words::{Around, CARD, NUMBER, NotSent, Shows, VERSION, WORDS, says};
+use super::{USE, VIEW, WISH};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES, escape};
 use yours_core::ids::VersionId;
 use yours_core::version::WishWords;
@@ -41,6 +41,22 @@ const YOURS: &str = "<p>Only your own app changed. You can go back at any time, 
 /// So many seconds later the script asks again. Starting value.
 const SECONDS: u8 = 10;
 
+/// Where the links of a piece lead besides the app.
+#[derive(Clone, Copy)]
+pub struct Ways<'a> {
+    /// `Frame::manage_address`.
+    pub manage: &'a str,
+    /// `Asks::view`. It goes along in each link, so that the next answer is about the same frame.
+    pub view: &'a str,
+}
+
+impl Ways<'_> {
+    /// `/wish` for this frame. Markup, and more can follow behind an `&amp;`.
+    fn wish(&self) -> String {
+        format!("{WISH}?{VIEW}={}", escape(self.view))
+    }
+}
+
 /// One answer: the piece, and what the script has to know about it.
 pub struct Piece {
     pub says: Says,
@@ -52,8 +68,8 @@ pub struct Piece {
     below: String,
     /// It changes by itself.
     changes: bool,
-    /// The app around the panel is another one now, so the script opens `app`.
-    goes: bool,
+    /// The app beside the panel is another one now, so the script opens this address anew.
+    goes: Option<&'static str>,
     /// The button has a dot until somebody has read it.
     is_news: bool,
 }
@@ -72,7 +88,7 @@ impl Piece {
             heading,
             below,
             changes: false,
-            goes: false,
+            goes: None,
             is_news: false,
         }
     }
@@ -84,8 +100,20 @@ impl Piece {
         }
     }
 
+    /// To `app`, after a change.
     pub fn goes(self) -> Self {
-        Self { goes: true, ..self }
+        Self {
+            goes: Some("app"),
+            ..self
+        }
+    }
+
+    /// To this page's own first address: another version is tried now.
+    pub fn opens_try(self) -> Self {
+        Self {
+            goes: Some("try"),
+            ..self
+        }
     }
 
     /// What became of a wish, and whether this browser has shown it before.
@@ -97,7 +125,7 @@ impl Piece {
         }
     }
 
-    fn says(self, says: Says) -> Self {
+    pub fn says(self, says: Says) -> Self {
         Self { says, ..self }
     }
 
@@ -107,7 +135,8 @@ impl Piece {
         } else {
             String::new()
         };
-        let goes = if self.goes { " data-goes=\"app\"" } else { "" };
+        let goes = self.goes.map(|to| format!(" data-goes=\"{to}\""));
+        let goes = goes.unwrap_or_default();
         let news = if self.is_news { " data-news" } else { "" };
         format!(
             "<section class=\"wish\" data-state=\"{}\" data-button=\"{}\"{again}{goes}{news}>\
@@ -183,8 +212,7 @@ fn form_or_why(label: &'static str, typed: &str, page: &Page, around: &Around<'_
 }
 
 /// On `app`, everything that a page about a wish can show.
-/// `manage`: `Frame::manage_address`.
-pub fn on_app(shows: &Shows<'_>, manage: &str, around: &Around<'_>) -> Piece {
+pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
     let write = |says, why: &str, below: String| {
         Piece::new("write", MAKE, WHAT, problem(why) + &below).says(says)
     };
@@ -192,13 +220,13 @@ pub fn on_app(shows: &Shows<'_>, manage: &str, around: &Around<'_>) -> Piece {
         Shows::First {
             page, problem: why, ..
         } => {
-            let mut piece = about(page, manage, around);
+            let mut piece = about(page, ways, around);
             if let Some(why) = why {
                 piece.below.insert_str(0, &problem(&why.to_string()));
             }
             piece.says(says(why))
         }
-        Shows::OnlyTheApp { page } => about(page, manage, around),
+        Shows::OnlyTheApp { page } => about(page, ways, around),
         Shows::NotSent { typed, why } => {
             let (says, why) = not_sent(why);
             write(says, why, form(WHAT, typed, around))
@@ -226,7 +254,7 @@ pub fn on_app(shows: &Shows<'_>, manage: &str, around: &Around<'_>) -> Piece {
             let below = format!(
                 "{}<p>It is made for the app that you use now. If you change your app, this wish ends. {too}</p>{}",
                 quote(words),
-                act(&[change, back("Leave it as it is")])
+                act(&[change, back("Leave it as it is", ways)])
             );
             Piece::new("mine", MAKE, "This ends your wish", below).says(Says::NotPossible)
         }
@@ -254,16 +282,17 @@ pub const TOO_LONG: &str = "That is too long. A wish has at most 4,096 character
 pub const UNSEEN: &str = "There were characters in your words that nobody can see. We took them out. Read your words and \
                           send them again.";
 
-fn to_manage(text: &'static str, manage: &str) -> String {
-    format!("<a class=\"inline\" href=\"{}\">{text}</a>", escape(manage))
+fn to_manage(text: &'static str, ways: Ways<'_>) -> String {
+    let to = escape(ways.manage);
+    format!("<a class=\"inline\" href=\"{to}\">{text}</a>")
 }
 
 /// Back to how things stand, in the panel.
-fn back(text: &'static str) -> String {
-    format!("<a class=\"inline\" href=\"{WISH}\">{text}</a>")
+fn back(text: &'static str, ways: Ways<'_>) -> String {
+    format!("<a class=\"inline\" href=\"{}\">{text}</a>", ways.wish())
 }
 
-fn about(page: &Page, manage: &str, around: &Around<'_>) -> Piece {
+fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
     let mut piece = match &page.now {
         Now::NoWish => write(WHAT, "", page, around),
         Now::Again { words, card } => {
@@ -318,9 +347,9 @@ fn about(page: &Page, manage: &str, around: &Around<'_>) -> Piece {
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
     if !page.now.is_open() {
-        piece.below += &apps(&page.apps, Some(WISH), around);
+        piece.below += &apps(&page.apps, Some(&(ways.wish() + "&amp;")), around);
         if !page.earlier.is_empty() {
-            piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", manage));
+            piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", ways));
         }
     }
     piece
@@ -382,45 +411,67 @@ pub fn trying(
     words: &WishWords,
     it: &Trying,
     why: Option<&Problem>,
-    manage: &str,
+    can_keep: bool,
+    ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
     let why_not = why.map(|why| problem(&why.to_string()));
     let update = match &it.owner_checks {
         OwnerChecks::Fails { .. } => format!(
             "<p>This will probably not come along with the next update. {}</p>",
-            to_manage("See why", manage)
+            to_manage("See why", ways)
         ),
         OwnerChecks::Passed | OwnerChecks::NotTried => String::new(),
     };
     let deed = Deed::Decide(Decision::Yes, &it.wish);
     let keep = "<button class=\"main\">Keep it</button>";
     let keep = press(TRIAL_YES, &deed, &it.wish, keep, around);
-    let no = format!("<a class=\"button\" href=\"{WISH}?no\">No</a>");
+    let no = format!("<a class=\"button\" href=\"{}&amp;no\">No</a>", ways.wish());
+    let card_of = format!("{}&amp;no&amp;{CARD}", ways.wish());
     let (decided, cards) = match it.cards.len() {
         0 => <(String, String)>::default(),
         1 => (
             ": the AI decided 1 thing".to_owned(),
-            card_lines(&it.cards, CARD_OF),
+            card_lines(&it.cards, &card_of),
         ),
         more => (
             format!(": the AI decided {more} things"),
-            card_lines(&it.cards, CARD_OF),
+            card_lines(&it.cards, &card_of),
         ),
     };
+    let (says_so, act) = if can_keep {
+        let yes = "If you keep it: from then on it can save and send in your name.";
+        (yes, act(&[no, keep]))
+    } else {
+        let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
+        (cant, act(&[no]))
+    };
     let below = format!(
-        "{}<p>If you keep it: from then on it can save and send in your name.</p>{update}{}\
+        "{}<p>{says_so}</p>{update}{act}\
          <details><summary>More{decided}</summary>{}{}</details>",
         why_not.unwrap_or_default(),
-        act(&[no, keep]),
         quote(words),
         cards,
     );
     Piece::new("trying", "Keep it?", "You are trying it", below).says(says(why))
 }
 
-/// The address of "Not like this", without the number. Markup.
-const CARD_OF: &str = "/wish?no&amp;card";
+/// The frame beside the panel is not what the panel would be about: somebody else has signed in since, they try another version, or
+/// we have started anew. So nothing can be pressed here. `typed`: what they had sent.
+pub fn stale(typed: &str) -> Piece {
+    let words = if typed.is_empty() {
+        String::new()
+    } else {
+        "<p>This was not sent. Your words are still here:</p>".to_owned() + &to_copy(typed)
+    };
+    let below = format!(
+        "<p>Something has changed since you opened this page. Open it again to go on.</p>{words}{}",
+        act(&[bright(OPEN_AGAIN, "/")])
+    );
+    Piece::new("stale", OPEN_AGAIN, "This page is from before", below)
+}
+
+const OPEN_AGAIN: &str = "Open again";
 
 /// On `try`, and there is nothing to try any more.
 pub fn nothing_to_try(around: &Around<'_>) -> Piece {
@@ -436,6 +487,7 @@ pub fn no_because(
     wish: &VersionId,
     typed: &str,
     why: Option<(Says, &str)>,
+    ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
     let label = "What is wrong with it?";
@@ -463,7 +515,7 @@ pub fn no_because(
         "{why}<form method=\"post\" action=\"{TRIAL_NO}\">{deed}{version}{build}\
          <button class=\"wide\" name=\"{THEN}\" value=\"remove\" formnovalidate>Just remove it</button></form>\
          <p class=\"quiet\">{GOES_AWAY} Your own app stays as it is.{from}</p>{reads}<p>{}</p>",
-        back("Try some more"),
+        back("Try some more", ways),
     );
     Piece::new("why", "Keep it?", label, below).says(says)
 }

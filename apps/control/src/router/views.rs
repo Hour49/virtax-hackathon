@@ -3,7 +3,7 @@
 use super::forms::{Issued, RepeatedId};
 use super::headers;
 use super::routing::Binding;
-use super::{Router, Show, View, ViewError};
+use super::{InFrame, Router, Show, View, ViewError};
 use http::{HeaderMap, Request};
 use std::collections::BTreeMap;
 use std::sync::{MutexGuard, PoisonError};
@@ -166,6 +166,21 @@ impl Router {
             words,
             made_by,
             release,
+        })
+    }
+
+    /// `None`: this address is no open view of this session. After a restart we know none.
+    pub fn in_frame(&self, key: &Secret<String>, address: &str) -> Option<InFrame> {
+        let views = self.views();
+        let record = views.records.get(address)?;
+        let grant = &record.grant;
+        let is_theirs = record.forms.is_some()
+            && self.outside.clock.now() < record.until
+            && grant.session.expose() == key.expose();
+        is_theirs.then(|| InFrame {
+            show: grant.show,
+            version: grant.binding.version.clone(),
+            displayed: grant.binding.displayed.clone(),
         })
     }
 

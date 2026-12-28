@@ -30,6 +30,7 @@ mod sign_out;
 mod town;
 mod widget;
 mod widget_more;
+mod widget_view;
 
 // Others use a change that one person has kept (spec 13).
 #[path = "../shared_branch/code.rs"]
