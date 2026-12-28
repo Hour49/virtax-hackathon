@@ -9,7 +9,7 @@ tree and the two diagrams are the website's own drawings, from shapes.json (shap
 
 One look: above the ground line is what people see, below it what runs. Colour says whose a thing is, shape says what
 it is: a rounded square is an app's machine, a cylinder a database, an outline alone a snapshot. Red is what was
-stopped: a refused request. A strip of paper is a wish, as its person wrote it. The colours are those of site/src/tokens.json."""
+refused, and the test that fails without the wish. A strip of paper is a wish, as its person wrote it. The colours are those of site/src/tokens.json."""
 import json
 import math
 import pathlib
@@ -213,7 +213,7 @@ STEPS = {
         ("Copy", "a snapshot of the database"),
         ("Move", "the wish, on the new app"),
         ("Compare", "with the wish, and without it"),
-        ("Decide", "the owner says yes or no"),
+        ("Decide", "the owner, if pages differ"),
         ("Switch", "everybody at one moment"),
     ),
 }

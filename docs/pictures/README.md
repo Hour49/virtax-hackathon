@@ -2,14 +2,14 @@
 
 Three drawings in the look of the film and the website: above the ground line is what people see, below it what runs.
 Colour says whose a thing is (the colours of `site/src/tokens.json`), shape says what it is: a rounded square is an
-app's machine, a cylinder a database, an outline alone a snapshot. Red is what was stopped: a refused request. A strip
-of paper is a wish, as its person wrote it.
+app's machine, a cylinder a database, an outline alone a snapshot. Red is what was refused, and the test that fails without the wish. A
+strip of paper is a wish, as its person wrote it.
 
 | File | What it shows | Where it comes from |
 |---|---|---|
 | `wishtree.svg` | One wish of Mira on the tree, in four stages from left to right: a thin twig (Ask), the twig with the numbers of the question "Is it okay?", the test, the build and the try, a branch of its own (Keep), and dashed what comes next, others who use it. Under the ground line Mira's sentence on a strip beside the app, and the diagram of a wish, with the same numbers on its ways and the list of the steps | The tree and the diagram are the website's own drawings, `site/src/one-tree.js` and `one-diagram.js`. The steps have the names of the README's list "A wish". Nothing is counted |
 | `update.svg` | The diagram of an update, drawn at step 3, Compare, with the list of the steps 1 Copy to 5 Switch. The person in it is the owner of the app, who decides at step 4 | The website's `one-diagram.js`, and the names of the README's list "An update". Nothing is counted. Of the five worlds that are compared it shows four: the old app runs twice |
-| `request.svg` | One request for data on its way through our server, a version's machine, the doorman and our server again, which checks the pass, and one from the same machine for another person's rows, which our server refuses | The two runs of the hostile version: `evidence/golden-3/results/golden-3-*.txt` |
+| `request.svg` | One request for data on its way through our server, a version's machine, the doorman and our server again, which checks the pass, and one from the same machine for another person's rows, which our server refuses | The two runs of the hostile version on 24 December 2026: `evidence/golden-3/results/golden-3-2026-12-24-*.txt`. A third one, of 28 December, is in the README's table |
 
 All three are drawings, and each says so. The pages inside the machines and the
 browser are drawn, not real pages. Mira's wish has not gone this whole way on virtax (the README says which wishes
@@ -36,8 +36,8 @@ have five steps. The test holds the setting to the README's list.
 
 The test says that the stored files are what `draw.py` draws, that the steps in both pictures have the names and
 numbers of the README's lists, that what `request.svg` says is in the runs' own files, and that a picture loads
-nothing from outside. Nobody but the agent that drew them has looked at them yet: on 28 December 2026, in a Chromium
-without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. How GitHub itself shows them was
+nothing from outside. Only AI agents have looked at them yet: the one that drew them, the orchestrator and a reader, on
+28 December 2026, in a Chromium without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. How GitHub itself shows them was
 not seen: the repository is private.
 
 **One picture for a light and a dark page.** The look has two grounds, a light sky and a dark earth, and each picture
