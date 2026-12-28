@@ -145,6 +145,10 @@ SENTENCES = {
     "virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.": [("README.md", r"a snapshot\]\(crates/updates/src/copy/mod\.rs\) of the running database with its memory\. A \*fork\* is a new machine that goes on from there")],
     "The machines, the tests and the numbers. You don’t need any of it to understand the idea.": [("site/index.html", r'id="engineers"')],
     "End our server · 31 attacks · Fool our comparison": [("site/test_below.py", "26, 2, 3"), ("evidence/past-us/index.html", "Try to get a mistake past us")],
+    "Each version has a kernel of its own. Containers share one.": [("README.md", r"^\| Kernel \| One each \| Shared \|$")],
+    "A version starts warm, as a copy of a running app. A container usually starts anew.": [("README.md", r"^\| Start \| Warm: a copy of a running app \| Usually anew \|$")],
+    "virtax copies the running database with its memory. With containers one usually takes a disk snapshot. That might do for our update tests, but we haven’t tried it.": [("README.md", r"With its memory\. We then end its old connections \| Usually from a disk snapshot.*Might do for our update tests, not tried")],
+    "We compared only this. The first copy costs about as much as a whole machine, and each further one 22 MiB. A container needs less, 14 MiB. Measured with a stand-in app, in three runs.": [("README.md", r"We compared only the memory"), ("README.md", r"The first copy costs about as much as a whole machine, \[each further one 22 MiB and not 175\].*measured with a stand-in app \(three runs.*A container needs less \(14 MiB\)")],
     # When the app gets an update
     "We try your change in a copy of the new app and test it again.": [("README.md", r"\*\*Move\.\*\* Each wish is put on the new app"), (SPEC, r"\*\*What the people see\.\*\*")],
     "Your change comes along. If a page looks different, the owner of the app decides.": [(SPEC, r"\| Passed \| any \| any \| Switch \|"), (SPEC, r"\| Needs a person: a page looks different, .* The owner decides before the switch")],

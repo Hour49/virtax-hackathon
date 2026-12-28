@@ -109,6 +109,8 @@
 .ways .more { margin: 0; }
 #engineers { border-top: 1.5px solid #b9cbd6; }
 #engineers p { max-width: 640px; }
+#engineers h3 { font-size: 27px; line-height: 1.1; letter-spacing: -.02em; font-weight: 640; padding-top: 18px; }
+#engineers .ways li { border-color: #b9cbd6; }
 
 .part.how { grid-template-columns: clamp(270px, 27vw, 390px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px clamp(32px, 4vw, 64px); }
 .how .tell { align-self: end; }
