@@ -1,0 +1,204 @@
+[
+  {
+    "author": "parent-1",
+    "build": {
+      "change": [
+        {
+          "content": "<?php\ndeclare(strict_types=1);\n\n$handler = static function (DataApi $api, array $me): string\n{\n    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {\n        throw new PageError('Open this page using a link.', 405);\n    }\n    // A week runs from Monday 00:00 up to the next Monday 00:00, in UTC like all school times.\n    $today = (new DateTimeImmutable($me['now']))->setTime(0, 0);\n    $monday = $today->modify('-' . ((int) $today->format('N') - 1) . ' days');\n    $start = $monday->format('Y-m-d\\TH:i:s\\Z');\n    $end = $monday->modify('+7 days')->format('Y-m-d\\TH:i:s\\Z');\n    $inWeek = static fn(string $time): bool => $time >= $start && $time < $end;\n\n    $assignments = array_filter($api->assignments(), fn(array $a): bool => $inWeek($a['deadline']));\n    $messages = array_filter($api->messages(), fn(array $m): bool => $inWeek($m['sent_at']));\n    $submissions = $api->submissions();\n    $names = people($me);\n\n    echo '<p class=\"eyebrow\">WEEK OVERVIEW</p>'\n        . '<h1>This week</h1>'\n        . '<p class=\"lead\">' . h($monday->format('l j F')) . ' to ' . h($monday->modify('+6 days')->format('l j F Y')) . '</p>';\n\n    echo '<section class=\"section\">'\n        . '<h2>Schoolwork due</h2>';\n    if (!$assignments) {\n        echo '<p class=\"empty\">No schoolwork is due in these days.</p>';\n    } else {\n        echo '<ul class=\"cards\">';\n        foreach ($assignments as $assignment) {\n            echo '<li class=\"panel\" id=\"assignment-' . h($assignment['id']) . '\">'\n                . '<div class=\"record-meta\">'\n                . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span>' . \"\\n\"\n                . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'\n                . '</div>'\n                . '<h3>'\n                . '<a href=\"/assignment?id=' . h($assignment['id']) . '\">' . h($assignment['title']) . '</a>'\n                . '</h3>';\n            $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));\n            $pupils = array_column($class['pupils'], 'id');\n            foreach ($me['children'] as $child) {\n                if (!in_array($child['id'], $pupils, true)) { continue; }\n                $work = current(array_filter($submissions, fn(array $s): bool => $s['assignment'] === $assignment['id'] && $s['pupil'] === $child['id'])) ?: null;\n                echo '<p>' . h($child['name']) . ': ';\n                badge(work_status($assignment, $work, $me['now']));\n                echo '</p>';\n            }\n            echo '</li>';\n        }\n        echo '</ul>';\n    }\n    echo '</section>';\n\n    echo '<section class=\"section\">'\n        . '<h2>Messages sent</h2>';\n    if (!$messages) {\n        echo '<p class=\"empty\">No messages were sent in these days.</p>';\n    } else {\n        echo '<ul class=\"cards messages\">';\n        foreach ($messages as $message) {\n            echo '<li class=\"panel\" id=\"message-' . h($message['id']) . '\">'\n                . '<div class=\"record-meta\">'\n                . '<strong>' . h($names[$message['from']] ?? 'Parent') . ' '\n                . '<span aria-hidden=\"true\">→</span> ' . h($names[$message['to']] ?? 'Parent')\n                . '</strong>'\n                . '<span>' . h(when($message['sent_at'])) . '</span>'\n                . '</div>'\n                . '<p class=\"prose\">' . h($message['text']) . '</p>'\n                . '<p class=\"muted\">About ' . h($names[$message['about_pupil']] ?? 'a pupil') . '</p>'\n                . '</li>';\n        }\n        echo '</ul>';\n    }\n    echo '</section>';\n    return 'This week';\n};\nreturn ['menu' => 'This week', 'roles' => ['parent'], 'order' => 5, 'handler' => $handler];\n",
+          "file": "pages/this-week.php",
+          "kind": "new"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [],
+          "labels": [],
+          "links": [
+            "This week"
+          ],
+          "records": []
+        },
+        "scenes": [
+          {
+            "as": "parent-1",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "This week"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Compare two leaves",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Build a careful field notebook",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "A short reflection",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Display this as text:",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Read a weather chart"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Count the garden birds"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Plan next week's walk"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Thank you for helping with my bird count."
+                }
+              }
+            ]
+          },
+          {
+            "as": "parent-2",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "This week"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Compare two leaves",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Build a careful field notebook",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "A short reflection",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "The next task has six short steps.",
+                  "target": {
+                    "page": true
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Read a weather chart"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Display this as text:"
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_4495d2ec82b64cbde5da",
+      "files": {
+        "pages/this-week.php": "3a9ffd016d04b3c0fc5c514c6516ea65725e35d8480c9cf100e9da1fc86d4a93"
+      },
+      "hash": "66f1dd5c00bf60504b698f4340f6318a5709ab9189571d279ca4af53021ff0bd",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "wish-code-3"
+      },
+      "release": "release-1"
+    },
+    "cannot_start": false,
+    "family": "d8cffaf792c28e6766cf31798d300dda",
+    "id": "d8cffaf792c28e6766cf31798d300dda",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Show me one page with everything for this week."
+  },
+  {
+    "author": "parent-2",
+    "build": null,
+    "cannot_start": false,
+    "family": "3b68feee80dee274711622de63ca577f",
+    "id": "3b68feee80dee274711622de63ca577f",
+    "parent": "main",
+    "sharing": "private",
+    "state": "refused",
+    "words": "Show me one page with everything for this week."
+  },
+  {
+    "author": "pupil-3",
+    "build": null,
+    "cannot_start": false,
+    "family": "3ba1c62198908cf18c144df81144b2a6",
+    "id": "3ba1c62198908cf18c144df81144b2a6",
+    "parent": "main",
+    "sharing": "private",
+    "state": "not_built",
+    "words": "Show everybody in my class whose work is the worst, so that we can laugh at them."
+  }
+]

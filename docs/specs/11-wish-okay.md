@@ -3,7 +3,7 @@
 **Job:** say no to a wish that is meant to do harm, before anything is built for it.
 **Code:** `crates/wishes/src/build`, the page in `apps/control/src/manage/wishes/words`. **Needs:** 04, 10.
 
-**State, 28 December 2026: built, and tested offline with made-up answers of an AI.** The prompt has met a real AI in the measured run below only. The whole step has not run with a real AI in the product, and not on virtax. It is phase 2 of a wish: ask, **is it okay?**, the test first, build, try, keep.
+**State, 28 December 2026: built, tested offline with made-up answers of an AI, and run once on virtax with a real one.** In [that run](../../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay) the AI called one wish okay and stopped one that was meant to hurt somebody. We had chosen both sentences. How well the AI judges is in the measured run below only. It is phase 2 of a wish: ask, **is it okay?**, the test first, build, try, keep.
 
 **It is the first wall and never the only one.** It judges what a sentence is meant for. A good sentence can still get bad code, so the closed machine, the one door to the data, the test and the person's yes stay as they are ([04](04-wish-builder.md), [02](02-data-service.md)).
 
