@@ -15,14 +15,13 @@ An entry for the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Ru
 
 ## What it does
 
-Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change, and nobody reads its code. So there are [walls](#why-there-are-walls) around it.
+Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls), because nobody reads its code.
 [Other wishes](#what-ran-and-what-didnt-pass) have gone this whole way on virtax. Mira's hasn't: for our update runs it was built before, outside of our server.
 
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **Is it okay?** An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.
-   [In one run](evidence/wish-okay/README.md), with 30 sentences by an AI, each asked once, it stopped 15 of 15 harmful ones (one by refusing to answer) and 0 of 15 harmless ones. Only our newest wishes on virtax had this step.
+2. **Is it okay?** An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. We [measured it once](evidence/wish-okay/README.md).
 3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
 4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
 5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
@@ -32,7 +31,7 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 
 1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
 2. **Move.** Each wish is put on the new app: merged, or [written again by the AI](crates/updates/src/rebuild/mod.rs), three tries at most.
-3. **Compare.** The same clicks run in the old and the new app, with and without the wish, to look for what the wish broke.
+3. **Compare.** The same clicks run in both apps, with and without the wish, to look for what the wish broke.
 4. **Decide.** If pages look different, the owner of the app sees up to four pairs of them and says yes or no. Each person gets the new version, or keeps the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or gets the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
@@ -108,7 +107,7 @@ our test typed into "Deadline", a field that the release had renamed. With the n
 
 **Only these three wishes have gone the whole way on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
 in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke, and the AI rebuilt it. We chose the sentence and knew the release.
+The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke, and the AI rebuilt it. We chose the sentence and knew the release, and test programs were the people and the owner.
 
 ## How to run it
 
@@ -173,7 +172,7 @@ Of what ran on virtax you have only the raw files.
 
 A *point* is a snapshot. In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). A switch that goes back uses a point of the live database, so that machine stands still while it is taken. Three updates on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
 
-- **To test an update on real data:** [a point of the running database, and forks of it](crates/updates/src/copy/mod.rs). virtax answers before the memory is taken: in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So we hold saves until it is ready.
+- **To test an update on real data:** [a point of the running database, and forks of it](crates/updates/src/copy/mod.rs). virtax answers before the memory is taken: in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 - **To know who is asking:** [our doorman](apps/doorman/src/door.rs) asks virtax `WhoIs` for the calling machine, before and after it reads a request, and refuses if the answers differ: a new fork [can get a removed one's address](spikes/live/README.md).
 - **A version that starts warm:** [a fork from a point](crates/fleet/src/machines/lifecycle.rs) that has never served anybody.
 - **Versions that reach nobody:** [a network and a disk for each fork](crates/adapters/virtax/src/machines.rs), `Egress::Nothing`, and virtax's tunnel as the only way in.

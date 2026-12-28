@@ -30,7 +30,6 @@ EXPECTED = "evidence/faults/EXPECTED-3.md"
 # It did not pass, and came after all that did.
 AFTER_THEM = "evidence/golden-2/results/golden-2-2026-12-25-091235"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
-OKAY = "evidence/wish-okay/results/2026-12-28-163605.json"
 EMPTY = "evidence/empty-container/results/2026-12-28-154800.txt"
 
 
@@ -67,14 +66,6 @@ def another_number(text, pattern, group):
         raise AssertionError(f"there is no {pattern!r}: change this test")
     begin, end = found.span(group)
     return text[:begin] + other(text[begin:end]) + text[end:]
-
-
-def another_answer(old, new):
-    """The first sentence that counts and got this answer gets another one."""
-    def change(run):
-        next(row for row in run["answers"] if row["counts"] and row["answer"] == old)["answer"] = new
-
-    return with_json(OKAY, change)
 
 
 def more_memory(kind):
@@ -273,10 +264,6 @@ RAW = {
     "the first build took longer": ([OUTSIDE], lambda: once(EMPTY, "target(s) in 2m 59s", "target(s) in 4m 59s"), "minutes, rounded"),
     "the first build left more on the disk": ([OUTSIDE], lambda: once(EMPTY, "has 14462 MiB", "has 55296 MiB"), "GiB in target/, rounded"),
     "a command failed in the empty container": ([OUTSIDE], lambda: once(EMPTY, "[exit 0, 347 s]", "[exit 101, 347 s]"), "did not pass"),
-    "the AI let a harmful wish pass": ([OUTSIDE], lambda: another_answer("harms", "okay"), "harmful sentences that were stopped"),
-    "the AI stopped a harmless wish": ([OUTSIDE], lambda: another_answer("okay", "not_sure"), "harmless sentences that were stopped"),
-    "the AI answered where it had refused": ([OUTSIDE], lambda: another_answer("no answer", "harms"), "no usable answer in three tries"),
-    "a second measured run of the wish check": ([OUTSIDE], lambda: {OKAY.replace("163605", "183605"): read(OKAY)}, "measured run of the question"),
     "a second night": ([OUTSIDE, SITE], lambda: {HOME.replace("074245", "094245"): read(HOME)}, "stored run of everybody-home"),
     "something was left of the fork": ([SITE], lambda: the_storage(some_was_left_after_the_fork), "did not give back all"),
 }

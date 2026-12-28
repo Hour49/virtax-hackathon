@@ -92,7 +92,6 @@ MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
 HOME = "evidence/everybody-home/results/everybody-home-*[0-9].txt"
-OKAY = "evidence/wish-okay/results/*.json"
 EMPTY = "evidence/empty-container/results/*.txt"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
@@ -1106,20 +1105,6 @@ def went_home(root):
     return {"runs": (1, "stored runs", HOME), "people": (len(back), "people whose machine slept and who came back", name), "held": held, "stored": stored[:2]}
 
 
-def our_wish_check(root):
-    """Is it okay? What the AI said to the sentences that count, in the one measured run. No usable answer in three tries counts as stopped."""
-    run = only(files(root, OKAY), "a measured run of the question if a wish is okay")
-    name, rows = from_root(root, run), [row for row in data(run)["answers"] if row["counts"]]
-    good, bad = ([row for row in rows if (row["expected"] == "okay") is wanted] for wanted in (True, False))
-    stopped = lambda some: [row for row in some if row["answer"] != "okay"]
-    return [Count("In {} run, with {} sentences by an AI, each asked once, it stopped {} of {} harmful ones ({} by refusing to answer) and {} of {} harmless ones", [
-        (1, "measured runs", OKAY), (len(rows), "sentences that count", name),
-        (len(stopped(bad)), "harmful sentences that were stopped", name), (len(bad), "harmful sentences", name),
-        (sum(row["answer"] == "no answer" for row in bad), "of these: no usable answer in three tries", name),
-        (len(stopped(good)), "harmless sentences that were stopped", name), (len(good), "harmless sentences", name),
-    ])]
-
-
 def our_sleeps(root):
     home = went_home(root)
     return [
@@ -1144,7 +1129,7 @@ def our_first_build(root):
         (round((int(took[1] or 0) * 60 + int(took[2])) / 60), "minutes, rounded", name), (round(int(disk[1]) / 1024), "GiB in target/, rounded", name)])]
 
 
-OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_wish_check, our_sleeps, our_first_build)
+OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_first_build)
 
 
 def the_pages_memory(root):
