@@ -36,8 +36,9 @@ have five steps. The test holds the setting to the README's list.
 
 The test says that the stored files are what `draw.py` draws, that the steps in both pictures have the names and
 numbers of the README's lists, that what `request.svg` says is in the runs' own files, and that a picture loads
-nothing from outside. Only AI agents have looked at them yet: the one that drew them, the orchestrator and a reader, on
-28 December 2026, in a Chromium without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. How GitHub itself shows them was
+nothing from outside. Only AI agents have looked at them yet. The one that drew them did it on 28 December 2026 in a
+Chromium without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. The orchestrator saw
+stills of 800 pixels on both colours, and a reader stills of 800 pixels on the dark one. How GitHub itself shows them was
 not seen: the repository is private.
 
 **One picture for a light and a dark page.** The look has two grounds, a light sky and a dark earth, and each picture
