@@ -32,7 +32,7 @@ pub const AGAIN: &str = "again";
 
 const MAKE: &str = "Make a wish";
 const BUILDING: &str = "Building";
-const IS_IT_OKAY: &str = "Is it okay?";
+const CHECKING: &str = "Checking your wish";
 const READY: &str = "Ready: try it";
 const WHAT: &str = "What should be different?";
 pub const NO_AI: &str = "Wishes need an AI, and none is set up here. Everything else works.";
@@ -42,7 +42,7 @@ pub const NO_ANSWER: &str = "Something went wrong on our side, and we don't know
                          Send it again: it counts only once.";
 const GO_ON: &str = "<p class=\"quiet\">It can take a while. You can close this and go on. The button at the side tells \
                      you when it is ready.</p>";
-const YOURS: &str = "<p>Only your own app changed. You can go back at any time, here under \"Which app do you use?\".</p>";
+const YOURS: &str = "<p>Only your own app changed. You can go back at any time: press \"Make a wish\" and choose \"The normal app\".</p>";
 
 /// `/wish?list` has the names of the places on the page that is open.
 pub const LIST: &str = "list";
@@ -197,14 +197,10 @@ fn problem(text: &str) -> String {
     format!("<p class=\"problem\">{}</p>", escape(text))
 }
 
-/// Who reads the words. With a `note` of whoever runs this, only that one says it.
+/// What a wish changes, and who reads the words.
 fn who_reads(around: &Around<'_>) -> String {
-    let ours = match around.note {
-        Some(_) => "",
-        None => "An AI reads your words and builds it. ",
-    };
     format!(
-        "<p class=\"quiet\">{ours}Only your own app changes. You try it first, and you can always go back.</p>{}",
+        "<p class=\"quiet\">Only your own app changes, and you try it first.</p>{}",
         where_they_go(around.note)
     )
 }
@@ -244,7 +240,7 @@ pub fn point(code: Option<Secret<String>>, ways: Ways<'_>) -> Piece {
         ways.wish()
     );
     let below = format!(
-        "<p class=\"quiet\">The names that we know are underlined.</p>{}",
+        "<p class=\"quiet\">Click something underlined.</p>{}",
         act(&[list, back("Stop", ways)])
     );
     Piece {
@@ -525,7 +521,7 @@ fn steps(at: At, asks_if_okay: bool) -> String {
     // Not "okay": a later step can still say no.
     let was_asked = asks_if_okay.then_some((DONE, "We checked what your wish is for"));
     let (okay, building) = match at {
-        At::AsksIfOkay => (Some((NOW, IS_IT_OKAY)), (LATER, BUILDING)),
+        At::AsksIfOkay => (Some((NOW, CHECKING)), (LATER, BUILDING)),
         At::WritesTest | At::WritesCode | At::RunsTest | At::GetsReady => {
             (was_asked, (NOW, BUILDING))
         }
@@ -560,18 +556,21 @@ pub enum Keep {
 }
 
 const NOT_YET: &str = "You can keep it as soon as you see it here.";
+/// What each of the two buttons does.
+const YES_SAYS: &str = "Keep it: from then on it can save and send in your name. You can go back to the normal app at any time.";
+const NO_SAYS: &str =
+    "<p class=\"quiet\">No: it goes away for you, with what you saved while you tried it.</p>";
 
 /// The small strip on `try`, so that the change can be seen. **What a yes changes stands above the button,** because there is
-/// no second question.
+/// no second question. `look`: where the change is, as `Frame::where_to_look` says it. Markup.
 pub fn trying(
     words: &WishWords,
     it: &Trying,
-    why: Option<&Problem>,
+    look: &str,
     can_keep: Keep,
     ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
-    let why_not = why.map(|why| problem(&why.to_string()));
     let update = match &it.owner_checks {
         OwnerChecks::Fails { .. } => format!(
             "<p>This will probably not come along with the next update. {}</p>",
@@ -596,24 +595,24 @@ pub fn trying(
         ),
     };
     let (says_so, act) = match can_keep {
-        Keep::Now => {
-            let yes = "If you keep it: from then on it can save and send in your name.";
-            (yes, act(&[no, keep]))
-        }
+        Keep::Now => (YES_SAYS, act(&[no, keep])),
         Keep::NotYet => (NOT_YET, act(&[no])),
         Keep::Never => {
             let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
             (cant, act(&[no]))
         }
     };
+    // The normal app has nothing new.
+    let look = match can_keep {
+        Keep::Now | Keep::NotYet => format!("<p>{look}</p>"),
+        Keep::Never => String::new(),
+    };
     let below = format!(
-        "{}<p>{says_so}</p>{update}{act}\
-         <details><summary>More{decided}</summary>{}{}</details>",
-        why_not.unwrap_or_default(),
+        "{look}{NO_SAYS}<p>{says_so}</p>{update}{act}\
+         <details><summary>More{decided}</summary>{}{cards}</details>",
         quote(words),
-        cards,
     );
-    Piece::new("trying", "Keep it?", "You are trying it", below).says(says(why))
+    Piece::new("trying", "Keep it?", "You are trying it", below)
 }
 
 /// The frame beside the panel is not what the panel would be about: somebody else has signed in since, they try another version, or

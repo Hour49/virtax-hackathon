@@ -1,7 +1,9 @@
 //! What stands in the panel about the changes of others (spec 13): the two places `others` and `share`, and the trial of a change
 //! that somebody else has made. No I/O.
 
-use super::{GOES_AWAY, Keep, NOT_YET, Piece, READY, Ways, act, back, bright, hidden};
+use super::{
+    GOES_AWAY, Keep, NO_SAYS, NOT_YET, Piece, READY, Ways, YES_SAYS, act, back, bright, hidden,
+};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use crate::manage::shared::slots::{self, Line, SEES, wished_for};
 use crate::manage::shared::{Deed, EPOCH, VERSION};
@@ -61,9 +63,7 @@ pub fn trying(
             let deed = Deed::Yes(&it.version, it.epoch);
             let button = "<button class=\"main\">Keep it</button>";
             let keep = decides(TRIAL_YES, &deed, it, button, around);
-            let yes =
-                format!("{SEES} If you keep it: from then on it can save and send in your name.");
-            (yes, act(&[no, keep]))
+            (format!("{SEES} {YES_SAYS}"), act(&[no, keep]))
         }
         Keep::NotYet => (format!("{SEES} {NOT_YET}"), act(&[no])),
         Keep::Never => {
@@ -72,7 +72,7 @@ pub fn trying(
         }
     };
     let below = format!(
-        "<p>{says_so}</p>{act}<details><summary>More</summary>{}</details>",
+        "{NO_SAYS}<p>{says_so}</p>{act}<details><summary>More</summary>{}</details>",
         wished_for(name, &it.words)
     );
     Piece::new("trying", "Keep it?", "You are trying it", below)

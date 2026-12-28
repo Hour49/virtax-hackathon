@@ -8,7 +8,7 @@ use super::place::Spotted;
 use super::stands::Now;
 use super::widget::others::Places;
 use super::widget::{self, AGAIN, BECAUSE, Keep, LIST, POINT, POINTED, Piece, THEN, Ways};
-use super::words::{Around, Shows, WORDS};
+use super::words::{Around, Shows, WORDS, says};
 use super::{Answer, Asks, THE_APP, USE, VIEW, WISH, Wishes, card_at};
 use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
 use crate::manage::shared::{EPOCH, STOP, TRY};
@@ -349,11 +349,18 @@ impl Wishes {
         if !is(&frame.version, &trying.wish) {
             return self.stale(asks, true);
         }
-        let can_keep = keep_of(frame, &trying.wish);
+        if asks.query("no").is_none() {
+            let look = self.parts.frame.where_to_look(&trying.wish).await;
+            let can_keep = keep_of(frame, &trying.wish);
+            return self.piece(asks, "", |around| {
+                let piece = widget::trying(words, trying, &look, can_keep, ways, around);
+                match why {
+                    Some(why) => piece.because((says(Some(why)), &why.to_string())),
+                    None => piece,
+                }
+            });
+        }
         self.piece(asks, "", |around| {
-            if asks.query("no").is_none() {
-                return widget::trying(words, trying, why, can_keep, ways, around);
-            }
             let card = asks
                 .card()
                 .and_then(|number| card_at(&trying.cards, number));

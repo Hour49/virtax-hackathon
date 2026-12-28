@@ -320,7 +320,7 @@ A new set of files gets its container when the first page is asked for, usually 
 
 Nothing in them is copied or changed after they are made. Two things have to hold:
 
-1. **A new, optional text in `Ai`,** in place of "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private." In the demo that isn't true. `None` leaves the page as it is.
+1. **A new, optional text in `Ai`,** in place of "An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private." In the demo that isn't true. `None` leaves the page as it is.
 2. The form for a wish stays a `POST` to `/wish` with the field `words`, the two answers stay at `/trial/yes` and `/trial/no`, and the way back at `/use`.
 
 #### What the start prints for it
