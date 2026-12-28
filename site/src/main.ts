@@ -1,4 +1,4 @@
-import { BEATS, LAST, NAMES, PEOPLE, STEPS, alive, clamp, doneOf, ease, indexOf, lerp, madeSoFar, momentAt, testNow, update, wish, type Moment, type Who, type Whose } from './story'
+import { BEATS, LAST, NAMES, PEOPLE, STEPS, alive, clamp, doneOf, ease, indexOf, lerp, momentAt, testNow, update, wish, type Moment, type Who, type Whose } from './story'
 import { Follow, Player } from './player'
 import { layoutOf, type Layout, type Place, type Rect } from './layout'
 import { drawTree, growth } from './tree'
@@ -12,7 +12,7 @@ import { find, s, say, set } from './dom'
 const el = <T extends Element>(id: string, kind: { new (): T }): T => find(`#${id}`, kind)
 const stage = el('stage', HTMLElement), ink = el('ink', HTMLCanvasElement), svg = el('scene', SVGSVGElement), title = el('title', HTMLElement), see = el('see', HTMLElement), behind = el('behind', HTMLElement), turn = el('turn', HTMLButtonElement)
 const above = el('above', HTMLElement), below = el('below', HTMLElement), app = el('app', HTMLElement), whoseApp = el('whose', HTMLElement), people = el('people', HTMLElement), ground = el('ground', HTMLButtonElement)
-const at = el('at', HTMLInputElement), core = el('core', SVGSVGElement), steps = el('steps', HTMLOListElement), origin = el('origin', HTMLElement), count = el('count', HTMLElement), playShape = el('play-shape', SVGPathElement), play = el('play', HTMLButtonElement), tip = el('tip', HTMLElement)
+const at = el('at', HTMLInputElement), core = el('core', SVGSVGElement), steps = el('steps', HTMLOListElement), origin = el('origin', HTMLElement), playShape = el('play-shape', SVGPathElement), play = el('play', HTMLButtonElement), tip = el('tip', HTMLElement)
 const zoomBox = el('zoom', HTMLElement), zoomTitle = el('zoom-title', HTMLElement), zoomSays = el('zoom-says', HTMLElement), zoomCode = el('zoom-code', HTMLAnchorElement), zoomRaw = el('zoom-raw', HTMLAnchorElement), zoomDots = el('zoom-dots', HTMLElement), whens = el('whens', HTMLElement), close = el('close', HTMLButtonElement)
 const REPO = 'https://github.com/Bogzx/virtax-hackathon/blob/main/'
 
@@ -39,7 +39,7 @@ function place(l: Layout, x: number, y: number): Place { const k = camera.k; ret
 function windowAt(l: Layout, m: Moment): Rect {
   const large = fore.value, head = l.wide ? 38 : 30
   if (l.wide) {
-    const from = l.trunk + l.spread * 2.62 + 22, right = l.W - l.pad - (1 - large) * clamp(view.value * 2) * 96, small = Math.min(right - from, 500, Math.max(0, (l.ground - 92 - head - 20) * 1.6)), big = right - (l.pad + l.spread * 5.1 + 46), w = Math.max(0, lerp(small, big, large))
+    const from = l.trunk + l.outer + l.paper / 2 + 26, right = l.W - l.pad - (1 - large) * clamp(view.value * 2) * 96, small = Math.min(right - from, 500, Math.max(0, (l.ground - 92 - head - 20) * 1.6)), big = right - (l.pad + l.outer * 2 + l.paper + 34), w = Math.max(0, lerp(small, big, large))
     const h = Math.min(w / 1.6, l.ground - 92 - head - 26), y = lerp(clamp((l.ground - h - head) / 2 - 10, 80, 999), 84, large); return { x: right - w - (1 - large) * Math.max(0, (right - from - small) / 2), y, w, h: h + head }
   }
   const top = above.offsetTop + above.offsetHeight + 12, h = Math.max(0, Math.min(l.ground - top - (view.value < 0.4 ? l.tall * 0.86 : 16) - head, (l.W - 32) / 1.45)), w = Math.min(l.W - 32, Math.max(h * 1.6, l.W - 32)); void m
@@ -70,12 +70,12 @@ function drawStrips(l: Layout, m: Moment, hung: ReturnType<typeof drawTree>['hun
     // The first wish is written beside the button. Then it is pinned to the trunk, and in the end it hangs from the branch that has grown for it.
     const start = inWish ? 1 - ease((m.p - indexOf('red')) * 5) : 0, pinned = inWish ? 1 - ease(doneOf(m, 'keep') * 1.5) : 0
     const written = m.index === 0 ? clamp(m.t * 1.35) : 1, open = !small || (who === focus && l.wide) || start > 0.3
-    const width = start > 0.3 ? Math.min(l.wide ? 250 : 210, l.textW) : open ? (small ? 128 : clamp(l.spread - 6, 60, 98)) : clamp(l.spread - 8, 56, 84); b.style.width = `${width}px`; b.classList.toggle('folded', !open); b.classList.toggle('large', start > 0.3); b.classList.toggle('told', !inWish && doneOf(m, 'switch') > 0.5)
+    const width = start > 0.3 ? Math.min(l.wide ? 250 : 210, l.textW) : open ? (small ? 150 : l.paper) : l.wide ? 86 : 62; b.style.width = `${width}px`; b.classList.toggle('folded', !open); b.classList.toggle('large', start > 0.3); b.classList.toggle('told', !inWish && doneOf(m, 'switch') > 0.5)
     say(words, sentence.slice(0, Math.ceil(sentence.length * written)) || ' ')
     const tipAt = hung[who].at, hang = { x: tipAt.x, y: tipAt.y + 6 }, nail = { x: l.trunk + 2, y: l.ground - l.tall * 0.4 }, desk = { x: l.pad + width / 2 + 3, y: above.offsetTop + see.offsetTop + see.offsetHeight + (l.wide ? 24 : 12) }
     let x = lerp(hang.x, nail.x, pinned), y = lerp(hang.y, nail.y, pinned); x = lerp(x, desk.x, start); y = lerp(y, desk.y, start)
     const tilt = { mira: -2.4, iona: 1.7, cai: -1.7, elia: 2.3 }[who] + Math.sin(up * Math.PI * 3) * 7 * (1 - up); b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%) rotate(${tilt.toFixed(2)}deg)`
-    const o = there ? (start > 0.3 ? 1 : seen) : 0; b.style.opacity = String(o); b.style.visibility = o > 0.02 ? 'visible' : 'hidden'; b.style.zIndex = who === focus ? '2' : '1'; b.setAttribute('aria-pressed', String(!inWish && focus === who))
+    const o = there ? (start > 0.3 ? 1 : seen) : 0; b.style.opacity = String(o); b.style.visibility = o > 0.02 ? 'visible' : 'hidden'; b.style.zIndex = who === focus ? '3' : who === 'mira' || who === 'cai' ? '2' : '1'; b.setAttribute('aria-pressed', String(!inWish && focus === who))
   }
 }
 
@@ -85,14 +85,13 @@ function drawWords(l: Layout, m: Moment): void {
   turn.hidden = !waits; if (m.beat.turn) say(turn, m.beat.turn); turn.classList.toggle('after-paper', first)
   above.style.opacity = String((high ? 0 : 1) * (1 - into.value)); above.style.visibility = high || into.value > 0.98 ? 'hidden' : 'visible'
   const dark = clamp((l.H - l.ground - 90) / 120); below.style.opacity = String(dark * (1 - into.value)); below.style.visibility = dark > 0.02 && into.value < 0.98 ? 'visible' : 'hidden'; below.style.transform = `translateY(${l.server + (l.wide ? l.band + 18 : -76)}px)`
-  const now = alive(m).filter((a) => a.out === 0).length; say(count, `${now} machines run now. This run has made ${madeSoFar(m)} so far.`)
   // Behind it, the button of the visitor's turn stands under the lower sentence.
   if (high && waits && into.value < 0.5) below.append(turn); else if (turn.parentElement !== above) above.append(turn)
   for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'Doorman'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: dark * (e === dataName && !l.wide ? 0 : 1) }) }
 }
 function drawDoors(l: Layout, m: Moment): void {
   const dark = clamp((l.H - l.ground - 200) / 120), room_ = l.wide ? 104 : 92, inUpdate = m.beat.run === 'update', five = m.beat.step === 'Compare' && m.beat.who !== 'cai' && m.beat.who !== undefined
-  const where: Record<Zone, [number, number, boolean]> = { server: [l.pad + (l.wide ? 122 : 100), l.server + l.band / 2, true], doorman: [l.pad + (l.wide ? 122 : 100), l.door + l.band / 2, true], snapshot: [l.snapshot.x + l.drum * 1.05 + 10, l.data, inUpdate && l.wide && doneOf(m, 'copy') > 0.6 && m.index < indexOf('switch')], five: [l.wide ? l.test(4) + l.testW / 2 - room_ : l.W - l.pad - 92, l.testY - l.testW * 0.31 - (l.wide ? 22 : 40), five], switch: [l.wide ? l.store.x + l.drum * 1.25 + 12 : l.W - 110, l.data, m.beat.step === 'Switch'] }
+  const where: Record<Zone, [number, number, boolean]> = { server: [l.pad + (l.wide ? 122 : 100), l.server + l.band / 2, true], doorman: [l.pad + (l.wide ? 122 : 100), l.door + l.band / 2, true], snapshot: [l.snapshot.x + l.drum * 1.05 + 10, l.data, inUpdate && l.wide && doneOf(m, 'copy') > 0.6 && m.index < indexOf('switch')], five: [l.wide ? l.test(4) + l.testW / 2 - room_ : l.W - l.pad - 92, l.testY - l.testW * 0.5 - (l.wide ? 22 : 40), five], switch: [l.wide ? l.store.x + l.drum * 1.25 + 12 : l.W - 110, l.data, m.beat.step === 'Switch'] }
   for (const z of Object.keys(where) as Zone[]) { const [x, y, there] = where[z], o = there ? dark * (1 - into.value * 1.5) : 0, b = doors[z]; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-50%)`; b.style.opacity = String(clamp(o)); b.style.visibility = o > 0.05 ? 'visible' : 'hidden' }
 }
 

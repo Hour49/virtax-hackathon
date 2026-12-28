@@ -1,7 +1,7 @@
 import { BEATS, PEOPLE, ease, lerp, momentAt, update, wish, type Moment, type Who, type Whose } from './story'
 import { ORDER, type Layout, type Place } from './layout'
 import { chance, crooked, limb, type Curve } from './draw'
-import { BAND, BARK, DEEP, EARTH, WHOSE } from './colours'
+import { BAND, DEEP, EARTH, ON_EARTH, WHOSE } from './colours'
 
 /** Which second of the story each page view of the run falls into. */
 const before = BEATS.map((_, i) => BEATS.slice(0, i).reduce((a, b) => a + b.seconds, 0))
@@ -17,7 +17,7 @@ const views: View[] = [
 ].flatMap((v) => (v.at === null ? [] : [{ at: v.at, who: v.who }])).sort((a, b) => a.at - b.at)
 const TAKES = 1.5
 
-export type Roots = { live: Map<string, { x: number; y: number; w: number; under: number; whose: Whose; here: number; dim: number }>; tests: { x: number; y: number; w: number; whose: Whose; plain: boolean; here: number; dim: number; n: number; wrong: boolean; data: Place | null }[]; store: Place | null; snapshot: number }
+export type Roots = { live: Map<string, { x: number; y: number; w: number; whose: Whose; here: number; dim: number }>; tests: { x: number; y: number; w: number; whose: Whose; plain: boolean; here: number; dim: number; n: number; wrong: boolean; data: Place | null }[]; store: Place | null; snapshot: number }
 
 /** The earth with its bands, and the roots: each goes from the trunk through our server to a machine, and on through the doorman to the data. */
 export function drawRoots(g: CanvasRenderingContext2D, l: Layout, m: Moment, r: Roots, trunkW: number, seen: number, lit: Who | null, t: number): void {
@@ -31,6 +31,8 @@ export function drawRoots(g: CanvasRenderingContext2D, l: Layout, m: Moment, r: 
   for (let i = 0; i < 70; i++) { const x = any() * l.W, y = l.server + 50 + any() * (l.H - l.server - 70), s = 1.2 + any() * 2.6; g.globalAlpha = seen * 0.55; g.beginPath(); g.ellipse(x, y, s * 1.5, s, any() * 3, 0, 7); g.fill() }
   g.globalAlpha = seen; wave(l.server, l.band, 1, BAND); wave(l.door, l.band, 4, BAND)
   const strength = (w: Whose, dim: number): number => (lit ? (w === lit ? 1 : 0.22) : dim)
+  // The doorman is one door: whatever a machine wants from the data goes through it.
+  const gate = (x: number, w: number): void => { g.fillStyle = EARTH; g.fillRect(x - w, l.door - 4, w * 2, l.band + 8); g.fillStyle = ON_EARTH; g.fillRect(x - w - 1.5, l.door - 4, 3, l.band + 8); g.fillRect(x + w - 1.5, l.door - 4, 3, l.band + 8) }
   const root = (c: Curve, w0: number, w1: number, a: string, b: string, seed: number, grown: number, alpha: number, much = 7): void => {
     if (grown < 0.015 || alpha < 0.01) return
     const s = g.createLinearGradient(c[0].x, c[0].y, c[3].x, c[3].y || c[0].y + 1); s.addColorStop(0, a); s.addColorStop(0.42, b); g.globalAlpha = seen * alpha; g.fillStyle = s; limb(g, c, w0, w1, seed, much, grown)
@@ -38,27 +40,29 @@ export function drawRoots(g: CanvasRenderingContext2D, l: Layout, m: Moment, r: 
     g.strokeStyle = b; g.lineWidth = 1.1; g.globalAlpha = seen * alpha * 0.45; const some = chance(Math.round(seed * 1000) + 3)
     for (let i = 0; i < 6; i++) { const u = 0.14 + some() * 0.78; if (u > grown) continue; const p = crooked(c, u, seed, much), d = some() < 0.5 ? -1 : 1, n = 7 + some() * 15; g.beginPath(); g.moveTo(p.x, p.y); g.quadraticCurveTo(p.x + d * n * 0.5, p.y + 1, p.x + d * n, p.y + n * (0.35 + some() * 0.6)); g.stroke() }
   }
-  const down = new Map<Who | 'everyone', [Curve, number]>(), store = r.store, drumTop = store ? store.y - l.drum * 0.9 : 0, on2 = new Map<Who | 'everyone', [Curve, number]>()
-  const start = (i: number): Place => ({ x: l.trunk + (i - 2) * trunkW * 0.42, y: l.ground - 1 })
+  const down = new Map<Who | 'everyone', [Curve, number]>(), store = r.store, doorTop = l.door + 2, on2 = new Map<Who | 'everyone', [Curve, number]>()
+  const start = (i: number): Place => ({ x: l.trunk + (i - 2) * trunkW * 0.27, y: l.ground - 1 })
   ORDER.forEach((who, i) => {
     const b = r.live.get(who); if (!b) return
-    const a = start(i), y = b.y - b.w * 0.31 - 3, c: Curve = [a, { x: a.x + (i - 2) * 8, y: lerp(a.y, y, 0.42) }, { x: b.x - (i - 2) * 4, y: lerp(a.y, y, 0.42) }, { x: b.x, y }], alpha = strength(b.whose, b.dim) * b.here
-    root(c, trunkW * (who === 'everyone' ? 0.52 : 0.4), l.wide ? 7 : 4.5, BARK, WHOSE[b.whose], i + 0.3, ease(b.here), alpha, l.wide ? 10 : 4); down.set(who, [c, i + 0.3])
-    if (store) { const y0 = b.y + b.w * 0.31 + b.under, e: Curve = [{ x: b.x, y: y0 }, { x: b.x, y: lerp(y0, drumTop, 0.55) }, { x: lerp(b.x, store.x, 0.7), y: lerp(y0, drumTop, 0.55) }, { x: store.x + (i - 2) * l.drum * 0.34, y: drumTop }]; root(e, l.wide ? 5.5 : 3.5, 2.6, WHOSE[b.whose], WHOSE[b.whose], i + 5.1, ease(b.here * 1.2 - 0.2), alpha, l.wide ? 8 : 3); on2.set(who, [e, i + 5.1]) }
+    const a = start(i), y = b.y - b.w * 0.5, c: Curve = [a, { x: a.x + (i - 2) * 8, y: lerp(a.y, y, 0.42) }, { x: b.x - (i - 2) * 4, y: lerp(a.y, y, 0.42) }, { x: b.x, y }], alpha = strength(b.whose, b.dim) * b.here
+    root(c, trunkW * (who === 'everyone' ? 1.2 : 0.42), who === 'everyone' ? (l.wide ? 14 : 7) : l.wide ? 8 : 4.5, WHOSE[b.whose], WHOSE[b.whose], i + 0.3, ease(b.here), alpha, l.wide ? 10 : 4); down.set(who, [c, i + 0.3])
+    if (store) { const y0 = b.y + b.w * 0.54, e: Curve = [{ x: b.x, y: y0 }, { x: b.x, y: lerp(y0, doorTop, 0.85) }, { x: lerp(b.x, store.x, 0.8), y: lerp(y0, doorTop, 0.45) }, { x: store.x + (i - 2) * (l.wide ? 5 : 3), y: doorTop }]; root(e, l.wide ? 5.5 : 3.5, 2.6, WHOSE[b.whose], WHOSE[b.whose], i + 5.1, ease(b.here * 1.2 - 0.2), alpha, l.wide ? 8 : 3); on2.set(who, [e, i + 5.1]) }
   })
+  if (store) { const w = l.wide ? 19 : 12; gate(store.x, w); root([{ x: store.x, y: doorTop - 1 }, { x: store.x - 3, y: lerp(doorTop, store.y, 0.4) }, { x: store.x + 3, y: lerp(doorTop, store.y, 0.7) }, { x: store.x, y: store.y - l.drum * 0.8 }], l.wide ? 17 : 10, l.wide ? 13 : 8, WHOSE.database, WHOSE.database, 9.9, 1, lit ? 0.35 : 1, 2) }
   if (r.snapshot > 0 && store) root([{ x: store.x + l.drum * 1.2, y: store.y }, { x: lerp(store.x, l.snapshot.x, 0.4), y: store.y + 16 }, { x: lerp(store.x, l.snapshot.x, 0.7), y: store.y - 14 }, { x: l.snapshot.x - l.drum * 1.2, y: store.y }], 6, 3.5, WHOSE.database, WHOSE.database, 3.3, r.snapshot, lit ? 0.3 : 1, 5)
   // A fork is a new tip: the app's grows from the root of the wish, the one of the data from the snapshot.
   for (const w of r.tests) {
-    const from = ORDER.indexOf(w.plain ? 'everyone' : (w.whose as Who)), mother = down.get(ORDER[from]!), c0 = mother ? crooked(mother[0], 0.55, mother[1], l.wide ? 10 : 4) : start(from), y = w.y - w.w * 0.31 - 3, tint = w.wrong ? '#ff7a66' : w.plain ? '#9aa3c9' : WHOSE[w.whose], alpha = strength(w.whose, w.dim) * w.here
+    const from = ORDER.indexOf(w.plain ? 'everyone' : (w.whose as Who)), mother = down.get(ORDER[from]!), c0 = mother ? crooked(mother[0], 0.55, mother[1], l.wide ? 10 : 4) : start(from), y = w.y - w.w * 0.5, tint = w.wrong ? '#ff7a66' : w.plain ? '#9aa3c9' : WHOSE[w.whose], alpha = strength(w.whose, w.dim) * w.here
     const lane = l.server + l.band + 9 + w.n * (l.wide ? 6 : 3)
-    root([c0, { x: lerp(c0.x, w.x, 0.3), y: lane - 4 }, { x: w.x, y: lane - 6 }, { x: w.x, y }], l.wide ? 6 : 3.6, l.wide ? 4.5 : 3, mother ? tint : BARK, tint, w.n + 11.7, ease(w.here * 1.1), alpha, l.wide ? 7 : 3)
+    root([c0, { x: lerp(c0.x, w.x, 0.3), y: lane - 4 }, { x: w.x, y: lane - 6 }, { x: w.x, y }], l.wide ? 6 : 3.6, l.wide ? 4.5 : 3, tint, tint, w.n + 11.7, ease(w.here * 1.1), alpha, l.wide ? 7 : 3)
     if (w.data) {
-      const y0 = w.y + w.w * 0.31 + (l.wide ? 25 : 20), end = { x: w.data.x, y: l.data - l.drum * 0.8 }, c: Curve = [{ x: w.x, y: y0 }, { x: w.x, y: lerp(y0, end.y, 0.4) }, { x: end.x, y: lerp(y0, end.y, 0.6) }, end]; root(c, 4, 2.6, tint, tint, w.n + 17.2, ease(w.here * 1.3 - 0.3), alpha, 5)
+      gate(w.x, l.wide ? 9 : 6); const y0 = w.y + w.w * 0.54, end = { x: w.data.x, y: l.data - l.drum * 0.8 }, c: Curve = [{ x: w.x, y: y0 }, { x: w.x, y: lerp(y0, end.y, 0.4) }, { x: end.x, y: lerp(y0, end.y, 0.6) }, end]; root(c, 4, 2.6, tint, tint, w.n + 17.2, ease(w.here * 1.3 - 0.3), alpha, 5)
       if (r.snapshot > 0) root([{ x: l.snapshot.x + l.drum, y: l.snapshot.y + 4 }, { x: lerp(l.snapshot.x, w.data.x, 0.35), y: l.data + l.drum * 1.7 + w.n * 3 }, { x: lerp(l.snapshot.x, w.data.x, 0.75), y: l.data + l.drum * 1.7 + w.n * 3 }, { x: w.data.x, y: l.data + l.drum * 0.7 }], 4, 2.2, WHOSE.database, WHOSE.database, w.n + 23.4, ease(w.here * 1.2), alpha * 0.8, 4)
       // The same clicks go through all of these worlds at the same time.
       if (w.here > 0.97 && w.dim > 0.6) for (let i = 0; i < 2; i++) { const u = (t * 0.75 + i / 2) % 1, p = crooked(c, u, w.n + 17.2, 5); g.globalAlpha = seen * alpha; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(p.x, p.y, l.wide ? 3.2 : 2.3, 0, 7); g.fill() }
     }
   }
+  g.globalAlpha = seen
   // Each pulse is one page that somebody opened in the run: down to the machine, on to the data, and back.
   const now = secondOf(m.p)
   for (const v of views) {

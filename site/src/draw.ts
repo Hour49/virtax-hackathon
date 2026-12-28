@@ -29,10 +29,13 @@ export function limb(g: CanvasRenderingContext2D, c: Curve, w0: number, w1: numb
   for (let i = side.length - 1; i >= 0; i--) g.lineTo(side[i]!.x, side[i]!.y)
   g.closePath(); g.fill()
 }
+/** Wood with an outline: first all of the lines, then all of the fillings, so that where limbs meet no line runs through. */
+export type Wood = { c: Curve; w0: number; w1: number; seed: number; much: number; grown?: number }
+export function wood(g: CanvasRenderingContext2D, all: Wood[], fill: string, line: string, thick: number): void {
+  g.fillStyle = line; for (const q of all) limb(g, q.c, q.w0 + thick * 2, q.w1 + thick * 2, q.seed, q.much, q.grown)
+  g.fillStyle = fill; for (const q of all) limb(g, q.c, q.w0, q.w1, q.seed, q.much, q.grown)
+}
 export function leaf(g: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void {
   const s = Math.sin(angle), c = Math.cos(angle), at = (a: number, b: number): [number, number] => [x + (a * c + b * s) * size, y + (a * s - b * c) * size]
-  g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(...at(-7, 5), ...at(-7, 15), ...at(0, 23)); g.bezierCurveTo(...at(7, 15), ...at(6, 5), x, y); g.fill()
+  g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(...at(-7, 5), ...at(-7, 15), ...at(0, 23)); g.bezierCurveTo(...at(7, 15), ...at(6, 5), x, y); g.fill(); g.stroke()
 }
-const parsed = new Map<string, [number, number, number]>()
-const rgb = (hex: string): [number, number, number] => { let c = parsed.get(hex); if (!c) { const n = parseInt(hex.slice(1), 16); c = [n >> 16, (n >> 8) & 255, n & 255]; parsed.set(hex, c) } return c }
-export const mix = (a: string, b: string, t: number, alpha = 1): string => { const p = rgb(a), q = rgb(b), k = clamp(t); return `rgba(${p.map((v, i) => Math.round(lerp(v, q[i]!, k))).join()},${alpha})` }
