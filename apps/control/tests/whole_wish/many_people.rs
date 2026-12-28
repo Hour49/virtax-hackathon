@@ -2,7 +2,9 @@
 //! and again. Then it is counted in the database and on everybody's pages. Is a save lost or there twice? Does somebody
 //! see a row of another team, or a tick of somebody else?
 //!
-//! `whole-wish.sh many` starts it. Each save is one line in the file `VX_WISH_RAW`.
+//! `whole-wish.sh many` starts it. Each save is one line in the file `VX_WISH_RAW`. With `VX_WISH_STATEMENTS`, another
+//! file, Postgres logs its statements while everybody saves, so that `evidence/team-app-many/waiting.py` can say how long
+//! saves wait for each other.
 
 use crate::person::{Page, Person};
 use crate::stage::{Open, Server, setting};
@@ -11,8 +13,9 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::{Barrier, Semaphore};
@@ -222,12 +225,12 @@ impl Somebody {
         button: &str,
         typed: &[(&str, &str)],
         all: &Together,
-    ) -> (u16, u128) {
+    ) -> (u16, Took) {
         all.ready.wait().await;
-        let since = Instant::now();
+        let (at, since) = (SystemTime::now(), Instant::now());
         let page = self.browser.presses(form, button, typed).await;
-        let ms = since.elapsed().as_millis();
-        (self.looks_at(page).status, ms)
+        let took = Took::since(at, since);
+        (self.looks_at(page).status, took)
     }
 
     async fn gets_their_wish(mut self, room: Arc<Semaphore>) -> Self {
@@ -260,6 +263,25 @@ enum Told {
     Saved,
 }
 
+/// In milliseconds.
+#[derive(Debug, Clone, Copy)]
+struct Took {
+    /// When they pressed, since 1970, as the log of Postgres has it.
+    at: u128,
+    /// From the press to the page that comes after it.
+    ms: u128,
+}
+
+impl Took {
+    fn since(at: SystemTime, since: Instant) -> Self {
+        let at = at.duration_since(SystemTime::UNIX_EPOCH).unwrap();
+        Self {
+            at: at.as_millis(),
+            ms: since.elapsed().as_millis(),
+        }
+    }
+}
+
 /// One save of one person: what they typed, and what they were told.
 #[derive(Debug, Clone)]
 struct Save {
@@ -270,8 +292,7 @@ struct Save {
     /// The rows that it makes, in the words of `rows_there`.
     rows: Vec<String>,
     status: u16,
-    /// From the press to the page that comes after it.
-    ms: u128,
+    took: Took,
 }
 
 impl Save {
@@ -311,15 +332,15 @@ async fn comments(one: &mut Somebody, team: &Team, round: usize, all: &Together)
     let typed = [("text", &*words)];
     let mut second = one.browser.clone();
     all.ready.wait().await;
-    let since = Instant::now();
+    let (at, since) = (SystemTime::now(), Instant::now());
     let press = async |browser: &mut Person| {
         let page = browser.presses(&form, "Send comment", &typed).await;
-        (page, since.elapsed().as_millis())
+        (page, Took::since(at, since))
     };
     let pressed = tokio::join!(press(&mut one.browser), press(&mut second));
     // Both are the same save, so there is one row for the two of them.
     let row = format!("comment|{task}|{}|{words}", one.id);
-    [pressed.0, pressed.1].map(|(page, ms)| {
+    [pressed.0, pressed.1].map(|(page, took)| {
         let page = one.looks_at(page);
         Save {
             round,
@@ -328,7 +349,7 @@ async fn comments(one: &mut Somebody, team: &Team, round: usize, all: &Together)
             app: one.has.name(),
             rows: vec![row.clone()],
             status: page.status,
-            ms,
+            took,
         }
     })
 }
@@ -383,7 +404,7 @@ async fn works(one: &mut Somebody, team: &Team, round: usize, all: &Together) ->
         ("assignee", "Nobody yet"),
         ("priority", "Normal"),
     ];
-    let (status, ms) = one.presses(&form, button, &typed, all).await;
+    let (status, took) = one.presses(&form, button, &typed, all).await;
     Save {
         round,
         kind,
@@ -391,7 +412,7 @@ async fn works(one: &mut Somebody, team: &Team, round: usize, all: &Together) ->
         app: one.has.name(),
         rows,
         status,
-        ms,
+        took,
     }
 }
 
@@ -412,7 +433,7 @@ async fn moves(one: &mut Somebody, team: &Team, round: usize, all: &Together) ->
     let form = one.opens(&format!("/task?id={task}")).await;
     let (state, words) = STATES[(round + 1) % STATES.len()];
     let typed = [("state", words)];
-    let (status, ms) = one.presses(&form, "Save state", &typed, all).await;
+    let (status, took) = one.presses(&form, "Save state", &typed, all).await;
     Some(Save {
         round,
         kind: "move of the same task",
@@ -420,7 +441,7 @@ async fn moves(one: &mut Somebody, team: &Team, round: usize, all: &Together) ->
         app: one.has.name(),
         rows: vec![format!("move|{task}|{}|{state}", one.id)],
         status,
-        ms,
+        took,
     })
 }
 
@@ -593,16 +614,21 @@ async fn counts_right(server: &Server, people: &mut [Somebody]) {
 
 /// One line for each save, one with the rows that the database has, and one for the whole, in the file for the raw output.
 /// The last one is printed too.
-fn write_down(saves: &[Save], there: &[String], [pages, waited]: [usize; 2], versions: usize) {
+fn write_down(
+    saves: &[Save],
+    there: &[String],
+    [pages, waited]: [usize; 2],
+    [people, versions]: [usize; 2],
+) {
     let mut lines = Vec::new();
     let mut kinds: BTreeMap<&str, Vec<&Save>> = BTreeMap::new();
     for save in saves {
         kinds.entry(save.kind).or_default().push(save);
         lines.push(json!({"round": save.round + 1, "kind": save.kind, "person": save.person, "app": save.app,
-            "rows": save.rows, "status": save.status, "ms": save.ms}));
+            "rows": save.rows, "status": save.status, "at": save.took.at, "ms": save.took.ms}));
     }
     let kinds = kinds.into_iter().map(|(kind, saves)| {
-        let mut times: Vec<_> = saves.iter().map(|save| save.ms).collect();
+        let mut times: Vec<_> = saves.iter().map(|save| save.took.ms).collect();
         times.sort_unstable();
         let mut answers: BTreeMap<String, usize> = BTreeMap::new();
         for save in &saves {
@@ -613,7 +639,7 @@ fn write_down(saves: &[Save], there: &[String], [pages, waited]: [usize; 2], ver
         (kind.to_owned(), summary)
     });
     let kinds: serde_json::Map<_, _> = kinds.collect();
-    let whole = json!({"people": 60, "versions": versions, "rounds": ROUNDS, "pages_looked_at": pages, "app_is_starting": waited, "saves": kinds});
+    let whole = json!({"people": people, "versions": versions, "rounds": ROUNDS, "pages_looked_at": pages, "app_is_starting": waited, "saves": kinds});
     println!("many people: {whole}");
     lines.push(json!({"rows_in_the_database": there}));
     lines.push(whole);
@@ -690,10 +716,48 @@ async fn get_their_wishes(
     (people, versions.len())
 }
 
+/// Postgres logs each statement from now on, with the time in milliseconds, its process and the ID of the person. Only here,
+/// where all people are invented: our own server never logs that (`infra/images/postgres/postgresql.conf`).
+fn logs_statements(server: &Server) {
+    for (name, value) in [
+        ("log_line_prefix", "%n %p "),
+        // Without it, the lines with the parameters are left out.
+        ("log_error_verbosity", "default"),
+        ("log_parameter_max_length", "64"),
+        ("log_min_duration_statement", "0"),
+    ] {
+        server.sql(&format!("ALTER SYSTEM SET {name} = '{value}'"));
+    }
+    server.sql("SELECT pg_reload_conf()");
+}
+
+/// What Postgres logged while everybody saved. `evidence/team-app-many/waiting.py` reads it.
+fn write_statements(server: &Server, file: &str) {
+    server.sql("ALTER SYSTEM RESET ALL");
+    server.sql("SELECT pg_reload_conf()");
+    let name = {
+        let all = server.virtax.databases.lock().unwrap();
+        all.values().next().unwrap().name.clone()
+    };
+    let log = Command::new("docker").args(["logs", &name]).output();
+    let log = log.unwrap().stderr;
+    let said = String::from_utf8_lossy(&log);
+    assert!(
+        said.contains("pg_advisory_xact_lock"),
+        "no save has asked for the lock"
+    );
+    fs::write(file, log).unwrap();
+}
+
 pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
     let festival = Festival::read();
-    let people = everybody_comes(&festival, &open).await;
+    let mut people = everybody_comes(&festival, &open).await;
     assert_eq!(people.len(), 60);
+    if std::env::var_os("VX_WISH_SHORT").is_some() {
+        let mut seen = BTreeSet::new();
+        people.retain(|one| one.has == Has::Normal || seen.insert(one.has));
+    }
+    let everybody = people.len();
     let (people, versions) = get_their_wishes(people, &server, &open).await;
 
     let before = server.sql("SELECT max(id) FROM app.activity");
@@ -701,7 +765,14 @@ pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
         ready: Barrier::new(people.len()),
         festival,
     });
+    let statements = std::env::var("VX_WISH_STATEMENTS").ok();
+    if statements.is_some() {
+        logs_statements(&server);
+    }
     let done = together(people.into_iter().map(|one| saves(one, all.clone()))).await;
+    if let Some(file) = &statements {
+        write_statements(&server, file);
+    }
     let (mut people, done): (Vec<_>, Vec<_>) = done.into_iter().unzip();
     let done: Vec<Save> = done.into_iter().flatten().collect();
 
@@ -714,7 +785,7 @@ pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
         .map(|one| finds_it_all(one, all.clone(), there.clone()));
     let looked = together(looks).await;
     let looked = [0, 1].map(|which| looked.iter().map(|one| one[which]).sum());
-    write_down(&done, &there, looked, versions);
+    write_down(&done, &there, looked, [everybody, versions]);
     assert_eq!(wrong, Wrong::default());
     only_the_first_moves_it(&done);
     let others: Vec<_> = done

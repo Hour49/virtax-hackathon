@@ -17,7 +17,8 @@
 # second app, with the same stored answers. It needs `npm ci --ignore-scripts` in evidence/browser too.
 #
 # `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, save at the same moments. Nothing may be lost,
-# there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save.
+# there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save,
+# and VX_WISH_STATEMENTS one for how long each statement of Postgres took meanwhile. With VX_WISH_SHORT, only three have a version: to try the test itself.
 #
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
