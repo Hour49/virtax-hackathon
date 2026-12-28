@@ -41,6 +41,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
   Two people asked for the same page each time: one kept it, the other said no and stayed on the main app. In the second run the script made new tasks: the open one was on the page, the one just handed in was not. The fourth run is the first one with the AI's cards on the page and with the owner's checks before the yes, which passed. Never say that their warning was seen on virtax, or that somebody pressed "Not like this".
 - **The film of the third run is in the repo (#340):** `evidence/golden-1/results/golden-1-2026-12-24-185024.mp4`, beside it the 19 seconds for the video, and `cut.sh`, which cuts them.
 - **The second app, Tidewater, had two runs on 28 December:** the first one failed by a mistake of ours, the second one (c0902e48) passed with one wish, `evidence/team-app-wishes/README.md`.
+  **Its update has passed in containers only,** also on 28 December: five red runs, then two green ones (654d3aab, 85d04043). virtax was a fake there, the AI's answers were stored ones, and an agent chose the owner's two yeses. `evidence/team-app-update/README.md`.
 - **Always say with them:** four runs, two sentences (the class app only), test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
