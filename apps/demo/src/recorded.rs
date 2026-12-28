@@ -41,6 +41,9 @@ macro_rules! real {
     };
 }
 
+/// What the AI said of each of the three when it was asked if they are okay (spec 11), on 28 December 2026.
+const OKAY: &str = real!("wishes-1-to-3-okay.txt");
+
 /// The real ones, from 24 December 2026, in the order in which the form names them.
 pub fn recorded() -> Vec<Recorded> {
     let wish = |role, words: &str, check: &str, code: &str| Recorded {
@@ -146,6 +149,7 @@ impl Player {
         let mut wishes = self.wishes.iter();
         let wish = wishes.find(|wish| name_of(wish.role) == who && wish.words == words)?;
         match question.prompt.as_str() {
+            "wish-okay" => Some(OKAY.to_owned()),
             "wish-check" => Some(wish.check.clone()),
             "wish-code" => Some(wish.code.replace(FAMILY, part("FAMILY ID")?)),
             _ => None,
