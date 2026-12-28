@@ -6,12 +6,15 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". What is in the takes that it shows is in the same
 file, "What is in each take".
 
-**State, 28 December 2026: the sixth cut, rendered twice.** The second render has the take of Mira's wish in its
+**State, 28 December 2026: the sixth cut, rendered twice.** The second render has a take of Mira's wish in its
 first shot: made in the panel beside the app, on virtax with the real AI, on 28 December 2026. It is 175.0 seconds
 long. Its frames were looked at in a sheet, and a speech recognition wrote down its sound, which a script compared
-with the film's words (below). Nobody has heard it. The first render, a draft of 177.6 seconds, had four stills in
-the place of that take. Since the draft the switch no longer says that each answered save is there once, because
-the kill says it one shot on, and its take ends 3.2 s earlier; two pictures were mended. Nothing here is online.
+with the film's words (below). Nobody has heard it. **Since that render the first shot has a second take of the
+same wish,** recorded later the same evening, in which the panel has its newer words and calls the second phase
+"Checking your wish", as the film's drawings now do. The film with the second take is not rendered yet, and no
+still of it was made. The first render, a draft of 177.6 seconds, had four stills in the place of a take. Since the
+draft the switch no longer says that each answered save is there once, because the kill says it one shot on, and
+its take ends 3.2 s earlier; two pictures were mended. Nothing here is online.
 
 **Why a sixth cut.** The fifth showed four people, three wishes and a run's 168 machines, and the owner found it
 hard to understand at a first glance. The sixth follows Mira, a teacher, and her one wish from the first second to
@@ -48,8 +51,8 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 made by `film.py speak` with Kokoro's stock voice `af_heart` at speed 0.9, on this computer: nothing is sent
 anywhere, and nobody's voice is cloned) and `assets/takes/`: `kill.mp4` and `update.mp4`, the takes that
 `docs/DEMO.md` names, which were never in the repository; `mira.mp4`, a copy of
-`evidence/golden-1/results/film-2026-12-28-185502.mp4`, the take of the first shot; and two pictures of that
-take, `mira-kept.jpg` (its second 87.3, the last that the first shot shows) and `mira-along.jpg` (its last one,
+`evidence/golden-1/results/film-2026-12-28-203254.mp4`, the take of the first shot; and two pictures of that
+take, `mira-kept.jpg` (its second 86.9, the last that the first shot shows) and `mira-along.jpg` (its last one,
 after its own update). `film.json` and the scenes say for each take which seconds are shown.
 
 ## Where things come from
@@ -57,11 +60,12 @@ after its own update). `film.json` and the scenes say for each take which second
 Every scene says in its lower left corner what it is: **recorded**, a **replay** with its run, or a **drawing**.
 
 - **The first shot** is recorded: the tab of `teacher-1`, who is Mira Lumen, in one run on virtax with the real AI
-  on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-185502.txt`). A test program types and clicks,
-  and the run's script draws the pointer. The film shows three pieces of that take at its real speed: its seconds
-  0 to 5.6, 77.85 to 80.0 and 84.1 to 87.35. Between them it leaves out 72 s of waiting, nearly all of it while the wish was
-  built, and 4 s in which her new page stood still, and the line of origin says both. `compositions/app.html` lists what
-  changes when another take is put there.
+  on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-203254.txt`). It is the second take of that day:
+  the first (`film-2026-12-28-185502`) had the panel's older words. A test program types and clicks, and the run's
+  script draws the pointer. The film shows three pieces of that take at its real speed: its seconds 0 to 5.6, 77.49
+  to 79.64 and 83.71 to 86.96. Between them it leaves out 72 s of waiting, nearly all of it while the wish was
+  built, and 4 s in which her new page stood still, and the line of origin says both. `compositions/app.html` lists
+  what changes when another take is put there.
 - **The small window beside the tree** shows that take's picture after "Keep it", and in the last tree scene its
   picture after its own update, in which the wish was carried over. The update and the switch that the film
   shows are other runs: that scene's line of origin says so, and no spoken sentence joins them.
@@ -70,10 +74,11 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
   few signs of its own to the diagram, each with its word: a wall round the wish's machine, "no internet", "no
   database", the door with "only what Mira may see", and a red line for a version that asks for another person's
   data. That line ends at the door and says "refused": it never reaches the database.
-- **The phase "Checking your wish"** has run on virtax in two runs, both of 28 December 2026: the run of the first
-  shot's take, where its name stands in the panel while she waits, and one run before it
-  (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`). The wish's line of origin says that. The update,
-  the switch and the kill that the film shows, of 25 December, are from before the check.
+- **The phase "Checking your wish"** has run on virtax in three runs, all of 28 December 2026: the run of the first
+  shot's take, where its name stands in the panel while she waits, and two runs before it
+  (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`, and `film-2026-12-28-185502.txt`, the earlier take).
+  The wish's line of origin says that. The update, the switch and the kill that the film shows, of 25 December, are
+  from before the check.
 - **The update** is a replay of run 16 of 25 December 2026
   (`evidence/golden-2/results/golden-2-2026-12-25-072530.txt`), for the wish `missed-deadlines` of `teacher-1`, who
   is Mira Lumen: the first try failed its own test at a page that answered 502, the second was written again and
@@ -136,7 +141,7 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   sheet of 45 frames, one every four seconds, and at three places large. It showed one mistake, which is mended:
   the second app's two lists of phases ran into each other, because a wish has six phases now. The switch's take
   played to its last frame.
-- **The second render,** with the take (175.0 s, 1920x1080, 21,804,865 bytes, sha256
+- **The second render,** with the first take (175.0 s, 1920x1080, 21,804,865 bytes, sha256
   `8d9a0519bf2a9ab88039a719026aebbbf0fbb03ae980bfd0daebcf386a917f34`; not in the repository), was looked at in a
   sheet of 44 frames, one every four seconds, and its first twelve seconds at two frames a second. The three
   pieces of the take play as planned. Twice in the first shot the page is white for a moment, after "Try it" and
@@ -145,6 +150,11 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   small window shows the take after "Keep it" (the render says "the last picture of the first shot's take"
   there), and in the first shot, "left out: 72 s of waiting" (the render says "while the wish was built"; the
   last two of those seconds are the panel that says "Ready: try it").
+- **Since the second render** the first shot has the second take (`film-2026-12-28-203254`), the two pictures
+  in the small window are of that take, and the drawings call the second phase "Checking your wish". The second
+  render has the first take (`film-2026-12-28-185502`), whose panel calls that phase "Is it okay?", and the same
+  name in its drawings. **Not rendered, and no still made:** the pieces' seconds are set from the run's stored
+  times of its pictures, and three of those pictures were looked at, not the scene.
 - **What was said in the second render.** The same recognition and script: 422 words in the script, 422 heard,
   and 5 places differ. Three are spellings: "wish tree", and "verdax", "verdacks" and "vertax" for virtax. Two
   are words that it did not write down right: "teach" for "teacher" in the first sentence, and "nothing" in "A no
