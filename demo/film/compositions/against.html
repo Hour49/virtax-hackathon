@@ -115,7 +115,7 @@
           <div class="ag-units small">
             <i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
           </div>
-          <div class="ag-what">attack scenes still work. 3 more we can’t show.</div>
+          <div class="ag-what">attack scenes still work. 26 are stopped, 3 we can’t show.</div>
           <div class="ag-file">evidence/attacks/README.md</div>
         </div>
         <div id="ag-more">
@@ -136,7 +136,7 @@
       [
         ["#ag-1", S.g1.at + 0.9],
         ["#ag-2", S.g2.at + 0.2],
-        ["#ag-3", S.g3.at - 0.1],
+        ["#ag-3", S.g2.at + 2.6], // before its sentence, so that its line can be read
       ].forEach(([col, at]) => {
         tl.fromTo(col + " .ag-n", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, at);
         tl.fromTo(col + " .ag-units i", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.2, stagger: 0.03, ease: "back.out(2)" }, at + 0.25);

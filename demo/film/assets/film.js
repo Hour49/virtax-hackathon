@@ -1,6 +1,6 @@
 // Written by tools/film.py place from film.json and the voice: when each scene and each sentence begins.
 window.FILM = {
-  "length": 175.7,
+  "length": 177.7,
   "scenes": {
     "hook": {
       "start": 0.0,
@@ -176,26 +176,8 @@ window.FILM = {
         }
       }
     },
-    "breakit": {
-      "start": 128.5,
-      "length": 9.5,
-      "said": {
-        "b1": {
-          "at": 0.4,
-          "end": 1.719
-        },
-        "b2": {
-          "at": 2.169,
-          "end": 5.376
-        },
-        "b3": {
-          "at": 6.5,
-          "end": 7.865
-        }
-      }
-    },
     "kill": {
-      "start": 138.0,
+      "start": 128.5,
       "length": 15,
       "said": {
         "c1": {
@@ -217,7 +199,7 @@ window.FILM = {
       }
     },
     "mark": {
-      "start": 153.0,
+      "start": 143.5,
       "length": 5,
       "said": {
         "m1": {
@@ -230,9 +212,27 @@ window.FILM = {
         }
       }
     },
+    "platform": {
+      "start": 148.5,
+      "length": 11.1,
+      "said": {
+        "p1": {
+          "at": 0.4,
+          "end": 3.683
+        },
+        "p2": {
+          "at": 4.133,
+          "end": 7.434
+        },
+        "p3": {
+          "at": 7.884,
+          "end": 10.304
+        }
+      }
+    },
     "against": {
-      "start": 158.0,
-      "length": 12.5,
+      "start": 159.6,
+      "length": 12.9,
       "said": {
         "g1": {
           "at": 0.4,
@@ -249,7 +249,7 @@ window.FILM = {
       }
     },
     "end": {
-      "start": 170.5,
+      "start": 172.5,
       "length": 5.2,
       "said": {
         "z1": {

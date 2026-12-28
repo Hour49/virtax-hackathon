@@ -6,9 +6,9 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". The cut of 25 December is still made by `demo/cut/`, from
 the rows below that part.
 
-**State, 28 December 2026:** a first full cut of 175.7 seconds with voice, subtitles and a few sounds. It was
+**State, 28 December 2026:** a second full cut of 177.7 seconds with voice, subtitles and a few sounds. It was
 rendered on a desktop PC and looked at in sheets of frames; nobody has heard it yet, and the orchestrator has not
-seen it. The second app's shot is switched off until that app is in `next`. Nothing here is in the README or online.
+seen it. The second cut has the shot of the second app (in `next` since #489) in place of the take of the page "Try to break it", whose scene `breakit` is switched off in `film.json`. Nothing here is in the README or online.
 
 ## How it is put together
 
@@ -22,9 +22,9 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 | `tools/test_film.py` | 19 tests of that tool, with voices made in the test, of `film.json` itself (the voice says the subtitle's words, and the kill has its two approved sentences) and of the plan: its table has the film's scenes, sentences and lines of origin, word for word |
 | `index.html` | Colours and type in one place, then the scenes, the subtitles and the sound in their order (written by `place`) |
 | `assets/world.css`, `assets/world.js` | What every scene shares: sky, ground line, earth, strips, windows, machines, wood and leaves, the band of a run's machines |
-| `compositions/*.html` | One file per scene, in the order of `film.json`: `hook`, `wish`, `keep`, `release`, `snapshot`, `worlds`, `ends`, `switch`, `hostile`, `breakit`, `kill`, `mark`, `against`, `end`. Each begins with what it shows and where that comes from |
+| `compositions/*.html` | One file per scene, in the order of `film.json`: `hook`, `wish`, `keep`, `release`, `snapshot`, `worlds`, `ends`, `switch`, `hostile`, `kill`, `mark`, `platform`, `against`, `end`. Each begins with what it shows and where that comes from |
 | `tools/worlds.py` | `STORY.json HOOK.html OUT.html`: writes `compositions/worlds.html` and `assets/run16.js` from the ledger of the update run, and refuses if step 115 is not the five worlds of Mira's second try |
-| `assets/pages/` | Pictures of pages that runs stored: ten of the update run, two of the wish run, and the page "Page unavailable" |
+| `assets/pages/` | Pictures of pages that runs stored: ten of the update run, two of the wish run, the page "Page unavailable", and two of the second app (`evidence/team-app-wishes/pictures/`) |
 | `assets/fonts/`, `assets/sfx/` | Familjen Grotesk (the website's file, with the dots of i and j raised), Patrick Hand and JetBrains Mono, each with its licence (OFL 1.1); four sound effects with their credits |
 
 **Not in the repository,** and needed for a render: `assets/voice/` (47 WAVs, made by `film.py speak` with Kokoro's

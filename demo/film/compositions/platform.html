@@ -1,0 +1,102 @@
+<!-- "What you see": a second app. Tidewater (guests/team-app) runs from a package, a folder with its data contract,
+     and on 28 December 2026 the real AI built three wishes for it, each at the first try
+     (evidence/team-app-wishes/README.md). The two pictures are that run's own, of the wish "busy-people": the People
+     page before, and with the AI's code (evidence/team-app-wishes/pictures/busy-people-before.png and -after.png;
+     each window shows the upper left part of its page). The wish's words are ours, the people are invented, and it
+     ran in containers, with fakes for virtax and the database: nobody said yes to this version, and nothing of this
+     app has run on virtax (docs/KNOWN.md). -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    .pf-win {
+      position: absolute;
+      top: 318px;
+      width: 840px;
+      height: 520px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 0 0 3px var(--on-sky);
+    }
+    /* the page at its own size: the window shows its upper left part, so that "5 open, 1 late" can be read */
+    .pf-win img {
+      display: block;
+      width: 1440px;
+    }
+    #pf-before {
+      left: 96px;
+    }
+    #pf-after {
+      left: 984px;
+    }
+    .pf-name {
+      position: absolute;
+      top: 858px;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--on-sky);
+    }
+    .pf-name small {
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--on-sky-quiet);
+    }
+    #pf-line {
+      left: 96px;
+      top: 64px;
+      font-size: 84px;
+      color: var(--on-sky);
+    }
+    #pf-line small {
+      color: var(--on-sky-quiet);
+    }
+    #pf-strip {
+      left: 984px;
+      top: 58px;
+      width: 760px;
+      background: var(--everyone);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="platform" data-width="1920" data-height="1080">
+    <div class="wt-line" id="pf-line">
+      <span class="pf-a">Another app.</span>
+      <small class="pf-a">Tidewater, from its package</small>
+    </div>
+    <div class="wt-strip" id="pf-strip">
+      On the People page, show me next to each person how many open tasks they have and how many of those are late …
+    </div>
+    <div class="pf-win" id="pf-before"><img src="assets/pages/tidewater/people-before.png" alt="" /></div>
+    <div class="pf-win" id="pf-after"><img src="assets/pages/tidewater/people-after.png" alt="" /></div>
+    <div class="pf-name" id="pf-name-before" style="left: 96px">before</div>
+    <div class="pf-name" id="pf-name-after" style="left: 984px">with the wish <small>· the AI’s first answer</small></div>
+    <div id="pf-earth" class="wt-earth wt-floor"></div>
+    <div class="wt-origin">recorded pages · Tidewater, our second app, 28 December 2026 · the wish’s words are ours · in containers, with a fake virtax</div>
+    <div class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("platform");
+      // Back above the ground: the line goes down again.
+      tl.fromTo("#pf-earth", { y: -850 }, { y: 0, duration: 0.8, ease: "power3.inOut" }, 0);
+      tl.fromTo(".pf-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, stagger: 0.4, ease: "power2.out" }, S.p1.at + 0.3);
+      // "A second app runs from a package": its page, as it is without a wish
+      tl.fromTo("#pf-before", { opacity: 0, y: 90 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, S.p1.at + 0.5);
+      tl.fromTo("#pf-name-before", { opacity: 0 }, { opacity: 1, duration: 0.3 }, S.p1.at + 1.0);
+      // "The AI's first answer to this wish passed its check": the wish on its strip, then the page with it
+      tl.fromTo(
+        "#pf-strip",
+        { y: -70, opacity: 0, rotation: -7, transformOrigin: "50% 0%" },
+        { y: 0, opacity: 1, rotation: 1.2, duration: 0.7, ease: "back.out(1.5)" },
+        S.p2.at - 0.3,
+      );
+      tl.fromTo("#pf-after", { opacity: 0, x: -130 }, { opacity: 1, x: 0, duration: 0.75, ease: "power3.out" }, S.p2.at + 0.5);
+      tl.fromTo("#pf-name-after", { opacity: 0 }, { opacity: 1, duration: 0.3 }, S.p2.at + 1.1);
+      tl.set({}, {}, WT.length("platform"));
+      window.__timelines["platform"] = tl;
+    })();
+  </script>
+</template>
