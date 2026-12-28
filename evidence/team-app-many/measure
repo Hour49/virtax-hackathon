@@ -24,10 +24,11 @@ log=$(mktemp)
 evidence/team-app-many/load.py "$out/$name-load.jsonl" "$group" &
 load=$!
 trap 'kill "$load" 2>/dev/null || true' EXIT
-sleep 60
+# The trial has no need of a quiet minute before it.
+sleep "$([ -n "${VX_WISH_SHORT:-}" ] && echo 3 || echo 60)"
 code=0
 VX_WISH_RAW=$out/$name.jsonl VX_WISH_STATEMENTS=$log apps/control/tests/whole-wish.sh many || code=$?
-sleep 30
+sleep "$([ -n "${VX_WISH_SHORT:-}" ] && echo 3 || echo 30)"
 echo "the log of Postgres: $log"
 evidence/team-app-many/waiting.py "$out/$name.jsonl" "$log" "$out/$name-load.jsonl" --keep "$out/$name-waiting.jsonl"
 exit "$code"

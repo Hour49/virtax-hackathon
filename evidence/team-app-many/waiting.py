@@ -16,6 +16,10 @@ from statistics import mean, median
 LINE = re.compile(r"^(\d+\.\d+) (\d+) (LOG|DETAIL):  (.*)$")
 DURATION = re.compile(r"duration: ([\d.]+) ms  (statement|execute [^:]*): (.*)$")
 PERSON = re.compile(r"[Pp]arameters: \$1 = '([^']*)'")
+# crates/adapters/postgres/src/app/mod.rs, ONE_BY_ONE. The gate has a shared lock with nearly the same name.
+SAVES = "pg_advisory_xact_lock(hashtext('app'), hashtext('saves'))"
+# The first line of the statement that keeps the row of the person who saves (crates/adapters/postgres/src/access.rs).
+PERSONS_ROW = "SELECT person, version, epoch,"
 MOMENTS = {"comment, pressed twice": "comment", "move of the same task": "move"}
 SLACK = 3  # Milliseconds. Postgres logs whole ones, and two clocks are read.
 
@@ -46,9 +50,9 @@ def transactions(lines):
         elif sql.startswith(("COMMIT", "ROLLBACK")):
             now["end"], now["commit"] = at, ms if sql.startswith("COMMIT") else 0.0
             done.append(open_.pop(process))
-        elif "pg_advisory_xact_lock" in sql:
+        elif SAVES in sql:
             now["got"], now["waited"] = at, ms
-        elif "FOR SHARE" in sql and now["person"] is None:
+        elif sql.startswith(PERSONS_ROW) and now["person"] is None:
             asks[process] = True
     return done
 

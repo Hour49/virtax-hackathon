@@ -11,19 +11,26 @@ spec.loader.exec_module(waiting)
 LOG = """\
 1000.001 7 LOG:  duration: 0.100 ms  statement: BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE
 1000.001 8 LOG:  duration: 0.100 ms  statement: BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE
-1000.002 7 LOG:  duration: 0.010 ms  parse s1: SELECT * FROM access WHERE person = $1 FOR SHARE
-1000.002 7 LOG:  duration: 0.200 ms  execute s1: SELECT * FROM access WHERE person = $1 FOR SHARE
+1000.002 7 LOG:  duration: 0.010 ms  parse s1: SELECT person, version, epoch,
+1000.002 7 LOG:  duration: 0.200 ms  execute s1: SELECT person, version, epoch,
+\t             FROM access WHERE person = $1 FOR SHARE
 1000.002 7 DETAIL:  Parameters: $1 = 'ada'
-1000.002 8 LOG:  duration: 0.200 ms  execute s1: SELECT * FROM access
-\tWHERE person = $1 FOR SHARE
+1000.002 8 LOG:  duration: 0.200 ms  execute s1: SELECT pg_advisory_xact_lock_shared(1)
 1000.002 9 LOG:  duration: 0.200 ms  statement: BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY
-1000.003 8 LOG:  duration: 0.200 ms  execute s2: SELECT * FROM access WHERE person = $1 FOR SHARE
+1000.003 8 LOG:  duration: 0.200 ms  execute s2: SELECT person, version, epoch,
+\t             FROM access WHERE person = $1 FOR SHARE
 1000.003 8 DETAIL:  Parameters: $1 = 'ben'
 1000.003 7 LOG:  duration: 0.050 ms  execute s3: SELECT pg_advisory_xact_lock(hashtext('app'), hashtext('saves'))
 1000.004 9 LOG:  duration: 0.100 ms  statement: COMMIT
 1000.013 7 LOG:  duration: 6.000 ms  statement: COMMIT
 1000.013 8 LOG:  duration: 9.500 ms  execute s3: SELECT pg_advisory_xact_lock(hashtext('app'), hashtext('saves'))
 1000.018 8 LOG:  duration: 0.100 ms  statement: ROLLBACK
+1000.019 7 LOG:  duration: 0.100 ms  statement: BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE
+1000.019 7 LOG:  duration: 0.003 ms  execute s4: SELECT pg_advisory_xact_lock_shared(1)
+1000.019 7 LOG:  duration: 0.200 ms  execute s1: SELECT person, version, epoch,
+\t             FROM access WHERE person = $1 FOR SHARE
+1000.019 7 DETAIL:  Parameters: $1 = 'cleo'
+1000.029 7 LOG:  duration: 0.100 ms  statement: COMMIT
 """.splitlines()
 
 
@@ -34,8 +41,10 @@ def press(person, ms, kind="task", at=1_000_000, round=1):
 class Waiting(unittest.TestCase):
     def test_who_waited_and_who_had_the_lock(self):
         done = waiting.transactions(LOG)
-        self.assertEqual([one["person"] for one in done], [None, "ada", "ben"])
-        _, ada, ben = done
+        self.assertEqual([one["person"] for one in done], [None, "ada", "ben", "cleo"])
+        _, ada, ben, tick = done
+        # The gate has a shared lock with nearly the same name, and a tick takes only that one.
+        self.assertIsNone(tick["got"])
         self.assertAlmostEqual(ada["end"] - ada["got"], 10, places=3)
         self.assertEqual((ada["waited"], ada["commit"]), (0.05, 6.0))
         self.assertAlmostEqual(ben["end"] - ben["got"], 5, places=3)
