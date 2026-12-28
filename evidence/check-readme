@@ -1231,7 +1231,7 @@ def the_pages_kills(root):
         Count("{} in the first run, {} in the second", own["saves"][:2]),
         Count("Our script chose the {} steps", [own["steps"]]),
         Count("our script killed it {} times in today's switch with twelve steps", [newest["kills"]]),
-        Count("{} at the first kill, {} at the second, {} in all", run["paused"] + run["saves"]),
+        Count("{} after the first, {} after the second, {} after the third", run["paused"] + run["saves"]),
     ]
 
 
