@@ -7,11 +7,12 @@ use crate::build::{Builder, Cards, End, No, Package, Somebody};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use yours_core::access::Role;
+use yours_core::app::{Contract, Data};
 use yours_core::operation::NoHook;
 use yours_core::ports::model::Question;
 use yours_testkit::build::person;
 use yours_testkit::model::Recording;
-use yours_testkit::run;
+use yours_testkit::{club, run};
 
 const NAMES: &str = r#"{"links":["Boards"],"headings":["Boards"],"labels":["Start"]}"#;
 
@@ -32,6 +33,26 @@ fn package() -> Package {
         ],
         titles: vec!["Harbour plan".to_owned()],
     }
+}
+
+/// The people have their roles from the data, taken together. Long texts are no titles.
+#[test]
+fn the_people_and_titles_come_from_the_folder() {
+    let texts = [club::CONTRACT, club::DATA, NAMES].map(str::to_owned);
+    let contract = Contract::read(club::CONTRACT).unwrap();
+    let data = Data::read(club::DATA, &contract).unwrap();
+    let package = Package::new("A club.".to_owned(), texts, &contract, &data);
+    let role = |id: &str| {
+        let mut people = package.people.iter();
+        people.find(|one| one.id.as_str() == id).unwrap().role
+    };
+    let of = |words: &[&str]| Role::of(&words.iter().map(|&word| word.to_owned()).collect());
+    assert_eq!(role("cy"), of(&["fan", "player"]));
+    assert_eq!(role("nobody"), of(&[]));
+    let titles = &package.titles;
+    assert!(titles.contains(&"North Club".to_owned()), "{titles:?}");
+    assert!(!titles.contains(&"Cy Mără".to_owned()), "{titles:?}");
+    assert!(titles.iter().all(|title| title.len() <= 200));
 }
 
 /// How the wish ends, and every question that was asked.
