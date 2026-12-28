@@ -12,8 +12,9 @@ with its memory. Each version's pages and saves are compared on forks of it, and
 [3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), and each of 32 confirmed saves was there once. That every version comes along is our goal
 and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
-<!-- MISSING: [![...](STILL)](LINK) -->
-*Missing: the video.*
+[![A frame of the film: four windows of the school app above the ground line, and below it the machines that run them](docs/pictures/film.jpg)](https://wishtree.bogdantruta.com/film)
+
+*[The film](https://wishtree.bogdantruta.com/film). Each shot says whether it is recorded, a replay of a stored run or a drawing. The voice is an AI voice.*
 
 **See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures),
 [end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins), and
