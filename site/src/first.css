@@ -27,7 +27,7 @@
 .popups .panel { position: absolute; right: 1em; bottom: 1em; width: min(21.5em, 100% - 2em); padding: .9em 1.1em 1.1em; background: white; border: 1px solid #c9ced6; border-radius: .9em; box-shadow: 0 .6em 2em rgb(0 0 0 / .22); animation: popup .18s cubic-bezier(.23, 1, .32, 1); }
 .popups .stands { animation: none; }
 @keyframes popup { from { opacity: 0; transform: translateY(.5em); } }
-.popups .strip { all: unset; position: absolute; right: 1em; bottom: 1em; width: min(21.5em, 100% - 2em); box-sizing: border-box; padding: .75em 1em .9em; background: white; border: 1px solid #c9ced6; border-radius: .9em; box-shadow: 0 .6em 2em rgb(0 0 0 / .22); }
+.popups .strip { all: unset; pointer-events: auto; position: absolute; right: 1em; bottom: 1em; width: min(21.5em, 100% - 2em); box-sizing: border-box; padding: .75em 1em .9em; background: white; border: 1px solid #c9ced6; border-radius: .9em; box-shadow: 0 .6em 2em rgb(0 0 0 / .22); }
 .popups .strip::before { content: none; }
 .popups .strip h2 { font-size: 1.05em; margin-bottom: .2em; }
 .popups .quiet { color: #565e6b; font-size: max(.9em, 12px); }

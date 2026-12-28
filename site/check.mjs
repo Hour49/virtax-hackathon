@@ -86,6 +86,7 @@ async function walk(b, browser, [width, height]) {
   const s = await p.evaluate(look), parts = s.found.filter((f) => f.part), before = wrong.length; ok(parts.length > 25, `${at}: only ${parts.length} words below the first screen`); ok(s.wide <= s.W, `${at}: the page is ${s.wide} wide`)
   for (const f of parts) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} below: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= s.W + 1 || f.says.startsWith('git clone')), `${at} below: "${f.says}" leaves the screen`) }
   parts.forEach((a, n) => { for (const c of parts.slice(n + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} below: "${a.says}" lies on "${c.says}"`) })
+  for (const one of await p.evaluate(missed, '.part button,.part a,.part summary,.part .switch')) ok(false, `${at} below: a mouse doesn't reach "${one}"`)
   // One wall is open at a time, and whoever opens one sees its first attack.
   for (const [n, want] of [[2, '12 of 31'], [3, '28 of 31'], [4, '28 of 31'], [1, '1 of 31']]) {
     await p.locator(`.walls li:nth-child(${n}) summary`).click(); await p.waitForTimeout(60); const w = await p.evaluate(look), open = await p.locator('.walls details[open]').count(), now = await p.locator('#attack').getAttribute('aria-valuetext'); ok(open === 1, `${at} below: ${open} walls are open`); ok(now.startsWith(want), `${at} below: wall ${n} shows ${now}`)
@@ -133,6 +134,11 @@ async function motion(b, browser) {
     await w.close()
   }
 }
+/** Runs in the page: what one sees and can press, but where a mouse or a finger meets something else. */
+const missed = (all) => [...document.querySelectorAll(all)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !(e.closest('details:not([open])') && !e.closest('summary'))).filter((e) => {
+  e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getClientRects()[0]; if (!r || r.width < 3) return false
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !hit || !(e.contains(hit) || hit.contains(e) && hit.matches('label'))
+}).map((e) => e.textContent.trim().slice(0, 40))
 /** Runs in the page: the words of the first screen and of the diagram, also those inside the drawings and inside the app's page. */
 const words = () => {
   const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
@@ -158,8 +164,12 @@ async function first(b, browser, [width, height]) {
     if (width <= 900) for (const f of s.tree.words.filter((f) => /^(Mira’s|a copy|a branch|Others|next:)/.test(f.says))) ok(f.y >= s.inside.b + 8, `${at}: "${f.says}" is ${(f.y - s.inside.b).toFixed(1)} px under the app's window`)
     for (const f of [...s.panel, ...s.popup]) ok(f.x >= s.inside.x - 1 && f.y >= s.inside.y - 1 && f.r <= s.inside.r + 1 && f.b <= s.inside.b + 1, `${at}: the popup's "${f.says}" leaves the app's window`)
     if (WISH.indexOf(step) > 2) { ok(s.app.length === 2, `${at}: the page with the wish isn't there`); for (const f of [...s.app.filter((f) => !s.narrow || (f.menu ? step === 'update' : step === 'keep')), ...(!s.narrow || step !== 'update' ? [s.answer] : [])]) { ok(f.y >= s.inside.y - 1 && f.b <= s.inside.b + 1 && f.r <= s.inside.r + 1, `${at}: "${f.says}" isn't in sight`); for (const o of s.panel) ok(!touch(f, o), `${at}: the popup covers "${f.says}"`) } }
+    for (const one of await p.evaluate(missed, '.popups button,.first .bar a,#phases button,#go')) ok(false, `${at}: a mouse doesn't reach "${one}"`)
     if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(/[ ,]+/g, '-')}.png` })
   }
+  // The two answers to the trial, and what comes after a "no", with a mouse.
+  const said = () => p.locator('#says').textContent(), press = (go) => p.locator(`[data-go=${go}]`).click({ timeout: 3000 }).then(() => true, () => false), shown = (d) => p.evaluate((x) => window.dispatchEvent(new CustomEvent('wish', { detail: x })), d)
+  await shown('try'); ok(await press('keep') && (await said()).startsWith('Mira said yes'), `${browser} ${width}: a mouse can't press "Keep it"`); await shown('try'); ok(await press('no') && (await said()).startsWith('Mira said no'), `${browser} ${width}: a mouse can't press "No"`); ok(await press('again') && await p.locator('[data-go=send]').isVisible(), `${browser} ${width}: a mouse can't make another wish`)
   for (const which of ['wish', 'update']) for (const n of [1, 2, 3, 4, 5]) for (const about of ['what', 'why', 'fails']) {
     await p.evaluate((d) => window.dispatchEvent(new CustomEvent('how', { detail: d })), `${which} ${n}`); await p.locator(`#how label:has(input[value=${about}])`).click(); const s = await p.evaluate(words), at = `${browser} ${width} the diagram, ${which} ${n} ${about}`, before = wrong.length; good(s.how, at); good(s.diagram.words, at); ok(s.diagram.words.length > 7, `${at}: the diagram has no words`)
     if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(/[ ,]+/g, '-')}.png` })
