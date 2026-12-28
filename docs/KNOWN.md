@@ -414,6 +414,7 @@ State them plainly. The README and the video script are written from this file.
   - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a
     pupil's name. A teacher's change can send what it sees to that teacher's pupils and their parents as a message, and to another teacher of the class as an
     assignment. An owner reads its code before others get it. That lowers this and does not remove it: a review can miss code that hides well.
+    Letters that look like others, such as a Cyrillic "а" in a name, are not marked on the owner's page.
   - One hostile wish now gets several machines, and two are enough to hold every connection to the database (X11c). Before, that took two people with a wish each.
   - Only people with the author's role can use it. We look at both roles at each click that leads into the change. If a role changes while somebody uses it,
     without a click, nobody looks.

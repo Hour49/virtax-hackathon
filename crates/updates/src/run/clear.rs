@@ -3,12 +3,12 @@
 use super::look::look_of;
 use super::record::{Going, Halt, not_now};
 use super::tries::made_by;
-use super::used::{Moment, Uses, carried_over, is_accepted, is_replaced, uses};
+use super::used::{Moment, Uses, carried_over, is_accepted, is_replaced, taken_back, uses};
 use super::{How, Now, Updates};
 use crate::plan::{Event, Versions, left_behind, result, sharing_of_new_build};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::access::PersonAccess;
-use yours_core::ids::{PersonId, ReleaseId, VersionId};
+use yours_core::ids::{FamilyId, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::Retire;
 use yours_core::ports::ledger::change_version;
 use yours_core::serves::{AppVersion, World};
@@ -32,6 +32,8 @@ fn made_in(record: &UpdateRecord) -> Result<Made, Halt> {
 struct Found {
     rows: Vec<VersionRecord>,
     everyone: Vec<(PersonId, PersonAccess)>,
+    /// `used::taken_back`.
+    taken_back: BTreeSet<FamilyId>,
 }
 
 /// The versions as they were at the switch. Everybody has moved since then, but the update knows who used
@@ -49,6 +51,7 @@ fn at_the_switch(record: &UpdateRecord, found: &Found) -> Result<Versions, Halt>
         to: &record.to,
         uses: &used,
         everyone: &found.everyone,
+        taken_back: &found.taken_back,
     };
     let all = carried_over(rows, &moment).map_err(not_now)?;
     Versions::new(all).map_err(not_now)
@@ -117,7 +120,12 @@ impl Updates {
         let everyone = self.parts.live.everyone(&World::Live).await;
         let rows = self.parts.ledger.versions().await.map_err(not_now)?;
         let everyone = everyone.map_err(not_now)?;
-        let found = Found { rows, everyone };
+        let wishes = self.parts.ledger.shared_wishes().await.map_err(not_now)?;
+        let found = Found {
+            rows,
+            everyone,
+            taken_back: taken_back(&wishes),
+        };
         let made = made_in(&going.record)?;
         let successors = successors(&going.record, &found, &made)?;
         // First of all, so that nobody goes back to one of them meanwhile.

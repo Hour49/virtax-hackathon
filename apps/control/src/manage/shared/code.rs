@@ -6,8 +6,8 @@ use yours_core::formats::change::{Block, Change};
 use yours_core::text::is_never_seen;
 
 /// The whole change as markup: each file by its name, style files too, and all of its text, however long. In an edit both
-/// what goes and what comes. **Each character that nobody sees (`text::is_never_seen`), and each control character but tab and
-/// line end, stands there as its number, such as `U+202E`,** or the owner reads other code than the one that runs.
+/// what goes and what comes. **Each character that nobody sees or that looks like a usual blank (`is_hidden`)
+/// stands there as its number, such as `U+202E`,** or the owner reads other code than the one that runs.
 pub fn whole(change: &Change) -> String {
     let files = change.as_slice().iter().map(|block| match block {
         Block::New { file, content } => {
@@ -27,17 +27,27 @@ pub fn whole(change: &Change) -> String {
     files.collect()
 }
 
-/// A browser drops the first line break in a `pre`, so it gets one of ours. It scrolls, also with the keyboard alone.
+/// A browser drops the first line break in a `pre`, so it gets one of ours. It has no height of its own, so nobody can miss that there
+/// is more of it.
 fn text(code: &str) -> String {
-    format!("<pre class=\"code\" tabindex=\"0\">\n{}</pre>", seen(code))
+    format!("<pre class=\"code\">\n{}</pre>", seen(code))
+}
+
+/// Everything but what a person sees, the usual blank, tab and line end. PHP takes every byte from 0x80 up as part of a name, so
+/// `$is_mine` with a no-break space behind it is another variable, and nobody would see that. U+2800 is a braille letter without
+/// a dot, which Unicode doesn't call a blank.
+fn is_hidden(letter: char) -> bool {
+    if matches!(letter, ' ' | '\t' | '\n') {
+        return false;
+    }
+    is_never_seen(letter) || letter.is_control() || letter.is_whitespace() || letter == '\u{2800}'
 }
 
 fn seen(code: &str) -> String {
     let mut markup = String::new();
     let mut plain = String::new();
     for letter in code.chars() {
-        let is_hidden = is_never_seen(letter) || (letter.is_control() && !"\t\n".contains(letter));
-        if is_hidden {
+        if is_hidden(letter) {
             markup += &escape(&plain);
             plain.clear();
             // Writing into a `String` can't fail.

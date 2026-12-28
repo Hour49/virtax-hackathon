@@ -20,7 +20,7 @@ use yours_sharing::joins::Stands;
 use yours_sharing::opening::{NotOffered, NotOpened, Standing};
 use yours_sharing::openings::{Entry, Openings, Problem, Trying, build_of};
 
-const STYLE: &str = ".code{max-height:24rem;overflow:auto;padding:.75rem;border:1px solid var(--line);white-space:pre-wrap}";
+const STYLE: &str = ".code{padding:.75rem;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}";
 
 pub const OWN_IS_OPEN: &str =
     "You have a wish of your own that isn't done yet. Finish it first, then you can try this.";

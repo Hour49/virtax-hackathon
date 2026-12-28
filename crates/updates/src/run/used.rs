@@ -4,9 +4,10 @@ use super::{NotDone, Updates};
 use crate::plan::{InUse, Versions};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::access::PersonAccess;
-use yours_core::ids::{PersonId, ReleaseId, VersionId};
+use yours_core::ids::{FamilyId, PersonId, ReleaseId, VersionId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::serves::{AppVersion, World};
+use yours_core::sharing::SharedWish;
 use yours_core::version::{UpdateRecord, VersionRecord, WishState};
 
 /// Which version each person uses. Whoever is not in it is on the main app.
@@ -55,6 +56,20 @@ pub(super) struct Moment<'a> {
     pub to: &'a ReleaseId,
     pub uses: &'a Uses,
     pub everyone: &'a [(PersonId, PersonAccess)],
+    pub taken_back: &'a BTreeSet<FamilyId>,
+}
+
+/// The wishes that only their authors may use any more, because an owner has said no to the others (spec 13).
+pub(super) fn taken_back(wishes: &[SharedWish]) -> BTreeSet<FamilyId> {
+    let theirs = wishes.iter().filter(|wish| wish.is_taken_back());
+    theirs.map(|wish| wish.family.clone()).collect()
+}
+
+/// Their row still names the change of somebody else, and the router gives them the normal app. **So what they have saved must not
+/// decide whether its author gets the new build.**
+fn is_out(person: &PersonId, id: &VersionId, rows: &[VersionRecord], of: &Moment<'_>) -> bool {
+    let row = rows.iter().find(|row| row.id == *id);
+    row.is_some_and(|row| row.author != *person && of.taken_back.contains(&row.family))
 }
 
 /// Somebody went back to it just while an update was clearing up. Nothing can be carried over.
@@ -75,7 +90,9 @@ pub(super) fn carried_over(
     let uses = moment.uses.iter();
     for (person, version) in uses.filter(|(_, version)| !has_lost_its_build(version, rows)) {
         let its = people.entry(version.clone()).or_default();
-        its.insert(person.clone());
+        if !is_out(person, version, rows, moment) {
+            its.insert(person.clone());
+        }
     }
     let accepted = rows
         .iter()
@@ -113,11 +130,13 @@ impl Updates {
     pub(super) async fn versions(&self, record: &UpdateRecord) -> Result<Versions, NotDone> {
         let everyone = self.parts.live.everyone(&World::Live).await?;
         let rows = self.parts.ledger.versions().await?;
+        let wishes = self.parts.ledger.shared_wishes().await?;
         let moment = Moment {
             from: &record.from,
             to: &record.to,
             uses: &uses(&everyone),
             everyone: &everyone,
+            taken_back: &taken_back(&wishes),
         };
         Ok(Versions::new(carried_over(&rows, &moment)?)?)
     }
