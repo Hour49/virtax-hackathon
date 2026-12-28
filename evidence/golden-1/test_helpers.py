@@ -115,11 +115,12 @@ SHOWN = cards({"bad": 2}, {"not_shown": 3}, shown=["Work handed in late counts a
 STUBS = r"""
 . "$1/apps/control/tests/live-helpers.sh"; . "$2/helpers.sh"; . "$2/behind.sh"
 work=$3 ROOT=$3 RESULTS=results NAME=golden-1 stamp=now
+APP=class-app AUTHOR=parent-1 REFUSER=parent-2 PROMPTS='wish-check wish-code wish-cards'
 look() { :; }; stop_control() { :; }; of_the_account() { :; }
 """
 
 
-def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards"), unpaid=(), owner=(PASSED, PASSED)):
+def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards"), unpaid=(), owner=(PASSED, PASSED), app=""):
     """The last part of live.sh itself, with a ledger in which the two wishes have these steps: its exit code and its red lines."""
     script = (HERE / "live.sh").read_text()
     begin = script.index('part "the AI, and what is kept"')
@@ -142,7 +143,7 @@ def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards")
             base.execute("INSERT INTO operations (id, kind, state, rest) VALUES (?, 'build-wish', 'done', ?)", (who, json.dumps(rest)))
         base.commit()
         base.close()
-        command = ["bash", "-euo", "pipefail", "-c", STUBS + script[begin:], "live.sh", str(HERE.parents[1]), str(HERE), folder]
+        command = ["bash", "-euo", "pipefail", "-c", STUBS + app + script[begin:], "live.sh", str(HERE.parents[1]), str(HERE), folder]
         ran = subprocess.run(command, capture_output=True, text=True)
         return ran.returncode, [said for said in ran.stdout.splitlines() if said.startswith("FAILED")], ran.stdout + ran.stderr
 
@@ -198,6 +199,15 @@ class TheCards(unittest.TestCase):
                     code, red, said = end_of_live([first], [second])
                     self.assertEqual((code, len(red)), (1, 1), said)
                     self.assertIn(f"every card of {who}'s wish could be tried", red[0])
+
+    def test_the_second_app_has_none_and_is_asked_its_own_two_questions(self):
+        app = "APP=team-app PROMPTS='app-wish-check app-wish-code'\n"
+        code, red, said = end_of_live([], [], prompts=("app-wish-check", "app-wish-code"), app=app)
+        self.assertEqual((code, red), (0, []), said)
+        self.assertNotIn("cards", said)
+        code, red, said = end_of_live([], [], prompts=("app-wish-check",), app=app)
+        self.assertEqual((code, len(red)), (1, 1), said)
+        self.assertIn("the AI was asked for the code", red[0])
 
     def test_a_question_that_was_never_asked_or_never_answered_is_red(self):
         for others in ({"prompts": ("wish-check", "wish-code")}, {"unpaid": ("wish-cards",)}):

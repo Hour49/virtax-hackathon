@@ -13,6 +13,8 @@
 # `whole-wish.sh package` starts the same `control` with the app of guests/team-app and its package (spec 10), in place of
 # the class app: people work in their teams, and then a wish goes from the sentence to the yes, with the
 # answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
+# `whole-wish.sh package-people` is the rehearsal of evidence/golden-1/live.sh with APP=team-app: the people of that run in Chromium, on the
+# second app, with the same stored answers. It needs `npm ci --ignore-scripts` in evidence/browser too.
 #
 # `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, save at the same moments. Nothing may be lost,
 # there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save.
@@ -24,7 +26,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | many]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1many) CASES=many ;; *) echo "usage: $0 [update | package | package-people | many]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -63,7 +65,8 @@ printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:
     docker build -q -t "$RUN-$first:postgres" - >/dev/null
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
-case $first in package | many) APP=guests/team-app ;; *) APP=guests/class-app ;; esac
+APP=guests/class-app
+case $first in package | people | many) APP=guests/team-app ;; esac
 docker build -q -t "$RUN-$first:plain" "$APP" >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
@@ -82,7 +85,7 @@ mkdir "$work/releases"
 VX_WISH_NEXT_APP=$(named class-app b)
 if [ "$first" = comes ]; then export VX_WISH_NEXT_APP; else VX_WISH_NEXT_APP=; fi
 OF_PACKAGE=()
-[ "$APP" != guests/team-app ] || OF_PACKAGE=(--package "$APP")
+[ "$APP" = guests/class-app ] || OF_PACKAGE=(--package "$APP")
 releases/make --to "$work/releases" "${OF_PACKAGE[@]}" --image "release-1=$VX_WISH_APP" ${VX_WISH_NEXT_APP:+--image "release-2=$VX_WISH_NEXT_APP"}
 export VX_WISH_APP
 export CONTROL_CLAUDE_ADDRESS=nobody@example.test
@@ -126,6 +129,8 @@ wish() { # CASE TEST
         apps/control/profiles/live.json >"$its/live.json"
     if [ "$first" = comes ]; then
         "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$test_program" "$2" "$updater" &
+    elif [ "$first" = people ]; then
+        "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$test_program" "$2" &
     else
         CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 "$longest" "$test_program" --ignored --nocapture --exact "$2" &
     fi
@@ -139,6 +144,10 @@ if [ "$first" = comes ]; then
         jq -r 'select(.reason == "compiler-artifact" and .target.name == "golden-2-live" and .executable).executable')
     [ -x "$updater" ]
     for case in $CASES; do wish "$case" a_wish_goes_through_an_update_while_the_script_asks; done
+    exit
+fi
+if [ "$first" = people ]; then
+    wish people a_wish_goes_through_an_update_while_the_script_asks
     exit
 fi
 if [ "$first" = package ]; then
