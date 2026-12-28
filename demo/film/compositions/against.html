@@ -6,8 +6,10 @@
      row below: 18 of the 20 faulty versions are stopped, and no longer 19. 2 of the 31 attack scenes still work
      (evidence/attacks/README.md). Each number is counted from its raw file by tools/test_film.py, with the functions
      of evidence/check-readme, so a newer run turns that test red. Under them, as large as the texts above: one more person took
-     22 MiB with a fork and 14 with a container (spikes/live/README.md; a stand-in app, virtax in a VM), and of ten
-     wishes that were built, 3 were right in every line by one judge and 2 by the other (evidence/ten-wishes/README.md). -->
+     22 MiB with a fork and 14 with a container (spikes/live/README.md; three runs, a stand-in app, virtax in a VM), and
+     of ten wishes nine were built, of which 3 were right in every line by one AI judge and 2 by the other
+     (evidence/ten-wishes/README.md; wish 6 was refused). The comparison only gave the answer "ask a person" for the
+     12: nobody was asked in that test, so the text says "is asked". The ten wishes ran in containers too. -->
 <template>
   <style>
     #root {
@@ -112,7 +114,7 @@
           <div class="ag-units">
             <i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i>
           </div>
-          <div class="ag-what">harmless changes stopped by mistake. For 12 more, a person was asked.</div>
+          <div class="ag-what">harmless changes stopped by mistake. For 12 more, a person is asked.</div>
           <div class="ag-file">evidence/faults/results/2026-12-25-084023.json</div>
         </div>
         <div class="ag-col" id="ag-3" style="left: 1304px">
@@ -120,15 +122,15 @@
           <div class="ag-units small">
             <i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
           </div>
-          <div class="ag-what">attack scenes still work. 26 are stopped, 3 we can’t show.</div>
+          <div class="ag-what">attack scenes still work. 26 are stopped, for 3 we can’t show by what.</div>
           <div class="ag-file">evidence/attacks/README.md</div>
         </div>
-        <div class="ag-also" id="ag-also-1" style="left: 96px">Of ten wishes that were built, 2 or 3 were right in every line, depending on the judge.</div>
+        <div class="ag-also" id="ag-also-1" style="left: 96px">Of ten wishes, nine were built. 2 or 3 were right in every line: two AI judges differ.</div>
         <div class="ag-also" id="ag-also-2" style="left: 700px">The repairs had a price: 18 of 20 faulty versions are stopped, no longer 19.</div>
-        <div class="ag-also" id="ag-also-3" style="left: 1304px">One more person took 22 MiB with a fork and 14 with a container (a stand-in app, virtax in a VM).</div>
+        <div class="ag-also" id="ag-also-3" style="left: 1304px">One more person took 22 MiB with a fork and 14 with a container (three runs, a stand-in app, virtax in a VM).</div>
       </div>
     </div>
-    <div class="wt-origin">from the files named · the first two tests ran in containers, not on virtax · 24 and 25 December 2026</div>
+    <div class="wt-origin">from stored results · the update test, the comparison and the ten wishes ran in containers, not on virtax · 24 and 25 December 2026</div>
     <div class="wt-view"><i></i>both views</div>
   </div>
   <script>

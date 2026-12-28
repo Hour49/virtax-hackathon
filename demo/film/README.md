@@ -6,7 +6,7 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". The cut of 25 December is still made by `demo/cut/`, from
 the rows below that part.
 
-**State, 28 December 2026:** a fourth full cut of 178.0 seconds with voice, subtitles and a few sounds. It was
+**State, 28 December 2026:** a fifth full cut of 178.0 seconds with voice, subtitles and a few sounds. It was
 rendered on a desktop PC and looked at in sheets of frames, and a speech recognition on the same PC wrote down its
 voice, which a script compared with the film's words (below). Nobody has heard it yet. Since the second cut it has
 the shot of the second app (in `next` since #489) in place of the take of the page "Try to break it", whose scene
@@ -19,11 +19,20 @@ numbers; and the second app's last sentence became three, which say what happene
 run failed by our mistake, then another wish passed. The shot's two pictures are still the ones from containers,
 and its line of origin says so. Nothing here is online.
 
-**The fourth cut is the final cut,** if two things that are still open change nothing: the orchestrator accepted
-it on 28 December 2026 on the conditions that a second agent reads every word against its source and that the owner
-hears it once. Its file is not in the repository: 178.0 s, 1920x1080, 24,239,136 bytes, sha256
-`ec23acde26afde88e9d7d5f03e507a6554d716d1cb704e4a49c18a3048be081b`, rendered from commit ed723811 with the voice
-files and takes named below.
+**The fifth cut is the fourth with nine corrections of words.** The orchestrator accepted the fourth as the final
+cut on 28 December 2026 on two conditions: a second agent reads every word against its source, and the owner hears
+it once. The reading found two things that were untrue and seven that were inexact, and the fifth cut has all
+nine. Spoken: the end said "What we showed is in the repository", but the takes of the update and the kill are not
+in it; it now says "The raw results are in the repository." Written: nine of the ten wishes were built, not ten;
+the page that Mira's check caught did not open (it was not gone); the filmed update is another run than the replay
+around it; the ten wishes ran in containers too; the memory is the middle of three runs; about 12 harmless
+changes a person "is asked" (nobody was, in that test); the server sends each person to "the right" version; and
+for 3 attack scenes we can't show by what they are stopped. Compared frame by frame with the fourth cut, the
+picture differs only where those words stand, and in a few frames of the second app's shot by less than 1 in
+1,000. The second reading of the changed lines and the owner's hearing are still open. Its file is not in the
+repository: 178.0 s, 1920x1080, 24,254,938 bytes, sha256
+`362ba7f94ccec766fa6b0240990e7139cfa417cb7d5b9e818fde1202fedb19fa`, rendered with the voice files and takes named
+below.
 
 ## How it is put together
 
@@ -98,7 +107,7 @@ when it is rendered.
 
 ## What was checked, and what was not
 
-On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the fourth cut:
+On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the fifth cut:
 
 - `python3 demo/film/tools/test_film.py`: 26 tests passed. Three of them compare the plan in `docs/DEMO.md` with the
   film, two count the film's numbers from the raw files, two hold the pause between sentences, and three are about
@@ -114,9 +123,11 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the fourth cut:
   compared it with the 396 words that the voice was asked to say. 396 words were heard, and 11 places differ. Ten
   are spellings or the same sound: "Wish Tree", "get" for "git", "hours" for "ours", "Verdax" and twice "Vertex"
   for virtax, "Aliy's" for Élia's, "Miras" for Mira's, "20" for "twenty", "2" for "too". The eleventh: the last
-  word of "and we wanted nine" was not written down, as in the third cut. That sentence's voice file, written down
+  word of "and we wanted nine" was not written down, as in the third and fourth cut. That sentence's voice file, written down
   alone by the same recognition, has the word, so it is a miss of the recognition in the whole cut. "git" was
   written down right from the third cut, which has the same voice file there. A person still has to hear both.
+  The new end line was written down word for word. It is 2.19 s long, 0.2 s more than the old one; the end card
+  is as long as before, so the last word now ends 1.1 s before the film does.
 - **What that check changed.** The first render of the third cut had "the A.I.'s code" and "The A.I.'s first answer":
   the voice spelled the letters out, and the recognition wrote "A, I, S". Both sentences are now made from "AI's",
   which it writes down as "AI's". "virtax" was heard as "Verdax"; with a capital letter the voice says a harder t

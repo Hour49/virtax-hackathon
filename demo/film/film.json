@@ -161,7 +161,7 @@
       "id": "end",
       "length": 5.2,
       "lines": [
-        { "id": "z1", "sub": "What we showed is in the repository." },
+        { "id": "z1", "sub": "The raw results are in the repository." },
         { "id": "z2", "sub": "Failed runs, too." }
       ]
     }

@@ -325,15 +325,23 @@ class TheNumbers(unittest.TestCase):
         attacks = c.attack_scenes(root, None)
         (scenes,), (held,), (unshown,), (work,) = (self.counted(attacks, words) for words in ("{} attack scenes", "{} stopped, and we show by what", "{} were stopped or not tried", "{} still work"))
         fork, container = c.one_more_fork(root)[0], c.one_more_container(root)[0]
-        whole = sorted(number for number, *_ in c.ten_built(root).whole)
+        built = c.ten_built(root)
+        whole = sorted(number for number, *_ in built.whole)
+        # the lower row's numbers stand in words: how many wishes, how many were built, how many judges, how many runs
+        in_words = {2: "two", 3: "three", 9: "nine", 10: "ten"}
+        runs = {int(re.search(r"the middle of (\d+) runs", one[1]).group(1)) for one in (c.one_more_fork(root), c.one_more_container(root))}
+        self.assertEqual(len(runs), 1, runs)
         html = " ".join(re.sub(r"<[^>]+>", " ", self.scene("against").split("<script>")[0]).split())
         for words in (
             f"{survived} of {wishes} wishes survived our first update test. We wanted {target}. evidence/first-test-2/RESULT.md",
-            f"{stopped} of {harmless} harmless changes stopped by mistake. For {asked} more, a person was asked. {c.FAULTS}",
-            f"{work} of {scenes} attack scenes still work. {held} are stopped, {unshown} we can’t show. evidence/attacks/README.md",
+            f"{stopped} of {harmless} harmless changes stopped by mistake. For {asked} more, a person is asked. {c.FAULTS}",
+            f"{work} of {scenes} attack scenes still work. {held} are stopped, for {unshown} we can’t show by what. evidence/attacks/README.md",
             f"{faulty_stopped} of {faulty} faulty versions are stopped, no longer {noticed}.",
             f"took {fork} MiB with a fork and {container} with a container",
             f"{whole[0]} or {whole[1]} were right in every line",
+            f"Of {in_words[built[0][0]]} wishes, {in_words[built[1][0]]} were built.",
+            f"{in_words[built[2][0]]} AI judges differ.",
+            f"({in_words[min(runs)]} runs, a stand-in app, virtax in a VM)",
         ):
             with self.subTest(words):
                 self.assertIn(words, html)
