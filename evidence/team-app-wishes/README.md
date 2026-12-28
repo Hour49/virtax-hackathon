@@ -41,7 +41,7 @@ An update asks the AI to build a wish again when its old code doesn't work on th
 | `paste-a-list` | 17 | $0.35 | the same, and it takes at most 20 lines, no longer 200 | the owner's four checks and its own passed |
 
 - **The new limit was not in the wish.** The AI took it from `about.md`: after the first run we had written there that a form that saves many rows takes at most 20. So the person gets a version that can do less than before, and its own check doesn't notice, because it pastes a short list.
-- **Tried on the stand-in only.** No update of this app has run yet.
+- **Tried on the stand-in only.** These checks were played by hand here. The [update of this app](../team-app-update/README.md) played them again, in containers.
 - **The question had release 2 from just before a repair:** the page transitions were still in `app.css`, and `about.md` didn't forbid them yet. We didn't ask again. The checks in the table ran on the repaired release.
 
 ## On virtax

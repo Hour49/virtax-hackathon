@@ -698,11 +698,17 @@ State them plainly. The README and the video script are written from this file.
   both on 28 December 2026. The first one failed at the first page, by a mistake of ours. The second one passed: two test programs in the place
   of people made the same wish, one kept it, and one said no ([both runs](../evidence/team-app-wishes/README.md#on-virtax)).
   The app is ours too, and its people are invented.
+  - **An update of it has passed in containers only** ([evidence](../evidence/team-app-update/README.md)). The five runs before the first green one were
+    red: two by mistakes of ours, two stopped at a question for the owner without an answer, and one showed why old versions counted as unsafe,
+    in part by a mistake of ours. The AI's answers were stored ones, the owner's
+    answers had been chosen by an agent, and test programs were the people. The package can be updated from its first data contract to the second. Of
+    three wishes, one came along and two were built again. Without the AI's answers to the update, one person stayed on their old version, and one got the main app
+    although their old version works: its check wants exact numbers. The version that was built again for `paste-a-list` can do less than before, 20 lines
+    at a time and not 200.
   - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in two runs only, in containers
     (below). The wish says "what is due first on top": its own test checked that there,
     on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
-  - It has not been updated yet. The next data contract of a package works in the stores, and a whole update has not run. Nobody can share a wish in it, and
-    the page of a wish doesn't say what the AI decided.
+  - Nobody can share a wish in it, and the page of a wish doesn't say what the AI decided.
   - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured. In one measured
     run in containers, with 60 invented people and up to 24 saves at the same moment, a save waited 3.4 ms for the others in the median and
     54.6 ms at most, and a new task took 0.26 s in all. None was lost or there twice ([evidence](../evidence/team-app-many/LOCK.md)). While saves
