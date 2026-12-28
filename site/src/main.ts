@@ -116,7 +116,7 @@ function tellZone(): void {
 let asked = 0, was = 0, clock = 0, resting = true
 function ask(): void { if (!asked) asked = requestAnimationFrame(frame) }
 function frame(now: number): void {
-  asked = 0; const dt = Math.min(0.05, (now - was) / 1000 || 0); was = now
+  asked = 0; const dt = Math.max(0, Math.min(0.05, (now - was) / 1000 || 0)); was = now
   const awake = !calm.matches && !document.hidden && resting; if (awake) clock += dt
   if (awake || dirty) { dirty = false; paint() }
   if (awake) ask()
