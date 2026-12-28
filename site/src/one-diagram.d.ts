@@ -1,4 +1,4 @@
-export type DiagramOptions = { narrow?: boolean; words?: boolean; okay?: boolean; name?: string }
+export type DiagramOptions = { narrow?: boolean; words?: boolean; okay?: boolean; name?: string; owner?: boolean }
 export type Box = { x: number; y: number; w: number; h: number }
 export function boxOf(narrow: boolean): [number, number]
 export function oneDiagram(state: 'wish' | 'update', p: number, options?: DiagramOptions): string
