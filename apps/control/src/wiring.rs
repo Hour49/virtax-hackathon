@@ -523,6 +523,11 @@ pub enum WiringError {
     School(String),
     #[error("the app package (setting `package`) can't be used: {}: {why}", file.display())]
     Package { file: PathBuf, why: String },
+    #[error(
+        "the live database was made for another contract.json than the one of the app package (setting `package`). Put \
+         the old file back. An app can't get another contract yet, only a new ledger with a new database."
+    )]
+    OtherContract,
     /// It was built without the feature `offline`.
     #[error("this program has no fakes in it, so it can't run the offline profile")]
     NoFakes,

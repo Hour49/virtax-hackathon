@@ -175,6 +175,57 @@ fn an_update_moves_no_row_into_another_group() {
     refused(&unique, "it changes a field in `unique`");
 }
 
+/// Two of them would make two groups of one row, and only one was checked.
+#[test]
+fn a_row_has_one_group_at_most() {
+    let group = json!({"type": "ref", "to": "clubs", "optional": true});
+    let words = "two fields lead to a group";
+    refused(&[("/tables/games/fields/guest_club", group.clone())], words);
+    // A group is its own, and in no other.
+    refused(&[("/tables/clubs/fields/parent", group)], words);
+}
+
+/// The same save again would be refused after the first one counted, though its answer may have been lost.
+#[test]
+fn an_update_cannot_take_away_its_own_right() {
+    let words = "it changes the field that gives the right to it";
+    let hand_on = json!({"update": "games", "input": ["referee"], "saw": "referee",
+        "who": {"person": ["referee"]}, "set": {}});
+    refused(&[("/writes/games.hand_on", hand_on)], words);
+    let set = json!({"update": "games", "input": ["state"],
+        "who": [{"group": "row.club", "roles": ["head"]}, {"person": ["referee", "made_by"]}],
+        "set": {"referee": {"is": null}}});
+    refused(&[("/writes/games.drop", set)], words);
+    // Whoever takes themselves the role, too.
+    let role = [("/writes/members.role/must", json!([]))];
+    refused(&role, "somebody could change their own role");
+}
+
+#[test]
+fn nobody_gives_themselves_a_role() {
+    let words = "somebody could change their own role";
+    let mine = json!({"update": "memberships", "input": ["role"], "who": {"person": ["who"]},
+        "must": [{"not_me": "row.who"}], "set": {}});
+    refused(&[("/writes/members.mine", mine)], words);
+    let other = json!([{"not_me": "row.club"}]);
+    refused(
+        &[("/writes/members.role/must", other)],
+        "`not_me` is no person",
+    );
+    let set = json!({"update": "memberships", "input": [], "who": {"group": "row.club", "roles": ["fan"]},
+        "set": {"role": {"is": "head"}}});
+    refused(&[("/writes/members.up", set)], words);
+}
+
+/// Otherwise nobody could count them, and there would be no limit for a day.
+#[test]
+fn the_second_row_says_who_and_when_too() {
+    let also = "/writes/games.state/also/set";
+    let words = "no field of `also` is set to `person`, or none to `now`";
+    refused(&[(&format!("{also}/who"), json!("row.made_by"))], words);
+    refused(&[(&format!("{also}/at"), json!("row.made_at"))], words);
+}
+
 #[test]
 fn every_value_fits_its_field() {
     let set = "/writes/games.create/set";
@@ -364,6 +415,12 @@ fn data_that_does_not_fit_is_refused() {
         "another type",
     );
     refused(r#""log": []"#, r#""other": []"#, "no such table");
+    // `with` could show a title of the other group.
+    refused(
+        r#""club": "north", "game": 1, "text""#,
+        r#""club": "south", "game": 1, "text""#,
+        "game leads into another group",
+    );
 }
 
 /// Whoever makes a wish has their role in the ledger, and a wish goes on after a restart.

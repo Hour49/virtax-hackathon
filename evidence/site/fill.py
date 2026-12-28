@@ -301,7 +301,8 @@ def why_not(text):
     except Missing:
         return ""
     looks = re.findall(r"(?:^|, )([a-z-]+) [^:,]+: (\d+)", kinds)
-    broken = sum(int(count) for kind, count in looks if kind == "broken")
+    # The live script gave our own 503 a name of its own after run 16. It is the same page as the "broken 503" of run 12.
+    broken = sum(int(count) for kind, count in looks if kind in ("broken", "told-it-is-slow"))
     if not broken or saves.strip() != "ok":
         return ""
     return f": {broken} of its {thousands(sum(int(count) for _, count in looks))} looks at a page showed an error page, and every answered save was there"

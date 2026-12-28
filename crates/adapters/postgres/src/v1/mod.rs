@@ -43,7 +43,7 @@ use yours_core::app::{AppRead, AppWrite, Contract};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::Migration;
-use yours_core::ids::{ExtraKey, FamilyId, JobId, MachineId, PersonId, SaveStep};
+use yours_core::ids::{ExtraKey, FamilyId, Hash, JobId, MachineId, PersonId, SaveStep};
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::connections::Connections;
 use yours_core::ports::live::{
@@ -158,6 +158,10 @@ impl Names for Postgres {
 }
 
 impl AppStore for Postgres {
+    fn made_for<'a>(&'a self, world: &'a World) -> Answer<'a, Hash, StoreError> {
+        read!(self.pool(world), read, |tx| crate::app::made_for(&tx))
+    }
+
     fn read_app<'a>(
         &'a self,
         from: &'a Arrived,

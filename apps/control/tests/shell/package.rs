@@ -3,13 +3,17 @@
 use crate::school::{ask, between};
 use control::frame::{FORM_ID, SIGN_IN, StartSteps, TestPerson};
 use control::shell::settings::{Outside, Problem, Settings, SettingsError};
-use control::wiring::package::AppPackage;
+use control::wiring::package::{AppPackage, Hosted};
 use control::wiring::{Parts, WiringError, connect};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tempfile::TempDir;
 use yours_core::access::Role;
+use yours_core::serves::World;
+use yours_testkit::build::release;
+use yours_testkit::live::FakeLive;
 
 const OFFLINE: &str = include_str!("../../profiles/offline.json");
 const LIVE: &str = include_str!("../../profiles/live.json");
@@ -158,4 +162,35 @@ async fn a_contract_or_data_that_do_not_fit_end_the_start_and_say_where() {
         why.contains("data.json") && why.contains("project"),
         "{why}"
     );
+}
+
+/// The tables stay as they are when somebody changes the file, and the new rights would count without a word.
+#[tokio::test]
+async fn a_database_that_was_made_for_another_contract_ends_the_start() {
+    let package = Arc::new(AppPackage::read(&team_app()).unwrap());
+    let live = Arc::new(FakeLive::default());
+    let release = release("release-1");
+    live.add_app(
+        World::Live,
+        package.contract.clone(),
+        &package.data,
+        release,
+    );
+    let hosted = |package| Hosted {
+        package,
+        store: live.clone(),
+    };
+    assert_eq!(hosted(package).fits_its_database().await, Ok(()));
+
+    let folder = a_copy();
+    let file = folder.path().join("contract.json");
+    let guests_may = fs::read_to_string(&file).unwrap().replacen(
+        r#""roles": ["admin"]"#,
+        r#""roles": ["admin", "guest"]"#,
+        1,
+    );
+    fs::write(&file, guests_may).unwrap();
+    let changed = Arc::new(AppPackage::read(folder.path()).unwrap());
+    let error = hosted(changed).fits_its_database().await;
+    assert_eq!(error, Err(WiringError::OtherContract));
 }

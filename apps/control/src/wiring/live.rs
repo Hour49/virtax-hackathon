@@ -123,7 +123,7 @@ pub async fn start<P: Platform>(
         ai,
         ..live.ports(releases.clone())
     };
-    let mut mounted = mount_app(ports, router, owners, random()?, hosted).await?;
+    let mut mounted = mount_app(ports, router, owners, random()?, hosted.clone()).await?;
     let (image, size) = (&real.database_image, live.fleet.settings().database);
     let app = package.as_deref();
     let schools = databases::test_worlds(app, &platform, &databases, image, size);
@@ -133,6 +133,9 @@ pub async fn start<P: Platform>(
     let recovering = Recovering(updates.clone());
     steps.begins(StartStep::Unfinished);
     let is_over = end_unfinished(&recovering, &live, &parts.database, connected.is_ok()).await?;
+    if let Some(hosted) = &hosted {
+        hosted.fits_its_database().await?;
+    }
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
     let fleet = live.fleet.as_ref();
     complete(real, ledger, store, &parts.copier, fleet, steps).await?;

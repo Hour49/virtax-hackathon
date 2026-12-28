@@ -11,6 +11,10 @@ use crate::time::{TextTime, Time};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+/// The rows of `also` that one person may make in 24 hours in one table. An update makes no other row, so without this
+/// one page could fill the table and push everybody's history out of a list.
+const MOST_ALSO: usize = 500;
+
 /// The rows that decide about a save.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Needs {
@@ -31,19 +35,37 @@ pub struct Facts {
     pub roles: Roles,
 }
 
+/// A row to make, without its id.
+#[derive(Debug, Clone, PartialEq)]
+pub struct New {
+    pub table: Word,
+    pub row: Row,
+    /// By these two fields the store finds what this person has made lately in this table.
+    pub made_by: Word,
+    pub made_at: Word,
+    /// The text in it.
+    size: usize,
+    /// How many rows one person may make in 24 hours.
+    most: usize,
+}
+
+impl New {
+    /// May this person make one more? `before` is what they made in this table in the last 24 hours: how many rows,
+    /// and how much text.
+    pub fn has_room(&self, before: (usize, usize)) -> bool {
+        before.0 < self.most && before.1 + self.size <= MOST_SENT_TEXT
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Plan {
-    /// The new row, without its id. `made_by` and `made_at` are the fields by which the store finds what this person
-    /// has made lately, and `size` is the text in the new row.
-    Insert {
-        table: Word,
-        row: Row,
-        made_by: Word,
-        made_at: Word,
-        size: usize,
-    },
+    Insert(New),
     /// The fields that change.
-    Update { table: Word, id: Value, fields: Row },
+    Update {
+        table: Word,
+        id: Value,
+        fields: Row,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,26 +76,32 @@ pub enum NotDone {
     Changed,
 }
 
+/// One save: what is asked, by whom and when, and the rows that decide about it.
+#[derive(Debug, Clone, Copy)]
+pub struct Save<'a> {
+    pub asked: &'a Asked,
+    pub facts: &'a Facts,
+    pub person: &'a PersonId,
+    pub now: Time,
+}
+
 /// Everything from which a value can come.
 struct From<'a> {
-    asked: &'a Asked,
-    facts: &'a Facts,
+    save: Save<'a>,
     row: Option<&'a Row>,
-    person: &'a PersonId,
-    now: Time,
 }
 
 impl From<'_> {
     /// Null if there is nothing: no right and no rule holds for that.
     fn value(&self, source: &Source) -> Value {
         let found = match source {
-            Source::Person => Some(self.person.as_str().into()),
-            Source::Now => Some(String::from(TextTime(self.now)).into()),
+            Source::Person => Some(self.save.person.as_str().into()),
+            Source::Now => Some(String::from(TextTime(self.save.now)).into()),
             Source::Is(value) => Some(value.clone()),
-            Source::Input(field) => self.asked.values.get(field.as_str()).cloned(),
+            Source::Input(field) => self.save.asked.values.get(field.as_str()).cloned(),
             Source::Row(field) => self.row.and_then(|row| row.get(field.as_str()).cloned()),
             Source::Along(field, next) => {
-                let row = self.facts.refs.get(field);
+                let row = self.save.facts.refs.get(field);
                 row.and_then(|row| row.get(next.as_str()).cloned())
             }
         };
@@ -128,15 +156,10 @@ impl Needs {
 
 impl Write {
     /// Line 7 of the decision.
-    pub fn is_allowed(&self, asked: &Asked, facts: &Facts, person: &PersonId, now: Time) -> bool {
+    pub fn is_allowed(&self, save: Save<'_>) -> bool {
+        let Save { facts, person, .. } = save;
         let row = facts.row.as_ref();
-        let from = From {
-            asked,
-            facts,
-            row,
-            person,
-            now,
-        };
+        let from = From { save, row };
         self.who.iter().any(|right| match right {
             Right::Group { group, roles } => {
                 facts.roles.is(person.as_str(), &from.value(group), roles)
@@ -153,22 +176,10 @@ impl Write {
     }
 
     /// The rules about the content, and then the change. Only after `is_allowed` and the record of repeated saves.
-    pub fn plan(
-        &self,
-        contract: &Contract,
-        asked: &Asked,
-        facts: &Facts,
-        person: &PersonId,
-        now: Time,
-    ) -> Result<Plan, NotDone> {
-        let row = facts.row.as_ref();
-        let from = From {
-            asked,
-            facts,
-            row,
-            person,
-            now,
-        };
+    pub fn plan(&self, contract: &Contract, save: Save<'_>) -> Result<Plan, NotDone> {
+        let asked = save.asked;
+        let row = save.facts.row.as_ref();
+        let from = From { save, row };
         if let Does::Update { saw: Some(field) } = &self.does {
             let is_the_same =
                 asked.values.get("from") == row.and_then(|row| row.get(field.as_str()));
@@ -193,19 +204,8 @@ impl Write {
             }),
             (Does::Update { .. }, None) => Err(NotDone::AgainstTheRules),
             (Does::Insert, _) => {
-                let set_to = |source: &Source| {
-                    let field = self.set.iter().find(|(_, one)| *one == source);
-                    field
-                        .map(|(field, _)| field.clone())
-                        .ok_or(NotDone::AgainstTheRules)
-                };
-                Ok(Plan::Insert {
-                    made_by: set_to(&Source::Person)?,
-                    made_at: set_to(&Source::Now)?,
-                    size: contract.size(&table, fields.keys().map(String::as_str), &fields),
-                    row: fields,
-                    table,
-                })
+                let new = contract.new_row(&table, &self.set, fields, MOST_SENT)?;
+                Ok(Plan::Insert(new))
             }
         }
     }
@@ -213,22 +213,17 @@ impl Write {
     /// The second new row, if there is one. `row` is the first one as it is after the change.
     pub fn also(
         &self,
-        asked: &Asked,
-        facts: &Facts,
+        contract: &Contract,
+        save: Save<'_>,
         row: &Row,
-        person: &PersonId,
-        now: Time,
-    ) -> Option<(&Word, Row)> {
-        let also = self.also.as_ref()?;
-        let row = Some(row);
-        let from = From {
-            asked,
-            facts,
-            row,
-            person,
-            now,
+    ) -> Result<Option<New>, NotDone> {
+        let Some(also) = &self.also else {
+            return Ok(None);
         };
-        Some((&also.table, from.all(&also.set)))
+        let row = Some(row);
+        let from = From { save, row };
+        let new = contract.new_row(&also.table, &also.set, from.all(&also.set), MOST_ALSO)?;
+        Ok(Some(new))
     }
 }
 
@@ -236,10 +231,10 @@ fn holds(must: &Must, from: &From<'_>) -> bool {
     match must {
         Must::Member { person, of, roles } => {
             let person = from.value(person);
-            let is_one = |person| from.facts.roles.is(person, &from.value(of), roles);
+            let is_one = |person| from.save.facts.roles.is(person, &from.value(of), roles);
             person.is_null() || person.as_str().is_some_and(is_one)
         }
-        Must::NotMe(source) => from.value(source).as_str() != Some(from.person.as_str()),
+        Must::NotMe(source) => from.value(source).as_str() != Some(from.save.person.as_str()),
         Must::Later(first, second) => match (from.value(first), from.value(second)) {
             // Both are written the same way, so their text has their order.
             (Value::String(first), Value::String(second)) => first > second,
@@ -248,7 +243,34 @@ fn holds(must: &Must, from: &From<'_>) -> bool {
     }
 }
 
+/// The field that is set to `person`, and the one that is set to `now`. `check` refuses a new row without them.
+pub fn who_and_when(set: &BTreeMap<Word, Source>) -> Option<(&Word, &Word)> {
+    let field = |source: &Source| {
+        let mut set = set.iter();
+        set.find(|(_, one)| *one == source).map(|(field, _)| field)
+    };
+    field(&Source::Person).zip(field(&Source::Now))
+}
+
 impl Contract {
+    fn new_row(
+        &self,
+        table: &Word,
+        set: &BTreeMap<Word, Source>,
+        row: Row,
+        most: usize,
+    ) -> Result<New, NotDone> {
+        let (made_by, made_at) = who_and_when(set).ok_or(NotDone::AgainstTheRules)?;
+        Ok(New {
+            table: table.clone(),
+            made_by: made_by.clone(),
+            made_at: made_at.clone(),
+            size: self.size(table, row.keys().map(String::as_str), &row),
+            most,
+            row,
+        })
+    }
+
     /// The text in these fields, in bytes: only what somebody typed counts.
     pub fn size<'a>(
         &self,
@@ -268,10 +290,4 @@ impl Contract {
         let texts = texts.filter_map(|name| row.get(name)?.as_str());
         texts.map(str::len).sum()
     }
-}
-
-/// May this person make one more row? `before` is what they made in this table in the last 24 hours: how many rows,
-/// and how much text.
-pub fn has_room(before: (usize, usize), size: usize) -> bool {
-    before.0 < MOST_SENT && before.1 + size <= MOST_SENT_TEXT
 }
