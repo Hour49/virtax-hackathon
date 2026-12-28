@@ -1,6 +1,6 @@
 {
   "about": "The film's order: its scenes, and every spoken sentence with its subtitle. tools/film.py reads this file, makes the voice and places everything. 'sub' is shown, 'say' is spoken when the voice needs another spelling, ' | ' splits a long subtitle in two, 'at' is a second of the scene, 'gap' the silence before a sentence (longer after the sentence that begins a phase, so that the eye finds the new place), 'pause' the least silence between any two sentences of the film, 'length' a scene's seconds when its picture sets them (a recording). 'phase' is the phase that begins with a sentence: its name is lit on the screen from then on. 'with' holds the two settings of the film, and a sentence with 'if' is in the film only when 'with' says the same: 'okay' is true once the wish itself is checked before anything is built (spec 11) and that is in next; 'shared' is 'real' once others can use a branch, and 'next' until then.",
-  "with": {"okay": true, "shared": "next"},
+  "with": {"okay": true, "shared": "real"},
   "voice": "af_heart",
   "speed": 0.9,
   "gap": 0.45,
@@ -14,7 +14,7 @@
     {
       "id": "app",
       "length": 11,
-      "take": "the wish in the panel: film-2026-12-28-185502.mp4, three pieces: from second 0, 5.6 s; from 77.85, 2.15 s; from 84.1, 3.25 s. In them: Send 4.87 s into the shot, Try it 5.8, her new page 7.3, Keep it 8.0, her own app 9.55",
+      "take": "the wish in the panel: film-2026-12-28-203254.mp4, three pieces: from second 0, 5.6 s; from 77.49, 2.15 s; from 83.71, 3.25 s. In them: Send 4.89 s into the shot, Try it 5.8, her new page 7.3, Keep it 8.0, her own app 9.6",
       "lines": [
         {"id": "a1", "say": "This is a school's app, and Mira is a teacher.", "sub": "This is a school’s app, and Mira is a teacher."},
         {"id": "a2", "sub": "She writes one wish, in one sentence."},
@@ -36,7 +36,7 @@
       "id": "wish",
       "lines": [
         {"id": "w1", "phase": "Ask", "sub": "She asks, and her sentence goes to our server."},
-        {"id": "o1", "if": {"okay": true}, "phase": "Is it okay?", "gap": 0.7, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
+        {"id": "o1", "if": {"okay": true}, "phase": "Checking your wish", "gap": 0.7, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
         {"id": "w2", "phase": "The test first", "gap": 1.0, "sub": "The test comes first: an AI turns her words into a test."},
         {"id": "w3", "gap": 0.8, "sub": "It has to fail on the normal app, or it proves nothing."},
         {"id": "w4", "phase": "Build", "gap": 1.0, "sub": "Then the AI builds the change."},
@@ -53,7 +53,7 @@
       "lines": [
         {"id": "b1", "sub": "The twig is now a branch of her own."},
         {"id": "b2", "if": {"shared": "next"}, "sub": "Next, others can use her branch. That is not open yet."},
-        {"id": "b2r", "if": {"shared": "real"}, "sub": "Now others use her branch, | each with a machine of their own."},
+        {"id": "b2r", "if": {"shared": "real"}, "sub": "Others can use her branch too, | each in a machine of their own."},
         {"id": "b3", "gap": 0.9, "sub": "Then the app gets an update."}
       ]
     },

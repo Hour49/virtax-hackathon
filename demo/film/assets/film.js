@@ -1,9 +1,9 @@
 // Written by tools/film.py place from film.json and the voice: when each scene, sentence and phase begins.
 window.FILM = {
-  "length": 175.0,
+  "length": 174.9,
   "with": {
     "okay": true,
-    "shared": "next"
+    "shared": "real"
   },
   "scenes": {
     "app": {
@@ -111,7 +111,7 @@ window.FILM = {
           0.4
         ],
         [
-          "Is it okay?",
+          "Checking your wish",
           3.617
         ],
         [
@@ -134,25 +134,25 @@ window.FILM = {
     },
     "own": {
       "start": 76.0,
-      "length": 9.5,
+      "length": 9.4,
       "said": {
         "b1": {
           "at": 0.4,
           "end": 2.379
         },
-        "b2": {
+        "b2r": {
           "at": 2.829,
-          "end": 6.273
+          "end": 6.202
         },
         "b3": {
-          "at": 7.173,
-          "end": 8.706
+          "at": 7.102,
+          "end": 8.635
         }
       },
       "phases": []
     },
     "update": {
-      "start": 85.5,
+      "start": 85.4,
       "length": 24.9,
       "said": {
         "u1": {
@@ -204,7 +204,7 @@ window.FILM = {
       ]
     },
     "switch": {
-      "start": 110.4,
+      "start": 110.3,
       "length": 17.8,
       "said": {
         "x1": {
@@ -228,7 +228,7 @@ window.FILM = {
       ]
     },
     "kill": {
-      "start": 128.2,
+      "start": 128.1,
       "length": 15,
       "said": {
         "c1": {
@@ -251,7 +251,7 @@ window.FILM = {
       "phases": []
     },
     "mark": {
-      "start": 143.2,
+      "start": 143.1,
       "length": 5.3,
       "said": {
         "m1": {
@@ -266,7 +266,7 @@ window.FILM = {
       "phases": []
     },
     "along": {
-      "start": 148.5,
+      "start": 148.4,
       "length": 3.3,
       "said": {
         "l1": {
@@ -277,7 +277,7 @@ window.FILM = {
       "phases": []
     },
     "package": {
-      "start": 151.8,
+      "start": 151.7,
       "length": 5.1,
       "said": {
         "p1": {
@@ -288,7 +288,7 @@ window.FILM = {
       "phases": []
     },
     "against": {
-      "start": 156.9,
+      "start": 156.8,
       "length": 12.9,
       "said": {
         "g1": {
@@ -307,7 +307,7 @@ window.FILM = {
       "phases": []
     },
     "end": {
-      "start": 169.8,
+      "start": 169.7,
       "length": 5.2,
       "said": {
         "z1": {
