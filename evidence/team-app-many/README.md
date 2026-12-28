@@ -29,7 +29,9 @@ On the same day we repaired the test, so that the pages of the app run together.
 - Again 1,160 presses, 680 rows in the database, no save lost, none there twice, and nothing of another team on 2,996 pages. All 240 people who moved a task that somebody else had just moved were told so, and none of these moves was saved.
 - A comment was pressed twice at the same moment 300 times, and each is there once.
 
-It is one run, in containers. Versions with the same files still share a container and take turns there: 4 with `busy-people` in one, and 4 with `paste-a-list` in another.
+**A ninth run, with the measuring on, passed too,** at 15:43, also with up to 24 saves open at the same time. In 88 of its 300 double presses both saves met, and each comment is there once. A save waited 3.4 ms in the median for the one lock that all saves of an app share, and 54.6 ms at most, while a new task took 0.26 s in all ([LOCK.md](LOCK.md)).
+
+These are two runs, in containers. Versions with the same files still share a container and take turns there: 4 with `busy-people` in one, and 4 with `paste-a-list` in another.
 
 ## What everybody does in a round
 
@@ -52,7 +54,7 @@ From the press to the page that comes after it, after 60 people pressed at the s
 | 5 | 81160eb6 | 17.7, 34.3 | 4.2 s, 7.0 s | 2.1 s, 3.2 s | 2.1 s, 3.1 s | 2.0 s, 3.2 s | 1.0 s, 2.1 s |
 | 8, repaired | 33ebb0de | 4.1, 7.3 | 0.4 s, 0.6 s | 0.2 s, 0.4 s | 0.2 s, 0.3 s | 0.03 s, 0.06 s | 0.09 s, 0.2 s |
 
-Each cell is the median and the longest. **That is mostly the queue in our test,** where one page follows the other, and says nothing about the app or about the lock that all saves of an app share. A seventh run, made to measure that lock on a quiet computer, passed too and showed us the queue: 0.59 s for a new task in the median, at about 6 ms for each page before it ([LOCK.md](LOCK.md)).
+Each cell is the median and the longest. **In runs 1 to 5 that is mostly the queue in our test,** where one page follows the other, and says nothing about the app or about the lock that all saves of an app share. A seventh run, made to measure that lock on a quiet computer, passed too and showed us the queue: 0.59 s for a new task in the median, at about 6 ms for each page before it ([LOCK.md](LOCK.md)).
 
 ## What is real here, and what isn't
 
@@ -64,15 +66,15 @@ Each cell is the median and the longest. **That is mostly the queue in our test,
 
 ## What it doesn't show
 
-- "A move that was refused is never saved" stands on runs 4, 5 and 8 only. The raw files of runs 1 and 3 don't have the rows of the database, and the check of that time would not have noticed it. That no save was lost or there twice in those two is what the test itself found, and nobody can count it again.
+- "A move that was refused is never saved" stands on runs 4, 5, 8 and the two measured ones only. The raw files of runs 1 and 3 don't have the rows of the database, and the check of that time would not have noticed it. That no save was lost or there twice in those two is what the test itself found, and nobody can count it again.
 - Five saves of one person are few. It is a test of many people, and not of a long day.
-- That a comment pressed twice at the same time is there once stands on run 8 only. Of how many of its 300 double presses both saves really met isn't counted there.
-- How many saves a second are possible was not measured, and neither was how saves wait for each other. In the product, all saves of an app take one lock.
+- That a comment pressed twice is there once although both saves were open at the same time stands on 88 double presses of the ninth run. In run 8 we didn't count how many met.
+- How many saves a second are possible was not measured, and the waiting for the one lock of all saves was measured in one run, at the width of this test: at most 24 saves at once.
 
 ## Do it again
 
     VX_WISH_RAW=FILE.jsonl apps/control/tests/whole-wish.sh many   # 5 to 8 minutes, needs Docker
     evidence/team-app-many/count.py                                # counts the stored files of runs 1 to 8 again
-    evidence/team-app-many/count.py evidence/team-app-many/results/evening.jsonl    # and those of the seventh
+    evidence/team-app-many/count.py evidence/team-app-many/results/{evening,together}.jsonl    # and those of the seventh and the ninth
 
 `results/run-N.jsonl` has one line for each press: who, in which app, what it should save, the answer and the time. From run 4 on, one more line has the rows of the database. `results/run-N.txt` is the output of each run, also of the one that failed and the one that we stopped, with its commit, times and load on top. On dev1: Ryzen 7 9800X3D (8 cores, 16 threads), 30 GB, Debian 13, Docker. The commit of run 6 is 81160eb6, and those of the others are in the table of times.

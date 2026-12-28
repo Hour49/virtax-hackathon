@@ -684,14 +684,15 @@ State them plainly. The README and the video script are written from this file.
   both on 28 December 2026. The first one failed at the first page, by a mistake of ours. The second one passed: two test programs in the place
   of people made the same wish, one kept it, and one said no ([both runs](../evidence/team-app-wishes/README.md#on-virtax)).
   The app is ours too, and its people are invented.
-  - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in one run only, in containers
+  - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in two runs only, in containers
     (below). The wish says "what is due first on top": its own test checked that there,
     on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
   - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
     the page of a wish doesn't say what the AI decided.
-  - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured. In one run in
-    containers up to 24 saves were open at the same time, from 60 invented people, and none was lost or there twice
-    ([evidence](../evidence/team-app-many/README.md), run 8). In the runs before it, our test let their pages through one after the other.
+  - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured. In one measured
+    run in containers, with 60 invented people and up to 24 saves at the same moment, a save waited 3.4 ms for the others in the median and
+    54.6 ms at most, and a new task took 0.26 s in all. None was lost or there twice ([evidence](../evidence/team-app-many/LOCK.md)). Where the
+    rest of the 0.26 s goes isn't known. With more saves at once the waiting will be longer.
   - One `control` runs one app. Several apps are several installations.
   - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
     from the shared data can't be built.

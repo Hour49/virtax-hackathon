@@ -1,6 +1,6 @@
 # Why does a save take seconds when 60 people press at once?
 
-**The answer, found after both tries: because our test lets their pages through to the app one after the other.** So nothing here says how the lock of the saves behaves when many save at the same time. How we got there, with the plan as it was, stands below. The explanation is at the end.
+**The answer has two parts. In the runs up to the second try it was our own test: it let their pages through to the app one after the other.** With the repaired test a new task takes 0.26 s in the median, and **the lock of the saves is a small part of that:** in one run, in containers, a save waited 3.4 ms for it in the median and 54.6 ms at most. By the limits of our plan the verdict is "partly the lock". How we got there, with each plan as it was written before its run, stands below. The result is at the end.
 
 **Written on 28 December 2026, before the run.** In four runs a save took 0.3 to 4.2 seconds in the median, by what was pressed. All saves of an app run one after the other: each takes one lock in Postgres and keeps it until it is written to the disk. The desktop was busy with other work in all four. Which of the two is it?
 
@@ -139,3 +139,39 @@ A press that is saved leads to a second page, so it counts as two. And no save o
 **What we knew when we wrote this:** a run without the measuring had passed with the repaired test, with 24 saves open at once and 0.24 s for a new task in the median ([README](README.md), run 8). It doesn't say how long saves waited for the lock. With the rule for saves that meet, the second try would have had no verdict: `waiting.py` finds 0 such moments of 15 in it. The two points about saves that meet and about what keeps presses apart came from the review, at 15:36, still before the run. So the number 5 was chosen after run 8 had shown 24. Before that, this list had asked for 4 saves of any kind at one moment only, which one container alone can have.
 
     evidence/team-app-many/measure together
+
+## What came out of the third try
+
+**"Partly the lock". Saves do wait for each other, but only for a small part of the time that a press takes.** This time the saves met in all 15 moments, so the run has a verdict.
+
+It was on 28 December 2026, from commit 7049eba1. `measure together` waited from 15:41:06 to 15:43:36 for a load under 4, and everybody saved from 15:46:44 to 15:46:50. It passed: 1,160 presses, 680 rows, no save lost, none there twice, and up to 24 saves open at the same time, counted at the app. Its files are `results/together*`.
+
+| What the plan asks | Result |
+|---|---|
+| Saves with the lock that fit no press | 0 of 1,180 |
+| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 17 when everybody comments, 6 in the others |
+| Part of the time in which the lock was taken | 49 to 56 % when everybody comments, 63 to 66 % with their own work, 25 to 31 % with moves |
+| At least 80 % in 12 moments? Under 40 % in 12? | 0 and 5 moments, so neither: **partly the lock** |
+| Load of the last minute before the start | 3.83 |
+| Other programs while everybody saved | 3.3 threads, and 5.8 for our run, of 16 |
+
+| Median of a press | All | Waits for the lock | Has the lock | The rest |
+|---|---|---|---|---|
+| Comment, pressed twice | 453 ms | 2.3 ms | 2.0 ms | 444 ms |
+| List of 4 tasks | 252 ms | 34 ms, its four saves together | 13 ms | 208 ms |
+| Move of the same task | 104 ms | 0 ms | 1 ms | 103 ms |
+| Task | 263 ms | 8 ms | 3 ms | 252 ms |
+| Tick, which doesn't take the lock | 44 ms | 0 ms | 0 ms | 44 ms |
+
+- **713 of 1,180 saves waited at least a millisecond.** In all, waiting for the lock was 1 to 3 % of the time of a press, and 12 % for the list of four tasks.
+- **Of 88 of the 300 double presses both saves were open at the same time,** and each of these comments is there once.
+- By a second count that shares nothing with `waiting.py`, 16 saves were open at once at most, which is all connections that there are. The 17 comes from the log, which has whole milliseconds.
+
+**What it doesn't say**
+
+- **Where the rest of the time goes.** The plan names what keeps presses apart: 4 PHP processes in each container, containers in which versions take turns, 16 connections. We haven't measured which of them it is.
+- **How it is with more saves at once than here.** While everybody worked, the lock was taken for up to 66 % of the time. With more containers and connections it would be more.
+- **Anything about virtax.** The database there is on another disk and another machine.
+- It is one run, so there is no spread.
+
+**What follows:** at this width, a lock for each team could save a few milliseconds of a press, and not more. That is a reason to leave the lock as it is.
