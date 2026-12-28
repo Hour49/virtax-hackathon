@@ -24,9 +24,9 @@ look() {
 }
 # The latest wish of this person, and something of it.
 of_wish() { jq -r --arg who "$1" "[.versions[] | select(.author == \$who)] | last | $2" "$work/ledger.json"; } # PERSON FILTER
-# Words that only the wish puts on a page: the links and headings in the names of its test, without those that the app has.
+# Words that only the wish puts on a page: the links and headings in the names of its test, without those that the app has (NAMES).
 marks_of() { # PERSON
-    of_wish "$1" '.build.check.names | .links + .headings' | jq -c --slurpfile known "$ROOT/contracts/check/app-names.json" \
+    of_wish "$1" '.build.check.names | .links + .headings' | jq -c --slurpfile known "${NAMES:-$ROOT/contracts/check/app-names.json}" \
         '. - $known[0].links - $known[0].headings | unique'
 }
 

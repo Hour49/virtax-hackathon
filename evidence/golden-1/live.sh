@@ -19,6 +19,11 @@
 # save meanwhile, and then everybody opens the app again. What has to hold then is in then-update.sh. It takes the wish "Show me
 # one page with what my child still has to hand in.", and its results are called wish-update-DATE-TIME.
 #
+# APP=team-app is the same with the second app (guests/team-app), which `control` knows only from its package (spec 10). A guest of a team
+# makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
+# one. A colleague adds two tasks before each look, and only the one that was ticked may be on the page. Its results are called team-app-DATE-TIME,
+# in evidence/team-app-wishes/live.
+#
 # KEEP is a folder for what the people saw and what the programs and the AI said. A run that fails keeps it without KEEP
 # too, and says where. BESIDE says what else runs on this computer meanwhile.
 set -euo pipefail
@@ -33,6 +38,23 @@ if [ -n "$UPDATE" ]; then
     WORDS=${WORDS:-Show me one page with what my child still has to hand in.}
     HANDED_IN=never
 fi
+APP=${APP:-class-app}
+AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
+RESULTS=evidence/golden-1/results
+PROMPTS='wish-check wish-code wish-cards'
+case $APP in
+class-app) ;;
+team-app)
+    [ -z "$UPDATE" ] || { echo "the app of a package can't be updated yet" >&2; exit 2; }
+    NAME=team-app
+    WORDS=${WORDS:-Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top.}
+    AUTHOR=ravi-menonte REFUSER=greta-sommerfeld STAYS=linnea-croft HELPS=(COLLEAGUE=emeka-strand)
+    RESULTS=evidence/team-app-wishes/live
+    PROMPTS='app-wish-check app-wish-code' # no cards for a package yet
+    package=guests/team-app
+    ;;
+*) echo "APP is class-app or team-app" >&2; exit 2 ;;
+esac
 WORDS=${WORDS:-Show me one page with everything for this week.} # wish 3 of evidence/ten-wishes, which was built before
 FILM=${FILM:-} # "yes" films the tab in which the first wish is made. The pictures go to KEEP/shots/film
 HANDED_IN=${HANDED_IN:-either} # "never" if the wish says that work which is handed in may not be on its page
@@ -43,7 +65,7 @@ OWNER=teacher-2 # of the update. Has no browser here
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
 jq -e 'has("ai")' "$ROOT/apps/control/profiles/live.json" >/dev/null || die "this branch has no live profile with an AI yet"
 RUN=golden1-$(random)
-RESULTS=evidence/golden-1/results
+[ "$APP" = class-app ] || NAMES=$ROOT/$package/package/names.json
 [ -z "${KEEP:-}" ] || [ -d "$KEEP" ] || die "KEEP is not a folder: $KEEP"
 . "$ROOT/apps/control/tests/in-the-vm.sh"
 . "$ROOT/apps/control/tests/saves-helpers.sh"
@@ -116,6 +138,7 @@ trap 'exit 141' PIPE
 use_our_vm
 nobody_uses_the_vm
 load "at the start"
+echo "            the app: $APP"
 
 part "build, the images, the doorman, and the first start of control"
 # On its own and before the programs, for the reason that stands at build_control.
@@ -126,7 +149,7 @@ program=$bin/examples/golden-1-live
 updater=$bin/examples/golden-2-live
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null
 database_image=$(push postgres:start)
-app_image=$(class_app class-app:start)
+app_image=$(class_app "$APP:start" "$APP")
 [ -z "$UPDATE" ] || next_image=$(class_app class-app:release-2 class-app-v2)
 mkdir -p "$work/releases" "$work/shots"
 CONTROL_DOORMAN_KEY=$(random)$(random)
@@ -159,11 +182,12 @@ database=$(live_database)
 [ "$(wc -w <<<"$database")" = 1 ] || die "wanted one database machine, got '$database' of $(things "$RUN") machines, disks, networks, points"
 
 part "three people, and the wish \"$WORDS\""
-echo "            a task that the child has handed in may be on its page: $HANDED_IN"
+[ "$APP" != class-app ] || echo "            a task that the child has handed in may be on its page: $HANDED_IN"
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
 most_seconds=4500
 [ -z "$UPDATE" ] || most_seconds=$((most_seconds + LONGEST * 60))
-TEACHER=teacher-1 HANDED_IN=$HANDED_IN UPDATE=$UPDATE FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS $REFUSER" HANDED_IN UPDATE
+FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
 part "the AI, and what is kept"
@@ -171,8 +195,8 @@ echo "            the questions, in micro-dollars at list prices (nobody paid th
 sed 's/^/            /' "$work/ai/spent.jsonl"
 # The second wish has the same words, so an answer for it can be the kept one of the first. A question that the AI had no
 # time for is asked again, and the first one costs 0.
-for prompt in wish-check wish-code wish-cards; do
-    expect "the AI was asked for the ${prompt#wish-}, and an answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
+for prompt in $PROMPTS; do
+    expect "the AI was asked for the ${prompt##*wish-}, and an answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
         '[.[] | select(.prompt == $prompt).call] as $asked | [.[] | select(.cost > 0).call] as $paid
             | if $asked - $paid != $asked then "yes" else "asked \($asked), with a cost \($paid)" end' "$work/ai/spent.jsonl")"
 done
@@ -181,9 +205,9 @@ look
 jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
-red_then_green "$work/live.ledger" parent-1 parent-2
-the_owners_checks_ran "$work/live.ledger" parent-1 parent-2
-the_cards_came "$work/live.ledger" parent-1 parent-2
+red_then_green "$work/live.ledger" "$AUTHOR" "$REFUSER"
+the_owners_checks_ran "$work/live.ledger" "$AUTHOR" "$REFUSER"
+[ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" "$REFUSER"
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
 ends

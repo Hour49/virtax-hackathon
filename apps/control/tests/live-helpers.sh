@@ -49,12 +49,14 @@ soon() {
     shift
     until "$@"; do [ "$(ms)" -lt "$end" ] || die "not in time: $*"; sleep 0.05; done
 }
-profile() { # NAME MARK: a profile of its own, with a ledger of its own. With `next_image`, release 2 is there too
+profile() { # NAME MARK: a profile of its own, with a ledger of its own. With `next_image`, release 2 is there too. With `package`, a folder
+    # such as guests/team-app, it is that app
     mkdir -p "$work/releases"
-    "$ROOT/releases/make" --to "$work/releases" --image "release-1=$app_image" ${next_image:+--image "release-2=$next_image"}
+    "$ROOT/releases/make" --to "$work/releases" ${package:+--package "$package"} --image "release-1=$app_image" ${next_image:+--image "release-2=$next_image"}
     jq --arg ledger "$work/$1.ledger" --arg mark "$2" --arg app "$app_image" --arg database "$database_image" \
-        --arg public "$PUBLIC" --arg data "$DATA" --arg releases "$work/releases" '.releases = $releases | .ledger_file = $ledger | .virtax_mark = $mark
-        | .app_image = $app | .database_image = $database | .public_address = $public | .data_address = $data' \
+        --arg public "$PUBLIC" --arg data "$DATA" --arg releases "$work/releases" --arg package "${package:+$ROOT/$package/package}" '.releases = $releases | .ledger_file = $ledger | .virtax_mark = $mark
+        | .app_image = $app | .database_image = $database | .public_address = $public | .data_address = $data
+        | if $package == "" then . else del(.school) | .package = $package end' \
         "$ROOT/apps/control/profiles/live.json" >"$work/$1.json"
 }
 # Which of these wishes does the owner have to refuse, because the build that they are asked about has the mistake that we

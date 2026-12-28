@@ -6,6 +6,9 @@
 // Headings alone prove nothing, so the page of the wish also has to show rows. With TEACHER=teacher-1 that is a task which
 // she sets a moment before (class app). She sets another one, which the child hands in: with HANDED_IN=never it may not be on the
 // page, otherwise it is only written down if it is. Without a teacher, ROWS says it: {"there": [...], "never": [...]}.
+// With COLLEAGUE=NAME it is the second app (guests/team-app): somebody of the same team adds two tasks each time, whoever has the wish
+// ticks one of them, and only that one may be on the page of the wish. PEOPLE says who makes the wish and says yes, who makes none, and
+// who says no.
 // With UPDATE=yes the owner updates the app at "@ update", after both wishes. Then everybody opens it again, and what each of them
 // saw comes as JSON with "@ saw": whoever started this knows what is right (then-update.sh).
 // With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. All checks stay the same.
@@ -18,19 +21,17 @@ import * as film from "./film.js";
 const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
 /** So often at least somebody looks at their app for each wish. */
 const LOOKS = Number(process.env.LOOKS ?? 1);
-/** Makes a wish and says yes. */
-const YES = "parent-1";
-/** Never makes one. */
-const STAYS = "pupil-3";
-/** Makes the same wish and says no. */
-const NO = "parent-2";
+/** Makes a wish and says yes. Never makes one. Makes the same wish and says no. */
+const [YES, STAYS, NO] = (process.env.PEOPLE ?? "parent-1 pupil-3 parent-2").split(" ");
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, ROWS, HANDED_IN = "either", FILM, UPDATE } = process.env;
-assert.ok(TEACHER || ROWS, "TEACHER or ROWS has to say what the page of the wish shows");
+const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE } = process.env;
+assert.ok(TEACHER || COLLEAGUE || ROWS, "TEACHER, COLLEAGUE or ROWS has to say what the page of the wish shows");
 assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
 const OLD_TASK = "Observe the winter sky";
+/** Of the team of COLLEAGUE, in guests/team-app/package/data.json. */
+const PROJECT = "Harbour plan";
 const NORMAL = "The normal app";
 /** The headings of the page of a wish while it is open. The last two go away by themselves too. */
 const NOT_YET = [
@@ -248,6 +249,7 @@ class Person {
     };
     const text = async (frame) => (await frame.locator("body").innerText()).replace(/\s+/g, " ");
     const frame = await this.inside(tab);
+    if (this.waitsFor) await this.ticks(frame);
     await look(frame);
     const first = await text(frame);
     const behind = [];
@@ -259,6 +261,27 @@ class Person {
     // The first page can have the same rows without the wish.
     this.read = behind.length ? behind.join(" ") : first;
     return [...seen].sort();
+  }
+
+  /**
+   * Ticks the task `waitsFor`, once, and goes back to the first page. A guest's page of a task has one form in the normal app, for
+   * comments. What the AI calls the new one, nobody knows before.
+   */
+  async ticks(frame) {
+    const task = this.waitsFor;
+    this.waitsFor = undefined;
+    await opensTheProject(this, frame);
+    assert.ok(await this.follows(frame, task), `${this.name} has no link to "${task}"`);
+    const comment = frame.getByRole("button", { name: "Send comment", exact: true });
+    const form = frame.locator("form").filter({ hasNot: comment });
+    assert.equal(await form.count(), 1, "the page of a task has not one new form");
+    const box = form.getByRole("checkbox");
+    if (await box.count()) await box.check();
+    const button = form.getByRole("button");
+    console.log(`            ${this.name} presses "${await button.innerText()}" on "${task}"`);
+    await Promise.all([frame.waitForNavigation(), button.click()]);
+    await this.hasTheApp(frame, (heading) => !OURS.includes(heading));
+    assert.ok(await this.follows(frame, "Home"), "there is no way back to the first page");
   }
 
   /** On what `sees` has read last. */
@@ -415,6 +438,38 @@ class Teacher extends Person {
   }
 }
 
+async function opensTheProject(who, frame) {
+  for (const link of ["Projects", PROJECT]) assert.ok(await who.follows(frame, link), `${who.name} has no link to "${link}"`);
+}
+
+/** On the normal app of the second app. The tasks are new each time, so they can't come from the wish or from its test. */
+class Colleague extends Person {
+  written = 0;
+  waited = [];
+
+  /** Two tasks, of which this person waits for one. What anybody waited for before may not be on the page of somebody else. */
+  async writesFor(who) {
+    const now = `${++this.written}, ${new Date().toISOString().slice(11, 19)}`;
+    const [waited, other] = ["Count the life belts", "Paint the bollards"].map((text) => `${text}, no. ${now}`);
+    const tab = await this.tab();
+    await goes(tab, app);
+    const frame = await this.inside(tab);
+    for (const task of [waited, other]) {
+      await opensTheProject(this, frame);
+      assert.ok(await this.follows(frame, "New task"), `${this.name} has no link to a new task`);
+      await frame.getByLabel("Title", { exact: true }).fill(task);
+      await frame.getByLabel("Due", { exact: true }).fill((await tonight()).slice(0, 10));
+      await frame.getByRole("button", { name: "Add task", exact: true }).click();
+      await frame.getByRole("link", { name: task, exact: true }).waitFor();
+    }
+    await tab.close();
+    const ofOthers = this.waited.filter((one) => one.who !== who).map((one) => one.task);
+    this.waited.push({ who, task: waited });
+    who.waitsFor = waited;
+    return { there: [waited], never: [other, ...ofOthers] };
+  }
+}
+
 /** A form that was refused still has the text in its field, so that doesn't count. */
 const isSaved = (frame, text) => frame.getByText(text, { exact: true }).and(frame.locator(":not(textarea)")).waitFor();
 
@@ -450,11 +505,12 @@ async function strangersGetNothing(other, marks) {
 }
 
 const [yes, stays, no] = [YES, STAYS, NO].map((name) => new Person(name));
-const teacher = ROWS ? undefined : new Teacher(TEACHER);
+const teacher = TEACHER && !ROWS ? new Teacher(TEACHER) : undefined;
+const colleague = COLLEAGUE && new Colleague(COLLEAGUE);
 /** Of each parent, in class 7a, whose teacher is teacher-1 (contracts/seed.json). */
-const CHILD = ROWS ? undefined : { [YES]: new Person("pupil-1"), [NO]: stays };
+const CHILD = !teacher ? undefined : { [YES]: new Person("pupil-1"), [NO]: stays };
 /** What has to stand on the page of this person's wish now, and what never may. */
-const rowsFor = (who) => (teacher ? teacher.writesFor(CHILD[who.name]) : JSON.parse(ROWS));
+const rowsFor = (who) => colleague?.writesFor(who) ?? teacher?.writesFor(CHILD[who.name]) ?? JSON.parse(ROWS);
 
 /**
  * Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count.
