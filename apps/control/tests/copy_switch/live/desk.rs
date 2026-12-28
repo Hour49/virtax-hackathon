@@ -84,7 +84,11 @@ pub async fn serve(settings: &Settings, real: &Real, saves: &str) {
         },
         Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(real.doorman_key.clone(), access.clone())),
+            site: Arc::new(DataEndpoint::new(
+                real.doorman_key.clone(),
+                access.clone(),
+                None,
+            )),
         },
         work,
         settings.limits,

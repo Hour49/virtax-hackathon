@@ -128,6 +128,29 @@ class StoredAnswers(unittest.TestCase):
         self.assertEqual(wrong.replace("'What I wait'", "'What I wait for'"), got)
         self.assertNotEqual(wrong, got)
 
+    def test_the_two_other_wishes_on_the_package_get_the_answers_of_their_own_run(self):
+        run = HERE.parents[3] / "evidence/team-app-wishes/run"
+        for name, who, other in (("busy-people", "admin", "member"), ("paste-a-list", "member", "guest")):
+            words = json.loads((run / name / "result.json").read_text(encoding="utf-8"))["words"]
+            for kind in ("app-wish-check", "app-wish-code"):
+                code, printed, said = self.asks(f"{kind}-1.md", question(wish=words, who=who, **{"FAMILY ID": "k4m9"}))
+                self.assertEqual((code, said), (0, f"{kind}-1\n"))
+                stored = (run / name / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+                self.assertEqual(json.loads(printed)["result"], stored)
+            self.refuses("WHO ASKS is", "app-wish-code-1.md", question(wish=words, who=other))
+
+    def test_an_answer_on_the_package_costs_what_the_ledger_of_its_run_says(self):
+        run = HERE.parents[3] / "evidence/team-app-wishes/run"
+        paid = [json.loads(line) for line in (run / "spent.jsonl").read_text(encoding="utf-8").splitlines()]
+        paid = sorted(line["cost"] for line in paid if "cost" in line)
+        asked = []
+        for name, who in (("busy-people", "admin"), ("paste-a-list", "member"), ("waiting-for", "guest")):
+            words = json.loads((run / name / "result.json").read_text(encoding="utf-8"))["words"]
+            for prompt in ("app-wish-check-1.md", "app-wish-code-1.md"):
+                printed = self.asks(prompt, question(wish=words, who=who, **{"FAMILY ID": "k4m9"}))[1]
+                asked.append(round(json.loads(printed)["total_cost_usd"] * 1e6))
+        self.assertEqual(sorted(asked), paid)
+
     def test_the_wish_on_a_package_is_only_for_its_words_its_role_and_an_id(self):
         self.refuses("THE WISH is", "app-wish-check-1.md", question(who="guest"))
         self.refuses("WHO ASKS is", "app-wish-check-1.md", question(wish=ON_A_PACKAGE, who="member"))

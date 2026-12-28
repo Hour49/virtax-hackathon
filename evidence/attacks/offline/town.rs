@@ -232,7 +232,7 @@ impl Town {
         };
         let data = Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(key, mounted.access)),
+            site: Arc::new(DataEndpoint::new(key, mounted.access, None)),
         };
         Self {
             public: public_at,

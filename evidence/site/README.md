@@ -1,6 +1,9 @@
-# The page at the domain
+# The page that was at the domain until 28 December 2026
 
-The front page of https://wishtree.bogdantruta.com is made from one stored live run of golden path 2. No number on it
+**The page that is online now is made in [`site/`](../../site/README.md).** This folder stays, because `evidence/check-readme` counts the numbers of its
+page, and the README, the film and DEMO.md use its pictures. What follows describes the old page.
+
+The old front page of https://wishtree.bogdantruta.com is made from one stored live run of golden path 2. No number on it
 is typed by hand: `fill.py` takes each one from the run's own file, by rules that are in its code, and refuses what
 it can't read.
 

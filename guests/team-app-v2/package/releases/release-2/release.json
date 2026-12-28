@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "release-2",
+  "previous": "release-1",
+  "app": {
+    "kind": "source",
+    "path": "app.tar",
+    "sha256": "98b0872c1731034893152774d410e8ec348c9e5745ee56a7ec2673f005e82baf"
+  },
+  "migrations": [
+    {
+      "id": "contract-2",
+      "path": "contracts/contract.json",
+      "sha256": "7f43cc78cbfacba2df3fea0f3bcfffec22ec303e8601f6dd9758562466d658b5"
+    }
+  ],
+  "data_contract": {
+    "name": "team-app",
+    "version": 2,
+    "schema": {
+      "path": "contracts/contract.json",
+      "sha256": "7f43cc78cbfacba2df3fea0f3bcfffec22ec303e8601f6dd9758562466d658b5"
+    },
+    "keeps": [
+      1
+    ]
+  },
+  "policy_revision": "policy-2",
+  "owner_checks": [
+    {
+      "path": "checks/pages.json",
+      "sha256": "8b533710ab055a89afebd3735b6c8592758e8d11cc3a6dd28d817b97516bbd32"
+    },
+    {
+      "path": "checks/tasks.json",
+      "sha256": "43b817a30709566a85a250f2ba86bbf908505b9fdb95b4ce9a5de5b2289a6aed"
+    },
+    {
+      "path": "checks/comments.json",
+      "sha256": "56b232025e5e02edef336db2bf1cf9ba6387e99d0161fcb4d40995278df3c7b2"
+    },
+    {
+      "path": "checks/this-week.json",
+      "sha256": "a67bb23a1de043242fa91956090c68bbfd9cbc10de632cb25ed7d0d3c9c6409e"
+    }
+  ],
+  "operation_renames": []
+}

@@ -1,0 +1,7 @@
+== waiting-for
+release 2 with the change: waiting-for/package/releases/release-2/checks/pages.json: passed
+release 2 with the change: waiting-for/package/releases/release-2/checks/tasks.json: passed
+release 2 with the change: waiting-for/package/releases/release-2/checks/comments.json: passed
+release 2 with the change: waiting-for/package/releases/release-2/checks/this-week.json: passed
+evidence/team-app-wishes/run/waiting-for/check.json: passed
+exit 0

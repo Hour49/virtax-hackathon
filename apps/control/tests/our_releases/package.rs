@@ -5,6 +5,7 @@ use crate::{damaged, read};
 use control::wiring::package::AppPackage;
 use control::wiring::releases::ReleaseFolder;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -74,4 +75,35 @@ async fn a_rename_in_the_release_of_a_package_is_refused() {
     fs::rename(&folder, releases.join(name)).unwrap();
     let why = damaged(read_its(&releases).await);
     assert!(why.contains("the rename of tasks.list"), "{why}");
+}
+
+/// An update compares the day of whoever a wish's check is about, so everybody in the package needs one.
+#[test]
+fn release_2_of_the_team_app_has_a_day_of_each_person_alone() {
+    let releases = Tree::the_repo().at("guests/team-app-v2/package/releases");
+    let facts = ReleaseFolder::new(releases).facts(&release("release-2"));
+    let mut played = BTreeSet::new();
+    for journey in facts.unwrap().journeys {
+        let [scene] = journey.scenes.as_slice() else {
+            panic!("{} has somebody else in it", journey.id)
+        };
+        assert!(played.insert(scene.person.to_string()), "{}", scene.person);
+    }
+    let data = Tree::the_repo().read("guests/team-app/package/data.json");
+    let data: Value = serde_json::from_slice(&data).unwrap();
+    let people = data["tables"]["people"].as_array().unwrap().iter();
+    let people = people.map(|one| one["id"].as_str().unwrap().to_owned());
+    assert_eq!(played, people.collect());
+}
+
+/// The change of the data follows from the contract, so the contract is the one migration (spec 10).
+#[test]
+fn release_2_of_the_team_app_names_its_contract_as_its_migration() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&["--package", "guests/team-app-v2"]);
+    let text = fs::read(folder_of(&releases, "release-2").join("release.json")).unwrap();
+    let manifest: Value = serde_json::from_slice(&text).unwrap();
+    let schema = &manifest["data_contract"]["schema"];
+    let migration = json!({"id": "contract-2", "path": schema["path"], "sha256": schema["sha256"]});
+    assert_eq!(manifest["migrations"], json!([migration]));
 }

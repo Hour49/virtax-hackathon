@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "emeka-strand",
+      "steps": [
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "follow": {
+            "link": "New task"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Add task"
+            },
+            "fields": [
+              {
+                "label": "Title",
+                "value": "Paint the old crane"
+              },
+              {
+                "label": "Details",
+                "value": "Blue, as in 1962."
+              },
+              {
+                "label": "Who does it",
+                "value": "Linnea Croft"
+              },
+              {
+                "label": "Priority",
+                "value": "High"
+              },
+              {
+                "label": "Due",
+                "value": "2027-01-14"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Paint the old crane"
+          }
+        },
+        {
+          "follow": {
+            "link": "Paint the old crane"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Blue, as in 1962."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Thu 14 Jan"
+          }
+        }
+      ]
+    },
+    {
+      "as": "linnea-croft",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Your next tasks"
+            },
+            "contains": "Paint the old crane"
+          }
+        },
+        {
+          "follow": {
+            "link": "My tasks"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Paint the old crane"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Start",
+              "within": {
+                "item": "Paint the old crane"
+              }
+            },
+            "fields": []
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Later"
+            },
+            "contains": "Doing"
+          }
+        },
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Doing"
+            },
+            "contains": "Paint the old crane"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "To do"
+            },
+            "text": "Paint the old crane"
+          }
+        }
+      ]
+    }
+  ]
+}

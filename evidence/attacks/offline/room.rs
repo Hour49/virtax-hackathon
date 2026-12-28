@@ -185,7 +185,7 @@ impl Room {
         let access = Access::new(key, checks_with, ledger, store.clone(), vec![]);
         let access = Arc::new(access.with_most_running(most));
 
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         let endpoint: Arc<dyn Site> = if has(Defence::DoormanKey) {
             Arc::new(endpoint)
         } else {

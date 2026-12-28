@@ -25,7 +25,28 @@ Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a 
 ## What went wrong
 
 - **The first run stopped** after its first answer with "No route to host" to the app's container. The Docker of our test computer had been stopped by mistake at that moment, by a script of ours. The answer was stored, so the second run used it and asked only for the code: its result shows 0 seconds and no cost for the check. The ledger has the real cost, but the seconds of that answer were not kept.
-- **`paste-a-list` takes up to 200 lines, but one person can add only 50 tasks in 24 hours.** The data service refuses the 51st, and the page then shows an error and the lines that are left. The AI couldn't know the limit, because we had told it nowhere. Now `about.md` says it, and the AI was not asked again. So these answers are to the text before that sentence.
+- **`paste-a-list` takes up to 200 lines, but one person can add only 50 tasks in 24 hours.** The data service refuses the 51st, and the page then shows an error and the lines that are left. The AI couldn't know the limit, because we had told it nowhere. Now `about.md` says it, and the AI was not asked again. So these answers are to the text before that sentence, and before the one that forbids `@view-transition`.
+
+## The same code on release 2
+
+`on-release-2` has the checks of the owner and of each wish, played on [release 2](../../guests/team-app-v2/README.md) with this code in it, on 28 December 2026 with the app's stand-in. `waiting-for` still works, and the other two don't. The paths in these files are shortened, and nothing else is changed.
+
+## On virtax
+
+**One run, on 28 December 2026, and it failed.** At commit `30ca1122`, from 11:49:26 UTC, 215 seconds: 9 checks, 7 failed ([output](live/team-app-2026-12-28-114926.txt), [what `control` said](live/team-app-2026-12-28-114926-control.txt)). Virtax had started the machines, and `control` was ready. All four people signed in, and in place of the app each saw its page "Page unavailable" ([Ravi's](live/team-app-2026-12-28-114926-ravi.png)). Nobody could make a wish, so the AI was never asked. The other failures follow from that.
+
+**The mistake was ours.** `control` was asked for data in the words of the package, and refused all of it. The program that starts `control` for this run had not told it the contract of the package, so it knew only the addresses of the class app. `control` itself does that right.
+
+**Why the rehearsal had passed:** in containers, another program of ours started `control`, and that one had the contract. Since then the rehearsal starts the program of the live run, and no program can leave the contract out any more. What is still different there:
+
+| | In the rehearsal | On virtax |
+|---|---|---|
+| Machines, forks, points | containers, and a fake that keeps the list | virtax |
+| Who brings the app's questions to `control` | a few lines of the test, one page at a time | [the doorman](../../apps/doorman), which asks virtax whose machine it is |
+| The machine of the database | made by the same program | made by `first-database` |
+| The look at a changed file's syntax | the fake says that all is well | PHP, in the machine |
+| The AI | its stored answers | asked anew, so its page can look different |
+| The two addresses of `control` | the system chooses the ports | 18180 and 18110 |
 
 ## Do it again
 

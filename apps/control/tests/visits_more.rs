@@ -240,7 +240,7 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
         };
         let settings = router::Settings::new("http", "localhost");
         let mounted = mount(ports, settings, vec![], [7; 32]).await.unwrap();
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), mounted.access);
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), mounted.access, None);
         *dialer.0.lock().unwrap() = Some(Arc::new(endpoint));
         let (ana, request) = (person(ANA), get("/"));
         let seen = mounted.observations.visit(&stage.app, &ana, &request).await;

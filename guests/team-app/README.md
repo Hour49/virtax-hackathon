@@ -2,7 +2,7 @@
 
 The second app for Wishtree, bigger than the class app and about something else: 60 invented people in four teams prepare a festival at a harbour. Five of them are in two teams. There are 13 projects, 84 tasks on boards, comments, a calendar and a list of what happened.
 
-**State, 28 December 2026.** The app runs with its own stand-in for the data service. It does not run on Wishtree yet: that needs the generic data service of [spec 10](../../docs/specs/10-contract-format.md), which is being built.
+**State, 28 December 2026.** The app runs on Wishtree from its package ([spec 10](../../docs/specs/10-contract-format.md)), with the real data service and Postgres, but only in containers. Its one run on virtax failed at the first page, by a mistake of ours ([what happened](../../evidence/team-app-wishes/README.md#on-virtax)). It can't be updated there yet. By itself it runs with its own stand-in for the data service.
 
 PHP on the server, HTML and CSS. No framework, scripts, database, sessions or clock.
 
@@ -28,12 +28,12 @@ guests/team-app/test --serve   # to click through it: choose a person on /__dev
 - **Everybody sees only their own teams.** The data service decides that, and not the app. The app hides buttons that somebody can't use, and that is only a courtesy.
 - **Nobody overwrites what they haven't seen.** Moving a task, giving it to somebody and changing a role each send the value that was on the page. If somebody else was faster, the page says so and shows how it is now.
 - **A failure never looks like an empty list.** A wrong, missing or refused answer gives an error page.
-- **A moved card glides into its new column** in browsers that know cross-document view transitions, without a script. In others the next page just appears, as it does for people who asked for less motion.
+- **No transitions between pages.** Until 28 December 2026 a moved card glided into its new column. Wishtree shows the app in a frame, and there `@view-transition` ended the tab in Chromium 159 at the first click on the board (`evidence/browser/team-app-framed.js`). 156 and 160 were fine.
 
 A new page is a file in `pages/`. `package/about.md` says how.
 
 ## Not done
 
-- Release 2 (a renamed field and a new page) is planned.
+- [Release 2](../team-app-v2/README.md) (a renamed field and a new page) is an app with tests. No update to it has run yet.
 - Nothing can be deleted, and a person can't be added: the contract format has no operation for that.
 - Lists hold at most 1,000 rows, and the activity 200.

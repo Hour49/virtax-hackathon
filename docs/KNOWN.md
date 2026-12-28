@@ -679,8 +679,9 @@ State them plainly. The README and the video script are written from this file.
   - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
   - If a recorded answer ever failed its test, the page would say "We asked the AI three times and got no answer that we could use. Please ask again." Asking again would not help: the demo has one answer for each question, and no second one.
 
-- **A second app runs from a package, but only in containers so far** ([spec 10](specs/10-app-packages.md)). Nothing of it has run on
-  virtax. The app is ours too, and its people are invented.
+- **A second app runs from a package, but only in containers so far** ([spec 10](specs/10-app-packages.md)). Its one run on virtax, on
+  28 December 2026, failed at the first page by a mistake of ours, before anybody could make a wish
+  ([what happened](../evidence/team-app-wishes/README.md#on-virtax)). The app is ours too, and its people are invented.
   - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
     the page of a wish doesn't say what the AI decided.
   - Its saves run one after the other, for the whole app. How many a second that allows is not measured.

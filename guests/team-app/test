@@ -9,10 +9,12 @@ import sys
 import tempfile
 import uuid
 
-APP = Path(__file__).resolve().parent
+FIRST = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
 parser.add_argument('--serve', action='store_true', help='Keep the app running until Enter or Ctrl-C, and run no tests.')
+parser.add_argument('--app', type=Path, default=FIRST, help='The folder of another release. It gets the data, the stand-in and the tests of this one.')
 args = parser.parse_args()
+APP = args.app.resolve()
 run = 'teamapp-' + uuid.uuid4().hex[:8]
 containers = []
 build_config = tempfile.TemporaryDirectory(prefix='teamapp-buildx-')
@@ -37,14 +39,15 @@ signal.signal(signal.SIGTERM, interrupted)
 signal.signal(signal.SIGHUP, interrupted)
 try:
     if not args.serve:
-        command(sys.executable, '-B', '-m', 'unittest', 'discover', '-s', str(APP / 'tests'))
+        command(sys.executable, '-B', '-m', 'unittest', 'discover', '-s', str(FIRST / 'tests'), env=os.environ | {'TEAM_APP': str(APP)})
     command('docker', 'build', '-q', '-t', run + '-app', str(APP), capture=True)
-    command('docker', 'build', '-q', '-t', run + '-stub', str(APP / 'stub'), capture=True)
+    command('docker', 'build', '-q', '-t', run + '-stub', str(FIRST / 'stub'), capture=True)
     command('docker', 'network', 'create', '--internal', run, capture=True)
     command('docker', 'network', 'create', run + '-edge', capture=True)
     start('app', '-e', 'APP_DATA_URL=http://stub:9000')
     start('stub', '--network', run + '-edge', '-e', 'APP_URL=http://app', '-e', 'TEAMAPP_TEST=' + ('0' if args.serve else '1'),
-          '-v', str(APP / 'package') + ':/package:ro', '-p', '127.0.0.1::8080')
+          '-v', str(APP / 'package') + ':/package:ro',
+          '-v', str(FIRST / 'package/data.json') + ':/data.json:ro', '-e', 'DATA_FILE=/data.json', '-p', '127.0.0.1::8080')
     address = 'http://' + command('docker', 'port', run + '-stub', '8080', capture=True).strip()
     # Both listen before anybody asks for a page. This looks at the sockets and doesn't sleep for a fixed time.
     command('docker', 'exec', run + '-stub', 'python', '-c',
@@ -55,7 +58,7 @@ try:
         input('Press Enter to remove the containers.\n')
     else:
         command('docker', 'exec', run + '-app', 'apache2ctl', '-t')
-        command(sys.executable, '-B', str(APP / 'tests/journeys.py'), env=os.environ | {'BASE_URL': address})
+        command(sys.executable, '-B', str(FIRST / 'tests/journeys.py'), env=os.environ | {'BASE_URL': address, 'TEAM_APP': str(APP)})
         print('PASS: the app in fresh containers.', flush=True)
 except (subprocess.CalledProcessError, KeyboardInterrupt):
     for container in containers:

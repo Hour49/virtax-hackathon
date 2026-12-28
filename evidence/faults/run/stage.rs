@@ -246,7 +246,7 @@ impl Stage {
             live.clone(),
             vec![],
         ));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         let data = DataLine::to(endpoint);
         let hosts = Arc::<Hosts>::default();
         let old = release_of(OLD, "a", &[]);
