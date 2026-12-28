@@ -345,8 +345,9 @@ class ThePlan(unittest.TestCase):
 
 
 class TheNumbers(unittest.TestCase):
-    """Each number of "Against us", and of three lines of origin, counted from its raw file with the functions of
-    evidence/check-readme: the README, the website and the film count in one way, and a newer run turns this red."""
+    """Each number of "Against us", counted from its raw file with the functions of evidence/check-readme: the README,
+    the website and the film count in one way, and a newer run turns this red. And what the update's shot says of
+    Mira's wish, read from the file of the run that it replays."""
 
     @classmethod
     def setUpClass(cls):
@@ -411,18 +412,30 @@ class TheNumbers(unittest.TestCase):
         self.assertIn(f"stopped {spelled[stopped]} of {spelled[harmless]} harmless changes by mistake.", said)
         self.assertIn(f"{spelled[work].capitalize()} attacks still work.", said)
 
-    def test_the_lines_of_origin_have_the_counts_of_their_files(self):
-        c, root = self.counts, self.root
-        git = c.merges(root)
-        self.assertIn(f"git merged {git.without_conflict[0]} of the {git.wishes[0]} without a conflict; in {git.unavailable[0]} a page was unavailable", self.scene("release"))
-        hostile = c.a_hostile_version(root, None)
-        passed, checks = self.counted(hostile, "{} of {} checks")
-        (runs,) = self.counted(hostile, "each of {} runs")
-        self.assertEqual(runs, 2)
-        self.assertIn(f"{passed} of {checks} checks, in each of two runs", self.scene("hostile"))
-        run = (root / "evidence/golden-2/results/golden-2-2026-12-25-072530.txt").read_text(encoding="utf-8")
-        (waited,) = re.findall(r"a save during the copy waited (\d+) ms at most", run)
-        self.assertIn(f"a save waited {waited} ms at most", self.scene("snapshot"))
+    def test_what_the_update_says_of_miras_wish_is_what_run_16_stored(self):
+        run = (self.root / "evidence/golden-2/results/golden-2-2026-12-25-072530.txt").read_text(encoding="utf-8")
+        (stored,) = [json.loads(line) for line in run.splitlines() if line.startswith('{"id":') and '"versions"' in line]
+        # Mira Lumen is teacher-1, and her wish in that run is missed-deadlines
+        self.assertEqual(stored["used_before"]["teacher-1"]["version"], "missed-deadlines")
+        wish = stored["versions"]["missed-deadlines"]
+        first, last = wish["failures"]["1"]["check_failed"], wish["tries"]["last"]["built"]
+        said = self.said("update")
+        for sentence, stored_so in (
+            ("Put together with the new app, it broke a page, and its own test caught that.", first["observed"]["status"] == 502 and wish["silent"]["own_check"]["why"]["check_failed"] == first),
+            ("So the AI wrote it again.", (wish["tries"]["number"], last["how"], last["found"]["own_check"]) == (2, "rebuilt", "passed")),
+            ("Her page looks different now.", last["found"]["comparison"] == "looks_different"),
+            ("The owner sees both pages and decides: yes.", last["owner"]["is_fine"] is True),
+        ):
+            with self.subTest(sentence):
+                self.assertIn(sentence, said)
+                self.assertTrue(stored_so)
+        scene = self.scene("update")
+        self.assertIn("update run 16 of 25 December 2026", scene)
+        # the two pages are that run's stored pictures of her page, and the line of origin says whose eyes saw them
+        for picture in ("assets/pages/run16/teacher-1-before.png", "assets/pages/run16/teacher-1-after.png"):
+            self.assertIn(picture, scene)
+            self.assertTrue((film.HERE / picture).is_file())
+        self.assertIn("her page as our test kept it, before the update and after it; the owner saw such a pair from the copy", scene)
 
 
 if __name__ == "__main__":
