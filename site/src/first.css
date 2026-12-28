@@ -92,6 +92,7 @@
 .hold .go:hover { background: white; }
 .hold .now { max-width: calc(100% - var(--made) - 32px); }
 .made { position: absolute; right: var(--pad); bottom: 44px; width: var(--made); font-size: 14px; line-height: 1.34; color: var(--on-earth-quiet); background: var(--earth); }
+.made :focus-visible { outline-color: var(--on-earth); }
 .made summary { width: fit-content; padding: 4px 0; font-weight: 600; text-decoration: underline; text-underline-offset: .22em; }
 #update .cue { top: -34px; color: var(--on-earth); }
 
