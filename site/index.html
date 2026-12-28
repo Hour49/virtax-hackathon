@@ -78,14 +78,14 @@
   <ul class="ways">
     <li><b>What the AI gets</b><div><p>Your words, exactly as you type them, and whether you are a teacher, a parent or a pupil. So write no names and nothing private.</p><details class="more"><summary>And for building</summary><p>It also gets the app’s code and a school with invented people.</p></details></div></li>
     <li><b>What it doesn’t get</b><div><p>The messages and hand-ins in your app.</p><details class="more"><summary>Also not when an update fails</summary><p>If a test of an update fails, the AI hears which step failed, and not what the page showed.</p></details></div></li>
-    <li><b>Who can see what</b><div><p>Your version shows you only what you may see in the app anyway. The owner of the app can read your wish. If an update makes a page look different, the owner also sees up to four pages, before and after. They can be yours, with what stands on them.</p><p>Whoever runs the server can read everything in the app, as with any app.</p></div></li>
+    <li><b>Who can see what</b><div><p>Your version shows you only what you may see in the app anyway. The owner of the app can read your wish. If you let others use your change, they see your name and your sentence. If an update makes a page look different, the owner also sees up to four pages, before and after. They can be yours, with what stands on them.</p><p>Whoever runs the server can read everything in the app, as with any app.</p></div></li>
   </ul>
 </section>
 
 <section class="part deeper safe" id="safe" aria-labelledby="safe-title">
   <div class="tell">
     <h2 id="safe-title">Nobody reads the code. So we lock it in.</h2>
-    <p>The AI can make mistakes, or be tricked by a text in the app. So each version is locked in, and gets only what its own person may see and do. Bad code can still misuse that: it can save or send something in this person’s name.</p>
+    <p>The AI can make mistakes, or be tricked by a text in the app. So each version is locked in, and gets only what its own person may see and do. Bad code can still misuse that: it can save or send something in this person’s name. Before others can use a version, its whole code is shown to the owner of the app, who has to say yes.</p>
     <p>We tried 31 attacks. 26 are stopped, and we can show by what. 2 still work. 3 were stopped or not tried, and we can’t show by what.</p>
     <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
     <p class="small">15 ran on virtax, 16 without it.</p>
@@ -96,7 +96,7 @@
   </div>
   <ol class="walls">
     <li><details name="wall" data-wall="room" open><summary><b>A locked room</b></summary><p>Each version has a virtual machine of its own: no internet, no way to the database, no other version.</p></details></li>
-    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out. Not solved yet: two versions with bad code can together make everybody else wait.</p></details></li>
+    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out. Not solved yet: two machines with bad code can together make everybody else wait.</p></details></li>
     <li><details name="wall" data-wall="page"><summary><b>Our page around the app</b></summary><p>The app is shown in a closed frame, so it can’t press our buttons. Not solved yet: a pupil can hide a form in a hand-in. If a teacher’s version shows it carelessly, the teacher’s next click on a button sends it in the teacher’s name. In our test that set an assignment. It can do only what the teacher may do.</p></details></li>
     <li><details name="wall"><summary><b>The test, and you</b></summary><p>The test checks what the AI understood, and you try it before your yes.</p></details></li>
   </ol>
@@ -122,6 +122,7 @@
   <div class="tell">
     <h2 id="against-title">What doesn’t work yet</h2>
     <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Counted from the first one that passed, six updates on virtax passed and three failed, the last of them because 1 of 755 pages was an error page. Then another one, on 28 December, passed too.</p>
+    <p>A shared branch has run once on virtax, with one person joining. An update of a shared branch, and a harmful change in one, have not run there yet.</p>
     <p><a href="https://github.com/Hour49/virtax-hackathon/blob/main/docs/KNOWN.md">All the limits that we know</a></p>
   </div>
   <ul class="counts" id="counts">

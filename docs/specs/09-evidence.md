@@ -424,8 +424,8 @@ with its version or "without virtax" with what the file says about the fake, the
   and the last count of the answered saves is as expected.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
   "Not as expected" also counts each kill with a `FAILED` line, and what a group says after "NOT AS EXPECTED."
-- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why sharing
-  will need a review first, and that sharing is not open yet.
+- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why
+  whoever uses another person's change gets a machine of their own ([13](13-shared-branch.md)).
 - **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
   Its title is "Try to break it · Wishtree".
 - **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. Under "A broken version" it leads to `/past-us/`, and says that the database was a stand-in and nothing there is virtax. It has no others.
