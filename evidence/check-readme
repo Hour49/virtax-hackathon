@@ -7,7 +7,8 @@ evidence/check-readme [--root DIR] [--page INDEX.html]
 
 Each number is counted in the raw file, never read from a text about it. A row with a new run gets its new file here.
 --page also compares a built front page with the one that evidence/site/fill.py makes of the stored runs now. "-" reads it
-from a pipe: curl -s https://wishtree.bogdantruta.com | evidence/check-readme --page -
+from a pipe. That page was online until 28 December 2026. The one that is online now is made in site/, and its numbers are held by
+site/story.py --check, site/below.py --check and site/test_sentences.py.
 
 What it does not see: outside of the table a number in words ("nine of ten") is compared only in the sentences that this
 command knows. A new sentence with a result in words is never red, so write a new result in digits. Days, versions, "release 2"

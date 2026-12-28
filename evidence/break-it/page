@@ -370,8 +370,7 @@ def since(now, before):
 # Writing the page
 
 STYLE = """
-:root{color-scheme:light dark;--back:#fff;--text:#14171c;--soft:#5a6270;--line:#d5d9e0;--strong:#0a55c4;--panel:#f3f5f9;--bad:#b3261e;--off:#878f9d}
-@media (prefers-color-scheme:dark){:root{--back:#12151a;--text:#eceff4;--soft:#a5adba;--line:#333a45;--strong:#8ab8ff;--panel:#1a1f27;--bad:#ff9b91;--off:#79828f}}
+:root{color-scheme:dark;--back:#1e2140;--text:#eceffa;--soft:#b3b9da;--line:#383d6b;--strong:#6fb1f7;--panel:#2a2e55;--bad:#ff7a66;--off:#b3b9da}
 *,::before{box-sizing:border-box}
 body{margin:0;background:var(--back);color:var(--text);font:1.125rem/1.6 system-ui,sans-serif}
 main{max-width:78rem;margin:0 auto;padding:clamp(1.5rem,3vw,2.5rem) 1.25rem 4rem}
