@@ -82,8 +82,8 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
 - **The person on her branch** is a drawing. Sharing ran once on virtax, on 28 December 2026, with another person's
   wish, not with Mira's: one person with the same role joined, each had a virtual machine of their own, and all of
   them were test programs, the owner included, whose page showed the code; nobody judged it. So the drawing has one
-  person, the sentence says "can", and the scene's line of origin says how it ran. The person goes when the update
-  comes: an update ends the owner's yes, and that is tested offline only.
+  person, the sentence says "can", and the scene's line of origin says how it ran. When the update comes the person
+  is no longer drawn, because no run on virtax shows an update of a shared branch.
 - **The update** is a replay of run 16 of 25 December 2026
   (`evidence/golden-2/results/golden-2-2026-12-25-072530.txt`), for the wish `missed-deadlines` of `teacher-1`, who
   is Mira Lumen: the first try failed its own test at a page that answered 502, the second was written again and
