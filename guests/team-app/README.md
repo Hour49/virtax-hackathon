@@ -28,7 +28,7 @@ guests/team-app/test --serve   # to click through it: choose a person on /__dev
 - **Everybody sees only their own teams.** The data service decides that, and not the app. The app hides buttons that somebody can't use, and that is only a courtesy.
 - **Nobody overwrites what they haven't seen.** Moving a task, giving it to somebody and changing a role each send the value that was on the page. If somebody else was faster, the page says so and shows how it is now.
 - **A failure never looks like an empty list.** A wrong, missing or refused answer gives an error page.
-- **A moved card glides into its new column** in browsers that know cross-document view transitions, without a script. In others the next page just appears, as it does for people who asked for less motion.
+- **No transitions between pages.** Until 28 December 2026 a moved card glided into its new column. Wishtree shows the app in a frame, and there `@view-transition` ended the tab in Chromium 159 at the first click on the board (`evidence/browser/team-app-framed.js`). 156 and 160 were fine.
 
 A new page is a file in `pages/`. `package/about.md` says how.
 

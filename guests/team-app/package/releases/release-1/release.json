@@ -5,7 +5,7 @@
   "app": {
     "kind": "source",
     "path": "app.tar",
-    "sha256": "cb03ca5667226205fc581fbd926a4f8ed564ee39b473def9341d8bc20fdabf62"
+    "sha256": "c72341038bb2d129faf76142e5f5844d7699656f8b68cfc98bbc8f9d3a4b59b1"
   },
   "migrations": [],
   "data_contract": {
