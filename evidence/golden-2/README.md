@@ -53,7 +53,7 @@ It is the first run in which release 2 names its renamed label (#144), and it co
   earlier runs with such a file, the longest gap is 2.4 s. `control`'s own look into the ledger, due every 0.2 s, paused for 2,953 ms from 11:16:32.3 and for 2,016 ms from 11:16:49.2 (`-reads.txt`; 449 ms at most otherwise). In the 8 seconds
   from 11:16:28 on, at least one program on this desktop waited for memory for 6.9 s and for the disk for 7.0 s, and our look at the load, due every 2 seconds, came after 8 (`-load.txt`). In the four earlier runs with that file (13 to 16)
   the longest such wait in one look is 0.5 s for memory and 1.1 s for the disk. Two things are open: the times inside the VM come from its own clock, which nobody has compared with the desktop's, and no file says which program took
-  the memory. (Tudor's agent found the gaps in the VM and vx-data those in `control`, both in the review of #473.)
+  the memory. (One agent found the gaps in the VM and another one those in `control`, both in the review of #473.)
 - **This is not the cause of run 12.** There a data request waited for our ledger. Here the ledger was quick.
 - **Saves:** 33 were answered with "saved", and each is in the database once. None was refused or given back, eleven came during the switch. No rule broken in 194 pages with messages, 1,931 times a finished save had to be on one, 290 of them
   across the switch (`-history.txt`).
