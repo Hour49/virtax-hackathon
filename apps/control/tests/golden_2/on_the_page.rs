@@ -9,6 +9,10 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 use tokio::time::sleep;
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::serves::World;
+use yours_core::sharing::{NamedWish, Open, OwnersNo, SharedWish};
+use yours_testkit::build::{person, school_time, version, wish};
 
 const MAP: &str = "/map";
 const TREE: &str = "/map/tree";
@@ -121,6 +125,79 @@ async fn an_update_that_the_owner_begins_on_the_page_is_seen_on_the_map_until_it
     for name in [ANA, BEN, ZOE, VISITOR] {
         assert!(town.sees(name).await.contains("new app"), "{name}");
     }
+}
+
+/// `VISITOR` has joined Ana's wish, and the owner has taken it back.
+async fn a_joined_wish_is_taken_back(town: &Town) {
+    let row = town
+        .ledger
+        .version(&version("steps"))
+        .await
+        .unwrap()
+        .unwrap();
+    let no = OwnersNo {
+        by: person(OWNER),
+        at: school_time(),
+    };
+    let shared = SharedWish {
+        family: row.family.clone(),
+        wishes: vec![NamedWish {
+            version: row.id.clone(),
+            family: row.family.clone(),
+            build: row.build.unwrap().hash,
+            author: row.author,
+        }],
+        joined: [person(VISITOR)].into(),
+        factory: None,
+        open: Some(Open {
+            offered: Some(school_time()),
+            approved: None,
+            taken_back: Some(no),
+        }),
+    };
+    town.ledger.add_shared_wish(&shared).await.unwrap();
+    let uses = AccessChange::MoveTo(wish("steps"));
+    let moved = town
+        .live
+        .change_access(&World::Live, &person(VISITOR), &uses, school_time());
+    moved.await.unwrap();
+}
+
+/// The owner begins the update on their page and waits. Gives how each wish came through it, as the tree says it.
+async fn ways_through_an_update(town: &Town) -> Vec<String> {
+    let field = field_of(&page(town, UPDATES).await, BEGIN);
+    let body = format!("_form_id={field}&release=release-2");
+    assert_eq!(status(&town.sends(OWNER, BEGIN, &body).await), "303");
+    for _ in 0..100_000 {
+        if page(town, UPDATES).await.contains(IS_LIVE) {
+            let tree = page(town, TREE).await;
+            let ways = tree.split("data-way=\"").skip(1);
+            return ways.map(|way| between(way, "", "\"").to_owned()).collect();
+        }
+        sleep(Duration::from_millis(1)).await;
+    }
+    panic!("it never ended");
+}
+
+/// Somebody whose change was taken back has no part in the update. **Red if they count:** the tree says that Ana's change stayed
+/// behind, because nobody looked for the records of the other person. And that one hears of a version that could not come along.
+#[tokio::test(start_paused = true)]
+async fn whoever_lost_a_change_by_the_owners_no_is_no_part_of_its_story() {
+    let as_always = Town::with_the_owners_pages().await;
+    let expected = ways_through_an_update(&as_always).await;
+    assert!(!expected.is_empty());
+
+    let town = Town::with_the_owners_pages().await;
+    a_joined_wish_is_taken_back(&town).await;
+    let before = town.page(VISITOR).await;
+    assert!(!before.contains("the wish steps works"), "{before}");
+    assert_eq!(ways_through_an_update(&town).await, expected);
+
+    let around = town.frame_of(VISITOR).await;
+    assert!(!around.contains(crate::LEFT_BEHIND), "{around}");
+    assert!(!around.contains(crate::CAME_ALONG), "{around}");
+    assert!(town.frame_of(ANA).await.contains(crate::CAME_ALONG));
+    assert!(town.sees(ANA).await.contains("the wish steps works"));
 }
 
 fn look(wish: &str) -> String {
