@@ -1,7 +1,8 @@
 //! Random addresses, the code that opens one, and when it is over.
 
 use crate::stage::{ANA, BEN, HOST, Stage, all, enter, play, text};
-use control::router::{OurPage, Show, ViewError};
+use control::frame::Pages;
+use control::router::{OurPage, OurPages, Show, ViewError};
 use yours_core::choice::{Notice, WhyNot};
 use yours_core::ids::UpdateId;
 use yours_core::ports::ledger::Ledger;
@@ -62,15 +63,15 @@ fn a_code_works_once_on_its_own_address_and_for_a_minute() {
         let last = if code.ends_with('0') { "1" } else { "0" };
         guessed.enter = Secret::new(format!("{}{last}", &code[..code.len() - 1]));
         let guessed = stage.ask(enter(&guessed)).await;
-        assert_eq!(stage.ours(&guessed), OurPage::Refused);
+        assert_eq!(stage.ours(&guessed), OurPage::NotOpen);
         stage.enter(view.clone()).await;
         let again = stage.ask(enter(&view)).await;
-        assert_eq!(stage.ours(&again), OurPage::Refused);
+        assert_eq!(stage.ours(&again), OurPage::NotOpen);
 
         let mut mixed = other.clone();
         mixed.address = view.address;
         let mixed = stage.ask(enter(&mixed)).await;
-        assert_eq!(stage.ours(&mixed), OurPage::Refused);
+        assert_eq!(stage.ours(&mixed), OurPage::NotOpen);
 
         let last_moment = stage.view(ANA, Show::Current).await.unwrap();
         let late = stage.view(ANA, Show::Current).await.unwrap();
@@ -78,7 +79,7 @@ fn a_code_works_once_on_its_own_address_and_for_a_minute() {
         stage.enter(last_moment).await;
         stage.clock.pass(1);
         let late = stage.ask(enter(&late)).await;
-        assert_eq!(stage.ours(&late), OurPage::Refused);
+        assert_eq!(stage.ours(&late), OurPage::NotOpen);
         assert!(stage.watch.leases().is_empty());
     });
 }
@@ -108,7 +109,7 @@ fn a_cookie_opens_only_its_own_address() {
                 request.headers_mut().insert("cookie", cookie);
             }
             let answer = stage.ask(request).await;
-            assert_eq!(stage.ours(&answer), OurPage::Refused, "{cookie:?}");
+            assert_eq!(stage.ours(&answer), OurPage::NotOpen, "{cookie:?}");
         }
         assert!(stage.watch.leases().is_empty());
         // The app's own cookies next to ours change nothing.
@@ -236,10 +237,11 @@ fn a_view_ends_with_its_session() {
         let tab = stage.router.view(&stays, Show::Current).await.unwrap();
         let tab = stage.enter(tab).await;
         stage.live.end_session(&out).await.unwrap();
-        assert_eq!(stage.ours(&gone.get("/").await), OurPage::Refused);
+        let over = OurPage::SignedOut { typed: None };
+        assert_eq!(stage.ours(&gone.get("/").await), over);
         assert_eq!(tab.shows("/").await, APP);
         stage.clock.pass(7 * 24 * 3600);
-        assert_eq!(stage.ours(&tab.get("/").await), OurPage::Refused);
+        assert_eq!(stage.ours(&tab.get("/").await), over);
         assert_eq!(stage.watch.leases().len(), 1);
     });
 }
@@ -446,7 +448,23 @@ fn a_restart_ends_every_view() {
         let tab = stage.opens(ANA, Show::Current).await;
         stage.restart().await;
         let answer = stage.ask(tab.page("/")).await;
-        assert_eq!(stage.ours(&answer), OurPage::Refused);
+        assert_eq!(stage.ours(&answer), OurPage::NotOpen);
         assert!(stage.watch.leases().is_empty());
+    });
+}
+
+/// Ana has the app open while our program starts again, and clicks. She did open that page here.
+#[test]
+fn whoever_clicks_after_a_restart_is_not_called_a_stranger() {
+    play(async {
+        let mut stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        stage.restart().await;
+        let answer = stage.ask(tab.page("/")).await;
+        let html = String::from_utf8(Pages.html(&stage.ours(&answer))).unwrap();
+        assert!(
+            !html.contains("did not come from a page that you opened here"),
+            "{html}"
+        );
     });
 }

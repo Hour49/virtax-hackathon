@@ -195,8 +195,8 @@ If a machine needs longer than a page waits (10 seconds), "The app is starting" 
 down with its time, its address and a picture. The people go on, so that we learn the rest too, but the run has failed then. A wish that "has
 to wait" for the fifth time, or for 3 minutes, ends the run.
 
-**The AI** is `claude-opus-5-6` through `claude -p`. Its ledger stops at 5 dollars at list prices. Two wishes with up to three tries for
-each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
+**The AI** is `claude-opus-5-6` through `claude -p`. Its ledger stops at 5 dollars at list prices. Two wishes with the same words
+are 5 questions if the first answers can be used: one test for both, and a change and the cards for each. They are 14 at most. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and

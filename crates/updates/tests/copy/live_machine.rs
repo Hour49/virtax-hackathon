@@ -251,6 +251,27 @@ fn again_until_done(stage: &Stage, name: &str) {
     stage.check(&program);
 }
 
+/// Somebody gave the first one up by hand, so nobody goes on with it. The regular tidying never touches the live
+/// database, so its old disk is still there.
+#[test]
+fn the_next_way_back_clears_up_after_one_that_nobody_finished() {
+    let stage = Stage::new();
+    let program = stage.start(Places::default());
+    let (call, fault) = (PlatformCall::Fork, PlatformFault::Refused);
+    stage.platform.faults.next(call, fault);
+    assert!(go_back(&stage, &program).is_err());
+    let old = stage.rows();
+    assert_eq!((old.len(), old[0].state), (1, MachineState::Retiring));
+    let next = tag("the-next-switch");
+    assert_eq!(run(program.database.go_back(&stage.point, &next)), Ok(()));
+    let rows = stage.rows();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(run(program.database.machine()), Ok(rows[0].id.clone()));
+    let there = stage.platform.everything();
+    let old_disk = old[0].disk.as_str();
+    assert!(!there.iter().any(|one| one == old_disk), "{there:?}");
+}
+
 /// Without a clear answer from the ledger, nobody may guess which machine is the live one.
 #[test]
 fn no_machine_or_two_is_an_error() {

@@ -80,6 +80,7 @@ pub struct Town {
     pub data: Arc<Held<FakeLive>>,
     pub ledger: Arc<FakeLedger>,
     pub clock: Arc<FakeClock>,
+    pub fleet: Arc<FakeFleet>,
     /// For so many requests of the apps, the doorman gives up before `control` has them.
     pub gives_up: Arc<AtomicU8>,
     /// Which apps `uses_the_app` has met.
@@ -484,10 +485,12 @@ fn one_pair() -> Differs {
         place: "journey check, step 1, on /steps".to_owned(),
         old: page("Late: two"),
         new: page("Two are late"),
+        in_pieces: false,
     };
     Differs {
         pairs: vec![pair],
         left_out: vec![],
+        in_pieces: false,
     }
 }
 
@@ -619,6 +622,7 @@ impl Town {
             data: held,
             ledger: outside.ledger,
             clock: outside.clock,
+            fleet: outside.fleet,
             gives_up: outside.gives_up,
             seen: Mutex::default(),
             public,

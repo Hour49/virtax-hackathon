@@ -113,6 +113,7 @@ fn look(kind: Look) -> &'static str {
     match kind {
         Look::Noise => "it shows something else the second time",
         Look::LooksDifferent => "it looks different the second time",
+        Look::ReadInPieces => "it reads a list in smaller pieces the second time",
     }
 }
 

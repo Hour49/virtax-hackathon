@@ -2,7 +2,7 @@
 
 use super::said::place_of;
 use super::{MOST_KEPT_BYTES, MOST_KEPT_PAIRS};
-use crate::compare::{CompareInput, Comparison, RecordedStep, Verdict};
+use crate::compare::{CompareInput, Comparison, Look, RecordedStep, Verdict};
 use yours_core::formats::Route;
 use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 
@@ -11,31 +11,47 @@ use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 pub(super) fn differs(input: &CompareInput, comparison: &Comparison) -> Differs {
     let mut all = Differs::default();
     let mut bytes = 0;
-    let asked = comparison.steps.iter();
-    for (key, _) in asked.filter(|(_, verdict)| matches!(verdict, Verdict::NeedsPerson(_))) {
+    for (key, verdict) in &comparison.steps {
+        let Verdict::NeedsPerson(reason) = verdict else {
+            continue;
+        };
+        let in_pieces = reason.kind == Look::ReadInPieces;
+        all.in_pieces |= in_pieces;
         let place = place_of(input, key);
         let old = input.a_plus.steps.get(key).and_then(page);
         let new = input.b_plus.steps.get(key).and_then(page);
         let Some((old, new)) = old.zip(new) else {
-            all.left_out.push(place);
+            all.left_out.push(left_out(place, in_pieces));
             continue;
         };
-        if all
-            .pairs
-            .iter()
-            .any(|pair| pair.old == old && pair.new == new)
-        {
+        let mut pairs = all.pairs.iter_mut();
+        if let Some(pair) = pairs.find(|pair| pair.old == old && pair.new == new) {
+            pair.in_pieces |= in_pieces;
             continue;
         }
         let more = old.bytes() + new.bytes();
         if all.pairs.len() < MOST_KEPT_PAIRS && bytes + more <= MOST_KEPT_BYTES {
             bytes += more;
-            all.pairs.push(PagePair { place, old, new });
+            all.pairs.push(PagePair {
+                place,
+                old,
+                new,
+                in_pieces,
+            });
         } else {
-            all.left_out.push(place);
+            all.left_out.push(left_out(place, in_pieces));
         }
     }
     all
+}
+
+/// The owner sees nothing of this step but its line. So what no page would show stands there too.
+fn left_out(place: String, in_pieces: bool) -> String {
+    if in_pieces {
+        format!("{place}: it reads a list in smaller pieces, and it may look different too")
+    } else {
+        place
+    }
 }
 
 /// `None`: it can't be shown as it was.

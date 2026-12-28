@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node run.js",
     "ours": "node ours.js",
+    "back": "node back.js",
+    "earlier": "node earlier.js",
     "shown": "node shown.js",
     "starting": "node starting.js",
     "bar": "node bar.js",

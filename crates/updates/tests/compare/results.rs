@@ -312,6 +312,9 @@ fn a_reason_says_where_and_nothing_of_the_page() {
     let file = ("/bob-4729.css".to_owned(), b"p {}".to_vec());
     first(&mut styled.b_plus).styles.extend([file]);
     inputs.push(styled);
+    let tasks = || operation(Read, "assignments.list", &[]);
+    let of_a_class = vec![in_class(tasks(), "class-7a")];
+    inputs.push(operations([vec![], vec![tasks()], vec![], of_a_class]));
     for mut input in inputs {
         first(&mut input.b_plus).address = "/week?of=bob-4729".into();
         let result = compare(&input);

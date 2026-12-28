@@ -12,7 +12,7 @@ mod parts;
 
 use super::forms::Ends;
 use super::places::Unsure;
-use super::stands::Page;
+use super::stands::{NotHere, Page};
 use crate::frame::{ManagePage, Says};
 use answers::{ends, no, to_keep, yes};
 use parts::{bright, open_my_app};
@@ -65,9 +65,10 @@ pub enum Shows<'a> {
     OneAtATime {
         typed: &'a str,
     },
-    /// Another wish while they use the app of somebody else.
-    OnAnotherWish {
+    /// Another wish while nobody can add to the app that they use.
+    NotHere {
         typed: &'a str,
+        why: NotHere,
     },
     NotSent {
         typed: &'a str,
@@ -134,9 +135,20 @@ const WHAT: &str = "What should your app do for you?";
 const NO_AI: &str = "You can't make a wish right now";
 const NEEDS_AI: &str = "<p>Wishes need an AI, and none is set up here. Everything else works.</p>";
 const NOT_HERE: &str = "You can't change this app yet";
-const ON_ANOTHER: &str =
-    "<p>Your app is made from the wish of somebody else, and we can't add to such an app yet.</p>";
 const CHOOSE: &str = "Choose another app";
+
+/// Below `NOT_HERE`. Markup.
+fn why_not_here(why: NotHere) -> &'static str {
+    match why {
+        NotHere::AnothersWish => {
+            "<p>Your app is made from the wish of somebody else, and we can't add to such an app yet.</p>"
+        }
+        NotHere::OldVersion => {
+            "<p>Your version is from before the last update of the app. The next update tries again to bring it along. \
+             In the normal app you can make a wish now.</p>"
+        }
+    }
+}
 
 /// How long a page that changes by itself stays. `first` says it, too.
 const SECONDS: Option<NonZeroU8> = NonZeroU8::new(10);
@@ -203,7 +215,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             let next = bright("See my first wish", "/");
             to_keep("One wish at a time", why, typed, next)
         }
-        Shows::OnAnotherWish { typed } => answers::on_another_wish(typed, not_sent),
+        Shows::NotHere { typed, why } => answers::not_here(typed, why, not_sent),
         Shows::SignedOut { typed } => {
             let next = bright("Sign in", around.app);
             to_keep("You are not signed in any more", not_sent, typed, next)

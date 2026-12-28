@@ -8,7 +8,7 @@ use super::parts::{
     Form, act, ask_again, bright, button, decided, form, line, look_at, next_update, open_my_app,
     press, quote, sentence, tried, use_this, went_wrong,
 };
-use super::{Around, CHOOSE, MAKE, NEEDS_AI, NO_AI, NOT_HERE, ON_ANOTHER, Told, WHAT, says};
+use super::{Around, CHOOSE, MAKE, NEEDS_AI, NO_AI, NOT_HERE, Told, WHAT, says, why_not_here};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::access::Role;
 use yours_core::serves::AppVersion;
@@ -60,8 +60,8 @@ fn no_wish(page: &Page, around: &Around<'_>) -> Option<(&'static str, String)> {
         return Some((NO_AI, NEEDS_AI.to_owned()));
     }
     let choose = || act(&[button(CHOOSE, THE_APP)]);
-    page.on_another_wish
-        .then(|| (NOT_HERE, ON_ANOTHER.to_owned() + &choose()))
+    page.not_here
+        .map(|why| (NOT_HERE, why_not_here(why).to_owned() + &choose()))
 }
 
 /// Where the form would be.
@@ -291,7 +291,7 @@ fn waiting(changes: bool) -> String {
 
 fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_>) -> String {
     format!(
-        "{}{}<p>It is your own app with the change. Only the new part can save something.</p>\
+        "{}{}<p>It is your own app with the change. While you try it, nothing is sent to others.</p>\
          <p>You can try it for {}. Until you say yes, your app stays as it is.</p>{}{}{}{}\
          <h2>Did you try it?</h2>{}",
         quote(words),

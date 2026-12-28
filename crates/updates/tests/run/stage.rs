@@ -791,8 +791,10 @@ pub fn two_pages() -> Differs {
             place: "journey check, step 1, on /messages".to_owned(),
             old: page("before"),
             new: page("after"),
+            in_pieces: false,
         }],
         left_out: vec!["journey check, step 2, on /".to_owned()],
+        in_pieces: false,
     }
 }
 

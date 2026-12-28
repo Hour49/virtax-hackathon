@@ -80,6 +80,10 @@ impl Run for Script {
         false
     }
 
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        Box::pin(async { Ok(false) })
+    }
+
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
         Box::pin(async move {
             let OwnerSays {

@@ -6,6 +6,12 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
 
+`npm run back` leaves the app by our own bar and presses **"back"**: to the wishes, to the normal app and to the question after a yes, and once more after somebody else has signed in. The app has to be
+there again, or a page of ours that says how to go on. Its pictures go into `scratch/`.
+
+`npm run earlier` is a **hostile page that knows an earlier address of its frame**, and moves the frame there with data in the address: its own, the one of somebody who has signed out, of an old
+version, of a trial, of the normal app, of another browser, and a made-up name. It fails if a request arrives where it may not, or if any app but its own hears of one.
+
 `npm run shown` opens the **pages that the owner compares** in an update (spec 03, "Two pages side by side") on their real addresses (`apps/control/src/manage/updates/shown.rs`). They are hostile: 12 ways out while they load, and 6 with a click. The page around them is a stand-in.
 
 `npm run starting` shows what a person sees while their machine **still starts**: the page in the frame comes back to the app by itself, and the answer to a form stays, with what was typed.
@@ -28,6 +34,7 @@ an engine that does not start. It builds the page first, or takes a folder: `npm
 - **`programs.js`:** `npm run programs`. The programs of the live runs and of the film (`person.js`, [`people.js`](../golden-1/people.js), [`pages.mjs`](../../demo/record/pages.mjs)), as they are, at the real router and our real outer page, with stand-ins for the app's pages. The app's frame runs no scripts, and this shows that these programs still work in it. `CHROME=PROGRAM` takes another Chromium for `pages.mjs`, such as the one that the film uses.
 - **`pupil.js`:** a teacher opens a page with a pupil's text in it (X12 of [`evidence/attacks`](../attacks/README.md), which starts it).
 - **`person.js`:** one person at a running `control` on virtax: comes while it starts, signs in, saves, and looks again after a restart. `apps/control/tests/live-start.sh control` calls it.
-- **`results/`:** raw results with date and browser versions. One run for each file.
+- **`results/`:** raw results with date and browser versions. One run for each file. The one of 26 December is the first with a policy that also names an earlier address of the frame, as our real page does since then.
+  The same ways are stopped by the same layers as before. It ran on Windows 11, with the program of the real router in a container.
 
 `npm test` fails if a way gets out with all layers on, or if one no longer gets out without them.

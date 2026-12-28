@@ -21,6 +21,7 @@ use app::{Asked, Who};
 use browser::{Browser, get};
 use demo::cast::{ANA, DORIAN, LOOKS, MIRA, TOMA};
 use demo::docker::DockerError;
+use demo::school::school;
 use demo::start::{Failed, LEAST_MEMORY, READY, Settings};
 use docker::{Shared, StandIn, Trick};
 use program::{alive, begin, on_top, settings};
@@ -73,13 +74,19 @@ async fn it_says_what_to_open_after_every_check() {
         said.starts_with("Wishtree: demo without virtax\n"),
         "{said}"
     );
+    // Whoever chooses him in the list has to know whose version that is.
+    let people = school().people;
+    let hostile = people.iter().find(|one| one.id.as_str() == DORIAN).unwrap();
     let lines = [
         "Containers stand in for virtax's machines".to_owned(),
         format!(" port {} is free", public.port()),
         "  ok  the school app is built".to_owned(),
         "  ok  Ana and Mira have their versions, Toma has the normal app".to_owned(),
         "  ok  the same address gives three different pages".to_owned(),
-        "  ok  the hostile version got nothing of Ana's\n".to_owned(),
+        format!(
+            "  ok  the hostile version, {}'s, got nothing of Ana's\n",
+            hostile.name
+        ),
     ];
     let mut rest = said.as_str();
     for line in &lines {

@@ -105,6 +105,8 @@ pub enum Saves {
     Known,
     /// The same, and we refused at least one, because this version saved too much today.
     TooMany,
+    /// The same, and at least one was refused, because a trial doesn't save that.
+    NotInATrial,
     /// At least one got no answer from the database, or is still running.
     Uncertain,
 }
@@ -118,8 +120,13 @@ pub struct PassError {
 /// What we say ourselves in the frame, in place of the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OurPage {
-    /// Not signed in here, a wrong origin, or a request that no browser sends.
+    /// A wrong origin, or a request that no browser sends.
     Refused,
+    /// We don't know this view, or the key doesn't fit, for example after a restart of ours. Nothing was sent. It is the
+    /// same for everybody and every address, so nobody learns whether there is such a view.
+    NotOpen,
+    /// The session of this view is over: they signed out, chose another person, or it was too long ago. Nothing was sent.
+    SignedOut { typed: Option<Typed> },
     /// The request is over a limit: its bytes, its headers or the number of its fields. Nothing was sent,
     /// and the text is not here.
     TooLarge,
@@ -149,6 +156,9 @@ pub enum OurPage {
     SaveUnknown { typed: Typed },
     /// "This version has saved too much today. Your last change was not saved." The app heard only "refused".
     TooManySaves { typed: Typed },
+    /// "This is only a trial." At least one save has to wait for the yes. The app heard only "refused", and what the
+    /// trial does save can be saved, also from the same form.
+    NotInATrial { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
 }
@@ -181,9 +191,13 @@ impl OurPage {
     pub fn status(&self) -> u16 {
         match self {
             Self::Refused => 403,
-            Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
+            Self::Moved
+            | Self::AfterUpdate { .. }
+            | Self::GivenBack { .. }
+            | Self::NotInATrial { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
+            Self::NotOpen | Self::SignedOut { .. } => 403,
             Self::TooManySaves { .. } => 429,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
             Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,
@@ -210,8 +224,9 @@ pub enum Show {
 /// A new view: one session, person, version and epoch on a random address of its own.
 #[derive(Debug, Clone)]
 pub struct View {
-    /// `<label>.<host>`. It is also the only thing that `frame-src` may name.
+    /// `<label>.<host>`. Besides it, `frame-src` may only name those that the same page of ours had in this browser before.
     pub address: String,
+    pub show: Show,
     /// The path and query to open first. It ends with a code that works once and becomes a cookie.
     pub enter: Secret<String>,
     pub notice: Option<Notice>,

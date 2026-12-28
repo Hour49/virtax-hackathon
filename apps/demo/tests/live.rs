@@ -360,18 +360,18 @@ async fn two_wishes_are_made_in_the_real_app() {
     let page = toma.app_page("/this-week").await;
     assert!(page.starts_with("HTTP/1.1 404"), "{page}");
 
-    // This one saves something, so it needs its own family.
-    let (elia, long) = ("pupil-3", "/assignment?id=5");
-    let browser = Browser::sign_in(public, elia).await;
+    // This one saves something, so it needs its own family. Lina has one open task: the walk of class 7b.
+    let (lina, long) = ("pupil-5", "/assignment?id=8");
+    let browser = Browser::sign_in(public, lina).await;
     makes_and_keeps(&browser, Role::Pupil, long, "Save ticks").await;
     let page = browser.app_page(long).await;
-    assert_eq!(page.matches("name=\"step-").count(), 6, "{page}");
+    assert_eq!(page.matches("name=\"step-").count(), 4, "{page}");
     assert!(!page.contains(" checked"), "{page}");
     browser
         .saves(long, "Save ticks", "save=ticks&step-2=1")
         .await;
     browser.signs_out().await;
-    let page = Browser::sign_in(public, elia).await.app_page(long).await;
+    let page = Browser::sign_in(public, lina).await.app_page(long).await;
     assert_eq!(page.matches(" checked").count(), 1, "{page}");
     let second = between(&page, "name=\"step-2\"", ">");
     assert!(second.contains(" checked"), "{page}");

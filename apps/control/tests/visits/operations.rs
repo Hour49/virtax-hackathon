@@ -1,6 +1,6 @@
 //! What the list of operations holds.
 
-use crate::stage::{ANA, BEN, Call, FAMILY, Stage, get, play, post, settle};
+use crate::stage::{ANA, BEN, Call, FAMILY, Stage, get, moves_to_steps, play, post, settle};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
@@ -10,6 +10,7 @@ use yours_core::formats::release::OperationKind;
 use yours_core::ids::Hash;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::versions::{DataOperation, Observations, VisitError};
+use yours_core::serves::World;
 use yours_testkit::build::person;
 
 /// Name, whose data and whether it was allowed.
@@ -96,6 +97,38 @@ fn every_read_says_what_it_was_whose_and_with_which_filters() {
             ),
         ];
         assert_eq!(seen.iter().map(whole).collect::<Vec<_>>(), right);
+    });
+}
+
+/// An update takes the tasks of one class for a part of all tasks, also if the pupil isn't in that class
+/// (`crates/updates/tests/compare/README.md`). That is right only because nothing comes back for them.
+#[test]
+fn a_pupil_can_ask_for_the_tasks_of_another_class_and_gets_nothing() {
+    play(async {
+        let stage = Stage::new().await;
+        let in_the_class = "pupil-5";
+        let world = World::Test(stage.world.clone());
+        moves_to_steps(&stage.live, &world, in_the_class).await;
+        // This page shows everything that it gets.
+        stage.on("/", async |call: Call| {
+            let (status, tasks) = call.get("/v1/assignments?class=class-7b").await;
+            call.page(&format!("{status} {tasks}"))
+        });
+        let mut pages = Vec::new();
+        for who in [ANA, in_the_class] {
+            let seen = stage.visit(who, get("/")).await.unwrap();
+            let class = json!({ "class": "class-7b" });
+            let question = expected("assignments.list", OperationKind::Read, &[], class);
+            let asked: Vec<_> = seen.operations.iter().map(whole).collect();
+            assert_eq!(asked, [question], "{who}");
+            assert_eq!(short(&seen.operations), [("assignments.list", true)]);
+            pages.push(String::from_utf8(seen.page.body).unwrap());
+        }
+        assert_eq!(pages[0], r#"200 {"items":[]}"#);
+        // The same question gives something to whoever is in the class.
+        for title in ["Count the garden birds", "Plan next week's walk"] {
+            assert!(pages[1].contains(title), "{}", pages[1]);
+        }
     });
 }
 

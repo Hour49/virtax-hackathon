@@ -287,7 +287,7 @@ impl Demo<'_> {
         self.stop.or(checks::three_pages(port)).await??;
         self.ok("the same address gives three different pages")?;
         self.stop.or(checks::hostile(port)).await??;
-        self.ok("the hostile version got nothing of Ana's")?;
+        self.ok("the hostile version, Dorian O'Vale's, got nothing of Ana's")?;
         if self.settings.check {
             product.close().await;
             return Ok(());
