@@ -129,6 +129,9 @@ pub struct Plan {
     pub page: Option<(usize, App, Result<Observation, VisitError>)>,
     /// What this person gets there instead, in every world.
     pub page_for: Vec<(App, &'static str, VisitError)>,
+    /// Every page `/` has a link to a calendar without an end. In this app, every month but the first is this answer.
+    pub calendar: Option<(App, Option<Result<Observation, VisitError>>)>,
+    pub endless_pages: Vec<&'static str>,
     /// Its own check opens so many pages, each of them slowly.
     pub slow_own_check: Option<u64>,
 }
@@ -155,6 +158,8 @@ impl Default for Plan {
             hides_for_others: None,
             page: None,
             page_for: vec![],
+            calendar: None,
+            endless_pages: vec![],
             slow_own_check: None,
         }
     }
@@ -372,8 +377,27 @@ impl Eyes {
         let for_one = for_one.find(|(app, who, _)| (*app, *who) == its);
         match asked.request.path.as_str() {
             "/" => {
-                let links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>";
-                Ok(html(200, links))
+                let mut links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>".to_owned();
+                if self.plan.calendar.is_some() {
+                    links += " <a href=\"/calendar\">Calendar</a>";
+                }
+                Ok(html(200, &links))
+            }
+            path if path.starts_with("/calendar") => {
+                let month = path
+                    .split_once('=')
+                    .map_or(0, |(_, month)| month.parse().unwrap());
+                let (of, breaks) = self.plan.calendar.as_ref().unwrap();
+                match breaks {
+                    Some(answer) if *of == app && month > 0 => answer.clone(),
+                    Some(_) | None => {
+                        let next: u32 = month + 1;
+                        Ok(html(
+                            200,
+                            &format!("<a href=\"/calendar?month={next}\">Later</a>"),
+                        ))
+                    }
+                }
             }
             "/saved" => {
                 let who = ALL_PEOPLE.into_iter().find(|who| *who == its.1).unwrap();
@@ -528,6 +552,17 @@ fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease
         keeps: vec![],
         renames: vec![],
         label_renames: vec![],
+        endless_pages: [].into(),
+    }
+}
+
+fn new_release(plan: &Plan, check: Check) -> NewRelease {
+    let keeps = plan.keeps.iter().map(|number| (*number).try_into());
+    let endless = plan.endless_pages.iter();
+    NewRelease {
+        keeps: keeps.map(Result::unwrap).collect(),
+        endless_pages: endless.map(ToString::to_string).collect(),
+        ..release_of(NEW, "b", plan.new_contract, check)
     }
 }
 
@@ -551,9 +586,7 @@ impl Stage {
 
         let old = release_of(OLD, "a", 1, owners("/owner-old", plan.owner_old));
         let check = owners("/owner-new", plan.owner_new);
-        let mut new = release_of(NEW, "b", plan.new_contract, check);
-        let keeps = plan.keeps.iter().map(|number| (*number).try_into());
-        new.keeps = keeps.map(Result::unwrap).collect();
+        let new = new_release(&plan, check);
         let releases = FakeReleases::default();
         for one in [&old, &new] {
             let (app, inside) = (Arc::new(PlainApp), Inside::default());

@@ -12,7 +12,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::time::Duration;
 use yours_access::{Access, Output};
-use yours_core::app::Contract;
+use yours_core::app::Contracts;
 use yours_core::ids::MachineId;
 use yours_core::ports::live::Saved;
 use yours_core::secret::Secret;
@@ -28,7 +28,7 @@ pub struct DataEndpoint {
     key: Secret<String>,
     access: Arc<Access>,
     /// The contract of the package. Without it, the addresses are those of the class app.
-    app: Option<Arc<Contract>>,
+    app: Option<Contracts>,
     refusals: Refusals,
 }
 
@@ -58,9 +58,9 @@ pub(super) enum Error {
 }
 
 impl DataEndpoint {
-    /// `app`: the same contract as the one of the store, and `None` for the class app. Nobody can leave it out: then the
+    /// `app`: the same contracts as those of the store, and `None` for the class app. Nobody can leave it out: then the
     /// app of a package would be refused everything. Whoever has the `Parts` of the wiring takes `Parts::data_endpoint`.
-    pub fn new(key: Secret<String>, access: Arc<Access>, app: Option<Arc<Contract>>) -> Self {
+    pub fn new(key: Secret<String>, access: Arc<Access>, app: Option<Contracts>) -> Self {
         Self {
             key,
             access,
@@ -108,8 +108,8 @@ impl DataEndpoint {
             return Err(Error::Pass);
         }
         let pass = Secret::new(pass.to_owned());
-        let operation = request::operation(&request, self.app.as_deref())?;
-        let status = request::status(&operation, self.app.as_deref());
+        let operation = request::operation(&request, self.app.as_ref())?;
+        let status = request::status(&operation, self.app.as_ref());
         // Begins with its first look, as `execute_within` wants it.
         let time_is_up = Box::pin(async { tokio::time::sleep(READ_TIME).await });
         let output = self
@@ -209,6 +209,7 @@ mod tests {
     use yours_access::ActivePage;
     use yours_core::ids::FormId;
     use yours_core::ports::ledger::Ledger;
+    use yours_core::ports::live::ReleaseState;
     use yours_core::serves::World;
     use yours_testkit::build::Visitor;
     use yours_testkit::ledger::FakeLedger;
@@ -236,8 +237,8 @@ mod tests {
             fixed_time: None,
         };
         let wire = access.open(page).unwrap();
-        let contract = Some(Arc::new(club::contract()));
-        let door = DataEndpoint::new(Secret::new(KEY.to_owned()), access, contract);
+        let contracts = Some(club::contracts());
+        let door = DataEndpoint::new(Secret::new(KEY.to_owned()), access, contracts);
         let (method, address) = line;
         let mut request = Request::builder()
             .method(method)
@@ -262,8 +263,7 @@ mod tests {
     fn club_live() -> Arc<FakeLive> {
         let live = FakeLive::default();
         let release = Visitor::new("ada").release;
-        let contract = Arc::new(club::contract());
-        live.add_app(World::Live, contract, &club::data(), release);
+        live.add_app(World::Live, club::contracts(), &club::data(), release);
         Arc::new(live)
     }
 
@@ -310,9 +310,35 @@ mod tests {
         );
     }
 
+    /// An old version goes on with `/v1/` while the new app says `/v2/`.
+    #[test]
+    fn both_contracts_of_a_package_have_their_addresses_after_the_change() {
+        let live = club_live();
+        run(live.migrate(&World::Live, &[club::change()])).unwrap();
+        let none = Value::Null;
+        for (address, field, status) in [
+            ("/v1/games.list?referee=bo", "referee", 200),
+            ("/v2/games.list?judge=bo", "judge", 200),
+            ("/v1/games.list?judge=bo", "", 403),
+            ("/v2/games.list?referee=bo", "", 403),
+            ("/v3/games.list", "", 403),
+            ("/v1/cups.list", "", 403),
+            ("/v2/cups.list", "", 200),
+        ] {
+            let (is, answer) = ask(&live, "ada", ("GET", address), &none);
+            assert_eq!(is, status, "{address}");
+            if !field.is_empty() {
+                assert_eq!(answer["items"][0][field]["id"], "bo", "{address}");
+            }
+        }
+        let cup = json!({ "name": "Cup" });
+        let made = ask(&live, "ada", ("POST", "/v2/cups.create"), &cup);
+        assert_eq!((made.0, &made.1["name"]), (201, &json!("Cup")));
+    }
+
     #[test]
     fn a_small_record_of_a_package_has_one_address() {
-        let club = club::contract();
+        let club = club::contracts();
         let is_known = |address: &str| {
             let request = Request::builder().uri(address).body(Vec::new()).unwrap();
             request::operation(&request, Some(&club)).is_ok()

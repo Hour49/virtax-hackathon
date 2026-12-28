@@ -123,7 +123,7 @@ fn found_by(error: CheckError) -> Result<Found, Halt> {
     }
     match blame(error) {
         Blame::TheCode { why } => Ok((Verdict::Failed, Some(not_typed(&why)))),
-        Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
+        Blame::Nobody { .. } | Blame::TheCheck { .. } => Ok((Verdict::Unsure, None)),
         Blame::Us { why } => Err(Halt::Unclear(why)),
     }
 }
@@ -322,7 +322,7 @@ impl Updates {
                     let why = other_test(format!("{} {TOO_SLOW}", name_of(part)));
                     (Verdict::Unsure, Some(why))
                 }
-                Says::Unsure { .. } => (Verdict::Unsure, None),
+                Says::NoCheck { .. } | Says::Unsure { .. } => (Verdict::Unsure, None),
                 Says::Failed(failed) => (Verdict::Failed, Some(why_failed(part, failed))),
             };
             if !self.found(going, round, part, found).await? {
@@ -398,7 +398,7 @@ impl Updates {
         };
         match ran.map_err(blame) {
             Ok(run) => Ok(Some(run)),
-            Err(Blame::TheCode { .. } | Blame::Nobody { .. }) => Ok(None),
+            Err(Blame::TheCode { .. } | Blame::Nobody { .. } | Blame::TheCheck { .. }) => Ok(None),
             Err(Blame::Us { why }) => Err(match parent {
                 // Only the plain new app ran there.
                 AppVersion::Main => Halt::NotNow(why),
@@ -612,6 +612,7 @@ impl Updates {
         let one = OnePerson {
             person,
             family: &sides.old.family,
+            endless_pages: &sides.release.endless_pages,
             old_with_wish,
             new_with_wish,
         };

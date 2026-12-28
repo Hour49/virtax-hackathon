@@ -12,6 +12,7 @@
 )]
 
 pub mod app;
+pub mod app_next;
 pub mod build_again;
 pub mod checks;
 pub mod connections;

@@ -15,10 +15,13 @@ use std::sync::Arc;
 use tempfile::TempDir;
 use yours_access::ActivePage;
 use yours_core::access::Role;
+use yours_core::formats::release::{AssetPath, Migration, MigrationId};
 use yours_core::ids::RequestId;
+use yours_core::ports::live::ReleaseState;
 use yours_core::serves::World;
 use yours_testkit::build::{Visitor, release};
 use yours_testkit::live::FakeLive;
+use yours_testkit::updates::FakeReleases;
 
 const OFFLINE: &str = include_str!("../../profiles/offline.json");
 const LIVE: &str = include_str!("../../profiles/live.json");
@@ -61,14 +64,24 @@ async fn why_not(folder: &TempDir) -> String {
 #[test]
 fn both_profiles_can_name_a_package_and_none_means_the_class_app() {
     for profile in [OFFLINE, LIVE] {
-        assert_eq!(settings(profile, &[]).unwrap().package, None);
+        assert!(settings(profile, &[]).unwrap().package.is_empty());
         let read = settings(profile, &[("package", json!("/srv/team-app"))]).unwrap();
-        let folder = Some(PathBuf::from("/srv/team-app"));
-        assert_eq!(read.package, folder);
+        let folder = PathBuf::from("/srv/team-app");
+        assert_eq!(read.package, std::slice::from_ref(&folder));
         if let Outside::Real(real) = read.outside {
-            assert_eq!(real.package, folder);
+            assert_eq!(real.package, std::slice::from_ref(&folder));
         }
-        for wrong in [json!(""), json!(7), Value::Null] {
+        // With the next contract, in the order in which they came.
+        let two = json!(["/srv/team-app", "/srv/team-app-v2"]);
+        let read = settings(profile, &[("package", two)]).unwrap();
+        assert_eq!(read.package, [folder, "/srv/team-app-v2".into()]);
+        for wrong in [
+            json!(""),
+            json!(7),
+            Value::Null,
+            json!([]),
+            json!(["/srv/a", ""]),
+        ] {
             let error = settings(profile, &[("package", wrong)]).err().unwrap();
             let field = "package".to_owned();
             let problem = Problem::Wrong;
@@ -211,6 +224,39 @@ async fn a_contract_or_data_that_do_not_fit_end_the_start_and_say_where() {
     );
 }
 
+fn team_app_2() -> PathBuf {
+    team_app().join("../../team-app-v2/package")
+}
+
+/// The people and the data come from the first folder, and the second one has what is new. Until the update the tables
+/// have the first contract, so nobody is answered in the second one.
+#[tokio::test]
+async fn control_starts_with_two_contracts_and_the_second_one_waits_for_the_update() {
+    let package = AppPackage::read_all(&[team_app(), team_app_2()]).unwrap();
+    let contracts = package.unwrap().contracts;
+    let names: Vec<_> = contracts.all().map(|one| one.name()).collect();
+    assert_eq!(names, ["team-app-v1", "team-app-v2"]);
+    let folders = json!([team_app(), team_app_2()]);
+    let settings = settings(OFFLINE, &[("package", folders)]).unwrap();
+    let parts = connect(&settings, 8080, &StartSteps::of(true)).await;
+    let (parts, who) = (parts.unwrap(), "ilse-marrow");
+    assert_eq!(asks_for_data(&parts, who, "/v1/me.get").await, 200);
+    assert_eq!(asks_for_data(&parts, who, "/v2/me.get").await, 403);
+}
+
+#[test]
+fn a_contract_that_does_not_follow_the_one_before_it_ends_the_start_with_its_file() {
+    let why = |folders: &[PathBuf]| AppPackage::read_all(folders).unwrap_err().to_string();
+    let wrong = why(&[team_app(), team_app()]);
+    assert!(
+        wrong.contains("contract.json") && wrong.contains("number"),
+        "{wrong}"
+    );
+    // The oldest one has the data.
+    let wrong = why(&[team_app_2(), team_app()]);
+    assert!(wrong.contains("data.json"), "{wrong}");
+}
+
 /// The tables stay as they are when somebody changes the file, and the new rights would count without a word.
 #[tokio::test]
 async fn a_database_that_was_made_for_another_contract_ends_the_start() {
@@ -219,7 +265,7 @@ async fn a_database_that_was_made_for_another_contract_ends_the_start() {
     let release = release("release-1");
     live.add_app(
         World::Live,
-        package.contract.clone(),
+        package.contracts.clone(),
         &package.data,
         release,
     );
@@ -237,7 +283,41 @@ async fn a_database_that_was_made_for_another_contract_ends_the_start() {
         1,
     );
     fs::write(&file, guests_may).unwrap();
+    // With the next contract beside it, the old one still fits.
+    let both = AppPackage::read_all(&[team_app(), team_app_2()]).unwrap();
+    let both = Arc::new(both.unwrap());
+    assert_eq!(hosted(both).fits_its_database().await, Ok(()));
     let changed = Arc::new(AppPackage::read(folder.path()).unwrap());
     let error = hosted(changed).fits_its_database().await;
     assert_eq!(error, Err(WiringError::OtherContract));
+}
+
+/// Without it, everybody would take the live release for one with the first contract.
+#[tokio::test]
+async fn a_live_release_with_the_next_contract_that_nobody_wrote_down_ends_the_start() {
+    let package = AppPackage::read_all(&[team_app(), team_app_2()]).unwrap();
+    let package = Arc::new(package.unwrap());
+    let live = Arc::new(FakeLive::default());
+    let (contracts, first) = (package.contracts.clone(), release("release-1"));
+    live.add_app(World::Live, contracts, &package.data, first.clone());
+    let hosted = Hosted {
+        package: package.clone(),
+        store: live.clone(),
+    };
+    let nothing = FakeReleases::default();
+    let knows = || hosted.knows_the_live_release(&*live, &nothing);
+    // The image of the first one can come from the settings.
+    assert_eq!(knows().await, Ok(()));
+
+    let next = package.contracts.all().last().unwrap().hash();
+    let change = Migration {
+        id: MigrationId::new("contract-2").unwrap(),
+        path: AssetPath::new("contracts/contract.json").unwrap(),
+        sha256: next,
+    };
+    live.close_gate(&World::Live).await.unwrap();
+    live.migrate(&World::Live, &[change]).await.unwrap();
+    live.open_gate(&World::Live).await.unwrap();
+    let gone = WiringError::ReleaseGone { release: first };
+    assert_eq!(knows().await, Err(gone));
 }

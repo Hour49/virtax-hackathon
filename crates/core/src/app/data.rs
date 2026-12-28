@@ -7,10 +7,10 @@ use crate::formats::FormatOne;
 use crate::ids::PersonId;
 use crate::time::{TextTime, Time};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Rows that fit their contract. It can only be made by `Data::read`.
+/// Rows that fit their contract. They come from `Data::read`, or from there by `Step::data`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Data {
     pub now: Time,
@@ -56,6 +56,17 @@ impl Data {
             return bad(PEOPLE, "there is nobody");
         }
         Ok(data)
+    }
+
+    pub(super) fn with_tables(&self, tables: BTreeMap<Word, Vec<Row>>) -> Self {
+        let now = self.now;
+        Self { now, tables }
+    }
+
+    /// As `data.json` has it.
+    pub fn text(&self) -> String {
+        let now = TextTime(self.now);
+        json!({ "version": 1, "now": now, "tables": self.tables }).to_string()
     }
 
     pub fn rows(&self, table: &str) -> &[Row] {

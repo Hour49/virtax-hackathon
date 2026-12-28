@@ -38,7 +38,7 @@ use std::fmt::Display;
 use std::path::PathBuf;
 use std::sync::Arc;
 use yours_access::Access;
-use yours_core::app::Contract;
+use yours_core::app::Contracts;
 use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::Runner;
 use yours_core::ports::connections::Connections;
@@ -350,6 +350,21 @@ struct Made {
     note: Option<String>,
 }
 
+fn builder(
+    ports: build::Ports,
+    settings: build::Settings,
+    package: Option<&AppPackage>,
+) -> Result<Builder, WiringError> {
+    let builder = match package {
+        Some(package) => {
+            let (first, next) = package.for_questions();
+            Builder::for_package(ports, settings, first, next)
+        }
+        None => Builder::new(ports, settings),
+    };
+    builder.map_err(|error| not_connected("the wish builder")(&error))
+}
+
 impl Made {
     fn new(
         ports: &Ports,
@@ -381,12 +396,7 @@ impl Made {
             clock: ports.clock.clone(),
             runner: ports.runner.clone(),
         };
-        let builder = match package {
-            Some(package) => Builder::for_package(of_builder, settings, package.for_questions()),
-            None => Builder::new(of_builder, settings),
-        };
-        let builder = builder.map_err(|error| not_connected("the wish builder")(&error))?;
-        let builder = Arc::new(builder);
+        let builder = Arc::new(builder(of_builder, settings, package)?);
         let of_trials = accept::Ports {
             fleet: ports.fleet.clone(),
             workspace: ports.workspace.clone(),
@@ -479,7 +489,7 @@ pub struct Parts {
     /// These two only through `data_endpoint`, so that no program can forget the second one.
     doorman_key: Secret<String>,
     /// What the data endpoint speaks. `None`: the class app.
-    contract: Option<Arc<Contract>>,
+    contracts: Option<Contracts>,
 }
 
 impl Parts {
@@ -487,7 +497,7 @@ impl Parts {
     /// rehearsals all take this one.
     pub fn data_endpoint(&self) -> DataEndpoint {
         let (key, access) = (self.doorman_key.clone(), self.access.clone());
-        DataEndpoint::new(key, access, self.contract.clone())
+        DataEndpoint::new(key, access, self.contracts.clone())
     }
 
     /// What the doorman has to say.
@@ -540,10 +550,15 @@ pub enum WiringError {
     #[error("the app package (setting `package`) can't be used: {}: {why}", file.display())]
     Package { file: PathBuf, why: String },
     #[error(
-        "the live database was made for another contract.json than the one of the app package (setting `package`). Put \
-         the old file back. An app can't get another contract yet, only a new ledger with a new database."
+        "the live database has the tables of a contract.json that isn't in the app package any more (setting `package`). Put \
+         the old file back. The next contract of an app comes in a folder of its own, behind the others."
     )]
     OtherContract,
+    #[error(
+        "{release} is live and has a later contract than the first one, and the folder of the releases (setting `releases`) \
+         doesn't have it. Put it back."
+    )]
+    ReleaseGone { release: ReleaseId },
     /// It was built without the feature `offline`.
     #[error("this program has no fakes in it, so it can't run the offline profile")]
     NoFakes,
@@ -562,8 +577,7 @@ pub async fn connect(
         #[cfg(feature = "offline")]
         Outside::Fakes => {
             let owners = settings.owners.clone();
-            let package = settings.package.as_deref().map(AppPackage::read);
-            let package = package.transpose()?.map(Arc::new);
+            let package = AppPackage::read_all(&settings.package)?.map(Arc::new);
             offline::connect(visitors(settings, port), owners, settings.school, package).await
         }
         Outside::Real(real) => {

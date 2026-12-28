@@ -15,6 +15,8 @@ APP = Path(__file__).resolve().parent
 FILE = APP / 'package/releases/release-2.facts.json'
 DATA = json.loads((APP.parent / 'team-app/package/data.json').read_text())
 TABLES = DATA['tables']
+# There is always another month and another week, so nobody can open all of them.
+ENDLESS = ['/calendar', '/this-week']
 
 
 def submit(button, **fields):
@@ -52,7 +54,7 @@ def facts():
     pages = sorted('/' + ('' if path.stem == 'home' else path.stem) for path in (APP / 'pages').glob('*.php'))
     journeys = ',\n    '.join(json.dumps(day_of(person), ensure_ascii=False) for person in TABLES['people'])
     return ('{\n  "version": 1,\n  "release": "release-2",\n'
-            f'  "known_pages": {json.dumps(pages)},\n  "shared_parts": ["head", "header"],\n  "journeys": [\n    {journeys}\n  ]\n}}\n')
+            f'  "known_pages": {json.dumps(pages)},\n  "endless_pages": {json.dumps(ENDLESS)},\n  "shared_parts": ["head", "header"],\n  "journeys": [\n    {journeys}\n  ]\n}}\n')
 
 
 if __name__ == '__main__':

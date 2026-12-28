@@ -6,6 +6,7 @@ use super::record::{Going, Halt, not_now};
 use super::worlds::{NoWorld, Wanted};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{Itself, NewRelease, Twice};
+use yours_core::ports::versions::CheckError;
 
 impl Updates {
     /// `one` is the new app on the live data, for everybody of the owner's checks. Two such worlds are made, in which the
@@ -59,6 +60,10 @@ impl Updates {
             ))),
             Ok(Itself::Unknown { why }) => Err(Halt::NotNow(format!(
                 "nobody knows if the new app is the same as itself: {why}"
+            ))),
+            // It would be the same the next time, and no version is in these worlds.
+            Err(error @ CheckError::BadCheck { .. }) => Err(Halt::Stop(format!(
+                "the new app can't be compared with itself: {error}"
             ))),
             Err(error) => Err(not_now(error)),
         }

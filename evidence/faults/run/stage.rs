@@ -134,6 +134,7 @@ fn release_of(id: &str, letter: &str, label_renames: &[LabelRename]) -> NewRelea
         keeps: read(&manifest["data_contract"]["keeps"]),
         renames: read(&manifest["operation_renames"]),
         label_renames: label_renames.to_vec(),
+        endless_pages: [].into(),
     }
 }
 
@@ -222,6 +223,17 @@ struct Wanted<'a> {
     /// `None`: the plain app.
     version: Option<&'a VersionId>,
     people: BTreeSet<PersonId>,
+}
+
+/// What the owner says about the app, with their journeys or without.
+fn app_facts(journeys: bool) -> AppFacts {
+    let facts = facts();
+    AppFacts {
+        journeys: if journeys { facts.journeys } else { vec![] },
+        shared_parts: facts.shared_parts,
+        known_pages: facts.known_pages,
+        endless_pages: [].into(),
+    }
 }
 
 impl Stage {
@@ -459,12 +471,7 @@ impl Stage {
             clock: self.clock.clone(),
             compare: compare::compare,
         };
-        let facts = facts();
-        let app = AppFacts {
-            journeys: if journeys { facts.journeys } else { vec![] },
-            shared_parts: facts.shared_parts,
-            known_pages: facts.known_pages,
-        };
+        let app = app_facts(journeys);
         let recorder = Recorder::new(outside, app, record::Limits::default()).unwrap();
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds[..] else {
             panic!("five worlds");

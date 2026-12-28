@@ -123,3 +123,33 @@ fn an_app_that_does_not_start_when_it_is_alone_says_nothing() {
         stage.assert_unknown();
     }
 }
+
+/// The next month is looked at too. Otherwise a version that breaks as soon as somebody turns the page would be safe.
+#[test]
+fn an_old_version_that_breaks_when_an_endless_page_is_turned_is_not_safe() {
+    let answers = |breaks, named: bool| {
+        let stage = Stage::new(|plan| {
+            plan.calendar = Some(breaks);
+            if named {
+                plan.endless_pages.push("/calendar");
+            }
+        });
+        stage.answer()
+    };
+    assert_eq!(answers((App::Old, None), true), Ok(Some(Safe)));
+    let not_shown = Err(VisitError::NotShown { why: why() });
+    for page in [not_shown, Ok(html(500, "Something went wrong"))] {
+        assert_eq!(
+            answers((App::Old, Some(page.clone())), true),
+            Ok(Some(Unsafe)),
+            "{page:?}"
+        );
+        // The new app has passed its own tests before.
+        assert_eq!(answers((App::New, Some(page)), true), Ok(Some(Safe)));
+    }
+    // It can be our own silence, so nobody knows. That is not safe either.
+    let silent = Some(Ok(html(502, "We could not load this page")));
+    assert_eq!(answers((App::Old, silent), true), Ok(None));
+    // Without the owner's word nobody has seen all of it.
+    assert_eq!(answers((App::Old, None), false), Ok(None));
+}

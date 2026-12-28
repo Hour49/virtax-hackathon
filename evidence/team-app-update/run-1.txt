@@ -1,0 +1,43 @@
+== build
+== the next answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-4084223-1770-next-1 stood still for a point: 128 ms, the copy took 84
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=388488
+ INFO yours_adapter_llm: asked the AI question="43d785ad3009" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=753296
+ INFO yours_wishes::build::code: a test ran with the change wish=aa07dc1d912143be9e798aff8ffe6ae2 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=aa07dc1d912143be9e798aff8ffe6ae2 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=aa07dc1d912143be9e798aff8ffe6ae2 shown=0 missing=[]
+ 40584 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=1156664
+ INFO yours_adapter_llm: asked the AI question="a4195cc87a81" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1487572
+ INFO yours_wishes::build::code: a test ran with the change wish=19e2fd66993c129473e135f59838bfec try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=19e2fd66993c129473e135f59838bfec try_number=1 own=true steps=9 passed=true
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again has been running for over 60 seconds
+ INFO yours_wishes::build::cards: the cards of a wish wish=19e2fd66993c129473e135f59838bfec shown=0 missing=[]
+ 22798 ms  Your wish is ready to try
+ INFO control::updates: an update begins update=9ace0fdf749e5cb4bbbb6af8137fa85a release=release-2
+     0 ms  Works
+whole-wish-4084223-1770-next-0 stood still for a point: 180 ms, the copy took 120
+whole-wish-4084223-1770-next-31 stood still for a point: 166 ms, the copy took 97
+ INFO control::updates: the update waits, and tries again update=9ace0fdf749e5cb4bbbb6af8137fa85a state=Copied seconds=5
+  6157 ms  TriesAgain { why: "the check cannot be used: the journeys have too many steps", at: Time(1798462786) }
+ 12294 ms  Works
+ INFO control::updates: the update waits, and tries again update=9ace0fdf749e5cb4bbbb6af8137fa85a state=Copied seconds=10
+ 16397 ms  TriesAgain { why: "the check cannot be used: the journeys have too many steps", at: Time(1798462800) }
+ 26770 ms  Works
+ INFO control::updates: the update waits, and tries again update=9ace0fdf749e5cb4bbbb6af8137fa85a state=Copied seconds=20
+ 35459 ms  TriesAgain { why: "the check cannot be used: the journeys have too many steps", at: Time(1798462830) }
+ 56815 ms  Works
+ INFO control::updates: the update waits, and tries again update=9ace0fdf749e5cb4bbbb6af8137fa85a state=Copied seconds=40
+ 65417 ms  TriesAgain { why: "the check cannot be used: the journeys have too many steps", at: Time(1798462879) }
+104411 ms  Works
+ INFO control::updates: the update waits, and tries again update=9ace0fdf749e5cb4bbbb6af8137fa85a state=Copied seconds=80
+114416 ms  TriesAgain { why: "the check cannot be used: the journeys have too many steps", at: Time(1798462968) }
+192469 ms  Works
+ INFO control::updates: the update waits, and tries again update=9ace0fdf749e5cb4bbbb6af8137fa85a state=Copied seconds=160
+196473 ms  TriesAgain { why: "the check cannot be used: the journeys have too many steps", at: Time(1798463131) }
+whole wish: FAILED in the next answers, exit 143, 326 s

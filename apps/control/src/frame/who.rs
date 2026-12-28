@@ -130,7 +130,7 @@ impl Frame {
     }
 
     /// Everybody in an app package has a role in the words of its contract.
-    pub(super) fn is_school(&self) -> bool {
+    pub(crate) fn is_school(&self) -> bool {
         let mut people = self.settings.people.iter();
         !people.any(|one| matches!(one.role, Role::Of(_)))
     }

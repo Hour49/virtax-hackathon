@@ -126,7 +126,8 @@ State them plainly. The README and the video script are written from this file.
   everybody whose new version did not pass gets the main app until it does.
   Three of the ten wishes have a check of their own that counts or orders a whole page or list (4, 7 and 9, `evidence/ten-wishes/run/`). A new version isn't hit: its own check, those of the
   wishes below it and the owner's checks that type, count or follow a link by its text run in our invented school. This is read in the code
-  (`old_version/mod.rs` and `run/rounds.rs` in `crates/updates/src`) and not tried on virtax.
+  (`old_version/mod.rs` and `run/rounds.rs` in `crates/updates/src`) and not tried on virtax. In containers it happened to a wish on the second app:
+  its check wants exact numbers of open tasks, somebody had added one, and the old version counted as unsafe although it works.
 - **A school without our invented people can't be updated with the checks that we have.** The owner's checks and the comparison need these people.
 - **One short message, or 50 of them, no longer stops an update, but long ones still can.** The owner's checks that type or expect that something is not there run only in our
   invented school now. With messages, two ways stay for one person, and both take six days of the longest messages: see "One person can still stop an update for everybody
@@ -313,7 +314,8 @@ State them plainly. The README and the video script are written from this file.
   changes a no into a yes after the next try has begun, the yes comes too late: that build is removed already, and the page says so.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
-  the same assignment as the same pupil: that works only once.
+  the same assignment as the same pupil: that works only once. It happened to our second app: both releases added a task with the same
+  name, and then no old version was safe (`evidence/team-app-update`, run 4 and 5). So whoever writes a release gives its checks other texts.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
@@ -359,6 +361,18 @@ State them plainly. The README and the video script are written from this file.
   and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
   the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
   main app. Found by reading, not run.
+- **Of a page that goes on without an end, an update looks at one step only.** A calendar always has a next month. The owner names such pages, and then
+  the next and the previous month are opened, and nothing after them. So for an app with such pages, "the old version is safe" and "every saved
+  record is still found" say less: what stands two months away is not looked at. If the owner doesn't name the page, the search never ends, and the
+  answer is "we don't know". That happened in the second run of an update of the second app (28 December 2026, in containers): one
+  person got the main app although their version worked. The school has no such page.
+- **An update needs memory for `control` itself, and nobody reserves it.** To compare the new app with itself, it keeps all pages of both worlds: at
+  most 334 MiB with 61 MiB in each world, and 655 MiB if a page can be our own silence (one run on a desktop, `evidence/team-app-update/memory.sh`).
+  In our live runs `control` runs beside the server and not on it. Nobody has measured it on a computer that has `control` and the
+  machines together: there, that much would have to be kept free. An app whose
+  pages are over 64 MiB in one world, all its owner's journeys together, can't be updated: the update stops and the owner reads why.
+- **An old version that answers with an error on a page isn't unsafe for that alone.** The test sees it only if a text is missing because of it, if the
+  router can't show the answer, or on a page without an end. Found by reading, not run.
 - **A version that is slow only while it is tested costs everybody time.** Each check of it ends after 120 seconds, and the comparison sends nothing more after 10
   minutes. But a version has up to three tries with up to three rounds of tests each, and nobody is switched before. Found by reading, not run.
 - **A repaired security hole doesn't reach whoever stays on their old version.** The test of an old version asks only whether it works with the new
@@ -684,15 +698,25 @@ State them plainly. The README and the video script are written from this file.
   both on 28 December 2026. The first one failed at the first page, by a mistake of ours. The second one passed: two test programs in the place
   of people made the same wish, one kept it, and one said no ([both runs](../evidence/team-app-wishes/README.md#on-virtax)).
   The app is ours too, and its people are invented.
+  - **An update of it has passed in containers only** ([evidence](../evidence/team-app-update/README.md)). The five runs before the first green one were
+    red: two by mistakes of ours, two stopped at a question for the owner without an answer, and one showed why old versions counted as unsafe,
+    in part by a mistake of ours. The AI's answers were stored ones, the owner's
+    answers had been chosen by an agent, and test programs were the people. The package can be updated from its first data contract to the second. Of
+    three wishes, one came along and two were built again. Without the AI's answers to the update, one person stayed on their old version, and one got the main app
+    although their old version works: its check wants exact numbers. This shows that an old version can stay, and not that it usually does. We gave the people of this
+    case other roles after the fifth run: the one who stays has a wish whose check the saves of the run can't disturb. The version that was built again for `paste-a-list` can do less than before, 20 lines
+    at a time and not 200.
   - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in two runs only, in containers
     (below). The wish says "what is due first on top": its own test checked that there,
     on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
-  - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
-    the page of a wish doesn't say what the AI decided.
+  - Nobody can share a wish in it, and the page of a wish doesn't say what the AI decided.
   - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured. In one measured
     run in containers, with 60 invented people and up to 24 saves at the same moment, a save waited 3.4 ms for the others in the median and
     54.6 ms at most, and a new task took 0.26 s in all. None was lost or there twice ([evidence](../evidence/team-app-many/LOCK.md)). While saves
-    were running, the lock was taken nearly all the time with comments and new tasks. What the rest of the 0.26 s is, wasn't measured. With more saves at once the waiting can be longer.
+    were running, the lock was taken nearly all the time with comments and new tasks. In this run most of the 0.26 s was the wait for
+    one of the four PHP processes of the normal app, which 44 people used at the same moment. A save that waits for the lock
+    keeps its process, so others wait behind it: of the time in which the normal app's pages with new tasks ran, a third was that. With more
+    saves at once the waiting can be longer.
   - One `control` runs one app. Several apps are several installations.
   - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
     from the shared data can't be built.

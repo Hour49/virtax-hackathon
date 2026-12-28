@@ -121,7 +121,7 @@ fn main() {
         cookies: Mutex::default(),
     });
     let runner = Runner::of(
-        &read(&format!("{package}/names.json")),
+        [read(&format!("{package}/names.json")).as_str()],
         people,
         site.clone(),
     )

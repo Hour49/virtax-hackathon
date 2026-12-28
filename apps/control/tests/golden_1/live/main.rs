@@ -106,7 +106,7 @@ async fn serve(settings: &Settings, stage: Option<&Server>) -> CutOff {
     let public = or_end(TcpListener::bind(settings.public_address).await);
     let data = or_end(TcpListener::bind(settings.data_address).await);
     let port = or_end(public.local_addr()).port();
-    let steps = StartSteps::of(settings.package.is_some());
+    let steps = StartSteps::of(!settings.package.is_empty());
     let parts = or_end(match stage {
         None => connect(settings, port, &steps).await,
         Some(stage) => {

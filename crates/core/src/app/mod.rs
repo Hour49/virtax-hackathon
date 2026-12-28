@@ -2,6 +2,7 @@
 //! (spec 10). Nothing here reads or writes: a store brings the rows, and does what a `Plan` says.
 
 mod ask;
+mod chain;
 mod check;
 mod contract;
 mod data;
@@ -10,6 +11,7 @@ mod list;
 mod plan;
 
 pub use ask::{AppRead, AppWrite, Asked, NotInContract};
+pub use chain::{Contracts, Step, Way};
 pub use check::BadContract;
 pub use contract::{
     Also, AppWord, Contract, Does, List, Me, Must, Right, Scope, Source, Table, TooLong, Word,

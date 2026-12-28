@@ -1,0 +1,71 @@
+== build
+== the next answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-376947-28520-next-1 stood still for a point: 123 ms, the copy took 71
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=388488
+ INFO yours_adapter_llm: asked the AI question="f5e9a6fd244c" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=753296
+ INFO yours_wishes::build::code: a test ran with the change wish=a29e8f41936f341dc348cbbd07a8c9ba try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=a29e8f41936f341dc348cbbd07a8c9ba try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=a29e8f41936f341dc348cbbd07a8c9ba shown=0 missing=[]
+ 15838 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=1156664
+ INFO yours_adapter_llm: asked the AI question="b1f5489d1660" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1487572
+ INFO yours_wishes::build::code: a test ran with the change wish=c0511c50c5e9834515258e57e68c06d0 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=c0511c50c5e9834515258e57e68c06d0 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=c0511c50c5e9834515258e57e68c06d0 shown=0 missing=[]
+ 13785 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79546 output_tokens=2526 cost_micro_dollars=368704 spent_micro_dollars=1856276
+ INFO yours_adapter_llm: asked the AI question="80b8f39fa8f0" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=2225416
+ INFO yours_wishes::build::code: a test ran with the change wish=4757503e0cf146f1de23522e3f8755f6 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=4757503e0cf146f1de23522e3f8755f6 try_number=1 own=true steps=18 passed=true
+ WARN control::shell::refusals: data request refused machine=machine-0152 error=Body unsaid_before=0
+ INFO yours_wishes::build::cards: the cards of a wish wish=4757503e0cf146f1de23522e3f8755f6 shown=0 missing=[]
+ 14130 ms  Your wish is ready to try
+ INFO control::updates: an update begins update=08bc41552a16152a9e4763e85e2200e0 release=release-2
+     0 ms  Works
+whole-wish-376947-28520-next-0 stood still for a point: 112 ms, the copy took 72
+whole-wish-376947-28520-next-43 stood still for a point: 107 ms, the copy took 62
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again has been running for over 60 seconds
+ INFO yours_updates::record: the plain new app was recorded twice steps=1066 seconds=27 bytes=[29262694, 29262694]
+ WARN control::shell::refusals: data request refused machine=machine-0222 error=Body unsaid_before=0
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=4757503e0cf146f1de23522e3f8755f6 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="c32897464e3b" prompt="app-wish-code" prompt_version=1 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77560 output_tokens=2080 cost_micro_dollars=351840 spent_micro_dollars=2577256
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=c0511c50c5e9834515258e57e68c06d0 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="30edd232b574" prompt="app-wish-code" prompt_version=1 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77055 output_tokens=480 cost_micro_dollars=317820 spent_micro_dollars=2895076
+ INFO control::updates: the update waits for the owner update=08bc41552a16152a9e4763e85e2200e0 state=Migrated questions=2
+240605 ms  WaitsForOwner { questions: [Question { version: VersionId("4757503e0cf146f1de23522e3f8755f6"), new: VersionId("0f5885a5f5ef19c5a2472d903d3bcdb4"), build: BuildHash(Hash("b0d4ff271a7f1c4bf7ba84dc45aa3a1827bb42618857ca628718adb945a14e8c")) }, Question { version: VersionId("a29e8f41936f341dc348cbbd07a8c9ba"), new: VersionId("b2bd5bd731c624d29495eaa9d283a812"), build: BuildHash(Hash("2f3156eef5685e5a70d13b807e503bd1e0e67f512a64f3fce70f409ea89f45f2")) }] }
+
+thread 'tokio-rt-worker' (377737) panicked at apps/control/tests/whole_wish/second_update.rs:118:74:
+called `Result::unwrap()` on an `Err` value: Error { kind: InvalidInput, message: "the source path is neither a regular file nor a symlink to a regular file" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the ledger: wish a29e8f41936f341dc348cbbd07a8c9ba is Accepted
+the ledger: wish c0511c50c5e9834515258e57e68c06d0 is Accepted
+the ledger: wish 4757503e0cf146f1de23522e3f8755f6 is Accepted
+the ledger: wish c9fef0eb4f8268f337ebe57b73438dc7 is Accepted
+the ledger: wish 0f5885a5f5ef19c5a2472d903d3bcdb4 is Accepted
+the ledger: wish b2bd5bd731c624d29495eaa9d283a812 is Accepted
+the ledger: wish 664257b6b8e1a78ec46f855fffa6bb0e is Accepted
+the ledger: wish d521837071f6186514bc5c6329110a37 is Accepted
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again ... FAILED
+
+failures:
+
+failures:
+    an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 288.01s
+
+whole wish: FAILED in the next answers, exit 101, 292 s
