@@ -1,17 +1,23 @@
 """The rules of package/contract.json, in the stand-in. The real data service has its own tests."""
 import copy
 import json
+import os
 from pathlib import Path
 import sys
 import unittest
 
-APP = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(APP / 'stub'))
+FIRST = Path(__file__).resolve().parents[1]
+# TEAM_APP is the folder of another release, for ../../team-app-v2/test.
+APP = Path(os.environ.get('TEAM_APP', FIRST))
+sys.path.insert(0, str(FIRST / 'stub'))
 from contract import BadContract, Changed, Refused, Store
 import make_data
 
 CONTRACT = json.loads((APP / 'package/contract.json').read_text())
-DATA = json.loads((APP / 'package/data.json').read_text())
+DATA = json.loads((FIRST / 'package/data.json').read_text())
+# Release 2 has another name for it.
+OWNER = 'owner' if 'owner' in CONTRACT['tables']['tasks']['fields'] else 'assignee'
+ADDRESS = '/v%d/' % CONTRACT['contract']
 # Gustav is an admin of "site", Emeka a member, Ravi a guest. Vera is an admin of "press". Zofia is a member of both.
 SITE_TASK = next(row for row in DATA['tables']['tasks'] if row['title'] == 'Check the pontoon for the boat stage')
 PRESS_TASK = next(row for row in DATA['tables']['tasks'] if row['title'] == 'Finish the poster')
@@ -22,11 +28,11 @@ class ContractTests(unittest.TestCase):
         self.store, self.saves = Store(copy.deepcopy(CONTRACT), copy.deepcopy(DATA)), 0
 
     def read(self, person, name, **query):
-        return self.store.call(person, 'GET', '/v1/' + name, query, None)[1].get('items')
+        return self.store.call(person, 'GET', ADDRESS + name, query, None)[1].get('items')
 
     def save(self, person, name, body, key=None):
         self.saves += 1
-        return self.store.call(person, 'POST', '/v1/' + name, {}, body, key or ('form', self.saves))[1]
+        return self.store.call(person, 'POST', ADDRESS + name, {}, body, key or ('form', self.saves))[1]
 
     def refused(self, *args, **kwargs):
         before = copy.deepcopy(self.store.rows)
@@ -63,8 +69,8 @@ class ContractTests(unittest.TestCase):
     def test_guests_and_other_teams_can_not_change_a_task(self):
         for person in ('ravi-menonte', 'vera-lockridge'):
             self.refused(person, 'tasks.move', self.move(SITE_TASK))
-            self.refused(person, 'tasks.assign', {'id': SITE_TASK['id'], 'from': SITE_TASK['assignee'], 'assignee': None})
-            self.refused(person, 'tasks.create', {'project': SITE_TASK['project'], 'title': 'x', 'details': '', 'priority': 'low', 'assignee': None, 'due': None})
+            self.refused(person, 'tasks.assign', {'id': SITE_TASK['id'], 'from': SITE_TASK['assignee'], OWNER: None})
+            self.refused(person, 'tasks.create', {'project': SITE_TASK['project'], 'title': 'x', 'details': '', 'priority': 'low', OWNER: None, 'due': None})
 
     def test_guests_comment_in_their_team_only(self):
         self.assertEqual(self.save('ravi-menonte', 'comments.create', {'task': SITE_TASK['id'], 'text': 'Good.'})['author'], 'ravi-menonte')
@@ -79,11 +85,11 @@ class ContractTests(unittest.TestCase):
         self.refused('vera-lockridge', 'tasks.move', self.move(SITE_TASK, 'review'))
 
     def test_the_team_of_a_new_row_comes_from_its_parent(self):
-        body = {'project': SITE_TASK['project'], 'title': 'New', 'details': '', 'priority': 'low', 'assignee': 'zofia-klimt', 'due': None}
+        body = {'project': SITE_TASK['project'], 'title': 'New', 'details': '', 'priority': 'low', OWNER: 'zofia-klimt', 'due': None}
         self.assertEqual(self.save('emeka-strand', 'tasks.create', body)['team'], 'site')
         self.refused('emeka-strand', 'tasks.create', body | {'team': 'press'})
-        for assignee in ('vera-lockridge', 'ravi-menonte', 'nobody'):
-            self.refused('emeka-strand', 'tasks.create', body | {'assignee': assignee})
+        for owner in ('vera-lockridge', 'ravi-menonte', 'nobody'):
+            self.refused('emeka-strand', 'tasks.create', body | {OWNER: owner})
 
     def test_missing_unknown_and_wrong_fields_are_refused(self):
         body = {'team': 'site', 'title': 'Walk', 'day': '2027-01-05', 'kind': 'meeting'}
@@ -118,10 +124,10 @@ class ContractTests(unittest.TestCase):
         self.save('linnea-croft', 'comments.create', {'task': SITE_TASK['id'], 'text': 'somebody else'})
 
     def test_small_records_belong_to_one_person_and_one_wish(self):
-        self.store.call('emeka-strand', 'PUT', '/v1/extras/family-a/k', {}, {'value': 1}, 's1')
-        self.assertEqual(self.store.call('emeka-strand', 'GET', '/v1/extras/family-a/k', {}, None)[1], {'found': True, 'value': 1})
-        self.assertEqual(self.store.call('linnea-croft', 'GET', '/v1/extras/family-a/k', {}, None)[1], {'found': False})
-        self.assertEqual(self.store.call('emeka-strand', 'GET', '/v1/extras/family-b/k', {}, None)[1], {'found': False})
+        self.store.call('emeka-strand', 'PUT', ADDRESS + 'extras/family-a/k', {}, {'value': 1}, 's1')
+        self.assertEqual(self.store.call('emeka-strand', 'GET', ADDRESS + 'extras/family-a/k', {}, None)[1], {'found': True, 'value': 1})
+        self.assertEqual(self.store.call('linnea-croft', 'GET', ADDRESS + 'extras/family-a/k', {}, None)[1], {'found': False})
+        self.assertEqual(self.store.call('emeka-strand', 'GET', ADDRESS + 'extras/family-b/k', {}, None)[1], {'found': False})
 
     def test_a_contract_with_a_hole_is_refused(self):
         def no_right(contract): del contract['writes']['tasks.move']['who']

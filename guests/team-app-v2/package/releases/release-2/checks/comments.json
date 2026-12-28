@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "ravi-menonte",
+      "steps": [
+        {
+          "open": "/task?id=22"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send comment"
+            },
+            "fields": [
+              {
+                "label": "Your comment",
+                "value": "The office has it now."
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Comments"
+            },
+            "contains": "The office has it now."
+          }
+        }
+      ]
+    },
+    {
+      "as": "gustav-brandt-olsen",
+      "steps": [
+        {
+          "open": "/task?id=22"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Comments"
+            },
+            "contains": "The office has it now."
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save state"
+            },
+            "fields": [
+              {
+                "label": "State",
+                "value": "Done"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Done"
+            },
+            "contains": "Send the site drawing to the harbour office"
+          }
+        }
+      ]
+    },
+    {
+      "as": "vera-lockridge",
+      "steps": [
+        {
+          "open": "/task?id=22"
+        },
+        {
+          "expect_status": 404
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "The office has it now."
+          }
+        }
+      ]
+    }
+  ]
+}

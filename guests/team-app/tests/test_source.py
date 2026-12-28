@@ -1,9 +1,10 @@
 """Guardrails run against the shipped files, including future page additions."""
+import os
 from pathlib import Path
 import re
 import unittest
 
-APP = Path(__file__).resolve().parents[1]
+APP = Path(os.environ.get('TEAM_APP', Path(__file__).resolve().parents[1]))
 FORBIDDEN = re.compile(r'\b(?:mt_rand|mt_srand|rand|srand|uniqid|shuffle|str_shuffle|array_rand|random_int|random_bytes|openssl_random_pseudo_bytes|lcg_value|time|microtime|hrtime|date|gmdate|getdate|idate|localtime|gettimeofday|mktime|gmmktime|date_create|date_create_immutable|strtotime|sleep|usleep|session_\w+|setcookie|setrawcookie|file_put_contents|fwrite|fputs|mkdir|unlink|rename|touch|copy|move_uploaded_file|pfsockopen|mysqli_connect|pg_pconnect|curl_init|apcu_\w+)\s*\(', re.I)
 
 

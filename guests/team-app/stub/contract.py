@@ -74,7 +74,8 @@ class Store:
             right(table['id'] in ('word', 'number') and 'id' not in table['fields'], name)
             for key, field in table['fields'].items():
                 right(NAME.fullmatch(key) and field.get('type') in FIELD_KEYS, name + '.' + key)
-                only(field, {'type'} | FIELD_KEYS[field['type']], ['optional'])
+                only(field, {'type'} | FIELD_KEYS[field['type']], ['optional', 'was'])
+                right('was' not in field or NAME.fullmatch(field['was']) and field['was'] not in table['fields'], name + '.' + key)
                 right(field['type'] != 'ref' or field['to'] in self.tables, name + '.' + key)
             for fields in table.get('unique', []):
                 right(set(fields) <= set(table['fields']), name + ': unique')
@@ -107,10 +108,13 @@ class Store:
     def load(self, data):
         for name, table in self.tables.items():
             self.rows[name] = {}
+            # The data of the release before this one: a field with another name keeps its value.
+            older = {field['was']: key for key, field in table['fields'].items() if 'was' in field}
             for row in data['tables'].get(name, []):
+                row = {older.get(key, key): value for key, value in row.items()}
                 if set(row) != {'id'} | set(table['fields']) or row['id'] in self.rows[name]:
                     raise BadContract(f'{name}: {row}')
-                self.rows[name][row['id']] = dict(row)
+                self.rows[name][row['id']] = row
         for name, table in self.tables.items():
             for row in self.rows[name].values():
                 if not self.is_id(name, row['id']):

@@ -263,9 +263,11 @@ jobs:
           persist-credentials: false
       - name: The app in containers, and people who use it over HTTP
         run: guests/team-app/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
-      - name: Tests ran in both groups and none was skipped
+      - name: The same with its release 2
+        run: guests/team-app-v2/test 2>&1 | tee -a "$RUNNER_TEMP/suite.log"
+      - name: Tests ran in both groups of both releases and none was skipped
         run: |
-          test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 2
+          test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 4
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
   # It builds all of `control` too: 5 to 10 minutes without a cache (calculated), and its tests may take 5.
