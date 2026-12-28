@@ -2,6 +2,7 @@
 
 **Job:** let many people use one reviewed change in one VM, and let them build on top of it.
 **Code:** `crates/sharing`. **Needs:** 01 to 04. Update behaviour is in 05.
+**A smaller way comes first:** others use the same version, each in a machine of their own ([13](13-shared-branch.md)).
 
 ## From private to shared
 
