@@ -67,16 +67,16 @@ class SaversLast(unittest.TestCase):
         takes = 100_000 + waits_for * pause // at_once
         self.assertGreaterEqual(lasts(pause, 1, most, at_once, people), 2 * takes)
 
-    def test_the_people_of_the_two_kills_last_longer_than_the_script_waits(self):
+    def test_the_people_of_the_three_kills_last_longer_than_the_script_waits(self):
         script, kill = (HERE / "kill-switch-live.sh").read_text(), (HERE / "kill_switch/kill.sh").read_text()
         # Without a film, and with one.
         lists = [people.split() for people in re.findall(r'^(?:! is_filmed \|\| )?PEOPLE="(.*)"$', script, re.M)]
         self.assertEqual(len(lists), 2)
         found = [[int(one) for one in group] for group in re.findall(r"^save_with (\d+) (\d+) (\d+) (\d+) \$PEOPLE$", script, re.M)]
-        self.assertEqual(len(found), 2)
+        self.assertEqual(len(found), 3)
         # One time for all waits from "Begin" to the kill. The start of `control` and the last saves come after it.
         longest = int(re.search(r"^LONGEST=\$\{LONGEST:-(\d+)\} ", kill, re.M)[1])
-        self.assertEqual(re.findall(r'soon "?\$\(?(\w+)\)?"? ', kill), ["left", "left"])
+        self.assertEqual(re.findall(r'soon "?\$\(?(\w+)\)?"? ', kill), ["left", "left", "left"])
         for group in found:
             for people in lists:
                 self.assertGreaterEqual(lasts(*group, people), (longest + 180) * 1000)
