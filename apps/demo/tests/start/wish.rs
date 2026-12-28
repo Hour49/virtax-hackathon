@@ -246,11 +246,13 @@ async fn any_other_wish_comes_back_with_its_words() {
     let (teacher, parent) = (words(Role::Teacher), words(Role::Parent));
     let longer = format!("{parent} And a cat.");
     let smaller = parent.to_lowercase();
+    let no_stop = parent.trim_end_matches('.').to_owned();
     for (person, typed, shown, why) in [
         (IONA, hostile, safe, OTHER_WORDS),
         (IONA, &teacher, &teacher, OTHER_WORDS),
         (IONA, &longer, &longer, OTHER_WORDS),
         (IONA, &smaller, &smaller, OTHER_WORDS),
+        (IONA, &no_stop, &no_stop, OTHER_WORDS),
         (MIRA, &teacher, &teacher, NOT_THE_NORMAL_APP),
         (
             ANA,
@@ -278,7 +280,10 @@ async fn any_other_wish_comes_back_with_its_words() {
         assert!(page.contains("href=\"/\""), "{page}");
         assert_eq!(page.matches(&on_top()).count(), 1, "{page}");
         if why == OTHER_WORDS {
-            assert!(page.contains(&parent), "what she can make: {page}");
+            let how = "word for word, with the full stop at the end:";
+            let below = page.split_once(how);
+            let (_, below) = below.unwrap_or_else(|| panic!("no {how:?} in {page}"));
+            assert!(below.contains(&parent), "what she can make: {page}");
         }
         let page = browser.manage("/").await;
         assert!(page.contains("action=\"/wish\""), "a wish is open: {page}");

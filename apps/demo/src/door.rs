@@ -98,7 +98,7 @@ impl Door {
     fn page(&self, session: &Session, typed: &str, back: &Back) -> Answer {
         let can_send = back.can_send.as_deref().map(|words| {
             format!(
-                "<p>This is the one that you can send, word for word:</p>\
+                "<p>This is the one that you can send, word for word, with the full stop at the end:</p>\
                  <blockquote class=\"said\" dir=\"auto\">{}</blockquote>",
                 escape(words)
             )

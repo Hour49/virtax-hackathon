@@ -251,9 +251,14 @@ impl Router {
                 OurPage::TooManySaves { .. } => OurPage::TooManySaves {
                     typed: Typed(Vec::new()),
                 },
+                OurPage::NotInATrial { .. } => OurPage::NotInATrial {
+                    typed: Typed(Vec::new()),
+                },
                 OurPage::Refused
                 | OurPage::TooLarge
                 | OurPage::TooSlow
+                | OurPage::NotOpen
+                | OurPage::SignedOut { .. }
                 | OurPage::Moved
                 | OurPage::AfterUpdate { .. }
                 | OurPage::Starting { .. }

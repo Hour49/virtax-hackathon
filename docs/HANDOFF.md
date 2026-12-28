@@ -10,7 +10,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.
 - **Batch 15 is on `next` and `main` up to its part 15e (d190044a, 25 December):** #290, #345, #346, #348, #349, #350 and what came after them. Part 15f has this file in it.
-- **The website is online from 5c365593 (#453) since 25 December, 08:45,** all four pages together: the front page from run 15, now with a box for `demo/start`, "Try to break it" with 31 scenes and the switch with kills that passed, "End our server", and "Try to get a mistake past us". An unknown address answers 404 with a page of its own. The front page still says three runs of golden path 1, until it is built again.
+- **The website is online from 5e49d4b9 (#461) since 25 December, 10:22,** all four pages together: the front page from run 16, now with a box for `demo/start`, "Try to break it" with 31 scenes and the switch with kills that passed, "End our server", and "Try to get a mistake past us". An unknown address answers 404 with a page of its own.
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
 - **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December.
@@ -33,7 +33,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 | First tests 1 and 3 (G1, G2, G4) | Yes. In test 3 one wish survived the real Pixelfed update in a fork on virtax. Scripts did it, not our product. `spikes/live/README.md` |
 | First test 2 (G3) | **6 of 10 wishes survived** the move to release 2. The goal was 9. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
 | Ten wishes through our own builder | 9 of 10 came out. Two judges: 30 to 33 of 40 lines right, 2 or 3 of 10 wishes right in every line. Never say the first without the second |
-| Planted faults | **19 of 20 faults are noticed, two of them by a rule that we wrote after we had seen them slip through (17 before it), and the comparison stops 11 of 20 harmless changes by mistake.** Never say the first without the other two. The forty lines ran again with #332, and none moved. `evidence/faults/` |
+| Planted faults | **19 of 20 faults are noticed, two of them by a rule that we wrote after we had seen them slip through (17 before it), and the comparison stops 7 of 20 harmless changes by mistake and asks a person about 12 more.** Never say the first without the other two, and never the 7 without its price: our tests stop 18 of the 20 faulty versions and no longer 19, and a version that forgets a piece of a list is only asked about. All four that are no longer stopped were repaired after we had seen them, so this is no proof for others. One run, 25 December. The film shows 24 December: 11 and 8. `evidence/faults/` |
 
 ### Golden path 1 on virtax
 

@@ -46,7 +46,7 @@ Everyone has a row, also people on the main app.
 | Yes | Raise `last_epoch`. The trial version becomes the current one |
 | No, or time is up | Clear the trial fields. An old trial pass can never fit a later trial |
 
-**What a trial may save:** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely.
+**What a trial may save:** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely. The router shows the notice, because the app hears only "refused".
 
 The person may already have records of that wish, for example when they try a rebuilt version. So a trial keeps its own copy:
 

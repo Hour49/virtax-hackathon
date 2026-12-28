@@ -28,8 +28,20 @@ pub enum Piece {
     Panics,
 }
 
+/// What the run answers when it is asked if people wait.
+#[derive(Clone, Copy, Default)]
+pub enum Door {
+    #[default]
+    Open,
+    Closed,
+    /// The ledger is away: it says so, or nothing at all.
+    NobodyKnows,
+    Hangs,
+}
+
 #[derive(Default)]
 pub struct Script {
+    pub door: Mutex<Door>,
     pieces: Mutex<VecDeque<Piece>>,
     /// What was asked, in order. `ended` and `cut off` are about a piece that runs.
     said: Mutex<Vec<String>>,
@@ -109,6 +121,18 @@ impl Run for Script {
 
     fn is_pausing(&self) -> bool {
         self.is_pausing.load(Ordering::Relaxed)
+    }
+
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        let door = *self.door.lock().unwrap();
+        Box::pin(async move {
+            match door {
+                Door::Open => Ok(false),
+                Door::Closed => Ok(true),
+                Door::NobodyKnows => Err(LedgerError::Missing),
+                Door::Hangs => std::future::pending().await,
+            }
+        })
     }
 
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {

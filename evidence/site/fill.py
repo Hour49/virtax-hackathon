@@ -21,6 +21,9 @@ said no), and how many did not pass. If a run in that folder went on through an 
 (wish-update-DATE-TIME.txt), it tells that one too, in a paragraph of its own, and shows each machine of it: the numbers
 beside that figure are counted by evidence/every-machine/count.py from virtax's events of the same run.
 
+The tree of the page is that of another run, always the same one (TREE_RUN), and the page says so. What stands at its red crosses is
+read from what that run stored.
+
 It ends with
     0  the page is written
     2  nothing is written: a line that a rule needs is missing or can't be read, the run has not passed, one of
@@ -85,13 +88,15 @@ KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carri
 CHOSEN = "handed-in"
 # Steps of a wish's frozen check that a right version can't pass, because the release renamed what they look for: the wish, the
 # scene and the step, and what the page says of it (evidence/golden-2/README.md, run 8).
-OUR_CHECK = {("this-week", 4, 2): "it types into “Deadline”, a field that the release renamed"}
+OUR_CHECK = {("this-week", 4, 2): "it typed into “Deadline”, a field that the release had renamed"}
 # Git's version of that wish, by its build: a page of it answers 502. Runs 8, 10 and 11 say so of this build. Later runs name only
 # the step above, because our server passes over a 502 when a later step really fails (evidence/golden-2/README.md, run 14).
 GITS_VERSION_BROKE = {"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc"}
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # the page names it apart, and never counts it as one that passed or did not pass.
 PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
+# The owner's page could not say which of the two it was. The update's record says "looks_different" for both (H11, #260).
+IN_PIECES = re.compile(r"^ +(\S+): LOOKS DIFFERENT OR READS A LIST IN SMALLER PIECES\b", re.M)
 # What a run with planted mistakes says of each of them when the build that had it never got to the owner.
 NEVER_ASKED = "the owner was never asked about the build with the planted mistake"
 # How a stored run of golden path 1 is named: a wish from its sentence to the yes, through our server on virtax.
@@ -183,6 +188,8 @@ def read(text):
         if not found:
             raise Missing(f"what the owner was asked about can't be read: {asked}")
         run["asked"] = found.group(1).split()
+    if in_pieces := IN_PIECES.findall(text):
+        raise Missing(f"{', '.join(in_pieces)} may only have read a list in smaller pieces, and the page would say that it looked different")
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
     if run["command"].split()[0].removeprefix("./") != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
@@ -703,7 +710,7 @@ def marks(run, past, wish, draft_because):
             + planted_words(past["planted"], past["stopped"])),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
         "wish_words": wish, "known_words": known_words(run), "gits_words": gits_words(run),
-        "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
+        "owner_words": {"call": "A test program called what the owner's buttons call: “Begin”",
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”",
                         "pointer": "A test program pressed the buttons on the owner's real pages, with a pointer in a browser: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
@@ -725,6 +732,91 @@ def marks(run, past, wish, draft_because):
         else:
             values[f"class:{person}"], values[f"headline:{person}"], values[f"words:{person}"] = became
     return values
+
+
+# The tree of the page: the update of run 8 as the owner's page draws it (evidence/golden-2/tree). Its number is the one of evidence/golden-2/README.md.
+TREE_RUN, TREE_NUMBER = "golden-2-2026-12-24-150835", 8
+# The branches with a red cross, by the number that the drawing gives them: the wish, and whose it is.
+TREE_BRANCHES = {"1": ("missed-deadlines", "teacher-1"), "2": ("this-week", "parent-2")}
+HER_OR_HIS = {"teacher-1": "her", "parent-2": "his"}
+# A red cross in the drawing: its branch, where its line begins, and where it stands.
+CROSS = re.compile(r'data-stopped="(\d+)"><path class="b failed" stroke-width="[\d.]+" d="M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)"/>')
+
+
+def tree(golden=pathlib.Path(__file__).resolve().parents[1] / "golden-2"):
+    """The marks of the tree and of the reasons at its red crosses, from what the run of the tree stored. `golden` is evidence/golden-2.
+
+    The drawing knows how many tries of a wish failed, and not which cross is which. So the page gives each cross a letter, and says beside
+    the letter which try it is."""
+    stored, drawing = golden / "results" / TREE_RUN, (golden / "tree/tree.svg").read_text(encoding="utf-8")
+    text = stored.with_name(f"{TREE_RUN}.txt").read_text(encoding="utf-8")
+    run = read(text)
+    if refused := [why for why in (run["failed"] and "it has a failed check", run["ended"] and "it did not end with 0") if why]:
+        raise Missing(f"the run of the tree, {TREE_RUN}: {', '.join(refused)}")
+    versions = json.loads(one(text, r'^(\{"id":.*"versions":.*\})$', "the update's record of the tree's run"))["versions"]
+    now = {json.loads(line)["app"].get("version") for line in re.findall(r'^\s+"live" (\{"app":.*\})$', text, re.M)}
+    # How each try was made, and which version it gave: only the steps of the run still say it of a try that failed.
+    made = {}
+    for line in stored.with_name(f"{TREE_RUN}-steps.txt").read_text(encoding="utf-8").splitlines():
+        _, wish, step = line.split(" ", 2)
+        tries = json.loads(step)["tries"]
+        if isinstance(tries["last"], dict):
+            made[wish, tries["number"]] = tries["last"]["built"]
+
+    wanted = {wish: len(version.get("failures") or {}) for wish, version in versions.items() if version.get("failures")}
+    drawn = [found for found in CROSS.findall(drawing)]
+    if sorted(TREE_BRANCHES[branch][0] if branch in TREE_BRANCHES else branch for branch, *_ in drawn) != sorted(wish for wish, count in wanted.items() for _ in range(count)):
+        raise Missing(f"the tree has its red crosses at the branches {', '.join(branch for branch, *_ in drawn)}, and the run stored these failed tries: {wanted}")
+    left, _, width, height = map(float, one(drawing, r'viewBox="([^"]+)"', "the size of the tree").split())
+
+    values, letters = {}, iter("abcdefgh")
+    for branch, (wish, person) in TREE_BRANCHES.items():
+        crosses = sorted((tuple(map(float, place)) for number, *place in drawn if number == branch), key=lambda place: place[2])  # the letters read from left to right
+        for number, place in zip(sorted(versions[wish]["failures"], key=int), crosses, strict=True):
+            letter, built = next(letters), made.get((wish, int(number)))
+            if built is None:
+                raise Missing(f"the steps of {TREE_RUN} don't say how try {number} of {wish} was made")
+            if built["version"] in now:
+                raise Missing(f"the page says that nobody was moved to a try that failed, and somebody is on try {number} of {wish}")
+            # The letter stands a bit behind the cross, on the same line.
+            from_x, from_y, x, y = place
+            far = 1 + 27 / ((x - from_x) ** 2 + (y - from_y) ** 2) ** 0.5
+            x, y = from_x + (x - from_x) * far, from_y + (y - from_y) * far
+            what, words, kept = why_it_failed(wish, int(number), versions[wish], built["how"], run["people"][person], person)
+            values |= {f"cross:{letter}:at": f"left:{(x - left) / width:.2%};top:{y / height:.2%}", f"cross:{letter}:name": f"{NAMES[person]}'s wish, try {number}: {what}",
+                       f"cross:{letter}:words": words, f"cross:{letter}:stored": kept}
+    return values | {
+        "crosses": count(len(drawn)).capitalize(),
+        "tree_words": f"Run {TREE_NUMBER}, {run['day']}: the first whole update that passed, and not the run of the four people above. The owner's page of our server drew the tree afterwards, from what the server had stored. "
+                      "Each branch is a wish, each half circle a release. The number in a box is the try that passed, a blue leaf a machine that people could use. The letters are ours: the drawing doesn't say which cross is which try. "
+                      "We had tried these wishes with this release before, and a test program began the update and gave the owner's yes, not through the owner's pages.",
+    }
+
+
+def why_it_failed(wish, number, version, how, they, person):
+    """(what, sentences, the stored reason) for one try that failed, in fixed words. A reason that has none writes nothing."""
+    reason = version["failures"][str(number)].get("check_failed") or {}
+    try:
+        kept = {name: reason[name] for name in ("scene", "step", "operation", "reason")} | {"status": reason["observed"]["status"]}
+    except (KeyError, TypeError) as error:
+        raise Missing(f"the reason of try {number} of {wish} can't be read: {error!r}") from error
+    ours = OUR_CHECK.get((wish, kept["scene"], kept["step"])) if kept["reason"] == "not_found" else None
+    if kept["status"] == 502 and how == "carried_over":
+        what = "a page was unavailable"
+        words = f"Git moved {HER_OR_HIS[person]} change to the new release without a conflict. Then the wish's own check opened {HER_OR_HIS[person]} page, and the answer was an error (502): the change still asked for a field that the release had renamed."
+    elif ours and how == "rebuilt" and kept["status"] == 200:
+        what = "our check looked for an old name"
+        words = f"The AI had written the change again. The wish's own check stopped it: {ours}. It would have stopped a right version too. That fault is ours."
+    else:
+        raise Missing(f"nobody has written how the page tells why try {number} of {wish} failed: {how}, {json.dumps(kept)}")
+    if number < they["tries"]:
+        words += " The AI was told which step had failed and how the page had answered, and nothing that stood on it."
+        words += " Its next try passed." if they["became"] == "rebuilt" and number + 1 == they["tries"] else " Its next try failed too."
+    elif they["became"] == "kept" and they["old"] == "safe":
+        words += f" After {count(number)} tries our server stops trying. The old version was tested with the new data, and {NAMES[person]} keeps it."
+    else:
+        raise Missing(f"nobody has written how the page tells the end of {wish}: {they['became']}, {they['old']}")
+    return what, words, json.dumps(kept)
 
 
 def fill(template, values, draft):
@@ -773,7 +865,7 @@ def main(arguments):
             return 2
         template = options.template.read_text(encoding="utf-8")
         values = (marks(run, history(options.run), wish_words(options.wish_run), why) | {"wish_update_words": wish_update_words(options.wish_run)}
-                  | machines(options.wish_run) | attacks(options.break_it.read_text(encoding="utf-8"), template))
+                  | machines(options.wish_run) | tree() | attacks(options.break_it.read_text(encoding="utf-8"), template))
         page, unused = fill(template, values, options.draft)
         lost = (pathlib.Path(__file__).parent / LOST).read_text(encoding="utf-8")
     except (Missing, OSError) as error:

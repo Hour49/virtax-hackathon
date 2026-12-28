@@ -9,6 +9,12 @@ use yours_core::ids::Hash;
 use yours_core::ports::live::Session;
 use yours_core::secret::Secret;
 
+/// The title and the reason. The frame with the app says the same when its session is over.
+pub(super) const SIGNED_OUT: (&str, &str) = (
+    "You are not signed in here any more",
+    "This happens after signing out or choosing another person in this browser, or after a long time.",
+);
+
 impl Frame {
     /// The browser asks on `try` or `manage`. `Err` sends it on its way to `app`, or back from there. A form of
     /// ours can't go there, because `form-action 'self'` stops it without a word, so it gets a page that says
@@ -23,12 +29,9 @@ impl Frame {
             return Ok(session);
         }
         if !is_page && self.is_form_from(request, to.label()) {
-            return Err(self.says(
-                StatusCode::FORBIDDEN,
-                "You are not signed in here any more",
-                "Nothing was changed. This happens after signing out or choosing another person in this browser, \
-                 or after a long time.",
-            ));
+            let (title, why) = SIGNED_OUT;
+            let text = format!("Nothing was changed. {why}");
+            return Err(self.says(StatusCode::FORBIDDEN, title, &text));
         }
         let path = request.uri().path_and_query().map(|path| path.as_str());
         let path = path.filter(|path| is_page && is_plain(path)).unwrap_or("/");

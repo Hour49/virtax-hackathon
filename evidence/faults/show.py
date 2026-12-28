@@ -31,6 +31,11 @@ def said(found):
     return "has none" if not found else "stops" if any(found) else "through"
 
 
+def is_stopped(row):
+    """Whether at least one test stops this version, and doesn't only ask a person about it."""
+    return any(row[key].startswith("stops") for key in ("app", "check", "alone", "with"))
+
+
 def rows(result):
     lines = {line["id"]: line for line in result["lines"]}
     for name, line in lines.items():

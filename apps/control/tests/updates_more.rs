@@ -67,6 +67,10 @@ impl Run for Held {
         self.script.is_pausing()
     }
 
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        self.script.keeps_people_waiting()
+    }
+
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
         Box::pin(async {
             let done = self.script.owner_says(answer).await;

@@ -2,12 +2,13 @@
 
 use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
+use super::super::stands::NotHere;
 use super::super::{THE_APP, USE};
 use super::parts::{
     Form, act, bright, button, card_field, decided, form, look_at, next_update, not_like, press,
     quote, to_copy, went_wrong,
 };
-use super::{Around, CHOOSE, MAKE, NOT_HERE, NotSent, ON_ANOTHER, Told, WHAT, says};
+use super::{Around, CHOOSE, MAKE, NOT_HERE, NotSent, Told, WHAT, says, why_not_here};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
@@ -141,10 +142,10 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
     Told::new(says, heading, form(&again, around))
 }
 
-/// They use the app of somebody else.
-pub fn on_another_wish(typed: &str, not_sent: &'static str) -> Told {
+/// Nobody can add to the app that they use.
+pub fn not_here(typed: &str, why: NotHere, not_sent: &'static str) -> Told {
     let told = to_keep(NOT_HERE, not_sent, typed, bright(CHOOSE, THE_APP));
-    let below = format!("{ON_ANOTHER}{}", told.below);
+    let below = format!("{}{}", why_not_here(why), told.below);
     Told { below, ..told }
 }
 

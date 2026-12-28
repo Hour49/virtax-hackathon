@@ -36,6 +36,11 @@ class Counting(unittest.TestCase):
         with self.assertRaises(SystemExit):
             seen(line("W01"), line("F01", check=(True, False)))
 
+    def test_a_version_is_stopped_by_any_test_and_by_no_question(self):
+        for fault, wanted in ((line("F01", check=(False, False)), True), (line("F01", overall="failed"), True), (line("F01", steps=ASKS, overall="asks"), False), (line("F01"), False)):
+            (row,) = show.rows({"lines": [line("W01"), fault]})
+            self.assertEqual(show.is_stopped(row), wanted, row)
+
     def test_harmless_changes_are_counted_by_what_is_said(self):
         said = show.table({"lines": [line("W01"), line("H01"), line("H02", steps=ASKS, overall="asks"), line("H03", overall="failed"), line("F01")]})
         self.assertIn("with journeys: sees 0 of 1 faults. Stops 1 of 3 harmless changes, asks about 1.", said)

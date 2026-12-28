@@ -83,10 +83,21 @@ fn what_failed_before_a_step_without_an_answer_counts() {
     assert_eq!(stage.uses("pupil-1"), "steps, new");
 }
 
-/// The owner reads later why it was left behind. If a page differs too, that belongs to it.
+/// The owner reads later why it was left behind. If a page differs too, that belongs to it. The row doesn't say if it was only
+/// a list that is read in pieces, so the sentence names both.
 #[test]
 fn a_no_says_all_that_the_owner_was_asked_about() {
-    for (makes, page) in [(GOOD, false), (LOOKS_NEW, true)] {
+    for (makes, expected) in [
+        (
+            GOOD,
+            "its check does not show whether it works, and the owner left it behind",
+        ),
+        (
+            LOOKS_NEW,
+            "its check does not show whether it works, a page looks different from before or a list is read in \
+             smaller pieces, and the owner left it behind",
+        ),
+    ] {
         let tries: &'static [&'static str] = vec![makes].leak();
         let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, Some(Safe))]);
         *stage.without.lock().unwrap() = passes;
@@ -98,11 +109,7 @@ fn a_no_says_all_that_the_owner_was_asked_about() {
         let Some(LastFailure::OtherTest { why }) = failures.get(&1) else {
             panic!("{failures:?}");
         };
-        assert!(
-            why.contains("its check does not show whether it works"),
-            "{why}"
-        );
-        assert_eq!(why.contains("a page looks different"), page, "{why}");
+        assert_eq!(why, expected);
     }
 }
 

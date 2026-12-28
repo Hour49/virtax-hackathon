@@ -146,6 +146,7 @@ async fn front(host: &str, catcher: &str, is_bare: bool) -> Front {
         place: "a place".to_owned(),
         old: page(CLICKS, catcher),
         new: page(html, catcher),
+        in_pieces: false,
     };
     let pages = SideBySide {
         update: update("first"),
@@ -154,6 +155,7 @@ async fn front(host: &str, catcher: &str, is_bare: bool) -> Front {
         differs: Differs {
             pairs: vec![pair(LOADS), pair(CLICKS)],
             left_out: vec![],
+            in_pieces: false,
         },
     };
     kept.keep(&pages).await.unwrap();

@@ -15,6 +15,7 @@ use yours_core::files::on_the_main_app;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
 use yours_core::ids::{FamilyId, MachineId, TestWorldId};
+use yours_core::machine::MachineState;
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
 use yours_core::ports::live::{AccessChange, ChangeError};
@@ -121,7 +122,8 @@ impl Job {
         let run = match self.new_world(fresh, slice::from_ref(check)).await {
             Ok(world) => {
                 let is_with_it = !fresh.changed.is_empty();
-                self.run_in(&world, is_with_it, family, check).await
+                let run = self.run_in(&world, is_with_it, family, check).await;
+                self.unless_taken(&world, run).await
             }
             Err(stop) => Err(stop),
         };
@@ -138,23 +140,49 @@ impl Job {
         fresh: &Fresh<'_>,
         checks: &[Check],
     ) -> Result<TestWorld, Stop> {
+        // No file of any wish is in it yet, so an error is our own trouble.
+        let world = self.tools.ports.fleet.copy_world(&fresh.copy).await?;
+        let ready = self.get_ready(&world, fresh, checks).await;
+        self.unless_taken(&world, ready).await?;
+        Ok(world)
+    }
+
+    async fn get_ready(
+        &self,
+        world: &TestWorld,
+        fresh: &Fresh<'_>,
+        checks: &[Check],
+    ) -> Result<(), Stop> {
         let Fresh {
             copy,
             files,
             changed,
         } = fresh;
-        let ports = &self.tools.ports;
-        // No file of any wish is in it yet, so an error is our own trouble.
-        let world = ports.fleet.copy_world(copy).await?;
-        let connected = self.tools.databases.connect(&copy.made_for, &world).await;
+        let connected = self.tools.databases.connect(&copy.made_for, world).await;
         connected.map_err(later)?;
         if !files.is_empty() {
-            let written = ports.workspace.write(&world.app, files).await;
+            let written = self.tools.ports.workspace.write(&world.app, files).await;
             written.map_err(later)?;
             self.starts(&world.app, changed).await?;
         }
-        self.let_in(&world.id, checks).await?;
-        Ok(world)
+        self.let_in(&world.id, checks).await
+    }
+
+    /// What came of something in this world, if the world was there to the end. Our own side takes it away when the live
+    /// database needs its room (`yours_updates::switch`), and a page that is cut off by that looks like one that the
+    /// version has broken. Its row says so before its machine is touched. No version can cause that, so none can make its
+    /// wish wait with it.
+    pub(super) async fn unless_taken<T>(
+        &self,
+        world: &TestWorld,
+        came: Result<T, Stop>,
+    ) -> Result<T, Stop> {
+        let row = self.tools.ports.ledger.machine(&world.app).await;
+        let row = row.map_err(later)?;
+        if row.is_some_and(|row| row.state == MachineState::Running) {
+            return came;
+        }
+        Err(later("fleet: a test world was taken away"))
     }
 
     fn made_for(&self) -> MadeFor {
