@@ -21,17 +21,19 @@ On virtax, Mira's wish went this whole way and through an update [twice](evidenc
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **Checking your wish.** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our two newest wish runs had it.
-3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
+2. **Checking your wish.** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our newest wish runs had it.
+3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish.
 4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
 5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
 6. **Keep.** Mira's yes changes Mira's app only.
+
+Others with the same role can use a change, each in their own machine, if its author and the app's owner say yes. [It ran once on virtax](evidence/shared-branch/README.md), with one test program joining: 82 of 82 checks.
 
 ### An update
 
 1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
 2. **Move.** Each wish is put on the new app: merged, or [written again by the AI](crates/updates/src/rebuild/mod.rs), three tries at most.
-3. **Compare.** The same clicks run in both apps, with and without the wish, to see what it broke.
+3. **Compare.** The same clicks run in both apps, with and without the wish.
 4. **Decide.** If pages look different, the app's owner says yes or no. Each person gets the new version, the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
@@ -41,7 +43,7 @@ in the six passes before 28 December, counted below, three of four did, and in o
 
 ### Why there are walls
 
-**An AI writes each version's code and nobody reads it, so every version counts as hostile.** Even a good wish can get bad code:
+**An AI writes each version's code and nobody reads it, so every version counts as hostile:**
 
 - **A locked room.** Each version has a virtual machine of its own: no key, no internet, no database connection, no way to another version.
 - **One door.** Data comes only through our server. The doorman in front of it asks virtax which machine is calling, and a signed pass says for which person. [Every request is checked](crates/access/src/service.rs) against both.
@@ -193,7 +195,6 @@ For most traits [the same tests](crates/testkit/src/suite) run against both, for
 - The update failed [twice between the six passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. The next four normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone. The run after them failed too: all four wishes came along, but 1 of 755 pages was an error page, and why is not proven. After release 2 had named its new label, the update passed on 28 December: [all 48 checks](evidence/golden-2/results/golden-2-2026-12-28-150806.txt) were ok, all 4 wishes came along, and each of 31 confirmed saves was there once.
 - A passed test shows that the app does what the AI understood, not what the person meant.
 - A wish that changes only the looks is refused: no test could check it.
-- Sharing a version is not open yet. It [has run offline only](docs/specs/13-shared-branch.md): up to five others, each in their own machine.
 - A power cut of the server can take back saves we had answered: on virtax [a flush inside a machine waits for no disk](https://docs.virtax.dev/internals/storage). We haven't measured how many.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - `claude -p` is for the owner's own wishes. A public demo needs a key.

@@ -3,7 +3,7 @@
 **Job:** let up to five other people use a change that one person has kept, without sharing a machine.
 **Code:** `crates/sharing` (new files), `apps/control/src/manage/shared` (new folder), one question in the router. **Needs:** 01 to 05, and the widget ([12](12-wish-widget.md)), which is merged first.
 
-**State, 28 December 2026: built, and it has run offline only,** with fakes for virtax, the databases and the AI. Shared machines ([06](06-sharing.md)) stay closed. This is the smaller way, and nothing of it leads there.
+**State, 28 December 2026: built. It has run on virtax once, and passed** ([the run, and what it does not show](../../evidence/shared-branch/README.md)): in the class app, with one person who joined, and test programs as all the people, the owner too. Everything else here has run offline only, with fakes for virtax, the databases and the AI: at most five who join, an update of a shared branch, and a harmful change that is shared. Shared machines ([06](06-sharing.md)) stay closed. This is the smaller way, and nothing of it leads there.
 
 ## The way
 
@@ -90,7 +90,7 @@ In each new person's machine it reads and saves as that person. It can hand in w
 
 ## What we say
 
-"Mira's change became a branch that others use. Each of them has a machine of their own, from the same tested start." Beside it: a person approved **the first build,** the same role only, and where it ran. **"On virtax" only after the run of 30 December.** Never "shared machine" or "safe for everybody". Until the merge, the tree keeps its dashed line.
+"Mira's change became a branch that others use. Each of them has a machine of their own, from the same tested start." Beside it: a person approved **the first build,** the same role only, and where it ran. **"On virtax" only for what [the one run](../../evidence/shared-branch/README.md) had.** Never "shared machine" or "safe for everybody". Until the merge, the tree keeps its dashed line.
 
 ## Done when
 
@@ -100,4 +100,4 @@ In each new person's machine it reads and saves as that person. It can hand in w
 - [ ] The owner's page has a long change whole, its second file, and U+202E as a number, each red without its rule.
 - [ ] After the owner's no, Ben's next page is the normal app, also after a crash right behind the write. Mira keeps the change. Without an answer of the ledger, nobody gets the version.
 - [ ] An update takes both along in one switch, and a third person is offered nothing until the new yes.
-- [ ] On virtax, once: two people on one version, the teacher's made-up request, and the owner's no.
+- [x] On virtax, once: two people on one version, the teacher's made-up request, and the owner's no ([28 December](../../evidence/shared-branch/README.md)).

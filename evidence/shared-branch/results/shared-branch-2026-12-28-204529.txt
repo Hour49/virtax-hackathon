@@ -1,0 +1,204 @@
+command:  evidence/golden-1/live.sh 
+commit:   50d5b60ab26ffa3258fe45a6c7fb68187ec71646
+date:     2026-12-28T20:45:29Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 0.51 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places; connections of this computer at the start: 159, load 0.51 1.48 3.48
+
+            load of this computer, at the start: 0.51 1.48 3.48 (1, 5 and 15 minutes), 16 processors
+            the app: class-app
+== build, the images, the doorman, and the first start of control (after 0 s)
+  21994 ms  control is ready
+== two parents, a teacher, a pupil and the owner, and the wish "Show me one page with everything for this week." (after 50 s)
+            a task that the child has handed in may be on its page: either
+    ok  before: parent-1 has the normal app, in a new tab and in the one that is still open
+    ok  before: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  everybody is on the main app, and nobody tries anything: wanted and got '0'
+            machines, disks, networks, points: 2 2 2 2
+      2 ms  parent-1: We are working on your wish
+  50161 ms  parent-1: Your wish is ready to try
+    ok  parent-1: the wish is ready to try
+    ok  while it is built: pupil-3 has the normal app, 25 times in the tab that is still open, and in 5 new ones
+    ok  parent-1 still uses the main app, and tries exactly their wish: wanted and got 'main 3a8f8ab99334a98dd93fa9e9d5e8f40b'
+    ok  nobody else's row has changed: wanted and got 'parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+            only the wish has: ["This week"]
+    ok  when it is ready: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  parent-1: the trial shows This week
+    ok  during the trial: the page of parent-1's wish shows "Look at the sky, no. 1, 20:47:14", and not "Observe the winter sky"
+            "Draw a cloud, no. 1, 20:47:14" is on it
+            "Bring a warm coat, no. 1, 20:47:14" is on it
+    ok  during the trial: parent-1 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  pupil-3 and somebody who is not signed in get nothing of parent-1's wish, also with its address
+    ok  parent-1 tries the files that passed the test (pages/this-week.php): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'parent-1 main
+parent-2 main
+pupil-1 main
+pupil-2 main
+pupil-3 main
+pupil-4 main
+pupil-5 main
+pupil-6 main
+teacher-1 main
+teacher-2 main'
+    ok  parent-1 pressed "Keep it", and the page says "This is your app now"
+    ok  after the yes: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  after the yes: the page of parent-1's wish shows "Look at the sky, no. 2, 20:47:17", and not "Observe the winter sky"
+            "Draw a cloud, no. 2, 20:47:17" is on it
+            "Bring a warm coat, no. 2, 20:47:17" is on it
+    ok  after the yes: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  parent-1 uses the version that they tried, and tries nothing: wanted and got '3a8f8ab99334a98dd93fa9e9d5e8f40b -'
+    ok  nothing was built again: the same build and the same clean point: wanted and got '3a8f8ab99334a98dd93fa9e9d5e8f40b d35122110e4c0336f6d771a66ab0be3824756e397d92c360938826c7a5407e0d pnt_db69e151567ddeeb6120'
+    ok  the ledger says accepted: wanted and got 'accepted'
+    ok  all 12 files in the machine of their app are those of the trial, to the byte: wanted and got 'yes'
+    ok  nobody else's row has changed: wanted and got 'parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 2: before the yes of parent-1 nobody is offered anything: wanted and got 'yes'
+    ok  rule 2: parent-1 reads first that others will see their name and this sentence: wanted and got 'yes'
+    ok  rule 2: the yes of parent-1 alone offers nothing to parent-2: wanted and got 'yes'
+    ok  rule 2: the page of the owner isn't there for anybody else: wanted and got '404 404 404 404'
+    ok  rule 2: the yes of parent-1 changes nobody's row: wanted and got 'parent-1 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 3: all of the code stands above the button, and nothing of it has to be scrolled: wanted and got 'yes'
+    ok  rule 3: the button is for the build that parent-1 uses: wanted and got 'd35122110e4c0336f6d771a66ab0be3824756e397d92c360938826c7a5407e0d'
+    ok  rule 3: the owner reads each file of the change in the ledger, to the byte: wanted and got 'yes'
+    ok  rule 2: after the yes of teacher-2 it is open: wanted and got 'yes'
+    ok  rule 2: parent-2 is offered it, with the name of parent-1: wanted and got 'yes'
+    ok  rule 1: the field that we compute for a made-up request is the one that stands on a page: wanted and got 'yes'
+    ok  rule 1: whoever has another role (teacher-1 pupil-3) is offered nothing: wanted and got 'yes'
+    ok  rule 1: the made-up request of teacher-1 gets the answer for a change that doesn't exist: wanted and got 'yes'
+    ok  rule 1: the made-up request of pupil-3 gets the answer for a change that doesn't exist: wanted and got 'yes'
+    ok  rule 1: a made-up request changes nobody's row: wanted and got 'parent-1 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 1: no machine has started for anybody but parent-1: wanted and got ''
+    ok  during the trial of somebody else's change: the page of parent-2's wish shows "Look at the sky, no. 3, 20:47:20", and not "Observe the winter sky"
+            "Draw a cloud, no. 3, 20:47:20" is on it
+            "Bring a warm coat, no. 3, 20:47:20" is on it
+    ok  during the trial of somebody else's change: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  rule 7: parent-2 still uses the main app, and tries exactly the change of parent-1: wanted and got 'main 3a8f8ab99334a98dd93fa9e9d5e8f40b'
+    ok  rule 7: the trial changes nobody else's row: wanted and got 'parent-1 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 5: the trial has the files of the app of parent-1, to the byte, and they are the tested ones: wanted and got 'yes'
+    ok  after somebody else's yes to a change: teacher-1 has the normal app, in a new tab and in the one that is still open
+    ok  after somebody else's yes to a change: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  rule 2: before their yes parent-2 reads whose wish it was, and that it can save and send in their name: wanted and got 'yes and our bar says whose it is'
+    ok  rule 7: the page of parent-1 has a child of theirs, and none of the other parent: wanted and got 'yes'
+    ok  rule 7: the page of parent-2 has a child of theirs, and none of the other parent: wanted and got 'yes'
+    ok  rule 7: parent-2 uses the change of parent-1, and tries nothing: wanted and got '3a8f8ab99334a98dd93fa9e9d5e8f40b -'
+    ok  rule 7: the yes changes nobody else's row: wanted and got 'parent-1 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 4: the ledger has two machines for the two, on two networks and with two disks: wanted and got 'yes'
+    ok  rule 4: no machine is shared: wanted and got '0'
+    ok  rule 4: virtax has both machines too, and each runs on the network and the disk that the ledger names: wanted and got 'running net_1844685bd49800f91d8a dsk_2a9e7ca4756e081a0c9f, running net_e1cfb9ec72508a2e11c7 dsk_57671c096b0b4018502a'
+    ok  rule 4: from the machine of parent-1 its own app answers, nothing at that of parent-2, and our doorman answers: wanted and got 'answers nothing answers'
+    ok  rule 4: from the machine of parent-2 its own app answers, nothing at that of parent-1, and our doorman answers: wanted and got 'answers nothing answers'
+    ok  rule 5: both machines have the same files, to the byte, and they are the tested ones: wanted and got 'yes'
+    ok  rule 5: it is still the same build and the same clean point: wanted and got '3a8f8ab99334a98dd93fa9e9d5e8f40b d35122110e4c0336f6d771a66ab0be3824756e397d92c360938826c7a5407e0d pnt_db69e151567ddeeb6120'
+    ok  rule 6: after the no of teacher-2 the next page of parent-2 is the normal app, and says why: wanted and got 'The normal app, and why: true'
+    ok  rule 6: parent-2 finds no way back in their list, and a second trial isn't begun for whoever has joined once: wanted and got 'true true'
+    ok  rule 6: the no changes nobody's row: wanted and got 'parent-1 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+parent-2 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -'
+    ok  rule 6: the made-up request of parent-2 to go back gets the answer for a change that doesn't exist: wanted and got 'yes'
+    ok  rule 6: after it parent-2 is still on the normal app, and nobody else's row has changed: wanted and got 'parent-1 3a8f8ab99334a98dd93fa9e9d5e8f40b -
+parent-2 main -
+pupil-1 main -
+pupil-2 main -
+pupil-3 main -
+pupil-4 main -
+pupil-5 main -
+pupil-6 main -
+teacher-1 main -
+teacher-2 main -, The normal app'
+    ok  after the owner's no: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  after the owner's no: pupil-3 has the normal app, in a new tab and in the one that is still open
+            "The app is starting" was in a frame 0 times
+20 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to: wanted and got '0'
+== the AI, and what is kept (after 122 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":1959040,"question":"cff1808d26049402aa614ec870dac26c9d9c5d3e44bf748da77a344d8016f04f","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":163752,"input_tokens":27673,"output_tokens":2653,"request_id":null}
+            {"call":2,"reserved":1972136,"question":"44addac8fb68b8b9c837967ee4379ee011f043307ef1b71f45bfb685951aa6fb","prompt":"wish-cards","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":150016,"input_tokens":28284,"output_tokens":1844,"request_id":null}
+    ok  the AI was asked for the code, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the cards, and an answer has a cost: wanted and got 'yes'
+     15 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+            the own test of parent-1's wish, without the change: red, and there was no link "This week". With it: true true
+    ok  the own test of parent-1's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the owner's checks on parent-1's wish, before the yes: all passed
+    ok  the owner's checks ran on parent-1's wish before the yes, and have a clear answer: wanted and got 'yes'
+            the cards of parent-1's wish: 3 shown, 0 not
+    ok  the question about the cards of parent-1's wish got an answer that can be read: wanted and got 'yes'
+    ok  every card of parent-1's wish could be tried: our own side was not in trouble: wanted and got 'yes'
+    ok  rule 5: both machines are forks of the clean point of the change: wanted and got 'yes'
+    ok  rule 2: the ledger has the yes of parent-1, the yes of teacher-2 to this build, only parent-2 as who joined, and the no: wanted and got 'yes'
+    ok  rule 4: nobody has approved a shared machine, and every version is private: wanted and got 'yes'
+    ok  rule 5: one wish was built, and nobody asked the AI after the yes of parent-1: wanted and got '1 wish, 2 questions'
+    ok  rule 0: all moments were asked, each once: wanted and got 'before offered read opened tries joined taken-back goes-back'
+            the AI's answers: kept for wish-okay wish-check, asked anew for wish-code wish-cards
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+62 checks, 0 failed, 122 s
+what everybody said and saw is in /data/virtax/scratch/vx-data/live/rest/shared-branch
+            load of this computer, in the end: 1.31 1.47 3.20 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0
