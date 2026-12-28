@@ -15,7 +15,7 @@ ROOT = HERE.parent.parent
 RESULTS = ROOT / "evidence/faults/results"
 FAULTS, BEFORE = RESULTS / "2026-12-25-084023.json", RESULTS / "2026-12-24-163244.json"
 NOTHING = b"\0asm\1\0\0\0"
-FILES = {"index.html", "familjen.woff2", "look.css", "page.css", "page.js", "wasi.js", "worker.js", "past-us.wasm"}
+FILES = {"index.html", "familjen.woff2", "favicon.svg", "look.css", "page.css", "page.js", "wasi.js", "worker.js", "past-us.wasm"}
 
 
 def module(name, path):

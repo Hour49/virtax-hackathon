@@ -143,7 +143,8 @@ def write(out, page, styles, wasm):
         for where, names in ((HERE, OURS), (END_IT, SHARED)):
             for name in names:
                 shutil.copyfile(where / name, folder / name)
-        shutil.copyfile(end_it.FONT, folder / "familjen.woff2")
+        for name, file in end_it.FROM_THE_FRONT.items():
+            shutil.copyfile(file, folder / name)
         for name, body in styles.items():
             (folder / name).write_bytes(body)
         shutil.copyfile(wasm, folder / "past-us.wasm")

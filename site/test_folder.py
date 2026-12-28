@@ -42,15 +42,15 @@ class Folder(unittest.TestCase):
             self.assertEqual(blocks[address][0], "! Content-Security-Policy", address)
             self.assertTrue(blocks[address][1].startswith("Content-Security-Policy: "), address)
 
-    def test_every_page_asks_not_to_be_found(self):
+    def test_every_page_asks_not_to_be_found_and_has_our_icon(self):
         page = self.temp / "page.html"
         page.write_text(f"<head>\n{folder.VIEWPORT}</head>")
-        folder.hidden(page)
-        folder.hidden(page)
-        self.assertEqual(page.read_text().count(folder.NOINDEX), 1)
+        folder.with_head(page)
+        folder.with_head(page)
+        self.assertEqual([page.read_text().count(line) for line in (folder.NOINDEX, folder.ICON)], [1, 1])
         page.write_text("<head></head>")
         with self.assertRaises(folder.Wrong):
-            folder.hidden(page)
+            folder.with_head(page)
 
     def test_what_is_not_committed_and_a_full_folder_are_refused(self):
         full = self.temp / "full"

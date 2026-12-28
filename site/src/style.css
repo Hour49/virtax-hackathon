@@ -10,7 +10,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html { background: var(--earth); }
-body { background: var(--sky); color: var(--on-sky); font: 500 17px/1.45 Familjen, system-ui, sans-serif; font-variant-ligatures: none; }
+body { background: var(--sky); color: var(--on-sky); font: 500 17px/1.45 Familjen, system-ui, sans-serif; }
 .screen { position: relative; height: calc(100svh - 46px); min-height: 560px; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 [hidden] { display: none !important; }
 button, input { font: inherit; color: inherit; }

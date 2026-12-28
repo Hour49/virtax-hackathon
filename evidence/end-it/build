@@ -24,10 +24,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TARGET = "wasm32-wasip1"
 FILES = ("look.css", "page.css", "page.js", "wasi.js", "worker.js")
-# The font of the front page. Both pages have it in their own folder, so each works alone.
-FONT = ROOT / "site/src/fonts/familjen-grotesk-latin-wght-normal.woff2"
+# The font and the icon of the front page. Both pages have them in their own folder, so each works alone.
+FROM_THE_FRONT = {"familjen.woff2": ROOT / "site/src/fonts/familjen-grotesk-latin-wght-normal.woff2", "favicon.svg": ROOT / "site/public/favicon.svg"}
 POLICY = "; ".join([
-    "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "connect-src 'self'", "style-src 'self'", "font-src 'self'",
+    "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "connect-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'",
     "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"])
 # Two rules for one header are joined with a comma, and then no script would run. So the one of the whole site is taken away.
 HEADERS = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-Policy: {POLICY}\n" for address in ("/end-it/", "/end-it/*"))
@@ -108,7 +108,8 @@ def write(out, page, wasm):
         (site / "end-it/index.html").write_text(page, encoding="utf-8")
         for name in FILES:
             shutil.copyfile(HERE / name, site / "end-it" / name)
-        shutil.copyfile(FONT, site / "end-it/familjen.woff2")
+        for name, file in FROM_THE_FRONT.items():
+            shutil.copyfile(file, site / "end-it" / name)
         shutil.copyfile(wasm, site / "end-it/end-it.wasm")
         site.replace(out)
 

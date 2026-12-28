@@ -24,6 +24,7 @@ GOLDEN = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
 # That page has its style inside and no script, so it keeps the rule that it had.
 BREAK_IT = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 NOINDEX = '<meta name="robots" content="noindex">'
+ICON = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
 
 
@@ -55,13 +56,14 @@ def headers(parts):
     return whole + ours + "".join((part / "_headers").read_text(encoding="utf-8") for part in parts)
 
 
-def hidden(page):
-    """No page is to be found by a search engine before the owner says so."""
+def with_head(page):
+    """No page is to be found by a search engine before the owner says so, and each has our icon."""
     text = page.read_text(encoding="utf-8")
-    if NOINDEX not in text:
+    missing = [line + "\n" for mark, line in ((NOINDEX, NOINDEX), ('rel="icon"', ICON)) if mark not in text]
+    if missing:
         if text.count(VIEWPORT) != 1:
-            raise Wrong(f"{page.name} has no place for noindex")
-        page.write_text(text.replace(VIEWPORT, VIEWPORT + NOINDEX + "\n"), encoding="utf-8")
+            raise Wrong(f"{page.name} has no place for {missing}")
+        page.write_text(text.replace(VIEWPORT, VIEWPORT + "".join(missing)), encoding="utf-8")
 
 
 def put_together(site, work):
@@ -80,7 +82,7 @@ def put_together(site, work):
     shutil.copyfile(work / "break-it.html", site / "break-it.html")
     (site / "_headers").write_text(headers([end, past]), encoding="utf-8")
     for page in site.rglob("*.html"):
-        hidden(page)
+        with_head(page)
 
 
 def main():

@@ -126,7 +126,7 @@ class Built(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in self.site.iterdir()), ["_headers", "end-it"])
         files = [path for path in self.folder.rglob("*")]
         self.assertTrue(all(path.is_file() for path in files))
-        self.assertLessEqual({path.suffix for path in files}, {".html", ".js", ".css", ".wasm", ".woff2"})
+        self.assertLessEqual({path.suffix for path in files}, {".html", ".js", ".css", ".wasm", ".woff2", ".svg"})
         self.assertLess(sum(path.stat().st_size for path in files), MOST_BYTES)
 
     def test_nothing_that_is_built_is_in_git(self):
