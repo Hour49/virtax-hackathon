@@ -78,7 +78,7 @@ def tree(folder, changes):
                 (folder / name).symlink_to(child)
     for name, text in changes.items():
         if text is not None:
-            (folder / name).write_text(text, encoding="utf-8")
+            (folder / name).write_bytes(text if isinstance(text, bytes) else text.encode())
     return folder
 
 
