@@ -4,7 +4,7 @@
 
 [What it does](#what-it-does), [How to run it](#how-to-run-it), [What is new](#what-is-new), [What ran](#what-ran-and-what-didnt-pass), [What doesn't work](#what-doesnt-work)
 
-An entry for the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP. virtax runs whole virtual machines, and [can copy one while it runs](#what-virtax-does-here).
+For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP. virtax runs whole virtual machines, and [can copy one while it runs](#what-virtax-does-here).
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
@@ -31,13 +31,13 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 
 1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
 2. **Move.** Each wish is put on the new app: merged, or [written again by the AI](crates/updates/src/rebuild/mod.rs), three tries at most.
-3. **Compare.** The same clicks run in both apps, with and without the wish.
-4. **Decide.** If pages look different, the app's owner says yes or no. Each person gets the new version, or keeps the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or gets the normal app.
+3. **Compare.** The same clicks run in both apps, with and without the wish, to see what it broke.
+4. **Decide.** If pages look different, the app's owner says yes or no. Each person gets the new version, the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
 In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
 [4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once (28 December). One such run proves little:
-in the six passes before, counted below, three of four did, and in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+in the six passes before, counted below, three of four did, and in our first test, by scripts before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 ### Why there are walls
 
@@ -59,8 +59,8 @@ in the six passes before, counted below, three of four did, and in our first tes
 | | Virtual machines of virtax | Containers |
 |---|---|---|
 | Kernel | One each | Shared |
-| Start | Warm: a copy of a running app | Anew |
-| Copy of the running database | With its memory. We then end its old connections | From a disk snapshot, [as after a crash](https://www.postgresql.org/docs/current/backup-file.html). For our update tests that might do. Not tried |
+| Start | Warm: a copy of a running app | Usually anew |
+| Copy of the running database | With its memory. We then end its old connections | Usually from a disk snapshot, [as after a crash](https://www.postgresql.org/docs/current/backup-file.html). Might do for our update tests, not tried |
 | Memory | The first copy costs about as much as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app (three runs, virtax 0.1.19 [in a VM](#what-doesnt-work)) | A container needs less (14 MiB) |
 
 ### In one picture
