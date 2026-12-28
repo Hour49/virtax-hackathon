@@ -2,7 +2,9 @@
      row of the switch's ten steps. That run killed the real control twice with kill -9: once "before the mark, with
      the database changed already", held at the step "switch" (afterwards: 'release-1 t 0 1', the update had gone
      back), and once "after the mark, before the saves are let in", held at the step "let saves in" (afterwards:
-     'release-2 t 1 0'). The second kill is the one in the take before this shot. A drawing. -->
+     'release-2 t 1 0'). The second kill is the one in the take before this shot. A drawing.
+     For its first 0.8 s the take's last frame (assets/pages/kill-last.jpg: second 139.45 of kill.mp4) still stands in
+     the sky, and the ground rises over it. -->
 <template>
   <style>
     #root {
@@ -57,6 +59,7 @@
     }
   </style>
   <div id="root" class="wt-scene" data-composition-id="mark" data-width="1920" data-height="1080">
+    <div class="wt-take" id="mk-was"><img src="assets/pages/kill-last.jpg" alt="" style="display: block; width: 100%" /></div>
     <svg id="mk-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
       <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
       <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
@@ -116,7 +119,10 @@
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("mark");
       tl.fromTo("#mk-earth", { y: 850 }, { y: 0, duration: 0.8, ease: "power3.inOut" }, 0);
-      tl.fromTo(".mk-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.35, ease: "power2.out" }, 0.7);
+      // the take goes under the ground, and the trunk comes back above it
+      tl.fromTo("#mk-sky", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.45);
+      tl.set("#mk-was", { visibility: "hidden" }, 0.8);
+      tl.fromTo(".mk-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.35, ease: "power2.out" }, 0.5);
       const kill = (which, x, y, at) => {
         tl.set(which, { x, y }, 0);
         tl.fromTo(which, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, at);

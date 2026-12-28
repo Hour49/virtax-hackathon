@@ -1,6 +1,6 @@
 // Written by tools/film.py place from film.json and the voice: when each scene and each sentence begins.
 window.FILM = {
-  "length": 177.7,
+  "length": 177.2,
   "scenes": {
     "hook": {
       "start": 0.0,
@@ -102,7 +102,7 @@ window.FILM = {
     },
     "worlds": {
       "start": 65.9,
-      "length": 12,
+      "length": 11,
       "said": {
         "f1": {
           "at": 0.4,
@@ -119,7 +119,7 @@ window.FILM = {
       }
     },
     "ends": {
-      "start": 77.9,
+      "start": 76.9,
       "length": 17.6,
       "said": {
         "e1": {
@@ -141,7 +141,7 @@ window.FILM = {
       }
     },
     "switch": {
-      "start": 95.5,
+      "start": 94.5,
       "length": 21,
       "said": {
         "x1": {
@@ -163,21 +163,21 @@ window.FILM = {
       }
     },
     "hostile": {
-      "start": 116.5,
+      "start": 115.5,
       "length": 12,
       "said": {
         "a1": {
           "at": 0.4,
-          "end": 6.314
+          "end": 5.631
         },
         "a2": {
-          "at": 6.764,
-          "end": 11.742
+          "at": 6.081,
+          "end": 11.059
         }
       }
     },
     "kill": {
-      "start": 128.5,
+      "start": 127.5,
       "length": 15,
       "said": {
         "c1": {
@@ -199,7 +199,7 @@ window.FILM = {
       }
     },
     "mark": {
-      "start": 143.5,
+      "start": 142.5,
       "length": 5,
       "said": {
         "m1": {
@@ -213,8 +213,8 @@ window.FILM = {
       }
     },
     "platform": {
-      "start": 148.5,
-      "length": 11.1,
+      "start": 147.5,
+      "length": 11.6,
       "said": {
         "p1": {
           "at": 0.4,
@@ -222,16 +222,16 @@ window.FILM = {
         },
         "p2": {
           "at": 4.133,
-          "end": 7.434
+          "end": 6.776
         },
         "p3": {
-          "at": 7.884,
-          "end": 10.304
+          "at": 7.676,
+          "end": 10.097
         }
       }
     },
     "against": {
-      "start": 159.6,
+      "start": 159.1,
       "length": 12.9,
       "said": {
         "g1": {
@@ -249,7 +249,7 @@ window.FILM = {
       }
     },
     "end": {
-      "start": 172.5,
+      "start": 172.0,
       "length": 5.2,
       "said": {
         "z1": {

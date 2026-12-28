@@ -1,8 +1,9 @@
 {
-  "about": "The film's order: its scenes, and every spoken sentence with its subtitle. tools/film.py reads this file, makes the voice and places everything. 'sub' is shown, 'say' is spoken when the voice needs another spelling, ' | ' splits a long subtitle in two, 'at' is a second of the scene, 'gap' the silence before a sentence, 'length' a scene's seconds when its picture sets them (a recording).",
+  "about": "The film's order: its scenes, and every spoken sentence with its subtitle. tools/film.py reads this file, makes the voice and places everything. 'sub' is shown, 'say' is spoken when the voice needs another spelling, ' | ' splits a long subtitle in two, 'at' is a second of the scene, 'gap' the silence before a sentence, 'pause' the least silence between any two sentences of the film, 'length' a scene's seconds when its picture sets them (a recording).",
   "voice": "af_heart",
   "speed": 0.95,
   "gap": 0.45,
+  "pause": 0.3,
   "lead": 0.4,
   "tail": 0.7,
   "longest": 178,
@@ -61,13 +62,13 @@
       "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "click", "at": "s1", "plus": 1.28 }, { "play": "click", "at": "s2", "plus": 0.9, "volume": 0.2 }],
       "length": 7.5,
       "lines": [
-        { "id": "s1", "sub": "virtax takes a snapshot of the running database, with its memory." },
+        { "id": "s1", "sub": "virtax takes a snapshot of the running database, with its memory.", "say": "Virtax takes a snapshot of the running database, with its memory." },
         { "id": "s2", "sub": "Saves wait for that moment." }
       ]
     },
     {
       "id": "worlds",
-      "length": 12,
+      "length": 11,
       "lines": [
         { "id": "f1", "sub": "On forks of it, every wish meets the new release." },
         { "id": "f2", "sub": "The same day is played in five worlds." },
@@ -97,11 +98,11 @@
     },
     {
       "id": "hostile",
-      "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "click", "at": "a1", "plus": 4.95 }, { "play": "pop", "at": "a2", "plus": 4.1 }],
+      "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "click", "at": "a1", "plus": 4.35 }, { "play": "pop", "at": "a2", "plus": 3.9 }],
       "length": 12,
       "lines": [
-        { "id": "a1", "sub": "We never count on anybody reading the AI’s code, | so every version counts as hostile.", "say": "We never count on anybody reading the A.I.'s code, so every version counts as hostile." },
-        { "id": "a2", "sub": "The doorman asks virtax which machine is calling, | and our server checks the person’s pass.", "say": "The doorman asks virtax which machine is calling, and our server checks the person's pass." }
+        { "id": "a1", "sub": "We never count on anybody reading the AI’s code, | so every version counts as hostile.", "say": "We never count on anybody reading the AI's code, so every version counts as hostile." },
+        { "id": "a2", "sub": "The doorman asks virtax which machine is calling, | and our server checks the person’s pass.", "say": "The doorman asks Virtax which machine is calling, and our server checks the person's pass." }
       ]
     },
     {
@@ -137,11 +138,12 @@
     },
     {
       "id": "platform",
+      "length": 11.6,
       "sounds": [{ "play": "whoosh", "at": 0.4 }, { "play": "pop", "at": "p2", "plus": 0.1 }],
       "lines": [
         { "id": "p1", "sub": "A second app runs from a package | that describes its data." },
-        { "id": "p2", "sub": "The AI’s first answer to this wish passed its check.", "say": "The A.I.'s first answer to this wish passed its check." },
-        { "id": "p3", "sub": "In containers so far, not on virtax." }
+        { "id": "p2", "sub": "The AI’s first answer to this wish passed its check.", "say": "The AI's first answer to this wish passed its check." },
+        { "id": "p3", "gap": 0.9, "sub": "In containers so far, not on virtax.", "say": "In containers so far, not on Virtax." }
       ]
     },
     {

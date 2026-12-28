@@ -14,6 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import film  # noqa: E402
+import heard  # noqa: E402
 
 RATE = 24000
 
@@ -71,6 +72,29 @@ class Placing(unittest.TestCase):
         lines[1]["at"] = 2.2
         with self.assertRaisesRegex(film.Refused, "l1: begins at 2.20, but l0 ends at 2.40"):
             film.place(self.film([{"id": "one", "lines": lines}]))
+
+    def test_two_sentences_with_less_than_the_pause_between_them_are_refused(self):
+        lines = self.lines(2.0, 1.0)
+        lines[1]["at"] = 2.6
+        with self.assertRaisesRegex(film.Refused, "l1: begins 0.20 s after l0 has ended, the pause is at least 0.3 s"):
+            film.place(self.film([{"id": "one", "lines": lines}]))
+        # the pause itself is enough
+        lines[1]["at"] = 2.7
+        self.assertEqual(film.place(self.film([{"id": "one", "lines": lines}]))["scenes"][0]["said"][1]["at"], 2.7)
+
+    def test_the_pause_also_holds_from_the_last_sentence_of_a_scene_to_the_first_of_the_next(self):
+        voice(self.folder / "next.wav", 1.0)
+        scenes = [
+            {"id": "one", "length": 2.5, "lines": self.lines(2.0)},
+            {"id": "two", "lines": [{"id": "next", "at": 0.1, "sub": "Short words."}]},
+        ]
+        # l0 ends at 2.4 of the film, and "next" begins at 2.5 + 0.1
+        with self.assertRaisesRegex(film.Refused, "next: begins 0.20 s after l0 has ended, the pause is at least 0.3 s"):
+            film.place(self.film(scenes))
+        with self.assertRaisesRegex(film.Refused, "next: begins 0.20 s after l0 has ended, the pause is at least 0.5 s"):
+            film.place(self.film(scenes, pause=0.5))
+        scenes[1]["lines"][0]["at"] = 0.2
+        self.assertEqual(film.place(self.film(scenes))["scenes"][1]["said"][0]["at"], 0.2)
 
     def test_a_sentence_that_runs_past_its_scene_is_refused(self):
         with self.assertRaisesRegex(film.Refused, "one: its last sentence ends at 2.40, the scene at 2"):
@@ -133,6 +157,51 @@ class Placing(unittest.TestCase):
         page = film.subs_html(placed)
         self.assertIn('<div class="wt-sub" id="sb-l0-1">Élia’s &lt;own&gt; words.</div>', page)
         self.assertIn('[["sb-l0-1", 0.4, 3.1]]', page)
+
+
+class Heard(unittest.TestCase):
+    """heard.py: a transcript of a cut against the script. The transcripts here are written by hand."""
+
+    FILM = {
+        "pause": 0.3,
+        "scenes": [
+            {"id": "one", "lines": [{"id": "a", "sub": "Cai’s wish | was stopped.", "say": "Kai's wish was stopped."}]},
+            {"id": "off", "off": "not in the film", "lines": [{"id": "x", "sub": "Never said."}]},
+            {"id": "two", "lines": [{"id": "b", "sub": "The AI’s code.", "say": "The A.I.'s code."}, {"id": "c", "sub": "Two attacks."}]},
+        ],
+    }
+
+    def words(self, *entries):
+        return heard.heard([{"text": text, "start": start, "end": end} for text, start, end in entries])
+
+    def test_the_script_is_what_the_voice_was_asked_to_say_without_the_scenes_that_are_off(self):
+        self.assertEqual(
+            heard.script(self.FILM),
+            [("kai's", "a"), ("wish", "a"), ("was", "a"), ("stopped", "a"), ("the", "b"), ("ai's", "b"), ("code", "b"), ("two", "c"), ("attacks", "c")],
+        )
+
+    def test_a_swallowed_word_and_a_wrong_name_are_named_with_their_second_and_sentence(self):
+        got = self.words(
+            ("Kai's", 0.4, 0.8), ("wish", 0.8, 1.1), ("stopped.", 1.3, 1.8),
+            ("The", 2.4, 2.5), ("AI's", 2.5, 3.0), ("code.", 3.0, 3.4), ("Too", 4.0, 4.2), ("attacks.", 4.2, 4.8),
+        )  # fmt: skip
+        self.assertEqual(heard.compare(heard.script(self.FILM), got), [(1.3, "a", "was", ""), (4.0, "c", "two", "too")])
+
+    def test_a_pause_is_the_silence_in_the_cuts_sound_where_two_sentences_were_placed(self):
+        folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix="heard-")))
+        # 1 s of tone, 0.5 s of silence, 1 s of tone, 0.2 s of silence, 1 s of tone: three sentences
+        loud, still = lambda s: [9000] * int(RATE * s), lambda s: [0] * int(RATE * s)
+        samples = array.array("h", loud(1.0) + still(0.5) + loud(1.0) + still(0.2) + loud(1.0))
+        with wave.open(str(folder / "cut.wav"), "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(RATE)
+            wav.writeframes(samples.tobytes())
+        quiet = heard.silences(folder / "cut.wav")
+        self.assertEqual([(round(a, 2), round(b, 2)) for a, b in quiet], [(1.0, 1.5), (2.5, 2.7)])
+        said = [{"id": "a", "at": 0.0, "end": 1.0}, {"id": "b", "at": 1.5, "end": 2.5}, {"id": "c", "at": 2.7, "end": 3.7}]
+        placed = {"scenes": [{"start": 0.0, "said": said, "sounds": [{"at": 2.4, "length": 0.4}]}]}
+        self.assertEqual(heard.pauses(placed, quiet), [(0.5, "a", "b", False), (0.2, "b", "c", True)])
 
 
 class TheFilmItself(unittest.TestCase):

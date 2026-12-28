@@ -6,8 +6,9 @@
           compositions/subs.html (the subtitles) and the marked part of index.html (scenes and voice)
   times   prints what place would write, and changes nothing
 
-place and times refuse a film in which two sentences overlap, a sentence runs past its scene, a subtitle
-is faster than the limit of signs a second, or the whole is longer than film.json allows.
+place and times refuse a film in which two sentences overlap or have less than the pause between them (also
+from one scene to the next), a sentence runs past its scene, a subtitle is faster than the limit of signs a
+second, or the whole is longer than film.json allows.
 """
 
 import array
@@ -62,7 +63,7 @@ def heard(path):
 
 
 def speak(film):
-    command = shlex.split(os.environ.get("HYPERFRAMES", "npx --yes hyperframes@0.10.79"))
+    command = shlex.split(os.environ.get("HYPERFRAMES", "npx --yes hyperframes@0.10.80"))
     VOICE.mkdir(parents=True, exist_ok=True)
     made = 0
     for scene in film["scenes"]:
@@ -96,6 +97,8 @@ def place(film):
     """Every scene with its start and length, every sentence with its times, every subtitle with its times."""
     scenes = []
     start = 0.0
+    pause = film.get("pause", 0.3)
+    before = None  # the sentence before, in the whole film: its name and the second at which it ends
     for scene in film["scenes"]:
         if scene.get("off"):
             continue
@@ -108,9 +111,15 @@ def place(film):
             first, last, _ = heard(wav)
             earliest = at if i == 0 else at + line.get("gap", film["gap"])
             begin = line.get("at", earliest)
-            if i > 0 and begin < at + 0.1:
+            if i > 0 and begin < at:
                 raise Refused(f"{line['id']}: begins at {begin:.2f}, but {scene['lines'][i - 1]['id']} ends at {at:.2f}")
+            if before and round(start + begin - before[1], 3) < pause:
+                raise Refused(
+                    f"{line['id']}: begins {start + begin - before[1]:.2f} s after {before[0]} has ended,"
+                    f" the pause is at least {pause} s"
+                )
             end = begin + (last - first)
+            before = (line["id"], start + end)
             subs = [{"text": piece} for piece in line["sub"].split(" | ")]
             said.append(
                 {

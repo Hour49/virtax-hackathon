@@ -1,7 +1,9 @@
 <!-- "Behind it": the copy of the running database. A replay of the five steps that the update run of
      25 December 2026 (golden-2-2026-12-25-072530, "run 16") stored for its copy: begin, pause saves, take the point,
      wait for the point, let saves in. Its output says: "a save during the copy waited 440 ms at most". How many saves
-     waited, and when each came, is not stored: the dots are a drawing, and the line of origin says so. -->
+     waited, and when each came, is not stored: the dots are a drawing, and the line of origin says so.
+     For its first 0.9 s the page of the shot before (release.html) still stands in the sky, and the ground rises
+     over it. -->
 <template>
   <style>
     #root {
@@ -11,6 +13,27 @@
     #sn-line {
       left: 96px;
       top: 742px;
+    }
+    /* the shot before, as it stood at its end: release.html's window and line */
+    #sn-was-window {
+      position: absolute;
+      left: 96px;
+      top: 96px;
+      width: 1312px;
+      height: 738px;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 0 0 3px var(--on-sky);
+    }
+    #sn-was-window img {
+      display: block;
+      width: 100%;
+    }
+    #sn-was-line {
+      left: 1462px;
+      top: 300px;
+      font-size: 76px;
+      color: var(--on-sky);
     }
     .sn-m {
       position: absolute;
@@ -26,6 +49,10 @@
     }
   </style>
   <div id="root" class="wt-scene" data-composition-id="snapshot" data-width="1920" data-height="1080">
+    <div id="sn-was">
+      <div id="sn-was-window"><img src="assets/pages/no-conflict.png" alt="" /></div>
+      <div class="wt-line" id="sn-was-line">Git said:<br />no conflict.</div>
+    </div>
     <svg id="sn-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
       <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
       <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
@@ -95,6 +122,9 @@
       const END = WT.length("snapshot");
 
       tl.fromTo("#sn-earth", { y: 850 }, { y: 0, duration: 0.9, ease: "power3.inOut" }, 0);
+      // the page of the shot before goes under the ground, and the trunk comes back above it
+      tl.fromTo("#sn-sky", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.5);
+      tl.set("#sn-was", { visibility: "hidden" }, 0.9);
       tl.fromTo(".sn-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.3, ease: "power2.out" }, TAKE + 0.5);
 
       // The door: shut from "pause saves" to "let saves in".
