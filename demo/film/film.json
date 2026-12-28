@@ -1,6 +1,6 @@
 {
   "about": "The film's order: its scenes, and every spoken sentence with its subtitle. tools/film.py reads this file, makes the voice and places everything. 'sub' is shown, 'say' is spoken when the voice needs another spelling, ' | ' splits a long subtitle in two, 'at' is a second of the scene, 'gap' the silence before a sentence (longer after the sentence that begins a phase, so that the eye finds the new place), 'pause' the least silence between any two sentences of the film, 'length' a scene's seconds when its picture sets them (a recording). 'phase' is the phase that begins with a sentence: its name is lit on the screen from then on. 'with' holds the two settings of the film, and a sentence with 'if' is in the film only when 'with' says the same: 'okay' is true once the wish itself is checked before anything is built (spec 11) and that is in next; 'shared' is 'real' once others can use a branch, and 'next' until then.",
-  "with": {"okay": false, "shared": "next"},
+  "with": {"okay": true, "shared": "next"},
   "voice": "af_heart",
   "speed": 0.9,
   "gap": 0.45,

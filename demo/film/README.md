@@ -7,7 +7,8 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 file, "What is in each take".
 
 **State, 28 December 2026: the sixth cut, not rendered yet.** Its twelve scenes, its voice and its subtitles exist,
-and it is 169.6 seconds long as set. Every scene was looked at in stills, by the agent that made it and by the
+and it is 177.6 seconds long as set, with the phase "Is it okay?", because the wish check is in `next`
+since #519. Every scene was looked at in stills, by the agent that made it and by the
 orchestrator, and a second agent read its new words against their sources. Nobody has heard its voice, and no
 program has compared the voice with the script: both follow the first render. **Its first shot is a stand-in.** The
 take of Mira's wish in the widget, on virtax with the real AI, is planned for 30 December 2026; until then four
@@ -35,7 +36,7 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 | `film.json` | The scenes, the sentences (`sub` is shown, `say` is spoken when the voice needs another spelling), the moments of a recording that a sentence has to meet (`at`), the phase that begins with a sentence (`phase`), the few sounds, and two settings (`with`): `okay`, for the phase "Is it okay?", and `shared`, which is "next" until others can use a branch. A sentence with `if` is in the film only when the setting says the same |
 | `tools/film.py` | `speak` makes one WAV per sentence, also for those that a setting leaves out; `place` writes `assets/film.js`, `compositions/subs.html` and the marked part of `index.html`; `times` only prints. It refuses sentences that overlap or have less than 0.3 s between them (also from one scene to the next), a subtitle above 17 signs a second, and a film above 178 s |
 | `tools/heard.py` | `TRANSCRIPT.json CUT.wav`: compares what a speech recognition wrote down from a finished cut with the words that the voice was asked to say, word by word, and measures the silence between each two sentences in the cut's sound |
-| `tools/drawings.py` | `FOLDER`: copies the website's two drawings, `one-tree.js` and `one-diagram.js`, into `assets/` as plain scripts. It changes how they are loaded and nothing else: a drawing is changed in the website's file, never here |
+| `tools/drawings.py` | `FOLDER`: copies the website's two drawings, `site/src/one-tree.js` and `one-diagram.js`, into `assets/` as plain scripts. It changes how they are loaded and nothing else: a drawing is changed in the website's file, never here |
 | `tools/test_film.py` | 32 tests of the first two tools, with voices and a transcript made in the test; of `film.json` itself (the voice says the subtitle's words, the kill has its two approved sentences, the phases have their names and order, and no word that the film may not say); of the plan (its table has the film's scenes, sentences and lines of origin, word for word); and of the numbers: "Against us" is counted from the raw files, and what the update's shot says of Mira's wish is read from its run's file, as are the days on which the refusal was tested |
 | `tools/test_drawings.py` | 6 tests of `drawings.py` |
 | `index.html` | Colours and type in one place, then the scenes, the subtitles and the sound in their order (written by `place`) |
@@ -87,7 +88,7 @@ It needs Node, ffmpeg and, for the voice, Python with `kokoro-onnx` and `soundfi
 same version through an installed copy of the tool: 0.10.79 for the first two cuts, 0.10.80 from the third on):
 
 ```bash
-python3 tools/drawings.py FOLDER                              # the website's two drawings, when one of them changed
+python3 tools/drawings.py ../../site/src                      # the website's two drawings, when one of them changed
 python3 tools/film.py speak                                   # the voice, once, and again for a changed sentence
 python3 tools/film.py place                                   # times, subtitles, index.html
 npx --yes hyperframes@0.10.80 check                           # the rules of the format, and the layout
@@ -118,8 +119,8 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   tool's browser (the take has frames to its last second, 316.05: to be looked at in the first render).
 - Stills of every scene were looked at, 45 at first and 23 more after the changes, among them the film with the
   setting `okay` on.
-- **The length** with each setting, measured with the voice files: 169.6 s as set, 177.6 s with `okay` on, 177.4 s
-  with both on. No test holds these, because the voice files are not in the repository: `film.py place` refuses a
+- **The length** with each setting, measured with the voice files: 177.6 s as set (`okay` on), 169.6 s with it
+  off, 177.4 s with both settings on. No test holds these, because the voice files are not in the repository: `film.py place` refuses a
   film above 178 s.
 - **Not checked:** a render, the motion at full speed, what a speech recognition writes down from the finished
   sound, the pauses in it, the loudness, and how it sounds to a person. `tools/heard.py` and the commands above do
