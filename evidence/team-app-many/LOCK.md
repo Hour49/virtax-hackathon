@@ -149,7 +149,7 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 | What the plan asks | Result |
 |---|---|
 | Saves with the lock that fit no press | 0 of 1,180 |
-| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 17 when everybody comments, 6 in the others, by the log of Postgres |
+| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 16 when everybody comments, which is all connections that there are, and 6 in the others, by the log of Postgres |
 | Part of the whole moment in which the lock was taken, from the first press to the last page. **This decides** | 25 to 66 %: 49 to 56 % when everybody comments, 63 to 66 % with their own work, 25 to 31 % with moves |
 | Part of the time from the first save's BEGIN to the last one's end. Added after the run, by the review, and decides nothing | 88 to 92 % when everybody comments, 95 to 98 % with their own work, 32 to 37 % with moves |
 | At least 80 % in 12 moments? Under 40 % in 12? | 0 and 5 moments, so neither: **partly the lock** |
@@ -167,7 +167,7 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 - **713 of 1,180 saves waited at least a millisecond.** In all, waiting for the lock was 1 to 3 % of the time of a press, and 12 % for the list of four tasks.
 - **Once saves are in the database, they do queue.** The table counts the whole moment, from the first press to the last page, as the plan says. Counted only from the first save's BEGIN to the last one's end, the lock was taken 88 to 98 % of the time with comments and their own work, and 32 to 37 % with moves. The review found that. It is no second verdict, but it means that the short waits don't show that the lock hardly matters.
 - **Of 88 of the 300 double presses both saves were open at the same time,** and each of these comments is there once.
-- By a second count that shares nothing with `waiting.py`, 16 saves were open at once at most, which is all connections that there are. The 17 comes from the log, which has whole milliseconds.
+- **`waiting.py` prints 17 where the table says 16.** The log has whole milliseconds, so the next save on a connection can seem to begin before the last one has ended. If each connection counts once, it is 16 in all five moments with comments. The review found that with a count of its own.
 
 **What it doesn't say**
 
