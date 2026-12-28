@@ -540,8 +540,8 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
 one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
-"Updates on virtax have had that pause since 25 December 2026, and nothing was killed in them." is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. `evidence/site/test_fill.py` looks for the two
-steps of the pause in the stored ledgers of these two runs (runs 16 and 17 of golden path 2). A third update has had it since, run 18 on 28 December. The sentence has no number, so a new update without a kill leaves it true. **Since 28 December 2026 a kill run with the pause is stored** (`evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt`), and no test notices that. So this sentence and the one before it are out of date, and go from all three.
+After it stands what the kill run of 28 December 2026 showed (`evidence/kill-switch/`): our script killed the real server in that pause, just before a snapshot was asked for. It is fixed text in `evidence/end-it/build` and `evidence/break-it/page`, and `evidence/site/index.template.html` tells of the whole run.
+`evidence/site/test_fill.py` compares all three with the ledger of that kill. The sentence about the `--kills` file stays, because that older run has no pause. **No page may say "during the snapshot":** no run shows a kill there.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing

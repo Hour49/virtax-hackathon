@@ -23,7 +23,7 @@ import story  # noqa: E402
 OUT = HERE / "src/below.json"
 GOLDEN = EVIDENCE / "golden-3/results/golden-3-2026-12-24-054254.txt"
 ATTACKS = [EVIDENCE / "attacks/results/live-2026-12-24-0625.json", EVIDENCE / "attacks/results/offline-2026-12-24-2246.json"]
-KILL = EVIDENCE / "kill-switch/results/kill-switch-2026-12-25-051828.txt"
+KILL = EVIDENCE / "kill-switch/results/kill-switch-2026-12-28-194438.txt"
 
 
 def their_page():
@@ -51,9 +51,9 @@ def scenes():
 
 
 def steps_then():
-    """The steps of the switch that was killed on virtax, from the ledgers of both kills. Today's switch can have others."""
+    """The steps of the switch that was killed on virtax, from the ledgers of its three kills. A later switch can have others."""
     found = []
-    for when in ("before", "after"):
+    for when in ("pause", "before", "after"):
         path = KILL.with_name(f"{KILL.stem}-killed-{when}.ledger")
         ledger = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
         try:
@@ -71,16 +71,19 @@ def the_kill():
     steps = json.loads(story.OUT.read_text(encoding="utf-8"))["update"]["switch_steps"]
     if steps.count("switch") != 1:
         raise Missing("the switch has no step with this name, or two")
-    before, after = one(text, r"^    ok  the ledger was at this step: wanted and got '(.+): started'$(?=[\s\S]*going back: there is)", "the step of the first kill"), \
-        re.findall(r"^    ok  the ledger was at this step: wanted and got '(.+): started'$", text, re.M)[-1]
-    saves = [int(one(text, rf"^    ok  after going {way}: each of (\d+) answered saves is there once: wanted and got '0'$", f"the saves after going {way}")) for way in ("back", "forward")]
-    releases = [one(text, rf"^    ok  after going {way}: the release, the gate and the columns: wanted and got '(release-\d) ", f"the release after going {way}") for way in ("back", "forward")]
-    if releases != ["release-1", "release-2"]:
+    # The first kill was no wait in the database, so the run says its step in a line of its own.
+    killed = [one(text, r'^ +the ledger was at "(.+): started"$', "the step of the first kill"), *re.findall(r"^    ok  the ledger was at this step: wanted and got '(.+): started'$", text, re.M)]
+    ways = ("the pause", "going back", "going forward")
+    saves = [int(one(text, rf"^    ok  after {way}: each of (\d+) answered saves is there once: wanted and got '0'$", f"the saves after {way}")) for way in ways]
+    releases = [one(text, rf"^    ok  after {way}: the release, the gate and the columns: wanted and got '(release-\d) ", f"the release after {way}") for way in ways]
+    if len(killed) != len(ways):
+        raise Missing(f"the run has {len(killed)} kills with a step, not {len(ways)}: {killed}")
+    if releases != ["release-1", "release-1", "release-2"]:
         raise Missing(f"after the kills the releases were {releases}")
     then = steps_then()
-    if [step for step in steps if step in then] != then:
-        raise Missing(f"the switch that was killed had steps that today's has not, or in another order: {then}")
-    return {"steps": steps, "then": len(then), "mark": steps.index("switch"), "killed": [steps.index(before), steps.index(after)], "saves": saves,
+    if steps != then:
+        raise Missing(f"the switch that was killed had other steps than the one on the page, or in another order: {then}")
+    return {"steps": steps, "mark": steps.index("switch"), "killed": [steps.index(step) for step in killed], "saves": saves,
             "file": str(KILL.relative_to(EVIDENCE.parent))}
 
 
