@@ -45,7 +45,7 @@ impl Frame {
             }
             Show::Current | Show::Trial => {
                 if has_version {
-                    links.push_str(&link(NORMAL_APP, "Normal app"));
+                    links.push_str(&link(NORMAL_APP, "The normal app"));
                 }
                 "/"
             }

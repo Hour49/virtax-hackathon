@@ -151,6 +151,10 @@ hear_the_people() { # until they are done
         # Only with UPDATE (then-update.sh).
         "@ update") the_update; echo >&"$to" ;;
         "@ saw "*) after_the_update "${line#@ saw }"; echo >&"$to" ;;
+        # Only with SHARED (then-shared.sh): the moment, a blank, and JSON.
+        "@ shared "*) line=${line#@ shared }
+            at_shared "${line%% *}" "${line#* }"
+            echo >&"$to" ;;
         *) echo "$line" ;;
         esac
     done

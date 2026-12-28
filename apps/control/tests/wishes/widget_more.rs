@@ -4,8 +4,11 @@
 use crate::browser::{APP, Shown, TRY};
 use crate::buttons::kept;
 use crate::stage::{BEN, play, settle};
-use crate::town::{CLOCK, NOT_OKAY, Person, SCRIPTS, STEPS, Town, fields, in_view, shown, typed};
-use control::frame::FORM_ID;
+use crate::town::{
+    CLOCK, NASTY_LINK, NOT_OKAY, NOTES, Person, SCRIPTS, STEPS, Town, fields, in_view, link_of,
+    shown, typed,
+};
+use control::frame::{FORM_ID, escape};
 use control::manage::wishes::words::{VERSION, WORDS};
 use http::{Request, Response};
 use yours_core::serves::AppVersion;
@@ -227,7 +230,11 @@ fn the_panel_says_when_we_look_at_the_words_and_who_judged_them() {
         settle().await;
         let page = looks(&town, &ben, APP, WISH).await;
         assert_eq!(said(&page, "data-state"), "working");
-        assert!(page.html.contains(&now("Is it okay?")), "{}", page.html);
+        assert!(
+            page.html.contains(&now("Checking your wish")),
+            "{}",
+            page.html
+        );
 
         town.porter.okay.hold(false);
         settle().await;
@@ -265,5 +272,69 @@ fn what_somebody_typed_on_an_old_page_is_still_there() {
         assert_eq!(said(&page, "data-goes"), "");
         assert_eq!(typed(&page), "Bigger, please.");
         assert_eq!(town.rows().await, before);
+    });
+}
+
+const FIRST_PAGE: &str = "New on the first page: ";
+const LOOK_AROUND: &str = "Look around, then decide.";
+
+/// The widget takes the place of the bar that says it, so the strip says it too. Red when it is off: nobody hears where their
+/// change is. The name comes from the AI's test and not from the page, and it is only a short text.
+#[test]
+fn the_strip_says_where_the_change_is_if_the_test_has_proved_it() {
+    play(async {
+        let nasty: String = link_of(NASTY_LINK).chars().take(60).collect();
+        let nasty = escape(&nasty);
+        for (words, says) in [
+            (NOTES, format!("{FIRST_PAGE}\"<bdi>My notes</bdi>\".")),
+            (NASTY_LINK, format!("{FIRST_PAGE}\"<bdi>{nasty}…</bdi>\".")),
+            // Its test opens the new page by its address, so nobody knows a link.
+            (STEPS, LOOK_AROUND.to_owned()),
+        ] {
+            let (town, ben) = wished(words).await;
+            let strip = looks(&town, &ben, TRY, WISH).await;
+            assert_eq!(said(&strip, "data-state"), "trying");
+            let text = strip.text();
+            assert!(strip.html.contains(&says), "{says} in {}", strip.html);
+            let both = [FIRST_PAGE, LOOK_AROUND].map(|one| text.contains(one));
+            assert_ne!(both[0], both[1], "{text}");
+        }
+    });
+}
+
+/// The version can't start, and the normal app stands beside the strip. Nothing is new there.
+#[test]
+fn the_strip_promises_nothing_new_beside_the_normal_app() {
+    play(async {
+        let (town, ben) = wished(NOTES).await;
+        let wish = town.made().await[0].id.clone();
+        town.stage()
+            .change_version(wish.as_str(), |row| row.cannot_start = true)
+            .await;
+        let strip = looks(&town, &ben, TRY, WISH).await;
+        assert_eq!(said(&strip, "data-state"), "trying");
+        for one in [FIRST_PAGE, LOOK_AROUND] {
+            assert!(!strip.text().contains(one), "{}", strip.text());
+        }
+    });
+}
+
+/// After a yes we name one way back, and it has to be there: this button, and this line in what it opens.
+#[test]
+fn the_way_back_is_where_we_say_it_is() {
+    play(async {
+        let (town, ben) = kept().await;
+        let page = looks(&town, &ben, APP, "/wish?kept").await;
+        let says =
+            "You can go back at any time: press \"Make a wish\" and choose \"The normal app\".";
+        assert!(page.text().contains(says), "{}", page.text());
+        assert_eq!(said(&page, "data-button"), "Make a wish");
+        let page = looks(&town, &ben, APP, WISH).await;
+        assert_eq!(said(&page, "data-button"), "Make a wish");
+        let to = page.all("form[action=\"/use\"] input[name=\"version\"]", "value");
+        assert_eq!(to, ["main"], "{}", page.html);
+        assert!(page.text().contains("The normal app"), "{}", page.text());
+        sends(&town, &ben, (APP, &page), "/use", &[]).await;
+        assert_eq!(*town.row(BEN).await.version(), AppVersion::Main);
     });
 }

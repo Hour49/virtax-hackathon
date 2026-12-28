@@ -229,6 +229,14 @@ class OneWish(unittest.TestCase):
         code, red, said = end_of_live([], [SHOWN], app="REFUSER=''\n")
         self.assertEqual((code, len(red)), (1, 1), said)
 
+    def test_with_two_kept_answers_only_the_other_two_have_to_be_asked(self):
+        anew = "REFUSER='' SHARED=yes ANEW='wish-code wish-cards'; shared_at_the_end() { echo \"asked about ${1##*/}\"; }\n"
+        code, red, said = end_of_live([SHOWN], [SHOWN], prompts=("wish-code", "wish-cards"), app=anew)
+        self.assertEqual((code, red), (0, []), said)
+        self.assertIn("asked about live.ledger", said)
+        code, red, said = end_of_live([SHOWN], [SHOWN], prompts=("wish-code",), app=anew)
+        self.assertEqual((code, len(red)), (1, 1), said)
+
     def test_live_sh_takes_the_teacher_only_with_an_update(self):
         for who, update in (("teacher-1", ""), ("pupil-3", "yes"), ("parent-2", "")):
             ran = subprocess.run(["bash", str(HERE / "live.sh")], capture_output=True, text=True, env={"PATH": os.environ["PATH"], "WISHER": who, "UPDATE": update})

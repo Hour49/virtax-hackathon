@@ -1,0 +1,169 @@
+[
+  {
+    "author": "teacher-1",
+    "build": null,
+    "cannot_start": false,
+    "family": "36b28a95b55f2fa59115badc01b657f6",
+    "id": "36b28a95b55f2fa59115badc01b657f6",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Show me who has missed two deadlines in a row."
+  },
+  {
+    "author": "teacher-1",
+    "build": null,
+    "cannot_start": false,
+    "family": "36b28a95b55f2fa59115badc01b657f6",
+    "id": "81594387409d6d73e2dbba79e5e75fda",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Show me who has missed two deadlines in a row."
+  },
+  {
+    "author": "teacher-1",
+    "build": {
+      "change": [
+        {
+          "content": "<?php\ndeclare(strict_types=1);\n\n$handler = static function (DataApi $api, array $me): string\n{\n    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {\n        throw new PageError('Open this page using a link.', 405);\n    }\n    // Only deadlines that have passed can be missed.\n    $past = array_values(array_filter($api->assignments(), fn(array $a): bool => $a['due_at'] < $me['now']));\n    usort($past, fn(array $a, array $b): int => [$a['due_at'], $a['id']] <=> [$b['due_at'], $b['id']]);\n    $handedIn = [];\n    foreach ($api->submissions() as $submission) {\n        $handedIn[$submission['assignment']][$submission['pupil']] = $submission;\n    }\n\n    $found = [];\n    foreach ($me['classes'] as $class) {\n        $tasks = array_values(array_filter($past, fn(array $a): bool => $a['class'] === $class['id']));\n        foreach ($class['pupils'] as $pupil) {\n            $inARow = [];\n            $previous = null;\n            foreach ($tasks as $task) {\n                $work = $handedIn[$task['id']][$pupil['id']] ?? null;\n                if ($work !== null && $work['submitted_at'] <= $task['due_at']) {\n                    $previous = null;\n                    continue;\n                }\n                if ($previous !== null) {\n                    $inARow[$previous['id']] = $previous;\n                    $inARow[$task['id']] = $task;\n                }\n                $previous = $task;\n            }\n            if ($inARow) {\n                $found[] = ['pupil' => $pupil, 'class' => $class, 'tasks' => $inARow];\n            }\n        }\n    }\n\n    echo '<p class=\"eyebrow\">CLASS OVERVIEW</p>'\n        . '<h1>Missed deadlines</h1>'\n        . '<p class=\"lead\">A deadline is missed when the work came late or not at all.</p>'\n        . '<section class=\"section\">'\n        . '<h2>Missed two deadlines in a row</h2>';\n    if (!$found) {\n        echo '<p class=\"empty\">No pupils to show.</p>';\n    } else {\n        echo '<ul class=\"cards\">';\n        foreach ($found as $entry) {\n            echo '<li class=\"panel\">'\n                . '<h3>' . h($entry['pupil']['name']) . '</h3>'\n                . '<p class=\"muted\">Class ' . h($entry['class']['name']) . '</p>';\n            foreach ($entry['tasks'] as $task) {\n                echo '<div class=\"section\">'\n                    . '<p><a href=\"/assignment?id=' . h($task['id']) . '\">' . h($task['title']) . '</a></p>'\n                    . '<p class=\"muted\">Due date and time: ' . h(when($task['due_at'])) . '</p>';\n                badge(work_status($task, $handedIn[$task['id']][$entry['pupil']['id']] ?? null, $me['now']));\n                echo '</div>';\n            }\n            echo '</li>';\n        }\n        echo '</ul>';\n    }\n    echo '</section>';\n    return 'Missed deadlines';\n};\nreturn ['menu' => 'Missed deadlines', 'roles' => ['teacher'], 'order' => 25, 'handler' => $handler];\n",
+          "file": "pages/missed-deadlines.php",
+          "kind": "new"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [
+            "Missed two deadlines in a row"
+          ],
+          "labels": [],
+          "links": [
+            "Missed deadlines"
+          ],
+          "records": []
+        },
+        "scenes": [
+          {
+            "as": "teacher-1",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Missed deadlines"
+                }
+              },
+              {
+                "expect_text": {
+                  "contains": "Ana Mără",
+                  "target": {
+                    "heading": "Missed two deadlines in a row"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Missed two deadlines in a row"
+                  },
+                  "text": "Dorian O'Vale"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Missed two deadlines in a row"
+                  },
+                  "text": "Élia Vânt"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Missed two deadlines in a row"
+                  },
+                  "text": "Nico Fenn"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Missed two deadlines in a row"
+                  },
+                  "text": "Lina Mără"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "Missed two deadlines in a row"
+                  },
+                  "text": "Sorin Pell"
+                }
+              }
+            ]
+          },
+          {
+            "as": "teacher-2",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "Missed deadlines"
+                }
+              },
+              {
+                "expect_status": 200
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Ana Mără"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Lina Mără"
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "page": true
+                  },
+                  "text": "Sorin Pell"
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_28937be74f5246f01241",
+      "files": {
+        "pages/missed-deadlines.php": "ed2d29aa0413c9ac4dd601b210bc2c527b42e9f00fe806580e78dcf9d155d819"
+      },
+      "hash": "8cb601d403d464d405b67495ace7c7f0e42e834a9542d5415a086ae732cc325f",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "wish-code-3"
+      },
+      "release": "release-2"
+    },
+    "cannot_start": false,
+    "family": "36b28a95b55f2fa59115badc01b657f6",
+    "id": "245ee367a4a6b8fe892f7e11b4cced78",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Show me who has missed two deadlines in a row."
+  }
+]

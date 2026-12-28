@@ -60,7 +60,7 @@ pub fn where_they_go(note: Option<&str>) -> String {
         .map(|line| format!("<p>{}</p>", escape(line)))
         .collect();
     if lines.is_empty() {
-        "<p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
+        "<p id=\"ai\">An AI service on the internet gets your words, exactly as you type them, and builds the change. \
          <strong>So no names, and nothing private.</strong></p>"
             .to_owned()
     } else {

@@ -50,6 +50,10 @@ trap 'ends 130' INT
 trap 'ends 143' TERM
 trap 'ends 129' HUP
 
+# Whether this script still runs, asked by a shell that it started. A kill of such a shell in its first moment can be lost, so each of them has to
+# notice the end by itself. `kill -0 $$` says yes to a zombie too, and a script stays one for as long as nobody has asked how it ended.
+runs() { local pid name state rest; read -r pid name state rest <"/proc/$$/stat" && [ "$state" != Z ]; } 2>/dev/null
+
 clock() { NOW=$((${EPOCHREALTIME/[.,]/} / 1000)); } # in thousandths of a second
 at() { # THOUSANDTHS after the film's begin: waits for that moment. A moment that has passed is not waited for
     local left rest
@@ -76,7 +80,7 @@ sign=$STAGE_RUN/the-take-may-end
 (
     # The film has begun when its file is there. If this script ends before that, nothing is moved.
     until [ -e "$STAGE_RUN/takes/$NAME.part.mp4" ]; do
-        kill -0 $$ 2>/dev/null || exit 1
+        runs || exit 1
         sleep 0.05
     done
     clock
