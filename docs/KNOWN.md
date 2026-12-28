@@ -11,7 +11,7 @@ State them plainly. The README and the video script are written from this file.
   were, one of them only because the AI refused to answer. Its person would read that we got no answer, and not why. **An AI wrote these sentences and the
   expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
   and ask again, as often as they like, and each question counts for the cap that all share.
-- **Whole wishes have run twice on virtax with that question and a real AI,** both on 28 December, with sentences that we had chosen and that had been built before. One is Mira's, for the film: it was built, kept, and rebuilt by the AI in an update ([its output](../evidence/golden-1/results/film-2026-12-28-185502.txt)).
+- **Whole wishes have run three times on virtax with that question and a real AI,** all on 28 December, with sentences that we had chosen and that had been built before. Two are Mira's, the same sentence twice, for the film: each time it was built, kept, and rebuilt by the AI in an update ([the first output](../evidence/golden-1/results/film-2026-12-28-185502.txt), [the second one](../evidence/golden-1/results/film-2026-12-28-203254.txt)).
   In [the other run](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
   the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured. So it shows that the stop works there, and not how
   often the AI judges right. All other stored runs and the recorded wishes are from before that question. A wish that was open when `control` was updated goes on without it.
@@ -553,7 +553,7 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below; the film run with Mira's sentence is counted apart): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below; the two film runs with Mira's sentence are counted apart): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
@@ -688,7 +688,7 @@ State them plainly. The README and the video script are written from this file.
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
     three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. `golden-1-2026-12-28-175758*`, 28 December: two sentences and seven questions, two of them about the cards and two whether a wish is okay.
-  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again. `film-2026-12-28-185502*`, 28 December, the run of the film: five questions, the first one whether the wish is okay, the last one to build it again.
+  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again. `film-2026-12-28-185502*` and `film-2026-12-28-203254*`, 28 December, the two runs for the film: five questions each, the first one whether the wish is okay, the last one to build it again.
   - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
     `live/team-app-2026-12-28-123615*`: one sentence and three questions.
   - All other tests of the builder use recorded or made-up answers.

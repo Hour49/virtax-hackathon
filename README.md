@@ -16,7 +16,7 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 ## What it does
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls).
-On virtax, Mira's wish went this whole way and through an update [once](evidence/golden-1/results/film-2026-12-28-185502.txt), counted apart from [those below](#what-ran-and-what-didnt-pass).
+On virtax, Mira's wish went this whole way and through an update [twice](evidence/golden-1/README.md#the-second-film-run-of-28-december), counted apart from [those below](#what-ran-and-what-didnt-pass).
 
 ### A wish
 
