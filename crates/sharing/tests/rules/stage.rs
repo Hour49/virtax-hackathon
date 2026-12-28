@@ -84,6 +84,7 @@ impl Stage {
                 wishes: versions.iter().map(named).collect(),
                 joined: BTreeSet::new(),
                 factory: Some(all_passed(build_of(&versions[0]))),
+                open: None,
             },
             everyone: vec![
                 uses("ana", "steps"),

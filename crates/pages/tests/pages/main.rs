@@ -1,6 +1,8 @@
 //! Pages at the limits of the reader, and pages that want to break it.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod hostile_pages;
+mod point;
 
 use hostile_pages::END;
 

@@ -42,7 +42,7 @@ use yours_core::ports::versions::{
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{
     Approval, Base, OldVersionSafety, Sharing, UpdateRecord, Verdict, VersionRecord,
@@ -180,6 +180,7 @@ through!(Ledger for FakeLedger {
     shared_wishes() -> Vec<SharedWish>, LedgerError;
     set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError;
     add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError;
+    change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> (), LedgerError;
     save_update(update: &'a UpdateRecord) -> (), LedgerError;
     replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
     #[plain] update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;

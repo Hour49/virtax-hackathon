@@ -7,9 +7,11 @@
 //! `work` goes on with the wishes: no page request ever does.
 
 mod forms;
+mod joined;
 mod locks;
 pub mod no_ai;
 pub mod panel;
+pub mod place;
 pub mod places;
 pub mod stands;
 mod widget;
@@ -21,6 +23,7 @@ use crate::router::field;
 use forms::Decision;
 use http::{Method, Request, Response};
 use locks::Locks;
+use place::{KnownNames, Spotted};
 use stands::{Answers, Built, Facts, Now, Page, Unclear};
 use std::sync::Arc;
 use words::parts::hidden;
@@ -33,6 +36,7 @@ use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::World;
 use yours_core::version::{VersionRecord, WishState};
+use yours_sharing::openings::Openings;
 use yours_wishes::accept::{Problem, Trials};
 use yours_wishes::build::{Builder, Card, Doing, End, Look, NotYet};
 
@@ -54,8 +58,12 @@ pub struct Parts {
     /// Only `take`, `look` and `waiting`. Everything else of it works on a wish.
     pub builder: Arc<Builder>,
     pub trials: Arc<Trials>,
+    /// Which changes of others somebody has joined, tries or could try (spec 13).
+    pub openings: Arc<Openings>,
     /// It hears about each new wish, and knows which ones wait.
     pub wishing: Arc<Wishing>,
+    /// For "Show us the place".
+    pub names: Arc<dyn KnownNames>,
     /// Without an AI nobody can make a wish. All the rest works.
     pub has_ai: bool,
     /// `Ai::note`, where the program is put together.
@@ -81,6 +89,10 @@ struct Asks<'a> {
     place: Place,
     /// The first label of the address in the frame beside the panel. Empty on `manage`, which has no frame.
     view: &'a str,
+    /// The place in the app that the wish is about.
+    spotted: Spotted,
+    /// The page in the frame can be asked for again, so somebody can show us a place on it.
+    can_point: bool,
 }
 
 impl Asks<'_> {
@@ -128,6 +140,8 @@ impl Wishes {
             session: &session,
             place: Place::Manage,
             view: "",
+            spotted: Spotted::Nothing,
+            can_point: false,
         };
         match at {
             (&Method::GET, "/") => self.first(asks).await,
@@ -150,7 +164,10 @@ impl Wishes {
             Ok(facts) => facts,
             Err(unclear) => return self.cant_show(asks, unclear),
         };
-        let the_app = facts.page_of_the_app();
+        let the_app = match self.with_joined(&facts, facts.page_of_the_app()).await {
+            Ok(the_app) => the_app,
+            Err(unclear) => return self.cant_show(asks, unclear),
+        };
         let page = match (self.page(&facts).await, asks.query("app")) {
             (Ok(page), Some(_)) if !page.now.is_open() => Ok(the_app),
             // A move leads here, so they have to see which app they use now. But one of their wishes can be open.
@@ -292,6 +309,11 @@ impl Wishes {
     }
 
     async fn page(&self, facts: &Facts) -> Result<Page, Unclear> {
+        let page = self.page_of_their_own(facts).await?;
+        self.with_joined(facts, page).await
+    }
+
+    async fn page_of_their_own(&self, facts: &Facts) -> Result<Page, Unclear> {
         let Some(wish) = facts.wish() else {
             return Ok(facts.page_of_the_app());
         };
@@ -372,7 +394,11 @@ impl Wishes {
             return self.made_on_app(shows, asks, number);
         }
         self.around(asks, number, role, |around| {
-            self.parts.frame.manage_page(&words::page(shows, around))
+            let mut page = words::page(shows, around);
+            if let Some(asks) = asks {
+                page.body += &self.to_others(asks);
+            }
+            self.parts.frame.manage_page(&page)
         })
     }
 
