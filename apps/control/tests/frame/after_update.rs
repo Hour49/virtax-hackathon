@@ -213,7 +213,7 @@ fn a_ledger_that_fails_tells_nobody_a_wrong_story() {
 /// All that we can say, word for word. The page in the frame has the same sentence as the bar.
 #[test]
 fn every_sentence_is_plain_and_says_why() {
-    use Notice::{AppUpdated, OldVersionStays, VersionCameAlong, VersionLeftBehind};
+    use Notice::{AppUpdated, OldVersionStays, TakenBack, VersionCameAlong, VersionLeftBehind};
     use WhyNot::{BuiltOnAnother, DidNotWork, LooksDifferent, NotSure};
     let kept = "This is the normal app. Your wish and everything you saved are kept.";
     let stays = "The app was updated. You keep your old version for now, because";
@@ -248,6 +248,10 @@ fn every_sentence_is_plain_and_says_why() {
             VersionLeftBehind(NotSure),
             format!("{left} we could not test it completely. {kept}"),
         ),
+        (
+            TakenBack,
+            "This change was taken back, so this is the normal app.".to_owned(),
+        ),
     ];
     for (notice, says) in cases {
         let page = OurPage::AfterUpdate { notice };
@@ -256,6 +260,7 @@ fn every_sentence_is_plain_and_says_why() {
             VersionCameAlong => "Your version came along",
             OldVersionStays(_) => "You keep your old version for now",
             VersionLeftBehind(_) => "Your version could not come along",
+            TakenBack => "This change was taken back",
             AppUpdated | Notice::VersionCannotStart => "The app is newer now",
         };
         let html = String::from_utf8(Pages.html(&page)).unwrap();

@@ -326,6 +326,11 @@ impl Stage {
 
     /// The part of a program that lets people join.
     pub fn joins(&self, places: &Arc<Places>, paper: &Arc<Paper>) -> Joins {
+        Joins::new(self.for_people(places, paper))
+    }
+
+    /// What everything works with that people press themselves.
+    pub fn for_people(&self, places: &Arc<Places>, paper: &Arc<Paper>) -> joins::Ports {
         fn seam<T>(inner: &Arc<T>, places: &Arc<Places>, paper: &Arc<Paper>) -> Arc<Seam<T>> {
             Arc::new(Seam {
                 inner: inner.clone(),
@@ -333,12 +338,12 @@ impl Stage {
                 paper: paper.clone(),
             })
         }
-        Joins::new(joins::Ports {
+        joins::Ports {
             store: seam(&self.live, places, paper),
             release: seam(&self.live, places, paper),
             ledger: seam(&self.ledger, places, paper),
             clock: self.clock.clone(),
-        })
+        }
     }
 
     pub fn access(&self, name: &str) -> PersonAccess {

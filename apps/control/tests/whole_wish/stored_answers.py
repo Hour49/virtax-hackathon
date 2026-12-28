@@ -3,7 +3,7 @@
 
 They are stored in evidence/ten-wishes: the test and the code in run/wish-03, and what the AI decided about this very code in
 cards/run/wish-03-product. It answers only the three questions that these answers were for: the same instructions to the byte,
-the same sentence, from a parent, at the first try, and the cards only for exactly the stored code. For anything else it says
+the same sentence, from the same role, at the first try, and the cards only for exactly the stored code. For anything else it says
 why in the file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It
 doesn't compare the app and the test school: whether the answers fit those is what the wish's own test and the steps of the
 cards find out.
@@ -15,6 +15,8 @@ It has the answers to a second sentence too, for `whole-wish.sh update`: those o
 is an error then. When the update asks for it again, the answer is the same code with the new names of release 2. **We have changed those names, and
 no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
 git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
+
+For `whole-wish.sh film` it has the four answers to the teacher's sentence, wish 1 of evidence/ten-wishes. An update gets that code with the new names, as above.
 
 And it has the answers to three sentences on the app of a package, from evidence/team-app-wishes. The code of one keeps small records under the ID that
 its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed.
@@ -34,7 +36,9 @@ import sys
 from pathlib import Path
 
 EVIDENCE = Path(__file__).resolve().parents[4] / "evidence"
-STORED, DECIDED = EVIDENCE / "ten-wishes/run/wish-03", EVIDENCE / "ten-wishes/cards/run/wish-03-product"
+# Wish 3, and the one of the teacher in the film (`whole-wish.sh film`).
+TEN = {name: (EVIDENCE / "ten-wishes/run" / name, EVIDENCE / "ten-wishes/cards/run" / f"{name}-product") for name in ("wish-03", "wish-01")}
+TEACHERS = "Show me who has missed two deadlines in a row."
 SECOND = "Show me one page with what my child still has to hand in."
 SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
 # On guests/team-app, by a guest, on 28 December 2026.
@@ -106,12 +110,14 @@ def stored(sentence, prompt):
         # Not the price in there: it is 0 for an answer that an earlier start of the same run had paid for.
         read, written = asked["input_tokens"], asked["output_tokens"]
         return PACKAGE_ROLES[name], text, read, written, 4 * read + 20 * written
-    result = json.loads((STORED / "result.json").read_text(encoding="utf-8"))
-    if sentence != result["words"]:
-        raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r} or {SECOND!r}")
-    folder, questions = STORED, result["questions"]
+    results = {name: json.loads((folder / "result.json").read_text(encoding="utf-8")) for name, (folder, _) in TEN.items()}
+    name = next((name for name, result in results.items() if result["words"] == sentence), None)
+    if not name:
+        raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {SECOND!r} or one of {[result['words'] for result in results.values()]}")
+    folder, result = TEN[name][0], results[name]
+    questions = result["questions"]
     if kind == "wish-cards":
-        folder = DECIDED
+        folder = TEN[name][1]
         questions = json.loads((folder / "result.json").read_text(encoding="utf-8"))["question"]
     [asked] = [one for one in questions if one["prompt"] == prompt]
     text = (folder / f"{kind}-try-1.txt").read_text(encoding="utf-8")
@@ -172,7 +178,7 @@ def answer(instructions, model, question, is_wrong=False, collides=False, unansw
     again = AGAIN & about.keys()
     # An update asks without the role: the earlier change shows for whom it is.
     is_code = prompt.startswith(("wish-code-", "app-wish-code-"))
-    is_the_update = is_code and sentence == SECOND and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about
+    is_the_update = is_code and sentence in (SECOND, TEACHERS) and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about
     if prompt.startswith("app-wish-code-") and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about and not unanswered:
         found = built_again(sentence, prompt, about)
         if found:
@@ -185,11 +191,11 @@ def answer(instructions, model, question, is_wrong=False, collides=False, unansw
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
     if prompt.startswith("wish-cards-"):
         # They say what this very code does. About another one they could be wrong, and their steps would still pass.
-        if about.get("THE CHANGE", "").strip() != (STORED / "wish-code-try-1.txt").read_text(encoding="utf-8").strip():
+        if about.get("THE CHANGE", "").strip() != stored(sentence, "wish-code-3")[1].strip():
             raise Unknown(f"{prompt}: THE CHANGE is not the stored code")
     if collides and is_code and sentence == SECOND:
         text = COLLIDES + text.removeprefix("CHANGE 1\n")
-    elif is_the_update and sentence == SECOND:
+    elif is_the_update and sentence in (SECOND, TEACHERS):
         for old, new in RENAMED.items():
             if old not in text:
                 raise Unknown(f"{prompt}: the stored code has no {old}")

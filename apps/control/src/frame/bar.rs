@@ -5,6 +5,7 @@ use super::{Frame, Place, SIGN_OUT};
 use crate::manage::map::MAP;
 use crate::manage::updates::UPDATES;
 use http::Request;
+use yours_core::ids::PersonId;
 use yours_core::ports::live::Session;
 
 impl Frame {
@@ -28,6 +29,11 @@ impl Frame {
             escape(&self.app_address()),
             self.deed_field(session, SIGN_OUT)
         )
+    }
+
+    /// Has the pages for the owner.
+    pub fn is_owner(&self, person: &PersonId) -> bool {
+        self.settings.owners.contains(person)
     }
 
     /// `https://app.<host>/`, for a link. With the scheme and the port of the settings. Not escaped.

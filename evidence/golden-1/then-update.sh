@@ -9,13 +9,25 @@
 #
 # It needs `updater` (the example golden-2-live), and PUBLIC, OWNER, WORDS and `database` as in live.sh.
 
-WISHER=parent-1
-OTHERS='parent-2 pupil-3 teacher-1' # everybody else who has a browser here
+WISHER=${WISHER:-parent-1}
+case $WISHER in # everybody else who has a browser here and opens the app after the update
+teacher-1) OTHERS=pupil-3 ;; # nobody says no then (people.js)
+*) OTHERS='parent-2 pupil-3 teacher-1' ;;
+esac
 LONGEST=${LONGEST:-45} # minutes for the update. One with four wishes took 6 to 13
 # Written down before the first run on virtax. No check depends on it. The first one is from before the rehearsal, which showed that it can't be.
 FIRST_GUESS='by itself'
 GUESS='rebuilt by the AI'
 what_we_knew() {
+    if [ "$WISHER" = teacher-1 ]; then
+        echo "            We chose the sentence ourselves, and we know what release 2 does to it: it has renamed the field that this wish reads. In the"
+        echo "            earlier update runs with this sentence (evidence/golden-2) git moved the wish, its page was an error, and the AI wrote it again."
+        if [ "${STORED:-}" = yes ]; then echo "            This is the rehearsal: the answers of the AI are stored ones, and virtax is a fake."
+        else echo "            The version of this run is written anew by the AI."; fi
+        echo "            The owner is a program. If a page looks different, it opens the question and says yes. The people are programs too."
+        echo "            Our guess: $GUESS."
+        return
+    fi
     echo "            We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the"
     echo "            label \"Deadline\", which release 2 has renamed. But the page of the wish shows it, and reads the field behind it."
     echo "            A rehearsal without virtax came before the first run, with a stored version of the same wish. Git moved that"
@@ -78,7 +90,7 @@ the_update() {
     what_we_knew
     echo "            $WISHER has version $wished. Machines, disks, networks, points: $(things "$RUN")"
     # Three groups: many saves for the copy, one a minute for the tests, and many for the switch. test_then_update.py works out how
-    # long each lasts. Nobody of them makes a wish or has a browser here, and nobody uses a number twice.
+    # long each lasts. Nobody of them makes a wish or opens the app in a browser after the update, and nobody uses a number twice.
     with_updater save_with 3000 1 25 2 pupil-2 pupil-4 pupil-6 teacher-2
     some_saves 4
     begun=$(ms) end=$(($(ms) + LONGEST * 60 * 1000))
@@ -137,7 +149,7 @@ no_save_is_lost() {
     with_updater nobody_sent_too_much "$database"
 }
 they_have_an_app_that_works() { # CASE
-    local release
+    local release what
     release=$(release_of_the_end)
     case $1 in
     'the old version is kept') release=release-1 ;;
@@ -152,7 +164,9 @@ they_have_an_app_that_works() { # CASE
     *)
         expect "rule 3: $WISHER opens their version, with all that was in the trial" "Your version: $WORDS, the menu of $release, with the whole wish: true" \
             "$(of_person "$WISHER" "\"$SAW, with the whole wish: \\(.seen == .tried and (.tried | length) > 0)\"")"
-        expect "rule 3: it has the task that was set a moment ago, and not the one that is handed in" "true false" "$(of_person "$WISHER" '"\(.open) \(.handed_in)"')" ;;
+        what='it has the task that was set a moment ago, and not the one that is handed in'
+        [ "$WISHER" != teacher-1 ] || what='it names everybody who has missed two deadlines, and not who handed in both tasks'
+        expect "rule 3: $what" "true false" "$(of_person "$WISHER" '"\(.open) \(.handed_in)"')" ;;
     esac
 }
 # The ledger is one side and virtax the other. A point belongs to the release that is live (its app and its school) or to a

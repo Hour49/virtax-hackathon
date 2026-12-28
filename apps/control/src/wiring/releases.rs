@@ -1,6 +1,8 @@
 //! Reads the owner's releases from a folder on our server (spec 05, "Where a release comes from").
 
+use super::Ports;
 use super::package::AppPackage;
+use crate::manage::wishes::place::KnownNames;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -11,10 +13,12 @@ use yours_core::Answer;
 use yours_core::formats::Label;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{
-    AppSource, AssetPath, Catalog, ContractName, Release, ReleaseError as Refused,
+    AppSource, AssetPath, Catalog, ContractName, LabelRename, Release, ReleaseError as Refused,
 };
 use yours_core::ids::{Hash, ReleaseId};
+use yours_core::ports::live::ReleaseState;
 use yours_core::ports::updates::{NewRelease, ReleaseError, Releases};
+use yours_core::serves::World;
 
 /// We read no more of a file than this. The source of an app is read piece by piece, whatever its size is.
 pub const MOST_BYTES: u64 = 1024 * 1024;
@@ -48,6 +52,14 @@ const OURS: [Contract; 2] = [
 
 /// What our app calls things before any wish.
 const NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
+/// More texts of our app that somebody can point at. **They are not in that file, because it is part of the questions to the AI,**
+/// and each stored answer belongs to a question to the letter. Both releases have them word for word.
+const ONLY_TO_POINT_AT: [&str; 4] = [
+    "Assignments to view",
+    "Messages to read",
+    "Status",
+    "Your classes",
+];
 
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
@@ -409,6 +421,74 @@ fn our_labels(names: &str) -> Result<BTreeSet<Label>, ReleaseError> {
     let names = serde_json::from_str(names);
     let Names { labels } = names.map_err(|error| failed("the names of our app", &error))?;
     Ok(labels)
+}
+
+/// What the app says today, for somebody who points at a place in it: the names of its links, headings and labels, with the
+/// renames of the live release.
+pub(super) struct NamesOfToday {
+    releases: Arc<dyn Releases>,
+    release: Arc<dyn ReleaseState>,
+    package: Option<Arc<AppPackage>>,
+}
+
+impl NamesOfToday {
+    pub fn new(ports: &Ports, package: Option<Arc<AppPackage>>) -> Self {
+        Self {
+            releases: ports.releases.clone(),
+            release: ports.release.clone(),
+            package,
+        }
+    }
+}
+
+impl KnownNames for NamesOfToday {
+    fn today(&self) -> Answer<'_, BTreeSet<String>, ReleaseError> {
+        Box::pin(async move {
+            let live = self.release.live(&World::Live).await;
+            let live = live.map_err(|error| failed("the live release", &error))?;
+            let (contract, renames) = match self.releases.release(&live.release).await {
+                Ok(release) => (Some(release.contract), release.label_renames),
+                // The first release can come from the settings, and nobody has written it down then.
+                Err(ReleaseError::Missing) => (None, vec![]),
+                Err(error) => return Err(error),
+            };
+            let names = match self.package.as_deref() {
+                Some(package) => all_names(package.names_of(contract))?,
+                None => {
+                    let mut names = all_names(NAMES)?;
+                    names.extend(ONLY_TO_POINT_AT.map(str::to_owned));
+                    names
+                }
+            };
+            Ok(names_today(&names, &renames))
+        })
+    }
+}
+
+fn names_today(names: &BTreeSet<String>, renames: &[LabelRename]) -> BTreeSet<String> {
+    let today = names.iter().map(|name| {
+        let renamed = renames.iter().find(|one| one.from.as_str() == name);
+        renamed
+            .map_or(name.as_str(), |one| one.to.as_str())
+            .to_owned()
+    });
+    today.collect()
+}
+
+fn all_names(names: &str) -> Result<BTreeSet<String>, ReleaseError> {
+    #[derive(serde::Deserialize)]
+    struct Names {
+        links: Vec<String>,
+        headings: Vec<String>,
+        labels: Vec<String>,
+    }
+    let names = serde_json::from_str(names);
+    let Names {
+        links,
+        headings,
+        labels,
+    } = names.map_err(|error| failed("the names of our app", &error))?;
+    Ok(links.into_iter().chain(headings).chain(labels).collect())
 }
 
 /// The rules of `contracts/release/README.md` that look at more than one field. Those of the renames are

@@ -41,6 +41,12 @@ State them plainly. The README and the video script are written from this file.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame. It can also draw a false wish widget
   there. A press in it does nothing on our server, but what somebody types there reaches the machine of that version. And it can ask its user to press the
   real "Keep it": what a yes changes stands above that button, and nothing else stops it.
+- **"Show us the place" can name the wrong place.** The names come from the page of the version, and a hostile one can put any of our known names on anything, or
+  move it with a style. So can somebody whose message begins with "Deadline: ". What goes to the AI is still only a word of our own list, and the person reads the line
+  before they press "Send". Places that only a wish has added have no name there, and neither has a page that is the answer to a form.
+- **While somebody points at a place, a copy of their page is in the memory of our program,** for 10 minutes at most (a starting value), one for each person. It is made
+  from a page of at most 5 MiB, with at most 1 MiB of its style files. No timer throws it away: after the 10 minutes nobody gets it any more, and it goes when the next page is opened or somebody points again.
+  A hostile version can write a page that takes us long to read: one of 484 KB took 0.33 to 0.36 s in three runs on a desktop PC (28 December). It is read on a thread that answers no requests, one page at a time for each person, but it still uses a processor core for that time.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
@@ -410,8 +416,19 @@ State them plainly. The README and the video script are written from this file.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login. Visitors who choose the same person
   there also share that person's 32 open pages and 50 messages a day.
-- Sharing a version is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
-  rows in Postgres. `control` doesn't call it yet. The factory isn't built either, so no real version can get as far as the owner's yes.
+- **Others can use a change that one person has kept, each in a machine of their own** ([spec 13](specs/13-shared-branch.md)). It has run offline only, with fakes for
+  virtax, and in the class app only. At most five people ever join one change, and two clicks at the same moment can make it six.
+  - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a
+    pupil's name. A teacher's change can send what it sees to that teacher's pupils and their parents as a message, and to another teacher of the class as an
+    assignment. An owner reads its code before others get it. That lowers this and does not remove it: a review can miss code that hides well.
+    Letters that look like others, such as a Cyrillic "а" in a name, are not marked on the owner's page.
+  - One hostile wish now gets several machines, and two are enough to hold every connection to the database (X11c). Before, that took two people with a wish each.
+  - Only people with the author's role can use it. We look at both roles at each click that leads into the change. If a role changes while somebody uses it,
+    without a click, nobody looks.
+  - After an update, whoever came along uses a build that no owner has read. The owner's page says how many they are, and nobody new gets it until the owner has read it.
+  - If the records of one person are lost in the test of an update, the new build fails for everybody who uses the change, its author too.
+- Several people in one machine is rules and tests so far, and no page uses it. The tests run on fakes, with the ledger in SQLite and with the people's
+  rows in Postgres. The factory isn't built either, so no real version can get as far as the owner's yes to a shared machine.
 - Whoever uses a version made from somebody else's wish can't make a wish of their own on top of it yet. Their page
   says so in place of the form, with a way back to the normal app.
 - When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
@@ -513,7 +530,7 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
   their own. No real person has done that on virtax yet, and none has seen an update.
-- Not built yet: the pages for sharing a version, and the tool for the final measurements. The owner's page
+- Not built yet: the pages for a machine that several people share, and the tool for the final measurements. The owner's page
   about an update has been used on virtax only by our programs: most of them send requests to it, and in run 15, the filmed one, a script pressed its buttons in a browser. No person has used it there.
 - The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 18, with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In runs 17 and 18 all three came along. In the ten runs before them, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
@@ -639,7 +656,7 @@ State them plainly. The README and the video script are written from this file.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
-  offline. The other buttons there have the same two defences and a test each. There is no "approve" button yet.
+  offline. The other buttons there have the same two defences and a test each, also those of the owner for a change that others can use.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
   runs on virtax. In the last four runs we could also show that the size of a fork is why: without that defence both attacks worked
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits

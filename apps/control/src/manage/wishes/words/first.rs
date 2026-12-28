@@ -30,7 +30,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     if waits {
         below += &waiting(changes);
     }
-    below += &apps(&page.apps, can_ask.then_some("/?"), around);
+    below += &apps(&page.apps, can_ask.then_some("/?"), "", around);
     if matches!(page.now, Now::Own { .. } | Now::Normal) {
         below += &another(page, around);
     }
@@ -46,7 +46,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
 pub fn only_the_app(page: &Page, around: &Around<'_>) -> Told {
     let below = [
         about(page, around),
-        apps(&page.apps, None, around),
+        apps(&page.apps, None, "", around),
         UNKNOWN.to_owned(),
         earlier(&page.earlier, false),
     ];
@@ -367,12 +367,15 @@ pub fn once_more(no: &No) -> &'static str {
 }
 
 /// Whoever has only the normal app is not asked. `ask`: where the form for a wish is, as `ask_again` wants it, if one would be taken.
-pub fn apps(apps: &[App], ask: Option<&str>, around: &Around<'_>) -> String {
+pub fn apps(apps: &[App], ask: Option<&str>, share: &str, around: &Around<'_>) -> String {
     if apps.is_empty() {
         return String::new();
     }
     let lines = apps.iter().map(|app| {
-        let is = choice(app, ask, around);
+        let mut is = choice(app, ask, around);
+        if app.is == Choice::InUse && app.version != AppVersion::Main {
+            is += share;
+        }
         match &app.words {
             Some(words) => line(words, &is),
             None => format!("<li><p>The normal app</p>{is}</li>"),
