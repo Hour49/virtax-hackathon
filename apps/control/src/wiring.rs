@@ -26,6 +26,7 @@ use crate::manage::wishes::no_ai::NoAi;
 use crate::manage::wishes::work::{self, Settling, Wishing};
 use crate::manage::wishes::{self, Wishes};
 use crate::router::{self, Router};
+use crate::shell::data::DataEndpoint;
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, NoAnswer, Site, Sites};
 use crate::shell::work::{Jobs, Work};
@@ -485,9 +486,24 @@ pub struct Parts {
     pub owners_update: Option<Arc<OwnersUpdate>>,
     /// The program's own connection, only to read through it, so that nobody opens the file a second time.
     pub ledger: Arc<dyn Ledger>,
-    pub doorman_key: Secret<String>,
+    /// These two only through `data_endpoint`, so that no program can forget the second one.
+    doorman_key: Secret<String>,
     /// What the data endpoint speaks. `None`: the class app.
-    pub contracts: Option<Contracts>,
+    contracts: Option<Contracts>,
+}
+
+impl Parts {
+    /// Where the doorman brings the questions of the apps. The product, the programs of the live runs and their
+    /// rehearsals all take this one.
+    pub fn data_endpoint(&self) -> DataEndpoint {
+        let (key, access) = (self.doorman_key.clone(), self.access.clone());
+        DataEndpoint::new(key, access, self.contracts.clone())
+    }
+
+    /// What the doorman has to say.
+    pub fn doorman_key(&self) -> &Secret<String> {
+        &self.doorman_key
+    }
 }
 
 fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {

@@ -5,7 +5,6 @@
 use crate::planted;
 use crate::savers::now;
 use control::frame::StartSteps;
-use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
@@ -95,17 +94,16 @@ pub async fn serve(settings: &Settings, steps: PathBuf) {
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let port = settings.public_address.port();
+    let begins = StartSteps::of(!settings.package.is_empty());
+    let parts = connect(settings, port, &begins).await.unwrap();
+    let endpoint = parts.data_endpoint();
     let Parts {
-        access,
         sites,
         work,
         owners_update,
-        doorman_key,
         ledger,
         ..
-    } = connect(settings, port, &StartSteps::default())
-        .await
-        .unwrap();
+    } = parts;
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
@@ -113,7 +111,7 @@ pub async fn serve(settings: &Settings, steps: PathBuf) {
         },
         Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(doorman_key, access)),
+            site: Arc::new(endpoint),
         },
         work,
         settings.limits,

@@ -353,7 +353,7 @@ impl Stage {
             live.clone(),
             vec![],
         ));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         let line = Line::to(endpoint);
         let (old, new) = (release_of(OLD, "a"), release_of(NEW, "b"));
         for (one, host) in [(&old, OLD), (&new, NEW)] {

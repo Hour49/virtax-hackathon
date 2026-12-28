@@ -3,6 +3,7 @@
 use control::shell::data::{DataEndpoint, KEY_HEADER, MACHINE_HEADER};
 use control::shell::site::Site;
 use http::Request;
+use std::net::SocketAddr;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, ToSocketAddrs};
@@ -24,13 +25,28 @@ fn data_address() -> String {
 pub struct Line {
     one: tokio::sync::Mutex<()>,
     whose: Mutex<Option<MachineId>>,
-    endpoint: Mutex<Option<Arc<DataEndpoint>>>,
+    answers: Mutex<Option<Answers>>,
+}
+
+/// Who answers the questions for data.
+#[derive(Clone)]
+enum Answers {
+    Endpoint(Arc<DataEndpoint>),
+    /// A program that listens there, as `control` does for the doorman. Only the rehearsals of golden path 1 have one.
+    #[allow(dead_code)]
+    At(SocketAddr),
 }
 
 impl Line {
     /// From now on, this one answers.
     pub fn answers_with(&self, endpoint: DataEndpoint) {
-        *self.endpoint.lock().unwrap() = Some(Arc::new(endpoint));
+        *self.answers.lock().unwrap() = Some(Answers::Endpoint(Arc::new(endpoint)));
+    }
+
+    /// From now on, the questions go to this address, as the doorman brings them.
+    #[allow(dead_code)]
+    pub fn asks_at(&self, data: SocketAddr) {
+        *self.answers.lock().unwrap() = Some(Answers::At(data));
     }
 
     /// A page of the app at this address, for a visit to one of its machines.
@@ -127,6 +143,23 @@ fn split(bytes: &[u8]) -> Option<Parts> {
     ))
 }
 
+/// The whole answer of the program at this address.
+async fn brings(data: SocketAddr, request: &Request<Vec<u8>>) -> Vec<u8> {
+    let mut head = format!("{} {} HTTP/1.1\r\n", request.method(), request.uri());
+    for (name, value) in request.headers() {
+        if name != "connection" {
+            head += &format!("{name}: {}\r\n", value.to_str().unwrap());
+        }
+    }
+    head += "connection: close\r\n\r\n";
+    let mut control = TcpStream::connect(data).await.unwrap();
+    let whole = [head.as_bytes(), request.body()].concat();
+    control.write_all(&whole).await.unwrap();
+    let mut answer = Vec::new();
+    control.read_to_end(&mut answer).await.unwrap();
+    answer
+}
+
 async fn answer(mut app: TcpStream, line: Arc<Line>) {
     let mut bytes = Vec::new();
     let (first, headers, body) = loop {
@@ -150,8 +183,16 @@ async fn answer(mut app: TcpStream, line: Arc<Line>) {
     let request = request
         .header(KEY_HEADER, DOORMAN)
         .header(MACHINE_HEADER, machine.as_str());
-    let endpoint = line.endpoint.lock().unwrap().clone().unwrap();
-    let answer = endpoint.answer(request.body(body).unwrap()).await;
+    let request = request.body(body).unwrap();
+    let answers = line.answers.lock().unwrap().clone().unwrap();
+    let endpoint = match answers {
+        Answers::Endpoint(endpoint) => endpoint,
+        Answers::At(data) => {
+            let _ = app.write_all(&brings(data, &request).await).await;
+            return;
+        }
+    };
+    let answer = endpoint.answer(request).await;
     let mut head = format!("HTTP/1.1 {}\r\nConnection: close\r\n", answer.status());
     for (name, value) in answer.headers() {
         if !["connection", "content-length"].contains(&name.as_str()) {

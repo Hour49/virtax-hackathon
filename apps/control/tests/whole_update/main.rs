@@ -20,7 +20,6 @@ mod wishes;
 use apps::{ClassApp, source};
 use browser::Browser;
 use control::frame::StartSteps;
-use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{LiveSchool, Outside, Real, Settings};
@@ -150,15 +149,15 @@ impl Server {
         let steps = StartSteps::default();
         let parts = live::start(self.real(), platform, streams, router, owners, &steps).await;
         let parts = parts.unwrap();
-        let endpoint = || DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone());
-        self.line.answers_with(endpoint());
+        self.line.answers_with(parts.data_endpoint());
+        let endpoint = parts.data_endpoint();
         let public = Entrance {
             door: Box::new(door),
             site: Arc::new(Public::new(&self.settings.host, parts.sites)),
         };
         let data = Entrance {
             door: Box::new(TcpListener::bind("127.0.0.1:0").await.unwrap()),
-            site: Arc::new(endpoint()),
+            site: Arc::new(endpoint),
         };
         Open {
             browser: Browser { address },

@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 END_IT = HERE.parent / "end-it"
 ADDRESS = "past-us"
-OURS, SHARED = ("page.css", "page.js"), ("wasi.js", "worker.js")
+OURS, SHARED = ("page.css", "page.js"), ("look.css", "wasi.js", "worker.js")
 # The marks of the frames, and the names of the five worlds in the recording.
 WORLDS = {"old": "a", "old_again": "a2", "old_with_wish": "a_plus", "new": "b", "new_with_wish": "b_plus"}
 
@@ -143,6 +143,8 @@ def write(out, page, styles, wasm):
         for where, names in ((HERE, OURS), (END_IT, SHARED)):
             for name in names:
                 shutil.copyfile(where / name, folder / name)
+        for name, file in end_it.FROM_THE_FRONT.items():
+            shutil.copyfile(file, folder / name)
         for name, body in styles.items():
             (folder / name).write_bytes(body)
         shutil.copyfile(wasm, folder / "past-us.wasm")

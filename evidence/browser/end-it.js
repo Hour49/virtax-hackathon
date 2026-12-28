@@ -12,7 +12,7 @@ import { BROWSERS } from "./browsers.js";
 
 const here = (path) => new URL(path, import.meta.url).pathname;
 const SITE_RULE = "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const SIZES = [[1920, 1080], [1280, 800], [390, 844]];
 /** A program that starts and fails: `_start` is one instruction, `unreachable`. */
 const FAILS = Buffer.from("0061736d01000000010401600000030201000503010001" + "071302066d656d6f72790200065f73746172740000" + "0a05010300000b", "hex");

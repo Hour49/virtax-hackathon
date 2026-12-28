@@ -5,16 +5,15 @@ use crate::docker::{Container, Docker};
 use crate::virtax::Virtax;
 use crate::wire::Line;
 use control::frame::StartSteps;
-use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
-use control::shell::settings::{Outside, Real, Settings};
+use control::shell::settings::{LiveSchool, Outside, Real, Settings};
 use control::shell::site::Public;
 use control::updates::OwnersUpdate;
 use control::wiring::alone::Alone;
 use control::wiring::databases::Databases;
 use control::wiring::live::{self, Live};
 use control::wiring::releases::ReleaseFolder;
-use control::wiring::{Ports, mount, visitors};
+use control::wiring::{Parts, Ports, WiringError, mount, visitors};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -41,7 +40,8 @@ pub fn setting(name: &str) -> String {
 pub struct Server {
     pub settings: Settings,
     pub virtax: Arc<Virtax>,
-    line: Arc<Line>,
+    /// On which the apps ask for data.
+    pub line: Arc<Line>,
     app: ClassApp,
 }
 
@@ -50,6 +50,7 @@ pub struct Open {
     pub address: SocketAddr,
     /// Its own connection. Whoever opens the file a second time holds up its commits.
     pub ledger: Arc<dyn Ledger>,
+    /// What the owner's pages work with.
     pub update: Option<Arc<OwnersUpdate>>,
     shell: Shell,
     /// The ledger is ours until then.
@@ -136,29 +137,36 @@ impl Server {
         real(&self.settings)
     }
 
+    /// `wiring::connect`, with containers in the place of virtax.
+    pub async fn connects(&self, port: u16, steps: &StartSteps) -> Result<Parts, WiringError> {
+        let router = visitors(&self.settings, port);
+        let (platform, streams) = (self.virtax.clone(), self.virtax.clone());
+        let owners = self.settings.owners.clone();
+        live::start(self.real(), platform, streams, router, owners, steps).await
+    }
+
+    /// What the program `first-database` does.
+    pub async fn makes_the_database(&self) -> Result<MachineId, WiringError> {
+        let (platform, streams) = (self.virtax.clone(), self.virtax.clone());
+        live::first_database(self.real(), LiveSchool::Test, platform, streams).await
+    }
+
     /// As `main` puts it together.
     pub async fn opens(&self) -> Open {
         let alone = Alone::with(&self.real().ledger_file).unwrap();
         let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = door.local_addr().unwrap();
-        let router = visitors(&self.settings, address.port());
-        let (platform, streams) = (self.virtax.clone(), self.virtax.clone());
-        let owners = self.settings.owners.clone();
         let steps = StartSteps::default();
-        let parts = live::start(self.real(), platform, streams, router, owners, &steps).await;
-        let parts = parts.unwrap();
-        let endpoint = || {
-            DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone())
-                .with_app(parts.contracts.clone())
-        };
-        self.line.answers_with(endpoint());
+        let parts = self.connects(address.port(), &steps).await.unwrap();
+        self.line.answers_with(parts.data_endpoint());
+        let endpoint = parts.data_endpoint();
         let public = Entrance {
             door: Box::new(door),
             site: Arc::new(Public::new(&self.settings.host, parts.sites)),
         };
         let data = Entrance {
             door: Box::new(TcpListener::bind("127.0.0.1:0").await.unwrap()),
-            site: Arc::new(endpoint()),
+            site: Arc::new(endpoint),
         };
         Open {
             address,

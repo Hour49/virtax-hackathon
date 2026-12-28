@@ -175,13 +175,15 @@ function draw() {
   strip.height = Math.round(high * scale);
   const pen = strip.getContext("2d");
   pen.scale(scale, scale);
-  const colours = { untried: colour("--line"), none: colour("--off"), old: colour("--off"), new: colour("--strong"), lost: colour("--bad") };
+  const colours = { untried: colour("--soft"), none: colour("--off"), old: colour("--text"), new: colour("--strong"), lost: colour("--bad") };
   for (const [number] of places) {
     const how = hows.get(number) ?? "untried", x = edge(number - 1) * wide, size = edge(number) * wide - x;
     const tall = (high - 10) * HEIGHTS[how];
     pen.fillStyle = colours[how];
+    pen.globalAlpha = how === "untried" ? 0.45 : 1;
     pen.fillRect(x, high - tall, Math.max(size - (size > 3 ? 1.5 : 0.2), 0.8), tall);
   }
+  pen.globalAlpha = 1;
   if (!result.hidden) {
     const x = middle(Number(result.dataset.result)) * wide;
     pen.fillStyle = colour("--text");
@@ -356,7 +358,6 @@ function listen() {
   all.addEventListener("click", () => tryAll().catch(fails));
   off.addEventListener("change", begin);
   new ResizeObserver(draw).observe(strip);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 }
 
 async function start() {

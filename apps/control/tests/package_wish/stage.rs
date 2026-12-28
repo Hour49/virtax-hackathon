@@ -206,8 +206,8 @@ impl Stage {
             vec![],
         );
         let access = Arc::new(access.with_app(live.clone()));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
-        let endpoint = endpoint.with_app(Some(folder.contract.clone().into()));
+        let contract = Some(folder.contract.clone().into());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), contract);
         let image = format!("team-app@sha256:{}", "a".repeat(64));
         let reference = ImageRef::new(image).unwrap();
         let source = AppSource::Image { reference };

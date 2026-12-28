@@ -396,10 +396,10 @@ async fn offline_connects_without_anything_outside_and_with_a_new_key_each_time(
     let settings = Settings::read(OFFLINE, &no_environment).unwrap();
     let first = connect(&settings, 8080, &StartSteps::default())
         .await
-        .map(|parts| parts.doorman_key);
+        .map(|parts| parts.doorman_key().clone());
     let second = connect(&settings, 8080, &StartSteps::default())
         .await
-        .map(|parts| parts.doorman_key);
+        .map(|parts| parts.doorman_key().clone());
     let (first, second) = (first.unwrap(), second.unwrap());
     assert!(first.expose().len() >= 32);
     assert_ne!(first.expose(), second.expose());

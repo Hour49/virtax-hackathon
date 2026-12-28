@@ -2,17 +2,22 @@
 
 use crate::school::{ask, between};
 use control::frame::{FORM_ID, SIGN_IN, StartSteps, TestPerson};
+use control::shell::data::{KEY_HEADER, MACHINE_HEADER};
 use control::shell::settings::{Outside, Problem, Settings, SettingsError};
+use control::shell::site::Site;
 use control::wiring::package::{AppPackage, Hosted};
 use control::wiring::{Parts, WiringError, connect};
+use http::Request;
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tempfile::TempDir;
+use yours_access::ActivePage;
 use yours_core::access::Role;
+use yours_core::ids::RequestId;
 use yours_core::serves::World;
-use yours_testkit::build::release;
+use yours_testkit::build::{Visitor, release};
 use yours_testkit::live::FakeLive;
 
 const OFFLINE: &str = include_str!("../../profiles/offline.json");
@@ -92,10 +97,6 @@ fn both_profiles_can_name_a_package_and_none_means_the_class_app() {
 #[tokio::test]
 async fn control_starts_with_a_package_and_its_people_can_sign_in() {
     let parts = starts(&team_app()).await.unwrap();
-    assert_eq!(
-        parts.contracts.as_ref().unwrap().newest().name(),
-        "team-app-v1"
-    );
     let (app, host) = (&parts.sites.app, "app.localhost:8080");
     let page = ask(app, "GET /", host, "", "").await;
     for title in ["Admin", "Admin, member", "Guest", "Member"] {
@@ -120,6 +121,49 @@ async fn control_starts_with_a_package_and_its_people_can_sign_in() {
 
     let door = ask(app, "GET /", "localhost:8080", "", "").await;
     assert!(!door.contains("school"), "{door}");
+}
+
+/// What one page of this person hears at the data address of the program.
+async fn asks_for_data(parts: &Parts, who: &str, path: &str) -> u16 {
+    let mut visitor = Visitor::new(who);
+    // The one of the profile `offline`.
+    visitor.release = release("offline-1");
+    parts.ledger.save_machine(&visitor.machine()).await.unwrap();
+    let mut pass = visitor.pass();
+    // Each page is opened once.
+    let name = format!("request{}", path.replace(['/', '.'], "-"));
+    pass.request = RequestId::new(name).unwrap();
+    let page = ActivePage {
+        pass,
+        world: World::Live,
+        may_write: true,
+        form: None,
+        fixed_time: None,
+    };
+    let pass = parts.access.open(page).unwrap();
+    let request = Request::get(path)
+        .header(KEY_HEADER, parts.doorman_key().expose())
+        .header(MACHINE_HEADER, "machine-1")
+        .header("x-app-pass", pass.expose());
+    let endpoint = parts.data_endpoint();
+    let answer = endpoint.answer(request.body(Vec::new()).unwrap()).await;
+    answer.status().as_u16()
+}
+
+/// The first run of the team app on virtax failed because its program had left the contract out here: then these are the
+/// addresses of the class app, and every page of the app is refused.
+#[tokio::test]
+async fn the_data_address_of_a_program_speaks_the_contract_of_its_package() {
+    let parts = starts(&team_app()).await.unwrap();
+    let who = "ilse-marrow";
+    assert_eq!(asks_for_data(&parts, who, "/v1/me.get").await, 200);
+    assert_eq!(asks_for_data(&parts, who, "/v1/me").await, 403);
+
+    let class_app = settings(OFFLINE, &[]).unwrap();
+    let parts = connect(&class_app, 8080, &StartSteps::default()).await;
+    let parts = parts.unwrap();
+    assert_eq!(asks_for_data(&parts, "pupil-1", "/v1/me").await, 200);
+    assert_eq!(asks_for_data(&parts, "pupil-1", "/v1/me.get").await, 403);
 }
 
 #[test]
