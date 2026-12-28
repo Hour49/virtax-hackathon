@@ -155,8 +155,8 @@ code and two for the cards. Both wishes for the page were ready at the first try
 - **What that does not show:** how often the AI stops a harmful wish, or lets one pass. It is one sentence, once. An agent had chosen it, and one like it was among the 30 of [the measured run](../wish-okay/README.md), so we nearly knew how it would end.
 - **The owner's checks passed for both wishes,** and now the output says so itself. So nobody has seen their warning on virtax yet, and nobody pressed "Not like this" on a card.
 - The cards were on the page, three for each of the two wishes ([the first page](results/golden-1-2026-12-28-175758/shots/01-parent-1-ready.png), [the second](results/golden-1-2026-12-28-175758/shots/05-parent-2-ready.png)). [The trial](results/golden-1-2026-12-28-175758/shots/02-parent-1-tries.png), [their own app](results/golden-1-2026-12-28-175758/shots/04-parent-1-own.png).
-- **Beside it:** when the run began, a CI job of another project was still running on the same computer, in a container with a browser of its own. It ended at 17:58:36 UTC, before the first person opened a page. The line `beside` in the output was written before the start and doesn't say that.
-- The wishes were made on the page "My wishes".
+- **Beside it:** when the run began, a CI job of another project was still running on the same computer, in a container with a browser of its own. It ended at 17:58:36 UTC, before the first person opened a page. The line `beside` in the output names it, but was written before the start, so it doesn't say that it ended.
+- The wishes were made on the page "My wishes". The panel beside the app ([spec 12](../../docs/specs/12-wish-widget.md)) is newer than this run and was not in its commit.
 - We looked at all eight pictures of the run. They show the top of each page only.
 
 The [kept files](results/golden-1-2026-12-28-175758) are those of the fourth run, with the page after the yes and the one of the wish that was stopped.
