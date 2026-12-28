@@ -212,6 +212,18 @@ html { scroll-behavior: smooth; }
 .units .asked { background: linear-gradient(135deg, var(--on-sky) 50%, transparent 50%); }
 .half h2 { font-size: clamp(28px, 2.6vw, 38px); }
 pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; padding: 16px 18px; margin: 0 0 18px; overflow-x: auto; font: 500 15px/1.6 Mono, ui-monospace, monospace; }
+.cinema { background: var(--earth); color: var(--on-earth); }
+.cinema :focus-visible { outline-color: var(--on-earth); }
+.cinema { --width: min(100% - 2 * clamp(16px, 4vw, 56px), min(1440px, max(320px, (100svh - 176px) * 16 / 9))); }
+.cinema .bar { position: static; align-items: baseline; pointer-events: auto; width: var(--width); margin: 0 auto; padding-inline: 0; }
+.cinema .bar a + a { text-decoration: underline; text-underline-offset: .22em; }
+.cinema main { width: var(--width); margin: 0 auto; padding-bottom: 72px; }
+.cinema h1 { font-size: clamp(24px, 2.4vw, 34px); margin-bottom: 16px; }
+.cinema video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--deep); box-shadow: 0 0 0 1.5px var(--earth-3); }
+.about { display: grid; grid-template-columns: 1fr 1fr; gap: 8px clamp(32px, 5vw, 80px); margin-top: 32px; }
+.about p { font-size: 18px; line-height: 1.42; margin-bottom: 14px; text-wrap: pretty; }
+.about .small { font-size: 16px; color: var(--on-earth-quiet); }
+.about a { color: var(--on-earth); text-underline-offset: .22em; }
 @media (max-width: 1250px) {
   #steps li:not([aria-current]) { display: none; }
   .tight #see.lead { font-size: 17px; line-height: 1.3; }
@@ -223,9 +235,16 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
   #break { padding-top: 66px; }
   .cue { top: 6px; }
   .bar nav { gap: 16px; }
-  .bar nav > a { display: none; }
-  .code { flex-direction: row-reverse; }
-  .code small { font-size: 13px; }
+  .bar nav > a:not(.film) { display: none; }
+  /* The note stands under "Code", because the film's link needs the room beside it. */
+  .code { position: relative; }
+  .code small { position: absolute; right: 0; top: 100%; font-size: 12px; line-height: 1.1; }
+  .film { white-space: nowrap; font-size: 15px; }
+  .bar:has(.film) { gap: 10px; }
+  .bar nav { align-items: baseline; }
+  .about { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
+  .about p { font-size: 17px; }
+  .cinema { --width: calc(100% - 32px); }
   .part, .part.last { grid-template-columns: minmax(0, 1fr); gap: 22px; min-height: 0; padding-block: 44px 52px; align-items: start; }
   .part p { font-size: 17px; margin-bottom: 10px; }
   .part h2 { margin-bottom: 12px; }
@@ -246,7 +265,7 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
   body { font-size: 16px; }
   #above { top: 52px; }
   #see { font-size: 18px; }
-  #see.lead { font-size: 17px; margin-top: 8px; }
+  #see.lead { font-size: 17px; margin-top: 3px; }
   #zoom { width: auto; right: 0; bottom: auto; padding: 60px 16px 10px; border: 0; border-bottom: 1.5px solid var(--earth-3); }
   #below.small p { font-size: 16px; line-height: 1.3; }
   #below.small .go { position: absolute; right: 16px; top: -32px; margin: 0; padding: 8px 12px 9px; font-size: 15px; }
@@ -263,7 +282,7 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
   .bar { padding-block: 16px; }
   .words { width: auto; right: 16px; }
   .words p { font-size: 17px; }
-  h1 { font-size: 32px; }
+  h1 { font-size: 32px; margin-top: 5px; }
   .go { margin-top: 12px; padding: 11px 18px 12px; }
   .strip b { font-size: 14px; }
   .strip.large { font-size: 20px; min-height: 0; }

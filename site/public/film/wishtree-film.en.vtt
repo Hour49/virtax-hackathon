@@ -1,0 +1,227 @@
+WEBVTT
+
+NOTE Wishtree: apps that become yours. The film's subtitles are its spoken words (an AI voice).
+
+1
+00:00:00.400 --> 00:00:03.076
+One school app, one address, four people.
+
+2
+00:00:03.076 --> 00:00:05.628
+Three of them have a version of their own,
+
+3
+00:00:05.628 --> 00:00:07.511
+and each began as one sentence.
+
+4
+00:00:07.511 --> 00:00:10.530
+Behind each is a virtual machine of its own.
+
+5
+00:00:10.530 --> 00:00:12.804
+All their data goes through one door.
+
+6
+00:00:12.804 --> 00:00:14.939
+This is Wishtree.
+
+7
+00:00:15.400 --> 00:00:17.318
+A test program plays a parent
+
+8
+00:00:17.318 --> 00:00:19.700
+and asks for one page with her week.
+
+9
+00:00:19.700 --> 00:00:24.299
+An AI writes the change, and a check that fails without it.
+
+10
+00:00:26.500 --> 00:00:28.478
+She tries it,
+
+11
+00:00:30.500 --> 00:00:32.512
+and says yes.
+
+12
+00:00:34.400 --> 00:00:36.700
+Below, the check runs on fresh forks:
+
+13
+00:00:36.700 --> 00:00:40.493
+first without the change, where it has to fail, then with it.
+
+14
+00:00:40.493 --> 00:00:43.087
+Her trial is a fork of the tested build.
+
+15
+00:00:43.087 --> 00:00:45.047
+Her yes builds nothing again.
+
+16
+00:00:45.047 --> 00:00:47.400
+What she tried is what she keeps.
+
+17
+00:00:47.800 --> 00:00:50.318
+Then the app itself gets a new release.
+
+18
+00:00:50.318 --> 00:00:54.811
+Here custom versions die: git merged ours without a conflict,
+
+19
+00:00:54.811 --> 00:00:56.800
+and a page was unavailable.
+
+20
+00:00:57.200 --> 00:01:01.390
+virtax takes a snapshot of the running database, with its memory.
+
+21
+00:01:01.390 --> 00:01:04.003
+Saves wait for that moment.
+
+22
+00:01:04.700 --> 00:01:07.743
+On forks of it, every wish meets the new release.
+
+23
+00:01:07.743 --> 00:01:10.281
+The same day is played in five worlds.
+
+24
+00:01:10.281 --> 00:01:14.438
+The old app runs twice: what differs there is noise.
+
+25
+00:01:15.700 --> 00:01:17.560
+Élia’s change still fitted.
+
+26
+00:01:17.560 --> 00:01:20.317
+Mira’s broke a page: her check caught it,
+
+27
+00:01:20.317 --> 00:01:23.410
+the AI wrote it again, and the owner said yes.
+
+28
+00:01:23.410 --> 00:01:26.252
+Cai’s was stopped three times by its own test:
+
+29
+00:01:26.252 --> 00:01:29.402
+it looked for a label that the release had renamed.
+
+30
+00:01:29.402 --> 00:01:32.900
+He keeps his old version, tested with the new data.
+
+31
+00:01:33.300 --> 00:01:35.153
+The switch.
+
+32
+00:01:47.900 --> 00:01:49.980
+Three windows have the new release.
+
+33
+00:01:49.980 --> 00:01:51.844
+Cai’s has his old version.
+
+34
+00:01:51.844 --> 00:01:53.900
+Each answered save is there once.
+
+35
+00:01:54.300 --> 00:01:57.585
+We never count on anybody reading the AI’s code,
+
+36
+00:01:57.585 --> 00:01:59.981
+so every version counts as hostile.
+
+37
+00:01:59.981 --> 00:02:03.240
+The doorman asks virtax which machine is calling,
+
+38
+00:02:03.240 --> 00:02:05.900
+and our server checks the person’s pass.
+
+39
+00:02:06.100 --> 00:02:09.200
+This is our own server, in the middle of an update.
+
+40
+00:02:09.200 --> 00:02:11.029
+We kill it.
+
+41
+00:02:13.700 --> 00:02:17.100
+Our script chose the moment and started the server again.
+
+42
+00:02:17.100 --> 00:02:20.470
+Each save that was answered is there once.
+
+43
+00:02:21.300 --> 00:02:23.666
+Killed before the mark, it went back.
+
+44
+00:02:23.666 --> 00:02:25.884
+After it, forward.
+
+45
+00:02:26.300 --> 00:02:28.433
+A second app runs from a package
+
+46
+00:02:28.433 --> 00:02:30.033
+that describes its data.
+
+47
+00:02:30.033 --> 00:02:33.426
+The AI’s first answer to this wish passed its check.
+
+48
+00:02:33.426 --> 00:02:34.779
+In containers.
+
+49
+00:02:34.779 --> 00:02:37.872
+On virtax, one run failed, by our mistake.
+
+50
+00:02:37.872 --> 00:02:39.900
+Then another wish passed.
+
+51
+00:02:40.300 --> 00:02:44.621
+Against us: six of ten wishes survived our first update test,
+
+52
+00:02:44.621 --> 00:02:45.967
+and we wanted nine.
+
+53
+00:02:45.967 --> 00:02:50.267
+The comparison stopped seven of twenty harmless changes by mistake.
+
+54
+00:02:50.267 --> 00:02:52.646
+Two attacks still work.
+
+55
+00:02:53.200 --> 00:02:55.843
+The raw results are in the repository.
+
+56
+00:02:55.843 --> 00:02:58.000
+Failed runs, too.

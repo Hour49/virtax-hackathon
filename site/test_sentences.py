@@ -22,6 +22,15 @@ def ok(words):
 
 
 SENTENCES = {
+    # The page of the film. Its words were read by vx-read with the film; here they are held against the results.
+    "Wishtree in three minutes: what a person sees, and what runs behind it.": [("site/film.json", r'"seconds": 178\.0')],
+    "Wishtree: apps that become yours": [("README.md", r"^# Wishtree: apps that become yours")],
+    "Wishtree is our entry for the virtax holiday hackathon. A person asks for a change to an app in plain words, an AI writes their own version of it, and each version runs in a virtual machine of its own on virtax. When the app itself gets a new release, every version meets it on forks of a snapshot of the running database, and nobody is switched to a version that failed its tests.": [("README.md", r"An entry for the holiday hackathon of \[virtax\]"), ("README.md", r"with its memory\. Each version's pages and saves are compared on forks of it, and nobody lands on one that failed")],
+    "In it: a wish, from one sentence to a version that is kept. An update with four wishes: one came along, two were written again, and one person kept his old version. We knew the four results of the update before, from earlier tests. A hostile version that is refused. Our own server, killed in the middle of an update. A second app: its pictures are from containers. On virtax one run failed, by our mistake, and then one passed, with another wish. And three results that go against us.": [("README.md", r"Mira's wish \(1\) and Iona's \(3\) were written again by the AI, Élia's \(4\) came along by itself, and Cai \(2\) keeps the old version"), ("README.md", r"four wishes that had met this release before"), ("README.md", r"Our own server, killed twice in its switch"), ("docs/KNOWN.md", r"The first one failed at the first page, by a mistake of ours\. The second one passed")],
+    "The film shows each moment twice: what a person sees, and what runs behind it. Every shot says on the screen whether it is a recording, a replay of a stored run, or a drawing. The people in the recordings are test programs. Nobody else has used the app.": [("README.md", r"Our scripts have used it on one Linux PC"), ("README.md", r"No person has made a wish or an update on virtax yet, only test programs")],
+    "The voice is an AI voice (Kokoro, “af_heart”), made on our own computer. AI agents wrote the code, the film and this text.": [("README.md", r"^## Written by AI agents")],
+    "The subtitles are part of the picture. The player also has them as text, switched off at first.": [("site/public/film/wishtree-film.en.vtt", r"The film's subtitles are its spoken words \(an AI voice\)")],
+    "Code and raw results, failed runs too (public on 2 January). Built on virtax 0.1.19.": [("site/README.md", r"The repository is public from 2 January"), ("README.md", r"In 0\.1\.19, which we use")],
     # The wish (golden path 1)
     "Everybody has the same school app. Iona, a parent, wants one thing more from it.": [(SAID, ok("everybody is on the main app, and nobody tries anything: wanted and got '0'"))],
     "One machine runs the app for everybody. Another one keeps the data.": [(SAID, r"^ +machines, disks, networks, points: 2 2 2 2$")],
@@ -120,7 +129,7 @@ def on_the_page():
         text = (HERE / "src" / name).read_text(encoding="utf-8")
         for quote, words in re.findall(r"\b(?:see|behind|says): (['`])(.+?)\1(?=,\n| \}|, lit)", text):
             found.append(re.sub(r"\$\{.+?\}(?!\])", "{}", words) if quote == "`" else words)
-    text = (HERE / "index.html").read_text(encoding="utf-8")
+    text = "".join((HERE / page).read_text(encoding="utf-8") for page in ("index.html", "film/index.html"))
     plain = [re.sub(r"<[^>]+>", "", inside).strip() for inside in re.findall(r"<(?:p|h1)\b[^>]*>(.*?)</(?:p|h1)>", text, re.S)]
     found += [*re.findall(r'<meta name="description" content="([^"]+)"', text), *(words for words in plain if words and words not in ("BeforeNextThe raw output", "The codeThe raw outputBack out"))]
     return found

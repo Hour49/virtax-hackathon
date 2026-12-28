@@ -3,10 +3,10 @@
 // It needs `npm run build` and two browsers: CH=a Chromium, FF=a Firefox of Playwright (without FF only Chromium). With OUT it keeps pictures of what failed.
 import { chromium, firefox } from 'playwright-core'
 import { createServer } from 'node:http'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 
-const out = process.argv[2], folder = process.env.FOLDER ?? 'dist', TYPES = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
+const out = process.argv[2], folder = process.env.FOLDER ?? 'dist', TYPES = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.vtt': 'text/vtt' }
 /** The headers of an address as Cloudflare Pages reads `_headers`: all rules that fit, one after the other, `! Name` takes away, and the same name twice is joined. */
 const rules = readFileSync(join(folder, '_headers'), 'utf8').split('\n').filter(Boolean)
 const headersOf = (path) => {
@@ -21,11 +21,14 @@ const headersOf = (path) => {
 const server = createServer((q, a) => {
   const path = new URL(q.url, 'http://x').pathname, headers = headersOf(path), file = [path.endsWith('/') ? `${path}index.html` : path, `${path}.html`].map((name) => join(folder, name)).find((name) => existsSync(name) && statSync(name).isFile())
   if (path.includes('..') || !file) { a.writeHead(404, { ...headers, 'Content-Type': 'text/html' }); a.end(readFileSync(join(folder, '404.html'))); return }
-  a.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }); a.end(readFileSync(file))
+  const type = { ...headers, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }, size = statSync(file).size, part = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? '')
+  // A part of a file, as Cloudflare's cache before our address answers it. Without that nobody can jump in the film.
+  if (part && Number(part[1]) < size) { const from = Number(part[1]), to = Math.min(part[2] ? Number(part[2]) : size - 1, size - 1); a.writeHead(206, { ...type, 'Content-Range': `bytes ${from}-${to}/${size}`, 'Content-Length': to - from + 1 }); const s = createReadStream(file, { start: from, end: to }); a.on('close', () => s.destroy()); s.pipe(a); return }
+  a.writeHead(200, { ...type, 'Accept-Ranges': 'bytes', 'Content-Length': size }); a.end(readFileSync(file))
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const url = `http://127.0.0.1:${server.address().port}/`
-let checks = 0; const wrong = []
+let checks = 0; const wrong = [], notes = []
 const ok = (good, what) => { checks++; if (!good) wrong.push(what) }
 
 /** Runs in the page: what one sees of words and buttons, with their colours and places. */
@@ -43,7 +46,7 @@ const look = () => {
   }
   // The tree is drawn on a canvas that is empty where the sky is. Whatever is drawn there under a word or a button lies on it.
   const ink = document.querySelector('#ink'), scale = ink.width / stage.width, drawn = []
-  for (const e of document.querySelectorAll('#title,#see,#turn')) {
+  for (const e of document.querySelectorAll('#title,#see,#turn,.bar nav a,.bar nav small')) {
     if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
     const range = document.createRange(); range.selectNodeContents(e); const boxes = e.matches('button') ? [e.getBoundingClientRect()] : [...range.getClientRects()]
     for (const r of boxes) { if (r.width < 2 || r.bottom > ground - 18) continue; const d = ink.getContext('2d').getImageData((r.left - stage.left) * scale, (r.top - stage.top) * scale, r.width * scale, r.height * scale).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; if (n > 12) drawn.push(e.textContent.trim().slice(0, 40)) }
@@ -126,34 +129,50 @@ const OTHERS = {
   'end-it/': async (p, at) => { await p.locator('main[data-engine=ready]').waitFor({ timeout: 20000 }); await p.locator('[data-mark]').click(); await p.locator('[data-result]:visible').waitFor(); ok((await p.locator('[data-part=sentence]').innerText()).includes('It went back'), `${at}: just before the switch it doesn't go back`) },
   'past-us/': async (p, at) => { await p.locator('main[data-engine=ready]').waitFor({ timeout: 20000 }); await p.locator('[data-try=twice]').click(); await p.locator('[data-answer]:visible').waitFor(); ok((await p.locator('[data-answer]').innerText()).includes('noticed your change'), `${at}: a message sent twice isn't noticed`) },
   'break-it': async (p, at) => ok(await p.locator('.card').count() > 30, `${at}: the cards are missing`),
+  'film/': async (p, at) => {
+    const s = await p.evaluate(() => { const v = document.querySelector('video'), r = v.getBoundingClientRect(); return { controls: v.controls, paused: v.paused, auto: v.autoplay, tracks: [...v.textTracks].map((t) => `${t.kind} ${t.mode}`).join(), wide: r.width, of: innerWidth, bottom: r.bottom, high: innerHeight, scripts: document.scripts.length } })
+    ok(s.controls && s.paused && !s.auto && s.scripts === 0, `${at}: the film has no controls, or it starts by itself: ${JSON.stringify(s)}`); ok(s.tracks === 'subtitles disabled', `${at}: the subtitles are ${s.tracks}`)
+    ok(s.bottom <= s.high && (s.wide > s.of * 0.9 || s.bottom > s.high * 0.85), `${at}: the player is small or not whole on the screen: ${JSON.stringify(s)}`)
+  },
   'no-such-page': async (p, at) => ok(await p.locator('h1').innerText() === 'Nothing grows here', `${at}: not our page`),
 }
 async function other(b, browser, name, [width, height]) {
   const p = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} /${name}`
   p.on('pageerror', (e) => ok(false, `${at}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !(name === 'no-such-page' && m.text().includes('404'))) ok(false, `${at}: ${m.text().slice(0, 200)}`) })
   p.on('response', (r) => ok(r.ok() || name === 'no-such-page', `${at}: ${r.url()} is ${r.status()}`)); p.on('request', (r) => ok(r.url().startsWith(url), `${at}: asks for ${r.url()}`))
-  await p.goto(url + name); await OTHERS[name](p, at).catch((e) => ok(false, `${at}: ${e.message.split('\n')[0]}`)); await p.evaluate(() => document.fonts.ready)
+  await p.goto(url + name); await p.evaluate(() => document.fonts.ready); await OTHERS[name](p, at).catch((e) => ok(false, `${at}: ${e.message.split('\n')[0]}`)); await p.evaluate(() => document.fonts.ready)
   const s = await p.evaluate(() => {
     const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
     const behind = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) return c } return [255, 255, 255] }
     const words = [...document.querySelectorAll('h1,h2,h3,h4,p,li,a,button:enabled,label,figcaption,code,b')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.textContent.trim()).map((e) => { const r = e.getBoundingClientRect(), z = getComputedStyle(e), a = light(rgb(z.color)), b = light(behind(e)); return { says: e.textContent.trim().slice(0, 40), x: r.left, r: r.right, size: parseFloat(z.fontSize), contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), slides: !!e.closest('.worlds') } })
     return { wide: document.documentElement.scrollWidth, words, bar: [...document.querySelectorAll('.bar a')].map((e) => e.getAttribute('href')) }
   })
-  ok(s.wide <= width, `${at}: the page is ${s.wide} wide`); ok(s.words.length > 2, `${at}: no words`); if (name.endsWith('/')) ok(s.bar.length === 2 && s.bar[1].startsWith('/#'), `${at}: no way back to the story`)
+  ok(s.wide <= width, `${at}: the page is ${s.wide} wide`); ok(s.words.length > 2, `${at}: no words`); if (name.endsWith('/')) ok(s.bar.length === 2 && s.bar[1].startsWith('/'), `${at}: no way back to the story`)
   for (const f of s.words) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.size >= 12, `${at}: "${f.says}" is ${f.size} px`); ok(f.slides || (f.x >= -1 && f.r <= width + 1), `${at}: "${f.says}" leaves the screen`) }
   if (out) await p.screenshot({ path: `${out}/${browser}-${width}-${name.replace('/', '')}.png`, fullPage: true })
   await p.close()
 }
+/** The film: it plays, one can jump to its end, and the subtitles come when somebody switches them on. Only in a browser that knows H.264. */
+async function film(b, browser) {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 } }), at = `${browser} /film/`, parts = []; p.on('console', (m) => { if (m.type() === 'error') ok(false, `${at}: ${m.text().slice(0, 200)}`) }); p.on('response', (r) => { if (r.url().endsWith('.mp4')) parts.push(r.status()) })
+  await p.goto(`${url}film/`); const knows = await p.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"')); if (!knows) { notes.push(`${browser} doesn't know H.264: the film was not played there`); await p.close(); return }
+  const said = await p.evaluate(async () => { const v = document.querySelector('video'), until = (ready) => new Promise((done) => { const began = performance.now(), look = () => ready() ? done(true) : performance.now() - began > 15000 ? done(false) : setTimeout(look, 50); look() }); v.muted = true; v.textTracks[0].mode = 'showing'; await v.play()
+    const plays = await until(() => v.currentTime > 0.5); v.currentTime = 160; const jumps = await until(() => !v.seeking && v.currentTime > 160.3 && v.readyState > 2), cues = await until(() => v.textTracks[0].cues?.length > 0); v.pause()
+    return { plays, jumps, cues: cues ? v.textTracks[0].cues.length : 0, now: v.textTracks[0].activeCues?.[0]?.text, seconds: v.duration, size: `${v.videoWidth}x${v.videoHeight}`, error: v.error?.message } })
+  ok(said.plays && said.jumps && said.cues === 56 && Math.abs(said.seconds - 178) < 0.1 && said.size === '1920x1080', `${at}: ${JSON.stringify(said)}`); ok(parts.length > 1 && parts.every((n) => n === 206), `${at}: answers ${parts.join()}`); if (out) await p.screenshot({ path: `${out}/${browser}-film-at-160.png` }); await p.close()
+  const c = await b.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), q = await c.newPage(); await q.goto(`${url}film/`); ok(await q.locator('video').isVisible() && await q.getByText('AI voice').isVisible(), `${at}: without JavaScript something is missing`); await c.close()
+}
 /** Every address of ours that the front page leads to is there. */
 async function links(b) {
   const p = await b.newPage(); await p.goto(url); const found = await p.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')))
-  ok(found.includes('/end-it/') && found.includes('/past-us/'), 'the front page does not lead to the other two'); for (const to of found) ok((await p.request.get(new URL(to, url).href)).ok(), `the link to ${to} leads nowhere`); await p.close()
+  ok(['/end-it/', '/past-us/', '/film/'].every((to) => found.includes(to)), 'the front page does not lead to all the others'); for (const to of found) ok((await p.request.get(new URL(to, url).href)).ok(), `the link to ${to} leads nowhere`); await p.close()
 }
 /** Runs all of them, and never more than four side by side: all at once, both browsers took over 4 GB and were killed. */
 const inTurn = async (jobs) => { const left = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { for (let job = left.shift(); job; job = left.shift()) await job() })) }
 const others = process.env.FOLDER ? Object.keys(OTHERS) : []
 const use = [['Chromium', chromium, process.env.CH]]; if (process.env.FF) use.push(['Firefox', firefox, process.env.FF])
-await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await inTurn([() => motion(b, name), ...SIZES.map((s) => () => walk(b, name, s)), () => keys(b, name), ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s)))]); await b.close() }))
+await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await inTurn([() => motion(b, name), ...SIZES.map((s) => () => walk(b, name, s)), () => keys(b, name), ...(others.length ? [() => links(b), () => film(b, name)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s)))]); await b.close() }))
 server.close()
+for (const n of notes) console.log('note:', n)
 const lines = [...new Set(wrong)]; for (const l of lines) console.log('wrong:', l)
 console.log(`${checks} checks in ${use.map(([n]) => n).join(' and ')}, ${wrong.length} failed`); process.exit(wrong.length ? 1 : 0)

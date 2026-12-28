@@ -36,11 +36,29 @@ class Folder(unittest.TestCase):
             else:
                 address = line
                 blocks[address] = []
-        self.assertEqual(list(blocks), ["/*", "/break-it", "/break-it.html", "/end-it/*"])
+        self.assertEqual(list(blocks), ["/*", "/break-it", "/break-it.html", "/film/", "/film/*", "/end-it/*"])
         self.assertIn("X-Robots-Tag: noindex", blocks["/*"])
         for address in list(blocks)[1:]:
             self.assertEqual(blocks[address][0], "! Content-Security-Policy", address)
             self.assertTrue(blocks[address][1].startswith("Content-Security-Policy: "), address)
+        for address in blocks:
+            self.assertEqual("media-src" in "".join(blocks[address]), address.startswith("/film/"), address)
+        self.assertNotIn("script-src", blocks["/film/"][1])
+
+    def test_only_the_film_of_film_json_goes_online(self):
+        film = self.temp / "film.mp4"
+        for data in (None, b"another cut", b"x" * 40):
+            if data is not None:
+                film.write_bytes(data)
+            with mock.patch.object(folder, "LARGEST", 30), self.assertRaises(folder.Wrong):
+                folder.the_film(film)
+        want = folder.json.loads((folder.HERE / "film.json").read_text(encoding="utf-8"))
+        self.assertLess(want["bytes"], folder.LARGEST)
+        self.assertEqual(want["online"], f"film/wishtree-{want['sha256'][:8]}.mp4", "a new cut needs a new address, or the old one stays in caches")
+        page = (folder.HERE / "film/index.html").read_text(encoding="utf-8")
+        self.assertEqual(page.count(f'"/{want["online"]}"'), 2)
+        for wrong in ("autoplay", "<script", "default>"):
+            self.assertNotIn(wrong, page)
 
     def test_every_page_asks_not_to_be_found_and_has_our_icon(self):
         page = self.temp / "page.html"
@@ -70,7 +88,7 @@ class Folder(unittest.TestCase):
         full.mkdir()
         (full / "x").write_text("mine")
         for out, status in ((full, ""), (self.temp / "new", " M site/index.html\n")):
-            with mock.patch.object(sys, "argv", ["folder.py", str(out)]), mock.patch.object(folder, "run", return_value=status), mock.patch.object(folder, "put_together") as made, mock.patch("sys.stderr"):
+            with mock.patch.object(sys, "argv", ["folder.py", str(out), "--film", "x.mp4"]), mock.patch.object(folder, "run", return_value=status), mock.patch.object(folder, "put_together") as made, mock.patch("sys.stderr"):
                 self.assertEqual(folder.main(), 2)
                 made.assert_not_called()
         self.assertEqual((full / "x").read_text(), "mine")

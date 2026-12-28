@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Puts the whole website together in a new folder. It publishes nothing.
 
-    site/folder.py FOLDER          from a clean checkout, because the pages name their commit
-    site/folder.py FOLDER --try    also with changes that are not committed
+    site/folder.py FOLDER --film FILM.mp4          from a clean checkout, because the pages name their commit
+    site/folder.py FOLDER --film FILM.mp4 --try    also with changes that are not committed
 
-FOLDER must be new or empty. It gets the front page and 404.html (`npm run build`), /end-it/, /past-us/, /break-it and `_headers`.
+FOLDER must be new or empty. It gets the front page, /film/ and 404.html (`npm run build`), /end-it/, /past-us/, /break-it and `_headers`.
 The attacks and the planted faults are the runs that evidence/check-readme counts, so there the pages and the README never differ.
 KILLS and GOLDEN are written here. /licences/ has the licence of each font, because it has to go along with every copy.
+The film is not in git. site/film.json says which file it is, and another one is refused.
 It needs `npm ci` in site/ and Rust with the target wasm32-wasip1. Then: FOLDER=... node check.mjs
 Exit code: 0 the folder is complete, 2 something is missing or wrong, and then there is no folder."""
 import argparse
+import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -24,6 +27,10 @@ KILLS = "evidence/copy-switch/results/live-switch-2026-12-24-231213.txt"
 GOLDEN = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
 # That page has its style inside and no script, so it keeps the rule that it had.
 BREAK_IT = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+# The rule of the site, without scripts, and with the film and its subtitles.
+FILM = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+# Cloudflare Pages takes no larger file (https://developers.cloudflare.com/pages/platform/limits/).
+LARGEST = 25 * 1024 * 1024
 NOINDEX = '<meta name="robots" content="noindex">'
 ICON = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -53,7 +60,8 @@ def stored():
 def headers(parts):
     """`_headers` of the whole site. Every other address takes the rule of the site away first, or both would hold."""
     whole = (HERE / "public/_headers").read_text(encoding="utf-8")
-    ours = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-Policy: {BREAK_IT}\n" for address in ("/break-it", "/break-it.html"))
+    own = (("/break-it", BREAK_IT), ("/break-it.html", BREAK_IT), ("/film/", FILM), ("/film/*", FILM))
+    ours = "".join(f"{address}\n  ! Content-Security-Policy\n  Content-Security-Policy: {rule}\n" for address, rule in own)
     return whole + ours + "".join((part / "_headers").read_text(encoding="utf-8") for part in parts)
 
 
@@ -79,7 +87,21 @@ def licences(site):
         shutil.copyfile(licence, site / "licences" / f"{name}.txt")
 
 
-def put_together(site, work):
+def the_film(film):
+    """What site/film.json says about the film, if this is that file."""
+    want = json.loads((HERE / "film.json").read_text(encoding="utf-8"))
+    if not film.is_file():
+        raise Wrong(f"{film} is not there, and /film/ would have no film")
+    data = film.read_bytes()
+    if len(data) > LARGEST:
+        raise Wrong(f"{film} has {len(data)} bytes, and Cloudflare Pages takes {LARGEST} at most")
+    if (len(data), hashlib.sha256(data).hexdigest()) != (want["bytes"], want["sha256"]):
+        raise Wrong(f"{film} is not the film of site/film.json")
+    return want
+
+
+def put_together(site, work, film):
+    want = the_film(film)
     attacks, faults, before = stored()
     end, past = work / "end", work / "past"
     # Cargo takes one build after the other, so only what doesn't compile runs beside it.
@@ -94,6 +116,7 @@ def put_together(site, work):
     shutil.copytree(past / "past-us", site / "past-us")
     shutil.copyfile(work / "break-it.html", site / "break-it.html")
     licences(site)
+    shutil.copyfile(film, site / want["online"])
     (site / "_headers").write_text(headers([end, past]), encoding="utf-8")
     for page in site.rglob("*.html"):
         with_head(page)
@@ -102,6 +125,7 @@ def put_together(site, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--film", type=Path, required=True)
     parser.add_argument("--try", action="store_true", dest="is_try")
     words = parser.parse_args()
     out = words.folder.absolute()
@@ -113,7 +137,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as made:
             site = Path(made) / "site"
-            put_together(site, Path(made))
+            put_together(site, Path(made), words.film)
             site.replace(out)
     except (Wrong, OSError) as error:
         print(f"site/folder.py: {error}", file=sys.stderr)
