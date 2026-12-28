@@ -53,7 +53,7 @@ pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
 
 /// What happens to the words in the field, which is described by all of it. A `note` takes the place of our own
 /// sentence, with a paragraph for each line that says something.
-fn where_they_go(note: Option<&str>) -> String {
+pub fn where_they_go(note: Option<&str>) -> String {
     let lines = note.unwrap_or_default().lines().map(str::trim);
     let lines = lines.filter(|line| !line.is_empty());
     let lines: String = lines
@@ -77,17 +77,17 @@ pub fn to_copy(typed: &str) -> String {
 }
 
 /// A browser drops the first line break in a field, so it gets one of ours.
-fn in_a_field(typed: &str) -> String {
+pub fn in_a_field(typed: &str) -> String {
     format!("\n{}", escape(typed))
 }
 
-fn deed_field(deed: &Deed<'_>, around: &Around<'_>) -> String {
+pub fn deed_field(deed: &Deed<'_>, around: &Around<'_>) -> String {
     (around.field)(&deed.to_string())
 }
 
 /// The frame looks for exactly these letters. Any other `input` counts as one to fill in, and then the page
 /// never loads itself again.
-fn hidden(name: &'static str, value: &str) -> String {
+pub fn hidden(name: &'static str, value: &str) -> String {
     let value = escape(value);
     format!("<input type=\"hidden\" name=\"{name}\" value=\"{value}\">")
 }
@@ -122,24 +122,32 @@ pub fn tried(says: &str) -> String {
     )
 }
 
+/// `to`: where "Not like this" leads, without the number. Markup.
+pub fn card_lines(cards: &[Card], to: &str) -> String {
+    let lines = (1_u8..).zip(cards).map(|(number, card)| {
+        let says = escape(card.as_str());
+        // `bdi` and no `dir`: a line of these lists with a `dir` is cut after three lines, and nobody would see that.
+        format!(
+            "<li><p><bdi>{says}</bdi></p><a class=\"inline\" href=\"{to}={number}\" \
+             aria-label=\"Not like this: {says}\">Not like this</a></li>"
+        )
+    });
+    let lines: String = lines.collect();
+    format!(
+        "<p>Your words left this open. The AI that built it says:</p>\
+         <ul class=\"apps\" role=\"list\">{lines}</ul>"
+    )
+}
+
 /// What the AI decided and their words left open. Without a card the page has no word about it: nobody checked that
 /// nothing was decided.
 pub fn decided(cards: &[Card]) -> String {
     if cards.is_empty() {
         return String::new();
     }
-    let lines = (1_u8..).zip(cards).map(|(number, card)| {
-        let says = escape(card.as_str());
-        // `bdi` and no `dir`: a line of these lists with a `dir` is cut after three lines, and nobody would see that.
-        format!(
-            "<li><p><bdi>{says}</bdi></p><a class=\"inline\" href=\"{TRIAL_NO}?{CARD}={number}\" \
-             aria-label=\"Not like this: {says}\">Not like this</a></li>"
-        )
-    });
-    let lines: String = lines.collect();
+    let lines = card_lines(cards, &format!("{TRIAL_NO}?{CARD}"));
     format!(
-        "<h2>What the AI decided for you</h2><p>Your words left this open. The AI that built it says:</p>\
-         <ul class=\"apps\" role=\"list\">{lines}</ul><details><summary>How we know that</summary><p>For each \
+        "<h2>What the AI decided for you</h2>{lines}<details><summary>How we know that</summary><p>For each \
          sentence, the AI also wrote steps. We played them on your version in an invented school, and they passed. \
          Nobody has checked if they fit the sentence.</p></details>"
     )
@@ -270,10 +278,11 @@ pub fn use_this(words: Option<&WishWords>) -> String {
     format!("<button aria-label=\"Use this: {which}\">Use this</button>")
 }
 
-pub fn ask_again(wish: &VersionId, words: &WishWords) -> String {
+/// `at`: the page with the form for a wish.
+pub fn ask_again(at: &'static str, wish: &VersionId, words: &WishWords) -> String {
     let which = shortened(words.as_str());
     format!(
-        "<a class=\"inline\" href=\"/?again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
+        "<a class=\"inline\" href=\"{at}?again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
     )
 }
 

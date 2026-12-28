@@ -3,7 +3,7 @@
 **Job:** a small button at the right edge of the app. Behind it a person says what should be different, tries it, and keeps it or not.
 **Code:** `apps/control/src/frame/widget/` (script, style), `apps/control/src/manage/wishes/widget.rs` (words). **Needs:** 03, 04, 11.
 
-**State, 28 December 2026: a plan. Nothing of it is built.** The drawing with invented data is `.agents/reports/widget/widget.html`.
+**State, 28 December 2026: part 1 is built and has run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox. The step "Is it okay?" comes with spec 11. Part 2 is a plan. The drawing with invented data is `.agents/reports/widget/widget.html`.
 
 ## What a person sees
 
@@ -22,7 +22,7 @@ One button, one small panel, on a phone a sheet at the bottom. The states are th
 - **Under the field stands** "An AI reads your words and builds it. Only your own app changes." So nobody writes a child's name into it without knowing that.
 - **"No" asks what is wrong.** With an answer, the trial ends and a new wish begins: the old words, an empty line and "Not like this: ...", as with a card today. The AI hears only these words of the person, and nothing of what the trial showed. "Just remove it" only ends the trial.
 - **"Keep it" works at once,** without the second question of today, because one can go back at any time. (orchestrator, 28 December 2026.) Above it stands what changes: "If you keep it: from then on it can save and send in your name." It isn't where "Try it" was, so a double click doesn't do both. What stands on that second page today stays: if the owner's checks fail, the panel says "This will probably not come along with the next update." with a link to the page on `manage`.
-- **The yellow bar goes away.** Our thin bar stays, also on `try`: whose app it is, "Open again", the name, "Sign out". The pages in the frame name "Open again", so it can't go.
+- **The yellow bar goes away.** Our thin bar stays, also on `try`: whose app it is, "Open again", the name. "Sign out" is on `app` only, and `try` has "Back to my app": `try` takes no other form than yes and no. An owner keeps "My wishes" too, because it is their way to the map. The pages in the frame name "Open again", so it can't go.
 - **Two empty places for spec 13:** `others` (below the form) and `share` (at the person's own change that is in use). They take finished, escaped markup or nothing. `trying` knows who made the wish.
 
 ## How it works
@@ -46,12 +46,13 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 | `data-state` | `write`, `line`, `working`, `waits`, `no` (`NotBuilt`), `old` (`OutOfDate`), `over`, `ready`, `trying`, `why` ("No, because"), `kept`, `mine` |
 | `data-button` | The words on the closed button |
 | `data-again` | After so many seconds the script asks again. Only on `line`, `working` and `waits` |
-| `data-goes="app"` | The script opens `app` now. Only on the answer to "Keep it" and to both ways of "No" |
+| `data-goes="app"` | The script opens `app` now. Only on the answer to "Keep it", to both ways of "No", and to "Use this", because the app in the frame is the one of before |
+| `data-news` | The button has a dot. When the panel opens, the script asks `/wish?read`, and that answer has a cookie for this browser |
 
 - The closed button is `button.wish-button`, and our script makes it. If an answer to a form gets lost, it says "We don't know if it arrived. Send it again: it counts only once."
 - Forms: `/wish` (`words`, the number), `/use`, `/trial/yes`, `/trial/no` (`because`, and two buttons called `then`: `again` for "Send, and build it again", `remove` for "Just remove it"). Each has its one-time ID.
 - A link to `/wish?...` opens in the panel: `?no` asks what is wrong, `?no&card=2` with that sentence of the AI in the field, `?again=<wish>` has the old words in the field. Every other link is a usual one.
-- If something is wrong with a form, the same piece comes again with what was typed and the reason in a `.problem`. With `then=again`, everything is looked at before the trial ends. If the new wish then can't be written down, the piece is `write` with the whole new text in the field.
+- If something is wrong with a form, the same piece comes again with what was typed and the reason in a `.problem`. With `then=again`, everything is looked at before the trial ends. If the new wish then can't be written down, the piece is `write` with the whole new text in the field. On `try` that form goes to `/trial/no` once more, with the whole text in `words`: `try` takes no `/wish`, and the same text counts once.
 
 ## Who may press
 

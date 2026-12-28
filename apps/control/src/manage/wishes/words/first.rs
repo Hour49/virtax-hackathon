@@ -30,7 +30,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     if waits {
         below += &waiting(changes);
     }
-    below += &apps(&page.apps, can_ask, around);
+    below += &apps(&page.apps, can_ask.then_some("/"), around);
     if matches!(page.now, Now::Own { .. } | Now::Normal) {
         below += &another(page, around);
     }
@@ -46,7 +46,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
 pub fn only_the_app(page: &Page, around: &Around<'_>) -> Told {
     let below = [
         about(page, around),
-        apps(&page.apps, false, around),
+        apps(&page.apps, None, around),
         UNKNOWN.to_owned(),
         earlier(&page.earlier, false),
     ];
@@ -69,7 +69,7 @@ fn no_form((heading, why): (&str, String)) -> String {
     format!("<h2>{heading}</h2>{why}")
 }
 
-fn heading(page: &Page, around: &Around<'_>) -> &'static str {
+pub fn heading(page: &Page, around: &Around<'_>) -> &'static str {
     match &page.now {
         Now::NoWish | Now::Again { .. } => {
             no_wish(page, around).map_or(MAKE, |(heading, _)| heading)
@@ -212,7 +212,7 @@ fn another(page: &Page, around: &Around<'_>) -> String {
     format!("<h2>Make another wish</h2><p>It is added to the app that you use now.</p>{form}")
 }
 
-fn in_line(before: usize) -> String {
+pub fn in_line(before: usize) -> String {
     match before {
         0 => "<p>It is next.</p>".to_owned(),
         1 => "<p>1 wish of somebody else comes first.</p>".to_owned(),
@@ -327,7 +327,7 @@ fn not_built(words: &WishWords, no: &No, page: &Page, around: &Around<'_>) -> St
 }
 
 /// Above their words. Only somebody whose words were the reason needs other ones.
-fn once_more(no: &No) -> &'static str {
+pub fn once_more(no: &No) -> &'static str {
     match no {
         No::Already { .. } => "Did you mean something else?",
         No::OtherPeople
@@ -343,13 +343,13 @@ fn once_more(no: &No) -> &'static str {
     }
 }
 
-/// Whoever has only the normal app is not asked.
-fn apps(apps: &[App], can_ask: bool, around: &Around<'_>) -> String {
+/// Whoever has only the normal app is not asked. `ask`: where the form for a wish is, if one would be taken.
+pub fn apps(apps: &[App], ask: Option<&'static str>, around: &Around<'_>) -> String {
     if apps.is_empty() {
         return String::new();
     }
     let lines = apps.iter().map(|app| {
-        let is = choice(app, can_ask, around);
+        let is = choice(app, ask, around);
         match &app.words {
             Some(words) => line(words, &is),
             None => format!("<li><p>The normal app</p>{is}</li>"),
@@ -359,7 +359,7 @@ fn apps(apps: &[App], can_ask: bool, around: &Around<'_>) -> String {
     format!("<h2>Which app do you use?</h2><ul class=\"apps\" role=\"list\">{lines}</ul>")
 }
 
-fn choice(app: &App, can_ask: bool, around: &Around<'_>) -> String {
+fn choice(app: &App, ask: Option<&'static str>, around: &Around<'_>) -> String {
     match app.is {
         Choice::InUse => "<p class=\"using\">You use this</p>".to_owned(),
         Choice::Possible => {
@@ -368,9 +368,9 @@ fn choice(app: &App, can_ask: bool, around: &Around<'_>) -> String {
         }
         Choice::LeftBehind => {
             let why = "<p class=\"quiet\">It doesn't work with the last update of the app.</p>";
-            let again = match (&app.version, &app.words) {
-                (AppVersion::Wish(wish), Some(words)) if can_ask => ask_again(wish, words),
-                (AppVersion::Wish(_) | AppVersion::Main, _) => String::new(),
+            let again = match (&app.version, &app.words, ask) {
+                (AppVersion::Wish(wish), Some(words), Some(at)) => ask_again(at, wish, words),
+                (AppVersion::Wish(_) | AppVersion::Main, _, _) => String::new(),
             };
             format!("{why}{again}")
         }
@@ -390,7 +390,7 @@ fn earlier(earlier: &[Earlier], can_ask: bool) -> String {
         };
         let mut then = format!("<p class=\"quiet\">{became}</p>");
         if can_ask {
-            then += &ask_again(&one.wish, &one.words);
+            then += &ask_again("/", &one.wish, &one.words);
         }
         line(&one.words, &then)
     });

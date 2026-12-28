@@ -106,6 +106,7 @@ impl Frame {
             title: "Sign in",
             body,
             frames: None,
+            script: None,
         };
         let mut answer = self.page_with(&page, PEOPLE);
         if known.is_none() {
@@ -262,6 +263,7 @@ impl Frame {
             title: "You are signed out",
             body,
             frames: None,
+            script: None,
         });
         set_cookie(&mut answer, SESSION_COOKIE, "", Some(0));
         Ok(answer)

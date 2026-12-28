@@ -3,17 +3,20 @@
 //! `stands` turns what the stores say into what a page shows, `words` turns that into markup, and `places`
 //! says what the test of a wish can't tell. The three ask nobody and wait for nothing. `Wishes` answers the
 //! addresses: here is all that only shows something, and `forms` has the buttons that change something, one at a
-//! time for each person (`locks`). `work` goes on with the wishes: no page request ever does.
+//! time for each person (`locks`). `panel` has the same for the widget on `app` and `try`, in the words of `widget`.
+//! `work` goes on with the wishes: no page request ever does.
 
 mod forms;
 mod locks;
 pub mod no_ai;
+pub mod panel;
 pub mod places;
 pub mod stands;
+mod widget;
 pub mod words;
 pub mod work;
 
-use crate::frame::{Frame, TRIAL_NO, TRIAL_YES};
+use crate::frame::{Frame, Place, TRIAL_NO, TRIAL_YES};
 use crate::router::field;
 use forms::Decision;
 use http::{Method, Request, Response};
@@ -71,6 +74,8 @@ type Answer = Response<Vec<u8>>;
 struct Asks<'a> {
     request: &'a Request<Vec<u8>>,
     session: &'a Session,
+    /// The address that it came to.
+    place: Place,
 }
 
 impl Asks<'_> {
@@ -116,6 +121,7 @@ impl Wishes {
         let asks = &Asks {
             request,
             session: &session,
+            place: Place::Manage,
         };
         match at {
             (&Method::GET, "/") => self.first(asks).await,
@@ -148,12 +154,9 @@ impl Wishes {
             }
             (page, _) => page,
         };
-        let page = match (page, asks.query("again")) {
-            (Ok(page), Some(wish)) => {
-                let page = facts.again(page, &wish);
-                self.not_like_this(page, &wish, asks.card()).await
-            }
-            (page, _) => page,
+        let page = match page {
+            Ok(page) => self.with_an_earlier_one(&facts, page, asks).await,
+            unclear => unclear,
         };
         let page = match page {
             Ok(page) => page,
@@ -171,6 +174,20 @@ impl Wishes {
             problem: None,
         };
         self.made(&shows, Some(asks), &self.number(), role)
+    }
+
+    /// `?again=<wish>`: the words of that wish of theirs are in the form.
+    async fn with_an_earlier_one(
+        &self,
+        facts: &Facts,
+        page: Page,
+        asks: &Asks<'_>,
+    ) -> Result<Page, Unclear> {
+        let Some(wish) = asks.query("again") else {
+            return Ok(page);
+        };
+        let page = facts.again(page, &wish);
+        self.not_like_this(page, &wish, asks.card()).await
     }
 
     /// `/?again=<wish>&card=<number>`: the card goes below the words in the form. Its sentence comes from the ledger, and
@@ -318,6 +335,10 @@ impl Wishes {
 
     /// Nobody wanted to change anything, so the page may look again by itself.
     fn cant_show(&self, asks: &Asks<'_>, unclear: Unclear) -> Answer {
+        if asks.place != Place::Manage {
+            // Without a piece in the answer, the panel stays as it is.
+            return self.parts.frame.manage_failed(&unclear);
+        }
         tracing::error!(%unclear, "a page about wishes can't be shown");
         self.shows(asks, &Shows::CantShow)
     }
@@ -334,6 +355,22 @@ impl Wishes {
         number: &str,
         role: Option<Role>,
     ) -> Answer {
+        if let Some(asks) = asks.filter(|asks| asks.place != Place::Manage) {
+            return self.made_on_app(shows, asks, number);
+        }
+        self.around(asks, number, role, |around| {
+            self.parts.frame.manage_page(&words::page(shows, around))
+        })
+    }
+
+    /// What the words need besides, for this address.
+    fn around<T>(
+        &self,
+        asks: Option<&Asks<'_>>,
+        number: &str,
+        role: Option<Role>,
+        then: impl FnOnce(&Around<'_>) -> T,
+    ) -> T {
         let Parts {
             frame,
             clock,
@@ -343,7 +380,7 @@ impl Wishes {
         } = &self.parts;
         let bar = asks.map(|asks| frame.manage_bar(asks.session, asks.request.uri().path()));
         let field = |deed: &str| {
-            let field = asks.map(|asks| frame.deed_field(asks.session, deed));
+            let field = asks.map(|asks| frame.deed_field_at(asks.place, asks.session, deed));
             field.unwrap_or_default()
         };
         let around = Around {
@@ -357,7 +394,7 @@ impl Wishes {
             number,
             field: &field,
         };
-        frame.manage_page(&words::page(shows, &around))
+        then(&around)
     }
 
     /// Each form for a wish has one of its own, so the same form counts once.
