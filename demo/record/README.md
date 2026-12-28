@@ -2,6 +2,10 @@
 
 Tools for recording the film of `docs/DEMO.md` ("What is in each take" and "Rules for the recording"). Not part of the product and not of the public page.
 
+Comments in `break-it-take.sh` ("row 2:02") and `switch-take.sh` ("row 0:00") name rows of the plan of the cut of
+25 December 2026, which are no longer in `docs/DEMO.md`: they are in its history (`git show 728c455e:docs/DEMO.md`), and
+the scripts stay byte for byte, because the `.txt` beside each take records its script's sha256.
+
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
 Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
 first run of the tests: a program of the stage was started as the child of a shell, so the script held the wrong
