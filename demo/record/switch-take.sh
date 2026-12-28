@@ -49,6 +49,10 @@ trap 'ends 130' INT
 trap 'ends 143' TERM
 trap 'ends 129' HUP
 
+# Whether this script still runs, asked by a shell that it started. A kill of such a shell in its first moment can be lost, so each of them has to
+# notice the end by itself. `kill -0 $$` says yes to a zombie too, and a script stays one for as long as nobody has asked how it ended.
+runs() { local pid name state rest; read -r pid name state rest <"/proc/$$/stat" && [ "$state" != Z ]; } 2>/dev/null
+
 # Without the moments, or this call would wait for each of them before the stage is up.
 printed=$(MOMENTS='' "$HERE/switch-lines" "$ROOT/$RUN") || stage_die "switch-lines refuses $RUN: nothing is filmed"
 # So the moments are looked at here: one for each line, each a number as switch-lines takes it, each inside the film.
@@ -64,7 +68,7 @@ done
 stage_up
 back "n1=The run&s1=$THE_RUN&n2=Its saves&s2=$ITS_SAVES&clock=no"
 # The strip's line turns red when it is older than 5 s, so it is written again every second.
-(while kill -0 $$ 2>/dev/null; do status "$STRIP"; sleep 1; done) &
+(while runs; do status "$STRIP"; sleep 1; done) &
 remember $!
 begun=$STAGE_RUN/the-film-has-begun
 sign=$STAGE_RUN/the-take-may-end
@@ -80,7 +84,7 @@ sleep 2 # for the terminal's window
 (
     # The film has begun when its file is there. If this script ends before that, nothing is printed.
     until [ -e "$STAGE_RUN/takes/$NAME.part.mp4" ]; do
-        kill -0 $$ 2>/dev/null || exit 1
+        runs || exit 1
         sleep 0.05
     done
     touch "$begun"

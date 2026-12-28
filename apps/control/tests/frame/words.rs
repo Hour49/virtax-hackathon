@@ -248,12 +248,12 @@ fn whoever_has_to_say_yes_first_hears_to_copy_the_text_before() {
     assert!(with_text.contains("Copy it before"), "{with_text}");
 }
 
-/// The bar of a trial has no "More" and no "Normal app", so the page can't send anybody there.
+/// The bar of a trial has no "More" and no "The normal app", so the page can't send anybody there.
 #[test]
 fn our_page_in_a_trial_names_only_links_that_are_there() {
     let html = html(&OurPage::NotInATrial { typed: typed() });
     let says = text(&html);
-    for name in ["\"More\"", "\"Normal app\""] {
+    for name in ["\"More\"", "\"The normal app\""] {
         assert!(!says.contains(name), "{says}");
     }
     assert_eq!(all(&html, "a", "href"), ["/"]);
@@ -285,7 +285,7 @@ fn a_page_that_names_a_link_above_says_where_a_phone_has_it() {
     let mut named = 0;
     for (page, _) in pages(Some(typed())).into_iter().chain(without_text()) {
         let says = text(&html(&page));
-        let names = ["\"Open again\"", "\"Normal app\""];
+        let names = ["\"Open again\"", "\"The normal app\""];
         let is_named = names.iter().any(|name| says.contains(name));
         let hint = says.contains("On a phone it is behind \"More\".");
         assert_eq!(hint, is_named, "{page:?}: {says}");

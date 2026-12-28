@@ -4,7 +4,7 @@
 
 [What it does](#what-it-does), [How to run it](#how-to-run-it), [What is new](#what-is-new), [What ran](#what-ran-and-what-didnt-pass), [What doesn't work](#what-doesnt-work)
 
-An entry for the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP. virtax runs whole virtual machines, and [can copy one while it runs](#what-virtax-does-here).
+For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP. virtax runs whole virtual machines, and [can copy one while it runs](#what-virtax-does-here).
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
@@ -15,13 +15,13 @@ An entry for the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Ru
 
 ## What it does
 
-Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls), because nobody reads its code.
-[Other wishes](#what-ran-and-what-didnt-pass) have gone this whole way on virtax. Mira's hasn't: for our update runs it was built before, outside of our server.
+Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls).
+On virtax, Mira's wish went this whole way and through an update [once](evidence/golden-1/results/film-2026-12-28-185502.txt), counted apart from [those below](#what-ran-and-what-didnt-pass).
 
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **Is it okay?** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. We [measured it once](evidence/wish-okay/README.md), and only our newest run had it.
+2. **Checking your wish.** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our two newest wish runs had it.
 3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
 4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
 5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
@@ -31,37 +31,41 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 
 1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
 2. **Move.** Each wish is put on the new app: merged, or [written again by the AI](crates/updates/src/rebuild/mod.rs), three tries at most.
-3. **Compare.** The same clicks run in both apps, with and without the wish, to look for what the wish broke.
-4. **Decide.** If pages look different, the owner of the app sees up to four pairs of them and says yes or no. Each person gets the new version, or keeps the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or gets the normal app.
+3. **Compare.** The same clicks run in both apps, with and without the wish, to see what it broke.
+4. **Decide.** If pages look different, the app's owner says yes or no. Each person gets the new version, the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
-In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
+In the last run with four wishes on virtax that passed, by test programs, with a release that they had met before,
 [4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once. One such run proves little:
-in the six passes before, three of four did, and in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+in the six passes before 28 December, counted below, three of four did, and in our first test, by scripts before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 ### Why there are walls
 
-**An AI writes each version's code and nobody reads it, so every version counts as hostile.** Even a good wish can get bad code. So we lock the code in:
+**An AI writes each version's code and nobody reads it, so every version counts as hostile.** Even a good wish can get bad code:
 
 - **A locked room.** Each version has a virtual machine of its own: no key, no internet, no database connection, no way to another version.
 - **One door.** Data comes only through our server. The doorman in front of it asks virtax which machine is calling, and a signed pass says for which person. [Every request is checked](crates/access/src/service.rs) against both.
 - **A closed frame** in our page, from which it can't press our buttons.
 - **The test, and Mira,** who tries it before saying yes.
 
-[Two attacks still work](#what-ran-and-what-didnt-pass).
+**The walls don't stop misuse.** A version may do what its person may, so a bad one can save something in their name, or draw a false login form [in its frame](docs/KNOWN.md). [Two attacks still work](#what-ran-and-what-didnt-pass).
 
 ![How the doorman and our server check each request](docs/pictures/request.svg)
 
-*A drawing of what [these runs](evidence/golden-3/README.md) test.*
+*A drawing.*
 
-**What the locked room costs.** Each version has its own kernel and still starts warm, as a copy of a running app. The first copy costs about as much memory
-as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
+**Why not containers?** We compared only the memory:
+
+| | Virtual machines of virtax | Containers |
+|---|---|---|
+| Kernel | One each | Shared |
+| Start | Warm: a copy of a running app | Usually anew |
+| Copy of the running database | With its memory. We then end its old connections | Usually from a disk snapshot, [as after a crash](https://www.postgresql.org/docs/current/backup-file.html). Might do for our update tests, not tried |
+| Memory | The first copy costs about as much as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app (three runs, virtax 0.1.19 [in a VM](#what-doesnt-work)) | A container needs less (14 MiB) |
 
 ### In one picture
 
 ![One wish on the tree, and the machines below it](docs/pictures/wishtree.svg)
-
-*Below the ground is what runs.*
 
 ## What was hard
 
@@ -74,7 +78,7 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 ![An update, from the snapshot to the switch](docs/pictures/update.svg)
 
-*A drawing. The old app really runs twice, to see what changes by itself.*
+*A drawing.*
 
 ## What is new
 
@@ -90,24 +94,24 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 | | Where it ran | Result |
 |---|---|---|
-| **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax, the school app | **Passed in five of five runs with two sentences, last with [75 of 75 checks](evidence/golden-1/results/golden-1-2026-12-28-175758.txt)** ([pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no. In one of these runs the AI also stopped a wish that was meant to hurt somebody |
-| **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes, 7 before them and one after them [did not pass](evidence/golden-2/README.md). The newest run, counted apart, [passed too](#what-doesnt-work). Not counted: two runs with planted mistakes. Before the last of these passes, the wishes' tests ran on the copy of the live system, not on invented data |
-| **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
-| **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again |
-| **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of three runs, on 24 and 28 December.** One of the six never worked, not even without our defences, so we can't say what stops it |
-| **31 attack scenes,** with their defence and, where possible, without | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
-| **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
-| **The same ten sentences,** built by agents before our builder existed, moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all was right (19 of 27 lines). One renamed label stopped the other four |
-| **Faults that we planted** | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule (before it: 17 of 20), but 7 of 20 harmless changes were stopped by mistake, and a person is asked about 12 more** (25 December). The price: only 18 of 20 faulty versions are stopped, and a forgotten piece of a list is only asked about. We made that rule, and the repairs for harmless changes, after seeing the mistakes. 40 of 60 planned ran |
-| **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
+| **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax, the school app | **Passed in five of five runs with two sentences, last with [75 of 75 checks](evidence/golden-1/results/golden-1-2026-12-28-175758.txt)** ([pictures](evidence/golden-1/README.md)).<br>Two people asked for the same page each time: one kept it, one said no. In one of these runs the AI also stopped a wish that was meant to hurt somebody |
+| **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release.** Two runs between the passes, 7 before them and one after them [did not pass](evidence/golden-2/README.md). The newest run, counted apart, [passed too](#what-doesnt-work).<br>**Last of those counted:** [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), 3 of 4 wishes came along, and each of 32 confirmed saves was there once.<br>Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Not counted: two runs with planted mistakes. Before the last of these passes, the wishes' tests ran on the copy of the live system, not on invented data |
+| **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.**<br>One earlier run found both too, but did not get to its end |
+| **Our own server, killed twice in its switch** (no AI) | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).**<br>Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again |
+| **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of three runs, on 24 and 28 December.**<br>One of the six never worked, not even without our defences, so we can't say what stops it |
+| **31 attack scenes,** with their defence and, where possible, without | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).**<br>3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
+| **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.**<br>Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
+| **The same ten sentences,** built by agents before our builder existed, moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).**<br>Our target was 9. What was right before was right after, but not all was right (19 of 27 lines). One renamed label stopped the other four |
+| **Faults that we planted** | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule (before it: 17 of 20), but 7 of 20 harmless changes were stopped by mistake, and a person is asked about 12 more** (25 December).<br>The price: only 18 of 20 faulty versions are stopped, and a forgotten piece of a list is only asked about. We made that rule, and the repairs for harmless changes, after seeing the mistakes. 40 of 60 planned ran |
+| **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).**<br>Scripts and coding agents did it, not our product |
 
 **We knew before how each of the four wishes in our update runs would end.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
 and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, the other two failed [by our own fault](evidence/golden-2/README.md):
 our test typed into "Deadline", a field that the release had renamed. With the new name Cai's wish came along twice, once in a run that failed.
 
-**Only these three wishes have gone the whole way on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
+**Only these three wishes have gone the whole way in the counted virtax runs:** one page "with everything for this week", one "with what my child still has to hand in" and,
 in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt): its code broke, and the AI rebuilt it. We chose the sentence and knew the release, and test programs were the people and the owner.
+The update's four wishes were built before, outside of our server, and the ten wishes by a test program with stand-ins. The wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) once, as Mira's did: the AI rebuilt both. We chose the sentences and knew the release.
 
 ## How to run it
 
@@ -138,7 +142,7 @@ on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([out
 evidence/attacks/run.sh
 ```
 
-With Tailscale, its Docker networks can stop name lookups for a moment.
+With Tailscale, its Docker networks can briefly stop name lookups.
 
 **On real virtax:** [in a VM](infra/README.md) (KVM, about 11 GiB of free memory).
 [`evidence/golden-1/live.sh`](evidence/golden-1/README.md#how-it-is-run) builds a wish (with `claude -p`, on your own plan), [`apps/control/tests/golden-2-live.sh`](evidence/golden-2/README.md) runs the update

@@ -119,7 +119,7 @@ fn each_state_has_its_words_on_the_button() {
         };
         let page = looks(&town, &ben, APP, WISH).await;
         expect(&page, "write", "Make a wish", false);
-        let hears = "An AI reads your words and builds it.";
+        let hears = "An AI service on the internet gets your words, exactly as you type them, and builds the change.";
         assert!(page.text().contains(hears), "{}", page.text());
 
         let sent = form(&page, WISH, &[(WORDS, SCRIPTS)]);

@@ -141,7 +141,7 @@ details[open] > summary::after { content: "–"; }
 .eight button { font-size: 16px; gap: 7px; }
 .eight li + li::before { width: 10px; margin: 0 4px; }
 @media (max-width: 1420px) { .eight button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } }
-@media (max-width: 1160px) { .phases button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .phases li + li::before { width: 20px; } }
+@media (max-width: 1160px) { .phases button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .phases li + li::before { width: 12px; } }
 @media (min-width: 901px) and (max-height: 800px) {
   .first h1 { font-size: 34px; max-width: 20em; }
   .first .bar { padding-block: 14px 8px; }
@@ -165,6 +165,8 @@ details[open] > summary::after { content: "–"; }
   .phases li + li::before { content: none; }
   .phases button { padding: 2px; min-height: 36px; font-size: 16px; }
   .phases i { width: 28px; height: 28px; font-size: 15px; }
+  .phases button { gap: 6px; }
+  .phases [aria-current] span { max-width: 4.7em; white-space: normal; text-wrap: balance; text-align: left; font-size: 15px; line-height: 1.05; }
   .phases .after button:not([aria-current]) span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .hold .now { max-width: none; gap: 14px; margin-top: 2px; }
   .hold .now p { flex: 1; font-size: 17px; line-height: 1.24; min-height: 3.72em; }

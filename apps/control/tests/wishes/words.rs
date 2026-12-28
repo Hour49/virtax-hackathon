@@ -25,7 +25,7 @@ use yours_wishes::owner::ForOwner;
 const PARTS: [(&str, &str); 10] = [
     (
         "{send}",
-        "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private.
+        "An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private.
 <*Send my wish*>(/wish; wish 0123; number=0123)",
     ),
     (

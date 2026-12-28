@@ -2,7 +2,7 @@
 // oneDiagram(state, p, { narrow }) gives the inside of an <svg>, viewBox from boxOf(narrow).
 // state 'wish': p 1 Ask · 2 The test first · 3 Build · 4 Try · 5 Keep.   state 'update': p 1 Copy · 2 Move · 3 Compare · 4 Decide · 5 Switch.
 // p may lie between two steps: the part that belongs to a step is drawn as far as p has come into it.
-// `okay: true` is the setting of the phase "Is it okay?": it stands at p = 1.5 at our server, is number 2, and the others move up by one.
+// `okay: true` is the setting of the phase "Checking your wish": it stands at p = 1.5 at our server, is number 2, and the others move up by one.
 // `name: 'Mira'` says whose app it is, in place of "you" and "your app".
 // `owner: true` names the person of an update "the owner" at every step, for a picture that stands still. Without it only while step 4, Decide, is drawn.
 // `words: false` leaves out all words but the numbers. spots(state, { narrow }) says where they belong, for whoever sets them in letters of their own.
@@ -66,8 +66,8 @@ export function oneDiagram(state, p, { narrow = false, words = true, okay = fals
   o += `<path d="M${dx} ${dy}H${mid - gap}V${dy + dh}H${dx}ZM${mid + gap} ${dy}H${dx + dw}V${dy + dh}H${mid + gap}Z" fill="${C.band}" stroke="${C.quiet}" stroke-width="2"/>` + (narrow ? text(dx - 10, dy + dh - 5, 'the door', { anchor: 'end' }) : text(dx + dw + 14, dy + dh - 6, 'the door'))
   o += drum(bx, by, L.r, C.data) + text(bx + L.r + 12, by + 7, narrow ? 'data' : 'the database')
   if (isUpdate) { const [cx, cy] = L.copy, k = on(1); if (k > 0.02) o += `<g opacity="${k.toFixed(2)}">${drum(cx, cy, L.r, C.ground, C.data, 'stroke-dasharray="7 6"')}${narrow ? text(cx, cy + L.r + 14, 'snapshot', { size: L.s, anchor: 'middle' }) : text(cx, cy + L.r + 18, 'snapshot: a photo of it', { size: L.s, anchor: 'middle' })}</g>` }
-  // Is it okay? A gate at our server, before anything else begins.
-  if (asks && p > 1.02) { const x = sx + sw * (narrow ? 0.6 : 0.62), y = sy + sh / 2, k = ease((p - 1) * 2); o += `<g opacity="${k.toFixed(2)}">${text(x + (narrow ? 20 : 28), y + 6, 'is it okay?')}<circle cx="${x}" cy="${y}" r="${narrow ? 13 : 17}" fill="${judged ? hue : C.on}" stroke="${C.line}" stroke-width="2.4"/><text x="${x}" y="${y + (narrow ? 5 : 6)}" text-anchor="middle" font-size="${narrow ? 14 : 17}" font-weight="700" fill="${C.line}">2</text></g>` }
+  // Checking your wish: a gate at our server, before anything else begins.
+  if (asks && p > 1.02) { const x = sx + sw * (narrow ? 0.5 : 0.62), y = sy + sh / 2, k = ease((p - 1) * 2); o += `<g opacity="${k.toFixed(2)}">${text(x + (narrow ? 20 : 28), y + 6, 'checking your wish')}<circle cx="${x}" cy="${y}" r="${narrow ? 13 : 17}" fill="${judged ? hue : C.on}" stroke="${C.line}" stroke-width="2.4"/><text x="${x}" y="${y + (narrow ? 5 : 6)}" text-anchor="middle" font-size="${narrow ? 14 : 17}" font-weight="700" fill="${C.line}">2</text></g>` }
   // The switch: one moment for everybody.
   if (isUpdate && p > 4.02) { const k = ease((p - 4) * 1.5), x = mx + mw * 0.76 + (narrow ? 20 : 28); o += `<g opacity="${k.toFixed(2)}">${text(x, sy + sh / 2 + 6, 'at one moment', { size: L.s, anchor: narrow ? 'end' : 'start' }).replace(`x="${x}"`, `x="${narrow ? x - 46 : x}"`)}</g>` }
   // The numbers stand on the ways.

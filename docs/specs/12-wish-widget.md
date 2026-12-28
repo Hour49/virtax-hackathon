@@ -3,7 +3,7 @@
 **Job:** a small button at the right edge of the app. Behind it a person says what should be different, tries it, and keeps it or not.
 **Code:** `apps/control/src/frame/widget/` (script, style), `apps/control/src/manage/wishes/widget.rs` (words). **Needs:** 03, 04, 11.
 
-**State, 28 December 2026: both parts are built and have run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox. The drawing with invented data is `.agents/reports/widget/widget.html`.
+**State, 28 December 2026: both parts are built. The button and the panel have run once on virtax,** in [the film run](../../evidence/golden-1/README.md#the-film-run-of-28-december): a test program sent a wish there, tried it and kept it. The words that they have now are newer than that run, and so is the line that says where the change is. **"Show us the place" (part 2) has run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox, and so has the shared branch ([13](13-shared-branch.md)). No person has used any of it yet. The drawing with invented data is `.agents/reports/widget/widget.html`.
 
 ## What a person sees
 
@@ -12,16 +12,18 @@ One button, one small panel, on a phone a sheet at the bottom. The states are th
 | `Now` | The button | The panel |
 |---|---|---|
 | `NoWish`, `Again` | Make a wish | "What should be different?", a field, "Send", and "Show us the place" (part 2) |
-| `InLine`, `Working`, `Waits` | Building, with a ring (standing still if somebody wants no motion) | "We are on it": **Is it okay?**, **Building**, **Ready: try it**. Or "Your wish is in line", "Your wish has to wait" |
+| `InLine`, `Working`, `Waits` | Building, with a ring (standing still if somebody wants no motion) | "We are on it": **Checking your wish**, **Building**, **Ready: try it**. Or "Your wish is in line", "Your wish has to wait" |
 | `NotBuilt`, `OutOfDate`, `Over` | Make a wish, with a dot until it was read | What became of it, in the sentences of today and of spec 11, and "Say it another way" with their words |
 | `Ready`, on `app` | Ready: try it | Their words and "Try it", which leads to `try` |
-| `Ready`, on `try` | Keep it? | A small strip, so that the change can be seen: "You are trying it", "If you keep it: from then on it can save and send in your name.", "Keep it", "No", and "More" (a `details`) with their words and what the AI decided (at most three cards). If it decided something, the strip says so |
+| `Ready`, on `try` | Keep it? | A small strip, so that the change can be seen: "You are trying it", where the change is, what each button does, "Keep it", "No", and "More" (a `details`) with their words and what the AI decided (at most three cards). If it decided something, the strip says so |
 | `Own`, `Normal` | Make a wish | The field for the next wish, and "Which app do you use?" |
 
-- **"Is it okay?"** is `At::AsksIfOkay`. "Building" is everything from `WritesTest` to `GetsReady`. When the first step is done it reads "We checked what your wish is for", and a wish that nobody asked about has no such step (spec 11).
-- **Under the field stands** "An AI reads your words and builds it. Only your own app changes." So nobody writes a child's name into it without knowing that.
+- **"Checking your wish"** is `At::AsksIfOkay`. "Building" is everything from `WritesTest` to `GetsReady`. When the first step is done it reads "We checked what your wish is for", and a wish that nobody asked about has no such step (spec 11).
+- **Under the field stands** "Only your own app changes, and you try it first." and "An AI service on the internet gets your words, exactly as you type them, and builds the change. So no names, and nothing private." So nobody writes a child's name into it without knowing that.
 - **"No" asks what is wrong.** With an answer, the trial ends and a new wish begins: the old words, an empty line and "Not like this: ...", as with a card today. The AI hears only these words of the person, and nothing of what the trial showed. "Just remove it" only ends the trial.
-- **"Keep it" works at once,** without the second question of today, because one can go back at any time. (orchestrator, 28 December 2026.) Above it stands what changes: "If you keep it: from then on it can save and send in your name." It isn't where "Try it" was, so a double click doesn't do both. What stands on that second page today stays: if the owner's checks fail, the panel says "This will probably not come along with the next update." with a link to the page on `manage`.
+- **"Keep it" works at once,** without the second question of today, because one can go back at any time. (orchestrator, 28 December 2026.) Above it stands what changes: "Keep it: from then on it can save and send in your name. You can go back to the normal app at any time." And above that: "No: it goes away for you, with what you saved while you tried it." It isn't where "Try it" was, so a double click doesn't do both. What stands on that second page today stays: if the owner's checks fail, the panel says "This will probably not come along with the next update." with a link to the page on `manage`.
+- **The strip on `try` says where the change is,** first of all: "New on the first page: "Missed two in a row"." or "Look around, then decide." It is the sentence of the yellow bar, from the frozen check and never from the page ([03](03-router.md), "The bar of a trial"). It isn't there if the normal app stands in the frame because the version can't start, nor for the change of somebody else: that sentence of the AI is for whoever wished. (orchestrator, 28 December 2026.)
+- **After a yes, one way back is named:** "Only your own app changed. You can go back at any time: press "Make a wish" and choose "The normal app"."
 - **The yellow bar goes away.** Our thin bar stays, also on `try`: whose app it is, "Open again", the name. "Sign out" is on `app` only, and `try` has "Back to my app": `try` takes no other form than yes and no. An owner keeps "My wishes" too, because it is their way to the map. The pages in the frame name "Open again", so it can't go.
 - **Two empty places for spec 13:** `others` (below the form) and `share` (at the person's own change that is in use). They take finished, escaped markup or nothing. `trying` knows who made the wish.
 
@@ -170,7 +172,7 @@ What comes out is always a word of our own list and never a piece of the page. I
 1. **Part 1:** the panel with the whole way. It can be merged alone, and "Show us the place" isn't there then.
 2. **Part 2a:** the list. **Part 2b:** the click. If 2b isn't green by 30 December, 14:00, it stays out, and we say so.
 
-Part 1 is merged on 29 December in the evening: the film records it on virtax on the next morning.
+Both parts were merged on 28 December (#521 and #530), and the film was recorded on virtax that evening.
 
 ## Done when
 

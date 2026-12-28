@@ -79,7 +79,7 @@ fn a_text_that_gets_too_long_is_left_out_and_the_page_stays_the_same() {
     });
 }
 
-/// The bar of a trial has no link "Normal app", and nobody has to go there: their own app is as it was. The same
+/// The bar of a trial has no link "The normal app", and nobody has to go there: their own app is as it was. The same
 /// version offers it when it is their app.
 #[test]
 fn a_page_that_fails_in_a_trial_names_no_link_that_is_not_there() {

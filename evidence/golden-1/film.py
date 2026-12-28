@@ -6,7 +6,8 @@
 
 OUTPUT.txt is what that run said (evidence/golden-1/results). A run that did not end with 0 gives no film, and neither does one
 with a file `trouble` beside its pictures. A page that stands still sends no pictures, so each one stays until the next one comes.
-It prints each moment that the people have marked, with its second in the film."""
+It prints each moment that the people have marked, with its second in the film. Of a film-DATE-TIME.txt, a run with a wish and an update, it also says
+what is missing."""
 import subprocess
 import sys
 from pathlib import Path
@@ -43,6 +44,12 @@ def missing(folder):
     return found + [f"no moment {one!r} after the one before it" for one in MOMENTS if one not in words][:1]
 
 
+def report(folder, output):
+    """What is said of a film that is made: its moments. Only a run for the film (film-DATE-TIME.txt) has to have all of them."""
+    gone = missing(folder) if output.name.startswith("film-") else []
+    return [*seconds(folder), *(f"MISSING: {one}" for one in gone)]
+
+
 def script(folder, output):
     """For ffmpeg: each picture and how long it stays."""
     if not output.read_text().endswith("\nended with: 0\n"):
@@ -64,7 +71,7 @@ def main(folder, output, film):
     (pictures / "film.ffconcat").write_text(script(pictures, Path(output)))
     command = "ffmpeg -hide_banner -loglevel error -n -i film.ffconcat -vf fps=30 -c:v libx264 -crf 12 -pix_fmt yuv420p".split()
     subprocess.run([*command, str(Path(film).resolve())], check=True, cwd=pictures)
-    print("\n".join(seconds(pictures)))
+    print("\n".join(report(pictures, Path(output))))
 
 
 if __name__ == "__main__":

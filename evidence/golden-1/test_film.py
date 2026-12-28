@@ -132,6 +132,14 @@ class Marks(unittest.TestCase):
     def test_trouble_and_no_end_are_named_too(self):
         self.assertEqual(missing("".join(["00001.jpg 100.0\n", *self.MARKS]), "no new picture in 3 seconds\n"), ["no new picture in 3 seconds", "it has no end"])
 
+    def test_a_film_that_is_made_says_which_moment_it_does_not_have(self):
+        """Only a run for the film has to have them all: a wish without an update has none after the yes."""
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "times").write_text("".join(["00001.jpg 100.0\n", *self.MARKS[:-1], "end 200.0\n"]))
+            said = {name: film.report(Path(folder), Path(f"{name}-2026-12-28-185502.txt")) for name in ("film", "golden-1")}
+        self.assertEqual(said["film"], [*said["golden-1"], f"MISSING: no moment {film.MOMENTS[-1]!r} after the one before it"])
+        self.assertEqual(len(said["golden-1"]), len(film.MOMENTS) - 1)
+
 
 if __name__ == "__main__":
     unittest.main()
