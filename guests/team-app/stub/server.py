@@ -17,13 +17,15 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from contract import Changed, Refused, Store
 
 PACKAGE = Path(os.environ.get('PACKAGE_DIR', '/package'))
+# Release 2 has a contract of its own, and the data of release 1.
+DATA_FILE = Path(os.environ.get('DATA_FILE', PACKAGE / 'data.json'))
 APP_URL = os.environ.get('APP_URL', 'http://app')
 TESTING = os.environ.get('TEAMAPP_TEST') == '1'
 POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; worker-src 'none'"
 
 
 def new_store():
-    return Store(json.loads((PACKAGE / 'contract.json').read_text()), json.loads((PACKAGE / 'data.json').read_text()))
+    return Store(json.loads((PACKAGE / 'contract.json').read_text()), json.loads(DATA_FILE.read_text()))
 
 
 class State:

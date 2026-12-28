@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "emeka-strand",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "This week"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Order two spare generators"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Walk around the harbour"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Poster goes to print"
+          }
+        },
+        {
+          "follow": {
+            "link": "Week after"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Label every power box"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Order two spare generators"
+          }
+        },
+        {
+          "follow": {
+            "link": "Week before"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Order two spare generators"
+          }
+        }
+      ]
+    },
+    {
+      "as": "linnea-croft",
+      "steps": [
+        {
+          "open": "/task?id=30"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save person"
+            },
+            "fields": [
+              {
+                "label": "Who does it",
+                "value": "Linnea Croft"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "follow": {
+            "link": "My tasks"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Order two spare generators"
+          }
+        }
+      ]
+    },
+    {
+      "as": "ravi-menonte",
+      "steps": [
+        {
+          "open": "/this-week"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Order two spare generators"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Finish the poster"
+          }
+        }
+      ]
+    },
+    {
+      "as": "vera-lockridge",
+      "steps": [
+        {
+          "open": "/this-week"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Finish the poster"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Order two spare generators"
+          }
+        }
+      ]
+    }
+  ]
+}

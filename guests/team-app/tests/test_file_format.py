@@ -1,9 +1,10 @@
 """Wish-editable files must use UTF-8 without BOM and LF line endings."""
+import os
 from pathlib import Path
 import tempfile
 import unittest
 
-APP = Path(__file__).resolve().parents[1]
+APP = Path(os.environ.get('TEAM_APP', Path(__file__).resolve().parents[1]))
 
 
 def format_errors(root):
