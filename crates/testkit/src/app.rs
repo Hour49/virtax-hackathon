@@ -5,7 +5,9 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use yours_core::access::Refusal;
-use yours_core::app::{Asked, Contract, Data, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Word};
+use yours_core::app::{
+    Asked, Contract, Data, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Save, Word,
+};
 use yours_core::formats::class_app_v1::SENDER_SECONDS;
 use yours_core::ids::{Hash, PersonId};
 use yours_core::ports::live::DataError;
@@ -121,7 +123,13 @@ impl AppRows {
             refs: refs.collect(),
             roles: self.roles(),
         };
-        if needs.are_met(&facts) && write.is_allowed(asked, &facts, person, now) {
+        let save = Save {
+            asked,
+            facts: &facts,
+            person,
+            now,
+        };
+        if needs.are_met(&facts) && write.is_allowed(save) {
             Ok(facts)
         } else {
             Err(Refusal::AppRule)
@@ -138,7 +146,13 @@ impl AppRows {
     ) -> Result<Value, DataError> {
         let contract = self.contract.clone();
         let write = contract.write(asked).ok_or(REFUSED)?;
-        let plan = write.plan(&contract, asked, facts, person, now);
+        let save = Save {
+            asked,
+            facts,
+            person,
+            now,
+        };
+        let plan = write.plan(&contract, save);
         let plan = plan.map_err(why_not)?;
         let row = match plan {
             Plan::Insert(new) => self.insert(person, new, now)?,
@@ -154,7 +168,7 @@ impl AppRows {
                 row.clone()
             }
         };
-        let also = write.also(&contract, asked, facts, &row, person, now);
+        let also = write.also(&contract, save, &row);
         if let Some(also) = also.map_err(why_not)? {
             self.insert(person, also, now)?;
         }

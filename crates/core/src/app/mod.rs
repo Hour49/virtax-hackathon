@@ -19,7 +19,7 @@ pub use data::{BadData, Data};
 pub use field::{Field, IdKind, Kind};
 pub use list::Reach;
 pub use list::TooManyRows;
-pub use plan::{Facts, Needs, New, NotDone, Plan, who_and_when};
+pub use plan::{Facts, Needs, New, NotDone, Plan, Save, who_and_when};
 
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};

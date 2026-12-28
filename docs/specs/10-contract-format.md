@@ -1,6 +1,6 @@
 # The data contract of an app package
 
-**Being built since 28 December 2026.** Why it is like this is in [10-app-packages.md](10-app-packages.md). The first app that uses it is `guests/team-app`.
+**In use since 28 December 2026.** Why it is like this is in [10-app-packages.md](10-app-packages.md). The first app that uses it is `guests/team-app`.
 
 A contract is one JSON file, written by the app's owner. A release names it by its SHA-256. It has no SQL and no code. `control` doesn't start with a contract that breaks a rule on this page. An unknown field, and an operation without `who`, is such a break.
 

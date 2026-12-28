@@ -18,7 +18,7 @@ use sql::{as_text, parameters};
 use std::collections::BTreeMap;
 use yours_core::access::{Arrived, Refusal, Role, Trial};
 use yours_core::app::{
-    AppRead, AppWrite, Asked, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Word,
+    AppRead, AppWrite, Asked, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Save, Word,
 };
 use yours_core::formats::class_app_v1::{MOST_LIST_TEXT, Read, SENDER_SECONDS, Write as Record};
 use yours_core::ids::{Hash, PersonId, SaveStep};
@@ -263,7 +263,13 @@ async fn allowed(
         let found = rows(tx, sql, &[&as_text(id)]).await?.pop();
         facts.refs.extend(found.map(|row| (field.clone(), row)));
     }
-    if needs.are_met(&facts) && write.is_allowed(asked, &facts, person, now) {
+    let save = Save {
+        asked,
+        facts: &facts,
+        person,
+        now,
+    };
+    if needs.are_met(&facts) && write.is_allowed(save) {
         Ok(facts)
     } else {
         Err(AGAINST_THE_RULES)
@@ -287,7 +293,13 @@ async fn change(
     now: Time,
 ) -> Result<(i32, Value), DataError> {
     let write = app.write(asked)?;
-    let plan = write.plan(&app.contract, asked, facts, person, now);
+    let save = Save {
+        asked,
+        facts,
+        person,
+        now,
+    };
+    let plan = write.plan(&app.contract, save);
     let plan = plan.map_err(why_not)?;
     let (status, row) = match plan {
         Plan::Insert(new) => {
@@ -306,7 +318,7 @@ async fn change(
             (200, row)
         }
     };
-    let also = write.also(&app.contract, asked, facts, &row, person, now);
+    let also = write.also(&app.contract, save, &row);
     if let Some(also) = also.map_err(why_not)? {
         check_lately(tx, app.made_also(asked)?, person, &also, now).await?;
         insert(tx, app, also).await?;

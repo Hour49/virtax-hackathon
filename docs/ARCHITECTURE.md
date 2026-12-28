@@ -188,7 +188,7 @@ pub enum PlatformError {
 
 ## Settings
 
-One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Only two may be missing. Without `owners`, nobody is the owner ([03](specs/03-router.md), "The owner's page about updates"). Without `school`, a new live database begins with the test school ([07](specs/07-class-app.md), "The school of the demo"). Secrets come only from the environment.
+One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Only three may be missing. Without `owners`, nobody is the owner ([03](specs/03-router.md), "The owner's page about updates"). With `package`, `control` runs the app of that folder in place of the class app ([10](specs/10-app-packages.md)). Without `school`, a new live database begins with the test school ([07](specs/07-class-app.md), "The school of the demo"). Secrets come only from the environment.
 
 ## Watching it run
 

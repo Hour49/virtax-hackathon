@@ -3,7 +3,7 @@
 **Job:** run an app that isn't the class app, without a change in our program for it.
 **Code:** `crates/core/src/app`, `crates/adapters/postgres/src/app`, `crates/testkit/src/app.rs`. **Needs:** 02, 03, 04. **The format:** [10-contract-format.md](10-contract-format.md).
 
-**State, 28 December 2026: a plan.** It goes into `next` only if, by 30 December at 12:00, a wish on the second app has gone from the sentence to the yes in containers. Otherwise it stays a plan, and KNOWN.md keeps saying that the data service knows only the class app.
+**State, 28 December 2026: a second app runs from its package, in containers.** `control` starts with the folder of `guests/team-app`, people work in their teams, and a wish has gone from the sentence to the yes, with stored answers of the real AI (`apps/control/tests/whole-wish.sh package`). virtax was a fake there. **Not run yet:** a package on virtax. **Not built:** an update of its app, sharing a wish in it, and the cards about what the AI decided. An update is the next step (contract 2). If it doesn't pass in containers by 30 December at 20:00, it stays a plan.
 
 ## What a package is
 
@@ -74,6 +74,11 @@ One suite, `crates/testkit/src/suite/app.rs`, runs on the fake and on a real Pos
 | The same save twice counts once and gets the same answer. With other content it is refused | There is no record |
 | A value that somebody else changed meanwhile: 409 and nothing changed. Without the right: 403 | The seen value is not compared |
 | Text that looks like SQL is only text, in every field and filter | It stands in the statement |
+| An update never takes away its own right, or the same save again would be refused: such a contract is refused | The contract is accepted |
+| Nobody changes their own role: a contract that allows it is refused | The contract is accepted |
+| A row has one group at most, in the contract and in the data | The second one is not looked at |
+| One person makes 50 rows a day in a table, and 500 that come with a save | They are not counted |
+| `control` doesn't start with another `contract.json` than the one that the database was made for | The two are not compared |
 | A trial changes no row of the app | It counts as the current version |
 | Another world is not changed | |
 
@@ -83,8 +88,9 @@ Only on Postgres, with two connections: a role that is taken away while a save r
 
 ## Done when
 
-- [ ] Every rule in the table has its test, and each was seen red with the rule off.
-- [ ] `team-app` starts from its package in containers. The words "class app" stand in no file that it needs.
-- [ ] A wish on it goes from the sentence to the yes in containers.
+- [x] Every rule in the table has its test, and each was seen red with the rule off (28 December).
+- [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update still do.
+- [x] A wish on it goes from the sentence to the yes in containers (28 December).
+- [ ] The same on virtax.
 - [ ] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored.
-- [ ] All golden paths of the class app pass as before.
+- [x] The class app passes as before: `whole-wish.sh`, `whole-update.sh` and `run-postgres.sh` (28 December).
