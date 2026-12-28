@@ -46,6 +46,7 @@ State them plainly. The README and the video script are written from this file.
   before they press "Send". Places that only a wish has added have no name there, and neither has a page that is the answer to a form.
 - **While somebody points at a place, a copy of their page is in the memory of our program,** for 10 minutes at most (a starting value), one for each person. It is made
   from a page of at most 5 MiB, with at most 1 MiB of its style files. No timer throws it away: after the 10 minutes nobody gets it any more, and it goes when the next page is opened or somebody points again.
+  A hostile version can write a page that takes us long to read: one of 484 KB took 0.33 to 0.36 s in three runs on a desktop PC (28 December). It is read on a thread that answers no requests, one page at a time for each person, but it still uses a processor core for that time.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in

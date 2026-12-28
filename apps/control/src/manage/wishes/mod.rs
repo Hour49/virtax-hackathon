@@ -73,6 +73,8 @@ pub struct Wishes {
     /// Whoever sends a wish holds theirs from the look at their open one until the new one is written down, and
     /// whoever goes to another app from the look at what ends until they are there.
     locks: Locks,
+    /// Whoever points at a place holds theirs until their page is read, also if they have gone by then.
+    readings: Locks,
 }
 
 type Answer = Response<Vec<u8>>;
@@ -114,8 +116,11 @@ impl Asks<'_> {
 
 impl Wishes {
     pub fn new(parts: Parts) -> Self {
-        let locks = Locks::default();
-        Self { parts, locks }
+        Self {
+            parts,
+            locks: Locks::default(),
+            readings: Locks::default(),
+        }
     }
 
     /// `session` is what `Frame::session` said. Its `Err` is the answer to give, except to somebody who sent a
