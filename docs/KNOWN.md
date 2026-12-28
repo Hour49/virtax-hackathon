@@ -425,7 +425,8 @@ State them plainly. The README and the video script are written from this file.
 - **Others can use a change that one person has kept, each in a machine of their own** ([spec 13](specs/13-shared-branch.md)). It has [run on virtax once, and passed](../evidence/shared-branch/README.md),
   on 28 December, in the class app only: one wish, one who joined, and test programs as all the people. The owner's page showed the whole code, and a program pressed yes, so nobody judged that code.
   At most five people ever join one change, and two clicks at the same moment can make it six. That was tested offline only.
-  - Not in that run, and tested offline only: an update of a shared branch, and a harmful change that is shared. Also not in it: a second one who joins, a save through the shared change (its page only reads), and the panel beside the app.
+  - Not in that run, and tested offline only: an update of a shared branch. A harmful change that is shared was not tried, on virtax or offline. Two things that stand against one have tests: the rule about roles, and that the owner's page shows the whole code.
+    Also not in the run: a second one who joins, a save through the shared change (its page only reads), and the panel beside the app.
   - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a
     pupil's name. A teacher's change can send what it sees to that teacher's pupils and their parents as a message, and to another teacher of the class as an
     assignment. An owner reads its code before others get it. That lowers this and does not remove it: a review can miss code that hides well.

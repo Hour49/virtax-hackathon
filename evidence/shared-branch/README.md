@@ -43,7 +43,7 @@ The wish's own test failed without the change and passed twice with it, and the 
 - **How often it works.** It is one run, with one wish and one who joined. We had chosen the sentence, and it had been built before.
 - **Real people.** Nobody but test programs said yes, and nobody judged the code.
 - **An update:** an update of a shared branch has not run on virtax. It ends the owner's yes until somebody has read the new code, and that was tested offline only.
-- **An attack:** a harmful change that is shared has not run on virtax. What one still gains is in [KNOWN.md](../../docs/KNOWN.md#the-pages-for-people-pixelfed-and-what-has-run-on-virtax).
+- **An attack:** a harmful change that is shared has not run on virtax, and not offline either. Two things that stand against one have tests: the rule about roles, and that the owner's page shows the whole code. What one still gains is in [KNOWN.md](../../docs/KNOWN.md#the-pages-for-people-pixelfed-and-what-has-run-on-virtax).
 - **More than one who joins.** "At most five" is our rule, and was tested offline only.
 - **A save through the shared change.** Its one new page only reads.
 - **The panel beside the app.** The wish and each yes went over our own pages.
