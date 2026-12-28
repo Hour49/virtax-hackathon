@@ -156,10 +156,10 @@ async fn a_joined_wish_is_taken_back(town: &Town) {
         }),
     };
     town.ledger.add_shared_wish(&shared).await.unwrap();
-    let uses = AccessChange::MoveTo(wish("steps"));
+    let (visitor, uses) = (person(VISITOR), AccessChange::MoveTo(wish("steps")));
     let moved = town
         .live
-        .change_access(&World::Live, &person(VISITOR), &uses, school_time());
+        .change_access(&World::Live, &visitor, &uses, school_time());
     moved.await.unwrap();
 }
 

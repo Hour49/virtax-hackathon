@@ -20,9 +20,8 @@ fn tries_plan(stage: &Stage) -> Epoch {
         until: now.plus(LONGEST_TRIAL),
         copies: None,
     };
-    let row = stage
-        .live
-        .change_access(&World::Live, &person(NICO), &trial, now);
+    let nico = person(NICO);
+    let row = stage.live.change_access(&World::Live, &nico, &trial, now);
     run(row).unwrap().stored_trial().unwrap().epoch
 }
 

@@ -161,7 +161,8 @@ fn whoever_uses_it_still_counts() {
 }
 
 fn an_owner_says_no(ledger: &FakeLedger) {
-    let changed = ledger.change_open(&family("steps"), Some(&open(false)), &open(true));
+    let (family, was, is) = (family("steps"), open(false), open(true));
+    let changed = ledger.change_open(&family, Some(&was), &is);
     run(changed).unwrap();
 }
 
