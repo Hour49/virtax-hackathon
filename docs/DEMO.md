@@ -89,16 +89,16 @@ film only when the setting says the same: `okay`, for the phase "Is it okay?", a
 **A test compares this table with the film** (`demo/film/tools/test_film.py`): the rows are the film's scenes in their order, and each spoken sentence and
 each line of origin stands here word for word.
 
-**State, 28 December 2026:** the sixth cut exists as scenes, voice and subtitles, and **a first draft of it was rendered** (177.6 s, with the phase "Is it okay?", called "Is it okay?" then). Its frames were
-looked at in a sheet, one every four seconds, by the agent that made it and by the orchestrator. A speech recognition on our own computer wrote down its
-sound, and `demo/film/tools/heard.py` compared that with the script word by word and measured the silences: `demo/film/README.md` has what it found. Before
-the render, all twelve shots were looked at in stills, the orchestrator asked for six changes, and a second agent (vx-read) read the new words against their
-sources: no spoken word had to change, two lines of origin did. **Since the draft four things changed, seen in stills and not rendered again:** the switch
-no longer says that each answered save is there once (the kill says it one shot on), and its take ends 3.2 s earlier; each column of "Against us" comes
-whole with its sentence; the second app's two lists of phases no longer run into each other; and **the first shot is the take of Mira's wish,** made in the
-panel beside the app, on virtax with the real AI, on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-185502.txt`), where four stills stood in
-for it. It is shown in three pieces, and the line of origin says what is left out. With it the film is 175 s long. Nobody has heard the voice. Open: the
-next render, and the owner's hearing.
+**State, 28 December 2026:** the sixth cut exists as scenes, voice and subtitles, and **it was rendered twice.** The second render (175.0 s) has **the take of Mira's wish** in its
+first shot: made in the panel beside the app, on virtax with the real AI, on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-185502.txt`). It
+is shown in three pieces, and the line of origin says what is left out. Its frames were looked at in a sheet, one every four seconds, and its first shot at
+two frames a second, by the agent that made it. A speech recognition on our own computer wrote down its sound, and `demo/film/tools/heard.py` compared that
+with the script word by word and measured the silences: `demo/film/README.md` has what it found. The first render was a draft of 177.6 s with four stills
+in the place of the take; the orchestrator looked at its sheet. Before it, all twelve shots were looked at in stills, the orchestrator asked for six
+changes, and a second agent (vx-read) read the new words against their sources: no spoken word had to change, two lines of origin did. Since the draft the
+switch no longer says that each answered save is there once (the kill says it one shot on) and its take ends 3.2 s earlier; each column of "Against us"
+comes whole with its sentence; and the second app's two lists of phases no longer run into each other. The film calls the second phase of a wish by the
+name that the panel in its take shows; the website and the README have its new name. Nobody has heard the voice. Open: the owner's look and hearing.
 
 **What every shot has.** At the lower left its line of origin, which begins with one of three words: "recorded" (a take, or a real page), "replay" (a
 drawing that plays what a named run stored) or "drawing". At the lower right the name of its
