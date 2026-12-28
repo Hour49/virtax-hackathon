@@ -12,11 +12,11 @@ is applied (`docs/specs/04-wish-builder.md`).
 | `update.svg` | An update behind the app: the snapshot, the five worlds, how each wish ended, the switch and its mark, and every machine of one run as a mark | How each of the four wishes ended, and the machines: run 16 on virtax, of 25 December, the last of the six that passed before release 2 named its new label, `evidence/golden-2/results/golden-2-2026-12-25-072530.txt` and its `.ledger`. `draw.py` reads the machines from the ledger each time. The two kills at the mark are those of other runs (`evidence/kill-switch/`) |
 | `request.svg` | One request for data on its way through our server, a version's machine, the doorman and our server again, which checks the pass, and one from the same machine for another person's rows, which our server refuses | The two runs of the hostile version: `evidence/golden-3/results/golden-3-*.txt` |
 
-`film.jpg` is no drawing of this folder. It is one frame of the film, its eleventh second in the cut of 28 December 2026, made
-smaller (1280 by 720), and the README shows it as the link to the film. Below its ground line that frame is a drawing, and the film says so there.
-
 All three are drawings, and each says so. The pages inside the machines and the browser are drawn, not real pages.
 Whose machine asks for whose rows in `request.svg` is our choice for the picture.
+
+`film.jpg` is no drawing of this folder. It is one frame of the film, its eleventh second in the cut of 28 December 2026, made
+smaller (1280 by 720), and the README shows it as the link to the film. Below its ground line that frame is a drawing, and the film says so there.
 
 ```bash
 python3 docs/pictures/draw.py             # draws the three files again
