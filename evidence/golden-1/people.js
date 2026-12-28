@@ -281,10 +281,10 @@ class Person {
       const text = async (what) => (await tab.locator(what).allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
       saw.label = await text(".whose");
       saw.bar = await text(".notice");
-      if (saw.bar) this.film?.marks("the tab says what became of the version");
       saw.upcoming = (await (await this.inside(tab)).getByRole("link", { name: "Upcoming work", exact: true }).count()) > 0;
+      if (saw.bar) await this.film?.stands("the tab says what became of the version");
       saw.seen = await this.sees(tab, marks);
-      this.film?.marks("the page after the update stands");
+      await this.film?.stands("the page after the update stands");
       [saw.open, saw.handed_in] = [there.every((row) => this.reads(row)), never.some((row) => this.reads(row))];
     } catch (error) {
       saw.error = error.message.split("\n")[0];
@@ -488,7 +488,7 @@ class Person {
     this.film?.marks("Try it");
     await (this.hasTheWidget ? this.piece("trying") : tab.getByRole("heading", { name: "You are trying a new version" })).waitFor();
     this.tried = await this.sees(tab, marks);
-    this.film?.marks("the new page stands");
+    await this.film?.stands("the new page stands");
     await this.picture(tab, "tries");
     assert.ok(this.tried.length, `nothing of ${marks} is in the trial`);
     ok(`${this.name}: the trial shows ${this.tried.join(", ")}`);
@@ -527,8 +527,7 @@ class Person {
   async showsTheirApp(marks) {
     if (!this.hasTheWidget) await goes(this.wishing, app);
     assert.deepEqual(await this.sees(this.wishing, marks), this.tried);
-    this.film.marks("the own app stands");
-    await this.film.isDrawn();
+    await this.film.stands("the own app stands");
   }
 
   /** With the address of somebody else's app, and on every page of ours that could tell of it. */

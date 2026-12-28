@@ -10,6 +10,8 @@ export const CONTEXT = { deviceScaleFactor: SCALE };
 
 /** How long the pointer is on its way, how long it stands before the click, and the time for one letter, in milliseconds. */
 const [WAY, STANDS, LETTER] = [700, 250, 60];
+/** So long a page that somebody has to read stays in the film before anybody goes on, in milliseconds. */
+const READ = 3_000;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** In the page: the pointer goes from its last place to this one. It lies above everything, and no click hits it. */
@@ -68,6 +70,12 @@ export async function films(tab, folder) {
 
   return {
     marks: (words) => writes("times", `mark ${Date.now() / 1000} ${words}`),
+    /** A page that somebody has to read: marked once it is drawn, and then it stays for a while. */
+    async stands(words) {
+      await this.isDrawn();
+      this.marks(words);
+      await pause(READ);
+    },
     /** The pointer goes to the middle of it, as a person would before a click. */
     async pointsAt(target) {
       await target.scrollIntoViewIfNeeded();

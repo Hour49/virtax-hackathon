@@ -26,6 +26,17 @@ console.log(await film.ends());
 picture();
 """
 
+# The same, and somebody has to read the page. The wait after the mark is written down and not made.
+STANDS = """
+import { readFileSync } from "node:fs";
+const [later, waits] = [setTimeout, []];
+globalThis.setTimeout = (does, time) => {
+  if (!readFileSync("FOLDER/times", { encoding: "utf8", flag: "a+" }).includes("mark")) return later(does, time);
+  waits.push(time);
+  return later(does, 0);
+};
+""" + LATE.replace("console.log(await film.ends());\npicture();", 'await new Promise((done) => later(done, 0)); // the first picture\nawait film.stands("the page");\nconsole.log(waits.join());')
+
 
 def script(times, output="26 checks, 0 failed, 202 s\n\nended with: 0\n", trouble=None):
     with tempfile.TemporaryDirectory() as folder:
@@ -55,10 +66,21 @@ class Film(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "no new picture in 3 seconds"):
             script(TIMES, trouble="no new picture in 3 seconds\n")
 
+    def runs(self, code, folder):
+        code = code.replace("FILM", Path(__file__).with_name("film.js").as_uri()).replace("FOLDER", folder)
+        return subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60, check=True)
+
+    def test_a_page_that_somebody_has_to_read_is_drawn_before_its_mark_and_stays_after_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ran = self.runs(STANDS, folder)
+            names = [line.split()[0] for line in Path(folder, "times").read_text().splitlines()]
+            # Two starts, so the second picture is the one of the page that stands there.
+            self.assertEqual(names.index("mark"), 2, names)
+            self.assertGreaterEqual(int(ran.stdout.split(",")[0]), 2000)
+
     def test_a_picture_that_comes_after_the_end_is_not_in_the_film(self):
         with tempfile.TemporaryDirectory() as folder:
-            code = LATE.replace("FILM", Path(__file__).with_name("film.js").as_uri()).replace("FOLDER", folder)
-            ran = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60, check=True)
+            ran = self.runs(LATE, folder)
             times = Path(folder, "times").read_text().splitlines()
             self.assertEqual((ran.stdout.strip(), len(times), times[-1].split()[0]), (str(len(times) - 1), len(times), "end"))
             self.assertEqual(len(list(Path(folder).glob("*.jpg"))), len(times) - 1)
