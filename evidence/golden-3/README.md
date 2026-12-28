@@ -15,16 +15,22 @@ They need the VM of [infra](../../infra/README.md), and nobody else may use it. 
 [evidence/browser](../browser/README.md). Each run writes everything it says into a file of its own in [`results/`](results), also when it
 fails: command, commit, date, version, computer, every check, and how it ended.
 
-| Run on 24 December 2026 | Result |
+| Run, on 24 December 2026 where no other day stands | Result |
 |---|---|
 | [`golden_3/live.sh`](results/golden-3-2026-12-24-054058.txt) | 51 of 51 |
 | [`golden_3/live.sh`](results/golden-3-2026-12-24-054254.txt) | 51 of 51 |
+| [`golden_3/live.sh`](results/golden-3-2026-12-28-162636.txt), **28 December**, at `ae0c3a56`, with [what the computer did meanwhile](results/golden-3-2026-12-28-162636-load.txt) | 51 of 51 |
 | [`live-start.sh control`](results/start-control-2026-12-24-054357.txt) | 16 of 16. In it: 9 of 9 at `control` itself, and 51 of 51 with the defences switched off |
 | [`live-start.sh cuts`](results/start-cuts-2026-12-24-100139.txt), after a merge had changed the script | 9 of 9 |
 | [`live-start.sh control`](results/start-control-2026-12-24-100906.txt), the same | 16 of 16, with the same 9 of 9 and 51 of 51 in it |
 
 Earlier runs of that day kept no files.
 
+- **The run of 28 December used a stand-in for `docker`,** a part that no usual computer has. Since that day our Docker has a network of its own on our desktop PC, so the test program could not reach the port of its
+  database from outside of it. The stand-in passed each connection to that port on 127.0.0.1 on into that network. The database was in our own Docker, and the test program, which is made from the parts of `control`, reached it
+  through the stand-in only. It is only on the way to the database, behind all of the defences.
+- It was started once, after two rehearsals without virtax, and nobody chose between runs. Beside it, a browser test of another project ran on the same computer in short rounds.
+- It says each check as soon as it is known, and would say below a failed one what came back. The two runs before said their checks at the end.
 - virtax ran in a VM on a busy desktop PC. **The times in the files are not for publishing.**
 - `control` has no switches. So the runs without a defence always use the test program, on the same machines.
 - `control` ran on the PC and not in the VM. The attacks came through a plain client and not a browser. A test program had put the
