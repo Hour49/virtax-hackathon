@@ -2,9 +2,9 @@
 //! **The decisions are those of `Openings`,** as on `manage`.
 
 use super::super::stands::{Page, Unclear};
-use super::super::widget::{self, others};
+use super::super::widget::{self, Keep, others};
 use super::super::{Answer, Asks, Wishes};
-use super::{is, ways_of};
+use super::{is, keep_of, ways_of};
 use crate::frame::Says;
 use crate::manage::shared::slots::Line;
 use crate::manage::shared::{Deed, EPOCH, OWN_IS_OPEN, VERSION, refusal};
@@ -63,7 +63,8 @@ impl Wishes {
         })
     }
 
-    pub(super) fn places(
+    /// What stands in the two places around the form.
+    pub(super) fn beside_the_form(
         &self,
         all: &ForOthers,
         ways: widget::Ways<'_>,
@@ -96,7 +97,7 @@ impl Wishes {
         if !is(&frame.version, &it.version) {
             return self.stale(asks, true);
         }
-        let can_keep = is(&frame.displayed, &it.version);
+        let can_keep = keep_of(frame, &it.version);
         let manage = self.parts.frame.manage_address();
         let ways = ways_of(asks, &manage);
         let name = self.parts.frame.name_of(&it.author);
@@ -172,12 +173,12 @@ impl Wishes {
             return *refused;
         }
         // Without a yes, also a version that can't start.
-        let beside = if is_yes {
-            &frame.displayed
+        let is_beside = if is_yes {
+            keep_of(frame, &version) == Keep::Now
         } else {
-            &frame.version
+            is(&frame.version, &version)
         };
-        if !is(beside, &version) {
+        if !is_beside {
             let now = self.anothers(asks).await;
             let is_another =
                 now.is_ok_and(|now| now.is_some_and(|it| !is(&frame.version, &it.version)));

@@ -18,6 +18,7 @@ pub mod system;
 pub mod tidying;
 
 use self::package::{AppPackage, Hosted, check_runner};
+use self::releases::NamesOfToday;
 use crate::frame::{self, Frame, Pages, Place, StartSteps, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::shared::SharedPages;
@@ -248,8 +249,8 @@ async fn mounted(
     app: Option<Hosted>,
 ) -> Result<Mounted, WiringError> {
     let access = access(&ports, pass_key, app.as_ref());
-    let package = app.as_ref().map(|app| app.package.as_ref());
-    let (people, now) = invented(package)?;
+    let package = app.map(|app| app.package);
+    let (people, now) = invented(package.as_deref())?;
     let mut pages = of_the_frame(&router, people, &owners);
     (pages.sentence, pages.has_ai) = (sentence, ports.ai.is_some());
     let observations = visits_to_test_worlds(&ports, access.clone(), now);
@@ -390,6 +391,7 @@ struct Made {
     rebuild: Arc<dyn Rebuild>,
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
+    names: Arc<NamesOfToday>,
     has_ai: bool,
     note: Option<String>,
 }
@@ -413,8 +415,10 @@ impl Made {
     fn new(
         ports: &Ports,
         observations: Arc<dyn Observations>,
-        package: Option<&AppPackage>,
+        package: Option<Arc<AppPackage>>,
     ) -> Result<Self, WiringError> {
+        let names = Arc::new(NamesOfToday::new(ports, package.clone()));
+        let package = package.as_deref();
         let checks = check_runner(package, observations)?;
         let (model, settings, at_once): (Arc<dyn Model>, _, _) = match &ports.ai {
             Some(ai) => (ai.model.clone(), ai.settings.clone(), ai.at_once),
@@ -466,6 +470,7 @@ impl Made {
             rebuild,
             trials,
             wishing: Arc::new(wishing),
+            names,
             has_ai: ports.ai.is_some(),
             note: ports.ai.as_ref().and_then(|ai| ai.note.clone()),
         })
@@ -495,6 +500,7 @@ impl Made {
             trials: self.trials.clone(),
             openings,
             wishing: self.wishing.clone(),
+            names: self.names.clone(),
             has_ai: self.has_ai,
             note: self.note.clone(),
         })

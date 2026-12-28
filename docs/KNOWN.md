@@ -40,6 +40,11 @@ State them plainly. The README and the video script are written from this file.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame. It can also draw a false wish widget
   there. A press in it does nothing on our server, but what somebody types there reaches the machine of that version. And it can ask its user to press the
   real "Keep it": what a yes changes stands above that button, and nothing else stops it.
+- **"Show us the place" can name the wrong place.** The names come from the page of the version, and a hostile one can put any of our known names on anything, or
+  move it with a style. So can somebody whose message begins with "Deadline: ". What goes to the AI is still only a word of our own list, and the person reads the line
+  before they press "Send". Places that only a wish has added have no name there, and neither has a page that is the answer to a form.
+- **While somebody points at a place, a copy of their page is in the memory of our program,** for 10 minutes at most (a starting value), one for each open page of ours, and
+  as large as a page of the app may be (5 MiB). No timer throws it away: after the 10 minutes nobody gets it any more, and it goes when the next page is opened or somebody points again.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in

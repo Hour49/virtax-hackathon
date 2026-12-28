@@ -373,17 +373,37 @@ impl Town {
         [one.await.unwrap(), two.await.unwrap()].map(shown)
     }
 
-    /// They open `app` or `try` in one more tab. Gives what our script there knows about the frame: the first label of its
-    /// address. `None`: the page has no frame, for example because they try nothing.
+    /// They open `app` or `try` in one more tab, and the app in its frame is there. Gives what our script there knows about the
+    /// frame: the first label of its address. `None`: the page has no frame, for example because they try nothing.
     pub async fn opens_a_tab(&self, who: &Person, host: &str) -> Option<String> {
+        let frame = self.opens_a_frame(who, host).await?;
+        frame.loads(self, "/").await;
+        Some(frame.view)
+    }
+
+    /// The same, before the frame has asked for a page of the app.
+    pub async fn opens_a_frame(&self, who: &Person, host: &str) -> Option<InTheFrame> {
         let site = self.program(|program| match host {
             APP => program.sites.app.clone(),
             _ => program.sites.trial.clone(),
         });
         let page = shown(site.answer(who.browser.get(host, "/")).await);
         let source = page.all("iframe", "src").pop()?;
-        let label = split(&source).0.split('.').next().unwrap().to_owned();
-        Some(label)
+        let (address, path) = split(&source);
+        let mut frame = InTheFrame {
+            view: address.split('.').next().unwrap().to_owned(),
+            address,
+            cookie: String::new(),
+        };
+        let enters = frame.loads(self, &path).await;
+        assert_eq!(enters.status(), 303);
+        let cookie = header(&enters, "set-cookie");
+        cookie
+            .split(';')
+            .next()
+            .unwrap()
+            .clone_into(&mut frame.cookie);
+        Some(frame)
     }
 
     /// Without the failures that a test has planned, and without waiting for a turn.
@@ -514,6 +534,25 @@ impl Person {
             .map(|(name, value)| (name.as_str(), value.as_str()))
             .collect();
         self.browser.post(MANAGE, action, &fields)
+    }
+}
+
+/// What our page has in its frame, as a browser loads it.
+pub struct InTheFrame {
+    /// The first label of its address.
+    pub view: String,
+    address: String,
+    cookie: String,
+}
+
+impl InTheFrame {
+    pub async fn loads(&self, town: &Town, path: &str) -> Response<Vec<u8>> {
+        let request = Request::get(path)
+            .header("host", &self.address)
+            .header("cookie", &self.cookie)
+            .header("sec-fetch-dest", "iframe");
+        let site = town.program(|program| program.sites.views.clone());
+        site.answer(request.body(vec![]).unwrap()).await
     }
 }
 

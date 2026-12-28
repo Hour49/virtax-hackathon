@@ -1,8 +1,8 @@
 //! What stands in the panel about the changes of others (spec 13): the two places `others` and `share`, and the trial of a change
 //! that somebody else has made. No I/O.
 
-use super::{GOES_AWAY, Piece, READY, Ways, act, back, bright, hidden};
-use crate::frame::{Says, TRIAL_NO, TRIAL_YES, escape};
+use super::{GOES_AWAY, Keep, NOT_YET, Piece, READY, Ways, act, back, bright, hidden};
+use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use crate::manage::shared::slots::{self, Line, SEES, wished_for};
 use crate::manage::shared::{Deed, EPOCH, VERSION};
 use crate::manage::wishes::words::Around;
@@ -51,25 +51,25 @@ pub fn ready(name: &str, words: &WishWords, around: &Around<'_>) -> Piece {
 pub fn trying(
     name: &str,
     it: &Trying,
-    can_keep: bool,
+    can_keep: Keep,
     ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
     let no = format!("<a class=\"button\" href=\"{}&amp;no\">No</a>", ways.wish());
-    let (says_so, act) = if can_keep {
-        let deed = Deed::Yes(&it.version, it.epoch);
-        let keep = decides(
-            TRIAL_YES,
-            &deed,
-            it,
-            "<button class=\"main\">Keep it</button>",
-            around,
-        );
-        let yes = format!("{SEES} If you keep it: from then on it can save and send in your name.");
-        (yes, act(&[no, keep]))
-    } else {
-        let cant = "This change can't start, so this is the normal app. You can't keep what you haven't seen.";
-        (cant.to_owned(), act(&[no]))
+    let (says_so, act) = match can_keep {
+        Keep::Now => {
+            let deed = Deed::Yes(&it.version, it.epoch);
+            let button = "<button class=\"main\">Keep it</button>";
+            let keep = decides(TRIAL_YES, &deed, it, button, around);
+            let yes =
+                format!("{SEES} If you keep it: from then on it can save and send in your name.");
+            (yes, act(&[no, keep]))
+        }
+        Keep::NotYet => (format!("{SEES} {NOT_YET}"), act(&[no])),
+        Keep::Never => {
+            let cant = "This change can't start, so this is the normal app. You can't keep what you haven't seen.";
+            (cant.to_owned(), act(&[no]))
+        }
     };
     let below = format!(
         "<p>{says_so}</p>{act}<details><summary>More</summary>{}</details>",
@@ -108,9 +108,7 @@ fn decides(
 
 impl Piece {
     /// Above everything else: why a button did not work.
-    pub fn because(mut self, (says, why): (Says, &str)) -> Self {
-        let why = format!("<p class=\"problem\">{}</p>", escape(why));
-        self.below.insert_str(0, &why);
-        self.says(says)
+    pub fn because(self, (says, why): (Says, &str)) -> Self {
+        self.but(why).says(says)
     }
 }

@@ -112,6 +112,9 @@ pub fn ends(ends: Ends<'_>, words: &WishWords, to: &AppVersion, around: &Around<
     Told::new(Says::NotPossible, "This ends your wish", below)
 }
 
+/// Only the panel in the app sends one.
+pub const NO_SUCH_PLACE: &str = "We don't know the place that you showed us any more. Your wish was not sent. Show us the place again, or send it without one.";
+
 /// The form comes again, with what they typed.
 pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
     let (says, heading, problem) = match why {
@@ -127,6 +130,7 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
             "There were characters in your words that nobody can see. We took them out. Read your wish and send it \
              again.",
         ),
+        NotSent::NoSuchPlace => (Says::NotPossible, MAKE, NO_SUCH_PLACE),
         NotSent::TooOld => (
             Says::NotPossible,
             MAKE,

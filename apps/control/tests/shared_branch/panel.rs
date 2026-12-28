@@ -304,3 +304,50 @@ fn nothing_is_offered_while_a_wish_is_open() {
         assert_eq!(town.rows().await, before);
     });
 }
+
+/// The rule of `widget_view` for somebody else's change: the machine is not there yet, or did not start, so nobody has seen it.
+/// The form is the right one, from a tab that shows the change.
+#[test]
+fn a_change_of_others_that_ben_has_not_seen_yet_is_not_kept() {
+    play(async {
+        let (town, _, version) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        let (_, strip) = tries(&town, &ben).await;
+        let frame = town.opens_a_frame(&ben, TRY).await.unwrap();
+        let tab = Tab {
+            host: TRY,
+            view: frame.view.clone(),
+        };
+        let page = tab.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&page, "data-state"), "trying");
+        assert!(!has_form(&page, YES), "{}", page.html);
+        let before = town.rows().await;
+        let view = [("view", tab.view.as_str())];
+        let page = tab.sends(&town, &ben, (&strip, YES), &view).await;
+        assert_eq!(page.status, 409, "{}", page.text());
+        is_stale(&page, "not seen yet");
+        assert_eq!(town.rows().await, before);
+
+        // As soon as it is there, the same page has the button.
+        assert_eq!(frame.loads(&town, "/").await.status(), 200);
+        let strip = tab.looks(&town, &ben, WISH).await;
+        let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
+        assert_eq!(said(&page, "data-state"), "kept", "{}", page.html);
+        assert_eq!(*town.row(BEN).await.version(), uses(&version));
+    });
+}
+
+/// While Ben tries Ana's change, there is no form for a wish, so there is nothing to show a place for either.
+#[test]
+fn nobody_shows_a_place_while_they_try_the_change_of_somebody_else() {
+    play(async {
+        let (town, _, _) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        tries(&town, &ben).await;
+        let app = Tab::new(&town, &ben, APP).await;
+        for path in ["/wish?list", "/wish?point", "/wish?pointed"] {
+            let page = app.looks(&town, &ben, path).await;
+            assert_eq!(said(&page, "data-state"), "ready", "{path}: {}", page.html);
+        }
+    });
+}

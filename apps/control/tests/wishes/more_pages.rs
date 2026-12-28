@@ -8,15 +8,19 @@ use crate::outside::Trouble;
 use crate::stage::{ANA, BEN, play, settle};
 use crate::town::{CLOCK, SCRIPTS, STEPS, Town, fields, is, reads, shown, typed};
 use control::frame::SESSION_COOKIE;
+use control::manage::wishes::place::KnownNames;
 use control::manage::wishes::words::VERSION;
 use control::manage::wishes::work::{self, Wishing};
 use control::manage::wishes::{Parts, Wishes};
 use http::{Response, StatusCode};
+use std::collections::BTreeSet;
 use std::pin::pin;
 use std::sync::Arc;
+use yours_core::Answer;
 use yours_core::operation::OperationState;
 use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::{LiveStore, ReleaseState};
+use yours_core::ports::updates::ReleaseError;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::WishState;
@@ -232,6 +236,15 @@ fn a_form_about_nothing_changes_nothing() {
     });
 }
 
+/// Nobody points at a place here.
+struct NoNames;
+
+impl KnownNames for NoNames {
+    fn today(&self) -> Answer<'_, BTreeSet<String>, ReleaseError> {
+        Box::pin(async { Ok(BTreeSet::new()) })
+    }
+}
+
 /// The pages without the program around them, so that a test can say what the frame said about the session.
 fn pages_alone(town: &Town) -> Wishes {
     let stage = town.stage();
@@ -259,6 +272,7 @@ fn pages_alone(town: &Town) -> Wishes {
         trials,
         openings: Arc::new(Openings::new(of_openings, vec![])),
         wishing: Arc::new(Wishing::new(wishing)),
+        names: Arc::new(NoNames),
         has_ai: true,
         note: None,
     })

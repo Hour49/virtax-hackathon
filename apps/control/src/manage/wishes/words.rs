@@ -14,6 +14,7 @@ use super::forms::Ends;
 use super::places::Unsure;
 use super::stands::{NotHere, Page};
 use crate::frame::{ManagePage, Says};
+pub(super) use answers::NO_SUCH_PLACE;
 use answers::{ends, no, to_keep, yes};
 use parts::{bright, open_my_app};
 use std::num::NonZeroU8;
@@ -104,6 +105,8 @@ pub enum NotSent {
     TooLong,
     /// Characters that nobody sees were in it. The form has them no more, or nobody could ever send it.
     Unseen,
+    /// The place that they showed us has no name on our list, for example since an update.
+    NoSuchPlace,
     /// The form is from another session.
     TooOld,
     /// We don't know if it arrived. The same form counts once, so it keeps its number.

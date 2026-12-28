@@ -1,6 +1,7 @@
 //! Changes of others that this person has joined, in the list "Which app do you use?" (spec 13), and what the pages for sharing
 //! ask about somebody's own wishes.
 
+use super::place::Spotted;
 use super::stands::{App, Choice, Facts, Page, Unclear};
 use super::{Answer, Asks, LIVE, Wishes, no_ledger};
 use crate::frame::Place;
@@ -41,6 +42,8 @@ impl Wishes {
             session,
             place: Place::Manage,
             view: "",
+            spotted: Spotted::Nothing,
+            can_point: false,
         };
         self.cant_show(&asks, Unclear("the ledger or the live database"))
     }

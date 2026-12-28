@@ -16,6 +16,8 @@ use std::collections::{HashMap, HashSet};
 use std::iter::{from_fn, successors};
 use std::ops::Range;
 
+pub mod point;
+
 /// The largest page. The longest list of messages has to fit (spec 02, "Long lists"): 400 KiB of text, in which each
 /// `"` needs six bytes (`&quot;`), 1 KiB of markup for each of the 1,000 messages, and 100 KiB for the rest of the page.
 const MAX_BYTES: usize = (6 * 400 + 1_000 + 100) * 1024;
