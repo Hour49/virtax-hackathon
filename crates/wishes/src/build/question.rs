@@ -21,6 +21,12 @@ struct Prompt {
     text: &'static str,
 }
 
+const OKAY: Prompt = Prompt {
+    name: "wish-okay",
+    version: 1,
+    text: include_str!("prompts/wish-okay-1.md"),
+};
+
 const CHECK: Prompt = Prompt {
     name: "wish-check",
     version: 2,
@@ -97,8 +103,23 @@ fn school() -> Result<String, serde_json::Error> {
     Ok(Value::Object(school).to_string())
 }
 
+/// What the app is for, without the part for whoever writes code. All of it if there is no such heading.
+fn without_code(about: &str) -> &str {
+    let mut end = 0;
+    for line in about.split_inclusive('\n') {
+        let text = line.trim_start_matches('#');
+        if text.len() < line.len() && text.trim() == "How the code is built" {
+            return &about[..end];
+        }
+        end += line.len();
+    }
+    about
+}
+
 /// What the AI hears about the app besides its files, and which instructions go with it.
 pub(super) struct Told {
+    /// All that the question "Is it okay?" says about the app. `parts` has rows in it.
+    about: String,
     parts: Vec<Part>,
     check: &'static Prompt,
     code: &'static Prompt,
@@ -109,6 +130,7 @@ pub(super) struct Told {
 impl Told {
     pub(super) fn school() -> Result<Self, serde_json::Error> {
         Ok(Self {
+            about: include_str!("prompts/about-class-app.md").to_owned(),
             parts: vec![part("THE TEST SCHOOL", school()?)],
             check: &CHECK,
             code: &CODE,
@@ -118,6 +140,7 @@ impl Told {
 
     pub(super) fn package(package: Package) -> Self {
         Self {
+            about: without_code(&package.about).to_owned(),
             parts: vec![
                 part("ABOUT THE APP", package.about),
                 part("THE CONTRACT", package.contract),
@@ -145,6 +168,26 @@ fn who(role: Role) -> Part {
         Role::Of(words) => words.as_str(),
     };
     part("WHO ASKS", role)
+}
+
+/// All that the AI learns when it says if a wish is okay: no code, no name and no row.
+pub(super) struct AboutOkay<'a> {
+    pub told: &'a Told,
+    pub role: Role,
+    /// Of the wishes that this one is built on, the oldest first.
+    pub before: &'a [WishWords],
+    pub words: &'a WishWords,
+}
+
+impl AboutOkay<'_> {
+    pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
+        let mut parts = vec![part("ABOUT THE APP", &self.told.about), who(self.role)];
+        if !self.before.is_empty() {
+            parts.push(part("THE WISHES BEFORE", json!(self.before)));
+        }
+        parts.push(part("THE WISH", self.words.as_str()));
+        OKAY.question(settings, &parts, try_number)
+    }
 }
 
 /// All that the writer of the check learns.

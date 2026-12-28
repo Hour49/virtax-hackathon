@@ -170,6 +170,7 @@ impl Now {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum At {
+    AsksIfOkay,
     WritesTest,
     WritesCode,
     RunsTest,
@@ -566,6 +567,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
                     let before = answers.before;
                     return Ok(Now::InLine { words, before });
                 }
+                Doing::AsksIfOkay => At::AsksIfOkay,
                 Doing::WritesTest => At::WritesTest,
                 Doing::WritesCode => At::WritesCode,
                 Doing::RunsTest => At::RunsTest,
