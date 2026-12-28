@@ -220,6 +220,82 @@ fn a_no_whose_wish_cant_be_written_down_gives_the_whole_text_back() {
     });
 }
 
+/// What somebody types here can carry a second text that they don't see, and an AI reads it. So it comes back without that,
+/// nothing has changed, and they can send it as it is then. An emoji needs some characters that nobody sees.
+async fn sends_only_what_is_seen(
+    town: &Town,
+    who: &Person,
+    page: &Shown,
+    (host, action, name): (&str, &str, &str),
+    more: &[(&str, &str)],
+) {
+    let clean = "Show my \u{1f469}\u{200d}\u{1f467} family \u{2764}\u{fe0f} first.";
+    let (before, state) = (town.rows().await, says(page).0);
+    let mut last = None;
+    // The two ends of the tag characters and one letter of them, and marks that turn the text (spec 11, 9).
+    for hidden in [
+        '\u{e0000}',
+        '\u{e0041}',
+        '\u{e007f}',
+        '\u{200f}',
+        '\u{202e}',
+        '\u{2066}',
+    ] {
+        let typed_in = clean.replace(" family", &format!("{hidden} fam{hidden}ily"));
+        let mut change = vec![(name, typed_in.as_str())];
+        change.extend(more);
+        let sent = form(page, action, &change);
+        let back = sends(town, post(who, host, action, &sent)).await;
+        assert_eq!(says(&back).0, state, "{hidden:?}: {}", back.text());
+        assert_eq!(typed(&back), clean, "{hidden:?}");
+        let why = "There were characters in your words that nobody can see. We took them out.";
+        assert!(back.text().contains(why), "{hidden:?}: {}", back.text());
+        assert_eq!(town.rows().await, before, "{hidden:?}");
+        last = Some(back);
+    }
+    let sent = form(&last.unwrap(), action, more);
+    is(&sends(town, post(who, host, action, &sent)).await, "line");
+    let made = town.made().await;
+    let words = made.last().unwrap().words.as_str();
+    assert!(words.ends_with(clean), "{words:?}");
+}
+
+#[test]
+fn a_wish_in_the_panel_has_only_what_the_person_sees() {
+    play(async {
+        let town = Town::new().await;
+        let ben = town.signs_in(BEN).await;
+        let page = looks(&town, &ben, APP, WISH).await;
+        sends_only_what_is_seen(&town, &ben, &page, (APP, WISH, WORDS), &[]).await;
+    });
+}
+
+/// The second way to the AI. Their trial goes on until the text is one that they have seen.
+#[test]
+fn what_is_wrong_with_it_has_only_what_the_person_sees() {
+    play(async {
+        let (town, ben) = tries(STEPS).await;
+        let page = looks(&town, &ben, TRY, "/wish?no").await;
+        let again = [("then", "again")];
+        sends_only_what_is_seen(&town, &ben, &page, (TRY, NO, "because"), &again).await;
+    });
+}
+
+/// The third: the trial has ended, and the whole text stands in the field once more.
+#[test]
+fn a_whole_text_that_came_back_has_only_what_the_person_sees() {
+    play(async {
+        let (town, ben) = tries(STEPS).await;
+        let page = looks(&town, &ben, TRY, "/wish?no").await;
+        let sent = form(&page, NO, &[("because", "Bigger."), ("then", "again")]);
+        let faults = &town.stage().live.faults;
+        faults.next(LiveCall::Role, LiveFault::Fails);
+        let page = sends(&town, post(&ben, TRY, NO, &sent)).await;
+        is(&page, "write");
+        sends_only_what_is_seen(&town, &ben, &page, (TRY, NO, WORDS), &[]).await;
+    });
+}
+
 /// Each button that changes something, on the address where it stands.
 struct Pressed {
     host: &'static str,

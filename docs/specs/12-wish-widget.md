@@ -51,6 +51,7 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 - The closed button is `button.wish-button`, and our script makes it. If an answer to a form gets lost, it says "We don't know if it arrived. Send it again: it counts only once."
 - Forms: `/wish` (`words`, the number), `/use`, `/trial/yes`, `/trial/no` (`because`, and two buttons called `then`: `again` for "Send, and build it again", `remove` for "Just remove it"). Each has its one-time ID.
 - A link to `/wish?...` opens in the panel: `?no` asks what is wrong, `?no&card=2` with that sentence of the AI in the field, `?again=<wish>` has the old words in the field. Every other link is a usual one.
+- **What nobody can see is refused** in each of the three fields whose text goes to the AI, as in spec 11 (decision 9): a wish on `app`, the answer to "What is wrong with it?", and the whole text that comes back after a trial. The text stands in the field without those characters, and nothing has changed.
 - If something is wrong with a form, the same piece comes again with what was typed and the reason in a `.problem`. With `then=again`, everything is looked at before the trial ends. If the new wish then can't be written down, the piece is `write` with the whole new text in the field.
 
 ## Who may press
