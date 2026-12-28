@@ -38,7 +38,7 @@ Below each of them stands "An AI judged your words, and it can be wrong.", and t
 4. **An update doesn't ask again.** The words are the same, the person has said yes, and a new "no" would take away an app that they use. A wish from before this step isn't asked either. An open one goes on without it: its plan has no `okay`, and `go_on` has to know both older plans by the names of their steps.
 5. **The same question gets the kept answer,** also a wrong "no", and costs nothing. One changed word is a new question, so somebody can go on until one passes.
 6. **The ledger keeps the answer** as the result of the step (`Done::Okay` or `No::NotOkay` with the reason). The log hears the reason and never the words. The owner isn't told.
-7. **The waiting page** begins with "We are checking if your wish is okay" (`Doing::AsksIfOkay`), then "Your wish is okay", and before the test stands "Then we write a test for it".
+7. **For the person it is one more state of a wish that is worked on:** `Doing::AsksIfOkay`, `At::AsksIfOkay` on the page, before the test, with the name "Is it okay?". A "no" is the state `NotBuilt` of today with a new reason. No new state is needed beside these, and the wish widget has the same ones.
 8. **Cost:** an estimate, about 1 cent at list price for a wish of the class app that costs about 30 to 50 (some 2,000 tokens in, 15 out). The run below measures it. It is one more question to wait for.
 
 ## What it can't do
