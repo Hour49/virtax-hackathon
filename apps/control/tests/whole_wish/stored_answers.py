@@ -16,7 +16,7 @@ is an error then. When the update asks for it again, the answer is the same code
 no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
 git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
 
-And it has the answers to a sentence on the app of a package, from evidence/team-app-wishes. That code keeps small records under the ID that
+And it has the answers to three sentences on the app of a package, from evidence/team-app-wishes. The code of one keeps small records under the ID that
 its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed.
 """
 import hashlib
@@ -32,7 +32,9 @@ SECOND = "Show me one page with what my child still has to hand in."
 SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
 # On guests/team-app, by a guest, on 28 December 2026.
 PACKAGE_WISH = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
-PACKAGE_RUN, PACKAGE_ROLE, PACKAGE_FAMILY = EVIDENCE / "team-app-wishes/run/waiting-for", "guest", "'d4b1'"
+PACKAGE_RUNS, PACKAGE_FAMILY = EVIDENCE / "team-app-wishes/run", "'d4b1'"
+# The role that each run of the AI was for.
+PACKAGE_ROLES = {"waiting-for": "guest", "busy-people": "admin", "paste-a-list": "member"}
 MODEL = "claude-opus-5-6"
 # The files crates/wishes/src/build/prompts/NAME.md of the run on 24 December 2026. After a change of a prompt, the AI
 # has to be asked again: don't put a new number here for an old answer.
@@ -81,12 +83,15 @@ def stored(sentence, prompt):
         text = json.loads((SECOND_RUN / "answers" / f"{first['question']}.json").read_text(encoding="utf-8"))["text"]
         return "parent", text, paid["input_tokens"], paid["output_tokens"], paid["cost"]
     if kind.startswith("app-"):
-        result = json.loads((PACKAGE_RUN / "result.json").read_text(encoding="utf-8"))
-        if sentence != result["words"]:
-            raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r}")
-        [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
-        text = (PACKAGE_RUN / f"{kind}-try-1.txt").read_text(encoding="utf-8")
-        return PACKAGE_ROLE, text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
+        results = {name: json.loads((PACKAGE_RUNS / name / "result.json").read_text(encoding="utf-8")) for name in PACKAGE_ROLES}
+        name = next((name for name, result in results.items() if result["words"] == sentence), None)
+        if not name:
+            raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not one of {[result['words'] for result in results.values()]}")
+        [asked] = [one for one in results[name]["questions"] if one["prompt"] == prompt]
+        text = (PACKAGE_RUNS / name / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+        # Not the price in there: it is 0 for an answer that an earlier start of the same run had paid for.
+        read, written = asked["input_tokens"], asked["output_tokens"]
+        return PACKAGE_ROLES[name], text, read, written, 4 * read + 20 * written
     result = json.loads((STORED / "result.json").read_text(encoding="utf-8"))
     if sentence != result["words"]:
         raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r} or {SECOND!r}")
