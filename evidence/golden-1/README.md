@@ -9,7 +9,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
 | `apps/control/tests/whole-wish.sh people` | `control`'s own wiring, Postgres, the class app and Chromium. Containers stand in for virtax, and the AI's answers are stored ones. The "no" to the wish that has to be stopped is one that we wrote ourselves | By hand, some minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed. [The film run](#the-film-run-of-28-december), with a teacher and an update, is counted apart: one run, passed |
 
 ## The second half: the wish goes through an update
 
@@ -29,16 +29,34 @@ WIDGET=yes KEEP=FOLDER apps/control/tests/whole-wish.sh film               # the
 WISHER=teacher-1 UPDATE=yes FILM=yes WIDGET=yes KEEP=FOLDER evidence/golden-1/live.sh    # on virtax, with the AI. The results are called film-DATE-TIME
 ```
 
-`teacher-1` makes the only wish, "Show me who has missed two deadlines in a row.", and nobody says no. Before it she sets two tasks for class 7b that are over
-about 2 and 3 minutes later. `pupil-5` hands in both, `pupil-6` none, and the wish is sent when both are over. Her page has to name `pupil-6` and all four pupils of class 7a,
-who never handed in the two tasks of 24 December, and not `pupil-5`. Her tab is filmed (1920x1080) until she has opened the app after the update.
-`film.py` prints twelve moments of it with their seconds. With `WIDGET=yes` she asks, tries and keeps in the panel beside the app ([spec 12](../../docs/specs/12-wish-widget.md)), and without it on our pages.
+`teacher-1` makes the only wish, "Show me who has missed two deadlines in a row.", and nobody says no. Before it they set two tasks for class 7b that are over
+about 2 and 3 minutes later. `pupil-5` hands in both, `pupil-6` none, and the wish is sent when both are over. The new page has to name `pupil-6` and all four pupils of class 7a,
+who never handed in the two tasks of 24 December, and not `pupil-5`. The tab of `teacher-1` is filmed (1920x1080) until the app was opened after the update.
+`film.py` prints twelve moments of it with their seconds, and names one that is missing. With `WIDGET=yes` `teacher-1` asks, tries and keeps in the panel beside the app ([spec 12](../../docs/specs/12-wish-widget.md)), and without it on our pages.
 
-**Not run on virtax yet** (28 December 2026). In the rehearsal the code for release 2 is the first code with the new names, and we have changed those, not an AI.
+In the rehearsal the code for release 2 is the first code with the new names, and we have changed those, not an AI.
+
+### The film run of 28 December
+
+**Run on virtax once, and passed,** at commit `12afbefd`, from 18:55:02 UTC, 455 seconds: 40 checks of the script and 16 in Chromium, 0 failed ([output](results/film-2026-12-28-185502.txt),
+[the wishes with their tests and code](results/film-2026-12-28-185502-wishes.json)). It is the first wish on virtax that was made, tried and kept in the panel beside the app, by a test program.
+It counts neither with the five runs below nor with the update runs of [golden path 2](../golden-2/README.md). The AI got 5 questions, 0.64 dollars at list prices: if the wish is okay, its test, its code, its cards, and the code again after the update.
+
+- **The wish was ready at the first try,** 70 seconds after "Send". The page names the four pupils of class 7a and `pupil-6`, and not `pupil-5`.
+- **The update broke its code, and the AI wrote it again.** The code read the field `deadline`, which release 2 calls `due_at`, and the wish's own test got an error (502) in the place of the page. One question to the AI, and the new code passed. A page looked different, and the owner, who is a
+  program, said yes to it. Our bar said "The app was updated, and your version came along."
+- **We knew that this would happen.** We chose the sentence, and it had gone this way in earlier update runs. Our guess stood in the output before the update, and it was right.
+- **No save was lost:** each of 16 answered saves was there once, and none waited longer than 198 ms. `pupil-3` had the normal app before, during and after, without a trace of the wish.
+- **What the page still does wrong,** read from its code: with two tasks that have the same deadline it can leave a pupil out, as the earlier versions of this wish do ([KNOWN.md](../../docs/KNOWN.md)). It counts late work as missed too, and says so.
+- **[The film](results/film-2026-12-28-185502.mp4)** is the tab of `teacher-1`, 210 seconds, uncut, at its real times. A test program types and clicks, and our script draws the pointer. In its seconds: "Send" at 4.9, ready at 75.1, "Keep it" at 84.4, the update begins at 89.8, and
+  the bar tells of it at 202.6. The tab stands still in between. [The times of all its pictures](results/film-2026-12-28-185502/film-times.txt) are stored, and the 4,583 pictures are not. We looked at ten of them, from the first click to the page after the update, and at all seven stored pictures.
+- **What it doesn't show:** the owner's page, somebody who says no, or a wish that is stopped. Nobody opened the two cards about the AI's decisions.
+
+[The trial](results/film-2026-12-28-185502/shots/02-teacher-1-tries.png), [their own app](results/film-2026-12-28-185502/shots/04-teacher-1-own.png), [after the update](results/film-2026-12-28-185502/shots/06-teacher-1-after-the-update.png), and [the other kept files](results/film-2026-12-28-185502).
 
 ### The run of 25 December
 
-**Run on virtax once,** at commit `42a5c81f`, on 25 December 2026 from 00:52:17 UTC, 319 seconds: 49 checks of the script and 34 in Chromium, 0 failed ([output](results/wish-update-2026-12-25-005217.txt)). The AI got 4 questions, 0.59 dollars at list prices.
+**Run on virtax once with the parent's sentence,** at commit `42a5c81f`, on 25 December 2026 from 00:52:17 UTC, 319 seconds: 49 checks of the script and 34 in Chromium, 0 failed ([output](results/wish-update-2026-12-25-005217.txt)). The AI got 4 questions, 0.59 dollars at list prices.
 
 The AI rebuilt the wish, as we had guessed after the rehearsal. The code that `parent-1` had tried did not work on release 2: it reads the field `deadline`, which release 2 calls `due_at`, and the wish's own test got an error (502) in the place of the page. The AI got one try, and it passed. A page looked different, and the owner, who is a program, said yes to it. `parent-1` then opened release 2 with the page of their wish in it, and our bar said "The app was updated, and your version came along." Each of 17 answered saves was there once.
 
