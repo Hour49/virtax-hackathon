@@ -1,0 +1,35 @@
+# Three wishes on an app that isn't the school, with the real AI
+
+**28 December 2026. All three wishes on [Tidewater](../../guests/team-app/README.md) came out, each at the first try:** the AI wrote a check from the words, then the code without seeing that check, and the code passed it twice.
+
+| Wish | Who | AI, seconds | List price | What the check doesn't notice |
+|---|---|---|---|---|
+| [busy-people](run/busy-people): open and late tasks of each person | an admin | not kept + 8 | $0.73 | nothing |
+| [paste-a-list](run/paste-a-list): a pasted list becomes tasks | a member | 22 + 25 | $0.74 | the block with the looks |
+| [waiting-for](run/waiting-for): tick what I wait for, and a page with it | a guest | 29 + 21 | $0.75 | the block with the looks |
+
+Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a subscription, so nobody paid that. Three wishes are few: this shows that it works on another app, and not how often.
+
+## What is real here, and what isn't
+
+- **Real:** the AI (`claude-opus-5-6` through `claude -p` 2.1.358), the wish builder, the check runner, the access check, the data address with the rules of the package's contract, and the PHP of the app in one container.
+- **Fakes:** the machines, forks and points of virtax, the database, the ledger and the clock. Nobody said "yes" to a version here, and it says nothing about virtax or Postgres.
+- **The words are ours,** and so is the app. We chose them so that the three differ: one counts over shared data, one saves shared rows, one keeps small records. We also wrote a check and a change by hand for each, before the AI was asked. It never saw them.
+
+## What we looked at besides
+
+- The app's own three checks of release 1 pass on each of the three versions.
+- For `busy-people`, our check by hand uses no new names, so it can be played on the AI's code: passed. The AI's check on our code: passed too. For the other two the names differ, so this isn't possible.
+- Pictures before and after, from the AI's code: [pictures](pictures). The data are invented. Those of `waiting-for` show Hugo. The wish is of Ravi, who is a guest too.
+
+## What went wrong
+
+- **The first run stopped** after its first answer with "No route to host" to the app's container. The Docker of our test computer had been stopped by mistake at that moment, by a script of ours. The answer was stored, so the second run used it and asked only for the code: its result shows 0 seconds and no cost for the check. The ledger has the real cost, but the seconds of that answer were not kept.
+- **`paste-a-list` takes up to 200 lines, but one person can add only 50 tasks in 24 hours.** The data service refuses the 51st, and the page then shows an error and the lines that are left. The AI couldn't know the limit, because we had told it nowhere. Now `about.md` says it, and the AI was not asked again. So these answers are to the text before that sentence.
+
+## Do it again
+
+    apps/control/tests/package-wish.sh stage           # without the AI, with our changes by hand
+    apps/control/tests/package-wish.sh ai FOLDER WISH  # one real attempt
+
+`run/spent.jsonl` is the ledger of the six questions. On dev1 (16 cores, Debian), in Docker.

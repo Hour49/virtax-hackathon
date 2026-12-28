@@ -1,0 +1,67 @@
+CHANGE 1
+FILE pages/task.php
+SEARCH
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $save = posted('save');
+        if ($save === 'move') {
+REPLACE
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $save = posted('save');
+        if ($save === 'wait') {
+            $waits = posted('waiting') === 'on';
+            save_or_error(fn(): array => $space->api->saveExtra('d4b1', 'task-' . $id, ['waiting' => $waits]), $address, $errors);
+        } elseif ($save === 'move') {
+END
+FILE pages/task.php
+SEARCH
+    $project = $space->project($task['project']);
+REPLACE
+    $project = $space->project($task['project']);
+    $mark = $space->api->extra('d4b1', 'task-' . $id);
+    $waiting = $mark['value']['waiting'] ?? false;
+END
+FILE pages/task.php
+SEARCH
+        <aside class="panel">
+REPLACE
+        <aside class="panel">
+            <?php form_start($address, 'inline waiting'); ?>
+                <?php hidden('save', 'wait'); ?>
+                <label class="tick"><input type="checkbox" name="waiting" value="on"<?= $waiting ? ' checked' : '' ?>> I am waiting for this</label>
+                <button class="quiet" type="submit">Save tick</button>
+            </form>
+END
+NEW pages/waiting-for.php
+CONTENT
+<?php
+declare(strict_types=1);
+$requireLibrary('task-view');
+
+$handler = static function (Workspace $space): string
+{
+    only_links();
+    $waiting = [];
+    foreach ($space->api->items('tasks.list') as $task) {
+        $mark = $space->api->extra('d4b1', 'task-' . $task['id']);
+        if ($mark['value']['waiting'] ?? false) { $waiting[] = $task; }
+    }
+    page_heading('Waiting for', '', $waiting ? 'What is due first is on top.' : '');
+    if (!$waiting) { empty_state('You wait for nothing', 'Open a task and tick “I am waiting for this”.'); }
+    echo '<ul class="rows">';
+    foreach ($waiting as $task) { task_row($task, $space); }
+    echo '</ul>';
+    return 'Waiting for';
+};
+return ['menu' => 'Waiting for', 'roles' => ['admin', 'member', 'guest'], 'order' => 15, 'handler' => $handler];
+END
+FILE public/app.css
+SEARCH
+.inline .field { flex: 1; margin: 0; }
+REPLACE
+.inline .field { flex: 1; margin: 0; }
+.tick { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 40px; margin: 0; }
+.tick input { width: 20px; min-height: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+END
+DONE

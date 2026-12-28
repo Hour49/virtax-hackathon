@@ -104,7 +104,7 @@ fn holds_nul(write: &Write) -> bool {
     }
 }
 
-fn json_holds_nul(value: &Value) -> bool {
+pub fn json_holds_nul(value: &Value) -> bool {
     match value {
         Value::String(text) => text.contains('\0'),
         Value::Array(items) => items.iter().any(json_holds_nul),

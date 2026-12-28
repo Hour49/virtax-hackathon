@@ -1,0 +1,40 @@
+{
+  "as": "gustav-brandt-olsen",
+  "blocks": 3,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 79662,
+      "list_price_micro_dollars": 0,
+      "output_tokens": 4236,
+      "prompt": "app-wish-check-1",
+      "seconds": 0,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 77662,
+      "list_price_micro_dollars": 330908,
+      "output_tokens": 1013,
+      "prompt": "app-wish-code-1",
+      "seconds": 8,
+      "try": 1
+    }
+  ],
+  "says": "The test opens the People page as the heads of two different teams. Each person must show the right number of open and late tasks, with the most open tasks first and equal numbers sorted by name. A task due today is not late yet, and finished tasks don't count.",
+  "seconds": 9,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "On the People page, show me next to each person how many open tasks they have and how many of those are late, like \"3 open, 1 late\". Whoever has the most open tasks comes first, and people with the same number go by name."
+}

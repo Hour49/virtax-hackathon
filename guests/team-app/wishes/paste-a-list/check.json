@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [
+      "Add a list"
+    ],
+    "labels": [
+      "One task on each line",
+      "Add all"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "emeka-strand",
+      "steps": [
+        {
+          "open": "/board?project=5"
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "To do"
+            },
+            "exactly": 3
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "heading": "Add a list"
+            },
+            "fields": [
+              {
+                "label": "One task on each line",
+                "value": "Hang the lamps on the quay\n\n  Buy fuses for the kitchen \nCall the electrician"
+              }
+            ],
+            "button": "Add all"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "To do"
+            },
+            "exactly": 6
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Hang the lamps on the quay"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Buy fuses for the kitchen"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Call the electrician"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Start",
+              "within": {
+                "item": "Buy fuses for the kitchen"
+              }
+            },
+            "fields": []
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "To do"
+            },
+            "exactly": 5
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Doing"
+            },
+            "contains": "Buy fuses for the kitchen"
+          }
+        }
+      ]
+    },
+    {
+      "as": "linnea-croft",
+      "steps": [
+        {
+          "open": "/board?project=5"
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "To do"
+            },
+            "exactly": 5
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Hang the lamps on the quay"
+          }
+        }
+      ]
+    },
+    {
+      "as": "ravi-menonte",
+      "steps": [
+        {
+          "open": "/board?project=5"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Call the electrician"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Add all"
+          }
+        }
+      ]
+    },
+    {
+      "as": "vera-lockridge",
+      "steps": [
+        {
+          "open": "/projects"
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Power and water"
+          }
+        }
+      ]
+    }
+  ]
+}

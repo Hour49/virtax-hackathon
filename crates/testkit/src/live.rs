@@ -1,21 +1,24 @@
 //! The live database in memory, with a database copy for each test world. It cannot prove locking.
 
+use crate::app::AppRows;
 use crate::build::contract_2;
 use crate::fault::Faults;
 use crate::lock;
 use crate::school::School;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal, Role};
+use yours_core::app::{AppRead, AppWrite, Contract, Data};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{Migration, MigrationId};
 use yours_core::ids::{
-    ActionId, ExtraKey, FamilyId, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
+    ActionId, ExtraKey, FamilyId, Hash, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
     SaveStep,
 };
+use yours_core::ports::app_store::AppStore;
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
     MOST_SESSIONS, Names, ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
@@ -77,6 +80,7 @@ fn extra_id(person: &PersonId, extra: &ExtraRef) -> ExtraId {
 enum Asked {
     V1(Write),
     V2(class_app_v2::Write),
+    App(AppWrite),
 }
 
 /// One database.
@@ -88,6 +92,8 @@ struct Database {
     /// Release 2 has changed the data, so it can be asked in contract 2.
     is_changed: bool,
     school: School,
+    /// The rows of an app package. Then the school has nobody.
+    app: Option<AppRows>,
     people: BTreeMap<PersonId, PersonAccess>,
     /// The accepted small records.
     extras: BTreeMap<ExtraId, Value>,
@@ -225,9 +231,22 @@ impl FakeLive {
             extras: extras.collect(),
             trials: BTreeMap::new(),
             repeats: BTreeMap::new(),
+            app: None,
             school,
         };
         lock(&self.state).worlds.insert(world, database);
+    }
+
+    /// Adds a world with the database of an app package, or replaces its database.
+    pub fn add_app(&self, world: World, contract: Arc<Contract>, data: &Data, release: ReleaseId) {
+        self.add_world(world.clone(), School::nobody(), release);
+        if let Some(database) = lock(&self.state).worlds.get_mut(&world) {
+            let people = data
+                .people()
+                .map(|(id, _)| (id, PersonAccess::new_person()));
+            database.people = people.collect();
+            database.app = Some(AppRows::new(contract, data));
+        }
     }
 
     /// The database as it is now, as a point of its machine would keep it. The gate is in it too.
@@ -431,6 +450,7 @@ impl Database {
                 return Err(DataError::Refused(Refusal::OperationNotAllowed));
             }
             Asked::V2(write) => write.in_v1(),
+            Asked::App(_) => return Err(DataError::Refused(Refusal::OperationNotAllowed)),
         };
         let is_teacher_only = matches!(
             asked,
@@ -472,9 +492,99 @@ impl Database {
         }
         let answer = match asked {
             Asked::V1(_) => answer,
-            Asked::V2(_) => self.in_v2(answer),
+            Asked::V2(_) | Asked::App(_) => self.in_v2(answer),
         };
         self.repeats.insert(key, (asked.clone(), answer.clone()));
+        Ok(Saved::Now(answer))
+    }
+
+    fn app(&self) -> Result<&AppRows, StoreError> {
+        self.app.as_ref().ok_or_else(|| StoreError::Failed {
+            why: "this database has the class app".to_owned(),
+        })
+    }
+
+    fn read_app(&self, from: &Arrived, read: &AppRead, now: Time) -> Result<Value, DataError> {
+        let app = self.app()?;
+        let admitted = self.admit(from, now).map_err(DataError::Refused)?;
+        let answer = match read {
+            AppRead::Me => app.me(from.person(), now),
+            AppRead::List(asked) => app.list(from.person(), asked),
+            AppRead::Extra(extra) => {
+                let may = admitted.may_read(&Read::Extra(extra.clone()));
+                may.map(
+                    |()| match self.extra(from.person(), extra, admitted.is_trial()) {
+                        Some(value) => json!({ "found": true, "value": value }),
+                        None => json!({ "found": false }),
+                    },
+                )
+            }
+        };
+        answer.map_err(DataError::Refused)
+    }
+
+    fn save_app(
+        &mut self,
+        from: &Arrived,
+        step: SaveStep,
+        write: &AppWrite,
+        now: Time,
+    ) -> Result<Saved, DataError> {
+        if self.gate == Gate::Closed {
+            return Err(DataError::GateClosed);
+        }
+        let admitted = self.admit(from, now).map_err(DataError::Refused)?;
+        let is_trial = admitted.is_trial();
+        let person = from.person();
+        let facts = match write {
+            AppWrite::Change(asked) => {
+                admitted.may_change_the_app().map_err(DataError::Refused)?;
+                Some(
+                    self.app()?
+                        .allowed(person, asked, now)
+                        .map_err(DataError::Refused)?,
+                )
+            }
+            AppWrite::PutExtra(extra, value) => {
+                let record = Write::PutExtra(extra.clone(), value.clone());
+                admitted.may_write(&record).map_err(DataError::Refused)?;
+                None
+            }
+            AppWrite::DeleteExtra(extra) => {
+                let record = Write::DeleteExtra(extra.clone());
+                admitted.may_write(&record).map_err(DataError::Refused)?;
+                None
+            }
+        };
+        let key = (person.clone(), from.action().clone(), step);
+        let asked = Asked::App(write.clone());
+        if let Some((before, answer)) = self.repeats.get(&key) {
+            return if *before == asked {
+                Ok(Saved::Before(answer.clone()))
+            } else {
+                Err(DataError::OtherContent)
+            };
+        }
+        let answer = match (write, facts, &mut self.app) {
+            (AppWrite::Change(asked), Some(facts), Some(app)) => {
+                app.change(person, asked, &facts, now)?
+            }
+            (AppWrite::PutExtra(extra, value), _, _) => {
+                let value = value.as_json();
+                let put = self.set_extra(person, extra, Some(value.clone()), is_trial);
+                put.map_err(DataError::Refused)?;
+                json!({ "value": value })
+            }
+            (AppWrite::DeleteExtra(extra), _, _) => {
+                let deleted = self.set_extra(person, extra, None, is_trial);
+                deleted.map_err(DataError::Refused)?;
+                Value::Null
+            }
+            (AppWrite::Change(_), _, _) => {
+                return Err(DataError::Refused(Refusal::OperationNotAllowed));
+            }
+        };
+        self.repeats.insert(key, (asked, answer.clone()));
         Ok(Saved::Now(answer))
     }
 
@@ -647,14 +757,53 @@ impl Names for FakeLive {
         Box::pin(async move {
             self.plain_read(LiveCall::Names, world, |database| {
                 let people = database.school.people.iter();
-                let names: BTreeMap<_, _> = people
-                    .map(|one| (one.id.clone(), one.name.clone()))
-                    .collect();
+                let people = people.map(|one| (one.id.clone(), one.name.clone()));
+                let names: BTreeMap<_, _> = match &database.app {
+                    Some(app) => app.names(),
+                    None => people.collect(),
+                };
                 if names.is_empty() {
                     let why = "there is nobody in the school".to_owned();
                     return Err(StoreError::Damaged { why });
                 }
                 Ok(names)
+            })
+        })
+    }
+}
+
+impl AppStore for FakeLive {
+    fn made_for<'a>(&'a self, world: &'a World) -> Answer<'a, Hash, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Read, world, |database| {
+                Ok(database.app()?.contract_hash())
+            })
+        })
+    }
+
+    fn read_app<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a AppRead,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Read, from.world(), |database| {
+                database.read_app(from, read, now)
+            })
+        })
+    }
+
+    fn save_app<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a AppWrite,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async move {
+            self.transaction(Some(LiveCall::Save), from.world(), |database| {
+                database.save_app(from, step, write, now)
             })
         })
     }
@@ -751,7 +900,10 @@ impl LiveStore for FakeLive {
     ) -> Answer<'a, Option<Role>, StoreError> {
         Box::pin(async move {
             self.plain_read(LiveCall::Role, world, |database| {
-                Ok(database.school.role(person))
+                let Some(app) = &database.app else {
+                    return Ok(database.school.role(person));
+                };
+                Ok(app.roles_of(person).map(|words| Role::of(&words)))
             })
         })
     }

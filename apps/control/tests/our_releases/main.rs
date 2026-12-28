@@ -5,6 +5,7 @@
 mod comparing;
 mod facts;
 mod labels;
+mod package;
 mod tree;
 
 use serde_json::{Value, json};

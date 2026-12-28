@@ -231,6 +231,29 @@ fn the_field_names_all_that_belongs_to_it() {
     }
 }
 
+/// Only the class app has a school. And we don't know what somebody in another app could want, so there is no example.
+#[test]
+fn the_pages_of_a_wish_in_an_app_package_speak_of_no_school() {
+    let admin = Role::of(&["admin".to_owned()].into());
+    for (role, is_school) in [(Role::Teacher, true), (admin, false)] {
+        let around = Around {
+            role: Some(role),
+            ..around()
+        };
+        let tests = Now::Working {
+            words: text("Tick off steps."),
+            since: None,
+            at: At::RunsTest,
+            try_number: 1,
+        };
+        let waits = first(&tests, "Tick off steps.", None, None, &around).body;
+        assert_eq!(waits.contains("in an invented school"), is_school);
+        assert_eq!(waits.contains("with invented people"), !is_school);
+        let body = first(&Now::NoWish, "Tick off steps.", None, None, &around).body;
+        assert_eq!(body.contains("id=\"example\""), is_school, "{body}");
+    }
+}
+
 /// Whoever runs the program can say what happens to the words, in place of our sentence about the AI service.
 /// Nothing else on the page changes, and without a note nothing at all.
 #[test]

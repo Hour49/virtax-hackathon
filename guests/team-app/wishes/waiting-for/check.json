@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "names": {
+    "links": [
+      "Waiting for"
+    ],
+    "headings": [
+      "Waiting for"
+    ],
+    "labels": [
+      "I am waiting for this",
+      "Save tick"
+    ],
+    "records": [
+      {
+        "name": "waiting",
+        "key_pattern": "task-{task}",
+        "meaning": "Whether this person waits for this task.",
+        "example": {
+          "waiting": false
+        }
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "ravi-menonte",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Waiting for"
+          }
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "Waiting for"
+            },
+            "exactly": 0
+          }
+        },
+        {
+          "open": "/task?id=35"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save tick"
+            },
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": "on"
+          }
+        },
+        {
+          "open": "/task?id=26"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save tick"
+            },
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": "on"
+          }
+        },
+        {
+          "open": "/task?id=22"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save tick"
+            },
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": "on"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": "on"
+          }
+        },
+        {
+          "expect_record": {
+            "record": "waiting",
+            "parameters": {
+              "task": 22
+            },
+            "equals": {
+              "waiting": true
+            }
+          }
+        },
+        {
+          "follow": {
+            "link": "Waiting for"
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "heading": "Waiting for"
+            },
+            "texts": [
+              "Send the site drawing to the harbour office",
+              "Check the pontoon for the boat stage",
+              "Find a use for the old tanks"
+            ]
+          }
+        },
+        {
+          "open": "/task?id=26"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save tick"
+            },
+            "fields": [
+              {
+                "label": "I am waiting for this",
+                "value": ""
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": ""
+          }
+        },
+        {
+          "follow": {
+            "link": "Waiting for"
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "heading": "Waiting for"
+            },
+            "texts": [
+              "Send the site drawing to the harbour office",
+              "Find a use for the old tanks"
+            ]
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Waiting for"
+            },
+            "contains": "Send the site drawing to the harbour office"
+          }
+        }
+      ]
+    },
+    {
+      "as": "greta-sommerfeld",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Waiting for"
+          }
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "Waiting for"
+            },
+            "exactly": 0
+          }
+        },
+        {
+          "open": "/task?id=22"
+        },
+        {
+          "expect_field": {
+            "label": "I am waiting for this",
+            "value": ""
+          }
+        }
+      ]
+    }
+  ]
+}

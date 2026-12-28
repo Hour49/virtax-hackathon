@@ -15,6 +15,7 @@ WISH = "Show me one page with everything for this week."
 CODE = (HERE.parents[3] / "evidence/ten-wishes/run/wish-03/wish-code-try-1.txt").read_text(encoding="utf-8")
 SECOND = "Show me one page with what my child still has to hand in."
 GUESTS = HERE.parents[3] / "guests"
+ON_A_PACKAGE = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
 
 
 def question(wish=WISH, who="parent", code=CODE, **more):
@@ -109,6 +110,29 @@ class StoredAnswers(unittest.TestCase):
             read = set(re.findall(r"\$assignment\['(\w+)'\]|\['assignment'\]\['(\w+)'\]", code))
             self.assertEqual([one for one in map("".join, read) if f"'{one}'" not in fields], [], app)
         self.refuses("WHO ASKS is None", "wish-check-2.md", asked)
+
+    def on_a_package(self, prompt, family="k4m9", **more):
+        return self.asks(prompt, question(wish=ON_A_PACKAGE, who="guest", **{"FAMILY ID": family}), **more)
+
+    def test_the_wish_on_a_package_gets_its_answers_with_the_id_of_its_question(self):
+        code, printed, said = self.on_a_package("app-wish-check-1.md")
+        self.assertEqual((code, said), (0, "app-wish-check-1\n"))
+        self.assertTrue(json.loads(printed)["result"].startswith('{"says":'))
+        code, printed, said = self.on_a_package("app-wish-code-1.md")
+        self.assertEqual((code, said), (0, "app-wish-code-1\n"))
+        got = json.loads(printed)["result"]
+        stored = HERE.parents[3] / "evidence/team-app-wishes/run/waiting-for/app-wish-code-try-1.txt"
+        self.assertNotIn("d4b1", got)
+        self.assertEqual(got.replace("k4m9", "d4b1"), stored.read_text(encoding="utf-8"))
+        wrong = json.loads(self.on_a_package("app-wish-code-1.md", wrong=True)[1])["result"]
+        self.assertEqual(wrong.replace("'What I wait'", "'What I wait for'"), got)
+        self.assertNotEqual(wrong, got)
+
+    def test_the_wish_on_a_package_is_only_for_its_words_its_role_and_an_id(self):
+        self.refuses("THE WISH is", "app-wish-check-1.md", question(who="guest"))
+        self.refuses("WHO ASKS is", "app-wish-check-1.md", question(wish=ON_A_PACKAGE, who="member"))
+        self.refuses("the ID for the small records", "app-wish-code-1.md", question(wish=ON_A_PACKAGE, who="guest"))
+        self.refuses("THE WISH is", "wish-check-2.md", question(wish=ON_A_PACKAGE, who="guest"))
 
     def test_a_question_in_another_form_gets_none(self):
         self.refuses("another form", "wish-check-2.md", WISH)

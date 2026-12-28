@@ -1,0 +1,153 @@
+{
+  "names": {
+    "headings": [],
+    "labels": [
+      "One task per line",
+      "Add all tasks"
+    ],
+    "links": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "nadia-fenwick",
+      "steps": [
+        {
+          "open": "/board?project=3"
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "One task per line",
+                "value": "Buy chalk for the drawing corner\nAsk for cups, plates and spoons\n\nBorrow ten small chairs"
+              }
+            ],
+            "form": {
+              "label": "Add all tasks"
+            }
+          }
+        },
+        {
+          "open": "/board?project=3"
+        },
+        {
+          "expect_count": {
+            "exactly": 5,
+            "in": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Buy chalk for the drawing corner",
+            "target": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Ask for cups, plates and spoons",
+            "target": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Borrow ten small chairs",
+            "target": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Order paper and wax for the boats",
+            "target": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_count": {
+            "exactly": 1,
+            "in": {
+              "heading": "Doing"
+            }
+          }
+        },
+        {
+          "expect_count": {
+            "exactly": 0,
+            "in": {
+              "heading": "In review"
+            }
+          }
+        },
+        {
+          "expect_count": {
+            "exactly": 1,
+            "in": {
+              "heading": "Done"
+            }
+          }
+        },
+        {
+          "open": "/board?project=2"
+        },
+        {
+          "expect_count": {
+            "exactly": 3,
+            "in": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "To do"
+            },
+            "text": "Borrow ten small chairs"
+          }
+        }
+      ]
+    },
+    {
+      "as": "hugo-nightingale-roux",
+      "steps": [
+        {
+          "open": "/board?project=3"
+        },
+        {
+          "expect_count": {
+            "exactly": 5,
+            "in": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Ask for cups, plates and spoons",
+            "target": {
+              "heading": "To do"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Add all tasks"
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

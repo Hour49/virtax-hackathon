@@ -1,6 +1,7 @@
 //! The first answer of the AI: a check, a "no", or a reason why it cannot be used.
 
 use super::frozen::Draft;
+use super::package::Package;
 use super::steps::Stop;
 use super::{No, NotUsable};
 use serde::{Deserialize, Serialize};
@@ -33,8 +34,10 @@ pub(super) struct Known {
     /// tell the writer of the code what the test expects. On a card, they would be about nobody that its reader knows.
     /// Each has at least one word.
     answers: Vec<Vec<String>>,
-    /// What each person of the test school is.
+    /// What each person of the test data is.
     roles: BTreeMap<PersonId, Role>,
+    /// What the questions call this data.
+    data: &'static str,
 }
 
 /// As in the file, also in this order.
@@ -76,17 +79,37 @@ impl Known {
         }
         let school = include_str!("../../../../contracts/seed.json");
         let school: School = serde_json::from_str(school)?;
-        let people = school.people.iter();
-        let people = people.flat_map(|person| person.name.split_whitespace());
+        let people = school.people.iter().map(|person| person.name.as_str());
         let titles = school.assignments.iter().map(|one| one.title.as_str());
-        let answers = people.chain(titles).map(words);
         let roles = school.people.iter().map(|one| (one.id.clone(), one.role));
+        Self::with(KNOWN_NAMES, people, titles, roles.collect(), "test school")
+    }
+
+    /// For the app of a package.
+    pub(super) fn of(package: &Package) -> Result<Self, serde_json::Error> {
+        let people = package.people.iter();
+        let roles = people.map(|one| (one.id.clone(), one.role));
+        let names = package.people.iter().map(|one| one.name.as_str());
+        let titles = package.titles.iter().map(String::as_str);
+        Self::with(&package.names, names, titles, roles.collect(), "test data")
+    }
+
+    fn with<'a>(
+        app_names: &str,
+        people: impl Iterator<Item = &'a str>,
+        titles: impl Iterator<Item = &'a str>,
+        roles: BTreeMap<PersonId, Role>,
+        data: &'static str,
+    ) -> Result<Self, serde_json::Error> {
+        let people = people.flat_map(str::split_whitespace);
+        let answers = people.chain(titles).map(words);
         Ok(Self {
-            names: KNOWN_NAMES.to_owned(),
-            app_names: serde_json::from_str(KNOWN_NAMES)?,
+            names: app_names.to_owned(),
+            app_names: serde_json::from_str(app_names)?,
             renames: vec![],
-            roles: roles.collect(),
+            roles,
             answers: answers.filter(|words| !words.is_empty()).collect(),
+            data,
         })
     }
 
@@ -203,7 +226,8 @@ impl Known {
             None => Ok(()),
             Some(text) => Err(NotUsable(format!(
                 "\"{text}\" in names shows what the test expects. Choose a name without people and \
-                 titles from the test school."
+                 titles from the {}.",
+                self.data
             ))),
         }
     }

@@ -1,10 +1,12 @@
 //! Reads the owner's releases from a folder on our server (spec 05, "Where a release comes from").
 
+use super::package::AppPackage;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, BufReader, ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::formats::Label;
 use yours_core::formats::check::Check;
@@ -22,7 +24,9 @@ const MOST_NAME: usize = 240;
 
 const MANIFEST: &str = "release.json";
 
-/// A data contract that our data service speaks.
+const CLASS_APP: &str = "class-app";
+
+/// A data contract of the class app that our data service speaks.
 struct Contract {
     version: u64,
     operations: &'static str,
@@ -49,20 +53,33 @@ const NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
 /// read again each time. An error names the rule and the file or field, and shows no content.
 pub struct ReleaseFolder {
     pub(super) folder: PathBuf,
+    package: Option<Arc<AppPackage>>,
 }
 
 impl ReleaseFolder {
+    /// The releases of the class app.
     pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+        Self {
+            folder,
+            package: None,
+        }
+    }
+
+    /// The releases of this app instead. All of them have the one contract that the package has now. `None`: still those
+    /// of the class app.
+    pub fn of(self, package: Option<Arc<AppPackage>>) -> Self {
+        Self { package, ..self }
     }
 }
 
 impl Releases for ReleaseFolder {
     fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
-        let (releases, id) = (self.folder.clone(), id.clone());
+        let (releases, id, package) = (self.folder.clone(), id.clone(), self.package.clone());
         Box::pin(async move {
             // It hashes a whole app, and people use the same threads.
-            let reading = tokio::task::spawn_blocking(move || Found::new(&releases, &id)?.read());
+            let reading = tokio::task::spawn_blocking(move || {
+                Found::new(&releases, &id)?.read(package.as_deref())
+            });
             let read = reading.await;
             read.unwrap_or_else(|error| Err(failed("the reading", &error)))
         })
@@ -118,7 +135,7 @@ impl Found {
         found.ok_or(unreadable.unwrap_or(ReleaseError::Missing))
     }
 
-    fn read(&self) -> Result<NewRelease, ReleaseError> {
+    fn read(&self, package: Option<&AppPackage>) -> Result<NewRelease, ReleaseError> {
         let name = Hash::of(&self.manifest).to_string();
         if self.folder.file_name() != Some(name.as_ref()) {
             return Err(damaged(format!(
@@ -127,12 +144,17 @@ impl Found {
         }
         let text = std::str::from_utf8(&self.manifest);
         let text = text.map_err(|_| damaged(format!("{MANIFEST} is not UTF-8")))?;
-        let release = Release::read(text, &catalogs()?).map_err(|error| match error {
+        // A rename leads from an older contract, and a package has none. So with a package, each rename is refused.
+        let catalogs = match package {
+            Some(_) => Vec::new(),
+            None => catalogs()?,
+        };
+        let release = Release::read(text, &catalogs).map_err(|error| match error {
             Refused::NotReadable(error) => not_the_format(MANIFEST, &error),
             Refused::Rename { .. } | Refused::Label { .. } => damaged(error.to_string()),
         })?;
         fits_together(&release)?;
-        self.has_our_contract(&release)?;
+        self.has_our_contract(&release, package)?;
         if let AppSource::Source { path, sha256 } = &release.app {
             self.has_app(path, sha256)?;
         }
@@ -147,7 +169,10 @@ impl Found {
         let checks = checks.collect::<Result<Vec<_>, _>>()?;
         // A list that can't be used is refused here, before anything begins.
         let label_renames = release
-            .label_renames(&our_labels()?, &checks)
+            .label_renames(
+                &our_labels(package.map_or(NAMES, |its| &its.names))?,
+                &checks,
+            )
             .map_err(|error| damaged(error.to_string()))?
             .to_vec();
         Ok(NewRelease {
@@ -163,13 +188,30 @@ impl Found {
         })
     }
 
-    fn has_our_contract(&self, release: &Release) -> Result<(), ReleaseError> {
+    fn has_our_contract(
+        &self,
+        release: &Release,
+        package: Option<&AppPackage>,
+    ) -> Result<(), ReleaseError> {
         let contract = &release.data_contract;
         let version = u64::from(contract.version);
-        let ours = OURS.iter().find(|ours| ours.version == version);
-        let ours = ours.ok_or_else(|| damaged(format!("we have no data contract {version}")))?;
+        let app = package.map_or(CLASS_APP, |package| package.contract.app.as_str());
+        if contract.name.as_str() != app {
+            return Err(damaged(format!("it is not a release of {app}")));
+        }
+        let schema = match package {
+            Some(package) => {
+                (package.contract.number == contract.version).then_some(package.contract.text())
+            }
+            None => {
+                let ours = OURS.iter().find(|ours| ours.version == version);
+                ours.map(|ours| ours.schema)
+            }
+        };
+        let schema =
+            schema.ok_or_else(|| damaged(format!("we have no data contract {version}")))?;
         let path = &contract.schema.path;
-        if self.file(path, &contract.schema.sha256)? != ours.schema.as_bytes() {
+        if self.file(path, &contract.schema.sha256)? != schema.as_bytes() {
             return Err(damaged(format!(
                 "{path} is not our schema of data contract {version}"
             )));
@@ -340,7 +382,7 @@ pub(super) fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
 fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
     let all = OURS.iter().map(|ours| {
         let what = format!("our data contract {}", ours.version);
-        let name = ContractName::new(format!("class-app-v{}", ours.version));
+        let name = ContractName::new(format!("{CLASS_APP}-v{}", ours.version));
         let name = name.map_err(|error| failed(&what, &error))?;
         let catalog = Catalog::parse(name, ours.operations, ours.schema);
         catalog.map_err(|error| failed(&what, &error))
@@ -348,12 +390,12 @@ fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
     all.collect()
 }
 
-fn our_labels() -> Result<BTreeSet<Label>, ReleaseError> {
+fn our_labels(names: &str) -> Result<BTreeSet<Label>, ReleaseError> {
     #[derive(serde::Deserialize)]
     struct Names {
         labels: BTreeSet<Label>,
     }
-    let names = serde_json::from_str(NAMES);
+    let names = serde_json::from_str(names);
     let Names { labels } = names.map_err(|error| failed("the names of our app", &error))?;
     Ok(labels)
 }

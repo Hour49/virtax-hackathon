@@ -171,6 +171,20 @@ fn next_id(ids: impl Iterator<Item = RowId>) -> Result<RowId, Refusal> {
 }
 
 impl School {
+    /// A school without anybody and anything, for a database that has another app.
+    pub(crate) fn nobody() -> Self {
+        Self {
+            people: Vec::new(),
+            classes: Vec::new(),
+            parents: Vec::new(),
+            assignments: Vec::new(),
+            submissions: Vec::new(),
+            messages: Vec::new(),
+            extras: Vec::new(),
+            ..Self::invented()
+        }
+    }
+
     /// The school as `contracts/seed.json` has it.
     #[allow(clippy::expect_used)] // The file is part of the program, and a test reads it.
     pub fn invented() -> Self {
@@ -278,6 +292,7 @@ impl School {
             Role::Teacher => self
                 .class_of(row.assignment)
                 .is_some_and(|class| class.teachers.contains(who)),
+            Role::Of(_) => false,
         }
     }
 
@@ -322,7 +337,7 @@ impl School {
             let others = match role {
                 Role::Pupil => class.teachers.iter().map(|id| (id, vec![who])).collect(),
                 Role::Teacher => class.pupils.iter().map(|id| (id, vec![id])).collect(),
-                Role::Parent => Vec::new(),
+                Role::Parent | Role::Of(_) => Vec::new(),
             };
             for other in others {
                 if !found.contains(&other) {
@@ -364,7 +379,7 @@ impl School {
                         && (new.to == new.about_pupil
                             || self.children(&new.to).contains(&new.about_pupil))
                 }
-                Role::Parent => false,
+                Role::Parent | Role::Of(_) => false,
             },
             Write::PutExtra(..) | Write::DeleteExtra(_) => true,
         };

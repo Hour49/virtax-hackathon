@@ -334,6 +334,8 @@ fn addresses_and_methods_that_the_contract_does_not_have_are_refused() {
         "/v1/submissions?assignment=-2",
         "/v1/submissions?assignment=0",
         "/v1/submissions?assignment=two",
+        "/v1extras/family-steps/assignment-5.step-1",
+        "/v1//extras/family-steps/assignment-5.step-1",
         "/v1/extras/family-steps",
         "/v1/extras/family-steps/",
         "/v1/extras/family-steps/a/b",

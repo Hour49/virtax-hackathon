@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Fills in what follows from other files in our releases (docs/specs/05-update-tester.md, "The releases of the
-class app").
+class app"), and in those of the app packages (docs/specs/10-app-packages.md).
 
-    releases/make            write the hashes and the renames into both release.json
+    releases/make            write the hashes and the renames into every release.json
     releases/make --check    change nothing, and fail if one of them is old
-    releases/make --to FOLDER [--image ID=REFERENCE]...
-                             put both releases into the folder that `control` reads, and what the owner says
-                             about each app beside them. An image takes the place of the source of the app
+    releases/make --to FOLDER [--package APP] [--image ID=REFERENCE]...
+                             put both releases of the class app into the folder that `control` reads, and what the
+                             owner says about each app beside them. An image takes the place of the source of the app.
+                             With --package guests/team-app, the releases of that app instead
 """
 
 import argparse
@@ -24,6 +25,8 @@ POSTGRES = "crates/adapters/postgres/src/v2"
 APP_FILES = ["Dockerfile", ".dockerignore"]
 APP_FOLDERS = ["config", "lib", "pages", "public"]
 IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+# An app with a package has it in this folder.
+PACKAGES = ["guests/team-app"]
 # Who has read a rename, and when. A person writes it, and only into the manifest.
 REVIEW = ("reviewed_by", "reviewed_at")
 
@@ -35,8 +38,9 @@ class Problem(Exception):
 class Release:
     """One release in the repo. A person writes its manifest and its checks."""
 
-    def __init__(self, name, app, files, proposals):
-        self.place = f"releases/{name}/release.json"
+    def __init__(self, name, app, files, proposals, folder="releases"):
+        self.folder = folder
+        self.place = f"{folder}/{name}/release.json"
         self.app = app
         # Files that stand somewhere else in the repo, by their path in the release.
         self.files = files
@@ -48,7 +52,7 @@ class Release:
         """The bytes of a file that the manifest names, and where they come from."""
         if path == "app.tar":
             return tar(self.app), self.app
-        source = self.files.get(path) or f"releases/{Path(self.place).parent.name}/{path}"
+        source = self.files.get(path) or f"{Path(self.place).parent}/{path}"
         return read(source), source
 
     def named(self, manifest):
@@ -106,6 +110,14 @@ def releases():
             },
         ),
     ]
+
+
+def package(app):
+    """The releases of an app package. All of them have the one contract of the package."""
+    folder = f"{app}/package/releases"
+    names = sorted(path.parent.name for path in (ROOT / folder).glob("*/release.json"))
+    contract = {"contracts/contract.json": f"{app}/package/contract.json"}
+    return [Release(name, app, contract, {}, folder) for name in names]
 
 
 def read(path):
@@ -185,8 +197,10 @@ def put(ours, folder, given):
         if not is_there(folder, name, content):
             new.append(content)
     # No hash covers what the owner says about an app, so it can get better without a new release.
-    names = [f"{release.manifest['id']}.facts.json" for release in ours]
-    facts = {name: read(f"releases/{name}") for name in names}
+    names = [(release.folder, f"{release.manifest['id']}.facts.json") for release in ours]
+    # Only an update needs them, and an app package has none yet.
+    names = [(its, name) for its, name in names if its == "releases" or (ROOT / its / name).exists()]
+    facts = {name: read(f"{its}/{name}") for its, name in names}
     for content in new:
         its = folder / hashlib.sha256(content["release.json"]).hexdigest()
         # The manifest comes last, and at once: without it, nobody takes this for a release.
@@ -208,11 +222,17 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--to", type=Path, metavar="FOLDER")
     parser.add_argument("--image", action="append", default=[], metavar="ID=REFERENCE")
+    parser.add_argument("--package", choices=PACKAGES, metavar="APP")
     asked = parser.parse_args()
-    if asked.check and asked.to or asked.image and not asked.to:
-        parser.error("--check stands alone, and --image needs --to")
+    if asked.check and asked.to or (asked.image or asked.package) and not asked.to:
+        parser.error("--check stands alone, and --image and --package need --to")
 
-    ours = releases()
+    if asked.package:
+        ours = package(asked.package)
+    elif asked.to:
+        ours = releases()
+    else:
+        ours = [*releases(), *(release for app in PACKAGES for release in package(app))]
     filled_in = [release.filled_in() for release in ours]
     old = [line for _, lines in filled_in for line in lines]
     if asked.check or asked.to:

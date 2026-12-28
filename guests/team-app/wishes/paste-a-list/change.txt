@@ -1,0 +1,47 @@
+CHANGE 1
+FILE pages/board.php
+SEARCH
+    move_task($space, $address, $errors);
+REPLACE
+    if (isset($_POST['list'])) {
+        $lines = array_values(array_filter(array_map(trim(...), explode("\n", posted('list'))), fn(string $line): bool => $line !== ''));
+        if (!$lines) { $errors['list'] = 'Paste at least one line.'; }
+        if (count($lines) > 20) { $errors['list'] = 'Paste at most 20 lines at once.'; }
+        foreach ($lines as $line) {
+            if (!preg_match('//u', $line) || strlen($line) > 200) { $errors['list'] = 'A line is too long. Use at most 200 letters for each.'; }
+        }
+        save_or_error(static function () use ($space, $project, $lines): void {
+            foreach ($lines as $line) {
+                $space->api->save('tasks.create', ['project' => $project['id'], 'title' => $line, 'details' => '', 'priority' => 'normal',
+                    'assignee' => null, 'due' => null]);
+            }
+        }, $address, $errors);
+    } else {
+        move_task($space, $address, $errors);
+    }
+END
+FILE pages/board.php
+SEARCH
+    <div class="board">
+REPLACE
+    <?php if ($space->may_work($project['team'])): ?>
+    <section class="panel paste">
+        <h2>Add a list</h2>
+        <?php form_start($address, 'inline'); ?>
+            <?php field('list', 'One task on each line', $errors, 'textarea', 4200); ?>
+            <button type="submit">Add all</button>
+        </form>
+    </section>
+    <?php endif; ?>
+    <div class="board">
+END
+FILE public/app.css
+SEARCH
+.column-empty { padding: 16px 4px; color: var(--muted); font-size: 13px; }
+REPLACE
+.column-empty { padding: 16px 4px; color: var(--muted); font-size: 13px; }
+.paste { max-width: 680px; }
+.paste h2 { margin-bottom: 10px; }
+.paste + .board { margin-top: 24px; }
+END
+DONE
