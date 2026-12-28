@@ -4,7 +4,7 @@
 //! **In the class app only:** for an app package none of these pages is there.
 
 use super::code::whole;
-use super::slots::{Line, SEES, others, share};
+use super::slots::{self, Line, SEES, others, share};
 use super::{
     BUILD, Deed, EPOCH, FAMILY, OPEN, OTHERS, SHARE, SHARING, STOP, TAKE_BACK, TRY, VERSION,
 };
@@ -21,6 +21,9 @@ use yours_sharing::opening::{NotOffered, NotOpened, Standing};
 use yours_sharing::openings::{Entry, Openings, Problem, Trying, build_of};
 
 const STYLE: &str = ".code{max-height:24rem;overflow:auto;padding:.75rem;border:1px solid var(--line);white-space:pre-wrap}";
+
+pub const OWN_IS_OPEN: &str =
+    "You have a wish of your own that isn't done yet. Finish it first, then you can try this.";
 
 type Answer = Response<Vec<u8>>;
 
@@ -97,15 +100,16 @@ impl SharedPages {
     async fn starts(&self, asks: &Asks<'_>) -> Done {
         let version = asks.version().ok_or_else(|| self.nothing())?;
         self.is_deed(asks, &Deed::Try(&version))?;
-        let person = &asks.session.person;
-        let _one_at_a_time = self.wishes.lock(person).await;
-        let has_one = self.wishes.has_an_open_wish(person).await;
-        if has_one.map_err(|unclear| Box::new(self.frame.manage_failed(&unclear)))? {
-            let why = "You have a wish of your own that isn't done yet. Finish it first, then you can try this.";
-            return Err(Box::new(self.sorry(asks, Says::NotPossible, why)));
+        let began = self
+            .wishes
+            .begins_to_try(&asks.session.person, &version)
+            .await;
+        if began
+            .map_err(|problem| self.refused(asks, &problem))?
+            .is_none()
+        {
+            return Err(Box::new(self.sorry(asks, Says::NotPossible, OWN_IS_OPEN)));
         }
-        let started = self.openings.start(person, &version).await;
-        started.map_err(|problem| self.refused(asks, &problem))?;
         Ok(OTHERS)
     }
 
@@ -166,44 +170,11 @@ impl SharedPages {
         Ok(SHARING)
     }
 
-    /// **Whoever may not know that a version is there reads the same as about one that isn't.**
     fn refused(&self, asks: &Asks<'_>, problem: &Problem) -> Box<Answer> {
-        let (says, why) = match problem {
-            Problem::NoSuchVersion
-            | Problem::NotOffered(NotOffered::NotForThem)
-            | Problem::NotOpened(NotOpened::NotAnOwner) => return self.nothing(),
-            Problem::Later { why } => {
-                tracing::warn!(%why, "a click about sharing did not work");
-                (Says::Failed, problem.to_string())
-            }
-            Problem::NotOffered(NotOffered::Updating) => (Says::NotNow, problem.to_string()),
-            Problem::NotOffered(NotOffered::SaidYes) => (
-                Says::NotPossible,
-                "You said yes to this change before. You find it under \"Which app do you use?\"."
-                    .to_owned(),
-            ),
-            Problem::NotOffered(NotOffered::NotOpen) => (
-                Says::NotPossible,
-                "This change is not open to others any more.".to_owned(),
-            ),
-            Problem::NotOffered(NotOffered::Full) => (
-                Says::NotPossible,
-                "As many people as can use this change use it already.".to_owned(),
-            ),
-            Problem::NotOpened(NotOpened::OwnWish) => (
-                Says::NotPossible,
-                "You wished for this or used it, so somebody else has to look at it.".to_owned(),
-            ),
-            Problem::NotOpened(NotOpened::OtherBuild | NotOpened::NotWaiting) => (
-                Says::NotPossible,
-                "This page was too old, so nothing was changed. Look at it again.".to_owned(),
-            ),
-            Problem::CannotBeOffered
-            | Problem::TakenBack
-            | Problem::OtherTrial
-            | Problem::TooManyRecords => (Says::NotPossible, problem.to_string()),
-        };
-        Box::new(self.sorry(asks, says, &why))
+        match refusal(problem) {
+            Some((says, why)) => Box::new(self.sorry(asks, says, &why)),
+            None => self.nothing(),
+        }
     }
 
     fn sorry(&self, asks: &Asks<'_>, says: Says, why: &str) -> Answer {
@@ -282,12 +253,7 @@ impl SharedPages {
     }
 
     fn wished_for(&self, trying: &Trying) -> String {
-        format!(
-            "<p><bdi>{}</bdi> wished for:</p><blockquote class=\"said wish\" tabindex=\"0\" dir=\"auto\" \
-             aria-label=\"The wish\">{}</blockquote>",
-            escape(self.frame.name_of(&trying.author)),
-            escape(trying.words.as_str())
-        )
+        slots::wished_for(self.frame.name_of(&trying.author), &trying.words)
     }
 
     /// "They will see your name and this sentence."
@@ -424,6 +390,47 @@ impl SharedPages {
             back.unwrap_or_default(),
         )
     }
+}
+
+/// What the person reads about it. `None`: a 404. **Whoever may not know that a version is there reads the same as about one that
+/// isn't.**
+pub fn refusal(problem: &Problem) -> Option<(Says, String)> {
+    let (says, why) = match problem {
+        Problem::NoSuchVersion
+        | Problem::NotOffered(NotOffered::NotForThem)
+        | Problem::NotOpened(NotOpened::NotAnOwner) => return None,
+        Problem::Later { why } => {
+            tracing::warn!(%why, "a click about sharing did not work");
+            (Says::Failed, problem.to_string())
+        }
+        Problem::NotOffered(NotOffered::Updating) => (Says::NotNow, problem.to_string()),
+        Problem::NotOffered(NotOffered::SaidYes) => (
+            Says::NotPossible,
+            "You said yes to this change before. You find it under \"Which app do you use?\"."
+                .to_owned(),
+        ),
+        Problem::NotOffered(NotOffered::NotOpen) => (
+            Says::NotPossible,
+            "This change is not open to others any more.".to_owned(),
+        ),
+        Problem::NotOffered(NotOffered::Full) => (
+            Says::NotPossible,
+            "As many people as can use this change use it already.".to_owned(),
+        ),
+        Problem::NotOpened(NotOpened::OwnWish) => (
+            Says::NotPossible,
+            "You wished for this or used it, so somebody else has to look at it.".to_owned(),
+        ),
+        Problem::NotOpened(NotOpened::OtherBuild | NotOpened::NotWaiting) => (
+            Says::NotPossible,
+            "This page was too old, so nothing was changed. Look at it again.".to_owned(),
+        ),
+        Problem::CannotBeOffered
+        | Problem::TakenBack
+        | Problem::OtherTrial
+        | Problem::TooManyRecords => (Says::NotPossible, problem.to_string()),
+    };
+    Some((says, why))
 }
 
 fn how_many(entry: &Entry) -> String {

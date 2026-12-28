@@ -3,6 +3,9 @@
 //! The states are those of `Now`, and the sentences are those of the pages on `manage` where they say the same. Text from
 //! outside becomes markup only in `words::parts`, or goes through `escape` right here.
 
+pub mod others;
+
+use self::others::Places;
 use super::forms::{Decision, Deed};
 use super::stands::{At, NotHere, Now, Page};
 use super::words::first::{apps, heading, in_line, judged, once_more};
@@ -212,7 +215,7 @@ fn form_or_why(label: &'static str, typed: &str, page: &Page, around: &Around<'_
 }
 
 /// On `app`, everything that a page about a wish can show.
-pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
+pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> Piece {
     let write = |says, why: &str, below: String| {
         Piece::new("write", MAKE, WHAT, problem(why) + &below).says(says)
     };
@@ -220,13 +223,13 @@ pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
         Shows::First {
             page, problem: why, ..
         } => {
-            let mut piece = about(page, ways, around);
+            let mut piece = about(page, ways, places, around);
             if let Some(why) = why {
                 piece.below.insert_str(0, &problem(&why.to_string()));
             }
             piece.says(says(why))
         }
-        Shows::OnlyTheApp { page } => about(page, ways, around),
+        Shows::OnlyTheApp { page } => about(page, ways, places, around),
         Shows::NotSent { typed, why } => {
             let (says, why) = not_sent(why);
             write(says, why, form(WHAT, typed, around))
@@ -292,7 +295,7 @@ fn back(text: &'static str, ways: Ways<'_>) -> String {
     format!("<a class=\"inline\" href=\"{}\">{text}</a>", ways.wish())
 }
 
-fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
+fn about(page: &Page, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> Piece {
     let mut piece = match &page.now {
         Now::NoWish => write(WHAT, "", page, around),
         Now::Again { words, card } => {
@@ -347,7 +350,11 @@ fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
     if !page.now.is_open() {
-        piece.below += &apps(&page.apps, Some(&(ways.wish() + "&amp;")), around);
+        if ["write", "mine"].contains(&piece.state) {
+            piece.below += &places.others;
+        }
+        let again = ways.wish() + "&amp;";
+        piece.below += &apps(&page.apps, Some(&again), &places.share, around);
         if !page.earlier.is_empty() {
             piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", ways));
         }

@@ -7,6 +7,7 @@ mod pages;
 pub mod slots;
 
 pub use pages::SharedPages;
+pub(crate) use pages::{OWN_IS_OPEN, refusal};
 use std::fmt;
 use yours_core::ids::{BuildHash, Epoch, FamilyId, VersionId};
 

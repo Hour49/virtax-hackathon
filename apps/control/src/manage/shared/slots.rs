@@ -48,6 +48,16 @@ pub fn others(lines: &[Line<'_>], field: &dyn Fn(&str) -> String) -> Option<Stri
     ))
 }
 
+/// The words of somebody else that this person tries. They can be 4,096 characters, so they scroll, also with the keyboard alone.
+pub fn wished_for(name: &str, words: &WishWords) -> String {
+    format!(
+        "<p><bdi>{}</bdi> wished for:</p><blockquote class=\"said wish\" tabindex=\"0\" dir=\"auto\" \
+         aria-label=\"The wish\">{}</blockquote>",
+        escape(name),
+        escape(words.as_str())
+    )
+}
+
 fn made_this(name: &str) -> String {
     format!("<bdi>{}</bdi> made this:", escape(name))
 }

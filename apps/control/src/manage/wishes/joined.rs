@@ -7,10 +7,11 @@ use crate::manage::shared::{OTHERS, SHARING};
 use tokio::sync::OwnedMutexGuard;
 use yours_core::access::Role;
 use yours_core::choice::{NoReturn, may_return};
-use yours_core::ids::PersonId;
+use yours_core::ids::{PersonId, VersionId};
 use yours_core::serves::{AppVersion, World};
 use yours_core::sharing::SharedWish;
 use yours_core::version::VersionRecord;
+use yours_sharing::openings::{Problem, Trying};
 
 impl Wishes {
     /// The one that a wish and "Use this" take, too. While it is held, this person begins nothing else.
@@ -22,6 +23,23 @@ impl Wishes {
     pub async fn has_an_open_wish(&self, person: &PersonId) -> Result<bool, Unclear> {
         let facts = self.facts(person).await?;
         Ok(self.open_wish(&facts).await.is_some())
+    }
+
+    /// "Try it", for the change of somebody else. `Ok(None)`: a wish of their own is open, so nothing began.
+    pub async fn begins_to_try(
+        &self,
+        person: &PersonId,
+        version: &VersionId,
+    ) -> Result<Option<Trying>, Problem> {
+        let _one_at_a_time = self.lock(person).await;
+        let has_one = self.has_an_open_wish(person).await;
+        let has_one = has_one.map_err(|unclear| Problem::Later {
+            why: unclear.to_string(),
+        })?;
+        if has_one {
+            return Ok(None);
+        }
+        self.parts.openings.start(person, version).await.map(Some)
     }
 
     /// The version that they use, if it is their own wish.

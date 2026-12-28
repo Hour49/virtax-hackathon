@@ -37,6 +37,8 @@ mod widget_view;
 mod shared_code;
 #[path = "../shared_branch/pages.rs"]
 mod shared_pages;
+#[path = "../shared_branch/panel.rs"]
+mod shared_panel;
 #[path = "../shared_branch/slots.rs"]
 mod shared_slots;
 

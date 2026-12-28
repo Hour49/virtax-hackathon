@@ -1,0 +1,261 @@
+//! Others use Ana's change without leaving the app: the two places in the widget, and the strip on `try` (spec 12 and 13). The
+//! owner reads the code on `manage`, as in `pages.rs`.
+
+use crate::browser::{APP, MANAGE, Shown, TRY, all};
+use crate::stage::{ANA, BEN, play};
+use crate::town::{CLOCK, Person, STEPS, Town, fields};
+use crate::widget_view::{Tab, is_stale, said, wishes};
+use control::frame::{FORM_ID, Place};
+use control::manage::shared::{
+    Deed, EPOCH, OPEN, SHARE, SHARING, STOP, TAKE_BACK, TRY as TRY_IT, VERSION,
+};
+use yours_core::ids::VersionId;
+use yours_core::serves::AppVersion;
+
+const OWNER: &str = "teacher-1";
+const WISH: &str = "/wish";
+const YES: &str = "/trial/yes";
+const NO: &str = "/trial/no";
+
+fn uses(version: &VersionId) -> AppVersion {
+    AppVersion::Wish(version.clone())
+}
+
+fn has_form(page: &Shown, action: &str) -> bool {
+    let form = format!("form[action=\"{action}\"][method=\"post\"]");
+    !page.all(&form, "action").is_empty()
+}
+
+/// Ana keeps `STEPS`, all of it in the panel.
+async fn kept() -> (Town, Person, VersionId) {
+    let town = Town::owned_by(&[OWNER], |_| {}).await;
+    let ana = town.signs_in(ANA).await;
+    let version = wishes(&town, &ana, STEPS).await;
+    let tab = Tab::new(&town, &ana, TRY).await;
+    let strip = tab.looks(&town, &ana, WISH).await;
+    tab.sends(&town, &ana, (&strip, YES), &[]).await;
+    assert_eq!(*town.row(ANA).await.version(), uses(&version));
+    (town, ana, version)
+}
+
+/// Ana offers it from the link in the panel, and the owner opens it.
+async fn opened() -> (Town, Person, VersionId) {
+    let (town, mut ana, version) = kept().await;
+    let tab = Tab::new(&town, &ana, APP).await;
+    let page = tab.looks(&town, &ana, WISH).await;
+    let links = page.all("section.wish a", "href");
+    let link = links.iter().find_map(|link| link.split_once(MANAGE));
+    let (_, question) = link.unwrap_or_else(|| panic!("no way to share in {links:?}"));
+    assert_eq!(question, format!("{SHARE}?{VERSION}={version}"));
+    let question = ana.opens(question).await;
+    ana.presses(&question, SHARE).await;
+    let mut owner = town.signs_in(OWNER).await;
+    let page = owner.opens(SHARING).await;
+    owner.presses(&page, OPEN).await;
+    (town, ana, version)
+}
+
+/// Ben presses "Try it" in the panel, and goes to `try`.
+async fn tries(town: &Town, ben: &Person) -> (Tab, Shown) {
+    let app = Tab::new(town, ben, APP).await;
+    let page = app.looks(town, ben, WISH).await;
+    let page = app.sends(town, ben, (&page, TRY_IT), &[]).await;
+    assert_eq!(said(&page, "data-state"), "ready", "{}", page.html);
+    let tab = Tab::new(town, ben, TRY).await;
+    let strip = tab.looks(town, ben, WISH).await;
+    assert_eq!(said(&strip, "data-state"), "trying", "{}", strip.html);
+    (tab, strip)
+}
+
+#[test]
+fn the_whole_way_stays_in_the_panel() {
+    play(async {
+        let (town, ana, version) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        let app = Tab::new(&town, &ben, APP).await;
+        let page = app.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&page, "data-state"), "write");
+        let text = page.text();
+        for part in ["Use it too?", "Ana Mără made this:", STEPS] {
+            assert!(text.contains(part), "{part} in {text}");
+        }
+        // Below the form for a wish, and not in its place.
+        let form = page.html.find(&format!("action=\"{WISH}\"")).unwrap();
+        assert!(form < page.html.find("Use it too?").unwrap());
+
+        let page = app.sends(&town, &ben, (&page, TRY_IT), &[]).await;
+        for page in [page, app.looks(&town, &ben, WISH).await] {
+            assert_eq!(said(&page, "data-state"), "ready");
+            assert_eq!(said(&page, "data-button"), "Ready: try it");
+            assert!(page.text().contains("Ana Mără wished for:"));
+            assert!(page.text().contains("It sees what you see here."));
+            assert!(!has_form(&page, WISH), "a wish would have to wait");
+            assert!(!has_form(&page, TRY_IT));
+        }
+
+        let tab = Tab::new(&town, &ben, TRY).await;
+        let strip = tab.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&strip, "data-state"), "trying");
+        let text = strip.text();
+        for part in [
+            "It sees what you see here.",
+            "from then on it can save and send in your name.",
+            "Ana Mără wished for:",
+            STEPS,
+        ] {
+            assert!(text.contains(part), "{part} in {text}");
+        }
+        for part in ["Your wish", "Not like this"] {
+            assert!(!strip.html.contains(part), "{part} in {}", strip.html);
+        }
+        assert_eq!(*town.row(BEN).await.version(), AppVersion::Main);
+        let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
+        assert_eq!(said(&page, "data-state"), "kept");
+        assert_eq!(said(&page, "data-goes"), "app");
+        assert_eq!(*town.row(BEN).await.version(), uses(&version));
+
+        // It is in the list, it is not Ben's to share, and nobody builds on it.
+        let app = Tab::new(&town, &ben, APP).await;
+        let page = app.looks(&town, &ben, "/wish?kept").await;
+        assert_eq!(said(&page, "data-state"), "kept");
+        let page = app.looks(&town, &ben, WISH).await;
+        assert!(page.text().contains(STEPS), "{}", page.text());
+        assert!(!page.text().contains("Use it too?"), "{}", page.text());
+        assert!(!page.html.contains(SHARE) && !has_form(&page, STOP));
+        assert!(!has_form(&page, WISH));
+
+        // Ana stops it in the panel. Ben keeps it, and nobody new gets it.
+        let app = Tab::new(&town, &ana, APP).await;
+        let page = app.looks(&town, &ana, WISH).await;
+        assert!(page.text().contains("Others can use it"), "{}", page.text());
+        let page = app.sends(&town, &ana, (&page, STOP), &[]).await;
+        assert!(page.html.contains(SHARE) && !has_form(&page, STOP));
+        assert_eq!(*town.row(BEN).await.version(), uses(&version));
+        let zoe = town.signs_in("pupil-3").await;
+        let app = Tab::new(&town, &zoe, APP).await;
+        let page = app.looks(&town, &zoe, WISH).await;
+        assert!(!page.html.contains(TRY_IT), "{}", page.html);
+    });
+}
+
+/// **Rule 1, on this address too.** The field is right, because it follows from the teacher's own session.
+#[test]
+fn a_teacher_gets_nothing_of_it_in_the_panel() {
+    play(async {
+        let (town, _, version) = opened().await;
+        let teacher = town.signs_in(OWNER).await;
+        let app = Tab::new(&town, &teacher, APP).await;
+        let page = app.looks(&town, &teacher, WISH).await;
+        for secret in [STEPS, version.as_str(), TRY_IT] {
+            assert!(!page.html.contains(secret), "{secret} in {}", page.html);
+        }
+        let session = teacher.browser.session(APP).await.unwrap();
+        let before = town.rows().await;
+        let mut answers = Vec::new();
+        for version in [&version, &VersionId::new("nobodys").unwrap()] {
+            let deed = Deed::Try(version).to_string();
+            let field = town.ours.frame.deed_field_at(Place::App, &session, &deed);
+            let id = all(&field, "input", "value").remove(0);
+            let form = [
+                (FORM_ID, id.as_str()),
+                (VERSION, version.as_str()),
+                ("view", app.view.as_str()),
+            ];
+            let site = town.program(|program| program.sites.app.clone());
+            let request = teacher.browser.post(APP, TRY_IT, &form);
+            let answer = crate::town::shown(site.answer(request).await);
+            answers.push((answer.status, answer.text()));
+        }
+        assert_eq!(answers[0].0, 404);
+        assert_eq!(answers[0], answers[1]);
+        assert_eq!(town.rows().await, before);
+    });
+}
+
+/// **Nobody keeps what they have not tried,** also if somebody else has made it.
+#[test]
+fn a_strip_keeps_only_the_trial_beside_it() {
+    play(async {
+        let (town, _, version) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        let (old, strip) = tries(&town, &ben).await;
+        let of_the_app = Tab::new(&town, &ben, APP).await.view;
+        let before = town.rows().await;
+        for view in [of_the_app.as_str(), "", "nobodys"] {
+            let change = [("view", view)];
+            let page = old.sends(&town, &ben, (&strip, YES), &change).await;
+            is_stale(&page, view);
+        }
+        // The ID is for this trial and for a yes.
+        let epoch = [(EPOCH, "77")];
+        let page = old.sends(&town, &ben, (&strip, YES), &epoch).await;
+        assert_eq!(page.status, 403, "{}", page.html);
+        assert_eq!(town.rows().await, before);
+
+        // Ben removes it in another tab, and then tries it once more. The old strip is about the first trial.
+        let no = old.looks(&town, &ben, "/wish?no").await;
+        assert_eq!(said(&no, "data-state"), "why");
+        assert_eq!(
+            no.all("section.wish textarea", "name"),
+            Vec::<String>::new()
+        );
+        let page = old.sends(&town, &ben, (&no, NO), &[]).await;
+        assert_eq!(said(&page, "data-state"), "over");
+        assert_eq!(said(&page, "data-goes"), "app");
+        assert_eq!(town.row(BEN).await.stored_trial(), None);
+        tries(&town, &ben).await;
+        let before = town.rows().await;
+        old.sends(&town, &ben, (&strip, YES), &[]).await;
+        old.sends(&town, &ben, (&no, NO), &[]).await;
+        assert_eq!(town.rows().await, before, "the second trial goes on");
+        assert_eq!(*town.row(BEN).await.version(), AppVersion::Main);
+        assert_eq!(version, before.versions[0].id);
+    });
+}
+
+/// Ben sees the change, and the owner takes it back at that moment. The page is still open, and its button does nothing.
+#[test]
+fn what_an_owner_took_back_is_kept_by_nobody() {
+    play(async {
+        let (town, _, version) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        let (tab, strip) = tries(&town, &ben).await;
+        let mut owner = town.signs_in(OWNER).await;
+        let page = owner.opens(SHARING).await;
+        owner.presses(&page, TAKE_BACK).await;
+        let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
+        assert_eq!(page.status, 409, "{}", page.html);
+        let text = page.text();
+        assert!(text.contains("not open to others any more"), "{text}");
+        assert_eq!(*town.row(BEN).await.version(), AppVersion::Main);
+        // They can still end it.
+        let no = tab.looks(&town, &ben, "/wish?no").await;
+        let page = tab.sends(&town, &ben, (&no, NO), &[]).await;
+        assert_eq!(said(&page, "data-state"), "over");
+        let app = Tab::new(&town, &ben, APP).await;
+        let page = app.looks(&town, &ben, WISH).await;
+        assert!(!page.html.contains(version.as_str()), "{}", page.html);
+    });
+}
+
+/// Nobody can try a second change, so nothing is offered. A form of before says why.
+#[test]
+fn nothing_is_offered_while_a_wish_is_open() {
+    play(async {
+        let (town, ..) = opened().await;
+        let ben = town.signs_in(BEN).await;
+        let app = Tab::new(&town, &ben, APP).await;
+        let page = app.looks(&town, &ben, WISH).await;
+        assert!(has_form(&page, TRY_IT));
+        wishes(&town, &ben, CLOCK).await;
+        let now = app.looks(&town, &ben, WISH).await;
+        assert_eq!(said(&now, "data-state"), "ready");
+        assert!(!now.text().contains("Use it too?"), "{}", now.text());
+        let before = town.rows().await;
+        let page = app.sends(&town, &ben, (&page, TRY_IT), &[]).await;
+        assert_eq!(page.status, 409, "{}", page.html);
+        let text = page.text();
+        assert!(text.contains("a wish of your own"), "{text}");
+        assert_eq!(town.rows().await, before);
+    });
+}
