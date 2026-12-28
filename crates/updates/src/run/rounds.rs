@@ -612,6 +612,7 @@ impl Updates {
         let one = OnePerson {
             person,
             family: &sides.old.family,
+            endless_pages: &sides.release.endless_pages,
             old_with_wish,
             new_with_wish,
         };

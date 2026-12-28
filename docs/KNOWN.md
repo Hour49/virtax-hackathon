@@ -359,6 +359,13 @@ State them plainly. The README and the video script are written from this file.
   and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
   the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
   main app. Found by reading, not run.
+- **Of a page that goes on without an end, an update looks at one step only.** A calendar always has a next month. The owner names such pages, and then
+  the next and the previous month are opened, and nothing after them. So for an app with such pages, "the old version is safe" and "every saved
+  record is still found" say less: what stands two months away is not looked at. If the owner doesn't name the page, the search never ends, and the
+  answer is "we don't know". That happened in the second run of an update of the second app (28 December 2026, in containers): one
+  person got the main app although their version worked. The school has no such page.
+- **An old version that answers with an error on a page isn't unsafe for that alone.** The test sees it only if a text is missing because of it, if the
+  router can't show the answer, or on a page without an end. Found by reading, not run.
 - **A version that is slow only while it is tested costs everybody time.** Each check of it ends after 120 seconds, and the comparison sends nothing more after 10
   minutes. But a version has up to three tries with up to three rounds of tests each, and nobody is switched before. Found by reading, not run.
 - **A repaired security hole doesn't reach whoever stays on their old version.** The test of an old version asks only whether it works with the new

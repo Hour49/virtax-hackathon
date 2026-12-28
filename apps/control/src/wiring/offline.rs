@@ -200,6 +200,7 @@ impl Fakes {
             keeps: vec![],
             renames: vec![],
             label_renames: vec![],
+            endless_pages: [].into(),
         });
         Ok(releases)
     }

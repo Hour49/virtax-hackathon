@@ -1,5 +1,6 @@
 //! Looks around in an app as one person (spec 05, "To look around"): `/` and then every visible link,
-//! nearest first, each address once. It sends nothing but GET, so it saves nothing.
+//! nearest first, each address once. It sends nothing but GET, so it saves nothing. A page that the owner calls endless is
+//! turned once, to the next month, say, and no further.
 
 use std::collections::{BTreeSet, VecDeque};
 use yours_core::formats::Route;
@@ -54,8 +55,10 @@ pub async fn look_around(
     clock: &dyn Clock,
     machine: &MachineId,
     person: &PersonId,
+    endless: &BTreeSet<String>,
 ) -> Result<Look, VisitError> {
-    look(observations, clock, machine, person, &BTreeSet::new()).await
+    let who = (machine, person);
+    look(observations, clock, who, endless, &BTreeSet::new()).await
 }
 
 /// The same, and once more if an error there can be our own silence. An address that has one both times is broken
@@ -65,49 +68,46 @@ pub async fn look_twice(
     clock: &dyn Clock,
     machine: &MachineId,
     person: &PersonId,
+    endless: &BTreeSet<String>,
 ) -> Result<Look, VisitError> {
-    let first = look_around(observations, clock, machine, person).await?;
+    let first = look_around(observations, clock, machine, person, endless).await?;
     if first.errors.is_empty() {
         return Ok(first);
     }
-    look(observations, clock, machine, person, &first.errors).await
+    let who = (machine, person);
+    look(observations, clock, who, endless, &first.errors).await
 }
 
 async fn look(
     observations: &dyn Observations,
     clock: &dyn Clock,
-    machine: &MachineId,
-    person: &PersonId,
+    (machine, person): (&MachineId, &PersonId),
+    endless: &BTreeSet<String>,
     of_the_app: &BTreeSet<Route>,
 ) -> Result<Look, VisitError> {
     let begin = clock.now();
     let mut pages = Vec::new();
-    let mut ahead = Ahead::default();
-    ahead.add(Route::new("/").ok());
+    let mut ahead = Ahead::new(endless);
+    ahead.add(Route::new("/").ok(), None);
     let mut errors = BTreeSet::new();
     let mut came_to_its_end = true;
-    while let Some(address) = ahead.next.pop_front() {
+    while let Some(here) = ahead.next.pop_front() {
+        let address = here.address.clone();
         let is_over = clock.now().since(begin) > MOST_SECONDS;
         if is_over || pages.len() == MOST_ADDRESSES {
             came_to_its_end = false;
             break;
         }
-        let request = PageRequest {
-            method: Method::Get,
-            path: address.to_string(),
-            headers: vec![],
-            body: vec![],
-        };
-        let shows = match observations.visit(machine, person, &request).await {
+        let shows = match observations.visit(machine, person, &get(&address)).await {
             Ok(seen) => {
                 if can_be_our_silence(seen.page.status) {
                     errors.insert(address.clone());
                 }
                 let read = yours_pages::read(&seen.page.body);
                 if let Some(to) = redirects_to(&seen.page) {
-                    ahead.add(destination(&address, to));
+                    ahead.add(destination(&address, to), Some(&here));
                 } else if let Ok(page) = &read {
-                    links(page).for_each(|to| ahead.add(destination(&address, to)));
+                    links(page).for_each(|to| ahead.add(destination(&address, to), Some(&here)));
                 }
                 match read {
                     Ok(page) => Shows::Page {
@@ -140,23 +140,60 @@ async fn look(
     })
 }
 
+fn get(address: &Route) -> PageRequest {
+    PageRequest {
+        method: Method::Get,
+        path: address.to_string(),
+        headers: vec![],
+        body: vec![],
+    }
+}
+
+/// An address that is still to be opened.
+struct Next {
+    address: Route,
+    /// It is an endless page, and its link stood on the same page.
+    is_turned: bool,
+}
+
 /// The addresses that are still to be opened.
-#[derive(Default)]
-struct Ahead {
-    next: VecDeque<Route>,
+struct Ahead<'a> {
+    endless: &'a BTreeSet<String>,
+    next: VecDeque<Next>,
     known: BTreeSet<Route>,
 }
 
-impl Ahead {
-    fn add(&mut self, address: Option<Route>) {
+impl<'a> Ahead<'a> {
+    fn new(endless: &'a BTreeSet<String>) -> Self {
+        Self {
+            endless,
+            next: VecDeque::new(),
+            known: BTreeSet::new(),
+        }
+    }
+
+    /// `from`: the page with the link.
+    fn add(&mut self, address: Option<Route>, from: Option<&Next>) {
         // One more than we open says that we don't see all of it. The rest only takes up memory.
         let Some(address) = address.filter(|_| self.known.len() <= MOST_ADDRESSES) else {
             return;
         };
+        let its = page_of(&address);
+        let from = from.filter(|from| self.endless.contains(its) && page_of(&from.address) == its);
+        if from.is_some_and(|from| from.is_turned) {
+            return;
+        }
+        let is_turned = from.is_some();
         if self.known.insert(address.clone()) {
-            self.next.push_back(address);
+            self.next.push_back(Next { address, is_turned });
         }
     }
+}
+
+/// The address without its query, as the owner writes it down.
+pub(crate) fn page_of(address: &Route) -> &str {
+    let address = address.as_str();
+    address.split(['?', '#']).next().unwrap_or(address)
 }
 
 /// The app says these when our doorman gave up, and `control` knows nothing of that. It says them for broken code

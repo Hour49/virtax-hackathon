@@ -194,6 +194,7 @@ impl Found {
             keeps: release.data_contract.keeps.into(),
             renames: renames.map_err(|error| failed("the names in the contracts", &error))?,
             label_renames,
+            endless_pages: [].into(),
         })
     }
 

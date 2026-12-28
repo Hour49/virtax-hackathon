@@ -71,10 +71,13 @@ impl WithFacts {
 impl Releases for WithFacts {
     fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
         Box::pin(async move {
-            let release = self.0.release(id).await?;
+            let mut release = self.0.release(id).await?;
             let facts = self.facts(id).await?;
             match facts.can_be_played(&release.owner_checks, &Limits::default()) {
-                Ok(()) => Ok(release),
+                Ok(()) => {
+                    release.endless_pages = facts.endless_pages;
+                    Ok(release)
+                }
                 Err(CheckError::BadCheck { why } | CheckError::NotTyped { why }) => {
                     Err(damaged(why))
                 }

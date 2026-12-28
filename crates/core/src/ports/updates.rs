@@ -43,6 +43,9 @@ pub struct NewRelease {
     pub renames: Vec<RenamedOperation>,
     /// The labels that have another text than in the release before. A person has read each one.
     pub label_renames: Vec<LabelRename>,
+    /// The addresses of pages that go on without an end, such as a calendar, without a query. The owner writes them
+    /// down beside the release. Whoever looks around turns such a page once, and no further.
+    pub endless_pages: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -279,6 +282,8 @@ pub struct OnePerson<'a> {
     pub person: &'a PersonId,
     /// Whose small records these are.
     pub family: &'a FamilyId,
+    /// As in the release that the new version is built on.
+    pub endless_pages: &'a BTreeSet<String>,
     pub old_with_wish: &'a TestWorld,
     pub new_with_wish: &'a TestWorld,
 }

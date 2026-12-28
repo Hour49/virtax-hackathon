@@ -43,6 +43,7 @@ pub(super) fn plain_release(id: &str) -> NewRelease {
         keeps: vec![],
         renames: vec![],
         label_renames: vec![],
+        endless_pages: [].into(),
     }
 }
 

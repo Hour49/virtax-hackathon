@@ -5,7 +5,7 @@ mod side_by_side;
 mod texts;
 
 use crate::copy::{Copier, WorldFailed};
-use crate::crawl::{Shows, look_around};
+use crate::crawl::{Seen, Shows, can_be_our_silence, look_around, page_of};
 use crate::run::asking::{Question, Says, in_time, says};
 use crate::run::new_app::owner_checks;
 use crate::run::worlds::people_of;
@@ -395,8 +395,9 @@ impl Mixed {
     ) -> Result<Shown, Stop> {
         let machine: &MachineId = &world.of(app).app;
         let (observations, clock) = (&*self.parts.observations, &*self.parts.clock);
+        let endless = &plan.release.endless_pages;
         let looks = plan.people.iter().map(|person| async move {
-            let look = look_around(observations, clock, machine, person).await;
+            let look = look_around(observations, clock, machine, person, endless).await;
             (person, look)
         });
         // Nothing of it runs before it is its turn.
@@ -407,7 +408,17 @@ impl Mixed {
             let look = look.map_err(Stop::Failed)?;
             let mut pages = look.pages.iter();
             // Its people would open it, too. The new app has passed its own tests before.
-            if app == App::Old && pages.any(|page| matches!(page.shows, Shows::NotShown)) {
+            let breaks = |page: &Seen| match page.shows {
+                Shows::NotShown => true,
+                // We turn an endless page only once, so an error there says that the others are broken, too.
+                Shows::Page { status, .. } => {
+                    status >= 500
+                        && !can_be_our_silence(status)
+                        && endless.contains(page_of(&page.address))
+                }
+                Shows::TooMuch => false,
+            };
+            if app == App::Old && pages.any(breaks) {
                 return Err(Stop::Unsafe);
             }
             if !look.saw_all {

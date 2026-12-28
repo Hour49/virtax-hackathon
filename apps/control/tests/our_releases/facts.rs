@@ -152,6 +152,32 @@ async fn no_update_begins_to_a_release_that_the_owner_has_said_nothing_about() {
     }
 }
 
+/// The run gets it with the release that comes, and no version has a say in it.
+#[tokio::test]
+async fn what_the_owner_calls_endless_comes_with_the_release() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = Arc::new(ReleaseFolder::new(releases.clone()));
+    let id = release("release-2");
+    let endless = async || WithFacts(folder.clone()).release(&id).await;
+    // Nothing of the class app goes on without an end.
+    assert_eq!(endless().await.unwrap().endless_pages, BTreeSet::new());
+
+    let file = releases.join("release-2.facts.json");
+    let mut facts: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    facts["endless_pages"] = json!(["/messages"]);
+    fs::write(&file, facts.to_string()).unwrap();
+    let named = BTreeSet::from(["/messages".to_owned()]);
+    assert_eq!(endless().await.unwrap().endless_pages, named);
+
+    facts["endless_pages"] = json!(["/messages", "/nowhere"]);
+    fs::write(&file, facts.to_string()).unwrap();
+    let Err(ReleaseError::Damaged { why }) = endless().await else {
+        panic!("it was not refused")
+    };
+    assert!(why.contains("endless_pages, entry 2"), "{why}");
+}
+
 /// Otherwise the owner would hear it only after the copy, and the machines would have been started for nothing.
 #[tokio::test]
 async fn no_update_begins_to_a_release_with_more_steps_than_we_play() {

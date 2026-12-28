@@ -354,6 +354,7 @@ pub fn new_release() -> NewRelease {
             .map(Into::into)
             .collect(),
         label_renames: vec![label_rename("Colour", "Shade")],
+        endless_pages: [].into(),
     }
 }
 

@@ -74,6 +74,8 @@ pub struct AppFacts {
     pub shared_parts: Vec<String>,
     /// As in `CompareInput`.
     pub known_pages: BTreeSet<String>,
+    /// As in `NewRelease`. Some of the known pages.
+    pub endless_pages: BTreeSet<String>,
 }
 
 /// So that a hostile version can't keep an update busy. Only `steps_of_the_owner` is about no version.
