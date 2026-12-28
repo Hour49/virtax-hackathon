@@ -59,7 +59,7 @@ impl Job {
         };
         let about = AboutCode {
             files: &app.files,
-            school: &self.tools.school,
+            told: &self.tools.told,
             names: check.names(),
             family: &wish.family,
             role: Some(wish.role),

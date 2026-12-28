@@ -33,7 +33,7 @@ impl Rebuild for Builder {
             let files = as_text(files)?;
             let about = AboutCode {
                 files: &files,
-                school: &self.tools.school,
+                told: &self.tools.told,
                 names: &order.names,
                 family: &old.family,
                 role: None,

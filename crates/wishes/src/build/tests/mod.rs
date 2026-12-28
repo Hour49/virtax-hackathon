@@ -17,6 +17,7 @@ mod on_a_wish;
 mod other_build;
 mod other_files;
 mod owner_checks;
+mod package;
 mod reasons;
 mod rebuild;
 mod runs;
