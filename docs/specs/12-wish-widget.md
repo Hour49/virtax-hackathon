@@ -68,12 +68,12 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 | Of this session, on this address | As above |
 | Of another session, or on another address | `stale`: "This page is from before", with "Open again", a usual link to `/`. No form and nothing of a wish. What somebody had just typed stands there to copy, in a field that can't be sent |
 | Unknown, ended or missing. After a restart of our program every view is unknown | The same. We don't guess |
-| On `try`, and another version is tried now | `stale` with `data-goes="try"`: the script opens this page anew, also after a look |
+| On `try`, and another version is tried now | `stale` with `data-goes="try"`: the script opens this page anew, also after a look. Not if somebody had just typed something: it would be gone |
 | On `try`, and it shows the normal app because the version could not start | `trying` without "Keep it". "No" stays. No `data-goes`, or the page would open itself for ever |
 
 `stale` is a 409 after a form and a 200 after a look. A look at a page of somebody else sets no cookie either.
 
-**"Keep it" counts only after half a second in sight** (starting value). The strip comes by itself, at a place that a version knows, so a version could put its own "Next" there. A timer of the script begins when the strip can be seen, and begins again when the panel was closed, when the tab was away, and with each new strip. Until then the button is there and does nothing, for the keyboard too.
+**"Keep it" counts only after half a second in sight** (starting value). The strip comes by itself, at a place that a version knows, so a version could put its own "Next" there. A timer of the script begins when the strip can be seen, and begins again when the panel was closed, when the tab was away, and with each new strip. Until then the button is there and does nothing, for the keyboard too. It is `aria-disabled` and a little paler, so whoever is too early sees and hears why.
 
 **The answer to a look never replaces the one to a form.** While a form is on its way, no look begins that could.
 

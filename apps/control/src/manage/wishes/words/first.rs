@@ -30,7 +30,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     if waits {
         below += &waiting(changes);
     }
-    below += &apps(&page.apps, can_ask.then_some("/"), around);
+    below += &apps(&page.apps, can_ask.then_some("/?"), around);
     if matches!(page.now, Now::Own { .. } | Now::Normal) {
         below += &another(page, around);
     }
@@ -366,8 +366,8 @@ pub fn once_more(no: &No) -> &'static str {
     }
 }
 
-/// Whoever has only the normal app is not asked. `ask`: where the form for a wish is, if one would be taken.
-pub fn apps(apps: &[App], ask: Option<&'static str>, around: &Around<'_>) -> String {
+/// Whoever has only the normal app is not asked. `ask`: where the form for a wish is, as `ask_again` wants it, if one would be taken.
+pub fn apps(apps: &[App], ask: Option<&str>, around: &Around<'_>) -> String {
     if apps.is_empty() {
         return String::new();
     }
@@ -382,7 +382,7 @@ pub fn apps(apps: &[App], ask: Option<&'static str>, around: &Around<'_>) -> Str
     format!("<h2>Which app do you use?</h2><ul class=\"apps\" role=\"list\">{lines}</ul>")
 }
 
-fn choice(app: &App, ask: Option<&'static str>, around: &Around<'_>) -> String {
+fn choice(app: &App, ask: Option<&str>, around: &Around<'_>) -> String {
     match app.is {
         Choice::InUse => "<p class=\"using\">You use this</p>".to_owned(),
         Choice::Possible => {
@@ -413,7 +413,7 @@ fn earlier(earlier: &[Earlier], can_ask: bool) -> String {
         };
         let mut then = format!("<p class=\"quiet\">{became}</p>");
         if can_ask {
-            then += &ask_again("/", &one.wish, &one.words);
+            then += &ask_again("/?", &one.wish, &one.words);
         }
         line(&one.words, &then)
     });

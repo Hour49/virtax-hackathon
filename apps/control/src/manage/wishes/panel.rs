@@ -3,16 +3,17 @@
 
 use super::forms::{Decision, Taken, only_seen, plain_lines};
 use super::stands::Now;
-use super::widget::{self, AGAIN, BECAUSE, Piece, THEN};
+use super::widget::{self, AGAIN, BECAUSE, Piece, THEN, Ways};
 use super::words::{Around, Shows, WORDS};
-use super::{Answer, Asks, THE_APP, USE, WISH, Wishes, card_at};
+use super::{Answer, Asks, THE_APP, USE, VIEW, WISH, Wishes, card_at};
 use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
-use crate::router::field;
+use crate::router::{InFrame, Show, field};
 use crate::shell::site::{Answered, NoAnswer, Site};
 use http::request::Parts as Head;
 use http::{Method, Request, Response};
 use std::sync::Arc;
 use yours_core::ids::VersionId;
+use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Stands};
 
@@ -32,10 +33,17 @@ impl Site for AroundTheApp {
             }
             match self.frame.widget_session(&request, self.place).await {
                 Ok(session) => {
+                    let of_the_frame = if request.method() == Method::GET {
+                        request.uri().query().unwrap_or_default().as_bytes()
+                    } else {
+                        request.body()
+                    };
+                    let view = field(of_the_frame, VIEW).unwrap_or_default();
                     let asks = &Asks {
                         request: &request,
                         session: &session,
                         place: self.place,
+                        view: &view,
                     };
                     self.wishes.in_the_panel(asks).await
                 }
@@ -68,17 +76,59 @@ fn is_of_the_widget(place: Place, at: (&Method, &str)) -> bool {
     }
 }
 
+fn is(version: &AppVersion, wish: &VersionId) -> bool {
+    matches!(version, AppVersion::Wish(one) if one == wish)
+}
+
+fn ways_of<'a>(asks: &Asks<'a>, manage: &'a str) -> Ways<'a> {
+    Ways {
+        manage,
+        view: asks.view,
+    }
+}
+
 impl Wishes {
-    /// Only for what `is_of_the_widget` let through.
+    /// Only for what `is_of_the_widget` let through. **The panel is always about the app in the frame beside it.** If that one is
+    /// another person's or from before a restart, nothing here is done, also with a right ID.
     async fn in_the_panel(&self, asks: &Asks<'_>) -> Answer {
+        if asks.request.method() == Method::POST && !self.is_from_here(asks) {
+            return *self.parts.frame.wrong_form();
+        }
+        let Some(frame) = self.beside(asks) else {
+            return self.stale(asks, false);
+        };
         match (asks.request.method(), asks.request.uri().path()) {
             (&Method::POST, WISH) => self.wish(asks).await,
             (&Method::POST, USE) => self.use_app(asks).await,
-            (&Method::POST, TRIAL_YES) => self.keeps(asks).await,
-            (&Method::POST, TRIAL_NO) => self.says_no(asks).await,
-            _ if asks.place == Place::Try => self.trial_now(asks, None).await,
+            (&Method::POST, TRIAL_YES) => self.keeps(asks, &frame).await,
+            (&Method::POST, TRIAL_NO) => self.says_no(asks, &frame).await,
+            _ if asks.place == Place::Try => self.trial_now(asks, &frame, None).await,
             _ => self.wish_now(asks).await,
         }
+    }
+
+    /// What stands in the frame, if it is one that this address shows, for this session.
+    fn beside(&self, asks: &Asks<'_>) -> Option<InFrame> {
+        let frame = self.parts.frame.in_frame(asks.session, asks.view)?;
+        let is_on_try = frame.show == Show::Trial;
+        (is_on_try == (asks.place == Place::Try)).then_some(frame)
+    }
+
+    /// `is_another_tried`: then `try` has something else to show, and the script opens it.
+    fn stale(&self, asks: &Asks<'_>, is_another_tried: bool) -> Answer {
+        let (mut typed, mut says) = (String::new(), Says::Fine);
+        if asks.request.method() == Method::POST {
+            says = Says::NotPossible;
+            typed = field(asks.request.body(), WORDS).unwrap_or_else(|| asks.sent(BECAUSE));
+        }
+        let piece = widget::stale(&typed).says(says);
+        // To open the page anew would take their words away.
+        let piece = if is_another_tried && typed.is_empty() {
+            piece.opens_try()
+        } else {
+            piece
+        };
+        self.parts.frame.widget_answer(piece.says, piece.markup())
     }
 
     fn piece(
@@ -94,9 +144,8 @@ impl Wishes {
     /// What `made` shows on `manage`, for the panel on `app`.
     pub(super) fn made_on_app(&self, shows: &Shows<'_>, asks: &Asks<'_>, number: &str) -> Answer {
         let manage = self.parts.frame.manage_address();
-        self.piece(asks, number, |around| {
-            widget::on_app(shows, &manage, around)
-        })
+        let ways = ways_of(asks, &manage);
+        self.piece(asks, number, |around| widget::on_app(shows, ways, around))
     }
 
     /// After a form on `app` that worked. `to` is where `manage` goes on.
@@ -113,9 +162,10 @@ impl Wishes {
         };
         let shows = Shows::OnlyTheApp { page: &page };
         let manage = self.parts.frame.manage_address();
+        let ways = ways_of(asks, &manage);
         // The app in the frame is the one of before.
         self.piece(asks, &self.number(), |around| {
-            widget::on_app(&shows, &manage, around).goes()
+            widget::on_app(&shows, ways, around).goes()
         })
     }
 
@@ -144,11 +194,12 @@ impl Wishes {
             problem: None,
         };
         let manage = frame.manage_address();
+        let ways = ways_of(asks, &manage);
         let mut answer = self.piece(asks, &self.number(), |around| {
             if is_kept {
                 return widget::kept();
             }
-            widget::on_app(&shows, &manage, around).unless_read(was_read)
+            widget::on_app(&shows, ways, around).unless_read(was_read)
         });
         if let (Some(wish), Some(_)) = (wish, asks.query("read")) {
             frame.remember_read(&mut answer, person, wish);
@@ -157,54 +208,75 @@ impl Wishes {
     }
 
     /// `GET /wish` on `try`. `why`: their yes did not work.
-    async fn trial_now(&self, asks: &Asks<'_>, why: Option<&Problem>) -> Answer {
+    async fn trial_now(&self, asks: &Asks<'_>, frame: &InFrame, why: Option<&Problem>) -> Answer {
         let page = match self.stands(asks.person()).await {
             Ok(page) => page,
             Err(unclear) => return self.cant_show(asks, unclear),
         };
         let manage = self.parts.frame.manage_address();
+        let ways = ways_of(asks, &manage);
+        let Now::Ready { words, trying, .. } = &page.now else {
+            return self.piece(asks, "", widget::nothing_to_try);
+        };
+        if !is(&frame.version, &trying.wish) {
+            return self.stale(asks, true);
+        }
+        let can_keep = is(&frame.displayed, &trying.wish);
         self.piece(asks, "", |around| {
-            let Now::Ready { words, trying, .. } = &page.now else {
-                return widget::nothing_to_try(around);
-            };
             if asks.query("no").is_none() {
-                return widget::trying(words, trying, why, &manage, around);
+                return widget::trying(words, trying, why, can_keep, ways, around);
             }
             let card = asks
                 .card()
                 .and_then(|number| card_at(&trying.cards, number));
             let typed = card.map_or("", |card| card.as_str());
-            widget::no_because(&trying.wish, typed, None, around)
+            widget::no_because(&trying.wish, typed, None, ways, around)
         })
     }
 
-    /// "Keep it", at once. The first answer counts.
-    async fn keeps(&self, asks: &Asks<'_>) -> Answer {
-        let (wish, said) = match self.decided(asks, Decision::Yes).await {
-            Ok(decided) => decided,
+    /// "Keep it", at once. The first answer counts. **Nobody keeps what doesn't stand beside the button.**
+    async fn keeps(&self, asks: &Asks<'_>, frame: &InFrame) -> Answer {
+        let wish = match self.is_decided_about(asks, Decision::Yes) {
+            Ok(wish) => wish,
             Err(answer) => return answer,
         };
-        match said {
+        if !is(&frame.displayed, &wish) {
+            return self.stale(asks, self.is_another_tried(asks, frame).await);
+        }
+        match self.parts.trials.yes(asks.person(), &wish).await {
             Ok(Stands::Accepted) => self.piece(asks, "", |_| widget::kept().goes()),
             Err(Problem::NoSuchWish) => self.parts.frame.manage_has_no_such_page(),
             Err(why @ (Problem::Updating | Problem::TooManyRecords | Problem::Later { .. })) => {
                 tracing::warn!(%wish, "a yes in the widget did not work");
-                self.trial_now(asks, Some(&why)).await
+                self.trial_now(asks, frame, Some(&why)).await
             }
             // It had ended before.
             Ok(Stands::Ended | Stands::Trying(_))
             | Err(Problem::Changed | Problem::Owner { .. } | Problem::OtherTrial) => {
-                self.trial_now(asks, None).await
+                self.trial_now(asks, frame, None).await
             }
         }
     }
 
+    /// Two tabs, and in the other one they have decided about this one already.
+    async fn is_another_tried(&self, asks: &Asks<'_>, frame: &InFrame) -> bool {
+        let page = self.stands(asks.person()).await;
+        page.is_ok_and(|page| {
+            matches!(&page.now, Now::Ready { trying, .. } if !is(&frame.version, &trying.wish))
+        })
+    }
+
     /// "Just remove it", and "Send, and build it again".
-    async fn says_no(&self, asks: &Asks<'_>) -> Answer {
+    async fn says_no(&self, asks: &Asks<'_>, frame: &InFrame) -> Answer {
         let wish = match self.is_decided_about(asks, Decision::No) {
             Ok(wish) => wish,
             Err(answer) => return answer,
         };
+        // The version can be one that can't start, and then the frame has the normal app. They can say no to it all the same.
+        let is_another_tried = self.is_another_tried(asks, frame).await;
+        if is_another_tried || !is(&frame.version, &wish) {
+            return self.stale(asks, is_another_tried);
+        }
         if asks.sent(THEN) == AGAIN {
             return self.asks_again(asks, &wish).await;
         }
@@ -221,7 +293,7 @@ impl Wishes {
             }
             Ok(Stands::Accepted | Stands::Trying(_))
             | Err(Problem::Changed | Problem::Owner { .. } | Problem::OtherTrial) => {
-                self.trial_now(asks, None).await
+                self.trial_now(asks, frame, None).await
             }
         }
     }
@@ -234,8 +306,9 @@ impl Wishes {
         typed: &str,
         why: (Says, &str),
     ) -> Answer {
+        let manage = self.parts.frame.manage_address();
         self.piece(asks, "", |around| {
-            widget::no_because(wish, typed, Some(why), around)
+            widget::no_because(wish, typed, Some(why), ways_of(asks, &manage), around)
         })
     }
 
@@ -249,11 +322,11 @@ impl Wishes {
         let is_whole = sent_whole.is_some();
         let sent = sent_whole.unwrap_or_else(|| asks.sent(BECAUSE));
         let typed = &only_seen(&sent);
-        let refused = |says, why: &str| {
-            self.piece(asks, "", |around| match is_whole {
-                true => widget::whole(wish, typed, (says, why), around),
-                false => widget::no_because(wish, typed, Some((says, why)), around),
-            })
+        let refused = |says, why: &str| match is_whole {
+            true => self.piece(asks, "", |around| {
+                widget::whole(wish, typed, (says, why), around)
+            }),
+            false => self.no_again(asks, wish, typed, (says, why)),
         };
         let facts = match self.facts(asks.person()).await {
             Ok(facts) => facts,

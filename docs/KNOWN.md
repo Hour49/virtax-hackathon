@@ -231,7 +231,7 @@ State them plainly. The README and the video script are written from this file.
   two come only from a page that is new in the release, and five from the change itself: other reads, other saves, another order, another button, and a menu in place of links.
   "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
   compare with. Counted without it, our tests stop 18 of the 20 faulty versions and 7 of the 20 harmless ones, and ask a person about 2 and 12 more.
-- **On 24 December the comparison stopped 11 of these harmless changes and asked about 8 more.** The film shows these two numbers, with their day. Of the four that it no
+- **On 24 December the comparison stopped 11 of these harmless changes and asked about 8 more.** Of the four that it no
   longer stops, three were stopped only because of one renamed label, and release 2 says now what the new one is (#144). The fourth reads a list in smaller
   pieces, and has a rule of its own now (#260). We had seen all four stopped before we made these repairs, so this is no proof for changes that we have not
   seen. **It has a price:** before, our tests stopped 19 of the 20 faulty versions. The wrong order was stopped only by accident, because of that label, and now a
@@ -313,7 +313,7 @@ State them plainly. The README and the video script are written from this file.
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version has its worlds side by side since 24 December, as many as there is room for. On virtax it ran in
-  run 8 and runs 10 to 16 (`evidence/golden-2/`). How many worlds were there at once, we have not looked up, and how much time it saves there, where all
+  run 8 and runs 10 to 18 (`evidence/golden-2/`). How many worlds were there at once, we have not looked up, and how much time it saves there, where all
   worlds share the processors, is not measured.
 - **Many wishes make every update long.** Each wish that somebody said yes to is tested, also if nobody uses it now, and nobody is switched before the
   last one is done. Four wishes took 4.6 to 12.8 minutes on virtax (runs 8, 10 and 11). Nobody has tried many more.
@@ -347,7 +347,7 @@ State them plainly. The README and the video script are written from this file.
   as safe, and its people get the normal app until they have a new version.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
-  new app runs before anybody waits) has run on virtax in runs 7, 8 and 10 to 16 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+  new app runs before anybody waits) has run on virtax in runs 7, 8 and 10 to 18 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
 - If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
@@ -430,7 +430,8 @@ State them plainly. The README and the video script are written from this file.
   that part is saved, and the page doesn't say it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax five times, with a real AI and one sentence each, and a test program made the clicks: four times as golden path 1 (below), and once with an update after it.
+- The pages for wishes have run on virtax six times, with a real AI and one sentence each, and a test program made the clicks: with the class app four times as golden path 1 (below) and once with an update after it, and once with our second app.
+  A first run with that app failed at its first page, so nobody got as far as a wish there.
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
@@ -473,7 +474,7 @@ State them plainly. The README and the video script are written from this file.
   that.
 - **On a very slow disk, a first visit can get "The app is starting" in place of the page.** Whoever comes first to their version
   starts a machine, and that writes about 15 times into the ledger, one after the other, each with a full sync, because the ledger has to
-  survive a power cut. The fleet waits 5 seconds. Without virtax and beside other tests, 24 such visits took 0.5 to 2.0 seconds (24 December, six runs, dev1, output not stored),
+  survive a power cut. The fleet waits 5 seconds. Without virtax and beside other tests, 24 such visits took 0.5 to 2.0 seconds (24 December, six runs, our desktop PC, output not stored),
   and nearly all of that was these writes. At about 330 ms for each write, the limit is passed. The start goes on, so a later try finds the machine.
   One check of ours got this page on 24 December, before an update had begun. It did not come again in the six runs, so the slow disk is its likely
   cause and not a proven one. The log now says which limit it was.
@@ -512,9 +513,9 @@ State them plainly. The README and the video script are written from this file.
   their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: the pages for sharing a version, and the tool for the final measurements. The owner's page
   about an update has been used on virtax only by our programs: most of them send requests to it, and in run 15, the filmed one, a script pressed its buttons in a browser. No person has used it there.
-- The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 16, with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In these ten runs, two came along each time, and the third
+- The building again of wishes by the AI has run on virtax to the end in runs 5, 7, 8 and 10 to 18, with the same three wishes, and once more on 25 December with a wish that had just been made in the product. In runs 17 and 18 all three came along. In the ten runs before them, two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 16. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
+  the owner's yes. It passed a fourth wish by itself, in run 8 and runs 10 to 18. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
@@ -536,7 +537,7 @@ State them plainly. The README and the video script are written from this file.
   `evidence/golden-1/README.md`.
 - **Once, a wish that had just been made on virtax met an update in the same installation** (25 December, 02:52, 49 checks, 0 failed): git's version broke a page, and the AI rebuilt it. That is one run, with a sentence that we
   chose, a release that we knew, and programs as the people and the owner. It says nothing about other wishes: `evidence/golden-1/README.md`.
-- Golden path 2 was started on virtax seventeen times on 24 and 25 December, two of them with planted mistakes. This does not count the updates of other tests: those in which we killed `control`
+- Golden path 2 was started on virtax nineteen times: eighteen times on 24 and 25 December, two of them with planted mistakes, and once on 28 December (run 18). This does not count the updates of other tests: those in which we killed `control`
   (`evidence/kill-switch/`, `evidence/copy-switch/`), and one on 25 December, in the installation where a wish
   had just been made: the AI rebuilt that wish, and the owner, a program, said yes to it (`evidence/golden-1/README.md`). One such run is one run. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
@@ -661,7 +662,11 @@ State them plainly. The README and the video script are written from this file.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
-    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. All other tests of the builder use recorded or made-up answers.
+    three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards.
+  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again.
+  - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
+    `live/team-app-2026-12-28-123615*`: one sentence and three questions.
+  - All other tests of the builder use recorded or made-up answers.
 - The AI client that uses a key was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.

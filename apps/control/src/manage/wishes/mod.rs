@@ -23,6 +23,7 @@ use http::{Method, Request, Response};
 use locks::Locks;
 use stands::{Answers, Built, Facts, Now, Page, Unclear};
 use std::sync::Arc;
+use words::parts::hidden;
 use words::{Around, CARD, Shows};
 use work::Wishing;
 use yours_core::access::Role;
@@ -38,6 +39,8 @@ use yours_wishes::build::{Builder, Card, Doing, End, Look, NotYet};
 /// On `manage.<host>`, only as `POST`, like the two answers to a trial.
 const WISH: &str = "/wish";
 const USE: &str = "/use";
+/// In each question and form of the widget: `Asks::view`.
+const VIEW: &str = "view";
 /// About the app that they use, whatever became of their latest wish.
 const THE_APP: &str = "/?app";
 
@@ -76,6 +79,8 @@ struct Asks<'a> {
     session: &'a Session,
     /// The address that it came to.
     place: Place,
+    /// The first label of the address in the frame beside the panel. Empty on `manage`, which has no frame.
+    view: &'a str,
 }
 
 impl Asks<'_> {
@@ -122,6 +127,7 @@ impl Wishes {
             request,
             session: &session,
             place: Place::Manage,
+            view: "",
         };
         match at {
             (&Method::GET, "/") => self.first(asks).await,
@@ -388,7 +394,9 @@ impl Wishes {
         let bar = asks.map(|asks| frame.manage_bar(asks.session, asks.request.uri().path()));
         let field = |deed: &str| {
             let field = asks.map(|asks| frame.deed_field_at(asks.place, asks.session, deed));
-            field.unwrap_or_default()
+            let view = asks.map_or("", |asks| asks.view);
+            let view = (!view.is_empty()).then(|| hidden(VIEW, view));
+            field.unwrap_or_default() + &view.unwrap_or_default()
         };
         let around = Around {
             bar: &bar.unwrap_or_default(),
