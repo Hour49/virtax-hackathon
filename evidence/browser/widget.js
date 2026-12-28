@@ -382,6 +382,8 @@ const STORIES = {
 
     const write = await panel(ben.tab, "write");
     await write.getByText("made this:").waitFor();
+    const [author, sentence] = await write.locator(".apps li bdi").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left));
+    assert.equal(sentence, author, "the sentence doesn't stand below the name");
     await everySize(ben.tab, "write", `${name}-others`);
     await write.getByRole("button", { name: `Try it: ${WISH}` }).click();
     await piece(ben.tab, "ready").getByRole("link", { name: "Try it" }).click();

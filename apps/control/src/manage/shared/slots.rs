@@ -36,7 +36,7 @@ pub fn others(lines: &[Line<'_>], field: &dyn Fn(&str) -> String) -> Option<Stri
             );
             let press = press(TRY, &Deed::Try(line.version), line.version, &button, field);
             format!(
-                "<li><p>{}</p><p dir=\"auto\">\"{}\"</p>{press}</li>",
+                "<li><p>{}<br><bdi>\"{}\"</bdi></p>{press}</li>",
                 made_this(line.made_by),
                 escape(line.words.as_str())
             )
