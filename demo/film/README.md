@@ -1,16 +1,16 @@
 # The film
 
-The new film, planned in [STORYBOARD.md](STORYBOARD.md): one picture, two views of the same second. This folder is a
+One picture, two views of the same second. This folder is a
 [HyperFrames](https://hyperframes.heygen.com/) project: HTML that is rendered to video frame by frame, so the same
 second is the same picture in every render. Its plan, scene by scene with the file that each comes from, is in
-[docs/DEMO.md](../../docs/DEMO.md), "The film in two views". The cut of 25 December is still made by `demo/cut/`, from
-the rows below that part.
+[docs/DEMO.md](../../docs/DEMO.md), "The film in two views". The cut of 25 December 2026, whose place it took, is no
+longer in the repository. What is in the takes that both show is in the same file, "What is in each take".
 
 **State, 28 December 2026:** a fifth full cut of 178.0 seconds with voice, subtitles and a few sounds. It was
 rendered on a desktop PC and looked at in sheets of frames, and a speech recognition on the same PC wrote down its
 voice, which a script compared with the film's words (below). Nobody has heard it yet. Since the second cut it has
-the shot of the second app (in `next` since #489) in place of the take of the page "Try to break it", whose scene
-`breakit` is switched off in `film.json`. The third cut answers what the orchestrator asked for after the second:
+the shot of the second app (in `next` since #489) in place of the take of the page "Try to break it". The third cut
+answers what the orchestrator asked for after the second:
 no empty moment where the view changes, the second app's page close, the switch enlarged with its steps lit one
 after the other, the kill's command large enough for a phone, and at least 0.3 s between two sentences. The
 fourth, on that base: the name of the switch's lit step stands once, large, above the row; where the ground rises,
@@ -52,10 +52,11 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 | `assets/pages/` | Pictures of pages that runs stored: ten of the update run, two of the wish run, the page "Page unavailable", two of the second app (`evidence/team-app-wishes/pictures/`), and `kill-last.jpg`, the last frame that the film shows of the kill's take (its second 139.45), over which the ground rises in the next shot |
 | `assets/fonts/`, `assets/sfx/` | Familjen Grotesk (the website's file, with the dots of i and j raised), Patrick Hand and JetBrains Mono, each with its licence (OFL 1.1); four sound effects with their credits |
 
-**Not in the repository,** and needed for a render: `assets/voice/` (47 WAVs, made by `film.py speak` with Kokoro's
+**Not in the repository,** and needed for a render: `assets/voice/` (46 WAVs, one for each sentence, made by
+`film.py speak` with Kokoro's
 stock voice `af_heart` at speed 0.95, on this computer: nothing is sent anywhere, and nobody's voice is cloned) and
-`assets/takes/` (the four recordings: `wish.mp4` is `evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4`;
-`kill.mp4`, `update.mp4` and `break-it.mp4` are the takes that `docs/DEMO.md` names, which were never in the
+`assets/takes/` (the three recordings: `wish.mp4` is `evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4`;
+`kill.mp4` and `update.mp4` are the takes that `docs/DEMO.md` names, which were never in the
 repository). `film.json` says for each take which seconds are shown.
 
 ## Where things come from

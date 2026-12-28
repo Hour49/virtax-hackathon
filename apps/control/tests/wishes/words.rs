@@ -87,7 +87,7 @@ So this version will probably not come along. We then try to build your wish aga
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 78] = [
+const PAGES: [(&str, Says, &str); 79] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -154,6 +154,7 @@ This page stays as it is. [Look again](/)"),
     ("the test is written", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | We checked what your wish is for
 - ● | We are writing a test for it
 - ○ | Then we build it
 - ○ | Then we test it in an invented school
@@ -164,6 +165,7 @@ You sent it 4 minutes ago. It can take a while.
     ("the test is written again", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | We checked what your wish is for
 - ● | We are writing the test again (try 2 of 3)
 - ○ | Then we build it
 - ○ | Then we test it in an invented school
@@ -174,6 +176,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it is built", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | We checked what your wish is for
 - ✓ | The test is written
 - ● | We are building it
 - ○ | Then we test it in an invented school
@@ -184,6 +187,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it is built again", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | We checked what your wish is for
 - ✓ | The test is written
 - ● | We are building it again (try 3 of 3)
 - ○ | Then we test it in an invented school
@@ -194,6 +198,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it is tested", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | We checked what your wish is for
 - ✓ | The test is written
 - ✓ | It is built
 - ● | We are testing it in an invented school
@@ -204,6 +209,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it gets ready", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | We checked what your wish is for
 - ✓ | The test is written
 - ✓ | It is built
 - ✓ | It passed the test
@@ -601,6 +607,12 @@ What should your app do for you?
 What should your app do for you?
 [And a clock.]
 {send}"),
+    ("something that nobody sees", Says::NotUnderstood, "
+# Make a wish
+! There were characters in your words that nobody can see. We took them out. Read your wish and send it again.
+What should your app do for you?
+[And a clock.]
+{send}"),
     ("a form from another session", Says::NotPossible, "
 # Make a wish
 ! This page was too old, so your wish was not sent. Send it again.
@@ -888,6 +900,7 @@ fn working(at: At, try_number: u8) -> Now {
         since,
         at,
         try_number,
+        asks_if_okay: true,
     }
 }
 
@@ -1125,6 +1138,7 @@ fn answer(name: &str) -> ManagePage<'static> {
         "on an old version" => not_here(NotHere::OldVersion),
         "nothing typed" => not_sent("", NotSent::Empty),
         "too long" => not_sent(typed, NotSent::TooLong),
+        "something that nobody sees" => not_sent(typed, NotSent::Unseen),
         "a form from another session" => not_sent(typed, NotSent::TooOld),
         "did it arrive?" => not_sent(typed, NotSent::NoAnswer),
         "signed out" => made(&Shows::SignedOut { typed }),
@@ -1389,6 +1403,7 @@ fn times_are_told_in_whole_numbers() {
             since,
             at: At::WritesCode,
             try_number: 1,
+            asks_if_okay: true,
         };
         let expected = format!("You sent it {says}. It can take a while.");
         assert_eq!(line(now, "You sent it"), expected, "{seconds} s");

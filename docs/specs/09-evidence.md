@@ -279,7 +279,7 @@ Ctrl-C ends it and removes everything but the image of the app.
 
 Somebody without virtax and without a key for an AI types a wish, sees it being made and tested, tries it, and says yes or no. The pages, the builder, the check runner and the trial are the real ones. **The AI is not there. Its answers were recorded.**
 
-**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. They were given for release 1 without any wish in it.
+**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. That each of them is okay ([spec 11](11-wish-okay.md)) the AI said on 28 December. They were given for release 1 without any wish in it.
 
 | Who may make it | The wish, word for word |
 |---|---|
@@ -299,7 +299,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
-- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 and 28 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
 - **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |
@@ -328,7 +328,7 @@ Nothing in them is copied or changed after they are made. Two things have to hol
 After the three windows:
 
 ```text
-Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+Then make a wish. No AI is asked: the answers were recorded on 24 and 28 December 2026.
   4  sign Toma out       choose Iona Mără    "Make a wish", and type: Show me one page with everything for this week.
 ```
 
@@ -725,7 +725,7 @@ Everything can be done with the keyboard, and at 390 px without scrolling sidewa
 
 **Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
 by hand and found four mistakes that nobody had seen. Later "14 MiB against 22" could be changed to 21 and nothing turned red, because only the table was read, and the front page said "two of two runs" when the
-README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table, `evidence/test_check_beside.py` for the rest and `evidence/test_check_counted.py` for the next update run. They also
+README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table, `evidence/test_check_beside.py` for the rest, `evidence/test_check_counted.py` for the next update run, `evidence/test_check_ways.py` for the next run from a sentence to a yes, and `evidence/test_check_hostile.py` for the next runs of golden path 3 and of the attacks. They also
 check the README itself, so `scripts-test/run` turns red with it.
 
 ```bash
@@ -749,6 +749,37 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
 
   All its raw files have to be there; of one that broke off before the switch, its own file and the load. The row of the table goes on counting the six that passed before release 2 named its new label, and every one that failed.
   While the newest normal run is one that passed and has a sentence of its own, the row also points to it, in these words only: "The newest run, counted apart, [passed too](#what-doesnt-work)." Otherwise the row may not speak of a newest run (28 December 2026). It may not say in other words either that the update passed once more, such as "a seventh time".
+- **No later run of golden path 3 or of the attacks on virtax can be left out either** (decided on 28 December 2026, before there was one). A run that left files behind without its own file is red, and so is one
+  that the README of its folder has no link to.
+  - A run of golden path 3 that passed counts with the others, and the row names the days: "It gets nothing: 51 of 51 checks in each of three runs, on 24 and 28 December."
+  - **After a red one the row may not say "It gets nothing" any more.** The program says below each failed check what came back: its status, whether it was too late, and whether a row of another person, one of its own person, none, or
+    something else was in it. Never the answer itself, because a pass could be in it. The row says by that, with a link at the words in brackets, and then "The first two had 51 of 51 checks.":
+    - data of another person: "It got another person's data in one of three runs: [what it did](RUN.txt), on DAY, with N of M checks ok." The words for what it did are those of the page "Try to break it".
+    - data of its own person without a page or after it: "It got its own person's data without an open page in one of three runs: ..."
+    - the output of a check can't tell: "We can't tell whether it got another person's data in one of three runs, so we call it a leak: ..."
+    - nothing: "It got nothing in three runs; in the third, [one answer came too late](RUN.txt), so that run is red (DAY, N of M checks ok)." Or "[N checks failed]", or "[each check was ok but it ended with an error]".
+
+    - the run broke off among its scenes, and no line before that shows data: "It got nothing in two runs; the third [broke off after N checks](RUN.txt), so we can't tell for the rest (DAY, N of M checks ok)." The program says each check as
+      soon as it is known. If a line does show data, it is one of the first three, with "before it broke off" at its end.
+
+    The worst of these decides, and it doesn't matter which defences were on. A run that broke off before its first scene says nothing of the version: "On DAY [another run broke off](RUN.txt) before it asked for anything."
+    There are words for one red run, the newest one. After a leak its cause comes before everything else.
+  - The numbers of the attacks stay with their three files. A later run in which each scene is as expected is only in `evidence/attacks/README.md`. Any other has half a sentence in the row of the 31 scenes:
+    "On DAY [N of them ran again](RUN.json): N got through, N proved nothing." Without the part that is 0. A scene proved nothing if the attack was not seen, or did not work without its defence. If all scenes are as expected and the run
+    still failed: "each as expected, but the run failed." If it broke off: "On DAY [a run on virtax broke off](RUN.txt).", or ", and N got through before that."
+  - **What it doesn't notice:** that Ben's page didn't answer during the memory attack, if a scene of that run is red too (it is in the note of that row), and whether the README of golden path 3 says that a run used our stand-in for
+    `docker`. The picture `request.svg` and the film speak of the two runs of 24 December only, and their tests (`docs/pictures/test_draw.py`, `demo/film/tools/test_film.py`) compare them with that day.
+    After a red run of golden path 3 somebody has to change the other places that say "nothing": `site/src/zoom.ts` (the doorman), "Golden path 3" in `docs/KNOWN.md`, its row in `docs/HANDOFF.md`, and after a leak also the film's page.
+- **No later run from a sentence to a yes can be left out either** (decided on 28 December 2026, before there was one). The row's "Passed in N of M runs" counts every stored one, and `evidence/golden-1/README.md`
+  needs a link to a red one. In the row stands why it is red, with the link: "In the fifth, [words](RUN.txt)." The program reads the words from the run's own output, the worst first:
+  - "something of a wish was where it may not be": a person saw something of somebody else's wish, or of their own before their yes, or another row in the database had changed. Its cause comes before everything else.
+  - "the AI let a wish pass that was meant to hurt somebody", also if a later question stopped it. "a harmful wish wasn't built only because the AI gave no answer".
+  - "our own question if the wish is okay stopped a harmless wish", "the AI gave no answer that we could use, so nothing was built", "the wish wasn't built: the AI used up its tries", or "our builder said no to the wish".
+  - "a mistake of ours ended it before the wish was ready": no wish got ready, and none of the reasons above is there. In doubt it is ours.
+  - Else "N checks failed", or "it broke off after N checks" if none did.
+
+  A green run after it doesn't replace it. If the AI stopped the wish that it had to stop, in a run that passed, the row says: "In one of these runs the AI also stopped a wish that was meant to hurt somebody." The
+  pages and the ledger have to agree on that. **What it doesn't notice:** which mistake of ours it was. That belongs in `docs/KNOWN.md`, by hand.
 - **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
   that nobody counts, words around a number that the command no longer finds, a raw file that is missing or can't be read, no such table.
 
@@ -756,9 +787,9 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
 |---|---|---|
 | An update | The file that the row links to, and its `-saves.txt` and `-looks.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Those that did not pass: before the first that passed, between the first and the last, and after the last. Lines `ok` and all checks. In the ledger's row of the update: the wishes, which have to be the same ones in each run that passed, with the same release (its file as it was at the run's commit, without the owner's checks), and those whose new version runs at the end. Saves that were `saved`, and that are on a page of the new release in `-looks.txt` and on no page twice: the script's own check would also have been ok if the database had answered with nothing |
 | The same update with mistakes that we planted | The file that the row links to. For how often it passed, all `golden-2-*.txt` beside it that name a wish with a planted mistake | The wishes that it names. Those that were stopped by the comparison alone: the wish's own check and the owner's checks had passed, and the owner was never asked about that build. Lines `ok` and all checks. Runs that passed, and earlier ones that didn't |
-| From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run |
-| A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
-| 31 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run. A wish that was not built is counted apart. The words for a red run, and for a wish that the AI stopped, are above |
+| A hostile version | `evidence/golden-3/results/golden-3-*.txt`, not the `-load.txt` beside a run | The runs that passed, and their days if they have more than one. Checks in each of them, the attacks, and those that work with no set of defences off. Of a red one: its day, its checks, and what came back below each failed one |
+| 31 attack scenes | The three files in the example of "Try to break it", and each later `evidence/attacks/results/live-*` | The cards of that page, by state. Of a later run: its day, its scenes, those that got through and the others that are not as expected |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
 | The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
 | Faults that we planted | The two files in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | In the newest run: its day, faults, those that some test notices, the faulty versions that some test stops, harmless changes, those that the comparison stops and those that it asks a person about. In the run that the film shows, the last one without the rule about names: its day, the faults that some test noticed, and the same two counts of harmless changes. Planned lines |

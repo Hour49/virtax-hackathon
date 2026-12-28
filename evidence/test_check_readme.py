@@ -256,6 +256,11 @@ GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-2246.json"
 LIVE = "evidence/attacks/results/live-2026-12-24-0625.json"
 TEN_WISHES = "evidence/ten-wishes/run"
+# What the table says of runs after those of 24 December: the days, half a sentence of some that did not come out well, and what it says
+# after a red run of golden path 3. Its tests are in test_check_hostile.py.
+THE_DAYS = re.compile(r"(?<= runs), on [\w, ]+(?=\.\*\*)")
+HALF_A_SENTENCE = re.compile(r" On \d+ \w+ \[(?:another run broke off|a run on virtax broke off|\d+ of them ran again)\]\([^)]+\)[^.|]*\.")
+AFTER_A_RED_RUN = re.compile(r"\*\*(?:It got |We can't tell )[^|]*")
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run"
 MOVED = f"{FIRST_TEST_2}/wish-06/move/result.json"
@@ -288,8 +293,12 @@ def without_lines(name, wanted):
 
 
 def one_attack_less():
-    """The one that never worked, in both runs. The page "Try to break it" shows one of these runs."""
-    return without_lines(GOLDEN_3, "MadeUpPassForItself, ") | without_lines(GOLDEN_3_ON_THE_PAGE, "MadeUpPassForItself, ")
+    """The one that never worked, in each run that passed. The page "Try to break it" shows one of these runs."""
+    runs = [str(path.relative_to(ROOT)) for path in (ROOT / GOLDEN_3).parent.glob("golden-3-*[0-9].txt")]
+    passed = [run for run in runs if read(run).endswith("\nended with: 0\n")]
+    if GOLDEN_3_ON_THE_PAGE not in passed:
+        raise AssertionError(f"{GOLDEN_3_ON_THE_PAGE} is none of the runs that passed: change this test")
+    return {name: text for run in passed for name, text in without_lines(run, "MadeUpPassForItself, ").items()}
 
 
 def the_open_attack_is_stopped(result):
@@ -612,7 +621,7 @@ CHANGES = {
     "the run with planted mistakes ended with 1": ([PLANTED_ROW], lambda: once(planted_run(), "\nended with: 0\n", "\nended with: 1\n"), [-1]),
     "a check less on the way from a sentence": ([A_SENTENCE], lambda: without_lines(f"{sentence()}.txt", "control stopped cleanly"), [-1, -1]),
     "one of the two sums is lower": ([A_SENTENCE], one_sum_is_lower, []),
-    "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), [-1]),
+    "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
     "another sentence in one wish": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), [1]),
     "a run less on the way from a sentence": ([A_SENTENCE], lambda: {f"{another_sentence_run()}.txt": None}, [-1, -1]),
     "a third person in each run": ([A_SENTENCE], lambda: in_each_run(a_third_person), [1]),
@@ -831,7 +840,8 @@ class CheckReadme(unittest.TestCase):
             now = counts(said)
             self.assertEqual(len(now), len(before), said)
             moved |= {place for place, count in enumerate(now) if None not in (count, before[place]) and count != before[place]}
-        still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved]
+        later = [place for found in (THE_DAYS, HALF_A_SENTENCE, AFTER_A_RED_RUN) for match in found.finditer(README) for place in range(*match.span())]
+        still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved and begin not in later]
         self.assertEqual(len(still), 1, f"no change of a raw file moves these: {still}")
         self.assertIn(ONLY_A_NAME, still[0])
 
@@ -893,8 +903,8 @@ class CheckReadme(unittest.TestCase):
                 for line in lines:
                     self.assertRegex(line[3], r"^\d+/\d+$")
 
-    def test_one_more_way_from_a_sentence_that_did_not_pass_is_a_stored_run_only(self):
-        before = counts(check()[1])
+    def test_one_more_way_from_a_sentence_that_did_not_pass_is_red_until_it_is_told(self):
+        """What the row has to say of it is in test_check_ways.py."""
         run = f"{sentence()}.txt"
         ended_with_1 = once(run, "\nended with: 0\n", "\nended with: 1\n")[run]
         a_check_less = a_check_failed(run, "control stopped cleanly")[run]
@@ -902,15 +912,15 @@ class CheckReadme(unittest.TestCase):
             with self.subTest(what=what):
                 # It has no wishes beside it, and they are not asked for.
                 code, said = check({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": text})
-                differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
-                self.assertEqual((code, differ), (1, [1]), said)
-                self.assertEqual(["stored runs" in line for _, line in failed(said)], [True], said)
+                self.assertEqual((code, {where.startswith(A_SENTENCE) for where, _ in failed(said)}), (1, {True}), said)
+                self.assertIn("evidence/golden-1/README.md has no link to results/golden-1-2099-01-01-000000.txt", failed(said)[0][1])
 
     def test_no_number_comes_from_a_text_about_the_run(self):
         texts = [str(path.relative_to(ROOT)) for folder in ("evidence", "experiments/pixelfed") for path in (ROOT / folder).rglob("README.md")]
         texts += ["evidence/first-test-2/RESULT.md", "evidence/ten-wishes/second-judge/compare.txt"]
         texts += [str(path.relative_to(ROOT)) for path in (ROOT / "evidence/first-test-2/run").glob("output-*")]
-        code, said = check(dict.fromkeys([text for text in texts if (ROOT / text).exists()], "nothing\n"))
+        # Only the links to the runs stay: a run that no text names is red.
+        code, said = check({text: "\n".join(["nothing", *re.findall(r"\(results/[^)]+\)", read(text))]) for text in texts if (ROOT / text).exists()})
         self.assertEqual((code, failed(said)), (0, []), said)
 
     def test_a_row_without_a_raw_file_is_red(self):

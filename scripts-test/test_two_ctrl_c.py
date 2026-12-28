@@ -26,6 +26,7 @@ SCRIPTS = {
     "demo/record/pointer.sh": ("ends", "stage_down"),
     "demo/record/rehearse.sh": ("ends", "stage_down"),
     "demo/record/switch-take.sh": ("ends", "stage_down"),
+    "evidence/empty-container/run.sh": ("clean", "docker rm -f -v mine"),
     "evidence/faults/run.sh": ("clean", "remove mine"),
     "evidence/golden-1/rehearse-update.sh": ("clean", "stop_both"),
     "experiments/pixelfed/vm/shared.sh": ("at_the_end", "remove_labelled mine"),
@@ -34,7 +35,7 @@ SCRIPTS = {
 FAKES = """
 folder=$1 signal=$2 work=$1/work
 mkdir "$work"
-RUN=mine LABEL=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=() tries=()
+RUN=mine LABEL=mine NAME=mine CASES='right wrong' VX_PG_CONTAINER=one program='' part='a test' containers=(one) pids=() tries=()
 machines=(one) remove_label=mine RAW=a-file KEEP='' film='' moves='' said='' step='a step' STAGE_RUN=$1
 called() {
     echo "$*" >>"$folder/calls"

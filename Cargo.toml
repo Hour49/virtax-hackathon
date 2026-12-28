@@ -59,10 +59,15 @@ tracing = "0.1"
 # The version that the server runs.
 virtax = "=0.1.19"
 
+# Each of about 200 test programs holds its own debug information: 54 GiB in all. So a backtrace names file and line in our code, and
+# only the function in a library. For a debugger: CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
 # Many tests try every order of events, so they compute a lot. Libraries are built once and kept. Of our own
 # crates only these two are worth it: optimising all of them takes longer than it saves.
 [profile.dev.package]
-"*".opt-level = 1
+"*" = { opt-level = 1, debug = false }
 yours-core.opt-level = 1
 yours-testkit.opt-level = 1
 

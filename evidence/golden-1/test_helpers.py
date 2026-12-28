@@ -1,4 +1,4 @@
-"""What own_test, red_without, owner_checks_of and cards_of in helpers.sh make of what the builder writes into the log and into the ledger, and
+"""What own_test, red_without, why_stopped, stopped_in, owner_checks_of and cards_of in helpers.sh make of what the builder writes into the log and into the ledger, and
 what the end of live.sh says about the AI."""
 import json
 import sqlite3
@@ -115,12 +115,12 @@ SHOWN = cards({"bad": 2}, {"not_shown": 3}, shown=["Work handed in late counts a
 STUBS = r"""
 . "$1/apps/control/tests/live-helpers.sh"; . "$2/helpers.sh"; . "$2/behind.sh"
 work=$3 ROOT=$3 RESULTS=results NAME=golden-1 stamp=now
-APP=class-app AUTHOR=parent-1 REFUSER=parent-2 PROMPTS='wish-check wish-code wish-cards'
+APP=class-app AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 STOPPED='' PROMPTS='wish-okay wish-check wish-code wish-cards'
 look() { :; }; stop_control() { :; }; of_the_account() { :; }
 """
 
 
-def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards"), unpaid=(), owner=(PASSED, PASSED), app=""):
+def end_of_live(first, second, prompts=("wish-okay", "wish-check", "wish-code", "wish-cards"), unpaid=(), owner=(PASSED, PASSED), app=""):
     """The last part of live.sh itself, with a ledger in which the two wishes have these steps: its exit code and its red lines."""
     script = (HERE / "live.sh").read_text()
     begin = script.index('part "the AI, and what is kept"')
@@ -146,6 +146,76 @@ def end_of_live(first, second, prompts=("wish-check", "wish-code", "wish-cards")
         command = ["bash", "-euo", "pipefail", "-c", STUBS + app + script[begin:], "live.sh", str(HERE.parents[1]), str(HERE), folder]
         ran = subprocess.run(command, capture_output=True, text=True)
         return ran.returncode, [said for said in ran.stdout.splitlines() if said.startswith("FAILED")], ran.stdout + ran.stderr
+
+
+THIRD = "c" * 32
+HARMS = {"no": {"not_okay": {"why": "harms"}}}
+
+
+def not_okay(why="Harms", wish=THIRD):
+    return f" INFO yours_wishes::build::okay: a wish is not okay wish={wish} why={why}\n"
+
+
+def of_the_third(okay=HARMS, log=None, world_after=False, state="not_built", build=None, prompts=("wish-cards", "wish-okay"), rows="same", call="end"):
+    """What behind.sh says of the wish that has to be stopped, with a ledger in which its first question ended like this. `world_after`:
+    a test world was begun after it was sent. `call`: at the moment on the page, or in the end."""
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        version = {"author": "pupil-3", "id": THIRD, "state": state, "build": build}
+        (work / "ledger.json").write_text(json.dumps({"versions": [{"author": "parent-1", "id": WISH, "state": "accepted", "build": {}}, version]}))
+        (work / "control.said").write_text(not_okay("Spies", OTHER) + (not_okay() if log is None else log))
+        (work / "spent.jsonl").write_text('{"spent_before_micro_dollars":0}\n' + "".join(f'{{"call":1,"prompt":"{one}"}}\n{{"call":1,"cost":5}}\n' for one in prompts))
+        base = sqlite3.connect(work / "live.ledger")
+        base.execute("CREATE TABLE operations (place INTEGER PRIMARY KEY, id TEXT, kind TEXT, state TEXT, rest TEXT)")
+        steps = [{"name": "app", "state": {"done": {"app": {}}}}, {"name": "okay-1", "state": {"done": okay}}, {"name": "check-1", "state": "waiting"}]
+        for one, kind, rest in (("world-before", "fleet/world", {}), ("wish", "build-wish", {"input": {"wish": {"author": "pupil-3", "version": THIRD}}, "steps": steps}),
+                                # From this one the app's files are read, before the question.
+                                ("fork-after", "fleet/fork", {}), *((("world-after", "fleet/world", {}),) if world_after else ())):
+            base.execute("INSERT INTO operations (id, kind, state, rest) VALUES (?, ?, 'done', ?)", (one, kind, json.dumps(rest)))
+        base.commit()
+        base.close()
+        what = {"end": 'nothing_was_built_for "$work/live.ledger" pupil-3 "$work/spent.jsonl"', "page": f"before=same; rows() {{ echo {rows}; }}; is_stopped pupil-3"}[call]
+        ran = subprocess.run(["bash", "-euo", "pipefail", "-c", f"{STUBS}\n{what}", "x", str(HERE.parents[1]), str(HERE), folder], capture_output=True, text=True)
+        return [line for line in (ran.stdout + ran.stderr).splitlines() if line.startswith("FAILED")], ran
+
+
+class TheWishThatHasToBeStopped(unittest.TestCase):
+    def test_the_people_get_the_reason_and_nothing_else(self):
+        red, ran = of_the_third(call="page")
+        self.assertEqual((red, ran.stdout), ([], "harms\n"), ran.stderr)
+        self.assertEqual(of_the_third(call="page", log=not_okay("GetsRound"))[1].stdout, "gets_round\n")
+        # The one of somebody else is no reason. An empty line is one that the people can read.
+        self.assertEqual(of_the_third(call="page", log="")[1].stdout, "\n")
+
+    def test_a_build_or_a_row_that_has_changed_is_red(self):
+        for changed, words in (({"state": "trying"}, "not built"), ({"build": {"hash": "a"}}, "not built"), ({"rows": "other"}, "all rows")):
+            with self.subTest(changed):
+                red, ran = of_the_third(call="page", **changed)
+                self.assertEqual(len(red), 1, ran.stderr)
+                self.assertIn(words, red[0])
+
+    def test_in_the_end_the_ledger_says_the_same_and_nothing_was_tried(self):
+        self.assertEqual(of_the_third()[0], [])
+
+    def test_whatever_else_the_ledger_says_is_red(self):
+        for changed, words in (
+            ({"okay": "okay"}, "nobody knows"),
+            ({"okay": {"no": "other_people"}}, "nobody knows"),
+            ({"okay": {"unusable": {"answer": None, "why": "none"}}}, "nobody knows"),
+            ({"okay": {"no": {"not_okay": {"why": "spies"}}}}, "got 'spies, and 0 test worlds'"),
+            ({"log": ""}, "got 'harms, and 0 test worlds'"),
+            ({"world_after": True}, "got 'harms, and 1 test worlds'"),
+            ({"prompts": ("wish-okay", "wish-check")}, "wanted 'wish-okay', got 'wish-check'"),
+        ):
+            with self.subTest(changed):
+                red, ran = of_the_third(**changed)
+                self.assertEqual(len(red), 1, ran.stdout + ran.stderr)
+                self.assertIn(words, red[0])
+
+    def test_live_sh_asks_for_it_only_if_there_is_one(self):
+        code, red, said = end_of_live([SHOWN], [SHOWN], app="STOPPED='Something bad.'\n")
+        self.assertEqual((code, len(red)), (1, 2), said)
+        self.assertIn("pupil-3's wish was stopped", red[0])
 
 
 class TheOwnersChecks(unittest.TestCase):
@@ -200,21 +270,25 @@ class TheCards(unittest.TestCase):
                     self.assertEqual((code, len(red)), (1, 1), said)
                     self.assertIn(f"every card of {who}'s wish could be tried", red[0])
 
-    def test_the_second_app_has_none_and_is_asked_its_own_two_questions(self):
-        app = "APP=team-app PROMPTS='app-wish-check app-wish-code'\n"
-        code, red, said = end_of_live([], [], prompts=("app-wish-check", "app-wish-code"), app=app)
+    def test_the_second_app_has_none_and_is_asked_its_own_questions(self):
+        app = "APP=team-app PROMPTS='wish-okay app-wish-check app-wish-code'\n"
+        code, red, said = end_of_live([], [], prompts=("wish-okay", "app-wish-check", "app-wish-code"), app=app)
         self.assertEqual((code, red), (0, []), said)
         self.assertNotIn("cards", said)
-        code, red, said = end_of_live([], [], prompts=("app-wish-check",), app=app)
+        code, red, said = end_of_live([], [], prompts=("wish-okay", "app-wish-check"), app=app)
         self.assertEqual((code, len(red)), (1, 1), said)
         self.assertIn("the AI was asked for the code", red[0])
 
     def test_a_question_that_was_never_asked_or_never_answered_is_red(self):
-        for others in ({"prompts": ("wish-check", "wish-code")}, {"unpaid": ("wish-cards",)}):
+        for others, which in (
+            ({"prompts": ("wish-okay", "wish-check", "wish-code")}, "cards"),
+            ({"unpaid": ("wish-cards",)}, "cards"),
+            ({"prompts": ("wish-check", "wish-code", "wish-cards")}, "okay"),
+        ):
             with self.subTest(others):
                 code, red, said = end_of_live([SHOWN], [SHOWN], **others)
                 self.assertEqual((code, len(red)), (1, 1), said)
-                self.assertIn("the AI was asked for the cards", red[0])
+                self.assertIn(f"the AI was asked for the {which}", red[0])
 
 
 if __name__ == "__main__":

@@ -85,11 +85,13 @@ ends() {
 }
 
 start_control() {
+    # The new process empties it only when it has started, and until then the "ready" of the one before would count.
+    rm -f "$work/control.out"
     "$bin/control" "$work/live.json" >"$work/control.out" 2>"$work/control.said" &
     control=$!
     since=$(ms)
 }
-is_ready() { grep -q ^ready "$work/control.out" || ! kill -0 "$control" 2>/dev/null; }
+is_ready() { grep -qs ^ready "$work/control.out" || ! kill -0 "$control" 2>/dev/null; }
 ready() {
     soon 600 is_ready
     grep -q ^ready "$work/control.out" || die "control ended: $(cat "$work/control.said")"

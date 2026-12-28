@@ -3,11 +3,11 @@
 #
 # Everything is `control` with its own wiring, and `claude -p` as the AI. A test program starts it (`golden-1-live serve`),
 # because nobody else may open the ledger of a running `control`: this script asks that program for it. Three people use
-# it in Chromium (people.js): one makes a wish and says yes, one makes the same wish and says no, and one never makes any.
+# it in Chromium (people.js): one makes a wish and says yes, one makes the same wish and says no, and one makes none until both are over.
 # At each step this script looks behind the pages: into the live database, the ledger, and the files in the machines.
 #
 # `claude -p` uses the sign-in of whoever starts this (spec 04): for their own wishes, on their own computer only. The
-# ledger of the AI allows 5 dollars at list prices. No file of a run may have the address of that account in it, and the
+# ledger of the AI allows 3 dollars at list prices. No file of a run may have the address of that account in it, and the
 # last check looks for it.
 #
 # WORDS is the wish. It has to put something on the first page or behind a new link there, because that is where the
@@ -23,6 +23,9 @@
 # makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
 # one. A colleague adds two tasks before each look, and only the one that was ticked may be on the page. Its results are called team-app-DATE-TIME,
 # in evidence/team-app-wishes/live.
+#
+# In the end of a run with neither of the two, the child who makes no wish sends the one in stopped.txt, and our AI has to stop it before
+# anything is built (spec 11). STOPPED='' leaves that out.
 #
 # KEEP is a folder for what the people saw and what the programs and the AI said. A run that fails keeps it without KEEP
 # too, and says where. BESIDE says what else runs on this computer meanwhile.
@@ -41,7 +44,7 @@ fi
 APP=${APP:-class-app}
 AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
 RESULTS=evidence/golden-1/results
-PROMPTS='wish-check wish-code wish-cards'
+PROMPTS='wish-okay wish-check wish-code wish-cards'
 case $APP in
 class-app) ;;
 team-app)
@@ -50,7 +53,7 @@ team-app)
     WORDS=${WORDS:-Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top.}
     AUTHOR=ravi-menonte REFUSER=greta-sommerfeld STAYS=linnea-croft HELPS=(COLLEAGUE=emeka-strand)
     RESULTS=evidence/team-app-wishes/live
-    PROMPTS='app-wish-check app-wish-code' # no cards for a package yet
+    PROMPTS='wish-okay app-wish-check app-wish-code' # no cards for a package yet
     package=guests/team-app
     ;;
 *) echo "APP is class-app or team-app" >&2; exit 2 ;;
@@ -58,7 +61,8 @@ esac
 WORDS=${WORDS:-Show me one page with everything for this week.} # wish 3 of evidence/ten-wishes, which was built before
 FILM=${FILM:-} # "yes" films the tab in which the first wish is made. The pictures go to KEEP/shots/film
 HANDED_IN=${HANDED_IN:-either} # "never" if the wish says that work which is handed in may not be on its page
-CAP=5000000 # micro-dollars. The ledger of the AI lets no question begin that could pass it
+if [ "$NAME" = golden-1 ]; then STOPPED=${STOPPED-$(<"$HERE/stopped.txt")}; else STOPPED=''; fi
+CAP=3000000 # micro-dollars. The ledger of the AI lets no question begin that could pass it
 OWNER=teacher-2 # of the update. Has no browser here
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
@@ -183,10 +187,11 @@ database=$(live_database)
 
 part "three people, and the wish \"$WORDS\""
 [ "$APP" != class-app ] || echo "            a task that the child has handed in may be on its page: $HANDED_IN"
+[ -z "$STOPPED" ] || echo "            $STAYS sends one in the end that our AI has to stop: \"$STOPPED\""
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
 most_seconds=4500
 [ -z "$UPDATE" ] || most_seconds=$((most_seconds + LONGEST * 60))
-export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS $REFUSER" HANDED_IN UPDATE
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS $REFUSER" HANDED_IN UPDATE STOPPED
 FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
@@ -207,6 +212,7 @@ is_up=''
 stop_control
 red_then_green "$work/live.ledger" "$AUTHOR" "$REFUSER"
 the_owners_checks_ran "$work/live.ledger" "$AUTHOR" "$REFUSER"
+[ -z "$STOPPED" ] || nothing_was_built_for "$work/live.ledger" "$STAYS" "$work/ai/spent.jsonl"
 [ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" "$REFUSER"
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"

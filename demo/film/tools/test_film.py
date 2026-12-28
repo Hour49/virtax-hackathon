@@ -322,7 +322,7 @@ class TheNumbers(unittest.TestCase):
         (asked,) = self.counted(faults, "a person is asked about {} more")
         faulty_stopped, faulty = self.counted(faults, "only {} of {} faulty versions are stopped")
         noticed, _ = self.counted(faults, "{} of {} faults noticed")
-        attacks = c.attack_scenes(root, None)
+        attacks = c.attack_scenes(root)
         (scenes,), (held,), (unshown,), (work,) = (self.counted(attacks, words) for words in ("{} attack scenes", "{} stopped, and we show by what", "{} were stopped or not tried", "{} still work"))
         fork, container = c.one_more_fork(root)[0], c.one_more_container(root)[0]
         built = c.ten_built(root)
@@ -359,11 +359,11 @@ class TheNumbers(unittest.TestCase):
         c, root = self.counts, self.root
         git = c.merges(root)
         self.assertIn(f"git merged {git.without_conflict[0]} of the {git.wishes[0]} without a conflict; in {git.unavailable[0]} a page was unavailable", self.scene("release"))
-        hostile = c.a_hostile_version(root, None)
-        passed, checks = self.counted(hostile, "{} of {} checks")
-        (runs,) = self.counted(hostile, "each of {} runs")
-        self.assertEqual(runs, 2)
-        self.assertIn(f"{passed} of {checks} checks, in each of two runs", self.scene("hostile"))
+        # The film is about that day. A later run is told in the README (evidence/check-readme).
+        logs = [c.page.log(path) for path in (root / "evidence/golden-3/results").glob("golden-3-2026-12-24-*[0-9].txt")]
+        self.assertEqual(len(logs), 2)
+        for log in logs:
+            self.assertIn(f"{log.checks - log.failed} of {log.checks} checks, in each of two runs", self.scene("hostile"))
         run = (root / "evidence/golden-2/results/golden-2-2026-12-25-072530.txt").read_text(encoding="utf-8")
         (waited,) = re.findall(r"a save during the copy waited (\d+) ms at most", run)
         self.assertIn(f"a save waited {waited} ms at most", self.scene("snapshot"))

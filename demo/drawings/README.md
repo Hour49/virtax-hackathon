@@ -1,6 +1,6 @@
 # Drawings for the video: where virtax surprised us
 
-Three drawings for the film of [docs/DEMO.md](../../docs/DEMO.md). They are drawings and no recordings, and each says so. The lower 130 lines are empty, because the film's subtitles stand there. Each grows in three steps; the last step is here. The film shows the first drawing growing, so its two earlier steps are here too (`1-snapshot-1.png`, `1-snapshot-2.png`).
+Three drawings for the cut of 25 December 2026, which showed them at 2:23. The film in two views ([docs/DEMO.md](../../docs/DEMO.md)) does not show them. They are drawings and no recordings, and each says so. The lower 130 lines are empty, because that cut's subtitles stood there. Each grows in three steps; the last step is here. That cut showed the first drawing growing, so its two earlier steps are here too (`1-snapshot-1.png`, `1-snapshot-2.png`).
 
 | Drawing | What was seen | Raw file in `spikes/live/results` |
 |---|---|---|

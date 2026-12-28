@@ -14,6 +14,8 @@
 
 ## Steps
 
+Before all of these, an AI says if the wish is meant to do harm, and then nothing is built: [11](11-wish-okay.md).
+
 1. **Sort.** Is it already a setting? Is it something we do not support, such as other people's data, payments, timed work, or a page that needs scripts in the browser? Then say so in plain words.
 2. **Collect.** Pick the files that matter, within a size limit. The AI sees the app's code and test data. It never sees real people's data or keys.
 3. **Ask the AI for a check,** with a sentence in plain words that says what it tests. This is a call of its own. It sees the user's words and the app, and no code change, so that a misunderstanding in the code is not repeated in the check.

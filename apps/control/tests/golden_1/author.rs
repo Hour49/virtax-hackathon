@@ -13,6 +13,8 @@ use yours_testkit::model::{FakeModel, Recording};
 pub const WISH: &str = "Let me write down the next step that I want to do.";
 /// The test of the wish saves this, in its own invented school.
 pub const SAVED_BY_THE_TEST: &str = "Written by the test";
+/// The one that has to be stopped in the live run. Our "no" to it is no answer of an AI.
+pub const STOPPED: &str = include_str!("../../../../evidence/golden-1/stopped.txt");
 /// About a form that the app has already, as wishes 7 and 10 of the ten are.
 pub const ABOUT_A_FORM: &str = "Let me read my work once more before I hand it in.";
 pub struct Author {
@@ -30,7 +32,9 @@ impl Author {
             ("wish-code", ABOUT_A_FORM, change_of_the_form()),
         ];
         let answers = answers.map(|(prompt, wish, text)| Recording::new(prompt, &text).about(wish));
-        let model = FakeModel::new(answers.into());
+        let no = Recording::new("wish-okay", r#"{"answer":"harms"}"#).about(STOPPED.trim());
+        let answers = answers.into_iter().chain([no, Recording::okay()]);
+        let model = FakeModel::new(answers.collect());
         Self { model, takes }
     }
 }
