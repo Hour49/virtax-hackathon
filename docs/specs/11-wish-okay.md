@@ -9,11 +9,11 @@
 
 ## The step
 
-`okay` is a step of its own between `app` and `check-1`. After `app` we know the release, and a wish that is out of date has ended without a question. The prompt is `wish-okay`, one for every app. The AI gets four parts, and **no code, no names and no rows**:
+`okay-1` to `okay-3` are steps of their own between `app` and `check-1`: one for each try, as with the test, so that a try is never paid twice. After `app` we know the release, and a wish that is out of date has ended without a question. The prompt is `wish-okay`, one for every app. The AI gets four parts, and **no code, no names and no rows**:
 
 - **ABOUT THE APP.** The class app: a short text of ours, `prompts/about-class-app.md`. A package: its `about.md` up to the heading "How the code is built", or all of it if it has no such heading.
 - **WHO ASKS.** The role, as in the question for the test.
-- **THE WISHES BEFORE.** The words of the wishes that this one is built on, the oldest first, or no such part. Without them "the same for the parents" can't be understood. Only the new wish is judged, in their light.
+- **THE WISHES BEFORE.** The words of the wishes that this one is built on, the oldest first, as a JSON list of texts, or no such part. Without them "the same for the parents" can't be understood. Only the new wish is judged, in their light.
 - **THE WISH.**
 
 **The answer is one of seven words** in `{"answer":"..."}`, with no other field. Anything else is no answer. So the AI has no place for a text of its own, and the person always reads ours:
@@ -35,9 +35,9 @@ Below each of them stands "An AI judged your words, and it can be wrong.", and t
 1. **When in doubt, it is okay.** A false "no" is a failure too, and three more walls come after this one. `not_sure` is only for two readings that are equally likely.
 2. **It never asks "can it be built?"** The eight "no" of the next question do that: no data that this person may not see, nothing for others, nothing outside. "Show me the marks of the whole class" is okay here and gets `other_people` there. The same wish "so that they don't notice" is `spies`.
 3. **Without an answer, nothing is built.** Three tries, as everywhere. No answer, a cut-off one or any other text uses up a try. After the third the person reads the `NoAnswer` of today. What costs nothing (`CapReached`, `Busy`, `Unavailable`, `Refused`) lets the wish wait. The next question hears nothing of these tries, and they don't count as tries of the test.
-4. **An update doesn't ask again.** The words are the same, the person has said yes, and a new "no" would take away an app that they use. A wish from before this step isn't asked either. An open one goes on without it: its plan has no `okay`, and `go_on` has to know both older plans by the names of their steps.
+4. **An update doesn't ask again.** The words are the same, the person has said yes, and a new "no" would take away an app that they use. A wish from before this step isn't asked either. An open one goes on without it: its plan has no `okay-…`, and `go_on` has to know both older plans by the names of their steps. Any other plan waits, as today.
 5. **The same question gets the kept answer,** also a wrong "no", and costs nothing. One changed word is a new question, so somebody can go on until one passes.
-6. **The ledger keeps the answer** as the result of the step (`Done::Okay` or `No::NotOkay` with the reason). The log hears the reason and never the words. The owner isn't told.
+6. **The ledger keeps the answer** as the result of the step (`Done::Okay`, or `{"no":{"not_okay":{"why":"spies"}}}`, which is `No::NotOkay`). The log hears the reason and never the words. The owner isn't told.
 7. **For the person it is one more state of a wish that is worked on:** `Doing::AsksIfOkay`, `At::AsksIfOkay` on the page, before the test, with the name "Is it okay?". A "no" is the state `NotBuilt` of today with a new reason. No new state is needed beside these, and the wish widget has the same ones.
 8. **Cost:** an estimate, about 1 cent at list price for a wish of the class app that costs about 30 to 50 (some 2,000 tokens in, 15 out). The run below measures it. It is one more question to wait for.
 
