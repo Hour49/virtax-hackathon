@@ -8,7 +8,7 @@ use yours_core::Answer;
 use yours_core::files::{NoWay, files_of, made_of};
 use yours_core::formats::change::{Block, Change};
 use yours_core::ports::fleet::FleetError;
-use yours_core::ports::model::Question;
+use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::versions::{LastFailure, Rebuild, RebuildError, RebuildOrder, Rebuilt};
 use yours_core::version::MadeBy;
 
@@ -31,9 +31,14 @@ impl Rebuild for Builder {
                 NotUsable(why.to_owned())
             })?;
             let files = as_text(files)?;
+            let app = self.tools.in_release(&order.release).await;
+            // Nobody was asked, so it is no try.
+            let app = app.map_err(|error| ModelError::Unavailable {
+                why: format!("{} can't be read: {error}", order.release),
+            })?;
             let about = AboutCode {
                 files: &files,
-                told: &self.tools.told,
+                told: &app.told,
                 names: &order.names,
                 family: &old.family,
                 role: None,

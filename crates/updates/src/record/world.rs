@@ -141,6 +141,15 @@ impl<'a> World<'a> {
         self.is_over
     }
 
+    pub fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// So many steps are written down.
+    pub fn done(&self) -> usize {
+        self.steps.len()
+    }
+
     pub fn into_run(self, planned: usize) -> Run {
         let state = match self.steps.len() {
             all if all == planned => RunState::Complete,

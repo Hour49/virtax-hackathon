@@ -291,6 +291,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             keeps: vec![],
             renames: vec![],
             label_renames: vec![],
+            endless_pages: [].into(),
         });
     }
     releases

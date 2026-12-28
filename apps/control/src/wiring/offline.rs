@@ -71,7 +71,7 @@ pub(super) async fn connect(
         owners_update: Some(owners_update),
         ledger: fakes.ledger.clone(),
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
-        contract: fakes.package.map(|package| package.contract.clone()),
+        contracts: fakes.package.map(|package| package.contracts.clone()),
     })
 }
 
@@ -106,7 +106,7 @@ impl Fakes {
         if let Some(package) = &package {
             live.add_app(
                 World::Live,
-                package.contract.clone(),
+                package.contracts.clone(),
                 &package.data,
                 release,
             );
@@ -200,6 +200,7 @@ impl Fakes {
             keeps: vec![],
             renames: vec![],
             label_renames: vec![],
+            endless_pages: [].into(),
         });
         Ok(releases)
     }
@@ -303,8 +304,8 @@ impl SchoolFiller for Filled {
             // The second release changes no data here, so both have the same school.
             let school = FakeLive::new(School::invented(), release.clone());
             if let Some(package) = &self.1 {
-                let (contract, release) = (package.contract.clone(), release.clone());
-                school.add_app(World::Live, contract, &package.data, release);
+                let (contracts, release) = (package.contracts.clone(), release.clone());
+                school.add_app(World::Live, contracts, &package.data, release);
             }
             let rows = school
                 .point(&World::Live)

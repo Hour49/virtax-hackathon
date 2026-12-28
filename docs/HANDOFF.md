@@ -2,10 +2,10 @@
 
 Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32; run 15, the film: 06:26; run 16: 09:33; run 17: 11:12)
+## NOW (2026-12-24, 23:20 EET; the switch with kills and run 14: 2026-12-25, 01:32; run 15, the film: 06:26; run 16: 09:33; run 17: 11:12; run 18: 2026-12-28, 17:14)
 
 - **Golden path 1, a wish, has passed on virtax four times, with two different sentences.** The runs and what they don't show are below.
-- **Golden path 2, an update, has passed on virtax six times (runs 8, 10, 13, 14, 15 and 16)** and failed three times since the first pass (runs 9, 12 and 17). In run 17, the newest one and the first with the entry for the renamed label (#144), all four wishes came along, and it is red: 1 of 755 pages was an error page, before the switch, and why is not proven. Never say the first without the second. A run with two planted mistakes passed too and is counted apart.
+- **Golden path 2, an update, has passed on virtax six times (runs 8, 10, 13, 14, 15 and 16)** and failed three times since the first pass (runs 9, 12 and 17). In run 17, the first with the entry for the renamed label (#144), all four wishes came along, and it is red: 1 of 755 pages was an error page, before the switch, and why is not proven. **Run 18 (28 December, 6c16927e), the newest one, passed, and all four came along.** It is counted apart from the six. Never say it without run 17. A run with two planted mistakes passed too and is counted apart.
 - **Batch 13 is on `next` and `main` (28955c4a, 22:21):** 2,905 passed, 0 failed, 76 ignored, with real Postgres, a whole update and a whole wish in containers, 11 tests of the releases and a clean secret scan.
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.
@@ -40,7 +40,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 - **24 December, 19:49 (c2b4b6ba)** and **20:50 (8839683c),** and **25 December, 08:50 (92d357f6),** with "Show me one page with everything for this week.", **24 December, 20:31 (6fb7fe28)** with "Show me one page with what my child still has to hand in."
   Two people asked for the same page each time: one kept it, the other said no and stayed on the main app. In the second run the script made new tasks: the open one was on the page, the one just handed in was not. The fourth run is the first one with the AI's cards on the page and with the owner's checks before the yes, which passed. Never say that their warning was seen on virtax, or that somebody pressed "Not like this".
 - **The film of the third run is in the repo (#340):** `evidence/golden-1/results/golden-1-2026-12-24-185024.mp4`, beside it the 19 seconds for the video, and `cut.sh`, which cuts them.
-- **The second app, Tidewater, had two runs on 28 December:** the first one failed by a mistake of ours, the second one (c0902e48) passed with one wish, `evidence/team-app-wishes/README.md`.
+- **The second app, Tidewater, had two runs on 28 December:** the first one failed by a mistake of ours, the second one (c0902e48) passed with one wish, `evidence/team-app-wishes/README.md`. **Its update has passed in containers only,** also on 28 December: five red runs, then two green ones (654d3aab, 85d04043). virtax was a fake there, the AI's answers were stored ones, and an agent chose the owner's two yeses. `evidence/team-app-update/README.md`.
 - **Always say with them:** four runs, two sentences (the class app only), test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
@@ -51,15 +51,15 @@ Six passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had p
 | Run | Result |
 |---|---|
 | 8 (17:08) and 10 (18:38) | **Passed,** 42 and 46 checks. All answered saves there once, no broken page. Three of four wishes came along, one stayed on its old version, which was tested as safe |
-| 9 (18:02) | Failed at the owner's second question, a 404. Repaired |
 | 11 (19:33), planted | **51 checks, 0 failed.** Two mistakes that we put into the AI's answers were stopped by the comparison alone. Never counted with the passes. The first planted run (15:59) found both too and didn't get to the switch |
-| 12 (20:15), 8632ad67 | **Failed: 47 checks, 1 failed.** One of 685 pages was our own error page (503). All 36 answered saves were there once, and it switched |
+| 9 (18:02), and 12 (20:15), 8632ad67 | **Failed.** Run 9 at the owner's second question, a 404, repaired. Run 12: 47 checks, 1 failed. One of 685 pages was our own error page (503). All 36 answered saves were there once, and it switched |
 | 13 (23:04), 28955c4a, and 14 (25 December, 01:21), 4100bce4 | **Passed: 47 checks each, 0 failed.** All 31 and all 32 answered saves there once, and none of 590 and of 595 looks was a broken page. Three of four wishes came along, one stayed on its old version. By hand after each, `evidence/history/check.py` found no broken rule |
 | 15 (25 December, 06:18), e158c5e6, **the run of the film** | **Passed: 50 checks, 0 failed.** All 31 answered saves there once, and none of 605 looks was a broken page. The wishes ended as in run 13, and a real pointer pressed the owner's buttons. `check.py` by hand found no broken rule |
 | 16 (25 December, 09:25), 961dfc8d | **Passed: 48 checks, 0 failed.** All 32 answered saves there once, and none of 620 looks was a broken page. The wishes ended as in run 13. **The first run with the pause of the switch (#381) and with the split tests (#374).** It shows that the way works, and not that the pause was needed. Not seen in it: a second copy (#292), "I have read this" |
+| 18 (28 December, 17:08), 6c16927e, the counted run | **Passed: 48 checks, 0 failed.** All 31 answered saves there once, and none of 565 looks was a broken page. All four wishes came along, three of them with the owner's yes |
 
 - **Why run 12 failed:** a data request waited 1.5 s for the ledger, behind the commits of the update, and never got to the database. Since #319 a read of a row that nobody is writing no longer waits.
-  **Say only: four normal runs with the repair have passed.** That doesn't prove that the cause is gone: all four also had their ledger on another disk than run 12.
+  **Say only: five normal runs with the repair have passed.** That doesn't prove that the cause is gone: all five also had their ledger on another disk than run 12.
 - Always say with it: we knew the four results before, a busy desktop, no times for publishing, and test programs in the place of the people, the owner's yes included.
 
 ### The switch with kills: two runs of one kind and one of the other have passed

@@ -149,7 +149,7 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 | What the plan asks | Result |
 |---|---|
 | Saves with the lock that fit no press | 0 of 1,180 |
-| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 17 when everybody comments, 6 in the others, by the log of Postgres |
+| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 16 when everybody comments, which is all connections that there are, and 6 in the others, by the log of Postgres |
 | Part of the whole moment in which the lock was taken, from the first press to the last page. **This decides** | 25 to 66 %: 49 to 56 % when everybody comments, 63 to 66 % with their own work, 25 to 31 % with moves |
 | Part of the time from the first save's BEGIN to the last one's end. Added after the run, by the review, and decides nothing | 88 to 92 % when everybody comments, 95 to 98 % with their own work, 32 to 37 % with moves |
 | At least 80 % in 12 moments? Under 40 % in 12? | 0 and 5 moments, so neither: **partly the lock** |
@@ -167,13 +167,38 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 - **713 of 1,180 saves waited at least a millisecond.** In all, waiting for the lock was 1 to 3 % of the time of a press, and 12 % for the list of four tasks.
 - **Once saves are in the database, they do queue.** The table counts the whole moment, from the first press to the last page, as the plan says. Counted only from the first save's BEGIN to the last one's end, the lock was taken 88 to 98 % of the time with comments and their own work, and 32 to 37 % with moves. The review found that. It is no second verdict, but it means that the short waits don't show that the lock hardly matters.
 - **Of 88 of the 300 double presses both saves were open at the same time,** and each of these comments is there once.
-- By a second count that shares nothing with `waiting.py`, 16 saves were open at once at most, which is all connections that there are. The 17 comes from the log, which has whole milliseconds.
+- **`waiting.py` prints 17 where the table says 16.** The log has whole milliseconds, so the next save on a connection can seem to begin before the last one has ended. If each connection counts once, it is 16 in all five moments with comments. The review found that with a count of its own.
 
 **What it doesn't say**
 
-- **Where the rest of the time goes.** The plan names what keeps presses apart: 4 PHP processes in each container, containers in which versions take turns, 16 connections. We haven't measured which of them it is.
+- **Where the rest of the time goes.** `waiting.py` doesn't look at that. We counted it afterwards, from the same log ([below](#where-the-rest-of-a-press-goes)).
 - **How it is with more saves at once than here.** While everybody worked, the lock was taken for up to 66 % of the time. With more containers and connections it can be more, and we haven't tried that.
 - **Anything about virtax.** The database there is on another disk and another machine.
 - It is one run, so there is no spread.
 
 **What follows:** saves wait for each other, and in this run nothing was lost by it. How much shorter a press would be with a lock for each team can't be said from this run.
+
+## Where the rest of a press goes
+
+**In this run, nearly all of it was the wait for one of the four PHP processes of the normal app.** 44 of the 60 people have that app, they press at the same moment, and it is one container. We asked this after the run, and counted it on 28 December 2026 from the log of the third try. Nothing ran again for it.
+
+A press is two pages: the save, and the page that comes after it. A move that is refused is one. `control` looks at the person before it lets a page through to the app, and the page's first question is who the person is. Between these two the page waits:
+
+| Median of a press | Presses | All | Before its pages begin | Its pages run |
+|---|---|---|---|---|
+| Task, normal app | 220 | 267 ms | 238 ms | 23 ms |
+| Move, normal app | 220 | 116 ms | 97 ms | 12 ms |
+| Comment, normal app | 220, each twice at once | 492 ms | 458 ms | not known |
+| Tick, `waiting-for` | 40 | 44 ms | 12 ms | 24 ms |
+
+- **Its part:** 88 % of the time of a new task in the normal app was before its pages, 82 % of a move, and 92 % of a comment. Starting PHP and connecting to it is in that too. For those who tick, that and everything else took 12 ms for both pages: they have a container of their own. So of the 238 ms, about 226 are the queue.
+- **Why we say that it is this queue:** in the ten moments with tasks and moves, never more than 4 pages of the normal app ran at once. In the five moments with ticks, up to 8 pages of `waiting-for` ran at once, each in its own container, through the same `control` and the same database.
+- **The lock is in this queue too.** A save that waits for the lock keeps its PHP process, and those behind it wait with it. With new tasks, the pages of the normal app ran 5.1 s in all, and 1.7 s of that, a third, they waited for the lock. With moves it was 5 %. So the 3 % of a press further up is only its own wait, and not what the lock costs those behind it.
+- **It is concluded, and not seen.** Apache doesn't log who waits in front of it. A run with 8 processes would show it: with moves the wait should be about half. With new tasks it can't get that short, because the lock was taken 63 to 66 % of the time, and more processes don't change that. We haven't done such a run.
+- **It isn't only the test.** The app's own settings say four processes (`guests/team-app/config/apache.conf`), and on virtax the normal app is one machine with them too. The times there are not measured.
+- **For `busy-people` and `paste-a-list` the wait has another reason too:** four versions share a container here and take turns, which is our test.
+- This doesn't say that more processes would help: a page may take 64 MiB, and the machine has 256.
+
+      evidence/team-app-many/pages.py evidence/team-app-many/results/together-pages.jsonl --saves evidence/team-app-many/results/together-waiting.jsonl
+
+`results/together-pages.jsonl` has one line for each page. `pages.py` made it from `together.jsonl` and the log of Postgres, which is too large to keep here (67 MB).

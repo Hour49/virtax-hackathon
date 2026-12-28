@@ -367,12 +367,18 @@ impl Access {
                 let saved = self.live.save_v2(arrived, *step, write, now).await;
                 saved.map(Output::Saved).map_err(Error::from_save)
             }
-            Operation::ReadApp { read, .. } => {
-                let value = self.app()?.read_app(arrived, read, now).await;
+            Operation::ReadApp { contract, read } => {
+                let value = self.app()?.read_app(arrived, contract, read, now).await;
                 value.map(Output::Read).map_err(Error::from_read)
             }
-            Operation::SaveApp { step, write, .. } => {
-                let saved = self.app()?.save_app(arrived, *step, write, now).await;
+            Operation::SaveApp {
+                contract,
+                step,
+                write,
+                ..
+            } => {
+                let saved = self.app()?.save_app(arrived, *step, contract, write, now);
+                let saved = saved.await;
                 saved.map(Output::Saved).map_err(Error::from_save)
             }
         }

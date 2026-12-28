@@ -3,6 +3,7 @@
 
 use super::pool::{Pool, Tx};
 use super::release::hold_gate_alone;
+use crate::app::Apps;
 use std::sync::Arc;
 use yours_core::formats::release::Migration;
 use yours_core::ids::Hash;
@@ -20,8 +21,20 @@ fn sql_of(migration: &Migration) -> Result<&'static str, StoreError> {
     })
 }
 
-/// One transaction for each, in order.
-pub async fn migrate(pool: &Arc<Pool>, migrations: &[Migration]) -> Result<(), StoreError> {
+/// One transaction for each, in order. With an app package, each one names its next contract.
+pub async fn migrate(
+    pool: &Arc<Pool>,
+    app: Option<&Apps>,
+    migrations: &[Migration],
+) -> Result<(), StoreError> {
+    if let Some(app) = app {
+        for migration in migrations {
+            let tx = pool.write().await?;
+            let result = app.change(&tx, migration).await;
+            tx.finish(result).await?;
+        }
+        return Ok(());
+    }
     let with_sql = migrations.iter().map(|one| Ok((one, sql_of(one)?)));
     let with_sql: Vec<_> = with_sql.collect::<Result<_, StoreError>>()?;
     for (migration, sql) in with_sql {
@@ -34,6 +47,12 @@ pub async fn migrate(pool: &Arc<Pool>, migrations: &[Migration]) -> Result<(), S
 
 /// `sql` is one of `KNOWN`. The caller ends the transaction.
 pub async fn change(tx: &Tx, id: &str, sql: &'static str) -> Result<(), StoreError> {
+    record(tx, id, &Hash::of(sql.as_bytes())).await?;
+    tx.batch_change("migration", sql).await
+}
+
+/// Holds the gate alone, and writes down that this change ran.
+pub async fn record(tx: &Tx, id: &str, sha256: &Hash) -> Result<(), StoreError> {
     hold_gate_alone(tx).await?;
     let table = "CREATE TABLE IF NOT EXISTS migrations (id text PRIMARY KEY, sha256 text NOT NULL)";
     tx.batch("table of migrations", table).await?;
@@ -41,8 +60,8 @@ pub async fn change(tx: &Tx, id: &str, sql: &'static str) -> Result<(), StoreErr
     tx.run_change(
         "record the migration",
         "INSERT INTO migrations (id, sha256) VALUES ($1, $2)",
-        &[&id, &Hash::of(sql.as_bytes()).as_str()],
+        &[&id, &sha256.as_str()],
     )
     .await?;
-    tx.batch_change("migration", sql).await
+    Ok(())
 }

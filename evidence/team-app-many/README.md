@@ -29,9 +29,9 @@ On the same day we repaired the test, so that the pages of the app run together.
 - Again 1,160 presses, 680 rows in the database, no save lost, none there twice, and nothing of another team on 2,996 pages. All 240 people who moved a task that somebody else had just moved were told so, and none of these moves was saved.
 - A comment was pressed twice at the same moment 300 times, and each is there once.
 
-**A ninth run, with the measuring on, passed too,** at 15:43, also with up to 24 saves open at the same time. In 88 of its 300 double presses both saves met, and each comment is there once. All saves of one app run one after the other, behind one lock. The verdict on it is "partly the lock": a save waited 3.4 ms for it in the median and 54.6 ms at most, while a new task took 0.26 s in all, and from the first save to the last one the lock was taken 88 to 98 % of the time with comments and new tasks ([LOCK.md](LOCK.md)).
+**A ninth run, with the measuring on, passed too,** at 15:43, also with up to 24 saves open at the same time. In 88 of its 300 double presses both saves met, and each comment is there once. All saves of one app run one after the other, behind one lock. The verdict on it is "partly the lock": a save waited 3.4 ms for it in the median and 54.6 ms at most, while a new task took 0.26 s in all. That is only a save's own wait: it keeps its PHP process meanwhile, so it holds up those behind it too. With new tasks, the pages of the normal app spent a third of the time in which they ran waiting for the lock. From the first save to the last one the lock was taken 88 to 98 % of the time with comments and new tasks ([LOCK.md](LOCK.md)).
 
-These are two runs, in containers. Versions with the same files still share a container and take turns there: 4 with `busy-people` in one, and 4 with `paste-a-list` in another.
+These are two runs, in containers. The test has passed once more since then, with the code for an update of this app (79 s, #507). Its output isn't stored, so nothing here counts on it. Versions with the same files still share a container and take turns there: 4 with `busy-people` in one, and 4 with `paste-a-list` in another.
 
 ## What everybody does in a round
 
@@ -76,5 +76,6 @@ Each cell is the median and the longest. **In runs 1 to 5 that is mostly the que
     VX_WISH_RAW=FILE.jsonl apps/control/tests/whole-wish.sh many   # 5 to 8 minutes, needs Docker
     evidence/team-app-many/count.py                                # counts the stored files of runs 1 to 8 again
     evidence/team-app-many/count.py evidence/team-app-many/results/{evening,together}.jsonl    # and those of the seventh and the ninth
+    evidence/team-app-many/pages.py evidence/team-app-many/results/together-pages.jsonl        # where the pages of the ninth waited
 
 `results/run-N.jsonl` has one line for each press: who, in which app, what it should save, the answer and the time. From run 4 on, one more line has the rows of the database. `results/run-N.txt` is the output of each run, also of the one that failed and the one that we stopped, with its commit, times and load on top. On dev1: Ryzen 7 9800X3D (8 cores, 16 threads), 30 GB, Debian 13, Docker. The commit of run 6 is 81160eb6, and those of the others are in the table of times.

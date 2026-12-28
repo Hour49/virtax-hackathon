@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "app": "club",
+  "contract": 2,
+  "scope": {"table": "memberships", "person": "who", "group": "club", "role": "rank"},
+  "me": {"person": ["name"], "group": ["title"]},
+  "tables": {
+    "people": {"id": "word", "fields": {"name": {"type": "text", "min": 1, "max": 80}}},
+    "clubs": {"id": "word", "fields": {"title": {"type": "text", "min": 1, "max": 80, "was": "name"}}},
+    "memberships": {"id": "number", "unique": [["club", "who"]], "fields": {
+      "club": {"type": "ref", "to": "clubs"},
+      "who": {"type": "ref", "to": "people"},
+      "rank": {"type": "one_of", "values": ["head", "player", "fan"], "was": "role"}
+    }},
+    "games": {"id": "number", "fields": {
+      "club": {"type": "ref", "to": "clubs"},
+      "title": {"type": "text", "min": 1, "max": 200},
+      "state": {"type": "one_of", "values": ["planned", "played", "lost"]},
+      "day": {"type": "day", "optional": true},
+      "judge": {"type": "ref", "to": "people", "optional": true, "was": "referee"},
+      "seats": {"type": "whole", "min": 0, "max": 500},
+      "is_open": {"type": "yes_no"},
+      "cup": {"type": "ref", "to": "cups", "optional": true},
+      "note": {"type": "text", "min": 0, "max": 400, "optional": true},
+      "made_by": {"type": "ref", "to": "people"},
+      "made_at": {"type": "time"}
+    }},
+    "reports": {"id": "number", "fields": {
+      "club": {"type": "ref", "to": "clubs"},
+      "game": {"type": "ref", "to": "games"},
+      "text": {"type": "text", "min": 0, "max": 16384},
+      "witness": {"type": "ref", "to": "people", "optional": true},
+      "made_by": {"type": "ref", "to": "people"},
+      "made_at": {"type": "time"}
+    }},
+    "cups": {"id": "number", "unique": [["name"]], "fields": {
+      "name": {"type": "text", "min": 1, "max": 80},
+      "made_by": {"type": "ref", "to": "people"},
+      "made_at": {"type": "time"}
+    }},
+    "diary": {"id": "number", "fields": {
+      "author": {"type": "ref", "to": "people"},
+      "text": {"type": "text", "min": 1, "max": 1000},
+      "made_at": {"type": "time"}
+    }},
+    "log": {"id": "number", "fields": {
+      "club": {"type": "ref", "to": "clubs"},
+      "game": {"type": "ref", "to": "games"},
+      "who": {"type": "ref", "to": "people"},
+      "state": {"type": "one_of", "values": ["planned", "played", "lost"]},
+      "at": {"type": "time"}
+    }}
+  },
+  "reads": {
+    "members.list": {"from": "memberships", "show": ["club", "who", "rank"], "with": {"club": ["title"], "who": ["name"]},
+      "who": {"group": "row.club", "roles": ["head", "player", "fan"]}, "filters": ["club"], "order": ["id"], "too_long": "refuse"},
+    "games.list": {"from": "games", "show": ["club", "title", "state", "day", "judge", "seats", "is_open", "note", "made_by", "made_at"],
+      "with": {"judge": ["name"]},
+      "who": {"group": "row.club", "roles": ["head", "player", "fan"]},
+      "filters": ["id", "club", "state", "day", "judge", "seats", "is_open"], "order": ["day", "id"], "too_long": "refuse"},
+    "reports.list": {"from": "reports", "show": ["club", "game", "text", "witness", "made_by", "made_at"],
+      "who": {"group": "row.club", "roles": ["head", "player"]}, "filters": ["game"], "order": ["made_at", "id"], "too_long": "newest"},
+    "diary.list": {"from": "diary", "show": ["author", "text", "made_at"],
+      "who": {"person": ["author"]}, "filters": ["author"], "order": ["id"], "too_long": "newest"},
+    "cups.list": {"from": "cups", "show": ["name", "made_by"], "who": {"person": ["made_by"]}, "order": ["id"], "too_long": "refuse"},
+    "log.list": {"from": "log", "show": ["club", "game", "who", "state", "at"],
+      "who": {"group": "row.club", "roles": ["head", "player", "fan"]}, "filters": ["game"], "order": ["id"], "too_long": "newest", "newest_rows": 3}
+  },
+  "writes": {
+    "games.create": {"insert": "games", "input": ["club", "title", "day", "judge", "seats", "is_open", "note"],
+      "who": {"group": "input.club", "roles": ["head"]},
+      "must": [{"member": "input.judge", "of": "input.club", "roles": ["head", "player"]}],
+      "set": {"state": {"is": "planned"}, "cup": {"is": null}, "made_by": "person", "made_at": "now"},
+      "also": {"insert": "log", "set": {"club": "row.club", "game": "row.id", "who": "person", "state": "row.state", "at": "now"}}},
+    "games.state": {"update": "games", "input": ["state"], "saw": "state",
+      "who": {"group": "row.club", "roles": ["head"]}, "set": {},
+      "also": {"insert": "log", "set": {"club": "row.club", "game": "row.id", "who": "person", "state": "input.state", "at": "now"}}},
+    "games.referee": {"update": "games", "input": ["judge"], "saw": "judge",
+      "who": {"group": "row.club", "roles": ["head"]},
+      "must": [{"member": "input.judge", "of": "row.club", "roles": ["head", "player"]}], "set": {}},
+    "reports.create": {"insert": "reports", "input": ["game", "text", "witness"],
+      "who": {"group": "input.game.club", "roles": ["head", "player"]},
+      "set": {"club": "input.game.club", "made_by": "person", "made_at": "now"}},
+    "cups.create": {"insert": "cups", "input": ["name"], "who": {"person": ["made_by"]}, "set": {"made_by": "person", "made_at": "now"}},
+    "diary.create": {"insert": "diary", "input": ["text"],
+      "who": {"person": ["author"]},
+      "set": {"author": "person", "made_at": "now"}},
+    "diary.change": {"update": "diary", "input": ["text"], "who": {"person": ["author"]}, "set": {"made_at": "now"}},
+    "members.role": {"update": "memberships", "input": ["rank"], "saw": "rank",
+      "who": {"group": "row.club", "roles": ["head"]}, "must": [{"not_me": "row.who"}], "set": {}}
+  }
+}

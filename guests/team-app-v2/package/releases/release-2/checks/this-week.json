@@ -91,7 +91,7 @@
       "as": "linnea-croft",
       "steps": [
         {
-          "open": "/task?id=30"
+          "open": "/task?id=28"
         },
         {
           "expect_status": 200
@@ -122,7 +122,7 @@
             "target": {
               "page": true
             },
-            "contains": "Order two spare generators"
+            "contains": "Ask the school for its car park"
           }
         }
       ]

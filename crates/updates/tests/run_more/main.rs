@@ -95,7 +95,10 @@ fn the_comparison_gets_the_release_that_is_tested() {
     let example = std::fs::read(example).unwrap();
     let example: Release = serde_json::from_slice(&example).unwrap();
     let new = NewRelease {
-        renames: example.operation_renames.as_slice().to_vec(),
+        renames: Vec::from(example.operation_renames.clone())
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         ..run(stage.releases.release(&release(NEW))).unwrap()
     };
     assert!(!new.renames.is_empty());

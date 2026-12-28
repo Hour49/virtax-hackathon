@@ -5,7 +5,12 @@
 #     package-wish.sh ai FOLDER WISH  one attempt with the real AI, through `claude -p`. Up to half an hour. WISH is a folder in
 #                                     guests/team-app/wishes: only who asks and the words are read
 #
-# `ai` needs CLAUDE_PROGRAM, CLAUDE_CONFIG_DIR and CLAUDE_ADDRESS (docs/specs/04-wish-builder.md), and costs a part of the plan
+#     package-wish.sh again FOLDER WISH FAILURE.json
+#                                     the real AI builds the stored code of that wish (evidence/team-app-wishes) again on release 2, as an
+#                                     update asks it: tests/package_wish/again.rs. FAILURE is what the wish's check said about the old code
+#                                     there. It is one question, and it needs no container
+#
+# `ai` and `again` need CLAUDE_PROGRAM, CLAUDE_CONFIG_DIR and CLAUDE_ADDRESS (docs/specs/04-wish-builder.md), and cost a part of the plan
 # of that account. All attempts with one FOLDER share its ledger, client/spent.jsonl, with a cap of PACKAGE_WISH_CAP
 # micro-dollars of list price, or 5 dollars. A person writes its first line.
 # PACKAGE_WISH_PROGRAM is the built test program, if there is one.
@@ -17,13 +22,18 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=package-wish-$$-$RANDOM
 case ${1:-} in
     stage) test=the_wishes_that_we_wrote_by_hand_go_through limit=300 ;;
-    ai)
+    ai | again)
         test=a_wish_through_claude_p limit=2400
+        [ "$1" = ai ] || {
+            test=again::a_wish_is_built_again_through_claude_p
+            PACKAGE_WISH_FAILURE=$(realpath "${4:?the failure of the old code}")
+            export PACKAGE_WISH_FAILURE
+        }
         PACKAGE_WISH_FOLDER=$(realpath "${2:?a folder}") PACKAGE_WISH=${3:?a wish}
         export PACKAGE_WISH_FOLDER PACKAGE_WISH PACKAGE_WISH_CAP=${PACKAGE_WISH_CAP:-5000000}
         : "${CLAUDE_PROGRAM:?}" "${CLAUDE_CONFIG_DIR:?}" "${CLAUDE_ADDRESS:?}"
         ;;
-    *) echo "usage: $0 stage | ai FOLDER WISH" >&2; exit 2 ;;
+    *) echo "usage: $0 stage | ai FOLDER WISH | again FOLDER WISH FAILURE.json" >&2; exit 2 ;;
 esac
 cd "$ROOT"
 
@@ -47,6 +57,10 @@ if [ -z "$program" ]; then
         jq -r 'select(.reason == "compiler-artifact" and .target.name == "package_wish") | .executable // empty')
 fi
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
+if [ "$1" = again ]; then
+    trap - EXIT
+    exec timeout "$limit" "$program" --ignored --exact "$test" --nocapture
+fi
 docker build -q -t "$RUN" guests/team-app >/dev/null
 
 # The test program runs beside the container, because the AI needs the network. `--internal` leaves the app only the way

@@ -146,7 +146,7 @@ impl Mixed {
         }
         match decides {
             None => Ok(Some(Ok(()))),
-            Some(Stop::Unsafe) => Ok(Some(Err(Stop::Unsafe))),
+            Some(Stop::Unsafe(why)) => Ok(Some(Err(Stop::Unsafe(why)))),
             Some(_) if left == Left::LiveDatabase => Err(ours(WorldFailed::NotACopy)),
             Some(Stop::Unknown | Stop::Failed(_)) => Ok(None),
         }

@@ -26,15 +26,15 @@
             "fields": [
               {
                 "label": "Title",
-                "value": "Paint the old crane"
+                "value": "Grease the swing bridge"
               },
               {
                 "label": "Details",
-                "value": "Blue, as in 1962."
+                "value": "Before the first lorry comes."
               },
               {
                 "label": "Who does it",
-                "value": "Linnea Croft"
+                "value": "Idris Calloway"
               },
               {
                 "label": "Priority",
@@ -42,7 +42,7 @@
               },
               {
                 "label": "Due",
-                "value": "2027-01-14"
+                "value": "2027-01-21"
               }
             ]
           }
@@ -55,12 +55,12 @@
             "target": {
               "heading": "To do"
             },
-            "contains": "Paint the old crane"
+            "contains": "Grease the swing bridge"
           }
         },
         {
           "follow": {
-            "link": "Paint the old crane"
+            "link": "Grease the swing bridge"
           }
         },
         {
@@ -68,7 +68,7 @@
             "target": {
               "page": true
             },
-            "contains": "Blue, as in 1962."
+            "contains": "Before the first lorry comes."
           }
         },
         {
@@ -76,13 +76,13 @@
             "target": {
               "page": true
             },
-            "contains": "Thu 14 Jan"
+            "contains": "Thu 21 Jan"
           }
         }
       ]
     },
     {
-      "as": "linnea-croft",
+      "as": "idris-calloway",
       "steps": [
         {
           "open": "/"
@@ -92,7 +92,7 @@
             "target": {
               "heading": "Your next tasks"
             },
-            "contains": "Paint the old crane"
+            "contains": "Grease the swing bridge"
           }
         },
         {
@@ -105,7 +105,7 @@
             "target": {
               "page": true
             },
-            "contains": "Paint the old crane"
+            "contains": "Grease the swing bridge"
           }
         },
         {
@@ -113,7 +113,7 @@
             "form": {
               "label": "Start",
               "within": {
-                "item": "Paint the old crane"
+                "item": "Grease the swing bridge"
               }
             },
             "fields": []
@@ -138,7 +138,7 @@
             "target": {
               "heading": "Doing"
             },
-            "contains": "Paint the old crane"
+            "contains": "Grease the swing bridge"
           }
         },
         {
@@ -146,7 +146,7 @@
             "target": {
               "heading": "To do"
             },
-            "text": "Paint the old crane"
+            "text": "Grease the swing bridge"
           }
         }
       ]

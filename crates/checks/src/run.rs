@@ -41,10 +41,10 @@ impl Runner {
         })
     }
 
-    /// For the app of a package: the names that it keeps, as a document like `contracts/check/app-names.json`, and the
-    /// people of its test data. Nothing of the class app is known then.
-    pub fn of(
-        names: &str,
+    /// For the app of a package: the names that it keeps, as documents like `contracts/check/app-names.json`, one for each
+    /// of its contracts, and the people of its test data. Nothing of the class app is known then.
+    pub fn of<'a>(
+        names: impl IntoIterator<Item = &'a str>,
         people: impl IntoIterator<Item = PersonId>,
         observations: Arc<dyn Observations>,
     ) -> Result<Self, serde_json::Error> {

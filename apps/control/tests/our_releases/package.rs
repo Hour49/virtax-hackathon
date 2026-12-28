@@ -56,7 +56,7 @@ async fn a_release_with_another_contract_than_the_package_is_refused() {
     assert!(why.contains("is not our schema"), "{why}");
 }
 
-/// A package has one contract, so there is no older one that a rename could lead from.
+/// The contract says itself what has another name, so a release can't say something else.
 #[tokio::test]
 async fn a_rename_in_the_release_of_a_package_is_refused() {
     let tree = Tree::copy();
@@ -75,6 +75,53 @@ async fn a_rename_in_the_release_of_a_package_is_refused() {
     fs::rename(&folder, releases.join(name)).unwrap();
     let why = damaged(read_its(&releases).await);
     assert!(why.contains("the rename of tasks.list"), "{why}");
+}
+
+/// Both folders in the setting, and both releases in one folder.
+#[tokio::test]
+async fn release_2_of_the_team_app_has_the_next_contract_and_what_it_renames() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&["--package", APP, "--package", "guests/team-app-v2"]);
+    let folders = [APP, "guests/team-app-v2"].map(|app| tree.at(&format!("{app}/package")));
+    let package = Arc::new(AppPackage::read_all(&folders).unwrap().unwrap());
+    let ours = ReleaseFolder::new(releases.clone()).of(Some(package.clone()));
+    let first = ours.release(&release("release-1")).await.unwrap();
+    assert!(first.renames.is_empty() && first.migrations.is_empty());
+
+    let second = ours.release(&release("release-2")).await.unwrap();
+    assert_eq!(second.previous, Some(first.id));
+    assert_eq!(
+        (json!(second.contract), json!(second.keeps)),
+        (json!(2), json!([1]))
+    );
+    let hash = package.contracts.newest().hash();
+    let changes: Vec<_> = second.migrations.iter().map(|one| &one.sha256).collect();
+    assert_eq!(changes, [&hash]);
+    let renames = second.renames.iter().map(|line| {
+        let ends = (line.from_contract.as_str(), line.to_contract.as_str());
+        assert_eq!(ends, ("team-app-v1", "team-app-v2"));
+        assert!(
+            line.from == line.to && line.new_fields.is_empty(),
+            "{line:?}"
+        );
+        (line.to.to_string(), json!(line.renamed_fields))
+    });
+    let renames: Vec<_> = renames.collect();
+    let owner = json!({ "assignee": "owner" });
+    let expected = ["tasks.list", "tasks.assign", "tasks.create"];
+    assert_eq!(
+        renames,
+        expected.map(|name| (name.to_owned(), owner.clone()))
+    );
+
+    // Without the second folder, nobody here knows its contract.
+    let why = damaged(read_its_second(&releases).await);
+    assert_eq!(why, "we have no data contract 2");
+}
+
+async fn read_its_second(releases: &Path) -> Result<NewRelease, ReleaseError> {
+    let releases = ReleaseFolder::new(releases.to_owned()).of(Some(package()));
+    releases.release(&release("release-2")).await
 }
 
 /// An update compares the day of whoever a wish's check is about, so everybody in the package needs one.

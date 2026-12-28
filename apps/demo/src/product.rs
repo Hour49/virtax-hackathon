@@ -212,6 +212,7 @@ fn only(id: &ReleaseId, owner_checks: Vec<Check>) -> Result<FakeReleases, String
         keeps: vec![],
         renames: vec![],
         label_renames: vec![],
+        endless_pages: [].into(),
     });
     Ok(releases)
 }
