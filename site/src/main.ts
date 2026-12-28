@@ -145,7 +145,8 @@ function paint(): void {
   const sky = l.wide ? clamp((l.ground - 130) / 110) : clamp((l.ground - 120) / 90); const tree = sky > 0.01 ? drawTree(g, l, m, clock, pointer, person, sky) : null
   drawRoots(g, l, m, roots, tree?.trunkW ?? 20, seen, person, clock, tests.value)
   const t = `translate(${(W / 2 - camera.x * k).toFixed(2)} ${(H / 2 - camera.y * k).toFixed(2)}) scale(${k.toFixed(4)})`; set(world, { transform: t }); set(worldOver, { transform: t })
-  if (tree) drawStrips(l, m, tree.hung, sky * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
+  // On a small phone in "Both" the strips would hang into the earth. The machines below have the same names.
+  if (tree) drawStrips(l, m, tree.hung, (l.wide ? sky : clamp((l.ground - 215) / 25)) * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
   drawDoors(l, m)
   svg.classList.toggle('stepping', !!step); for (const [i, name] of (['store', 'snapshot', 'live'] as const).entries()) svg.classList.toggle(`lit-${name}`, step?.lit === name && i >= 0)
   zoomBox.style.opacity = String(clamp(into.value * 2 - 1)); ground.style.transform = `translateY(${l.ground}px)`; ground.style.visibility = into.value > 0.5 ? 'hidden' : 'visible'; const leads = view.target < 0.25 ? 'Look behind it' : view.target > 0.75 ? 'Back to what you see' : 'All of it'; say(ground.firstElementChild!, leads); ground.setAttribute('aria-label', leads); ground.classList.toggle('bare', !l.wide && view.target === 0.5)

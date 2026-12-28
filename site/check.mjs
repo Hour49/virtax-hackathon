@@ -48,8 +48,8 @@ const look = () => {
     const range = document.createRange(); range.selectNodeContents(e); const boxes = e.matches('button') ? [e.getBoundingClientRect()] : [...range.getClientRects()]
     for (const r of boxes) { if (r.width < 2 || r.bottom > ground - 18) continue; const d = ink.getContext('2d').getImageData((r.left - stage.left) * scale, (r.top - stage.top) * scale, r.width * scale, r.height * scale).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; if (n > 12) drawn.push(e.textContent.trim().slice(0, 40)) }
   }
-  // A strip may hang over another one, but whose it is has to be seen.
-  const covered = [...document.querySelectorAll('.strip')].filter((e) => !e.closest('[hidden]') && seen(e) > 0.9).filter((e) => { const r = e.querySelector('b').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return y < innerHeight && r.width > 2 && !e.contains(document.elementFromPoint(x, y)) }).map((e) => e.querySelector('b').textContent)
+  // A strip may hang over another one, but whose it is has to be seen. The handle of the curtain covers nothing: one sees through it.
+  const covered = [...document.querySelectorAll('.strip')].filter((e) => !e.closest('[hidden]') && seen(e) > 0.9).filter((e) => { const r = e.querySelector('b').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return y < innerHeight && r.width > 2 && !e.contains(document.elementsFromPoint(x, y).find((o) => o.id !== 'ground')) }).map((e) => e.querySelector('b').textContent)
   return { W, wide: document.documentElement.scrollWidth, stage: stage.bottom, found, drawn, covered }
 }
 /** Two of these may touch: a strip hangs over another strip or over the tab in the ground, and never over words or a button. */
