@@ -106,6 +106,8 @@ pub enum Look {
         doing: Doing,
         /// 1 for the first try. "Is it okay?", the test and the code have `LAST_TRY` tries each.
         try_number: u8,
+        /// `false`: a wish from before that question. Nobody has judged its words, so no page may say so.
+        asks_if_okay: bool,
     },
     Ended(End),
 }
@@ -157,6 +159,8 @@ pub struct Checked {
     /// What the AI decided and the words left open.
     pub cards: Cards,
     pub owner_checks: OwnerChecks,
+    /// As in `Look::Working`.
+    pub asks_if_okay: bool,
     _made_here: (),
 }
 

@@ -122,10 +122,11 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             since,
             at,
             try_number,
+            asks_if_okay,
         } => {
             let sent = since.map(|since| format!("You sent it {}. ", ago(around.now.since(since))));
             let sent = sent.unwrap_or_default();
-            let steps = steps(*at, *try_number, around.role);
+            let steps = steps(*at, *try_number, *asks_if_okay, around.role);
             format!("{}{steps}<p>{sent}It can take a while.</p>", quote(words))
         }
         Now::Waits { words } => quote(words) + WAITS,
@@ -225,7 +226,7 @@ fn in_line(before: usize) -> String {
 const STEPS: [(At, &str, &str, &str); 5] = [
     (
         At::AsksIfOkay,
-        "Your wish is okay",
+        "We checked what your wish is for",
         "We are checking if your wish is okay",
         "",
     ),
@@ -255,7 +256,7 @@ const STEPS: [(At, &str, &str, &str); 5] = [
     ),
 ];
 
-fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
+fn steps(at: At, try_number: u8, asks_if_okay: bool, role: Option<Role>) -> String {
     // Only an app package has such roles.
     let is_school = !matches!(role, Some(Role::Of(_)));
     let named = |text: &str| match is_school {
@@ -264,7 +265,11 @@ fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
     };
     let mut lines = String::new();
     let mut is_done = true;
-    for (step, done, doing, later) in STEPS {
+    // It would say something about a wish that nobody has judged.
+    let its = STEPS
+        .into_iter()
+        .filter(|(step, ..)| asks_if_okay || *step != At::AsksIfOkay);
+    for (step, done, doing, later) in its {
         let (kind, mark, text) = if step == at {
             is_done = false;
             let text = one_more_try(at, try_number).unwrap_or_else(|| named(doing));

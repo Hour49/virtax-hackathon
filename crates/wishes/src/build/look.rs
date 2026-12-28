@@ -33,8 +33,8 @@ impl Look {
 fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet> {
     let unread = |error| later(&operation.id, error);
     let asked = Asked::deserialize(&operation.input).map_err(unread)?;
-    // Nobody asks about a wish from before that question.
-    let mut is_okay = !Plan::of(&operation.steps).asks_if_okay();
+    let asks_if_okay = Plan::of(&operation.steps).asks_if_okay();
+    let mut is_okay = !asks_if_okay;
     let (mut okay, mut test, mut code, mut is_frozen) = (1, 1, 1, false);
     for step in &operation.steps {
         let StepState::Done(made) = &step.state else {
@@ -75,5 +75,6 @@ fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet
         doing,
         // After the last one, only the end has to be written down.
         try_number: LAST_TRY.min(try_number),
+        asks_if_okay,
     })
 }

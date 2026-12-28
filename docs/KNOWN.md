@@ -12,7 +12,7 @@ State them plainly. The README and the video script are written from this file.
   expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
   and ask again, as often as they like, and each question counts for the cap that all share.
 - The stored runs, the film and the recorded wishes are from before that question. No whole wish has run with it on virtax or with a real AI. A wish that was open
-  when `control` was updated goes on without it, and until it ends, its page says "Your wish is okay" although nobody has asked.
+  when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still

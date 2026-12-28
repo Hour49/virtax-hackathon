@@ -745,6 +745,7 @@ pub(super) fn ended<'a>(
             not_looked_at: missed.not_looked_at,
             cards,
             owner_checks: missed.owner_checks,
+            asks_if_okay: plan.asks_if_okay(),
             _made_here: (),
         })),
         Stand::Ended(no) => End::No(no),
