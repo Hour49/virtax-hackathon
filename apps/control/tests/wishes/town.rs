@@ -13,10 +13,12 @@ use control::router;
 use control::shell::settings::Restarts;
 use control::shell::site::{Answered, Site};
 use control::shell::work::Background;
-use control::wiring::{Ai, Mounted, Ports, mount};
+use control::wiring::package::{AppPackage, Hosted};
+use control::wiring::{Ai, Mounted, Ports, mount_app};
 use http::{Request, Response};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -255,6 +257,21 @@ impl Town {
 
     /// The program starts, also after it has ended: the stores stay, and its memory is gone.
     pub async fn starts_with(&self, change: impl FnOnce(&mut Ports)) {
+        self.starts(change, None).await;
+    }
+
+    /// It starts as the program of the team app, and everything in the stores is still from the class app: who has which role, and
+    /// what is open to others.
+    pub async fn starts_with_a_package(&self) {
+        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/team-app/package");
+        let app = Hosted {
+            package: Arc::new(AppPackage::read(&package).unwrap()),
+            store: self.stage().live.clone(),
+        };
+        self.starts(|_| {}, Some(app)).await;
+    }
+
+    async fn starts(&self, change: impl FnOnce(&mut Ports), app: Option<Hosted>) {
         let stage = self.stage();
         let ledger = self.through(&stage.ledger);
         let settings = Settings {
@@ -285,11 +302,12 @@ impl Town {
             }),
         };
         change(&mut ports);
-        let mounted = mount(
+        let mounted = mount_app(
             ports,
             router::Settings::new("https", HOST),
             self.owners.clone(),
             [3; 32],
+            app,
         )
         .await;
         let mounted = mounted.unwrap();
