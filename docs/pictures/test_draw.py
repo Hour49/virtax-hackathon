@@ -85,24 +85,30 @@ class TheSteps(unittest.TestCase):
             phases = draw.shapes()["tree"]["stages"]["4"]["places_okay" if okay else "places"]["phases"]
             with self.subTest(okay=okay):
                 self.assertEqual({phase["name"]: phase["n"] for phase in phases}, {name: number for name, number in listed.items() if name not in ("Ask", "Keep")})
-                texts = draw.wishtree(okay=okay).texts
-                self.assertIn(" · ".join(f"{phase['n']} {phase['name']}" for phase in phases[:2]), " ".join(texts))
+                under_the_tree = " ".join(draw.wishtree(okay=okay).texts)
+                for phase in phases:
+                    self.assertIn(f"{phase['n']} {phase['name']}", under_the_tree)
 
-    def test_is_it_okay_is_in_the_picture_only_with_its_setting(self):
+    def test_checking_your_wish_is_in_the_picture_only_with_its_setting(self):
         self.assertIs(draw.OKAY, True)  # as long as the README's list has the step: this line and the setting change together
         off, on = draw.wishtree(okay=False), draw.wishtree(okay=True)
         self.assertEqual(draw.wishtree().svg(), on.svg())
-        self.assertNotIn("okay", (off.says + " ".join(off.texts)).lower())
-        for said in ("Is it okay?", "is it okay?"):  # in the list, and at our server in the diagram
-            self.assertIn(said, on.texts)
-        self.assertIn("2 Is it okay?, 3 The test first, 4 Build, 5 Try, 6 Keep", on.says)
+        self.assertNotIn("checking", (off.says + " ".join(off.texts)).lower())
+        self.assertIn("Checking your wish", on.texts)  # in the list
+        # and at our server in the diagram: the words that the website's diagram has only with the setting
+        drawn = draw.shapes()["diagram"]["wish"]
+        words = lambda markup: re.findall(r"<text [^>]*>([^<]*)</text>", markup)
+        only_with_it = [word for word in words(drawn["okay"]) if word not in words(drawn["plain"]) and not word.isdigit()]
+        self.assertEqual([word.lower() for word in only_with_it], ["checking your wish"])
+        self.assertEqual([word for word in only_with_it if word not in on.texts], [])
+        self.assertIn("2 Checking your wish, 3 The test first, 4 Build, 5 Try, 6 Keep", on.says)
         self.assertIn("1 Ask, 2 The test first, 3 Build, 4 Try, 5 Keep", off.says)
         self.assertIn("step 5, Keep", off.says)
         self.assertIn("step 6, Keep", on.says)
-        # with the question, nothing is copied at Ask: the copy is named one panel later
+        # with the phase, nothing is copied at Ask: the copy is named one panel later, under the steps that run on it
         self.assertIn("1 Ask · a thin twig: a copy (a fork)", off.texts)
         self.assertIn("1 Ask · a thin twig", on.texts)
-        self.assertIn("4 Build · 5 Try · on a copy (a fork)", on.texts)
+        self.assertEqual(on.texts[on.texts.index("2 Checking your wish"):][:3], ["2 Checking your wish", "3 The test first · 4 Build · 5 Try", "on a copy (a fork)"])
         # letters.json has the letters of both, so the setting alone can be changed
         self.assertIn("6 Keep · a branch of its own", on.texts)
 

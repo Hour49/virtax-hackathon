@@ -21,7 +21,7 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **Is it okay?** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. We [measured it once](evidence/wish-okay/README.md), and only our newest run had it.
+2. **Checking your wish.** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. We [measured it once](evidence/wish-okay/README.md), and only our newest run had it.
 3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
 4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
 5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.

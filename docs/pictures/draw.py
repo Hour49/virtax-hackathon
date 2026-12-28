@@ -169,7 +169,7 @@ def view(sheet, right, y, name, ink, above):
 
 # The website's two drawings (shapes.json, written by shapes.mjs from site/src/one-tree.js and one-diagram.js).
 
-# The phase "Is it okay?" in the pictures. On: the README's list of a wish has it as its second step, and the pictures
+# The phase "Checking your wish" in the pictures. On: the README's list of a wish has it as its second step, and the pictures
 # use that list's names and numbers.
 OKAY = True
 
@@ -217,7 +217,7 @@ STEPS = {
         ("Switch", "everybody at one moment"),
     ),
 }
-OKAY_STEP = ("Is it okay?", "a first wall: it can be fooled")
+OKAY_STEP = ("Checking your wish", "a first wall: it can be fooled")
 # Mira's wish, as the README has it.
 WISH = ("Show me who has", "missed two deadlines", "in a row.")
 DIM = "#7880b0"
@@ -279,7 +279,7 @@ def wishtree(okay=None):
     number = {name: at for at, name, _ in all_of}
     width, top, line = 1200, 50, 333  # where the trees begin, and the line that they stand on
     k = (line - top) / high
-    down, sky = 424, drawn["diagram"]["box"]  # where the diagram begins
+    down, sky = 436, drawn["diagram"]["box"]  # where the diagram begins, under the three lines of the second tree
     ground = down + SKY_OF_DIAGRAM
     height = down + sky[1]
     phases = tree["stages"]["4"]["places_okay" if okay else "places"]["phases"]
@@ -298,7 +298,7 @@ def wishtree(okay=None):
         f"button where it is typed: “{' '.join(WISH)}” "
         "Below the ground line, what runs behind it, on virtax: our server; the test, which fails without the wish and passes with it; the wish’s own machine; the door; and the database. "
         f"Numbers on the ways say where each step happens: {said}. Ask goes from Mira’s app to our server"
-        + (", where an AI is asked whether the wish is okay" if okay else "")
+        + (", where an AI checks the wish before anything is built" if okay else "")
         + ". The test first goes from our server to the test. Build goes from our server to the wish’s own machine. Try goes from "
         "that machine up to Mira’s app, and down through the door to the database. Keep is between Mira and the app.",
     )
@@ -310,9 +310,10 @@ def wishtree(okay=None):
 
     # One tree, four times: the wish behind the trunk, the tree, and what grows in front of it.
     sheet.defs += [f'<clipPath id="box"><rect width="{wide}" height="{high}"/></clipPath>', f'<g id="tree">{tree["crown"]}</g>']
-    # With "Is it okay?" nothing is copied at Ask: the copy comes after that question, as in the website's tree.
+    # With "Checking your wish" nothing is copied at Ask: the copy comes after that phase, as in the website's tree.
+    # Its name is long, so it has a line of its own under the second tree.
     twig = [f"{number['Ask']} Ask · a thin twig" + ("" if okay else ": a copy (a fork)")]
-    tried = [" · ".join(on_the_twig)] if not okay else [" · ".join(on_the_twig[:2]), " · ".join(on_the_twig[2:]) + " · on a copy (a fork)"]
+    tried = [" · ".join(on_the_twig)] if not okay else [on_the_twig[0], " · ".join(on_the_twig[1:]), "on a copy (a fork)"]
     stages = (
         ("1", "Mira’s wish", twig),
         ("4", "Tested, and tried", tried),
@@ -336,7 +337,7 @@ def wishtree(okay=None):
             for phase in phases:
                 px, py = at(phase["x"], phase["y"])
                 if phase["above"]:
-                    # "Is it okay?" stands close to the next number on the twig, so it is lifted above it
+                    # "Checking your wish" stands close to the next number on the twig, so it is lifted above it
                     sheet.add(f'<path d="M{n(px)} {n(py)}v-22" stroke="{ON_SKY}" stroke-width="2"/>')
                     py -= 30
                 disc(sheet, px, py, phase["n"], WHOSE["everyone"], ON_SKY, ON_SKY, r=12, size=15)
@@ -482,7 +483,7 @@ def texts_wanted():
     WANTED = set()
     for make in PICTURES.values():
         make()
-    # both settings of "Is it okay?", so that the setting alone can be changed, without letters.py
+    # both settings of "Checking your wish", so that the setting alone can be changed, without letters.py
     wishtree(okay=not OKAY)
     wanted, WANTED = WANTED, None
     return wanted
