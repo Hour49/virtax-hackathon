@@ -111,7 +111,7 @@ window.FILM = {
           0.4
         ],
         [
-          "Is it okay?",
+          "Checking your wish",
           3.617
         ],
         [

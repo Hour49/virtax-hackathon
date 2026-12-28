@@ -36,7 +36,7 @@
       "id": "wish",
       "lines": [
         {"id": "w1", "phase": "Ask", "sub": "She asks, and her sentence goes to our server."},
-        {"id": "o1", "if": {"okay": true}, "phase": "Is it okay?", "gap": 0.7, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
+        {"id": "o1", "if": {"okay": true}, "phase": "Checking your wish", "gap": 0.7, "sub": "First an AI looks at the wish, and stops what looks meant to harm. | It can be fooled, so it is only the first wall."},
         {"id": "w2", "phase": "The test first", "gap": 1.0, "sub": "The test comes first: an AI turns her words into a test."},
         {"id": "w3", "gap": 0.8, "sub": "It has to fail on the normal app, or it proves nothing."},
         {"id": "w4", "phase": "Build", "gap": 1.0, "sub": "Then the AI builds the change."},

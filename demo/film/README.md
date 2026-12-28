@@ -11,9 +11,7 @@ first shot: made in the panel beside the app, on virtax with the real AI, on 28 
 long. Its frames were looked at in a sheet, and a speech recognition wrote down its sound, which a script compared
 with the film's words (below). Nobody has heard it. The first render, a draft of 177.6 seconds, had four stills in
 the place of that take. Since the draft the switch no longer says that each answered save is there once, because
-the kill says it one shot on, and its take ends 3.2 s earlier; two pictures were mended. The film calls the second
-phase of a wish "Is it okay?", as the panel in its take does; the website and the README call it "Checking your
-wish" since that evening. Nothing here is online.
+the kill says it one shot on, and its take ends 3.2 s earlier; two pictures were mended. Nothing here is online.
 
 **Why a sixth cut.** The fifth showed four people, three wishes and a run's 168 machines, and the owner found it
 hard to understand at a first glance. The sixth follows Mira, a teacher, and her one wish from the first second to
@@ -33,7 +31,7 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 
 | File | What it is |
 |---|---|
-| `film.json` | The scenes, the sentences (`sub` is shown, `say` is spoken when the voice needs another spelling), the moments of a recording that a sentence has to meet (`at`), the phase that begins with a sentence (`phase`), the few sounds, and two settings (`with`): `okay`, for the phase "Is it okay?", and `shared`, which is "next" until others can use a branch. A sentence with `if` is in the film only when the setting says the same |
+| `film.json` | The scenes, the sentences (`sub` is shown, `say` is spoken when the voice needs another spelling), the moments of a recording that a sentence has to meet (`at`), the phase that begins with a sentence (`phase`), the few sounds, and two settings (`with`): `okay`, for the phase "Checking your wish", and `shared`, which is "next" until others can use a branch. A sentence with `if` is in the film only when the setting says the same |
 | `tools/film.py` | `speak` makes one WAV per sentence, also for those that a setting leaves out; `place` writes `assets/film.js`, `compositions/subs.html` and the marked part of `index.html`; `times` only prints. It refuses sentences that overlap or have less than 0.3 s between them (also from one scene to the next), a subtitle above 17 signs a second, and a film above 178 s |
 | `tools/heard.py` | `TRANSCRIPT.json CUT.wav`: compares what a speech recognition wrote down from a finished cut with the words that the voice was asked to say, word by word, and measures the silence between each two sentences in the cut's sound |
 | `tools/drawings.py` | `FOLDER`: copies the website's two drawings, `site/src/one-tree.js` and `one-diagram.js`, into `assets/` as plain scripts. It changes how they are loaded and nothing else: a drawing is changed in the website's file, never here |
@@ -72,11 +70,10 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
   few signs of its own to the diagram, each with its word: a wall round the wish's machine, "no internet", "no
   database", the door with "only what Mira may see", and a red line for a version that asks for another person's
   data. That line ends at the door and says "refused": it never reaches the database.
-- **The phase "Is it okay?"** has run on virtax in two runs, both of 28 December 2026: the run of the first
+- **The phase "Checking your wish"** has run on virtax in two runs, both of 28 December 2026: the run of the first
   shot's take, where its name stands in the panel while she waits, and one run before it
   (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`). The wish's line of origin says that. The update,
-  the switch and the kill that the film shows, of 25 December, are from before the check. Since that evening the phase is called
-  "Checking your wish"; the film keeps the name that its take shows.
+  the switch and the kill that the film shows, of 25 December, are from before the check.
 - **The update** is a replay of run 16 of 25 December 2026
   (`evidence/golden-2/results/golden-2-2026-12-25-072530.txt`), for the wish `missed-deadlines` of `teacher-1`, who
   is Mira Lumen: the first try failed its own test at a page that answered 502, the second was written again and
@@ -133,7 +130,7 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
 - `check`, on the film as it is now: ok, no error. Its warnings that stay: the line of origin and the name of the
   view are 24 px (22 px where a line of origin needs two lines), and the diagram's numbers 26 px, under the tool's
   floor of 28 px for a phone; some of the tree's and the diagram's labels stand for less time than their words need
-  while the drawing moves on; and once nothing moves for 3.2 seconds, during the first sentence of "Is it okay?".
+  while the drawing moves on; and once nothing moves for 3.2 seconds, during the first sentence of "Checking your wish".
 - **The draft render** (177.6 s, 1920x1080, 21,717,799 bytes, sha256
   `fe02959615df2a946f1c9a449d5c721590abc72d8314694f092c79413d0efb1f`; not in the repository) was looked at in a
   sheet of 45 frames, one every four seconds, and at three places large. It showed one mistake, which is mended:

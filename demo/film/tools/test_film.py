@@ -298,12 +298,12 @@ class TheFilmItself(unittest.TestCase):
     def test_the_phases_are_the_ones_of_the_one_explanation_in_their_order(self):
         every = film.read_film(every=True)
         named = lambda scene: [line["phase"] for line in next(s for s in every["scenes"] if s["id"] == scene)["lines"] if "phase" in line]
-        self.assertEqual(named("wish"), ["Ask", "Is it okay?", "The test first", "Build", "Try", "Keep"])
+        self.assertEqual(named("wish"), ["Ask", "Checking your wish", "The test first", "Build", "Try", "Keep"])
         self.assertEqual(named("update") + named("switch"), ["Copy", "Move", "Compare", "Decide", "Switch"])
-        # "Is it okay?" is not said as existing before it is: it comes and goes with its setting
-        okay = next(line for scene in every["scenes"] for line in scene["lines"] if line.get("phase") == "Is it okay?")
+        # "Checking your wish" is not said as existing before it is: it comes and goes with its setting
+        okay = next(line for scene in every["scenes"] for line in scene["lines"] if line.get("phase") == "Checking your wish")
         self.assertEqual(okay["if"], {"okay": True})
-        self.assertNotIn("Is it okay?", [line.get("phase") for scene in self.film["scenes"] for line in scene["lines"]] if not self.film["with"]["okay"] else [])
+        self.assertNotIn("Checking your wish", [line.get("phase") for scene in self.film["scenes"] for line in scene["lines"]] if not self.film["with"]["okay"] else [])
 
     def test_the_shared_branch_is_next_until_its_setting_says_real(self):
         every = film.read_film(every=True)
@@ -481,7 +481,7 @@ class TheNumbers(unittest.TestCase):
         (name,) = [line["phase"] for scene in every["scenes"] for line in scene["lines"] if line["id"] == "o1"]
         in_words = {"one": 1, "two": 2, "three": 3}
         ((runs, day),) = re.findall(
-            rf'the check "{re.escape(name)}": in (\w+) runs on virtax, (\d+) December 2026, one of them the first shot’s take ·', self.scene("wish")
+            rf'the phase "{re.escape(name)}": in (\w+) runs on virtax, (\d+) December 2026, one of them the first shot’s take ·', self.scene("wish")
         )
         # a stored run on virtax in which the AI was asked whether the wish is okay, and that passed
         asked = [
