@@ -21,7 +21,7 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 | Ten wishes, our own builder | Containers: 9 of 10 came out | Only 2 or 3 of the ten were right in every line |
 | Planted faults | Containers: 19 of 20 noticed (17 before a rule that we wrote afterwards) | 7 of 20 harmless changes stopped by mistake, a person is asked about 12 more, and only 18 of 20 faulty versions are stopped |
 | Four people's machines sleep and wake | virtax, one run: each came back to their wish and the last save | It saved little memory (365 MiB, asleep 322, 402 when all were back) and took storage |
-| A shared branch (spec 13), school app | virtax, 28 December: one run, passed, 82 checks (62 of the script, 20 in Chromium). One person joined, in a machine of their own | Once, one wish, one who joined. Test programs, the owner's yes too: nobody judged the code. Two of the AI's answers were kept ones. "At most five", an update of a shared branch and a harmful change that is shared: tested offline only. Never "shared machine" |
+| A shared branch (spec 13), school app | virtax, 28 December: one run, passed, 82 checks (62 of the script, 20 in Chromium). One person joined, in a machine of their own | Once, one wish, one who joined. Test programs, the owner's yes too: nobody judged the code. Two of the AI's answers were kept ones. "At most five" and an update of a shared branch: tested offline only. A harmful change that is shared: not tried at all. Never "shared machine" |
 
 ## Rules that still bind
 
