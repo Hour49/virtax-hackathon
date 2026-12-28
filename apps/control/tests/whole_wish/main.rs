@@ -14,6 +14,7 @@ mod docker;
 #[path = "../golden_1/live/line.rs"]
 mod line;
 mod person;
+mod second_app;
 mod stage;
 mod stands;
 #[path = "../whole_update/virtax.rs"]
@@ -205,13 +206,13 @@ fn everything(server: &Server) -> BTreeSet<String> {
 }
 
 /// Until nobody works on it any more. The others stay on the normal app all the time.
-async fn sends_the_wish(author: &mut Person, others: &mut [Person]) -> Page {
+async fn sends_the_wish(author: &mut Person, words: &str, others: &mut [Person]) -> Page {
     let ours = author.opens_ours().await;
     // The bar calls it that for whoever has no wish yet.
     let wishes = author.follows(&ours, "Make a wish").await;
     assert_eq!(wishes.heading(), "Make a wish");
     let mut page = author
-        .presses(&wishes, "Send my wish", &[("words", WISH)])
+        .presses(&wishes, "Send my wish", &[("words", words)])
         .await;
     let (since, mut last) = (Instant::now(), String::new());
     loop {
@@ -261,7 +262,7 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     assert_eq!(not_on_the_main_app(&server), "");
     let before = everything(&server);
 
-    let page = sends_the_wish(&mut author, &mut others).await;
+    let page = sends_the_wish(&mut author, WISH, &mut others).await;
     assert_eq!(page.heading(), READY, "{}", page.text());
     let questions = ["wish-check-2", "wish-code-3", "wish-cards-1"];
     assert_eq!(asked(&server), questions);
@@ -323,7 +324,7 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
 async fn fails_its_own_test(server: Arc<Server>, open: Arc<Open>) {
     let mut author = Person::signs_in(AUTHOR, open.address).await;
     is_the_normal_app(&author.opens_the_app().await);
-    let page = sends_the_wish(&mut author, &mut []).await;
+    let page = sends_the_wish(&mut author, WISH, &mut []).await;
     let all = asked(&server);
     let text = page.text();
     assert_eq!(
@@ -426,6 +427,25 @@ async fn a_sentence_becomes_an_app_of_ones_own_through_the_live_wiring() {
 #[ignore = "needs the images of whole-wish.sh"]
 async fn a_change_that_fails_the_wishs_own_test_is_never_ready_to_try() {
     on_the_stage(fails_its_own_test).await;
+}
+
+/// `whole-wish.sh package`: the same `control` with an app that isn't the class app (spec 10).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn the_second_app_runs_from_its_package_through_the_live_wiring() {
+    on_the_stage(second_app::people_work_in_their_teams).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn a_sentence_becomes_an_app_of_ones_own_in_the_second_app() {
+    on_the_stage(second_app::from_the_sentence_to_the_yes).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_try() {
+    on_the_stage(second_app::fails_its_own_test).await;
 }
 
 /// For the people and the owner of `evidence/golden-1`, who are other programs: a wish, and then release 2.
