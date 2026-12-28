@@ -458,7 +458,8 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
 /// ledger end at once, and say why.
 #[test]
 fn the_program_of_the_live_update_is_refused_while_another_one_has_the_ledger() {
-    // cargo builds the examples with the tests, but names them to nobody.
+    // cargo builds the examples with all the tests, but names them to nobody. `--test program` alone builds none, and
+    // then this can start an old one: run what the message below says first.
     let ours = std::env::current_exe().unwrap();
     let mut places = ours
         .ancestors()
@@ -471,6 +472,7 @@ fn the_program_of_the_live_update_is_refused_while_another_one_has_the_ledger() 
     let settings = silent.settings(&ledger).to_string();
     let profile = profile(&folder, "live-update.json", &settings);
     let _another = Alone::with(&ledger).unwrap();
+    let hint = "Is it an old one? cargo build -p control --example golden-2-live";
     for what in ["serves", "wishes"] {
         let mut command = Command::new(&live);
         command.env_clear().arg(&profile).arg(what);
@@ -479,15 +481,19 @@ fn the_program_of_the_live_update_is_refused_while_another_one_has_the_ledger() 
         let mut program = Program(with_secrets(command).spawn().unwrap());
         // virtax never answers, so without the lock `serves` would stay there.
         while program.0.try_wait().unwrap().is_none() {
-            assert!(silent.virtax.accept().is_err(), "{what} asked virtax");
+            assert!(
+                silent.virtax.accept().is_err(),
+                "{what} asked virtax. {hint}"
+            );
             std::thread::yield_now();
         }
         let mut error = String::new();
         let mut output = program.0.stderr.take().unwrap();
         output.read_to_string(&mut error).unwrap();
-        assert_eq!(program.0.wait().unwrap().code(), Some(1), "{what}: {error}");
+        let code = program.0.wait().unwrap().code();
+        assert_eq!(code, Some(1), "{what}: {error}{hint}");
         let sentence = format!("the ledger {} is in use", ledger.display());
-        assert!(error.starts_with(&sentence), "{what}: {error}");
+        assert!(error.starts_with(&sentence), "{what}: {error}{hint}");
     }
 }
 
