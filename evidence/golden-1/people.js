@@ -15,6 +15,7 @@
 // to "@ stopped PERSON" is the reason that `control` has written down, or nothing. The page has to say the sentence of that reason.
 // If the TEACHER is also the first of PEOPLE, she makes the wish herself: who has missed two deadlines in a row. Then PEOPLE has only two names, and nobody
 // says no. Before her wish she sets two tasks that are over a few minutes later. One pupil hands in both, another one none, and only that one may be on her page.
+// With WIDGET=yes this teacher asks, tries and keeps in the small panel beside the app (spec 12), and in no page of ours on `manage`.
 // With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. With UPDATE=yes the film goes on until this
 // person has opened the app after it. A pointer is drawn into that tab, because Chromium films none. All checks stay the same.
 import assert from "node:assert/strict";
@@ -29,10 +30,11 @@ const LOOKS = Number(process.env.LOOKS ?? 1);
 /** Makes a wish and says yes. Never makes one. Makes the same wish and says no, if there is a third one. */
 const [YES, STAYS, NO] = (process.env.PEOPLE ?? "parent-1 pupil-3 parent-2").split(" ");
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED } = process.env;
+const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED, WIDGET } = process.env;
 assert.ok(TEACHER || COLLEAGUE || ROWS, "TEACHER, COLLEAGUE or ROWS has to say what the page of the wish shows");
 assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
 assert.ok(NO || YES === TEACHER, "PEOPLE needs a third name, unless the teacher makes the wish");
+assert.ok(!WIDGET || YES === TEACHER, "WIDGET is only for a teacher who makes the wish");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
 const OLD_TASK = "Observe the winter sky";
@@ -80,6 +82,16 @@ const OURS = [
   "One moment, we are updating",
   "This is taking longer than usual",
 ];
+/** The states of the widget's panel while a wish is open (spec 12, "The piece"), and what the pages of ours call them. */
+const IN_THE_WIDGET = {
+  line: "Your wish is in line",
+  working: "We are working on your wish",
+  waits: "Your wish has to wait",
+  ready: READY,
+  no: "We didn't build this wish",
+  old: "The app has changed since your wish",
+  over: "This wish is over",
+};
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const answers = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
@@ -142,6 +154,7 @@ class Person {
   }
 
   async comes() {
+    this.hasTheWidget = Boolean(WIDGET) && this.name === YES;
     this.isFilmed = Boolean(FILM) && this.name === YES;
     // The film of the teacher's wish is 1920 by 1080, as demo/film wants it.
     const height = this.isFilmed && wishesHerself ? 720 : 800;
@@ -367,25 +380,71 @@ class Person {
     mayNotHave(seen.length, `${this.name} has "${seen}" in the tab that is still open`);
   }
 
+  async writes(field, words) {
+    if (this.film) await this.film.types(field, words);
+    else await field.fill(words);
+    await this.film?.isDrawn();
+  }
+
   async sendsTheWish(words = WORDS) {
     this.wishing = await this.tab();
     const tab = this.wishing;
     if (this.isFilmed) this.film = await film.films(tab, FILM);
     await goes(tab, app);
+    if (this.hasTheWidget) return this.sendsItInTheWidget(words);
     // Our bar calls it that for whoever has no wish yet.
     await this.clicks(tab, tab.getByRole("link", { name: "Make a wish", exact: true }));
     this.film?.marks("Make a wish");
-    const field = tab.locator('form[action="/wish"] textarea');
-    if (this.film) await this.film.types(field, words);
-    else await field.fill(words);
-    await this.film?.isDrawn();
+    await this.writes(tab.locator('form[action="/wish"] textarea'), words);
     await this.clicks(tab, tab.getByRole("button", { name: "Send my wish" }));
     this.film?.marks("Send");
     await tab.locator("h1", { hasNotText: "Make a wish" }).waitFor();
   }
 
+  /** What the panel of the widget shows, once it is one of these states. */
+  piece(...states) {
+    return this.wishing.locator(states.map((state) => `section.wish[data-state="${state}"]`).join(", "));
+  }
+
+  async sendsItInTheWidget(words) {
+    const tab = this.wishing;
+    await this.clicks(tab, tab.locator(".wish-button"));
+    this.film?.marks("Make a wish");
+    await this.writes(this.piece("write").locator("textarea"), words);
+    await this.clicks(tab, this.piece("write").getByRole("button", { name: "Send", exact: true }));
+    this.film?.marks("Send");
+    await this.piece("line", "working").waitFor();
+  }
+
+  /** The panel asks our server by itself, so the page is not loaded again. */
+  async waitsInTheWidget() {
+    const [begun, states] = [Date.now(), []];
+    let since = 0;
+    for (;;) {
+      const state = await this.piece(...Object.keys(IN_THE_WIDGET)).getAttribute("data-state");
+      if (state !== states.at(-1)) {
+        states.push(state);
+        since = Date.now();
+        console.log(`${String(since - begun).padStart(7)} ms  ${this.name}: ${IN_THE_WIDGET[state]} (in the widget)`);
+        this.film?.marks(`the page says: ${IN_THE_WIDGET[state]}`);
+      }
+      if (!["line", "working", "waits"].includes(state)) break;
+      assert.ok(Date.now() - begun < LONGEST_WISH, `it takes too long: ${states}`);
+      const isStuck = state === "waits" && (states.filter((one) => one === "waits").length >= MOST_WAITS || Date.now() - since > LONGEST_WAIT);
+      assert.ok(!isStuck, `the wish waits and doesn't go on: ${states}`);
+      await pause(500);
+    }
+    const text = (await this.piece(states.at(-1)).innerText()).replace(/\s+/g, " ").trim();
+    if (states.at(-1) !== "ready") console.log(`            ${this.name} was told: ${text}`);
+    await this.picture(this.wishing, states.at(-1) === "ready" ? "ready" : "not-built");
+    assert.equal(states.at(-1), "ready", text);
+    ok(`${this.name}: the wish is ready to try`);
+    return text;
+  }
+
   /** Until the page says how the wish ended, without a click in between. The answer is what stands there. */
   async waitsForTheWish(wanted = READY) {
+    if (this.hasTheWidget) return this.waitsInTheWidget();
     const tab = this.wishing;
     const address = tab.url();
     assert.ok(!isAnError(address), "the answer to the wish did not arrive, and a form is not sent twice");
@@ -426,7 +485,7 @@ class Person {
     const tab = this.wishing;
     await this.clicks(tab, tab.getByRole("link", { name: "Try it", exact: true }));
     this.film?.marks("Try it");
-    await tab.getByRole("heading", { name: "You are trying a new version" }).waitFor();
+    await (this.hasTheWidget ? this.piece("trying") : tab.getByRole("heading", { name: "You are trying a new version" })).waitFor();
     this.tried = await this.sees(tab, marks);
     this.film?.marks("the new page stands");
     await this.picture(tab, "tries");
@@ -447,6 +506,17 @@ class Person {
     if (this.film && !UPDATE) await this.endsTheFilm();
   }
 
+  /** The button counts only after it was in sight for half a second, and Playwright waits for that. */
+  async keepsItInTheWidget() {
+    const tab = this.wishing;
+    await this.clicks(tab, this.piece("trying").getByRole("button", { name: "Keep it", exact: true }));
+    this.film?.marks("Keep it");
+    await tab.waitForURL(app);
+    await this.piece("kept", "mine").waitFor();
+    ok(`${this.name} pressed "Keep it", and their own app opened`);
+    await this.picture(tab, "decided");
+  }
+
   async endsTheFilm() {
     console.log(`            the wish of ${this.name} is on film: ${await this.film.ends()} pictures`);
     this.film = undefined;
@@ -454,7 +524,7 @@ class Person {
 
   /** In the tab of the film, after the yes: their own app, with the new page in it. */
   async showsTheirApp(marks) {
-    await goes(this.wishing, app);
+    if (!this.hasTheWidget) await goes(this.wishing, app);
     assert.deepEqual(await this.sees(this.wishing, marks), this.tried);
     this.film.marks("the own app stands");
     await this.film.isDrawn();
@@ -671,7 +741,8 @@ async function goldenPath() {
   if (wishesHerself) await yes.setsWhatIsMissed(pupil);
 
   const marks = await asksFor(yes);
-  await yes.decides("Yes, keep it", "Keep it", "This is your app now");
+  if (yes.hasTheWidget) await yes.keepsItInTheWidget();
+  else await yes.decides("Yes, keep it", "Keep it", "This is your app now");
   if (yes.film) await yes.showsTheirApp(marks);
   await hasItsOwn(marks, "after the yes", "own");
   for (const one of [stays, no]) await one?.hasTheNormalApp(marks, "after the yes");

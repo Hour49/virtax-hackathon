@@ -21,7 +21,8 @@
 #
 # WISHER=teacher-1 with UPDATE=yes is the run for the film (demo/film): the teacher makes the only wish, "Show me who has missed two deadlines in a row.",
 # one pupil never makes one, and nobody says no. She sets two tasks before it, and the wish waits until both are over (people.js). With FILM=yes her tab
-# is filmed from the empty page until she has opened the app after the update. Its results are called film-DATE-TIME.
+# is filmed from the empty page until she has opened the app after the update. Its results are called film-DATE-TIME. With WIDGET=yes she does it all in
+# the panel beside the app (spec 12), and without it on our pages.
 #
 # APP=team-app is the same with the second app (guests/team-app), which `control` knows only from its package (spec 10). A guest of a team
 # makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
@@ -204,7 +205,7 @@ part "$people_here, and the wish \"$WORDS\""
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
 most_seconds=4500
 [ -z "$UPDATE" ] || most_seconds=$((most_seconds + LONGEST * 60))
-export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS${REFUSER:+ $REFUSER}" HANDED_IN UPDATE STOPPED
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS${REFUSER:+ $REFUSER}" HANDED_IN UPDATE STOPPED WIDGET="${WIDGET:-}"
 FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 

@@ -59,7 +59,7 @@ PUBLIC=127.0.0.1:$(sed 's/.*:\([0-9]*\).*/\1/' <<<"$address")
 database=$(live_database)
 
 part "$case: the people, a wish, and release 2"
-export TEACHER=teacher-1 PEOPLE="$AUTHOR pupil-3${REFUSER:+ $REFUSER}" HANDED_IN=never UPDATE
+export TEACHER=teacher-1 PEOPLE="$AUTHOR pupil-3${REFUSER:+ $REFUSER}" HANDED_IN=never UPDATE WIDGET="${WIDGET:-}"
 FILM=$FILM start_people 2000 "$address" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 part "$case: at the end"
