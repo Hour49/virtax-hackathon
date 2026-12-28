@@ -124,9 +124,11 @@ impl Updates {
     ) -> Result<(), Halt> {
         match self.ask(world, asked).await.map_err(not_now)? {
             Says::Passed => Ok(()),
-            Says::Failed(_) | Says::Silent(_) | Says::TooSlow | Says::Unsure { .. } => {
-                Err(not_now("the new app does not pass now"))
-            }
+            Says::Failed(_)
+            | Says::Silent(_)
+            | Says::TooSlow
+            | Says::NoCheck { .. }
+            | Says::Unsure { .. } => Err(not_now("the new app does not pass now")),
         }
     }
 

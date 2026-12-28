@@ -362,7 +362,7 @@ impl Mixed {
             match says(run, check, number) {
                 Says::Passed => {}
                 Says::Failed(_) => return Err(failed()),
-                Says::Silent(_) | Says::TooSlow | Says::Unsure { .. } => {
+                Says::Silent(_) | Says::TooSlow | Says::NoCheck { .. } | Says::Unsure { .. } => {
                     return Err(Stop::Unknown);
                 }
             }

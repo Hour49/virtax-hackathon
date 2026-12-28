@@ -4,11 +4,12 @@
 use crate::tree::Tree;
 use control::wiring::facts::{Comparing, WithFacts};
 use control::wiring::releases::ReleaseFolder;
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use yours_core::formats::check::Action;
+use yours_core::formats::check::{Action, Step};
 use yours_core::ports::updates::{FourWay, ReleaseError, Releases};
 use yours_core::ports::versions::CheckError;
 use yours_testkit::answers::FakeObservations;
@@ -148,6 +149,48 @@ async fn no_update_begins_to_a_release_that_the_owner_has_said_nothing_about() {
         };
         assert!(why.contains("release-2.facts.json"), "{why}");
         assert!(why.contains(wanted), "{why}");
+    }
+}
+
+/// Otherwise the owner would hear it only after the copy, and the machines would have been started for nothing.
+#[tokio::test]
+async fn no_update_begins_to_a_release_with_more_steps_than_we_play() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = Arc::new(ReleaseFolder::new(releases.clone()));
+    let id = release("release-2");
+    let checks = folder.release(&id).await.unwrap().owner_checks;
+    let does = |step: &&Step| matches!(step, Step::Do(_));
+    let scenes = checks.iter().flat_map(|check| check.scenes.as_slice());
+    let of_the_checks = scenes.flat_map(|scene| scene.steps.as_slice().iter().filter(does));
+    let of_the_checks = of_the_checks.count();
+    assert!(of_the_checks > 0);
+
+    let file = releases.join("release-2.facts.json");
+    let mut facts: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let one = facts["journeys"][0].clone();
+    let who = one["scenes"][0]["as"].clone();
+    let page = facts["known_pages"][0].clone();
+    for (steps, is_over) in [(2_000, false), (2_001, true)] {
+        let opens = vec![json!({ "open": page }); steps - of_the_checks];
+        // A scene has at most 50.
+        let journeys = opens.chunks(50).enumerate().map(|(number, opens)| {
+            let mut journey = one.clone();
+            journey["id"] = json!(format!("journey-{number}"));
+            journey["scenes"] = json!([{ "as": who, "steps": opens }]);
+            journey
+        });
+        facts["journeys"] = journeys.collect();
+        fs::write(&file, facts.to_string()).unwrap();
+        let answer = WithFacts(folder.clone()).release(&id).await;
+        if !is_over {
+            assert!(answer.is_ok(), "{answer:?}");
+            continue;
+        }
+        let Err(ReleaseError::Damaged { why }) = answer else {
+            panic!("{answer:?}")
+        };
+        assert!(why.contains("2001 steps") && why.contains("2000"), "{why}");
     }
 }
 

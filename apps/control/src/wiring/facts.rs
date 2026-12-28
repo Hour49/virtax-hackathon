@@ -51,7 +51,8 @@ impl ReleaseFolder {
 }
 
 /// The releases that an update can go to: the owner has said something about their app too. So an update without
-/// that is refused before it begins, and not at its first comparison.
+/// that is refused before it begins, and not at its first comparison. The same goes for more steps than the comparison
+/// plays.
 pub struct WithFacts(pub Arc<ReleaseFolder>);
 
 impl WithFacts {
@@ -71,7 +72,16 @@ impl Releases for WithFacts {
     fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
         Box::pin(async move {
             let release = self.0.release(id).await?;
-            self.facts(id).await?;
+            let facts = self.facts(id).await?;
+            let checks = &release.owner_checks;
+            facts
+                .can_be_played(checks, &Limits::default())
+                .map_err(|error| {
+                    damaged(match error {
+                        CheckError::BadCheck { why } => why,
+                        error => error.to_string(),
+                    })
+                })?;
             Ok(release)
         })
     }

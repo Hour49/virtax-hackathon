@@ -109,7 +109,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | The check without the wish | Unsure |
 | The check with its old labels, before a try that gets a new label | No clear answer ("The proof") |
 | On the old version | Nobody knows if it is safe |
-| The owner's checks on the plain new app | "Not now" |
+| The owner's checks on the plain new app | "Not now". One that can't be used there is something else: the update stops, and the owner reads why |
 
 **Does the check still prove something?** The check of a wish was frozen because it failed on the app without the wish ([04](04-wish-builder.md)). A new release can change that: it does the thing by itself now, or it shows the words that the check looks for. Then the check passes on every rebuilt version, also on one that has lost the wish. So after its own check has passed, the run asks the same check once more **without the wish**: in a fresh world with the invented school and the app that the new version is built on, which is the plain new app or the new version of its parent. Only both answers together are "its own check has passed", and only then it is stored.
 
@@ -248,6 +248,8 @@ To give something back, the run reads the row again, because the failure may hav
 - If the platform can't say how much room there is, no update begins.
 
 The owner reads: "An update needs 3840 MiB of memory at the same time, and the server has 2304 MiB. So no update has begun."
+
+**Does the release have more steps than we play?** The checks of its owner and all journeys are counted when the owner presses "Begin" (`WithFacts`), and a release with more than 2,000 is refused with both numbers. Until 28 December 2026 nobody counted before the copy. The first update of the second app had 1,122 steps where 400 were allowed, and it tried again and again without an end. The recorder still counts, as a second wall.
 
 The room can still go away later, when many people come. Then the update waits as before, and the owner can stop it.
 
@@ -510,7 +512,7 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **Style files** are recorded whole, by the address that the page or the file names: those that the page links, and those that a `style` element or another style file imports, each once. They are found as a browser finds them, also with `..` in the address, which a link may not have (`contracts/check`). They are asked for as a browser does it, so they use up no form ID. A file counts only if a browser would use it, with a status from 200 to 299 and the type `text/css`. Otherwise it is not there. If one gives no answer, the step has no answer. If one is too large, or there are more than 20, the page is too much.
 
-**Limits (starting values):** 400 steps in all journeys together, 10 minutes, and 32 MiB of pages and style files for each world. With more steps nothing is sent. After the time no new request begins, and the runs are cut off. A world that sends more than its share is cut off alone. So a hostile version can make itself unsure, and no more.
+**Limits (starting values):** 400 steps in all journeys together for each version, 10 minutes, and 32 MiB of pages and style files for each world. The plain new app next to itself (below) may have 2,000 steps, with the same 10 minutes and 32 MiB. The two numbers differ because they are about different things: a version's comparison plays only the journeys of the people in its wish, comes again for every version and every round, and a hostile version can make each step slow. Next to itself, the journeys of **everybody** are played, once for each update, and no version runs there. The second app has 60 people with a journey each, 1,122 steps with its owner's checks, and the class app has 201. With more steps nothing is sent. After the time no new request begins, and the runs are cut off. A world that sends more than its share is cut off alone. So a hostile version can make itself unsure, and no more.
 
 **What comes out.** "The same" is passed. "A person decides" is `LooksDifferent`. A cut-off run, a silent control and everything else that nobody knows is unsure, without a reason. The silence of the tested version alone is unsure with its place. A fault is failed with its place. If our own list of renames or of shared parts is wrong, that is our failure and an error, because testing again would not help and no version is at fault.
 
@@ -530,6 +532,7 @@ Every world has the same fixed time. `Observations` takes care of that.
 | Anything that doing it again would not change: a page, a save, a read or a step differs, or a page is too large, unreadable or shown to nobody | The update stops. The owner hears the journey, the step, and the page if it is on our own list. Nobody is moved |
 | All pages of one world together are over the limit of 32 MiB | The update stops, and the owner reads so. Asking again would not change it |
 | No answer in time, or a run was cut off for another reason | "Not now" |
+| The check can't be used: more steps than the limit, or one that sets a field twice on this page | The update stops, and the owner reads why. Asking again would not change it. The owner can begin again with a better release |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. And the first step of the wish's check that no world could do ("What nobody saw with live data"). They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
