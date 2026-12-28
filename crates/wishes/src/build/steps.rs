@@ -384,6 +384,11 @@ struct WishStep {
     does: Does,
 }
 
+/// The steps of a new wish.
+pub(super) fn plan(tools: &Arc<Tools>, asked: Asked) -> Vec<Box<dyn Step>> {
+    Plan::Today.steps(tools, asked)
+}
+
 impl WishStep {
     /// The wish waits. The runner keeps only a text, and nobody may log that, so the log hears the kind here.
     fn waits(&self, stop: Stop) -> StepError {

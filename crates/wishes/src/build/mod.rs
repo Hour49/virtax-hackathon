@@ -443,7 +443,7 @@ impl Builder {
             id,
             kind: KIND.to_owned(),
         };
-        Ok((new, Plan::Today.steps(&self.tools, asked)))
+        Ok((new, steps::plan(&self.tools, asked)))
     }
 }
 
