@@ -5,7 +5,7 @@ use crate::wiring::live::Platform;
 use crate::wiring::package::AppPackage;
 use std::sync::Arc;
 use std::time::Duration;
-use yours_adapter_postgres::app::{self, AppSeed};
+use yours_adapter_postgres::app;
 use yours_adapter_postgres::v1::school::{Seed, fill_machine};
 use yours_adapter_postgres::v1::{Login, Tunnel, Tunnels};
 use yours_adapter_virtax::Virtax;
@@ -16,6 +16,7 @@ use yours_core::operation::StepError;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::platform::Size;
+use yours_core::ports::updates::Releases;
 use yours_core::secret::Secret;
 use yours_updates::copy::{SchoolFiller, SchoolMachine, SchoolParts};
 
@@ -81,7 +82,8 @@ impl Tunnels for Databases {
 /// What a new database begins with.
 enum Begins {
     School(Seed),
-    App(AppSeed),
+    /// The releases say what they have changed since the first one.
+    App(Arc<AppPackage>, Arc<dyn Releases>),
 }
 
 /// Fills new databases.
@@ -104,8 +106,13 @@ impl SchoolFiller for Filler {
                 Begins::School(seed) => {
                     fill_machine(tunnels, machine, release, *seed, &starting, limit).await
                 }
-                Begins::App(seed) => {
-                    app::fill_machine(tunnels, machine, release, seed, &starting, limit).await
+                Begins::App(package, releases) => {
+                    let changes = package.changes_up_to(release, &**releases).await;
+                    let changes = changes.map_err(|error| StepError::Failed {
+                        why: error.to_string(),
+                    })?;
+                    let seed = package.seed(changes);
+                    app::fill_machine(tunnels, machine, release, &seed, &starting, limit).await
                 }
             };
             filled.map_err(|error| match error {
@@ -123,14 +130,14 @@ impl SchoolFiller for Filler {
 /// Makes the machine of a new live database, with the package or the school that the profile asks for.
 pub(super) fn live_school<P: Platform>(
     school: LiveSchool,
-    package: Option<&AppPackage>,
+    package: Option<(Arc<AppPackage>, Arc<dyn Releases>)>,
     platform: &Arc<P>,
     databases: &Databases,
     image: &ImageRef,
     size: Size,
 ) -> Arc<SchoolMachine> {
     let begins = match (package, school) {
-        (Some(package), _) => Begins::App(package.seed()),
+        (Some((package, releases)), _) => Begins::App(package, releases),
         (None, LiveSchool::Test) => Begins::School(Seed::Test),
         (None, LiveSchool::Demo) => Begins::School(Seed::Demo),
     };
@@ -139,15 +146,15 @@ pub(super) fn live_school<P: Platform>(
 
 /// Makes the databases of test worlds, with the data of the package if there is one.
 pub(super) fn test_worlds<P: Platform>(
-    package: Option<&AppPackage>,
+    package: Option<(Arc<AppPackage>, Arc<dyn Releases>)>,
     platform: &Arc<P>,
     databases: &Databases,
     image: &ImageRef,
     size: Size,
 ) -> Arc<SchoolMachine> {
     match package {
-        Some(package) => machines(
-            Begins::App(package.seed()),
+        Some((package, releases)) => machines(
+            Begins::App(package, releases),
             platform,
             databases,
             image,

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use yours_core::access::{Refusal, Role};
 use yours_core::app::{AppRead, AppWrite};
 use yours_core::formats::class_app_v1::ExtraValue;
-use yours_core::formats::release::OperationName;
+use yours_core::formats::release::{ContractName, OperationName};
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::live::{
     AccessChange, DataError, LiveStore, Names, ReleaseState, Saved, StoreError,
@@ -72,6 +72,15 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
 
 const REFUSED: DataError = DataError::Refused(Refusal::AppRule);
 
+/// Contract 1 of the club.
+pub fn in_v1() -> ContractName {
+    ContractName::new("club-v1").unwrap()
+}
+
+pub fn in_v2() -> ContractName {
+    ContractName::new("club-v2").unwrap()
+}
+
 fn name(operation: &str) -> OperationName {
     OperationName::new(operation).unwrap()
 }
@@ -113,7 +122,9 @@ fn role(id: u64, from: &str, to: &str) -> AppWrite {
 
 impl Setup {
     async fn read(&self, who: &Visitor, read: &AppRead) -> Result<Value, DataError> {
-        self.app.read_app(&who.arrive(), read, who.now).await
+        self.app
+            .read_app(&who.arrive(), &in_v1(), read, who.now)
+            .await
     }
 
     async fn sees(&self, who: &str, operation: &str) -> Vec<Value> {
@@ -129,7 +140,11 @@ impl Setup {
     async fn save(&self, who: &Visitor, write: &AppWrite) -> Result<Value, DataError> {
         let form = format!("{:?}", (write, who.now));
         let from = who.clone().sends(&form).arrive();
-        match self.app.save_app(&from, step(1), write, who.now).await? {
+        match self
+            .app
+            .save_app(&from, step(1), &in_v1(), write, who.now)
+            .await?
+        {
             Saved::Now(answer) => Ok(answer),
             Saved::Before(_) => panic!("nobody has sent this before"),
         }
@@ -422,7 +437,10 @@ async fn a_role_that_is_taken_away_counts_at_once(it: Setup) {
 async fn the_same_save_counts_once(it: Setup) {
     let ada = Visitor::new("ada").sends("one form");
     let new = game("north", "Once");
-    let first = it.app.save_app(&ada.arrive(), step(1), &new, ada.now).await;
+    let first = it
+        .app
+        .save_app(&ada.arrive(), step(1), &in_v1(), &new, ada.now)
+        .await;
     let Ok(Saved::Now(answer)) = first else {
         panic!("{first:?}")
     };
@@ -431,18 +449,30 @@ async fn the_same_save_counts_once(it: Setup) {
         .await
         .unwrap();
     let later = ada.now.plus(1);
-    let again = it.app.save_app(&ada.arrive(), step(1), &new, later).await;
+    let again = it
+        .app
+        .save_app(&ada.arrive(), step(1), &in_v1(), &new, later)
+        .await;
     assert_eq!(again, Ok(Saved::Before(answer)));
     assert_eq!(it.ids("ada", "games.list").await, [4, 1, 3, 5]);
     // An update too, although the value that was seen is no longer there.
     let bo = Visitor::new("bo").sends("one move");
     let moved = state(3, "planned", "played");
-    let first = it.app.save_app(&bo.arrive(), step(1), &moved, bo.now).await;
+    let first = it
+        .app
+        .save_app(&bo.arrive(), step(1), &in_v1(), &moved, bo.now)
+        .await;
     assert!(matches!(first, Ok(Saved::Now(_))), "{first:?}");
-    let again = it.app.save_app(&bo.arrive(), step(1), &moved, bo.now).await;
+    let again = it
+        .app
+        .save_app(&bo.arrive(), step(1), &in_v1(), &moved, bo.now)
+        .await;
     assert!(matches!(again, Ok(Saved::Before(_))), "{again:?}");
     // Another step of the same page is another save.
-    let second = it.app.save_app(&ada.arrive(), step(2), &new, ada.now).await;
+    let second = it
+        .app
+        .save_app(&ada.arrive(), step(2), &in_v1(), &new, ada.now)
+        .await;
     assert!(matches!(second, Ok(Saved::Now(_))), "{second:?}");
 }
 
@@ -450,16 +480,16 @@ async fn the_same_save_with_other_content_is_refused(it: Setup) {
     let ada = Visitor::new("ada").sends("one form").arrive();
     let now = school_time();
     it.app
-        .save_app(&ada, step(1), &game("north", "One"), now)
+        .save_app(&ada, step(1), &in_v1(), &game("north", "One"), now)
         .await
         .unwrap();
     let other = it
         .app
-        .save_app(&ada, step(1), &game("north", "Two"), now)
+        .save_app(&ada, step(1), &in_v1(), &game("north", "Two"), now)
         .await;
     assert_eq!(other, Err(DataError::OtherContent));
     let other = change("diary.create", json!({ "text": "One" }));
-    let other = it.app.save_app(&ada, step(1), &other, now).await;
+    let other = it.app.save_app(&ada, step(1), &in_v1(), &other, now).await;
     assert_eq!(other, Err(DataError::OtherContent));
     assert_eq!(it.ids("ada", "games.list").await, [4, 1, 3, 5]);
 }
@@ -469,17 +499,17 @@ async fn a_refused_save_leaves_its_name_free(it: Setup) {
     let now = school_time();
     let refused = it
         .app
-        .save_app(&bo, step(1), &game("north", "No"), now)
+        .save_app(&bo, step(1), &in_v1(), &game("north", "No"), now)
         .await;
     assert_eq!(refused, Err(REFUSED));
     let changed = it
         .app
-        .save_app(&bo, step(1), &state(1, "lost", "planned"), now)
+        .save_app(&bo, step(1), &in_v1(), &state(1, "lost", "planned"), now)
         .await;
     assert_eq!(changed, Err(DataError::Changed));
     let right = it
         .app
-        .save_app(&bo, step(1), &state(1, "played", "planned"), now)
+        .save_app(&bo, step(1), &in_v1(), &state(1, "played", "planned"), now)
         .await;
     assert!(matches!(right, Ok(Saved::Now(_))), "{right:?}");
 }
@@ -488,7 +518,7 @@ async fn a_closed_gate_stops_saves_and_not_reads(it: Setup) {
     let ada = Visitor::new("ada").sends("before").arrive();
     let before = game("north", "Before");
     it.app
-        .save_app(&ada, step(1), &before, school_time())
+        .save_app(&ada, step(1), &in_v1(), &before, school_time())
         .await
         .unwrap();
     it.state.close_gate(&World::Live).await.unwrap();
@@ -496,7 +526,10 @@ async fn a_closed_gate_stops_saves_and_not_reads(it: Setup) {
     let closed = Err(DataError::GateClosed);
     assert_eq!(it.saves("ada", &game("north", "Now")).await, closed);
     assert_eq!(it.saves("bo", &state(1, "played", "lost")).await, closed);
-    let again = it.app.save_app(&ada, step(1), &before, school_time()).await;
+    let again = it
+        .app
+        .save_app(&ada, step(1), &in_v1(), &before, school_time())
+        .await;
     assert_eq!(again, Err(DataError::GateClosed));
     assert_eq!(it.all().await, all);
     it.state.open_gate(&World::Live).await.unwrap();
@@ -849,6 +882,7 @@ pub struct Compared {
 pub async fn compare(
     seed: u64,
     requests: usize,
+    contract: &ContractName,
     one: &dyn AppStore,
     other: &dyn AppStore,
 ) -> Compared {
@@ -867,13 +901,19 @@ pub async fn compare(
         let from = Visitor::new(who).at(now).sends(&form.to_string()).arrive();
         let (asked, answers) = if dice.below(2) == 0 {
             let read = some_read(&mut dice);
-            let one = one.read_app(&from, &read, now).await.map(Saved::Now);
-            let other = other.read_app(&from, &read, now).await.map(Saved::Now);
+            let one = one
+                .read_app(&from, contract, &read, now)
+                .await
+                .map(Saved::Now);
+            let other = other
+                .read_app(&from, contract, &read, now)
+                .await
+                .map(Saved::Now);
             (format!("{read:?}"), (one, other))
         } else {
             let write = some_write(&mut dice, number);
-            let one = one.save_app(&from, step(1), &write, now).await;
-            let other = other.save_app(&from, step(1), &write, now).await;
+            let one = one.save_app(&from, step(1), contract, &write, now).await;
+            let other = other.save_app(&from, step(1), contract, &write, now).await;
             (format!("{write:?}"), (one, other))
         };
         assert_eq!(

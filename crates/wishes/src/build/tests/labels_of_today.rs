@@ -28,9 +28,10 @@ const WORK: [&str; 2] = ["Work", "What you did"];
 /// An answer that ends the wish.
 const NO: &str = r#"{"no":"scripts"}"#;
 
-fn written_down(setup: &Setup, id: &str, label_renames: Vec<LabelRename>) {
+/// It changes nothing.
+pub(super) fn plain_release(id: &str) -> NewRelease {
     let image = format!("app@sha256:{}", Hash::of(id.as_bytes()));
-    setup.fakes.releases.add(NewRelease {
+    NewRelease {
         id: release(id),
         previous: None,
         app: AppSource::Image {
@@ -41,7 +42,15 @@ fn written_down(setup: &Setup, id: &str, label_renames: Vec<LabelRename>) {
         contract: 1.try_into().unwrap(),
         keeps: vec![],
         renames: vec![],
+        label_renames: vec![],
+        endless_pages: [].into(),
+    }
+}
+
+fn written_down(setup: &Setup, id: &str, label_renames: Vec<LabelRename>) {
+    setup.fakes.releases.add(NewRelease {
         label_renames,
+        ..plain_release(id)
     });
 }
 

@@ -85,8 +85,8 @@ every step ([result](results/2026-12-25-082201.json), commit 39a6d459, one run).
 - **Once more on 25 December, with the owner's checks of #374** ([result](results/2026-12-25-002547.json), commit 71e54468). They read old rows on the pages of single tasks and type only in
   the invented school. The table is the same in every line. F06 is noticed by `work.json` now and no longer by `pages.json`, which doesn't open that page any more.
 - **A change that we dropped, 25 December.** If a version looks different after an update, the owner sees its old and its new pages side by side, four pairs at most. We wanted to show each
-  difference once, in eight pairs at most ([#334](https://github.com/Hour49/virtax-hackathon/pull/334)). Before it ran we wrote down [three conditions](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md),
-  and that we drop the change if one of them does not hold. In one run of the forty lines ([result](results/2026-12-25-055325.json)) two did not, by a [script](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/pairs.py) that counts them:
+  difference once, in eight pairs at most ([#334](https://github.com/Hour49/virtax-hackathon/pull/334)). Before it ran we wrote down [three conditions](EXPECTED-PAIRS.md),
+  and that we drop the change if one of them does not hold. In one run of the forty lines ([result](results/2026-12-25-055325.json)) two did not, by a [script](pairs.py) that counts them:
   - *Every place that differs is on a pair:* **no.** In H08, where the release now does by itself what the wish asked for, the eight pairs were used up, and the start page was on none.
   - *The 8 harmless changes that a person is asked about need at most 20 pairs together:* **no, they needed 27.**
   - *A page that shows the names of other pupils (F13) is not grouped with the right one:* yes. For this one the run was made without the rule about names (`ASK_ABOUT_NAMES=1`), because

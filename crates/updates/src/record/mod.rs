@@ -74,17 +74,25 @@ pub struct AppFacts {
     pub shared_parts: Vec<String>,
     /// As in `CompareInput`.
     pub known_pages: BTreeSet<String>,
+    /// As in `NewRelease`. Some of the known pages.
+    pub endless_pages: BTreeSet<String>,
 }
 
-/// So that a hostile version can't keep an update busy.
+/// So that a hostile version can't keep an update busy. Only the two `of_the_owner` are about no version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {
-    /// In all journeys together.
+    /// In all journeys together, for the comparison of one version.
     pub steps: usize,
+    /// The same for the plain new app next to itself. There the checks of the owner and the journeys of everybody are
+    /// played, once for each update, and no version has a say in it.
+    pub steps_of_the_owner: usize,
     /// No request begins after it.
     pub time: Duration,
     /// Pages and style files, for each world.
     pub bytes: usize,
+    /// The same for the plain new app next to itself. Pages grow with what people save, and an app that is over it can't
+    /// be updated any more.
+    pub bytes_of_the_owner: usize,
     /// Style files of one page, with the imported ones.
     pub styles: usize,
 }
@@ -94,8 +102,10 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             steps: 400,
+            steps_of_the_owner: 2_000,
             time: Duration::from_mins(10),
             bytes: 32 * 1024 * 1024,
+            bytes_of_the_owner: 64 * 1024 * 1024,
             styles: 20,
         }
     }
@@ -118,6 +128,40 @@ pub struct Recorder {
     outside: Outside,
     app: AppFacts,
     limits: Limits,
+}
+
+impl AppFacts {
+    /// Could the plain new app be played next to itself, with these checks of its release? If not, no update can go to
+    /// it, and that is known before the update begins.
+    pub fn can_be_played(&self, checks: &[Check], limits: &Limits) -> Result<(), CheckError> {
+        self.steps_of_the_owner(checks, limits).map(|_| ())
+    }
+
+    /// The owner's checks and then all journeys: everybody uses the plain new app.
+    fn steps_of_the_owner<'a>(
+        &'a self,
+        checks: &'a [Check],
+        limits: &Limits,
+    ) -> Result<Vec<Planned<'a>>, CheckError> {
+        let mut steps = Vec::new();
+        for (number, check) in (1..).zip(checks) {
+            plan_check(
+                &format!("{FROM_THE_OWNERS_CHECKS}{number}"),
+                check,
+                &mut steps,
+            )?;
+        }
+        for journey in &self.journeys {
+            plan_journey(journey, &mut steps);
+        }
+        let (count, most) = (steps.len(), limits.steps_of_the_owner);
+        if count > most {
+            return Err(bad(&format!(
+                "the owner's checks and journeys have {count} steps together, and an update plays at most {most}"
+            )));
+        }
+        Ok(steps)
+    }
 }
 
 fn check_journeys(journeys: &[Journey]) -> Result<(), BadJourney> {
@@ -222,12 +266,34 @@ impl Recorder {
         if share_a_machine(&two) {
             return Err(VisitError::NotATest.into());
         }
-        let steps = self.steps_of_the_owner(&twice.release.owner_checks)?;
+        let checks = &twice.release.owner_checks;
+        let steps = self.app.steps_of_the_owner(checks, &self.limits)?;
         let begin = self.outside.clock.now();
-        let mut two = two
-            .map(|world| World::new(&self.outside, &self.limits, begin, (&world.app, Side::New)));
+        let limits = Limits {
+            bytes: self.limits.bytes_of_the_owner,
+            ..self.limits.clone()
+        };
+        let mut two =
+            two.map(|world| World::new(&self.outside, &limits, begin, (&world.app, Side::New)));
         for step in &steps {
             play(&mut two, step).await?;
+        }
+        // How near it came to its limits. The pages are the owner's own app on a copy, and only their size is said.
+        let seconds = self.outside.clock.now().since(begin);
+        tracing::info!(
+            steps = steps.len(),
+            seconds,
+            bytes = ?two.each_ref().map(World::bytes),
+            "the plain new app was recorded twice"
+        );
+        // A second time would take as long again, for ever, and nobody has lost anything by a stop here.
+        let done = two.iter().map(World::done).min().unwrap_or_default();
+        if done < steps.len() && seconds > limits.time.as_secs() {
+            return Err(bad(&format!(
+                "after {} minutes, only {done} of {} steps were done, and there is no more time",
+                limits.time.as_secs() / 60,
+                steps.len()
+            )));
         }
         let [first, second] = two.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
@@ -295,29 +361,13 @@ impl Recorder {
         steps
     }
 
-    /// The same for the plain new app. Everybody uses it, so all journeys are played.
-    fn steps_of_the_owner<'a>(
-        &'a self,
-        checks: &'a [Check],
-    ) -> Result<Vec<Planned<'a>>, CheckError> {
-        let mut steps = Vec::new();
-        for (number, check) in (1..).zip(checks) {
-            plan_check(
-                &format!("{FROM_THE_OWNERS_CHECKS}{number}"),
-                check,
-                &mut steps,
-            )?;
-        }
-        for journey in &self.app.journeys {
-            plan_journey(journey, &mut steps);
-        }
-        self.if_not_too_many(steps.len())?;
-        Ok(steps)
-    }
-
-    fn if_not_too_many(&self, steps: usize) -> Result<(), CheckError> {
-        if steps > self.limits.steps {
-            return Err(bad("the journeys have too many steps"));
+    fn if_not_too_many(&self, count: usize) -> Result<(), CheckError> {
+        let most = self.limits.steps;
+        if count > most {
+            return Err(bad(&format!(
+                "the check of the wish and the journeys have {count} steps together, and at most {most} are played for a \
+                 version"
+            )));
         }
         Ok(())
     }

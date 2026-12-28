@@ -296,6 +296,7 @@ impl Outside {
                 keeps: vec![],
                 renames: vec![],
                 label_renames: vec![],
+                endless_pages: [].into(),
             });
         }
         let first = release("release-1");

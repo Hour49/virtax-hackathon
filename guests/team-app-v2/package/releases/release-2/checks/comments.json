@@ -11,7 +11,7 @@
       "as": "ravi-menonte",
       "steps": [
         {
-          "open": "/task?id=22"
+          "open": "/task?id=24"
         },
         {
           "submit": {
@@ -21,7 +21,7 @@
             "fields": [
               {
                 "label": "Your comment",
-                "value": "The office has it now."
+                "value": "We measured it again at noon."
               }
             ]
           }
@@ -34,7 +34,7 @@
             "target": {
               "heading": "Comments"
             },
-            "contains": "The office has it now."
+            "contains": "We measured it again at noon."
           }
         }
       ]
@@ -43,14 +43,14 @@
       "as": "gustav-brandt-olsen",
       "steps": [
         {
-          "open": "/task?id=22"
+          "open": "/task?id=24"
         },
         {
           "expect_text": {
             "target": {
               "heading": "Comments"
             },
-            "contains": "The office has it now."
+            "contains": "We measured it again at noon."
           }
         },
         {
@@ -77,7 +77,7 @@
             "target": {
               "heading": "Done"
             },
-            "contains": "Send the site drawing to the harbour office"
+            "contains": "Measure the north gate again"
           }
         }
       ]
@@ -86,7 +86,7 @@
       "as": "vera-lockridge",
       "steps": [
         {
-          "open": "/task?id=22"
+          "open": "/task?id=24"
         },
         {
           "expect_status": 404
@@ -96,7 +96,7 @@
             "target": {
               "page": true
             },
-            "text": "The office has it now."
+            "text": "We measured it again at noon."
           }
         }
       ]

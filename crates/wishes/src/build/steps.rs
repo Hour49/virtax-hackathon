@@ -7,7 +7,7 @@ use super::blocks::Missed;
 use super::cards::Cards;
 use super::code::Built;
 use super::frozen::{self, FrozenCheck};
-use super::question::AboutCheck;
+use super::question::{AboutCheck, Told};
 use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use crate::kind::{HasKind, Kind};
 use crate::owner::ForOwner;
@@ -545,15 +545,18 @@ impl Job {
     /// that it renames a label.
     pub(super) async fn known(&self, app: &App) -> Result<Known, Stop> {
         let release = self.tools.ports.releases.release(&app.release).await;
-        let renames = match release {
-            Ok(release) => release.label_renames,
+        let (known, renames) = match release {
+            Ok(release) => {
+                let app = self.tools.in_contract(release.contract);
+                (&app.known, release.label_renames)
+            }
             // A first release can be like this: its image comes from the settings.
             Err(ReleaseError::Missing) => {
                 tracing::info!(
                     release = %app.release,
                     "nobody has written this release down, so a wish hears the names of the first one"
                 );
-                vec![]
+                (&self.tools.app.known, vec![])
             }
             // The only error with its text in the log: it is about the owner's own files, and nobody else says which one.
             Err(error @ (ReleaseError::Damaged { .. } | ReleaseError::Failed { .. })) => {
@@ -561,7 +564,13 @@ impl Job {
                 return Err(later(error));
             }
         };
-        self.tools.known.in_release(renames).map_err(later)
+        known.in_release(renames).map_err(later)
+    }
+
+    /// What the AI hears about the app in this release.
+    pub(super) async fn told(&self, app: &App) -> Result<&Told, Stop> {
+        let app = self.tools.in_release(&app.release).await;
+        Ok(&app.map_err(later)?.told)
     }
 
     async fn check(&self, app: &App, last: Option<Unusable>, try_number: u8) -> Result<Done, Stop> {
@@ -569,7 +578,7 @@ impl Job {
         let known = self.known(app).await?;
         let about = AboutCheck {
             files: &app.files,
-            told: &self.tools.told,
+            told: self.told(app).await?,
             known_names: known.names(),
             role: wish.role,
             words: &wish.words,
@@ -594,7 +603,7 @@ impl Job {
         draft.is_useful(&first)?;
         let second = self.run(app, &[], family, &draft.check).await?;
         let role = Some(self.asked.wish.role);
-        let is_like_author = |person: &PersonId| self.tools.known.role(person) == role;
+        let is_like_author = |person: &PersonId| self.tools.app.known.role(person) == role;
         Ok(FrozenCheck::freeze(draft, is_like_author, &first, &second)?)
     }
 }

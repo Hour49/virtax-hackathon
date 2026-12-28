@@ -1020,6 +1020,7 @@ fn says_of_the_owners_check(is_taken: bool) -> OwnerChecks {
         keeps: vec![],
         renames: vec![],
         label_renames: vec![],
+        endless_pages: [].into(),
     });
     match run(setup.builder.start(wish())) {
         Ok(End::Checked(made)) => made.owner_checks,

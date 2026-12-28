@@ -11,11 +11,12 @@ if [ -n "${VX_PG_ADMIN:-}" ]; then exec "$program" "$@"; fi
 folder=$(mktemp -d "${TMPDIR:-/tmp}/vx-app-pg.XXXXXX")
 bin=$(uv run --quiet --no-project --python 3.12 --with pgserver==0.1.4 python -c \
     'import importlib.util as u, pathlib; print(pathlib.Path(u.find_spec("pgserver").origin).parent / "pginstall/bin")')
-stop() { # [CODE]: the exit code after a signal. It ends the server alone. The folder with its log stays.
+stop() { # [CODE]: the exit code after a signal. The folder with the log stays, and after a green run the databases (600 MB) go.
     local code=${1:-$?}
     trap '' HUP INT TERM # once it stops the server, nothing stops it
     trap - EXIT
     "$bin/pg_ctl" -D "$folder/data" -m immediate -w stop >/dev/null 2>&1 || true
+    [ "$code" != 0 ] || rm -r "${folder:?}/data"
     exit "$code"
 }
 trap stop EXIT

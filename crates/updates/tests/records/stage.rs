@@ -31,9 +31,10 @@ pub struct App {
 }
 
 impl App {
-    pub fn new<const N: usize>(pages: [(&str, Answer); N]) -> Self {
+    pub fn new<P: Into<String>>(pages: impl IntoIterator<Item = (P, Answer)>) -> Self {
+        let pages = pages.into_iter();
         Self {
-            pages: pages.map(|(path, page)| (path.to_owned(), page)).into(),
+            pages: pages.map(|(path, page)| (path.into(), page)).collect(),
             at_first: Mutex::default(),
         }
     }
@@ -81,6 +82,7 @@ pub struct Stage {
     pub live: Arc<FakeLive>,
     pub app: Arc<FakeApp>,
     new_world: TestWorld,
+    endless_pages: Vec<String>,
 }
 
 fn world(name: &str) -> TestWorld {
@@ -136,7 +138,13 @@ impl Stage {
             live,
             app: Arc::new(app),
             new_world: world("new"),
+            endless_pages: vec![],
         }
+    }
+
+    pub fn named_endless(mut self, page: &str) -> Self {
+        self.endless_pages.push(page.to_owned());
+        self
     }
 
     /// Its database is gone, and the app still answers.
@@ -154,6 +162,7 @@ impl Stage {
         run(records.are_found(&OnePerson {
             person: &person(PERSON),
             family: &family(FAMILY),
+            endless_pages: &self.endless_pages.iter().cloned().collect(),
             old_with_wish: &world("old"),
             new_with_wish: &self.new_world,
         }))

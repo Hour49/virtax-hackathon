@@ -42,8 +42,9 @@ pub struct Settings {
     pub owners: Vec<PersonId>,
     /// What a new live database begins with. One that is there already keeps what it has.
     pub school: LiveSchool,
-    /// The folder of an app package (spec 10), also in `Real`. `None`: the class app.
-    pub package: Option<PathBuf>,
+    /// The folders of an app package (spec 10), also in `Real`: one for each data contract, the oldest first. None: the
+    /// class app.
+    pub package: Vec<PathBuf>,
     pub outside: Outside,
 }
 
@@ -97,7 +98,7 @@ pub enum Outside {
 pub struct Real {
     pub ledger_file: PathBuf,
     /// The same as in `Settings`.
-    pub package: Option<PathBuf>,
+    pub package: Vec<PathBuf>,
     pub doorman_key: Secret<String>,
     pub database_password: Secret<String>,
     /// Postgres, with nothing in it. The live database and the test schools begin with it.
@@ -359,15 +360,21 @@ fn school(fields: &Map<String, Value>) -> Result<LiveSchool, SettingsError> {
 }
 
 /// It may be missing: then the class app runs. A package brings its own data, so there is no school to choose.
-fn package(fields: &Map<String, Value>) -> Result<Option<PathBuf>, SettingsError> {
-    if !fields.contains_key("package") {
-        return Ok(None);
-    }
-    let folder = word(fields, "package")?;
+/// With the next contract of its app, it is a list.
+fn package(fields: &Map<String, Value>) -> Result<Vec<PathBuf>, SettingsError> {
+    let folders = match fields.get("package") {
+        None => return Ok(Vec::new()),
+        Some(Value::Array(folders)) if !folders.is_empty() => folders.as_slice(),
+        Some(folder) => std::slice::from_ref(folder),
+    };
     if fields.contains_key("school") {
         return Err(wrong("school"));
     }
-    Ok(Some(folder.into()))
+    let folders = folders.iter().map(|folder| {
+        let folder = folder.as_str().filter(|folder| !folder.is_empty());
+        folder.map(PathBuf::from).ok_or_else(|| wrong("package"))
+    });
+    folders.collect()
 }
 
 fn scheme(fields: &Map<String, Value>, only_here: bool) -> Result<Scheme, SettingsError> {

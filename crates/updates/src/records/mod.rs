@@ -39,8 +39,9 @@ impl Records {
 
         let old = self.look(one, one.old_with_wish).await?;
         let before = found(&old, one.family, &old_keys);
-        // A page of the old version that breaks could have shown the others, so it hides them from us.
-        let saw_old = old.saw_all && (old.errors.is_empty() || before.len() == old_keys.len());
+        // A page of the old version that breaks, or that we did not open, could have shown the others. If it has shown
+        // all of them, there are no others. That says nothing about the new version: what it doesn't show is missing.
+        let saw_old = before.len() == old_keys.len() || (old.saw_all && old.errors.is_empty());
         if before.is_empty() && saw_old {
             tracing::info!(
                 records = old_keys.len(),
@@ -68,7 +69,15 @@ impl Records {
     }
 
     async fn look(&self, one: &OnePerson<'_>, world: &TestWorld) -> Result<Look, VisitError> {
-        look_twice(&*self.observations, &*self.clock, &world.app, one.person).await
+        let (observations, clock) = (&*self.observations, &*self.clock);
+        look_twice(
+            observations,
+            clock,
+            &world.app,
+            one.person,
+            one.endless_pages,
+        )
+        .await
     }
 }
 

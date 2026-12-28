@@ -12,6 +12,7 @@ use control::shell::site::Public;
 use control::updates::{OwnersUpdate, Standing};
 use control::wiring::{Parts, connect};
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -88,14 +89,27 @@ fn appends(file: &Path) -> File {
     file.unwrap()
 }
 
+/// Says why, which the panic of `serve` doesn't.
+pub fn or_end<T, E: Display>(result: Result<T, E>) -> T {
+    result.unwrap_or_else(|why| {
+        eprintln!("{why}");
+        std::process::exit(1)
+    })
+}
+
 pub async fn serve(settings: &Settings, steps: PathBuf) {
     // As in the real program. The script keeps it as `desk.said`.
-    log(LevelFilter::INFO, std::io::stderr).try_init().unwrap();
-    let public = TcpListener::bind(settings.public_address).await.unwrap();
-    let data = TcpListener::bind(settings.data_address).await.unwrap();
+    or_end(log(LevelFilter::INFO, std::io::stderr).try_init());
+    // What a panic says may contain a request or a key.
+    std::panic::set_hook(Box::new(|panic| {
+        let place = panic.location().map(ToString::to_string);
+        tracing::error!(place, "task panicked");
+    }));
+    let public = or_end(TcpListener::bind(settings.public_address).await);
+    let data = or_end(TcpListener::bind(settings.data_address).await);
     let port = settings.public_address.port();
-    let begins = StartSteps::of(settings.package.is_some());
-    let parts = connect(settings, port, &begins).await.unwrap();
+    let begins = StartSteps::of(!settings.package.is_empty());
+    let parts = or_end(connect(settings, port, &begins).await);
     let endpoint = parts.data_endpoint();
     let Parts {
         sites,

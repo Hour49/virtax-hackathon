@@ -7,10 +7,10 @@ use http::{Method, Request, StatusCode};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use yours_access::Operation;
-use yours_core::app::{AppRead, AppWrite, Contract, Does};
+use yours_core::app::{AppRead, AppWrite, Contract, Contracts, Does};
 use yours_core::formats::class_app_v1::{ExtraRef, ExtraValue, Read, Write};
 use yours_core::formats::class_app_v2;
-use yours_core::formats::release::{ContractName, OperationName};
+use yours_core::formats::release::{ContractName, ContractVersion, OperationName};
 use yours_core::ids::{FormId, SaveStep};
 
 /// The first part of the address.
@@ -29,10 +29,10 @@ fn class_app(path: &str) -> Result<(ClassApp, &str), Error> {
     found.next().ok_or(Error::Operation)
 }
 
-/// `app`: the contract of the package. `None`: the class app.
+/// `app`: the contracts of the package. `None`: the class app.
 pub(super) fn operation(
     request: &Request<Vec<u8>>,
-    app: Option<&Contract>,
+    app: Option<&Contracts>,
 ) -> Result<Operation, Error> {
     if request.uri().authority().is_some() || request.uri().scheme().is_some() {
         return Err(Error::Operation);
@@ -45,7 +45,8 @@ pub(super) fn operation(
             return Err(Error::Headers);
         }
         if let Some(app) = app {
-            let read = app_read(request, app)?;
+            let (app, path) = in_app(request, app)?;
+            let read = app_read(request, app, path)?;
             let contract = app_name(app)?;
             return Ok(Operation::ReadApp { contract, read });
         }
@@ -66,11 +67,12 @@ pub(super) fn operation(
             return Err(Error::Operation);
         }
         if let Some(app) = app {
+            let (app, path) = in_app(request, app)?;
             return Ok(Operation::SaveApp {
                 contract: app_name(app)?,
                 step,
                 form,
-                write: app_write(request, app)?,
+                write: app_write(request, app, path)?,
             });
         }
         let (contract, path) = class_app(request.uri().path())?;
@@ -93,20 +95,21 @@ fn app_name(app: &Contract) -> Result<ContractName, Error> {
     ContractName::new(app.name()).map_err(|_| Error::Operation)
 }
 
-/// What stands behind the number of the contract: `/v1/` and then this.
-fn in_app<'a>(request: &'a Request<Vec<u8>>, app: &Contract) -> Result<&'a str, Error> {
+/// The contract with the number in the address, and what stands behind it: `/v1/` and then this.
+fn in_app<'a>(
+    request: &'a Request<Vec<u8>>,
+    app: &'a Contracts,
+) -> Result<(&'a Contract, &'a str), Error> {
     let path = request.uri().path().strip_prefix("/v");
     let (number, path) = path
         .and_then(|path| path.split_once('/'))
         .ok_or(Error::Operation)?;
-    if decimal(number)? != u64::from(app.number) {
-        return Err(Error::Operation);
-    }
-    Ok(path)
+    let number = ContractVersion::try_from(decimal(number)?).map_err(|_| Error::Operation)?;
+    let contract = app.numbered(number).ok_or(Error::Operation)?;
+    Ok((contract, path))
 }
 
-fn app_read(request: &Request<Vec<u8>>, app: &Contract) -> Result<AppRead, Error> {
-    let path = in_app(request, app)?;
+fn app_read(request: &Request<Vec<u8>>, app: &Contract, path: &str) -> Result<AppRead, Error> {
     let filters = query(request)?;
     if path.contains('/') || path == "me.get" {
         if !filters.is_empty() {
@@ -121,8 +124,7 @@ fn app_read(request: &Request<Vec<u8>>, app: &Contract) -> Result<AppRead, Error
     app.ask_read(name, &filters).map_err(|_| Error::Operation)
 }
 
-fn app_write(request: &Request<Vec<u8>>, app: &Contract) -> Result<AppWrite, Error> {
-    let path = in_app(request, app)?;
+fn app_write(request: &Request<Vec<u8>>, app: &Contract, path: &str) -> Result<AppWrite, Error> {
     match *request.method() {
         Method::PUT => Ok(AppWrite::PutExtra(
             extra_of_app(path)?,
@@ -249,12 +251,14 @@ fn write_v2(request: &Request<Vec<u8>>, path: &str) -> Result<class_app_v2::Writ
     }
 }
 
-pub(super) fn status(operation: &Operation, app: Option<&Contract>) -> StatusCode {
+pub(super) fn status(operation: &Operation, app: Option<&Contracts>) -> StatusCode {
     use class_app_v2::Write as WriteV2;
     match operation {
-        Operation::SaveApp { write, .. } => match write {
+        Operation::SaveApp {
+            contract, write, ..
+        } => match write {
             AppWrite::Change(asked) => {
-                let write = app.and_then(|app| app.write(asked));
+                let write = app.and_then(|app| app.named(contract)?.write(asked));
                 let is_new = write.is_some_and(|write| write.does == Does::Insert);
                 if is_new {
                     StatusCode::CREATED

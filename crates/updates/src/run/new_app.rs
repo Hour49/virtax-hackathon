@@ -125,6 +125,9 @@ impl Updates {
                 let why = format!("the owner's check on the new app {TOO_SLOW}");
                 Err(Halt::NotNow(why))
             }
+            Says::NoCheck { why } => Err(Halt::Stop(format!(
+                "the new app can't be tested with the owner's check: {why}"
+            ))),
             Says::Unsure { why } => Err(Halt::NotNow(why)),
         }
     }

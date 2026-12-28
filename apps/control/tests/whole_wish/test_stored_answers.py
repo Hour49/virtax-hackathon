@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The program in the place of `claude` answers the three questions that it has answers for, and no other one."""
+"""The program in the place of `claude` answers the questions that it has answers for, and no other one."""
 import json
 import os
 import re
@@ -25,10 +25,10 @@ def question(wish=WISH, who="parent", code=CODE, **more):
 
 
 class StoredAnswers(unittest.TestCase):
-    def asks(self, prompt, text, model="claude-opus-5-6", more=b"", wrong=False, collides=False):
+    def asks(self, prompt, text, model="claude-opus-5-6", more=b"", **files):
         """Its exit code, what it printed, and what it wrote down."""
         with tempfile.TemporaryDirectory() as folder:
-            for name in ("wrong",) * wrong + ("collides",) * collides:
+            for name in (name for name, there in files.items() if there):
                 Path(folder, name).touch()
             instructions = Path(folder, "instructions")
             instructions.write_bytes((PROMPTS / prompt).read_bytes() + more)
@@ -138,6 +138,36 @@ class StoredAnswers(unittest.TestCase):
                 stored = (run / name / f"{kind}-try-1.txt").read_text(encoding="utf-8")
                 self.assertEqual(json.loads(printed)["result"], stored)
             self.refuses("WHO ASKS is", "app-wish-code-1.md", question(wish=words, who=other))
+
+    def an_update_asks(self, name, **more):
+        """What `RebuildOrder` becomes, at the try after the one that only moved the code."""
+        runs = HERE.parents[3] / "evidence/team-app-wishes"
+        result = json.loads((runs / "again" / name / "result.json").read_text(encoding="utf-8"))
+        parts = {"THE APP: pages/people.php": "<?php", "FAMILY ID": "k4m9", "THE WISH": result["words"],
+                 "AN EARLIER CHANGE": (runs / "run" / name / "app-wish-code-try-1.txt").read_text(encoding="utf-8"),
+                 "WHAT HAPPENED": json.dumps(result["what_failed"]["check_failed"]), **more}
+        return "".join(f"=== 0123456789abcdef {part} ===\n{text}\n" for part, text in parts.items())
+
+    def test_an_update_of_the_package_gets_what_the_ai_wrote_for_release_2(self):
+        for name in ("busy-people", "paste-a-list"):
+            code, printed, said = self.asks("app-wish-code-1.md", self.an_update_asks(name))
+            self.assertEqual((code, said), (0, "app-wish-code-1\n"))
+            stored = HERE.parents[3] / "evidence/team-app-wishes/again" / name / "app-wish-code-try-2.txt"
+            got = json.loads(printed)["result"]
+            self.assertEqual(got, stored.read_text(encoding="utf-8"))
+            self.assertIn("'owner'", got)
+            self.assertNotIn("assignee", got)
+
+    def test_with_the_file_unanswered_nobody_builds_it_again(self):
+        self.refuses("WHO ASKS is None", "app-wish-code-1.md", self.an_update_asks("busy-people"), unanswered=True)
+
+    def test_an_update_gets_no_answer_to_another_question(self):
+        code = "app-wish-code-1.md"
+        self.refuses("AN EARLIER CHANGE is not the stored code", code, self.an_update_asks("busy-people", **{"AN EARLIER CHANGE": "CHANGE 1\nDONE"}))
+        for happened in ('{"scene": 1, "step": 3, "operation": "expect_order", "reason": "not_found"}', "The change does not fit the files of the app."):
+            self.refuses("the AI heard of another failure", code, self.an_update_asks("busy-people", **{"WHAT HAPPENED": happened}))
+        waits = self.an_update_asks("busy-people", **{"THE WISH": ON_A_PACKAGE})
+        self.refuses("WHO ASKS is None", code, waits)
 
     def test_an_answer_on_the_package_costs_what_the_ledger_of_its_run_says(self):
         run = HERE.parents[3] / "evidence/team-app-wishes/run"

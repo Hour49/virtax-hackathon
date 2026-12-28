@@ -78,6 +78,7 @@ fn with_checks(setup: &Setup, checks: &[Check]) {
         keeps: vec![],
         renames: vec![],
         label_renames: vec![],
+        endless_pages: [].into(),
     });
 }
 

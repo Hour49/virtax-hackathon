@@ -7,6 +7,7 @@ use super::look::plain_new_app;
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use crate::crawl::{FAIR_SECONDS, MOST_ADDRESSES, look_around};
+use std::collections::BTreeSet;
 use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::version::UpdateRecord;
@@ -45,7 +46,8 @@ impl Updates {
         let base = base.ok_or_else(|| not_now("the new release has no base"))?;
         let wanted = plain_new_app(&release, base, &owner_checks(&release));
         let world = self.world(record, &wanted).await.map_err(not_now)?;
-        self.looks_quick(&world, &wanted.people).await
+        self.looks_quick(&world, &wanted.people, &release.endless_pages)
+            .await
     }
 
     /// Each of them looks around in the plain new app that runs in this world, one after the other.
@@ -53,11 +55,12 @@ impl Updates {
         &self,
         world: &TestWorld,
         people: &[PersonId],
+        endless: &BTreeSet<String>,
     ) -> Result<(), Halt> {
         let (observations, clock) = (&*self.parts.observations, &*self.parts.clock);
         for person in people {
             let begin = clock.now();
-            let look = look_around(observations, clock, &world.app, person).await;
+            let look = look_around(observations, clock, &world.app, person, endless).await;
             let look = look.map_err(not_now)?;
             let seconds = clock.now().since(begin);
             if seconds > FAIR_SECONDS {
