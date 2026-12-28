@@ -15,7 +15,7 @@ ROOT = HERE.parent.parent
 RESULTS = ROOT / "evidence/faults/results"
 FAULTS, BEFORE = RESULTS / "2026-12-25-084023.json", RESULTS / "2026-12-24-163244.json"
 NOTHING = b"\0asm\1\0\0\0"
-FILES = {"index.html", "page.css", "page.js", "wasi.js", "worker.js", "past-us.wasm"}
+FILES = {"index.html", "familjen.woff2", "favicon.svg", "look.css", "page.css", "page.js", "wasi.js", "worker.js", "past-us.wasm"}
 
 
 def module(name, path):
@@ -72,7 +72,7 @@ class ThePage(Test):
         words = "the comparison of an update"
         self.assertEqual(text.count(words), 1)
         self.assertLess(text.index(words) - text.index(title), 200, "not in the first sentence")
-        self.assertIn({"href": "/"}, page.tags("a"))
+        self.assertEqual([link["href"] for link in page.tags("a")][:2], ["/", "/#yours"])
 
     def test_it_has_every_part(self):
         page, _ = self.page()
@@ -147,12 +147,12 @@ class ThePage(Test):
             self.assertFalse([name for name in attributes if name == "style" or name.startswith("on")], tag)
             for name in ("src", "href", "action", "data", "poster", "srcset", "srcdoc"):
                 value = attributes.get(name)
-                if value is None or (tag == "a" and value in ("/", "/break-it", "https://github.com/twitter-archive/diffy")):
+                if value is None or (tag == "a" and value in ("/", "/#yours", "/break-it", "https://github.com/twitter-archive/diffy")):
                     continue
                 with self.subTest(tag=tag, value=value):
                     self.assertNotRegex(value, "[:/]")
                     self.assertTrue((folder / value).is_file())
-        for name in ("page.js", "page.css"):
+        for name in ("page.js", "page.css", "look.css"):
             text = (folder / name).read_text(encoding="utf-8")
             with self.subTest(file=name):
                 self.assertNotRegex(text, r"https?:|wss?:|@import|url\(\s*['\"]?//")
@@ -239,7 +239,7 @@ class TheFolder(Test):
 
     def test_what_both_pages_need_is_in_git_once(self):
         _, folder = self.page()
-        for name in ("wasi.js", "worker.js"):
+        for name in ("look.css", "wasi.js", "worker.js"):
             self.assertFalse((HERE / name).exists(), name)
             self.assertEqual((folder / name).read_bytes(), (ROOT / "evidence/end-it" / name).read_bytes())
 
@@ -256,6 +256,15 @@ class TheFolder(Test):
                     self.assertEqual(policy[name], ["'none'"], name)
                 for name, values in policy.items():
                     self.assertLessEqual(set(values), {"'none'", "'self'"} | ({"'wasm-unsafe-eval'"} if name == "script-src" else set()), name)
+
+    def test_its_colours_and_its_font_are_those_of_the_front_page(self):
+        _, folder = self.page()
+        look = (folder / "look.css").read_text(encoding="utf-8")
+        [names] = re.findall(r"^:root\{(.*)\}$", look, re.M)
+        tokens = (ROOT / "site/src/tokens.json").read_text(encoding="utf-8")
+        colours = re.findall(r"#[0-9a-f]{6}", names)
+        self.assertEqual((len(colours), [one for one in colours if one not in tokens]), (9, []))
+        self.assertEqual((folder / "familjen.woff2").read_bytes(), (ROOT / "site/src/fonts/familjen-grotesk-latin-wght-normal.woff2").read_bytes())
 
     def test_a_folder_with_something_in_it_stays_as_it_is(self):
         folder = Path(tempfile.mkdtemp(dir=self.temp))

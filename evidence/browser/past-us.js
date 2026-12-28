@@ -11,7 +11,7 @@ import { BROWSERS } from "./browsers.js";
 
 const here = (path) => new URL(path, import.meta.url).pathname;
 const SITE_POLICY = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".woff2": "font/woff2" };
 const SIZES = [[1920, 1080], [1280, 800], [390, 844]];
 const SAYS = { same: "Same", asks: "A person decides", unsure: "Not finished", failed: "Stopped" };
 const NOTICED = "Our comparison noticed your change", PAST = "You got it past this comparison";
