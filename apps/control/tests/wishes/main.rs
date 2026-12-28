@@ -28,6 +28,14 @@ mod porter;
 mod sign_out;
 mod town;
 
+// Others use a change that one person has kept (spec 13).
+#[path = "../shared_branch/code.rs"]
+mod shared_code;
+#[path = "../shared_branch/pages.rs"]
+mod shared_pages;
+#[path = "../shared_branch/slots.rs"]
+mod shared_slots;
+
 // What goes on while nobody looks, and what a stop does to it.
 mod more_work;
 mod restart;

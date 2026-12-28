@@ -2,6 +2,7 @@
 //! `VersionRecord::sharing`, and the owner's yes is an `Approval`.
 
 use crate::ids::{BuildHash, FamilyId, PersonId, VersionId};
+use crate::time::Time;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +18,37 @@ pub struct SharedWish {
     pub joined: BTreeSet<PersonId>,
     /// What the factory found last. It counts for its own build only.
     pub factory: Option<FactoryReport>,
+    /// Others may use it, each in a machine of their own (spec 13). Left out when there is none, so that a row from
+    /// before stays as it is. It has nothing to do with `VersionRecord::sharing` or an `Approval`: those two open a
+    /// shared machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open: Option<Open>,
+}
+
+/// Who has said what about giving a wish to others (spec 13, "What is stored"). Whether it is open follows from it
+/// (`yours_sharing::opening::stands`) and is never stored.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Open {
+    /// The author's yes to showing their name and their sentence. They can take it away and give it again. It counts for
+    /// the wish, also after an update.
+    pub offered: Option<Time>,
+    /// The owner's yes. It counts for this build only.
+    pub approved: Option<OwnersYes>,
+    /// An owner's no. It counts for the wish, for ever.
+    pub taken_back: Option<OwnersNo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnersYes {
+    pub build: BuildHash,
+    pub by: PersonId,
+    pub at: Time,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnersNo {
+    pub by: PersonId,
+    pub at: Time,
 }
 
 /// A wish as it was when the owner named it.

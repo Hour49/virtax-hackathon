@@ -25,7 +25,7 @@ use yours_core::ids::{
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
@@ -379,6 +379,15 @@ impl Ledger for SqliteLedger {
         self.change_shared_wish(family, move |wish| {
             wish.joined.insert(person);
         })
+    }
+
+    fn change_open<'a>(
+        &'a self,
+        _family: &'a FamilyId,
+        _was: Option<&'a Open>,
+        _now: &'a Open,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async { Err(failed("spec 13 is not built yet")) })
     }
 
     fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError> {

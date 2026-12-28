@@ -184,6 +184,8 @@ pub struct Town {
     program: Mutex<Option<Mounted>>,
     /// The versions that the stage has: `steps` and `colours` of `pupil-1`.
     before: BTreeSet<VersionId>,
+    /// The setting `owners`.
+    owners: Vec<PersonId>,
 }
 
 impl Town {
@@ -193,6 +195,11 @@ impl Town {
 
     /// `change` gives the program other ports than the usual ones.
     pub async fn with(change: impl FnOnce(&mut Ports)) -> Self {
+        Self::owned_by(&[], change).await
+    }
+
+    /// These people own the app.
+    pub async fn owned_by(owners: &[&str], change: impl FnOnce(&mut Ports)) -> Self {
         let door = Arc::<Door>::default();
         let behind = door.clone();
         let ours = Ours::with_pages(|settings| settings.has_ai = true, |_, _| Some(behind)).await;
@@ -209,6 +216,7 @@ impl Town {
             door,
             program: Mutex::default(),
             before: before.into_iter().map(|version| version.id).collect(),
+            owners: owners.iter().map(|name| person(name)).collect(),
         };
         town.starts_with(change).await;
         town
@@ -254,7 +262,13 @@ impl Town {
             }),
         };
         change(&mut ports);
-        let mounted = mount(ports, router::Settings::new("https", HOST), vec![], [3; 32]).await;
+        let mounted = mount(
+            ports,
+            router::Settings::new("https", HOST),
+            self.owners.clone(),
+            [3; 32],
+        )
+        .await;
         let mounted = mounted.unwrap();
         *self.door.0.lock().unwrap() = Some(mounted.sites.manage.clone());
         *self.program.lock().unwrap() = Some(mounted);

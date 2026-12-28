@@ -5,15 +5,17 @@ use super::outside::Trouble;
 use super::stage::{FAMILY, Idea, Stage, WEEK, ana, calls_of_a_start, steps};
 use crate::accept::{Problem, Stands};
 use std::collections::BTreeSet;
+use yours_core::access::Role;
 use yours_core::ids::PersonId;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::serves::{AppVersion, World};
-use yours_core::sharing::{NamedWish, SharedWish};
+use yours_core::sharing::{NamedWish, Open, OwnersNo, SharedWish};
 use yours_core::version::WishState;
 use yours_testkit::build::{family, person, school_time, version, wish};
 use yours_testkit::fleet::private;
+use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::run;
 use yours_testkit::school::School;
 
@@ -38,6 +40,7 @@ fn is_shared(stage: &Stage) {
         wishes: vec![named("steps", FAMILY, ana()), named("bens", "bens", ben())],
         joined: BTreeSet::new(),
         factory: None,
+        open: None,
     };
     run(stage.ledger.add_shared_wish(&shared)).unwrap();
     stage.outside.forget();
@@ -54,6 +57,14 @@ fn uses(stage: &Stage, who: &PersonId, to: AppVersion) {
     let change = AccessChange::MoveTo(to);
     let now = school_time();
     run(stage.live.change_access(&World::Live, who, &change, now)).unwrap();
+}
+
+fn gets_the_role(stage: &Stage, who: &PersonId, role: Role) {
+    let change = |school: &mut School| {
+        let mut people = school.people.iter_mut();
+        people.find(|one| one.id == *who).unwrap().role = role;
+    };
+    stage.live.change_school(&World::Live, change);
 }
 
 fn has_joined(stage: &Stage, who: &PersonId) -> bool {
@@ -119,6 +130,65 @@ fn whoever_joined_can_go_and_come_back() {
     // An update brings another release. It alone can carry the version over.
     stage.update();
     assert_eq!(run(trials.go_to(&ben(), &there)), Err(Problem::Changed));
+}
+
+/// **Going back is a way into somebody else's version too** (spec 13, rule 1). They joined with Ana's role and have another
+/// one now, or Ana has. A pupil's version is never for a teacher.
+#[test]
+fn whoever_has_another_role_now_cannot_go_back() {
+    for changes in [ben(), ana()] {
+        let stage = shared();
+        let (trials, there) = (stage.program(), wish("steps"));
+        uses(&stage, &ben(), there.clone());
+        assert_eq!(run(trials.go_to(&ben(), &AppVersion::Main)), Ok(()));
+        gets_the_role(&stage, &changes, Role::Teacher);
+        assert_eq!(
+            run(trials.go_to(&ben(), &there)),
+            Err(Problem::NoSuchWish),
+            "{changes}"
+        );
+        assert_eq!(*stage.row(&ben()).version(), AppVersion::Main);
+        gets_the_role(&stage, &changes, Role::Pupil);
+        assert_eq!(run(trials.go_to(&ben(), &there)), Ok(()));
+        // Ana goes back to her own wish, whatever she is now.
+        gets_the_role(&stage, &ana(), Role::Teacher);
+        assert_eq!(run(trials.go_to(&ana(), &AppVersion::Main)), Ok(()));
+        assert_eq!(run(trials.go_to(&ana(), &there)), Ok(()));
+    }
+}
+
+/// Without an answer about the role nobody goes back, and nobody is moved.
+#[test]
+fn a_role_that_cannot_be_read_is_no_way_back() {
+    let stage = shared();
+    let (trials, there) = (stage.program(), wish("steps"));
+    uses(&stage, &ben(), there.clone());
+    assert_eq!(run(trials.go_to(&ben(), &AppVersion::Main)), Ok(()));
+    stage.live.faults.next(LiveCall::Role, LiveFault::Fails);
+    let answer = run(trials.go_to(&ben(), &there));
+    assert!(matches!(answer, Err(Problem::Later { .. })), "{answer:?}");
+    assert_eq!(*stage.row(&ben()).version(), AppVersion::Main);
+}
+
+/// An owner has taken it back for ever. Its author can still go there.
+#[test]
+fn nobody_goes_back_to_what_an_owner_has_taken_back() {
+    let stage = shared();
+    let (trials, there) = (stage.program(), wish("steps"));
+    uses(&stage, &ben(), there.clone());
+    assert_eq!(run(trials.go_to(&ben(), &AppVersion::Main)), Ok(()));
+    let open = Open {
+        offered: Some(school_time()),
+        approved: None,
+        taken_back: Some(OwnersNo {
+            by: person("teacher-1"),
+            at: school_time(),
+        }),
+    };
+    run(stage.ledger.change_open(&family(FAMILY), None, &open)).unwrap();
+    assert_eq!(run(trials.go_to(&ben(), &there)), Err(Problem::NoSuchWish));
+    assert_eq!(run(trials.go_to(&ana(), &AppVersion::Main)), Ok(()));
+    assert_eq!(run(trials.go_to(&ana(), &there)), Ok(()));
 }
 
 /// His own change on top. It is built, tried and accepted like any other wish, and nobody else sees it.
