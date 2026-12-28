@@ -32,6 +32,6 @@ The repository is public from 2 January, so until then a visitor gets a 404 behi
 
 ## The film and the page
 
-They share the shapes and `src/tokens.json`. `#p=10.6&view=behind` in the address opens a moment, and `dispatchEvent(new CustomEvent('go', { detail: 10.6 }))` goes there.
+They share the shapes and `src/tokens.json`. `#p=10.65&view=behind` in the address opens a moment, and `dispatchEvent(new CustomEvent('go', { detail: 10.65 }))` goes there.
 
 `src/fonts/dots.py` made our Familjen Grotesk from the published one: the dots of i and j are a little higher, because on Linux "Behind it" read "BehInd It" at 15 and 16 pixels.

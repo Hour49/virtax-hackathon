@@ -94,16 +94,21 @@ export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 export const ease = (x: number): number => { const t = clamp(x); return t * t * (3 - 2 * t) }
 
 /** How long each line of the ledger is on the stage. A finished group of test worlds stays longest, and the lines between two groups pass quickly. */
+const weights: number[][] = []
 const shares = BEATS.map(({ run, ops: [a, b], focus }) => {
   const of = machinesOf[run].filter((x) => x.world > 0), sizes = Array.from({ length: b - a + 1 }, (_, i) => {
     const op = a + i, there = of.some((x) => x.from <= op && (x.to === null || x.to >= op))
     return focus !== 'tests' ? 1 : !there ? 0.35 : of.some((x) => x.to === op + 1) && !of.some((x) => x.to === op) ? 3 : 1
   }), all = sizes.reduce((x, y) => x + y, 0)
+  weights.push(sizes)
   let sum = 0; return [0, ...sizes.map((x) => (sum += x) / all)]
 })
+/** The last world of a group comes as quickly as the others, and then all of them stay: 0.9 of its line in the first third. */
+const HOLD = 1 / 3, REACHED = 0.9
+const held = weights.map((sizes) => sizes.map((x) => x === 3))
 /** The line of the ledger at a part of a beat, from 0 to 1, and the other way round. */
-const opAt = (i: number, x: number): number => { const s = shares[i]!, n = Math.min(s.length - 2, Math.max(0, s.findLastIndex((v) => v <= x))); return BEATS[i]!.ops[0] + n + Math.min(0.99, (x - s[n]!) / (s[n + 1]! - s[n]!)) }
-export const partAt = (i: number, op: number): number => { const s = shares[i]!, from = op - BEATS[i]!.ops[0], n = clamp(Math.floor(from), 0, s.length - 2); return lerp(s[n]!, s[n + 1]!, clamp((from - n) / 0.99)) }
+const opAt = (i: number, x: number): number => { const s = shares[i]!, n = Math.min(s.length - 2, Math.max(0, s.findLastIndex((v) => v <= x))), f = clamp((x - s[n]!) / (s[n + 1]! - s[n]!)); return BEATS[i]!.ops[0] + n + Math.min(0.99, !held[i]![n] ? f : f < HOLD ? f / HOLD * REACHED : lerp(REACHED, 0.99, (f - HOLD) / (1 - HOLD))) }
+export const partAt = (i: number, op: number): number => { const s = shares[i]!, from = op - BEATS[i]!.ops[0], n = clamp(Math.floor(from), 0, s.length - 2), g = clamp(from - n, 0, 0.99), f = !held[i]![n] ? g / 0.99 : g < REACHED ? g / REACHED * HOLD : lerp(HOLD, 1, (g - REACHED) / (0.99 - REACHED)); return lerp(s[n]!, s[n + 1]!, f) }
 
 export type Moment = { p: number; index: number; beat: Beat; t: number; op: number }
 export function momentAt(p: number): Moment {
