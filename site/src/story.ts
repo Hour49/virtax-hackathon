@@ -130,7 +130,6 @@ export function alive(m: Moment): Alive[] {
     return m.op < machine.from || out >= 1 ? [] : [{ machine, in: into, out }]
   })
 }
-export const madeSoFar = (m: Moment): number => machinesOf[m.beat.run].filter((x) => x.from <= m.op).length
 
 const TESTS: Record<string, string> = {
   plain: 'The new release alone, without a wish', own: 'The test of this wish', 'without the wish': 'The same test without the wish: it has to fail', owner: 'The owner’s own tests',
@@ -142,10 +141,3 @@ export function testNow(m: Moment): string {
   const now = update.tests.findLast(([at]) => (at as number) <= m.op)
   return now && m.op - (now[0] as number) < 6 && m.beat.focus === 'tests' ? TESTS[now[1] as string] ?? '' : ''
 }
-const LINES: Record<string, (n: number) => string> = {
-  'first-database': () => 'start the live database', fork: () => 'fork a machine from a point', publish: () => 'build a version, take its point', world: (n) => `fork a test world: ${n} machines`,
-  remove: (n) => `remove ${n} machine${n === 1 ? '' : 's'}`, copy: () => 'point of the live database', switch: () => 'switch everybody',
-}
-/** The last lines of the ledger, newest first. */
-export const linesOf = (m: Moment, n: number): { at: number; says: string }[] =>
-  (m.beat.run === 'wish' ? wish : update).lines.filter(([at]) => (at as number) <= m.op).slice(-n).reverse().map(([at, kind, count]) => ({ at: at as number, says: LINES[kind as string]?.(count as number) ?? String(kind) }))

@@ -125,8 +125,6 @@ def the_wish():
             "views_before": 2 * len(re.findall(r"^    ok  before: \S+ has the normal app, in a new tab and in the one that is still open$", text, re.M)),
             "checks": int(one(text, r"^(\d+) checks, 0 failed, \d+ s$", "the checks of the script")),
             "places": {"asked": build, "without": worlds[:2], "with": worlds[2:4], "tried": trial, "end": after},
-            "lines": [[op["at"], op["kind"].split("/")[-1], len(op["made"]) or len(op["removed"])] for op in listed
-                      if op["at"] < after and (op["made"] or op["removed"] or op["kind"] == "fleet/publish")],
             # The second person's wish is another story. Its machines are left out here and counted below.
             "machines": [line for line in lives(machines, listed, whose, lambda name: None) if line["from"] < after],
             "machines_in_the_run": len(machines)}
@@ -269,8 +267,6 @@ def the_update():
             "places": {"begin": copy["at"] - 1, "copy": copy["at"], "new_app": [op["at"] for op in worlds[:4]], "switch": switch["at"],
                        "end": listed[-1]["at"]},
             "tests": tests, "copy_steps": [s["name"] for s in copy["steps"]], "switch_steps": [s["name"] for s in switch["steps"]],
-            "lines": [[op["at"], op["kind"].split("/")[-1], len(op["made"]) or len(op["removed"])] for op in listed
-                      if op["made"] or op["removed"] or op["kind"] in ("updates/copy", "updates/switch", "fleet/publish")],
             "machines": lives(machines, listed, whose, side), "removed": sum(len(op["removed"]) for op in ops.values())}
 
 
