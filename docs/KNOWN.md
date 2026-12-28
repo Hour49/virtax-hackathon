@@ -354,6 +354,7 @@ State them plainly. The README and the video script are written from this file.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax in runs 7, 8 and 10 to 18 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+  We could probably do without this wait, and have not tried it: [spec 05](specs/05-update-tester.md#6-switch), "Why the change (step 6) and the switch (step 7) are two transactions".
 - If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
