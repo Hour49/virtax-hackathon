@@ -25,6 +25,14 @@ pub struct SharedWish {
     pub open: Option<Open>,
 }
 
+impl SharedWish {
+    /// An owner has said no to others using it, for ever (spec 13).
+    pub fn is_taken_back(&self) -> bool {
+        let open = self.open.as_ref();
+        open.is_some_and(|open| open.taken_back.is_some())
+    }
+}
+
 /// Who has said what about giving a wish to others (spec 13, "What is stored"). Whether it is open follows from it
 /// (`yours_sharing::opening::stands`) and is never stored.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

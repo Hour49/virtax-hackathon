@@ -4,7 +4,7 @@ use super::ports::{later, moved_on};
 use super::steps::Asked;
 use super::{Ports, Problem, Stands};
 use std::collections::BTreeSet;
-use yours_core::access::{PersonAccess, Trial};
+use yours_core::access::{PersonAccess, Role, Trial};
 use yours_core::choice::{NoReturn, may_return, works_with};
 use yours_core::ids::{Epoch, FamilyId, PersonId};
 use yours_core::ports::ledger::{Change, LedgerError, change_version};
@@ -147,10 +147,15 @@ impl Ports {
         };
         let updates = self.ledger.updates().await.map_err(later)?;
         let record = self.record(id).await?;
-        // Somebody else's version can be theirs, too: they may have joined it.
+        // Somebody else's version can be theirs, too: they may have joined it. It is a way into it, so the roles of now count
+        // (spec 13, rule 1), and whoever has another one learns no more than about a version that isn't there.
         let shared = if record.author == *person {
             None
         } else {
+            let role = self.role(person).await?;
+            if !Role::is_the_same(role, self.role(&record.author).await?) {
+                return Err(Problem::NoSuchWish);
+            }
             let shared = self.ledger.shared_wish(&record.family).await;
             shared.map_err(later)?
         };
