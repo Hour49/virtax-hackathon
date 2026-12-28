@@ -10,7 +10,6 @@ import shutil
 import signal
 import subprocess
 import tempfile
-import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -18,6 +17,9 @@ ROOT = HERE.parents[1]
 RUN = "evidence/copy-switch/results/live-switch-2026-12-24-231213.txt"
 PATIENCE = 120  # seconds, on a busy computer too. Only a test that hangs waits that long, and scripts-test/run ends a file after 300.
 LIB = r"""
+# A shell that bash has just forked can lose a TERM: 2 of 861 did on 28 December 2026, and the next TERM ended them.
+# Nobody can hold that moment, so with TERM_IS_LOST no TERM of the script arrives.
+kill() { if [ -n "${TERM_IS_LOST:-}" ] && [ "$1" != -0 ]; then echo "a TERM is lost" >>"$LOG"; else builtin kill "$@"; fi; }
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes"; export STAGE_RUN; echo stage_up >>"$LOG"; }
 # As the real one: it ends what the script let it remember, the strip's writer and the terminal.
 stage_down() { echo stage_down >>"$LOG"; [ ! -s "${STAGE_RUN:-/none}/pids" ] || kill $(cat "$STAGE_RUN/pids") 2>/dev/null || true; }
@@ -34,6 +36,8 @@ take() {
     until [ -e "$LOG.strip" ]; do sleep 0.05; done # the strip has its line before the film begins
     echo film >"$STAGE_RUN/takes/$1.part.mp4"
     until [ -e "$3" ]; do sleep 0.05; done
+    # As in the real film, where the last line comes seconds before the end: without this the stage can end the terminal before it has printed.
+    until grep -q " checks, 0 failed$" "$LOG.terminal" 2>/dev/null; do sleep 0.05; done
     echo "the sign" >>"$LOG"
     mv "$STAGE_RUN/takes/$1.part.mp4" "$STAGE_RUN/takes/$1.mp4"
     STAGE_TAKE=$STAGE_RUN/takes/$1.mp4
@@ -91,12 +95,6 @@ class TheTake(unittest.TestCase):
         self.addCleanup(take.close)
         return take
 
-    def until(self, asks):
-        end = time.monotonic() + PATIENCE
-        while not asks() and time.monotonic() < end:
-            time.sleep(0.01)
-        return asks()
-
     def test_a_terminal_prints_the_command_and_the_seven_lines_under_the_limits_of_the_run(self):
         take = self.take()
         self.assertEqual(take.code, 0, take.said)
@@ -114,7 +112,6 @@ class TheTake(unittest.TestCase):
         self.assertEqual(take.read("log.looks"), ["24 points, pointer 0"])
         lines = subprocess.run(["bash", HERE / "switch-lines", ROOT / RUN], capture_output=True, text=True, check=True).stdout.splitlines()
         self.assertEqual(len(lines), 7)
-        self.assertTrue(self.until(lambda: take.read("log.terminal")[-1:] == lines[-1:]), take.read("log.terminal"))
         self.assertEqual(take.read("log.terminal"), [f"$ demo/record/switch-lines {RUN}", *lines])
         self.assertIn("stored file", take.read("log.strip")[0])
         sums = [hashlib.sha256(file.read_bytes()).hexdigest() for file in (HERE / "switch-take.sh", ROOT / RUN)]
@@ -162,6 +159,13 @@ class TheTake(unittest.TestCase):
         self.assertEqual(take.done[-2:], ["take switch-terminal 60", "stage_down"])
         self.assertEqual(take.read("log.terminal"), [])
         self.assertEqual(take.read("stage/run.x/takes/switch-terminal.txt"), [])
+
+    def test_what_it_started_ends_with_it_also_when_its_term_is_lost(self):
+        # We read what it says to the end before we ask how it ended, so until then the script is a zombie. A loop that
+        # takes that for a script that runs never ends, and it holds the script's output: this would wait for PATIENCE.
+        take = self.take(FILM_DIES="1", TERM_IS_LOST="1")
+        self.assertEqual(take.code, 1, take.said)
+        self.assertEqual(take.done[-3:], ["a TERM is lost", "stage_down", "a TERM is lost"])
 
 
 if __name__ == "__main__":
