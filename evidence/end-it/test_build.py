@@ -175,6 +175,10 @@ class Built(unittest.TestCase):
             with self.subTest(words=words):
                 self.assertIn(words, real)
 
+    def test_it_has_the_words_of_the_front_page(self):
+        """The front page says the old and the new app, a snapshot, and copies. The engine's own names stay in page.js."""
+        self.assertNotRegex(self.page.text(), r"(?i)\brelease\b|\bworlds?\b|\bbackups?\b|\bthe point\b|\brouter\b")
+
     def test_without_scripts_it_says_so(self):
         self.assertIn("script", self.page.text(tag="noscript"))
 
