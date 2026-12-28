@@ -32,7 +32,7 @@ clean() { # [CODE]
     [ -z "${ask:-}" ] || exec {ask}>&-
     stop_both
     [ "$code" = 0 ] || tail -n 12 "$work"/*.said >&2 || true
-    if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP" && cp -r "$work"/{shots,*.said} "$its/ai/config/asked" "$KEEP/" || true; fi
+    if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP" && cp -r "$work"/{shots,*.said} "$KEEP/" || true; [ ! -e "$its/ai/config/asked" ] || cp "$its/ai/config/asked" "$KEEP/" || true; fi
     exit "$code"
 }
 trap clean EXIT

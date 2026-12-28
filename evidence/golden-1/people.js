@@ -159,7 +159,8 @@ class Person {
   async hasTheApp(frame, isTheApp) {
     let last;
     for (const begun = Date.now(); ; ) {
-      const first = frame.getByRole("heading").first();
+      // The second app has headings in its menu too, before this one.
+      const first = frame.getByRole("heading", { level: 1 }).first();
       await first.waitFor();
       const heading = await first.innerText();
       if (isTheApp(heading)) return;
