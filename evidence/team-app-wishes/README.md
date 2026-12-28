@@ -35,6 +35,8 @@ Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a 
 
 **Two runs, both on 28 December 2026. The first one failed by a mistake of ours, and the second one passed.** Test programs were in the place of the people, each signed in to Chromium by itself.
 
+The command is `APP=team-app evidence/golden-1/live.sh`, in the VM of [`infra`](../../infra). The first line of each output leaves out `APP=team-app`. Without it, the class app runs.
+
 ### The second run: passed
 
 At commit `c0902e48`: 30 checks behind the pages and 32 in Chromium, 0 failed ([output](live/team-app-2026-12-28-123615.txt), [what `control` said](live/team-app-2026-12-28-123615-control.txt), [both wishes, with the test and code that the AI wrote for Ravi](live/team-app-2026-12-28-123615-wishes.json)).
