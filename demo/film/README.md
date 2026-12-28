@@ -143,7 +143,9 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   `8d9a0519bf2a9ab88039a719026aebbbf0fbb03ae980bfd0daebcf386a917f34`; not in the repository), was looked at in a
   sheet of 44 frames, one every four seconds, and its first twelve seconds at two frames a second. The three
   pieces of the take play as planned. Twice in the first shot the page is white for a moment, after "Try it" and
-  after "Keep it": that is the take's own page loading, and nothing is cut out or painted over.
+  after "Keep it": that is the take's own page loading, and nothing is cut out or painted over. After this
+  render one line of origin was worded more exactly, in the two scenes whose small window shows the take after
+  "Keep it" (the render says "the last picture of the first shot's take" there); that is not rendered again.
 - **What was said in the second render.** The same recognition and script: 422 words in the script, 422 heard,
   and 5 places differ. Three are spellings: "wish tree", and "verdax", "verdacks" and "vertax" for virtax. Two
   are words that it did not write down right: "teach" for "teacher" in the first sentence, and "nothing" in "A no
