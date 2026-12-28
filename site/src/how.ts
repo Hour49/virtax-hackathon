@@ -1,6 +1,6 @@
 import { boxOf, oneDiagram } from './one-diagram'
 import { UPDATE, WISH, type Part } from './phases'
-import { Follow } from './player'
+import { Follow } from './follow'
 import { find, say, set } from './dom'
 
 /* How it works: one picture, and one phase at a time. */

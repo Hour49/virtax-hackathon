@@ -1,5 +1,6 @@
 import { BEATS, LAST, NAMES, PEOPLE, alive, clamp, doneOf, ease, indexOf, lerp, momentAt, testNow, update, wish, type Moment, type Who, type Whose } from './story'
-import { Follow, Player } from './player'
+import { Player } from './player'
+import { Follow } from './follow'
 import { CROWN, layoutOf, type Layout, type Place, type Rect } from './layout'
 import { drawTree, growth } from './tree'
 import { drawRoots, isPerson } from './roots'

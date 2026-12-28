@@ -2,7 +2,7 @@ import { layers, type TreeOptions } from './one-tree'
 import { MADE, NAME, NOTHING_LEFT, SENTENCE, SHARED, STEPS, type Step } from './phases'
 import { widget, type Widget } from './widget'
 import { Page, type Name } from './page'
-import { Follow } from './player'
+import { Follow } from './follow'
 import { find, s, say, set } from './dom'
 
 /* The first screen: one wish, from the button in the app to a branch of its own. */
