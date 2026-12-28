@@ -26,7 +26,7 @@ use yours_core::ports::live::LiveStore;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
-use yours_testkit::build::{extra, file, release, school_time};
+use yours_testkit::build::{extra, file, person, release, school_time};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
@@ -93,10 +93,11 @@ impl Town {
 
     pub async fn of(story: Story) -> Self {
         let (public, public_door) = door();
-        Self::with(public_door, public, HOST, story).await
+        Self::with(public_door, public, HOST, story, vec![]).await
     }
 
-    /// `host` is what a browser calls it: a name and a port. Nobody uses `public` if the door is a real one.
+    /// `host` is what a browser calls it: a name and a port. Nobody uses `public` if the door is a real one. "teacher-2" owns the
+    /// app, so that somebody can open a change to others.
     pub async fn behind(
         public_door: Box<dyn Door>,
         public: Street,
@@ -108,10 +109,16 @@ impl Town {
             home: HOME,
             releases: FakeReleases::default(),
         };
-        Self::with(public_door, public, host, story).await
+        Self::with(public_door, public, host, story, vec![person("teacher-2")]).await
     }
 
-    async fn with(public_door: Box<dyn Door>, public: Street, host: &str, story: Story) -> Self {
+    async fn with(
+        public_door: Box<dyn Door>,
+        public: Street,
+        host: &str,
+        story: Story,
+        owners: Vec<PersonId>,
+    ) -> Self {
         let (data, data_door) = door();
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
         let ledger = Arc::new(FakeLedger::default());
@@ -151,7 +158,7 @@ impl Town {
                 note: None,
             }),
         };
-        let mounted = mount(ports, router::Settings::new("http", host), vec![], [3; 32]).await;
+        let mounted = mount(ports, router::Settings::new("http", host), owners, [3; 32]).await;
         let shell = starts(mounted.unwrap(), public_door, data_door);
         Self {
             author,
