@@ -88,6 +88,7 @@ EXPECTED_FAULTS = "evidence/faults/EXPECTED-3.md"
 FAULT_LINES = "evidence/faults/lines.json"
 OWN_KILLS = "evidence/kill-switch/results/kill-switch-*[0-9].txt"
 OWN_KILLS_SAVES = "evidence/kill-switch/results/kill-switch-*-saves.txt"
+STEPS = "crates/updates/src/switch/steps.rs"
 COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
@@ -347,6 +348,7 @@ def kills_in_the_switch(root, name):
     if saved != forward:
         raise Wrong(f"{run} speaks of {forward} answered saves at its end, and {name}-saves.txt has {saved}")
     return {
+        "name": name,
         "kills": (len(ended), "times that control ended by kill -9", run),
         "checks": [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)],
         "saves": [(back, "answered saves after going back, each there once", run), (forward, "answered saves after going forward, each there once", f"{run}, {name}-saves.txt")],
@@ -372,18 +374,31 @@ def all_kills_in_the_switch(root, in_the_pause=False):
         "runs": (len(runs), "stored runs", OWN_KILLS),
         "steps": (len(runs[0]["steps"]), "steps at which the script held the database, the same in each run", OWN_KILLS),
         "saves": [run["saves"][1] for run in runs],
+        "name": runs[-1]["name"],
     }
 
 
 def our_own_server(root, row):
-    every = all_kills_in_the_switch(root)
-    linked = [kills_in_the_switch(root, name) for name in re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row)[:2]]
+    """All stored runs of both forms. The newest one is the one of today's switch."""
+    older, newest = all_kills_in_the_switch(root), all_kills_in_the_switch(root, in_the_pause=True)
+    linked = [kills_in_the_switch(root, name) for name in re.findall(r"\]\((evidence/kill-switch/results/[^)]+)\.txt\)", row)]
+    if newest["runs"][0] != 1 or not linked or not linked[-1]["paused"]:
+        raise Wrong("the row speaks of one run of today's switch, the newest, and links to it last")
+    # A moment is a step at which the script held the database, or the pause.
+    moments = older["steps"][0], newest["steps"][0] + 1
+    if tuple(map(str, moments)) != (older["kills"][0], newest["kills"][0]):
+        raise Wrong(f"the runs have {older['kills'][0]} and {newest['kills'][0]} kills, and {moments[0]} and {moments[1]} moments")
+    # "twelve steps" and "once stopped our server first" are no numbers for this script, so they are looked at here.
+    if (steps := only(re.findall(r"^const ALL: \[\(Does, &str\); (\d+)\]", text(root / STEPS), re.M), f"the steps of {STEPS}")) != "12":
+        raise Wrong(f"the row says that today's switch has twelve steps, and {STEPS} has {steps}")
+    if (stops := text(root / f"{newest['name']}.txt").count("THE SCRIPT STOPPED control FIRST")) != 1:
+        raise Wrong(f"the row says that the script stopped our server first once, and in the newest run it did so {stops} times")
     return [
-        Count("killed {} in its switch", [every["kills"]]),
-        Count("in {} runs", [every["runs"]]),
-        Count("{} of {} and {} of {} checks", [number for run in linked for number in run["checks"]]),
-        Count("there once ({} and {})", [run["saves"][1] for run in linked]),
-        Count("at the same {} chosen steps", [every["steps"]]),
+        Count("In {} runs our script killed it", [(older["runs"][0] + newest["runs"][0], "stored runs", OWN_KILLS)]),
+        Count("{} of {}, {} of {} and {} of {} checks", [number for run in linked for number in run["checks"]]),
+        Count("there once ({}, {} and {})", [run["saves"][1] for run in linked]),
+        Count("{} in today's switch with twelve steps (the newest run)", [newest["kills"]]),
+        Count("{} in an earlier form", [older["kills"]]),
     ]
 
 
@@ -841,7 +856,7 @@ ROWS = {
     "An update from beginning to end": an_update,
     "The same update with {} mistakes that we planted": planted_mistakes,
     "From a sentence to an app of your own": a_sentence,
-    "Our own server, killed {} in its switch": our_own_server,
+    "Our own server, killed in its switch": our_own_server,
     "A hostile version": a_hostile_version,
     "{} attack scenes": all_attacks,
     "{} wishes through our own builder": ten_wishes,
