@@ -37,7 +37,7 @@ From the press to the page that comes after it, while 60 people press at once. T
 | 4 | 81160eb6 | 41.2, 18.4 | 1.2 s, 1.7 s | 0.7 s, 1.4 s | 0.8 s, 1.4 s | 0.7 s, 1.3 s | 0.3 s, 0.6 s |
 | 5 | 81160eb6 | 17.7, 34.3 | 4.2 s, 7.0 s | 2.1 s, 3.2 s | 2.1 s, 3.1 s | 2.0 s, 3.2 s | 1.0 s, 2.1 s |
 
-Each cell is the median and the longest. We don't know yet how much of that is the busy computer, and how much is waiting for the one lock that all saves of an app share.
+Each cell is the median and the longest. We don't know how much of that is the busy computer, and how much is waiting for the one lock that all saves of an app share. The run that was to answer it was given up, because the computer didn't get quiet: [LOCK.md](LOCK.md).
 
 ## What is real here, and what isn't
 

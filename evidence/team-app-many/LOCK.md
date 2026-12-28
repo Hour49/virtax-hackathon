@@ -48,3 +48,17 @@ It is one run, so it has no spread. It counts whatever comes out, also if it is 
 ## What may follow
 
 If it is the lock, a lock for each team could help, or saves that share one write to the disk. That would be a proposal only.
+
+## What came out: the run didn't take place
+
+**So we still don't know whether it is the lock.** On 28 December 2026 `measure quiet` waited from 14:43 to 14:53 for a load under 4, and then gave up, as planned:
+
+    not run: after 10 minutes the load is still 4.12
+
+The work was that of other projects on the same computer, and it was falling: about 13 at 14:46, and 4.12 at the end. We didn't raise the limit after the fact, although it was missed by little.
+
+**The trial before it** ran at 14:42 with three versions, on the busy computer. Its files are `results/trial*.jsonl`. It showed two mistakes in `waiting.py`, both repaired before `measure quiet` began, each with a test: it took a shared lock of the gate, which has nearly the same name, for the lock of the saves, and it looked for the person of a save in the wrong statement. As said above, nothing about the lock is concluded from the trial.
+
+It may get one more try, with the same command and the limits above. If the computer isn't quiet then either, the answer stays "not known":
+
+    evidence/team-app-many/measure quiet   # needs Docker; waits up to 10 minutes for the load, then takes about 8

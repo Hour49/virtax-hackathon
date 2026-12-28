@@ -1,5 +1,7 @@
 """python3 -m unittest evidence/team-app-many/test_count.py"""
+import contextlib
 import importlib.util
+import io
 import unittest
 from pathlib import Path
 
@@ -27,6 +29,12 @@ class Wrong(unittest.TestCase):
         saves = [save("move|a", 200, 1), save("move|a", 200, 5)]
         self.assertEqual(count.wrong(saves, ["move|a"] * 2), ([], [], []))
         self.assertEqual(count.wrong(saves, ["move|a"]), (["move|a"], [], []))
+
+    def test_without_a_file_it_counts_the_runs_and_not_what_else_is_in_results(self):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(count.main([]), 0)
+        self.assertEqual([line.split(":")[0] for line in said.getvalue().splitlines() if line.startswith("run-")],
+                         ["run-1.jsonl", "run-3.jsonl", "run-4.jsonl", "run-5.jsonl"])
 
 
 if __name__ == "__main__":
