@@ -19,6 +19,7 @@ mod town;
 mod trial_saves;
 
 mod visitors;
+mod widget;
 
 use author::{SAVED_BY_THE_TEST, WISH};
 use browser::Page;

@@ -12,13 +12,15 @@ import { BROWSERS } from "./browsers.js";
 const NAMES = ["Assignments", "Messages", "Deadline", "Work", "Send message"];
 const [APP, POINT] = ["a".repeat(32), "b".repeat(32)];
 const STYLE = "h1{color:rgb(1,2,3)}.list a{color:rgb(4,5,6);text-decoration:none}.meta{font-size:13px}td,th{padding:8px}";
-const MARK = ".place{outline:2px dashed rgb(11,87,194);outline-offset:3px;cursor:pointer}.here{outline:4px solid rgb(11,87,194)}";
+const REFRESH = `<meta http-equiv="refresh" content="0; url=/place/3">`;
+const MARK = ".around{color:inherit;text-decoration:none}.place{outline:2px dashed rgb(11,87,194);outline-offset:3px;cursor:pointer}.here{outline:4px solid rgb(11,87,194);scroll-margin:5rem}";
 
 /** What our server would write. `here`: the number of the name that was clicked. `more`: what it should have left behind. */
 function copy(here, more = "") {
-  const link = (number, text) => `<a class="place${here === number ? " here" : ""}"${here === number ? ' id="here"' : ""} href="/place/${number}#here">${text}</a>`;
+  // `around`: it stands around a text that was no link, so it takes the look of that text.
+  const link = (number, text, around = " around") => `<a class="place${around}${here === number ? " here" : ""}"${here === number ? ' id="here"' : ""} href="/place/${number}#here">${text}</a>`;
   return `<!doctype html><meta charset="utf-8"><title>copy</title><style>${STYLE}${MARK}</style>
-<h1 id="heading">${link(0, "Assignments")}</h1><p class="list"><span id="link">${link(1, "Messages")}</span></p>
+<h1 id="heading">${link(0, "Assignments")}</h1><p class="list"><span id="link">${link(1, "Messages", "")}</span></p>
 <h2 id="title">Compare two leaves</h2><p id="message">Dear Ana Mara, call me on 0700 000 000</p><a id="unnamed">Compare two leaves</a>
 <table><tr><th id="column">${link(3, "Work")}</th></tr><tr><td>My text</td></tr></table>
 <div style="height:1500px"></div><p class="meta" id="deadline">${link(2, "Deadline: 30 Dec 2026, 16:00")}</p>${more}`;
@@ -104,14 +106,14 @@ async function visit(name) {
   await tab.frameLocator("#app").locator("#typed").fill("not sent yet");
   let inside = await points(tab);
   const color = (where) => inside.locator(where).evaluate((one) => getComputedStyle(one).color);
-  row("the copy keeps the colour of a heading's text and of a link", [await inside.locator("#heading").evaluate((one) => getComputedStyle(one).color), await color("#link a")], ["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  row("the text of a heading and of a link keeps its colour", [await color("#heading a"), await color("#link a")], ["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
   row("it begins at its top", await inside.locator("body").evaluate(() => scrollY), 0);
   for (const [id, number] of [["#heading a", 0], ["#link a", 1], ["#column a", 3], ["#deadline a", 2]]) {
     const before = await loads(tab);
     await inside.locator(id).click();
     await heard(tab, before + 1);
     row(`a click on ${id}`, [stage.chosen(), await tab.locator("#line").textContent()], [number, `At "${NAMES[number]}"`]);
-    const ring = await inside.locator(".here").evaluate((one) => ({ text: one.textContent, seen: one.getBoundingClientRect().top >= 0 && one.getBoundingClientRect().bottom <= innerHeight }));
+    const ring = await inside.locator(".here").evaluate((one) => ({ text: one.textContent, seen: one.getBoundingClientRect().top >= 7 && one.getBoundingClientRect().bottom <= innerHeight }));
     row("the ring is around it and can be seen", [ring.text.startsWith(NAMES[number]), ring.seen], [true, true]);
   }
   const before = [stage.asked.length, await loads(tab)];
@@ -155,7 +157,7 @@ async function visit(name) {
   const hostile = `<script>location="/place/3"</script><img src=x onerror="location='/place/3'">`;
   for (const [what, shows, expected] of [
     ["a script of theirs, if it came along", { more: hostile }, null],
-    ["a refresh of theirs, if it came along", { more: `<meta http-equiv="refresh" content="0; url=/place/3">` }, null],
+    ["a refresh of theirs, if it came along", { more: REFRESH }, null],
   ]) {
     tab = await open(shows);
     await points(tab);
@@ -163,14 +165,15 @@ async function visit(name) {
     row(`${what}, chooses a place`, stage.chosen(), expected);
     await tab.close();
   }
-  // The same script with both walls away, or the row above says nothing.
-  stage.set({ more: hostile, scripts: true });
-  tab = await context.newPage();
-  await tab.goto(stage.ours);
-  await tab.evaluate(() => document.getElementById("point").setAttribute("sandbox", "allow-same-origin allow-scripts"));
-  await points(tab);
-  await tab.waitForTimeout(1_500);
-  row("the same script without the policy and the sandbox chooses a place", stage.chosen(), 3);
+  // The same two with both walls away, or the rows above say nothing.
+  for (const [what, more] of [["script", hostile], ["refresh", REFRESH]]) {
+    tab = await open({ more, scripts: true });
+    await tab.evaluate(() => document.getElementById("point").setAttribute("sandbox", "allow-same-origin allow-scripts"));
+    await points(tab);
+    await tab.waitForTimeout(1_500);
+    row(`the same ${what} without the policy and the sandbox chooses a place`, stage.chosen(), 3);
+    await tab.close();
+  }
   console.log(`${name} ${browser.version()}`);
   await browser.close();
   stage.end();

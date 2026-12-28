@@ -27,6 +27,7 @@ mod others;
 mod porter;
 mod sign_out;
 mod town;
+mod widget;
 
 // What goes on while nobody looks, and what a stop does to it.
 mod more_work;

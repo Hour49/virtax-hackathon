@@ -1,0 +1,225 @@
+// The wish widget (spec 12) in real browsers: `npm run widget`, or `node widget.js firefox` for one of them. The whole program is real, with fakes for virtax, the
+// databases and the AI (`golden-1-live rehearse`). No Rust test can see what our script does with the answers of the server.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { BROWSERS } from "./browsers.js";
+
+// The only wish that the fake AI can build.
+const WISH = "Let me write down the next step that I want to do.";
+const WRONG = "Write the date too.";
+const [WIDE, PHONES] = [{ width: 1280, height: 800 }, [{ width: 390, height: 844 }, { width: 360, height: 740 }]];
+const FINGER = 44;
+const NAMES = Object.keys(BROWSERS).filter((name) => !process.argv[2] || name === process.argv[2]);
+const TARGET = process.env.CARGO_TARGET_DIR ?? new URL("../../target", import.meta.url).pathname;
+// This only ends a run that hangs, and then as a failure.
+const GIVE_UP_AFTER = Number(process.env.PATIENCE ?? 240) * 1000;
+
+/** The program, and the address of `app` that it says. */
+async function starts() {
+  const child = spawn(`${TARGET}/debug/examples/golden-1-live`, ["rehearse", "127.0.0.1:0"], { stdio: ["pipe", "pipe", "ignore"] });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const { value: app, done } = await lines.next();
+  assert.ok(!done, "the program ended before it said its address");
+  return { app, end: () => child.stdin.end() };
+}
+
+/** Somebody in a browser of their own. Whatever our policy stops in our own page is a mistake, and says so in `wrong`. */
+async function signsIn(browser, app, person, options = {}) {
+  const context = await browser.newContext({ viewport: WIDE, ...options });
+  const tab = await context.newPage();
+  tab.setDefaultTimeout(8_000);
+  const wrong = [];
+  const fine = (text) => text.includes("/favicon.ico") || /^Blocked script execution in 'http:\/\/\w{32}\.localhost:/.test(text);
+  tab.on("console", (line) => line.type() === "error" && !fine(line.text()) && wrong.push(line.text()));
+  tab.on("pageerror", (error) => wrong.push(error.message));
+  await tab.goto(app);
+  await tab.locator(`form[action="/sign-in"] [value="${person}"]`).click();
+  await tab.frameLocator("iframe").locator("h1").waitFor();
+  return { context, tab, wrong };
+}
+
+const button = (tab) => tab.locator(".wish-button");
+const piece = (tab, state) => tab.locator(`section.wish[data-state="${state}"]`);
+const says = (tab, words) => button(tab).filter({ hasText: words }).waitFor();
+const inTheApp = (tab) => tab.frameLocator("iframe").first();
+
+/** All of it is in the window, large enough for a finger, and nothing makes the page wider. */
+async function fits(tab, state) {
+  const { width, height } = tab.viewportSize();
+  const at = `${state} at ${width}`;
+  const box = await piece(tab, state).boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height, `${at}: outside of the window`);
+  assert.ok(width > 700 || box.height <= height * 0.72, `${at}: the sheet is ${box.height} px high`);
+  const small = await piece(tab, state).locator("button:visible, a:visible, summary:visible").evaluateAll((all, least) =>
+    all.filter((one) => one.getBoundingClientRect().height < least).map((one) => one.textContent.trim()), FINGER);
+  assert.deepEqual(small, [], `${at}: too small for a finger`);
+  assert.ok((await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${at}: the page is too wide`);
+}
+
+async function everySize(tab, state, name) {
+  for (const size of [...PHONES, WIDE]) {
+    await tab.setViewportSize(size);
+    await fits(tab, state);
+    await tab.screenshot({ path: new URL(`scratch/widget-${state}-${size.width}-${name}.png`, import.meta.url).pathname });
+  }
+}
+
+/** Sends the wish and waits, with the panel closed, until the button says that it is ready. */
+async function asks(tab) {
+  await button(tab).click();
+  await piece(tab, "write").locator("textarea").fill(WISH);
+  await piece(tab, "write").getByRole("button", { name: "Send", exact: true }).click();
+  await tab.locator('section.wish:is([data-state="line"],[data-state="working"])').waitFor();
+  await tab.keyboard.press("Escape");
+  await says(tab, "Building");
+  await button(tab).filter({ hasText: "Ready: try it" }).waitFor({ timeout: 90_000 });
+}
+
+const STORIES = {
+  async "ask, try and keep, and nobody else has it"(browser, app, name) {
+    const [ben, zoe] = [await signsIn(browser, app, "pupil-2"), await signsIn(browser, app, "pupil-3")];
+    const { tab } = ben;
+    await says(tab, "Make a wish");
+    const links = tab.getByRole("link", { name: "Make a wish" }).or(tab.getByRole("link", { name: "My wishes" }));
+    assert.equal(await links.filter({ visible: true }).count(), 0, "the old link stands beside the widget");
+    // With the keyboard: the panel takes the focus, and Escape gives it back to the button.
+    await button(tab).focus();
+    await tab.keyboard.press("Enter");
+    await piece(tab, "write").waitFor();
+    assert.ok(await piece(tab, "write").evaluate((one) => one.contains(document.activeElement)), "the focus is not in the panel");
+    assert.equal(await tab.getByRole("dialog", { name: "What should be different?" }).count(), 1);
+    await everySize(tab, "write", name);
+    await tab.keyboard.press("Escape");
+    await piece(tab, "write").waitFor({ state: "hidden" });
+    assert.ok(await button(tab).evaluate((one) => one === document.activeElement), "the focus is not back on the button");
+
+    await asks(tab);
+    // A screen reader hears it, although the panel is closed.
+    await tab.getByRole("status").filter({ hasText: "Ready: try it" }).first().waitFor({ state: "attached" });
+    await button(tab).click();
+    await everySize(tab, "ready", name);
+    const tries = piece(tab, "ready").getByRole("link", { name: "Try it" });
+    const at = await tries.boundingBox();
+    await tries.click();
+    await piece(tab, "trying").waitFor();
+    assert.equal(new URL(tab.url()).hostname, "try.localhost");
+    await inTheApp(tab).getByRole("link", { name: "Steps" }).waitFor();
+    assert.equal(await tab.getByRole("heading", { name: "You are trying a new version" }).filter({ visible: true }).count(), 0, "the yellow bar is still there");
+    // Whoever clicks twice on "Try it" has not said yes.
+    const keep = piece(tab, "trying").getByRole("button", { name: "Keep it" });
+    const yes = await keep.boundingBox();
+    const apart = at.x + at.width <= yes.x || yes.x + yes.width <= at.x || at.y + at.height <= yes.y || yes.y + yes.height <= at.y;
+    assert.ok(apart, `"Keep it" is where "Try it" was`);
+    const warns = await piece(tab, "trying").getByText("from then on it can save and send in your name").boundingBox();
+    assert.ok(warns.y + warns.height <= yes.y, "what a yes changes doesn't stand above the button");
+    await everySize(tab, "trying", name);
+
+    await keep.click();
+    await tab.waitForURL(app);
+    await piece(tab, "kept").or(piece(tab, "mine")).first().waitFor();
+    await inTheApp(tab).getByRole("link", { name: "Steps" }).waitFor();
+    await zoe.tab.goto(app);
+    await inTheApp(zoe.tab).locator("h1").waitFor();
+    assert.equal(await inTheApp(zoe.tab).getByRole("link", { name: "Steps" }).count(), 0, "somebody else has the wish");
+    assert.deepEqual([ben.wrong, zoe.wrong], [[], []]);
+    await Promise.all([ben.context.close(), zoe.context.close()]);
+  },
+
+  async "no, because: it is built again from their words"(browser, app, name) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-1");
+    await asks(tab);
+    await button(tab).click();
+    await piece(tab, "ready").getByRole("link", { name: "Try it" }).click();
+    await piece(tab, "trying").getByRole("link", { name: "No", exact: true }).click();
+    await piece(tab, "why").waitFor();
+    assert.equal(new URL(tab.url()).hostname, "try.localhost", "the link left the page");
+    await everySize(tab, "why", name);
+    await piece(tab, "why").locator("textarea").fill(WRONG);
+    await piece(tab, "why").getByRole("button", { name: "Send, and build it again" }).click();
+    await tab.waitForURL(app);
+    await button(tab).filter({ hasText: "Ready: try it" }).waitFor({ timeout: 90_000 });
+    await button(tab).click();
+    const text = await piece(tab, "ready").textContent();
+    assert.ok(text.includes(WISH) && text.includes(`Not like this: ${WRONG}`), text);
+    assert.deepEqual(wrong, []);
+    await context.close();
+  },
+
+  async "nothing that is typed is lost, and nothing comes from a frame"(browser, app) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-4");
+    await button(tab).click();
+    const field = piece(tab, "write").locator("textarea");
+    await field.fill(WISH);
+    // The app in the frame has no script. A page that had one could say anything to ours, and nobody listens.
+    const before = await tab.locator("body").innerHTML();
+    await tab.evaluate(() => {
+      for (const said of ["Keep it", { state: "kept" }, [1, 1, 0]]) window.postMessage(said, "*");
+      return new Promise((done) => setTimeout(done));
+    });
+    assert.equal(await tab.locator("body").innerHTML(), before, "a message changed our page");
+    // The answer gets lost on its way. The text stays, and sent once more it counts once.
+    await tab.route("**/wish", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await piece(tab, "write").getByRole("button", { name: "Send", exact: true }).click();
+    await tab.getByText("We don't know if it arrived").waitFor();
+    assert.equal(await field.inputValue(), WISH);
+    await tab.unroute("**/wish");
+    await piece(tab, "write").getByRole("button", { name: "Send", exact: true }).click();
+    await tab.locator('section.wish:is([data-state="line"],[data-state="working"])').waitFor();
+    assert.ok(wrong.every((text) => /Failed to load resource|NetworkError|ERR_FAILED/.test(text)), wrong.join("\n"));
+    await context.close();
+  },
+
+  async "without motion the ring stands still"(browser, app) {
+    const { context, tab } = await signsIn(browser, app, "parent-1", { reducedMotion: "reduce" });
+    await button(tab).click();
+    await piece(tab, "write").locator("textarea").fill(WISH);
+    await piece(tab, "write").getByRole("button", { name: "Send", exact: true }).click();
+    await tab.locator('section.wish:is([data-state="line"],[data-state="working"])').waitFor();
+    const moving = await tab.evaluate(() => document.getAnimations().filter((one) => one.playState === "running").length);
+    assert.equal(moving, 0, "something moves");
+    await context.close();
+  },
+
+  async "without scripts everything is as today"(browser, app) {
+    const { context, tab } = await signsIn(browser, app, "teacher-1", { javaScriptEnabled: false });
+    assert.equal(await button(tab).filter({ visible: true }).count(), 0, "a button that does nothing");
+    await tab.getByRole("link", { name: "Make a wish", exact: true }).click();
+    await tab.locator('form[action="/wish"] textarea').waitFor();
+    assert.equal(new URL(tab.url()).hostname, "manage.localhost");
+    await context.close();
+  },
+};
+
+async function visit(name) {
+  const browser = await BROWSERS[name]();
+  const failed = [];
+  for (const [story, plays] of Object.entries(STORIES)) {
+    // A program of its own for each, so that no wish waits for one of another story.
+    const program = await starts();
+    try {
+      await plays(browser, program.app, name);
+      console.log(`ok  ${name}: ${story}`);
+    } catch (error) {
+      failed.push(story);
+      console.log(`NOT ${name}: ${story}: ${String(error.message).split("\n").slice(0, 4).join("\n    ")}`);
+    }
+    program.end();
+  }
+  console.log(`${name} ${browser.version()}: ${Object.keys(STORIES).length - failed.length} of ${Object.keys(STORIES).length} stories passed`);
+  await browser.close();
+  return failed.length === 0;
+}
+
+mkdirSync(new URL("scratch", import.meta.url), { recursive: true });
+const build = spawnSync("cargo", ["build", "--locked", "-p", "control", "--example", "golden-1-live", "-j", "2"], { stdio: "inherit" });
+if (build.status !== 0) process.exit(1);
+setTimeout(() => {
+  console.error("gave up: a page did not come");
+  process.exit(1);
+}, GIVE_UP_AFTER * NAMES.length).unref();
+let passed = true;
+// One after the other: two browsers at once would be slow, and nothing here measures time.
+for (const name of NAMES) passed = (await visit(name)) && passed;
+process.exit(passed ? 0 : 1);
