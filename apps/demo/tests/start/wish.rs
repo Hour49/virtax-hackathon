@@ -230,7 +230,10 @@ async fn it_says_which_wish_to_make() {
     let said = demo.says();
     let (_, rest) = said.split_once("choose Toma Brin").unwrap();
     let wish = crate::browser::between(rest, "Then make a wish", "Ctrl-C");
-    assert!(wish.contains("recorded on 24 December 2026"), "{said}");
+    assert!(
+        wish.contains("recorded on 24 and 28 December 2026"),
+        "{said}"
+    );
     assert!(wish.contains("choose Iona Mără"), "{said}");
     assert!(wish.contains(&words(Role::Parent)), "{said}");
     demo.stops().await.unwrap();

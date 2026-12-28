@@ -87,7 +87,7 @@ So this version will probably not come along. We then try to build your wish aga
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 78] = [
+const PAGES: [(&str, Says, &str); 79] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?

@@ -26,7 +26,6 @@ pub struct Came {
     wish: String,
     /// In whole seconds, since the town is there.
     pub at: u64,
-    pub question: Question,
 }
 
 pub struct Porter {
@@ -97,7 +96,6 @@ impl Model for Porter {
             self.came.lock().unwrap().push(Came {
                 wish: wish.clone(),
                 at: self.since.elapsed().as_secs(),
-                question: question.clone(),
             });
             self.turns.turn(wish.as_str()).await;
             let bad = self.bad.lock().unwrap().get(&wish).cloned();

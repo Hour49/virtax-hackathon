@@ -140,9 +140,11 @@ fn an_older_wish_does_not_say_that_it_was_checked() {
         assert!(text.contains("We are building it"), "{text}");
         assert!(!text.contains(CHECKED), "{text}");
         drop(works);
+        settle().await;
         town.porter.turns.hold(false);
         let builder = town.program(|program| program.builder.clone());
-        assert!(matches!(builder.go_on(&wish).await, Ok(End::Checked(_))));
+        let end = builder.go_on(&wish).await;
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
         let text = ben.opens("/").await.text();
         assert!(text.contains("We are getting it ready for you"), "{text}");
         assert!(!text.contains(CHECKED), "{text}");
