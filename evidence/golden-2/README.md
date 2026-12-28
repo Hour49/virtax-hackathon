@@ -22,7 +22,8 @@ with a test program that locks the ledger (#510).
 - It is started once. Whatever comes out is stored here with all its raw files, and gets a sentence in the main README. If it breaks off early, that is a red run too.
 - It passes if it gets to its end by itself, every check is ok and all four wishes come along. If `this-week` stays behind, it is red.
 - **If it passes, the six stay six.** They went to release 2 before it named its new label, and this one goes to it after that. If it is red, it counts with runs 9, 12 and 17.
-- If a version may only have read a list in smaller pieces, the run counts as a pass, and it is said here and not in the main README, which has no words for it. There is no second run because of it.
+- If a version may only have read a list in smaller pieces, the run counts as a pass, and it is said here. In the main README only the result at the top and the command that hides one save are about it then, because they speak of the last run that passed.
+  The result says the doubt in half a sentence, with a link to this page. The run gets no sentence of its own there, and the table stays as it is. There is no second run because of it.
 
 `evidence/check-readme` holds the main README to this.
 

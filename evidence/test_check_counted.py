@@ -21,7 +21,8 @@ FILES = ("-got.txt", "-history.txt", "-load.txt", "-looks.txt", "-memory.txt", "
 PASSED = ("After release 2 had named its new label, the update passed on 30 December: [all 48 checks]({}.txt) were ok, all four wishes came along, "
           "and each of 33 confirmed saves was there once.")
 FAILED = "On 30 December the update [failed again]({}.txt): 47 of 48 checks were ok."
-SAID = "It counts as a pass, and the main README leaves it out: a version may only have read a list in smaller pieces."
+DOUBT = f", though [a version may only have read a list in smaller pieces]({RUNS})"
+SAID = "It counts as a pass, and in the main README only the result at the top and the command that hides one save are about it: a version may only have read a list in smaller pieces."
 
 
 def replaced(words, *pairs):
@@ -42,13 +43,14 @@ def a_run(passed=True, more=""):
     return replaced(said, ("== what became of the four versions", f"{more}== what became of the four versions"))
 
 
-def the_readme(sentence, newest=True):
+def the_readme(sentence, newest=True, doubt=""):
     """The README as it has to be after the run. `newest`: it passed, so the result at the top and the command are about it."""
     words = replaced(README, ("The newest run failed too: all four", "The run after them failed too: all four"),
                      ("and why is not proven.\n", f"and why is not proven. {sentence}\n"))
     if newest:
         old = "golden-2-2026-12-25-072530"
         words = replaced(words, (f"[3 of 4 came along]({RESULTS}/{old}.txt), and each of 32 confirmed", f"[4 of 4 came along]({NEW}.txt), and each of 33 confirmed"),
+                         ("confirmed saves was there once. That every version", f"confirmed saves was there once{doubt}. That every version"),
                          (f"run={RESULTS}/{old}\n", f"run={NEW}\n"), ("one of the 32 saves 1,614 times, 283 of them", "one of the 33 saves 1,931 times, 290 of them"))
     return words
 
@@ -168,11 +170,15 @@ class ARunThatDidNotPass(unittest.TestCase):
 
     def test_one_that_broke_off_early_has_only_its_own_file_and_the_load(self):
         head, _ = a_run(passed=False).split("== the owner begins the update")
-        run = f"{head}FAILED, see above\n\nended with: 1\n"
+        run = f"{head}FAILED  one of them: wanted '1', got '0'\nFAILED, see above\n\nended with: 1\n"
         checks = len(re.findall(r"(?m)^    ok  ", run))
-        readme = self.its_readme(replaced(FAILED.format(NEW), ("47 of 48 checks were ok", f"it broke off after {checks} checks that were ok")))
+        its = replaced(FAILED.format(NEW), ("47 of 48 checks were ok", f"it broke off after {checks} of {checks + 1} checks were ok"))
+        readme = self.its_readme(its)
         code, said = asks(run, readme, files=("-load.txt",), folders=())
         self.assertEqual((code, failed(said), red(said, OUTSIDE)), (0, [], []), said)
+        # Nobody may hide the check that failed before it broke off.
+        code, said = asks(run, replaced(readme, (f" of {checks + 1} checks", f" of {checks} checks")), files=("-load.txt",), folders=())
+        self.assertEqual((code, bool(red(said, OUTSIDE))), (1, True), said)
         code, said = asks(run, readme, files=(), folders=())
         self.assertEqual(code, 1, said)
         self.assertIn(f"{NEW}-load.txt", why(said))
@@ -184,18 +190,36 @@ class ARunThatDidNotPass(unittest.TestCase):
 
 
 class ARunThatMayHaveReadInPieces(unittest.TestCase):
-    """It counts as a pass, and only the README of the runs says so."""
+    """It counts as a pass. The README of the runs says so, and the top of the main one is about it, because that speaks of the last run that passed."""
 
     def test_the_readme_of_the_runs_says_it(self):
         there = {RUNS: f"{read(RUNS)}\n`results/{Path(NEW).name}*`: {SAID}\n"}
-        code, said = asks(a_run(more=IN_PIECES), the_readme(""), more=there)
+        code, said = asks(a_run(more=IN_PIECES), the_readme("", doubt=DOUBT), more=there)
         self.assertEqual((code, failed(said), red(said, OUTSIDE)), (0, [], []), said)
+
+    def test_the_top_says_the_doubt_and_only_then(self):
+        there = {RUNS: f"{read(RUNS)}\n`results/{Path(NEW).name}*`: {SAID}\n"}
+        for name, doubt in (("nothing", ""), ("no link", DOUBT.replace(f"]({RUNS})", "").replace("[", "")), ("a link to another file", DOUBT.replace(RUNS, "docs/KNOWN.md"))):
+            with self.subTest(name):
+                code, said = asks(a_run(more=IN_PIECES), the_readme("", doubt=doubt), more=there)
+                self.assertEqual(code, 1, said)
+                self.assertIn("the result at the top does not say", why(said))
+        code, said = asks(a_run(), the_readme(PASSED.format(NEW), doubt=DOUBT))
+        self.assertEqual(code, 1, said)
+        self.assertIn("the result at the top says", why(said))
+
+    def test_the_top_and_the_command_can_not_stay_at_the_run_before(self):
+        there = {RUNS: f"{read(RUNS)}\n`results/{Path(NEW).name}*`: {SAID}\n"}
+        code, said = asks(a_run(more=IN_PIECES), the_readme("", newest=False), more=there)
+        self.assertEqual(code, 1, said)
+        for words in ("the result at the top links to", "the command that hides one save is not about the newest run that passed"):
+            self.assertIn(words, why(said))
 
     def test_it_is_red_if_nobody_says_it_or_the_main_readme_does(self):
         there = {RUNS: f"{read(RUNS)}\n`results/{Path(NEW).name}*`: {SAID}\n"}
-        for name, sentence, more, words in (("nobody", "", None, "does not say of"), ("the main README", PASSED.format(NEW), there, "has no sentence in the README")):
+        for name, sentence, more, words in (("nobody", "", None, "README.md does not say of"), ("the main README", PASSED.format(NEW), there, "has no sentence in the README")):
             with self.subTest(name):
-                code, said = asks(a_run(more=IN_PIECES), the_readme(sentence), more=more)
+                code, said = asks(a_run(more=IN_PIECES), the_readme(sentence, doubt=DOUBT), more=more)
                 self.assertEqual(code, 1, said)
                 self.assertIn(words, why(said))
 

@@ -633,12 +633,19 @@ def one_more_machine(root):
     return one_more(root, "machines-256M-{}", 1, 5, (1, 5), "machine")
 
 
+# The doubt about such a run, in half a sentence after the result.
+IN_PIECES_AT_THE_TOP = f"[a version may only have read a list in smaller pieces]({RUNS_OF_2})"
+
+
 def our_last_update(root):
     """The result at the top of the README: of the newest run that passed."""
     run = from_root(root, updates(root).newest_that_passed()).removesuffix(".txt")
     linked = only(re.findall(r"came along\]\(([^)]+)\)", text(root / "README.md")), "a link at the result at the top")
     if linked != f"{run}.txt":
         raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
+    in_pieces, says = fill.IN_PIECES.search(text(root / f"{run}.txt")), f"was there once, though {IN_PIECES_AT_THE_TOP}" in " ".join(text(root / "README.md").split())
+    if bool(in_pieces) != says:
+        raise Wrong(f"the result at the top {'does not say' if in_pieces else 'says'} \"though {IN_PIECES_AT_THE_TOP}\", and in {run}.txt a version may{'' if in_pieces else ' not'} have done that")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
     return [Count("In the last run on virtax that passed, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
@@ -718,7 +725,8 @@ def our_runs_since(root):
                 log = page.log(run)
                 ending, numbers = "{} of {} checks were ok", [(log.checks - log.failed, "lines ok", name), (log.checks, "lines ok or FAILED", name)]
             else:
-                ending, numbers = "it broke off after {} checks that were ok", [(len(re.findall(r"^    ok  ", said, re.M)), "lines ok", name)]
+                found = re.findall(r"^(    ok|FAILED)  ", said, re.M)
+                ending, numbers = "it broke off after {} of {} checks were ok", [(found.count("    ok"), "lines ok", name), (len(found), "lines ok or FAILED", name)]
             counts.append(Count(f"On {day} the update failed again: {ending}", numbers))
             continue
         versions, moved = moved_of(run)
@@ -733,7 +741,7 @@ def our_runs_since(root):
 
 
 # What the README of the runs has to say of a run that passed and that the README can't tell in its own words.
-READ_IN_PIECES = "It counts as a pass, and the main README leaves it out: a version may only have read a list in smaller pieces."
+READ_IN_PIECES = "It counts as a pass, and in the main README only the result at the top and the command that hides one save are about it: a version may only have read a list in smaller pieces."
 
 
 def our_ways(root):

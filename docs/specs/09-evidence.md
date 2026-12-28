@@ -741,8 +741,11 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
   and the raw file from the root. The last line is `N numbers, M failed`.
 - **No update run can be left out.** A stored file of a run without the run's own file, or without its end, is red. After run 17, each normal run has a sentence of its own in the README, with a link to it. That is one of these, and `check-readme` counts its numbers:
   - "After release 2 had named its new label, the update passed on DAY: [all N checks](RUN.txt) were ok, all N wishes came along, and each of N confirmed saves was there once."
-  - "On DAY the update [failed again](RUN.txt): N of N checks were ok." If it broke off: "On DAY the update [failed again](RUN.txt): it broke off after N checks that were ok."
-  - A run that passed, and in which a version may only have read a list in smaller pieces, has no such sentence. `evidence/golden-2/README.md` has to say then: "`results/RUN*`: It counts as a pass, and the main README leaves it out: a version may only have read a list in smaller pieces."
+  - "On DAY the update [failed again](RUN.txt): N of M checks were ok." If it broke off: "On DAY the update [failed again](RUN.txt): it broke off after N of M checks were ok."
+  - A run that passed, and in which a version may only have read a list in smaller pieces, has no such sentence. `evidence/golden-2/README.md` has to say then: "`results/RUN*`: It counts as a pass, and in the main README only the result at the top and the command that hides one save are about it: a version may only have read a list in smaller pieces."
+    The result at the top says so too, right after "was there once": ", though [a version may only have read a list in smaller pieces](evidence/golden-2/README.md)". No other run may have these words there.
+  - After any pass, the result at the top and the command that hides one save are about the new run, and "The newest run failed too" becomes "The run after them failed too". `check-readme` wants all of that.
+  - **What it doesn't notice, so somebody has to change it by hand:** after a pass two more sentences of the README are untrue. Cai's wish "came along once, in a run that failed", and "Four normal runs with the repair, and the ledger on another disk, have passed".
 
   All its raw files have to be there; of one that broke off before the switch, its own file and the load. The row of the table goes on counting the six that passed before release 2 named its new label, and every one that failed.
 - **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
