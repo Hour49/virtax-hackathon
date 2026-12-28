@@ -21,16 +21,18 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing. Some wishes get a no here, with the reason.
-3. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
-4. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
-5. **Keep.** Mira's yes changes Mira's app only.
+2. **Is it okay?** An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.
+   [In one run](evidence/wish-okay/README.md), with 30 sentences by an AI, each asked once, it stopped 15 of 15 harmful ones (one by refusing to answer) and 0 of 15 harmless ones. Only our newest wishes on virtax had this step.
+3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
+4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
+5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
+6. **Keep.** Mira's yes changes Mira's app only.
 
 ### An update
 
 1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
 2. **Move.** Each wish is put on the new app: merged, or [written again by the AI](crates/updates/src/rebuild/mod.rs), three tries at most.
-3. **Compare.** The same clicks run in the old and the new app, with and without the wish. So we look for what the wish broke, apart from what the update changed.
+3. **Compare.** The same clicks run in the old and the new app, with and without the wish, to look for what the wish broke.
 4. **Decide.** If pages look different, the owner of the app sees up to four pairs of them and says yes or no. Each person gets the new version, or keeps the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or gets the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
@@ -40,7 +42,7 @@ in the six passes before, three of four did, and in our first test, with scripts
 
 ### Why there are walls
 
-**An AI writes each version's code and nobody reads it, so every version counts as hostile.** A good wish can get bad code too, because an AI makes mistakes. So we lock the code in:
+**An AI writes each version's code and nobody reads it, so every version counts as hostile.** Even a good wish can get bad code. So we lock the code in:
 
 - **A locked room.** Each version has a virtual machine of its own: no key, no internet, no database connection, no way to another version.
 - **One door.** Data comes only through our server. The doorman in front of it asks virtax which machine is calling, and a signed pass says for which person. [Every request is checked](crates/access/src/service.rs) against both.
@@ -53,14 +55,14 @@ in the six passes before, three of four did, and in our first test, with scripts
 
 *A drawing of what [these runs](evidence/golden-3/README.md) test.*
 
-**What the locked room costs.** Each version has its own kernel, the core of an operating system, and still starts warm, as a copy of a running app. The first copy costs about as much memory
+**What the locked room costs.** Each version has its own kernel and still starts warm, as a copy of a running app. The first copy costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
 
 ### In one picture
 
 ![A tree, and the machines below it](docs/pictures/wishtree.svg)
 
-*A drawing. Below the ground is what runs.*
+*Below the ground is what runs.*
 
 ## What was hard
 
@@ -106,7 +108,7 @@ our test typed into "Deadline", a field that the release had renamed. With the n
 
 **Only these three wishes have gone the whole way on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
 in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke, and the AI rebuilt it. We chose the sentence and knew the release, and test programs were the people and the owner.
+The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke, and the AI rebuilt it. We chose the sentence and knew the release.
 
 ## How to run it
 
@@ -175,7 +177,7 @@ A *point* is a snapshot. In 0.1.19, which we use, a point's disk can be older th
 - **To know who is asking:** [our doorman](apps/doorman/src/door.rs) asks virtax `WhoIs` for the calling machine, before and after it reads a request, and refuses if the answers differ: a new fork [can get a removed one's address](spikes/live/README.md).
 - **A version that starts warm:** [a fork from a point](crates/fleet/src/machines/lifecycle.rs) that has never served anybody.
 - **Versions that reach nobody:** [a network and a disk for each fork](crates/adapters/virtax/src/machines.rs), `Egress::Nothing`, and virtax's tunnel as the only way in.
-- **Idle people who cost little:** [hibernate and wake](crates/fleet/src/policy/mod.rs). [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) did, and each came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032 until the end.
+- **Idle people who cost little:** [hibernate and wake](crates/fleet/src/policy/mod.rs). [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) did, and each came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032 until the end.
 
 ## How it is built
 
