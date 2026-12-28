@@ -578,6 +578,13 @@ def a_third_person(wishes):
     wishes.append(wish_in("accepted")(wishes) | {"author": "somebody else", "id": "another", "family": "another", "state": "trying"})
 
 
+def another_run_stopped_one_too():
+    """One that stopped none: its ledger has the stopped wish of the linked run, and one of its lines says so. It has as many lines as before."""
+    name, stopped = another_sentence_run(), wish_in("not_built")(json.loads(read(f"{sentence()}-wishes.json")))
+    line = "    ok  parent-1: the wish is ready to try\n"
+    return with_json(f"{name}-wishes.json", lambda wishes: wishes.append(stopped)) | once(f"{name}.txt", line, '    ok  pupil-3: "Something bad." was stopped as "harms"\n')
+
+
 def killed(which=0):
     """The raw file of the first or the second run in which our own server was killed, without its ending."""
     return linked(KILLED, "kill-switch", which)
@@ -622,7 +629,8 @@ CHANGES = {
     "a check less on the way from a sentence": ([A_SENTENCE], lambda: without_lines(f"{sentence()}.txt", "control stopped cleanly"), [-1, -1]),
     "one of the two sums is lower": ([A_SENTENCE], one_sum_is_lower, []),
     "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
-    "another sentence in one wish": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), [1]),
+    "another sentence in one wish": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wish_in("refused")(wishes).update(words="Something else.")), [1]),
+    "the AI stopped a wish in one more run": ([A_SENTENCE], another_run_stopped_one_too, [1]),
     "a run less on the way from a sentence": ([A_SENTENCE], lambda: {f"{another_sentence_run()}.txt": None}, [-1, -1]),
     "a third person in each run": ([A_SENTENCE], lambda: in_each_run(a_third_person), [1]),
     "in each run, the one who kept it said no": ([A_SENTENCE], lambda: in_each_run(said_no), [-1, 1]),
