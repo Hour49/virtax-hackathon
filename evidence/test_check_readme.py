@@ -621,7 +621,7 @@ CHANGES = {
     "the run with planted mistakes ended with 1": ([PLANTED_ROW], lambda: once(planted_run(), "\nended with: 0\n", "\nended with: 1\n"), [-1]),
     "a check less on the way from a sentence": ([A_SENTENCE], lambda: without_lines(f"{sentence()}.txt", "control stopped cleanly"), [-1, -1]),
     "one of the two sums is lower": ([A_SENTENCE], one_sum_is_lower, []),
-    "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), [-1]),
+    "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
     "another sentence in one wish": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), [1]),
     "a run less on the way from a sentence": ([A_SENTENCE], lambda: {f"{another_sentence_run()}.txt": None}, [-1, -1]),
     "a third person in each run": ([A_SENTENCE], lambda: in_each_run(a_third_person), [1]),
@@ -903,8 +903,8 @@ class CheckReadme(unittest.TestCase):
                 for line in lines:
                     self.assertRegex(line[3], r"^\d+/\d+$")
 
-    def test_one_more_way_from_a_sentence_that_did_not_pass_is_a_stored_run_only(self):
-        before = counts(check()[1])
+    def test_one_more_way_from_a_sentence_that_did_not_pass_is_red_until_it_is_told(self):
+        """What the row has to say of it is in test_check_ways.py."""
         run = f"{sentence()}.txt"
         ended_with_1 = once(run, "\nended with: 0\n", "\nended with: 1\n")[run]
         a_check_less = a_check_failed(run, "control stopped cleanly")[run]
@@ -912,9 +912,8 @@ class CheckReadme(unittest.TestCase):
             with self.subTest(what=what):
                 # It has no wishes beside it, and they are not asked for.
                 code, said = check({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": text})
-                differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
-                self.assertEqual((code, differ), (1, [1]), said)
-                self.assertEqual(["stored runs" in line for _, line in failed(said)], [True], said)
+                self.assertEqual((code, {where.startswith(A_SENTENCE) for where, _ in failed(said)}), (1, {True}), said)
+                self.assertIn("evidence/golden-1/README.md has no link to results/golden-1-2099-01-01-000000.txt", failed(said)[0][1])
 
     def test_no_number_comes_from_a_text_about_the_run(self):
         texts = [str(path.relative_to(ROOT)) for folder in ("evidence", "experiments/pixelfed") for path in (ROOT / folder).rglob("README.md")]

@@ -58,6 +58,31 @@ sys.exit(1)
 EOF
 }
 
+# Why our AI has stopped this wish (spec 11), as the ledger writes the reason. The builder says it in the log. An empty line: it has not.
+why_stopped() { # VERSION
+    local why
+    why=$(sed -n "s/.* a wish is not okay wish=$1 why=\([A-Za-z]*\)\$/\1/p" "$work/control.said" | tail -n 1)
+    sed 's/\(.\)\([A-Z]\)/\1_\2/g' <<<"$why" | tr '[:upper:]' '[:lower:]'
+}
+# The same from the ledger, and how many test worlds were begun since this wish was sent. The one machine from which the app's files are read before
+# the question is none: it has no database and runs no test. Ask when `control` has ended.
+stopped_in() { # LEDGER-FILE VERSION
+    python3 - "$1" "$2" <<'EOF' || echo "nobody knows"
+import json, sqlite3, sys
+base = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+for place, rest in base.execute("SELECT place, rest FROM operations WHERE kind = 'build-wish'"):
+    work = json.loads(rest)
+    if work["input"]["wish"]["version"] != sys.argv[2]:
+        continue
+    done = [step["state"]["done"] for step in work["steps"] if step["name"].startswith("okay-") and isinstance(step["state"], dict) and "done" in step["state"]]
+    [why] = [one["no"]["not_okay"]["why"] for one in done if isinstance(one, dict) and "not_okay" in one.get("no", {})]
+    [worlds] = base.execute("SELECT count(*) FROM operations WHERE kind = 'fleet/world' AND place > ?", (place,)).fetchone()
+    print(f"{why}, and {worlds} test worlds")
+    sys.exit()
+sys.exit(1)
+EOF
+}
+
 # How many cards the wish got, and why others are missing (crates/wishes/src/build/cards.rs). A lost answer costs a wish nothing,
 # so only the ledger tells it from a wish about which there was nothing to say. Ask when `control` has ended.
 cards_of() { # LEDGER-FILE VERSION
