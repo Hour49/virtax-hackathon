@@ -1,6 +1,6 @@
 # Why does a save take seconds when 60 people press at once?
 
-**The answer has two parts. In the runs up to the second try it was our own test: it let their pages through to the app one after the other.** With the repaired test a new task takes 0.26 s in the median, and **the lock of the saves is a small part of that:** in one run, in containers, a save waited 3.4 ms for it in the median and 54.6 ms at most. By the limits of our plan the verdict is "partly the lock". How we got there, with each plan as it was written before its run, stands below. The result is at the end.
+**The answer has two parts. In the runs up to the second try it was our own test: it let their pages through to the app one after the other.** With the repaired test a new task takes 0.26 s in the median, and by the limits of our plan the verdict is **"partly the lock"**: in one run, in containers, a save waited 3.4 ms for it in the median and 54.6 ms at most, but while saves were running, the lock was taken nearly all the time with comments and new tasks. What the rest of a press is, we haven't measured. How we got there, with each plan as it was written before its run, stands below. The result is at the end.
 
 **Written on 28 December 2026, before the run.** In four runs a save took 0.3 to 4.2 seconds in the median, by what was pressed. All saves of an app run one after the other: each takes one lock in Postgres and keeps it until it is written to the disk. The desktop was busy with other work in all four. Which of the two is it?
 
@@ -142,14 +142,14 @@ A press that is saved leads to a second page, so it counts as two. And no save o
 
 ## What came out of the third try
 
-**"Partly the lock". Saves do wait for each other, but only for a small part of the time that a press takes.** This time the saves met in all 15 moments, so the run has a verdict.
+**"Partly the lock".** This time the saves met in all 15 moments, so the run has a verdict.
 
-It was on 28 December 2026, from commit 7049eba1. `measure together` waited from 15:41:06 to 15:43:36 for a load under 4, and everybody saved from 15:46:44 to 15:46:50. It passed: 1,160 presses, 680 rows, no save lost, none there twice, and up to 24 saves open at the same time, counted at the app. Its files are `results/together*`.
+It was on 28 December 2026, from commit 7049eba1. `measure together` waited from 15:41:06 to 15:43:36 for a load under 4, and everybody saved from 15:46:44 to 15:46:50. It passed: 1,160 presses, 680 rows, no save lost, none there twice, and up to 24 saves open at the same time by the count of the test program, from the app's question to our answer. Its files are `results/together*`.
 
 | What the plan asks | Result |
 |---|---|
 | Saves with the lock that fit no press | 0 of 1,180 |
-| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 17 when everybody comments, 6 in the others |
+| Moments in which at least 5 saves with the lock were open at once | 15 of 15: 17 when everybody comments, 6 in the others, by the log of Postgres |
 | Part of the time in which the lock was taken | 49 to 56 % when everybody comments, 63 to 66 % with their own work, 25 to 31 % with moves |
 | At least 80 % in 12 moments? Under 40 % in 12? | 0 and 5 moments, so neither: **partly the lock** |
 | Load of the last minute before the start | 3.83 |
@@ -164,6 +164,7 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 | Tick, which doesn't take the lock | 44 ms | 0 ms | 0 ms | 44 ms |
 
 - **713 of 1,180 saves waited at least a millisecond.** In all, waiting for the lock was 1 to 3 % of the time of a press, and 12 % for the list of four tasks.
+- **Once saves are in the database, they do queue.** The table counts the whole moment, from the first press to the last page, as the plan says. Counted only from the first save's BEGIN to the last one's end, the lock was taken 88 to 98 % of the time with comments and their own work, and 32 to 37 % with moves. The review found that. It is no second verdict, but it means that the short waits don't show that the lock hardly matters.
 - **Of 88 of the 300 double presses both saves were open at the same time,** and each of these comments is there once.
 - By a second count that shares nothing with `waiting.py`, 16 saves were open at once at most, which is all connections that there are. The 17 comes from the log, which has whole milliseconds.
 
@@ -174,4 +175,4 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 - **Anything about virtax.** The database there is on another disk and another machine.
 - It is one run, so there is no spread.
 
-**What follows:** at this width, a lock for each team could save a few milliseconds of a press, and not more. That is a reason to leave the lock as it is.
+**What follows:** saves wait for each other, and in this run nothing was lost by it. How much shorter a press would be with a lock for each team can't be said from this run.

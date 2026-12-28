@@ -691,8 +691,8 @@ State them plainly. The README and the video script are written from this file.
     the page of a wish doesn't say what the AI decided.
   - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured. In one measured
     run in containers, with 60 invented people and up to 24 saves at the same moment, a save waited 3.4 ms for the others in the median and
-    54.6 ms at most, and a new task took 0.26 s in all. None was lost or there twice ([evidence](../evidence/team-app-many/LOCK.md)). Where the
-    rest of the 0.26 s goes isn't known. With more saves at once the waiting can be longer.
+    54.6 ms at most, and a new task took 0.26 s in all. None was lost or there twice ([evidence](../evidence/team-app-many/LOCK.md)). While saves
+    were running, the lock was taken nearly all the time with comments and new tasks. What the rest of the 0.26 s is, wasn't measured. With more saves at once the waiting can be longer.
   - One `control` runs one app. Several apps are several installations.
   - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
     from the shared data can't be built.

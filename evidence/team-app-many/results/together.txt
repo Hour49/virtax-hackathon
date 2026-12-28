@@ -1,7 +1,7 @@
 # Written beside the run:
 # commit 7049eba1cb95d60c88cded77d21ddb697ab335be
 # began 2026-12-28T15:41:06+02:00, waited until 15:43:36 for a load under 4, ended 15:47:29 (together-load.jsonl has the load of each second)
-# The output of evidence/team-app-many/measure together. Its last lines are what waiting.py prints:
+# The output of evidence/team-app-many/measure together. Its last lines are what waiting.py prints. "the computer was quiet" there only means that its limits were kept: the load was 3.83 before, and other programs used 3.3 threads:
 15:41:06 waiting for a load under 4, it is 12.21
 15:42:06 waiting for a load under 4, it is 6.49
 15:43:06 waiting for a load under 4, it is 4.66

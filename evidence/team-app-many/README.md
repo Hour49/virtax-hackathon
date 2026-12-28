@@ -29,7 +29,7 @@ On the same day we repaired the test, so that the pages of the app run together.
 - Again 1,160 presses, 680 rows in the database, no save lost, none there twice, and nothing of another team on 2,996 pages. All 240 people who moved a task that somebody else had just moved were told so, and none of these moves was saved.
 - A comment was pressed twice at the same moment 300 times, and each is there once.
 
-**A ninth run, with the measuring on, passed too,** at 15:43, also with up to 24 saves open at the same time. In 88 of its 300 double presses both saves met, and each comment is there once. A save waited 3.4 ms in the median for the one lock that all saves of an app share, and 54.6 ms at most, while a new task took 0.26 s in all ([LOCK.md](LOCK.md)).
+**A ninth run, with the measuring on, passed too,** at 15:43, also with up to 24 saves open at the same time. In 88 of its 300 double presses both saves met, and each comment is there once. A save waited 3.4 ms in the median for the one lock that all saves of an app share, and 54.6 ms at most, while a new task took 0.26 s in all. While saves were running, the lock was taken nearly all the time with comments and new tasks ([LOCK.md](LOCK.md)).
 
 These are two runs, in containers. Versions with the same files still share a container and take turns there: 4 with `busy-people` in one, and 4 with `paste-a-list` in another.
 
