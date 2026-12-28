@@ -19,16 +19,17 @@ const here = dirname(fileURLToPath(import.meta.url)), source = join(here, '../..
 const sha = (file) => createHash('sha256').update(readFileSync(join(source, file))).digest('hex')
 const round = (value) => typeof value === 'number' ? Math.round(value * 10) / 10 : Array.isArray(value) ? value.map(round) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, round(v)])) : value
 
-// The stages of the one wish that the top picture shows: 1 Ask, 4 Try, 5 Keep, 6 others use it (dashed: next).
+// The stages of the one wish that the top picture shows: 1 Ask, 4 Try, 5 Keep, 6 others can use it (one person, solid:
+// sharing ran once on virtax, with one person joining).
 const STAGES = [1, 4, 5, 6]
 const NAME = 'Mira'
 const crown = layers(1, { words: false })[1]
 const stages = {}
 for (const p of STAGES) {
-  const [wish, tree, front] = layers(p, { words: false, shared: 'next' })
+  const [wish, tree, front] = layers(p, { words: false, shared: 'real' })
   // The tree itself is the same in every stage up to 6, so the picture holds it once.
   if (tree !== crown) throw new Error(`the tree of stage ${p} is not that of stage 1`)
-  stages[p] = { wish, front, places: round(places(p, { shared: 'next' })), places_okay: round(places(p, { shared: 'next', okay: true })) }
+  stages[p] = { wish, front, places: round(places(p, { shared: 'real' })), places_okay: round(places(p, { shared: 'real', okay: true })) }
 }
 const made = {
   about: 'Written by shapes.mjs from site/src/one-tree.js and site/src/one-diagram.js: change those files, never this one. '

@@ -293,8 +293,8 @@ def wishtree(okay=None):
         "A drawing, in two parts. Above the ground line, what you see: the same tree four times, from left to right. Its trunk is the "
         f"app that everybody uses. First, Mira’s wish is a thin twig: step 1, Ask{'' if okay else copied}. Second, the twig "
         f"carries the numbers of the next steps, {', '.join(on_the_twig)}{copied if okay else ''}: it is tested, and tried. Third, "
-        f"step {number['Keep']}, Keep: Mira’s version is a branch of its own, full of leaves. Fourth, drawn dashed because it is not open yet: next, others "
-        f"use it, a shared branch. Below the trees stand Mira and Mira’s app, and beside the app the wish on a strip of paper, with a thin line to the "
+        f"step {number['Keep']}, Keep: Mira’s version is a branch of its own, full of leaves. Fourth: others can use it, a shared branch, "
+        f"with one more person on it, in a box of their own, which is a machine of their own. That ran once on virtax: one person joined, with another person’s wish. Below the trees stand Mira and Mira’s app, and beside the app the wish on a strip of paper, with a thin line to the "
         f"button where it is typed: “{' '.join(WISH)}” "
         "Below the ground line, what runs behind it, on virtax: our server; the test, which fails without the wish and passes with it; the wish’s own machine; the door; and the database. "
         f"Numbers on the ways say where each step happens: {said}. Ask goes from Mira’s app to our server"
@@ -318,7 +318,7 @@ def wishtree(okay=None):
         ("1", "Mira’s wish", twig),
         ("4", "Tested, and tried", tried),
         ("5", "Mira’s version", [f"{number['Keep']} Keep · a branch of its own"]),
-        ("6", "Next: others use it", ["a shared branch · not open yet"]),
+        ("6", "Others can use it", ["a shared branch", "ran once on virtax: one person joined,", "with another person’s wish"]),
     )
     for place, (stage, name, lines) in enumerate(stages):
         left = 22 + place * 291

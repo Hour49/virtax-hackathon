@@ -79,6 +79,21 @@ class TheSteps(unittest.TestCase):
                     self.assertIn(name, sheet.texts)
                     self.assertIn(f"{number} {name}", sheet.says)
 
+    def test_the_fourth_tree_tells_of_sharing_as_the_readme_does(self):
+        # The README says that sharing ran once on virtax, with one joining. The picture may not say "not open yet"
+        # then, and it shows Mira's branch, with which nobody joined: so it says that the run had another wish.
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("[It ran once on virtax](evidence/shared-branch/README.md), with one test program joining", readme)
+        sheet = draw.wishtree()
+        for words in ("Others can use it", "a shared branch", "ran once on virtax: one person joined,", "with another person’s wish"):
+            with self.subTest(words=words):
+                self.assertIn(words, sheet.texts)
+        for words in ("not open yet", "Next:", "dashed"):
+            with self.subTest(gone=words):
+                self.assertNotIn(words, " ".join(sheet.texts) + " " + sheet.says)
+        # one other person stands on the branch, as one joined in the run
+        self.assertEqual(len(draw.shapes()["tree"]["stages"]["6"]["places"]["others"]), 1)
+
     def test_the_numbers_on_the_twig_are_those_of_the_list(self):
         for okay in (False, True):
             listed = {name: number for number, name, _ in draw.steps("wish", okay)}
