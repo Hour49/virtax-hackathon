@@ -62,6 +62,13 @@ GOLDEN_2 = "evidence/golden-2/results/golden-2-*.txt"
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # it is counted as planted, and never as one that passed or did not pass.
 PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
+# The name of a stored run of the update, at the beginning of each of its files.
+RUN_OF_2 = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}")
+# The first run after release 2 had named its new label (#144). Those that passed before it went to the release as it was before.
+NEW_LABEL = "golden-2-2026-12-25-091235"
+# What a run that got to its end leaves behind beside its own file: files, and two folders.
+RAW_OF_2 = tuple(f"-{name}.txt" for name in "got history load looks memory owner pages reads saves steps waits".split()) + (".ledger", "-answers", "-shown")
+RUNS_OF_2 = "evidence/golden-2/README.md"
 TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
@@ -153,10 +160,13 @@ def only(found, what):
 
 
 class Updates(NamedTuple):
-    """The stored runs of the update. A normal one has no planted mistake."""
+    """The stored runs of the update. A normal one has no planted mistake.
+
+    A run that passed after release 2 had named its new label is none of those that `passed`: it is in `since`, and has a sentence of its own."""
 
     normal: list
     passed: list
+    since: list
     earlier: list
     between: list
     after: list
@@ -168,6 +178,9 @@ class Updates(NamedTuple):
     def that_passed(self):
         return len(self.passed), "runs without a planted mistake that ended with 0 and have no FAILED", GOLDEN_2
 
+    def newest_that_passed(self):
+        return max(self.passed + self.since)
+
     def with_mistakes(self):
         return len(self.planted), "stored runs that say that a wish had a planted mistake", GOLDEN_2
 
@@ -175,13 +188,37 @@ class Updates(NamedTuple):
 def updates(root):
     # Every stored run says at its end how it ended. The files beside a run (its saves, its pages) don't.
     stored = [path for path in files(root, GOLDEN_2) if re.search(r"\nended with: \d+\n\Z", text(path))]
+    # Nobody may leave a run out: neither its file, nor its end.
+    names = {found[0] for path in (root / GOLDEN_2).parent.iterdir() if (found := RUN_OF_2.match(path.name))}
+    if left_out := sorted(names - {path.stem for path in stored}):
+        raise Wrong(f"{left_out[0]} left files behind, and no {left_out[0]}.txt says how it ended")
     planted = [path for path in stored if PLANTED.search(text(path))]
     normal = [path for path in stored if path not in planted]
     passed = [path for path in normal if text(path).endswith("\nended with: 0\n") and page.log(path).failed == 0]
+    since = [path for path in passed if path.stem >= NEW_LABEL]
+    passed = [path for path in passed if path not in since]
     earlier = [path for path in normal if not passed or path < min(passed)]
-    later = [path for path in normal if path not in passed and path not in earlier]
+    later = [path for path in normal if path not in passed + since and path not in earlier]
     after = [path for path in later if path > max(passed)]
-    return Updates(normal, passed, earlier, [path for path in later if path not in after], after, planted)
+    return Updates(normal, passed, since, earlier, [path for path in later if path not in after], after, planted)
+
+
+def ledgers_row(run):
+    return json.loads(only(re.findall(r'^\{"id":.*\}$', text(run), re.M), f"the ledger's row of the update in {run.name}"))
+
+
+def release_of(root, run):
+    """The release that this run went to, without the owner's checks: they are ours, and were written again between the runs.
+
+    A release can change and keep its name. So its file is read as it was at the commit of the run."""
+    commit = only(re.findall(r"^commit: +([0-9a-f]{40})$", text(run), re.M), f"the commit of {run.name}")
+    release = json.loads(git(root, "show", f"{commit}:releases/{ledgers_row(run)['to']}/release.json"))
+    return {name: value for name, value in release.items() if name != "owner_checks"}
+
+
+def another_release(one, other):
+    """The names of what differs."""
+    return sorted(name for name in one.keys() | other.keys() if one.get(name) != other.get(name))
 
 
 # The rows. Each takes the root and the row of the README, and gives its counts.
@@ -204,22 +241,17 @@ def moved_of(run):
     return versions, [one for one in built if one.get("version") in at_the_end]
 
 
-def always_the_same(root, passed):
+def always_the_same(root, passed, since):
     """How many wishes each of these runs had, if all had the same ones and went to the same release. If not all had the same, it is a number that is not the usual one:
-    of those that all had, or of those that any had.
-
-    A release can change and keep its name. So its file is read as it was at the commit of each run, without the owner's checks:
-    they are ours, and were written again between the runs."""
-    wishes, releases = [], []
+    of those that all had, or of those that any had. Those in `since` went to another release: the README says so."""
+    wishes, first = [], release_of(root, passed[0])
     for run in passed:
-        said = text(run)
-        row = json.loads(only(re.findall(r'^\{"id":.*\}$', said, re.M), f"the ledger's row of the update in {run.name}"))
-        commit = only(re.findall(r"^commit: +([0-9a-f]{40})$", said, re.M), f"the commit of {run.name}")
-        release = json.loads(git(root, "show", f"{commit}:releases/{row['to']}/release.json"))
-        wishes.append(set(row["versions"]))
-        releases.append({name: value for name, value in release.items() if name != "owner_checks"})
-        if other := sorted(name for name in releases[0].keys() | release.keys() - {"owner_checks"} if releases[0].get(name) != release.get(name)):
+        wishes.append(set(ledgers_row(run)["versions"]))
+        if other := another_release(first, release_of(root, run)):
             raise Wrong(f"{run.name} did not go to the same release as {passed[0].name}: another {', '.join(other)}")
+    for run in since:
+        if another_release(first, release_of(root, run)) != ["label_renames"]:
+            raise Wrong(f"{run.name} did not go to the release of {passed[0].name} with nothing but its new label named")
     each, some = len(set.intersection(*wishes)), len(set.union(*wishes))
     return each if each != mode(map(len, wishes)) else some, "wishes in the ledger's row of the update, the same ones in each run that passed", GOLDEN_2
 
@@ -241,7 +273,7 @@ def an_update(root, row):
     runs = updates(root)
     return [
         Count("Passed {}", [runs.that_passed()]),
-        Count("always with the same {} wishes and release", [always_the_same(root, runs.passed)]),
+        Count("always with the same {} wishes and release", [always_the_same(root, runs.passed, runs.since)]),
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("{} of {} wishes came along", [
             (len(moved), "wishes whose new version runs at the end", run),
@@ -601,12 +633,19 @@ def one_more_machine(root):
     return one_more(root, "machines-256M-{}", 1, 5, (1, 5), "machine")
 
 
+# The doubt about such a run, in half a sentence after the result.
+IN_PIECES_AT_THE_TOP = f"[a version may only have read a list in smaller pieces]({RUNS_OF_2})"
+
+
 def our_last_update(root):
     """The result at the top of the README: of the newest run that passed."""
-    run = from_root(root, max(updates(root).passed)).removesuffix(".txt")
+    run = from_root(root, updates(root).newest_that_passed()).removesuffix(".txt")
     linked = only(re.findall(r"came along\]\(([^)]+)\)", text(root / "README.md")), "a link at the result at the top")
     if linked != f"{run}.txt":
         raise Wrong(f"the result at the top links to {linked}, and the newest run that passed is {run}.txt")
+    in_pieces, says = fill.IN_PIECES.search(text(root / f"{run}.txt")), f"was there once, though {IN_PIECES_AT_THE_TOP}" in " ".join(text(root / "README.md").split())
+    if bool(in_pieces) != says:
+        raise Wrong(f"the result at the top {'does not say' if in_pieces else 'says'} \"though {IN_PIECES_AT_THE_TOP}\", and in {run}.txt a version may{'' if in_pieces else ' not'} have done that")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
     return [Count("In the last run on virtax that passed, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
@@ -639,20 +678,70 @@ def our_updates(root):
         Count("{} normal runs with the repair, and the ledger on another disk, have passed", [
             (sum(path > failed and bool(fill.OTHER_DISK.search(text(path))) for path in runs.passed), "runs that passed after the last one between them that did not, with the ledger on another disk", GOLDEN_2),
         ]),
-        *(the_newest_that_failed(root, max(runs.after)) if runs.after else []),
+        *(the_first_that_failed(root, runs.after[0], "The newest run" if runs.after[0] == max(runs.normal) else "The run after them") if runs.after else []),
     ]
 
 
-def the_newest_that_failed(root, run):
+def the_first_that_failed(root, run, words):
     """It came after all that passed."""
     versions, moved = moved_of(run)
     if len(moved) != len(versions):
         raise Wrong(f"in {run.name} {len(moved)} of {len(versions)} wishes came along, and the README says all")
     looks, broken, pages = its_pages(root, run)
     name = from_root(root, run)
-    return [Count("The newest run failed too: all {} wishes came along, but {} of {} pages was an error page", [
-        (len(moved), "wishes whose new version runs at the end", name), (broken, "error pages of the newest run", pages), (looks, "pages of the newest run", pages),
+    return [Count(words + " failed too: all {} wishes came along, but {} of {} pages was an error page", [
+        (len(moved), "wishes whose new version runs at the end", name), (broken, f"error pages of {words[0].lower()}{words[1:]}", pages), (looks, f"pages of {words[0].lower()}{words[1:]}", pages),
     ])]
+
+
+def day_of(run):
+    day = date.fromisoformat(run.name[len("golden-2-"):][:10])
+    return f"{day.day} {day:%B}"
+
+
+def our_runs_since(root):
+    """Each normal run after the first one that failed after the six has a sentence of its own with a link, whether it passed or not
+    (decided on 28 December 2026, before there was one). The table counts only the six as passed, and all that did not pass."""
+    runs, readme, counts = updates(root), " ".join(text(root / "README.md").split()), []
+    for run in sorted(runs.since + runs.after[1:]):
+        name, day, said = from_root(root, run), day_of(run), text(run)
+        # One that broke off early has fewer files.
+        its = RAW_OF_2 if run in runs.since or re.search(r"^    ok  it has switched, ", said, re.M) else ("-load.txt",)
+        for path in (run.with_name(run.stem + end) for end in its):
+            if not (any(path.iterdir()) if path.is_dir() else path.is_file()):
+                raise Wrong(f"{from_root(root, path)} is missing, so nobody can look at this run")
+        if run in runs.since and fill.IN_PIECES.search(said):
+            if f"`results/{run.stem}*`" not in (told := text(root / RUNS_OF_2)) or READ_IN_PIECES not in " ".join(told.split()):
+                raise Wrong(f"{RUNS_OF_2} does not say of `results/{run.stem}*`: {READ_IN_PIECES}")
+            if f"passed on {day}: all" in plain(readme):
+                raise Wrong(f"in {name} a version may only have read a list in smaller pieces, so it has no sentence in the README")
+            continue
+        begins = f"the update passed on {day}: [" if run in runs.since else f"On {day} the update ["
+        if not re.search(rf"{re.escape(begins)}[^\]]*\]\({re.escape(name)}\)", readme):
+            raise Wrong(f'the README has no "{begins}...]({name})"')
+        if run not in runs.since:
+            # One that broke off has no sum below its lines.
+            if re.search(r"^\d+ checks, \d+ failed", said, re.M):
+                log = page.log(run)
+                ending, numbers = "{} of {} checks were ok", [(log.checks - log.failed, "lines ok", name), (log.checks, "lines ok or FAILED", name)]
+            else:
+                found = re.findall(r"^(    ok|FAILED)  ", said, re.M)
+                ending, numbers = "it broke off after {} of {} checks were ok", [(found.count("    ok"), "lines ok", name), (len(found), "lines ok or FAILED", name)]
+            counts.append(Count(f"On {day} the update failed again: {ending}", numbers))
+            continue
+        versions, moved = moved_of(run)
+        if len(moved) != len(versions):
+            raise Wrong(f"in {name} {len(moved)} of {len(versions)} wishes came along, and the README says all")
+        saves, looks = f"{name.removesuffix('.txt')}-saves.txt", f"{name.removesuffix('.txt')}-looks.txt"
+        counts.append(Count(f"After release 2 had named its new label, the update passed on {day}: all {{}} checks were ok, all {{}} wishes came along, and each of {{}} confirmed saves was there once", [
+            (page.log(run).checks, "lines ok or FAILED", name), (len(moved), "wishes whose new version runs at the end", name),
+            (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
+        ]))
+    return counts
+
+
+# What the README of the runs has to say of a run that passed and that the README can't tell in its own words.
+READ_IN_PIECES = "It counts as a pass, and in the main README only the result at the top and the command that hides one save are about it: a version may only have read a list in smaller pieces."
 
 
 def our_ways(root):
@@ -723,7 +812,7 @@ def our_faults(root):
 
 def our_history(root):
     """What the people of the last update saw, by the checker that the README tells a stranger to run on the same files."""
-    name = from_root(root, max(updates(root).passed)).removesuffix(".txt")
+    name = from_root(root, updates(root).newest_that_passed()).removesuffix(".txt")
     if f"run={name}\n" not in text(root / "README.md"):
         raise Wrong(f"the command that hides one save is not about the newest run that passed, {name}")
     its = f"{name}-saves.txt, {name}-looks.txt"
@@ -795,7 +884,7 @@ def our_sleeps(root):
     ]
 
 
-OUTSIDE = (our_last_update, our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps)
+OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps)
 
 
 def the_pages_memory(root):

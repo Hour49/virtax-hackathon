@@ -16,6 +16,17 @@ The times are of a nested VM on a busy desktop and not for publishing.
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
 Runs 9, 12 and 17 failed. Before run 8, seven runs without a planted mistake did not pass.
 
+**What counts in the next normal run, written down on 28 December 2026, before it began.** It is the first one with the rule about lists that are read in smaller pieces (#472), with the new limits of the owner's part (#507) and
+with a test program that locks the ledger (#510).
+
+- It is started once. Whatever comes out is stored here with all its raw files, and gets a sentence in the main README. If it breaks off early, that is a red run too.
+- It passes if it gets to its end by itself, every check is ok and all four wishes come along. If `this-week` stays behind, it is red.
+- **If it passes, the six stay six.** They went to release 2 before it named its new label, and this one goes to it after that. If it is red, it counts with runs 9, 12 and 17.
+- If a version may only have read a list in smaller pieces, the run counts as a pass, and it is said here. In the main README only the result at the top and the command that hides one save are about it then, because they speak of the last run that passed.
+  The result says the doubt in half a sentence, with a link to this page. The run gets no sentence of its own there, and the table stays as it is. There is no second run because of it.
+
+`evidence/check-readme` holds the main README to this.
+
 **Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
 
 - **"Each of the answered saves is there once"** would also have been ok if the database had answered with none of the saves: the script then compared the people's list with itself.
