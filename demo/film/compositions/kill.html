@@ -1,0 +1,26 @@
+<!-- "What you see": the real kill. One piece of the filmed take, 15 seconds, without a cut and with nothing of ours on it:
+     seconds 124.5 to 139.5 of kill.mp4 of the run kill-switch-2026-12-25-051828 (docs/DEMO.md has what is in it). -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="kill" data-width="1920" data-height="1080">
+    <div class="wt-take" id="kl-window">
+      <video id="kl-take" class="clip" src="assets/takes/kill.mp4" data-start="0" data-duration="15" data-media-start="124.5" data-track-index="1" muted playsinline></video>
+    </div>
+    <div class="wt-earth wt-floor"></div>
+    <div class="wt-origin">recorded · one piece of 15 seconds, nothing added · run kill-switch-2026-12-25-051828</div>
+    <div class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      // The recording plays as it is. The scene's clock only has to be as long as the shot.
+      tl.set({}, {}, WT.length("kill"));
+      window.__timelines["kill"] = tl;
+    })();
+  </script>
+</template>

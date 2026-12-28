@@ -1,0 +1,89 @@
+<!-- Both views at once. Above the line: the take of the filmed update run of 25 December 2026
+     (golden-2-2026-12-25-041815), one piece from its second 295.1 to its end, scaled as a whole, nothing drawn on it:
+     the owner's question, then the switch, then each of the four people presses "Open again". Below the line: the
+     ten steps that the switch had in that run, as its code named them at e158c5e6 (crates/updates/src/switch/steps.rs).
+     The run stored no time for each step, so the row stands still; it is lit once, when the take's own strip changes
+     from "release-1" to "release-2" (3.5 s into this shot). -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #sw-window {
+      left: 256px;
+      top: 8px;
+      width: 1408px;
+      height: 792px;
+    }
+    #sw-earth {
+      top: 812px;
+    }
+    #sw-steps {
+      position: absolute;
+      left: 80px;
+      top: 858px;
+      width: 1760px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 20px;
+      font-weight: 700;
+      z-index: 7;
+    }
+    #sw-steps i {
+      display: block;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 22px;
+      background: var(--earth-2);
+      font-style: normal;
+      line-height: 44px;
+      color: var(--on-earth);
+      white-space: nowrap;
+    }
+    /* the mark: killed before it, the update goes back; after it, forward */
+    #sw-mark {
+      display: block;
+      width: 6px;
+      height: 64px;
+      margin-top: -10px;
+      border-radius: 3px;
+      background: var(--on-earth);
+    }
+    #sw-what {
+      position: absolute;
+      left: 80px;
+      top: 824px;
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--on-earth-quiet);
+      z-index: 7;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="switch" data-width="1920" data-height="1080">
+    <div class="wt-take" id="sw-window">
+      <video id="sw-take" class="clip" src="assets/takes/update.mp4" data-start="0" data-duration="21" data-media-start="295.1" data-track-index="1" muted playsinline></video>
+    </div>
+    <div id="sw-earth" class="wt-earth"></div>
+    <div id="sw-what">the ten steps of this run’s switch, and its mark</div>
+    <div id="sw-steps">
+      <i>begin</i><i>hold pages</i><i>pause saves</i><i>write down open yeses</i><i>take the point</i><i>wait for the point</i><i>change the database</i><i>switch</i><b id="sw-mark"></b><i>let saves in</i><i>let pages in and clear up</i>
+    </div>
+    <div class="wt-origin">recorded · the filmed update, 25 December 2026 · all five people are test programs · below the line: a drawing</div>
+    <div class="wt-view"><i></i>both views</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      // The take's strip shows "release-2" from about 3.5 s into the shot: the row is lit then, step after step.
+      const FLIP = 3.2;
+      gsap.utils.toArray("#sw-steps i").forEach((step, i) => {
+        tl.fromTo(step, { backgroundColor: "#2a2e55", color: "#eceffa" }, { backgroundColor: "#6fb1f7", color: "#1b2340", duration: 0.12 }, FLIP + i * 0.06);
+        tl.to(step, { backgroundColor: "#383d6b", color: "#eceffa", duration: 0.4 }, FLIP + i * 0.06 + 0.5);
+      });
+      tl.fromTo("#sw-mark", { scaleY: 0.3, opacity: 0.4 }, { scaleY: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, FLIP + 0.5);
+      tl.set({}, {}, WT.length("switch"));
+      window.__timelines["switch"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,251 @@
+<!-- "Behind it": the same wish, below the ground line. A replay of the ledger of the fourth run of golden path 1
+     (evidence/golden-1/results/golden-1-2026-12-25-065015/live.ledger and its .txt): 20 machines were made for this
+     wish, 18 of them were removed again. Eight of its operations made a fresh pair of app and database ("fleet/world");
+     the run's reader (the website's story.json) names the first two "without the change" and the next two "with" it,
+     and the run's output says: "the wish's own test ran twice with this change, and passed both times". Then one point
+     was published and forked twice for her: epoch 2 for the trial, epoch 3 after the yes ("nothing was built again:
+     the same build and the same clean point", "all 12 files ... to the byte"). The two pages are that run's pictures. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #kp-line-1,
+    #kp-line-2 {
+      left: 96px;
+      top: 150px;
+    }
+    .kp-fork {
+      top: 548px;
+    }
+    .kp-word {
+      position: absolute;
+      top: 706px;
+      width: 208px;
+      text-align: center;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--on-earth);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="keep" data-width="1920" data-height="1080">
+    <svg id="kp-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+    </svg>
+    <div id="kp-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg id="kp-under" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="0" y="98" width="1920" height="24" fill="#2a2e55" />
+          <!-- the app as it is, as a clean point: an outline alone -->
+          <g id="kp-base">
+            <rect x="606" y="330" width="96" height="96" rx="22" stroke="#f4f7f8" stroke-width="4" stroke-dasharray="12 8" />
+            <text x="722" y="372" font-size="26" font-weight="700" fill="#eceffa">the app,</text>
+            <text x="722" y="404" font-size="26" font-weight="700" fill="#eceffa">a clean point</text>
+          </g>
+          <!-- four fresh pairs of app and database, each a fork -->
+          <path class="wt-wood" data-grows="kp-rope-1" data-w="11,5" data-fill="#f08aa6" d="M640 428 C 620 500 190 470 190 560" />
+          <path class="wt-wood" data-grows="kp-rope-2" data-w="11,5" data-fill="#f08aa6" d="M648 428 C 640 500 470 480 470 560" />
+          <path class="wt-wood" data-grows="kp-rope-3" data-w="11,5" data-fill="#f08aa6" d="M660 428 C 668 500 838 480 838 560" />
+          <path class="wt-wood" data-grows="kp-rope-4" data-w="11,5" data-fill="#f08aa6" d="M668 428 C 688 500 1118 470 1118 560" />
+          <g id="kp-pair-1">
+            <rect x="134" y="560" width="112" height="112" rx="26" fill="#f08aa6" />
+            <path d="M190 672 V694" stroke="#6fb1f7" stroke-width="6" />
+            <path d="M134 700 V722 A56 11 0 0 0 246 722 V700 Z" fill="#6fb1f7" />
+            <ellipse cx="190" cy="700" rx="56" ry="11" fill="#6fb1f7" stroke="#1e2140" stroke-width="3" />
+          </g>
+          <g id="kp-pair-2">
+            <rect x="414" y="560" width="112" height="112" rx="26" fill="#f08aa6" />
+            <path d="M470 672 V694" stroke="#6fb1f7" stroke-width="6" />
+            <path d="M414 700 V722 A56 11 0 0 0 526 722 V700 Z" fill="#6fb1f7" />
+            <ellipse cx="470" cy="700" rx="56" ry="11" fill="#6fb1f7" stroke="#1e2140" stroke-width="3" />
+          </g>
+          <g id="kp-pair-3">
+            <rect x="782" y="560" width="112" height="112" rx="26" fill="#f08aa6" />
+            <path d="M838 672 V694" stroke="#6fb1f7" stroke-width="6" />
+            <path d="M782 700 V722 A56 11 0 0 0 894 722 V700 Z" fill="#6fb1f7" />
+            <ellipse cx="838" cy="700" rx="56" ry="11" fill="#6fb1f7" stroke="#1e2140" stroke-width="3" />
+          </g>
+          <g id="kp-pair-4">
+            <rect x="1062" y="560" width="112" height="112" rx="26" fill="#f08aa6" />
+            <path d="M1118 672 V694" stroke="#6fb1f7" stroke-width="6" />
+            <path d="M1062 700 V722 A56 11 0 0 0 1174 722 V700 Z" fill="#6fb1f7" />
+            <ellipse cx="1118" cy="700" rx="56" ry="11" fill="#6fb1f7" stroke="#1e2140" stroke-width="3" />
+          </g>
+          <!-- how each ended: a mark, and the word under it -->
+          <g stroke="#ff7a66" stroke-width="13">
+            <path class="kp-no" d="M164 590 L216 642 M216 590 L164 642" />
+            <path class="kp-no" d="M444 590 L496 642 M496 590 L444 642" />
+          </g>
+          <g stroke="#1b2340" stroke-width="13">
+            <path class="kp-yes" d="M810 618 L830 640 L868 592" />
+            <path class="kp-yes" d="M1090 618 L1110 640 L1148 592" />
+          </g>
+          <g id="kp-without">
+            <path d="M120 760 V770 H540 V760" stroke="#b3b9da" stroke-width="3" />
+            <text x="330" y="806" font-size="30" font-weight="700" fill="#eceffa" text-anchor="middle">without the change</text>
+            <text class="kp-no-word" x="330" y="844" font-size="28" font-weight="700" fill="#ff7a66" text-anchor="middle">failed, as it must</text>
+          </g>
+          <g id="kp-with">
+            <path d="M768 760 V770 H1188 V760" stroke="#b3b9da" stroke-width="3" />
+            <text x="978" y="806" font-size="30" font-weight="700" fill="#eceffa" text-anchor="middle">with the change</text>
+            <text class="kp-yes-word" x="978" y="844" font-size="28" font-weight="700" fill="#eceffa" text-anchor="middle">passed, twice</text>
+          </g>
+          <!-- the build that passed, as a point: an outline alone. Her machines are forks of it -->
+          <g id="kp-point">
+            <rect x="1500" y="330" width="112" height="112" rx="26" stroke="#f08aa6" stroke-width="5" stroke-dasharray="12 8" />
+            <text x="1556" y="306" font-size="26" font-weight="700" fill="#eceffa" text-anchor="middle">the tested build, a point</text>
+          </g>
+          <path class="wt-wood" data-grows="kp-rope-5" data-w="13,6" data-fill="#f08aa6" d="M1540 444 C 1530 500 1424 490 1424 548" />
+          <path class="wt-wood" data-grows="kp-rope-6" data-w="13,6" data-fill="#f08aa6" d="M1572 444 C 1582 500 1688 490 1688 548" />
+          <!-- every machine that was made for this wish, in the order of the ledger -->
+          <g id="kp-band"></g>
+          <text id="kp-count" x="96" y="912" font-size="26" font-weight="500" fill="#b3b9da">20 machines for one wish, 18 removed again</text>
+        </svg>
+
+        <div class="wt-fork kp-fork" id="kp-trial" style="left: 1320px; background: var(--iona)">
+          <div><img src="assets/pages/wish/trial.png" alt="" /></div>
+        </div>
+        <div class="wt-fork kp-fork" id="kp-own" style="left: 1584px; background: var(--iona)">
+          <div><img src="assets/pages/wish/own.png" alt="" /></div>
+        </div>
+        <div class="kp-word" id="kp-word-trial" style="left: 1320px">her trial</div>
+        <div class="kp-word" id="kp-word-own" style="left: 1584px">hers</div>
+
+        <div class="wt-say" id="kp-line-1"><span class="kp-a">The check</span><br /><span class="kp-a">must fail first.</span></div>
+        <div class="wt-say" id="kp-line-2">
+          <span class="kp-b">No deploy step.</span>
+          <small class="kp-b">the same build, the same point<br />all 12 files the same, to the byte</small>
+        </div>
+      </div>
+    </div>
+    <div class="wt-origin">replay · the ledger of this wish’s fourth run, 25 December 2026 · the parent is a test program · a drawing</div>
+    <div class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      // The 20 machines of this wish, as the run's ledger has them: a workspace, eight pairs of database and app,
+      // a workspace, and her two apps. Only the last two are still there at the end.
+      const KINDS = ["w", "d", "a", "d", "a", "d", "a", "d", "a", "d", "a", "d", "a", "d", "a", "d", "a", "w", "a", "a"];
+      const band = document.getElementById("kp-band");
+      KINDS.forEach((kind, i) => {
+        const cx = 660 + i * 30;
+        const cy = 903;
+        const ns = "http://www.w3.org/2000/svg";
+        const mark = document.createElementNS(ns, kind === "d" ? "circle" : kind === "a" ? "rect" : "path");
+        if (kind === "d") {
+          mark.setAttribute("cx", cx);
+          mark.setAttribute("cy", cy);
+          mark.setAttribute("r", 10);
+        } else if (kind === "a") {
+          mark.setAttribute("x", cx - 10);
+          mark.setAttribute("y", cy - 10);
+          mark.setAttribute("width", 20);
+          mark.setAttribute("height", 20);
+          mark.setAttribute("rx", 6);
+        } else {
+          mark.setAttribute("d", `M${cx} ${cy - 12} L${cx + 12} ${cy} L${cx} ${cy + 12} L${cx - 12} ${cy} Z`);
+        }
+        mark.setAttribute("id", "kp-mark-" + (i + 1));
+        mark.setAttribute("fill", "#f08aa6");
+        mark.setAttribute("fill-opacity", "0");
+        mark.setAttribute("stroke", "#383d6b");
+        mark.setAttribute("stroke-width", "3");
+        band.appendChild(mark);
+      });
+      WT.grow("#kp-sky, #kp-under");
+
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("keep");
+      // The ground comes up over the take: the same minute, opened up.
+      tl.fromTo("#kp-earth", { y: 850 }, { y: 0, duration: 0.9, ease: "power3.inOut" }, 0);
+      tl.fromTo(".kp-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.3, ease: "power2.out" }, 0.9);
+      tl.fromTo("#kp-base, #kp-count", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 0.8);
+
+      // A mark of the band fills when its machine is made, and is an outline again when it is removed.
+      const made = (n, at) => tl.to("#kp-mark-" + n, { fillOpacity: 1, stroke: "#f08aa6", duration: 0.2 }, at);
+      const gone = (n, at) => tl.to("#kp-mark-" + n, { fillOpacity: 0, strokeOpacity: 0.75, duration: 0.25 }, at);
+      const pair = (n, at, marks) => {
+        tl.to("#kp-rope-" + n, { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+        tl.fromTo(
+          "#kp-pair-" + n,
+          { opacity: 0, scale: 0.6, svgOrigin: [190, 470, 838, 1118][n - 1] + " 616" },
+          { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
+          at + 0.25,
+        );
+        marks.forEach((m) => made(m, at + 0.3));
+      };
+      const away = (n, at, marks) => {
+        tl.to("#kp-pair-" + n + ", #kp-rope-" + n + "-mask", { opacity: 0.22, duration: 0.4, ease: "power2.in" }, at);
+        marks.forEach((m) => gone(m, at));
+      };
+      made(1, 1.1);
+      gone(1, 1.7);
+
+      // "first without the change, where it has to fail"
+      const WITHOUT = S.k1.at + 2.0;
+      const WITH = S.k1.at + 4.3;
+      tl.fromTo("#kp-without", { opacity: 0 }, { opacity: 1, duration: 0.3 }, WITHOUT - 0.1);
+      pair(1, WITHOUT, [2, 3]);
+      pair(2, WITHOUT + 0.35, [4, 5]);
+      tl.fromTo(
+        ".kp-no",
+        { opacity: 0, scale: 2.2, transformOrigin: "50% 50%" },
+        { opacity: 1, scale: 1, duration: 0.22, stagger: 0.3, ease: "power3.in" },
+        WITHOUT + 1.15,
+      );
+      tl.fromTo(".kp-no-word", { opacity: 0 }, { opacity: 1, duration: 0.25 }, WITHOUT + 1.5);
+      // "then with it"
+      tl.fromTo("#kp-with", { opacity: 0 }, { opacity: 1, duration: 0.3 }, WITH - 0.1);
+      pair(3, WITH, [6, 7]);
+      pair(4, WITH + 0.35, [8, 9]);
+      tl.fromTo(
+        ".kp-yes",
+        { opacity: 0, scale: 2.2, transformOrigin: "50% 50%" },
+        { opacity: 1, scale: 1, duration: 0.22, stagger: 0.3, ease: "power3.in" },
+        WITH + 1.05,
+      );
+      tl.fromTo(".kp-yes-word", { opacity: 0 }, { opacity: 1, duration: 0.25 }, WITH + 1.4);
+      away(1, WITH - 0.2, [2, 3]);
+      away(2, WITH - 0.05, [4, 5]);
+      // The four other pairs of the run, which this picture does not name, pass through the band.
+      [10, 12, 14, 16].forEach((m, i) => {
+        made(m, S.k2.at - 1.0 + i * 0.2);
+        made(m + 1, S.k2.at - 1.0 + i * 0.2);
+        gone(m, S.k2.at - 0.4 + i * 0.2);
+        gone(m + 1, S.k2.at - 0.4 + i * 0.2);
+      });
+      made(18, S.k2.at + 0.2);
+      gone(18, S.k2.at + 0.7);
+
+      // "Her trial is a fork of the tested build."
+      const TRIAL = S.k2.at + 0.3;
+      away(3, TRIAL, [6, 7]);
+      away(4, TRIAL + 0.1, [8, 9]);
+      tl.fromTo("#kp-point", { opacity: 0, x: -438, y: 230 }, { opacity: 1, x: 0, y: 0, duration: 0.8, ease: "power3.inOut" }, TRIAL);
+      tl.to("#kp-rope-5", { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, TRIAL + 0.9);
+      tl.fromTo("#kp-trial", { opacity: 0, y: -60 }, { opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.4)" }, TRIAL + 1.05);
+      tl.fromTo("#kp-word-trial", { opacity: 0 }, { opacity: 1, duration: 0.25 }, TRIAL + 1.4);
+      made(19, TRIAL + 1.1);
+
+      // "Her yes builds nothing again": a second fork of the same point, and no machine in between.
+      const YES = S.k3.at + 0.25;
+      tl.to(".kp-a", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, YES - 0.3);
+      tl.to("#kp-rope-6", { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, YES);
+      tl.fromTo("#kp-own", { opacity: 0, y: -60 }, { opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.4)" }, YES + 0.15);
+      tl.fromTo("#kp-word-own", { opacity: 0 }, { opacity: 1, duration: 0.25 }, YES + 0.5);
+      made(20, YES + 0.2);
+      tl.fromTo(".kp-b", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, stagger: 0.5, ease: "power2.out" }, YES + 0.2);
+      // "What she tried is what she keeps."
+      tl.fromTo(
+        "#kp-point",
+        { scale: 1, svgOrigin: "1556 386" },
+        { scale: 1.08, duration: 0.18, yoyo: true, repeat: 1, ease: "power1.inOut", immediateRender: false },
+        S.k4.at + 0.5,
+      );
+      tl.set({}, {}, WT.length("keep"));
+      window.__timelines["keep"] = tl;
+    })();
+  </script>
+</template>

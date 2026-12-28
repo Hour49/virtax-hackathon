@@ -1,0 +1,150 @@
+<!-- Three numbers against us, each with its file:
+     6 of 10 wishes survived our first update test, and the target was 9 (evidence/first-test-2/RESULT.md; in
+     containers, not on virtax). In a test on 24 December 2026 the comparison stopped 11 of 20 harmless changes by
+     mistake and asked a person about 8 more (evidence/faults/results/2026-12-24-162200.json; containers, one run).
+     2 of the 31 attack scenes still work (evidence/attacks/README.md). Small, under them: one more person took
+     22 MiB with a fork and 14 with a container (spikes/live/README.md; a stand-in app, virtax in a VM), and of ten
+     wishes that were built, 3 were right in every line by one judge and 2 by the other (evidence/ten-wishes/README.md). -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #ag-line {
+      left: 96px;
+      top: 150px;
+    }
+    .ag-col {
+      position: absolute;
+      top: 300px;
+      width: 520px;
+    }
+    .ag-n {
+      font-size: 150px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--on-earth);
+    }
+    .ag-n small {
+      font-size: 56px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--on-earth-quiet);
+    }
+    .ag-units {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 480px;
+      margin-top: 18px;
+    }
+    .ag-units i {
+      display: block;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--on-earth);
+    }
+    .ag-units i.no {
+      background: var(--failed-on-earth);
+    }
+    .ag-units i.open {
+      background: none;
+      box-shadow: inset 0 0 0 3px var(--on-earth-quiet);
+    }
+    .ag-units.small i {
+      width: 23px;
+      height: 23px;
+      border-radius: 7px;
+    }
+    .ag-what {
+      margin-top: 20px;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--on-earth);
+    }
+    .ag-file {
+      margin-top: 10px;
+      font-family: var(--code);
+      font-size: 19px;
+      color: var(--on-earth-quiet);
+    }
+    #ag-more {
+      position: absolute;
+      left: 96px;
+      top: 838px;
+      width: 1728px;
+      font-size: 25px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--on-earth-quiet);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="against" data-width="1920" data-height="1080">
+    <svg id="ag-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+    </svg>
+    <div id="ag-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none">
+          <rect x="0" y="98" width="1920" height="24" fill="#2a2e55" />
+        </svg>
+        <div class="wt-say" id="ag-line"><span class="ag-a">Against us.</span></div>
+        <div class="ag-col" id="ag-1" style="left: 96px">
+          <div class="ag-n">6 <small>of 10</small></div>
+          <div class="ag-units">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i>
+          </div>
+          <div class="ag-what">wishes survived our first update test. We wanted 9.</div>
+          <div class="ag-file">evidence/first-test-2/RESULT.md</div>
+        </div>
+        <div class="ag-col" id="ag-2" style="left: 700px">
+          <div class="ag-n">11 <small>of 20</small></div>
+          <div class="ag-units">
+            <i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i>
+          </div>
+          <div class="ag-what">harmless changes stopped by mistake. For 8 more, a person was asked.</div>
+          <div class="ag-file">evidence/faults/results/2026-12-24-162200.json</div>
+        </div>
+        <div class="ag-col" id="ag-3" style="left: 1304px">
+          <div class="ag-n">2 <small>of 31</small></div>
+          <div class="ag-units small">
+            <i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <div class="ag-what">attack scenes still work. 3 more we can’t show.</div>
+          <div class="ag-file">evidence/attacks/README.md</div>
+        </div>
+        <div id="ag-more">
+          Also: one more person took 22 MiB with a fork and 14 with a container (a stand-in app, virtax in a VM). Of ten wishes that
+          were built, 2 or 3 were right in every line, depending on the judge.
+        </div>
+      </div>
+    </div>
+    <div class="wt-origin">from the files named · the first two tests ran in containers, not on virtax · 24 and 25 December 2026</div>
+    <div class="wt-view"><i></i>both views</div>
+  </div>
+  <script>
+    (() => {
+      WT.grow("#ag-sky");
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("against");
+      tl.fromTo(".ag-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, ease: "power2.out" }, S.g1.at);
+      [
+        ["#ag-1", S.g1.at + 0.9],
+        ["#ag-2", S.g2.at + 0.2],
+        ["#ag-3", S.g3.at - 0.1],
+      ].forEach(([col, at]) => {
+        tl.fromTo(col + " .ag-n", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, at);
+        tl.fromTo(col + " .ag-units i", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.2, stagger: 0.03, ease: "back.out(2)" }, at + 0.25);
+        tl.fromTo(col + " .ag-what, " + col + " .ag-file", { opacity: 0 }, { opacity: 1, duration: 0.3 }, at + 0.6);
+      });
+      tl.fromTo("#ag-more", { opacity: 0 }, { opacity: 1, duration: 0.4 }, S.g2.at + 1.6);
+      tl.set({}, {}, WT.length("against"));
+      window.__timelines["against"] = tl;
+    })();
+  </script>
+</template>

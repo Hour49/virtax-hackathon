@@ -1,8 +1,11 @@
-<!-- 0:55 to 1:30, the update of run 16 below the ground line. This file is the moment at step 115 of the 238 in that
-     run's ledger (evidence/golden-2/results/golden-2-2026-12-25-072530.ledger): 86 of its 168 machines have been
-     made, 16 run, and ten of those are the five worlds in which Mira's second try is compared. The verdict under them
-     is that run's ("looks_different", and the owner was asked). The small picture at the upper left is the opening's
-     picture, further away. Made by a script from the story.json that the website's branch reads from that ledger. -->
+<!-- "Behind it": the update of run 16 below the ground line, played through that run's ledger
+     (evidence/golden-2/results/golden-2-2026-12-25-072530.ledger). The band is its 168 machines in the ledger's order:
+     a mark fills at the step at which its machine was made, and is an outline again at the step at which it was
+     removed. The count is the number made so far, and how many of them run. The picture stops at step 115:
+     86 made, 16 running, and ten of those are the five worlds in which Mira's second try is compared.
+     The verdict under them is that run's ("looks_different", and the owner was asked). The small picture at the upper
+     left is the opening's picture, further away. Written by tools/worlds.py from the story.json that the website's
+     branch reads from that ledger: change the script, not this file. -->
 <template>
   <style>
     #root {
@@ -87,11 +90,11 @@
             <ellipse cx="800" cy="316" rx="78" ry="14" stroke="#6fb1f7" stroke-width="4" stroke-dasharray="12 8" />
             <text x="800" y="286" font-size="26" font-weight="700" fill="#eceffa" text-anchor="middle">the snapshot</text>
           </g>
-        <path class="wt-wood" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 250 392 250 446" />
-        <path class="wt-wood" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 606 392 606 446" />
-        <path class="wt-wood" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 962 392 962 446" />
-        <path class="wt-wood" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 1318 392 1318 446" />
-        <path class="wt-wood" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 1674 392 1674 446" />
+        <path class="wt-wood" data-grows="wd-rope-1" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 250 392 250 446" />
+        <path class="wt-wood" data-grows="wd-rope-2" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 606 392 606 446" />
+        <path class="wt-wood" data-grows="wd-rope-3" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 962 392 962 446" />
+        <path class="wt-wood" data-grows="wd-rope-4" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 1318 392 1318 446" />
+        <path class="wt-wood" data-grows="wd-rope-5" data-w="13,6" data-fill="#6fb1f7" d="M800 372 C 800 420 1674 392 1674 446" />
         <g id="wd-world-1">
           <rect x="86" y="442" width="328" height="356" rx="30" fill="#2a2e55" />
           <text x="250" y="484" font-size="30" font-weight="700" fill="#eceffa" text-anchor="middle">old</text>
@@ -127,180 +130,15 @@
           <path d="M1570 728 V760 A104 16 0 0 0 1778 760 V728 Z" fill="#6fb1f7" />
           <ellipse cx="1674" cy="728" rx="104" ry="16" fill="#6fb1f7" stroke="#2a2e55" stroke-width="4" />
         </g>
-        <path d="M92 816 V826 H764 V816" stroke="#b3b9da" stroke-width="3" />
-        <text x="428" y="856" font-size="26" fill="#b3b9da" text-anchor="middle">the same app twice</text>
-        <text x="1674" y="840" font-size="28" font-weight="700" fill="#f2b134" text-anchor="middle">looks different</text>
-        <text x="1674" y="872" font-size="26" fill="#eceffa" text-anchor="middle">so the owner is asked</text>
-          <g id="wd-band">
-          <circle cx="47.0" cy="902" r="8" fill="#6fb1f7" />
-          <rect x="60.7" y="894" width="16" height="16" rx="5" fill="#f2b134" />
-          <rect x="82.5" y="894" width="16" height="16" rx="5" fill="#f08aa6" />
-          <rect x="104.2" y="894" width="16" height="16" rx="5" fill="#a394f2" />
-          <rect x="126.0" y="894" width="16" height="16" rx="5" fill="#5cc8a8" />
-          <rect x="147.7" y="894" width="16" height="16" rx="5" fill="#f4f7f8" />
-          <circle cx="177.4" cy="902" r="8" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <rect x="191.2" y="894" width="16" height="16" rx="5" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="220.9" cy="902" r="8" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <rect x="234.7" y="894" width="16" height="16" rx="5" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="264.4" cy="902" r="8" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <rect x="278.1" y="894" width="16" height="16" rx="5" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="307.9" cy="902" r="8" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <rect x="321.6" y="894" width="16" height="16" rx="5" fill="none" stroke="#f4f7f8" stroke-width="2.5" opacity="0.7" />
-          <path d="M351.4 893 L360.4 902 L351.4 911 L342.4 902 Z" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <path d="M373.1 893 L382.1 902 L373.1 911 L364.1 902 Z" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="394.8" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="408.6" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="438.3" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="452.1" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="481.8" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="495.5" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="525.3" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="539.0" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="568.8" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="582.5" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="612.2" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="626.0" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="655.7" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="669.5" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="699.2" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="712.9" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="742.7" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="756.4" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="786.2" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="799.9" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <circle cx="829.6" cy="902" r="8" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <rect x="843.4" y="894" width="16" height="16" rx="5" fill="none" stroke="#5cc8a8" stroke-width="2.5" opacity="0.7" />
-          <path d="M873.1 893 L882.1 902 L873.1 911 L864.1 902 Z" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <path d="M894.9 893 L903.9 902 L894.9 911 L885.9 902 Z" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="916.6" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="930.3" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="960.1" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="973.8" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1003.6" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1017.3" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1047.0" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1060.8" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1090.5" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1104.3" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1134.0" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1147.7" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1177.5" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1191.2" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1221.0" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1234.7" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1264.4" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1278.2" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1307.9" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1321.7" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1351.4" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1365.1" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1394.9" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1408.6" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1438.4" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1452.1" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <path d="M1481.8 893 L1490.8 902 L1481.8 911 L1472.8 902 Z" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <path d="M1503.6 893 L1512.6 902 L1503.6 911 L1494.6 902 Z" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1525.3" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1539.1" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1568.8" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1582.5" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1612.3" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1626.0" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1655.8" cy="902" r="8" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <rect x="1669.5" y="894" width="16" height="16" rx="5" fill="none" stroke="#f2b134" stroke-width="2.5" opacity="0.7" />
-          <circle cx="1699.2" cy="902" r="8" fill="#f2b134" />
-          <rect x="1713.0" y="894" width="16" height="16" rx="5" fill="#f2b134" />
-          <circle cx="1742.7" cy="902" r="8" fill="#f2b134" />
-          <rect x="1756.5" y="894" width="16" height="16" rx="5" fill="#f2b134" />
-          <circle cx="1786.2" cy="902" r="8" fill="#f2b134" />
-          <rect x="1799.9" y="894" width="16" height="16" rx="5" fill="#f2b134" />
-          <circle cx="1829.7" cy="902" r="8" fill="#f2b134" />
-          <rect x="1843.4" y="894" width="16" height="16" rx="5" fill="#f2b134" />
-          <circle cx="47.0" cy="929" r="8" fill="#f2b134" />
-          <rect x="60.7" y="921" width="16" height="16" rx="5" fill="#f2b134" />
-          <circle cx="90.5" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="104.2" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="134.0" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="147.7" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M177.4 920 L186.4 929 L177.4 938 L168.4 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M199.2 920 L208.2 929 L199.2 938 L190.2 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M220.9 920 L229.9 929 L220.9 938 L211.9 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="242.7" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="256.4" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="286.1" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="299.9" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="329.6" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="343.4" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="373.1" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="386.8" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="416.6" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="430.3" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="460.1" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="473.8" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="503.5" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="517.3" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="547.0" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="560.8" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="590.5" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="604.2" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="634.0" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="647.7" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="677.5" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="691.2" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M720.9 920 L729.9 929 L720.9 938 L711.9 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M742.7 920 L751.7 929 L742.7 938 L733.7 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="764.4" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="778.2" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M807.9 920 L816.9 929 L807.9 938 L798.9 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M829.6 920 L838.6 929 L829.6 938 L820.6 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="851.4" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="865.1" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M894.9 920 L903.9 929 L894.9 938 L885.9 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <path d="M916.6 920 L925.6 929 L916.6 938 L907.6 929 Z" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="938.3" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="952.1" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="981.8" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="995.6" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1017.3" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1047.0" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1060.8" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1082.5" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1112.3" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1126.0" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1147.7" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1177.5" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1191.2" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1213.0" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1242.7" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1256.4" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1286.2" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1299.9" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1321.7" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1343.4" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1373.1" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1386.9" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1408.6" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1438.4" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1452.1" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1473.8" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1503.6" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1517.3" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1539.1" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1568.8" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1582.5" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1604.3" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1634.0" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1647.8" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1669.5" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <circle cx="1699.2" cy="929" r="8" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1713.0" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1734.7" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1756.5" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1778.2" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1799.9" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1821.7" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          <rect x="1843.4" y="921" width="16" height="16" rx="5" fill="none" stroke="#383d6b" stroke-width="2" />
-          </g>
+        <g id="wd-twice">
+          <path d="M92 816 V826 H764 V816" stroke="#b3b9da" stroke-width="3" />
+          <text x="428" y="856" font-size="26" fill="#b3b9da" text-anchor="middle">the same app twice: what differs is noise</text>
+        </g>
+        <g id="wd-verdict">
+          <text x="1674" y="840" font-size="28" font-weight="700" fill="#f2b134" text-anchor="middle">looks different</text>
+          <text x="1674" y="872" font-size="26" fill="#eceffa" text-anchor="middle">so the owner is asked</text>
+        </g>
+          <g id="wd-band"></g>
         </svg>
       <div class="wd-m" id="wd-m-1" style="left: 106px; background: var(--everyone)"><div><img src="assets/pages/run16/teacher-2-before.png" alt="" /></div></div>
       <div class="wd-m" id="wd-m-2" style="left: 462px; background: var(--everyone)"><div><img src="assets/pages/run16/teacher-2-before.png" alt="" /></div></div>
@@ -311,7 +149,7 @@
           <div class="wd-w">Five worlds.</div>
           <div class="wd-w">The same day in each.</div>
         </div>
-        <div id="wd-count"><b>86</b> of 168 machines so far, 16 running</div>
+        <div id="wd-count"><b id="wd-n">86</b> of 168 machines so far, <span id="wd-run">16</span> running</div>
         <div id="wd-far" style="transform: translate(20px, 8px) scale(0.36); transform-origin: 0 0">
       <div class="wt-above" style="transform: translateY(-680px)">
       <svg id="wf-tree" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round">
@@ -408,14 +246,42 @@
         </div>
       </div>
     </div>
-    <div class="wt-sub" id="wd-sub-1">The old app runs twice: what differs there is noise.</div>
-    <div class="wt-origin">replay · run 16, 25 December 2026 · step 115 of the 238 in its ledger · the pages are stored ones of that run · a drawing</div>
+    <div class="wt-origin">replay · run 16, 25 December 2026 · its ledger, up to step 115 of 238 · the pages are stored ones of that run · a drawing</div>
+    <div class="wt-view behind"><i></i>behind it</div>
   </div>
   <script>
     (() => {
       WT.grow("#wf-tree, #wf-under, #wd-under");
       const tl = gsap.timeline({ paused: true });
-      tl.fromTo(".wd-w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.4, ease: "power2.out" }, 0.4);
+      const S = WT.said("worlds");
+      const END = WT.length("worlds");
+      const made = document.getElementById("wd-n");
+      const running = document.getElementById("wd-run");
+      const band = WT.band(document.getElementById("wd-band"), 902);
+      const show = (step) => {
+        const count = band(step);
+        made.textContent = count.made;
+        running.textContent = count.running;
+      };
+      const clock = { step: 0 };
+      show(0);
+      // "On forks of it, every wish meets the new release": the ledger runs, up to the step of these five worlds.
+      tl.fromTo("#wd-count", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.3);
+      tl.fromTo(clock, { step: 0 }, { step: 115, duration: S.f2.at - 0.2, ease: "power1.inOut", onUpdate: () => show(Math.floor(clock.step)) }, 0.4);
+      // "The same day is played in five worlds."
+      tl.fromTo(".wd-w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.4, ease: "power2.out" }, S.f2.at);
+      [1, 2, 3, 4, 5].forEach((n, i) => {
+        const at = S.f2.at - 0.5 + i * 0.22;
+        tl.to("#wd-rope-" + n, { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+        tl.fromTo("#wd-world-" + n, { opacity: 0, y: -40 }, { opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.4)" }, at + 0.25);
+        tl.fromTo("#wd-m-" + n, { opacity: 0, y: -40 }, { opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.4)" }, at + 0.25);
+      });
+      // "The old app runs twice: what differs there is noise."
+      tl.fromTo("#wd-twice", { opacity: 0 }, { opacity: 1, duration: 0.3 }, S.f3.at + 0.2);
+      tl.fromTo("#wd-m-1, #wd-m-2", { scale: 1 }, { scale: 1.04, duration: 0.2, yoyo: true, repeat: 1, ease: "power1.inOut", immediateRender: false }, S.f3.at + 0.3);
+      tl.fromTo("#wd-verdict", { opacity: 0 }, { opacity: 1, duration: 0.3 }, S.f3.end + 0.4);
+      tl.fromTo("#wd-m-5", { scale: 1 }, { scale: 1.04, duration: 0.2, yoyo: true, repeat: 1, ease: "power1.inOut", immediateRender: false }, S.f3.end + 0.4);
+      tl.set({}, {}, END);
       window.__timelines["worlds"] = tl;
     })();
   </script>

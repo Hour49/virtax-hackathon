@@ -1,0 +1,164 @@
+{
+  "about": "The film's order: its scenes, and every spoken sentence with its subtitle. tools/film.py reads this file, makes the voice and places everything. 'sub' is shown, 'say' is spoken when the voice needs another spelling, ' | ' splits a long subtitle in two, 'at' is a second of the scene, 'gap' the silence before a sentence, 'length' a scene's seconds when its picture sets them (a recording).",
+  "voice": "af_heart",
+  "speed": 0.95,
+  "gap": 0.45,
+  "lead": 0.4,
+  "tail": 0.7,
+  "longest": 178,
+  "signs_a_second": 17,
+  "sfx": {
+    "impact": { "file": "impact.mp3", "length": 2.12, "peak": 0.073, "volume": 0.4 },
+    "whoosh": { "file": "whoosh.mp3", "length": 0.57, "peak": 0.161, "volume": 0.16 },
+    "click": { "file": "click.mp3", "length": 0.37, "peak": 0.051, "volume": 0.3 },
+    "pop": { "file": "pop.mp3", "length": 0.72, "peak": 0.119, "volume": 0.22 }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "sounds": [{ "play": "whoosh", "at": "h3", "plus": -0.2, "volume": 0.2 }, { "play": "impact", "at": "h3", "plus": 0.8 }],
+      "length": 15,
+      "lines": [
+        { "id": "h1", "sub": "One school app, one address, four people." },
+        { "id": "h2", "sub": "Three of them have a version of their own, | and each began as one sentence." },
+        { "id": "h3", "sub": "Behind each is a virtual machine of its own." },
+        { "id": "h4", "sub": "All their data goes through one door." },
+        { "id": "h5", "sub": "This is Wishtree." }
+      ]
+    },
+    {
+      "id": "wish",
+      "length": 19,
+      "take": "the wish: evidence/golden-1/results/golden-1-2026-12-24-185024-take.mp4, whole",
+      "lines": [
+        { "id": "w1", "sub": "A test program plays a parent | and asks for one page with her week." },
+        { "id": "w2", "at": 4.7, "sub": "An AI writes the change, and a check that fails without it." },
+        { "id": "w3", "at": 11.5, "sub": "She tries it,", "say": "She tries it." },
+        { "id": "w4", "at": 15.5, "sub": "and says yes.", "say": "And says yes." }
+      ]
+    },
+    {
+      "id": "keep",
+      "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "pop", "at": "k1", "plus": 3.37 }, { "play": "pop", "at": "k1", "plus": 5.57 }],
+      "length": 15,
+      "lines": [
+        { "id": "k1", "sub": "Below, the check runs on fresh forks: | first without the change, where it has to fail, then with it." },
+        { "id": "k2", "sub": "Her trial is a fork of the tested build." },
+        { "id": "k3", "sub": "Her yes builds nothing again." },
+        { "id": "k4", "sub": "What she tried is what she keeps." }
+      ]
+    },
+    {
+      "id": "release",
+      "sounds": [{ "play": "whoosh", "at": 0.4 }],
+      "lines": [
+        { "id": "n1", "sub": "Then the app itself gets a new release." },
+        { "id": "n2", "sub": "Here custom versions die: git merged ours without a conflict, | and a page was unavailable." }
+      ]
+    },
+    {
+      "id": "snapshot",
+      "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "click", "at": "s1", "plus": 1.28 }, { "play": "click", "at": "s2", "plus": 0.9, "volume": 0.2 }],
+      "length": 7.5,
+      "lines": [
+        { "id": "s1", "sub": "virtax takes a snapshot of the running database, with its memory." },
+        { "id": "s2", "sub": "Saves wait for that moment." }
+      ]
+    },
+    {
+      "id": "worlds",
+      "length": 12,
+      "lines": [
+        { "id": "f1", "sub": "On forks of it, every wish meets the new release." },
+        { "id": "f2", "sub": "The same day is played in five worlds." },
+        { "id": "f3", "sub": "The old app runs twice: what differs there is noise." }
+      ]
+    },
+    {
+      "id": "ends",
+      "length": 17.6,
+      "lines": [
+        { "id": "e1", "sub": "Élia’s change still fitted.", "say": "Elia's change still fitted." },
+        { "id": "e2", "sub": "Mira’s broke a page: her check caught it, | the AI wrote it again, and the owner said yes.", "say": "Mira's broke a page: her check caught it, the A.I. wrote it again, and the owner said yes." },
+        { "id": "e3", "sub": "Cai’s was stopped three times by its own test: | it looked for a label that the release had renamed.", "say": "Kai's was stopped three times by its own test: it looked for a label that the release had renamed." },
+        { "id": "e4", "sub": "He keeps his old version, tested with the new data." }
+      ]
+    },
+    {
+      "id": "switch",
+      "length": 21,
+      "take": "the update: run.9O1n77/takes/update.mp4 from second 295.1 to its end",
+      "lines": [
+        { "id": "x1", "sub": "The switch." },
+        { "id": "x2", "at": 15.0, "sub": "Three windows have the new release." },
+        { "id": "x3", "sub": "Cai’s has his old version.", "say": "Kai's has his old version." },
+        { "id": "x4", "sub": "Each answered save is there once." }
+      ]
+    },
+    {
+      "id": "hostile",
+      "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "click", "at": "a1", "plus": 4.95 }, { "play": "pop", "at": "a2", "plus": 4.1 }],
+      "length": 12,
+      "lines": [
+        { "id": "a1", "sub": "We never count on anybody reading the AI’s code, | so every version counts as hostile.", "say": "We never count on anybody reading the A.I.'s code, so every version counts as hostile." },
+        { "id": "a2", "sub": "The doorman asks virtax which machine is calling, | and checks the person’s pass.", "say": "The doorman asks virtax which machine is calling, and checks the person's pass." }
+      ]
+    },
+    {
+      "id": "breakit",
+      "length": 9.5,
+      "take": "Try to break it: run.zmDTYG/takes/try-to-break-it.mp4 from second 11 to 20.5",
+      "lines": [
+        { "id": "b1", "sub": "Thirty-one attack scenes." },
+        { "id": "b2", "sub": "Twenty-six are stopped, three we can’t show, two still work.", "say": "Twenty-six are stopped, three we can't show, two still work." },
+        { "id": "b3", "at": 6.5, "sub": "Those are red on our page." }
+      ]
+    },
+    {
+      "id": "kill",
+      "length": 15,
+      "take": "the kill: run.oSve7Y/takes/kill.mp4 from second 124.5, 15 s in one piece. Enter comes 2.4 s into it, the browser's error page stands from 4.1 to 7.4 s",
+      "lines": [
+        { "id": "c1", "at": 0.2, "sub": "This is our own server, in the middle of an update." },
+        { "id": "c2", "at": 3.3, "sub": "We kill it." },
+        { "id": "c3", "at": 7.8, "sub": "Our script chose the moment and started the server again." },
+        { "id": "c4", "at": 11.2, "sub": "Each save that was answered is there once." }
+      ]
+    },
+    {
+      "id": "mark",
+      "sounds": [{ "play": "whoosh", "at": 0.4 }, { "play": "click", "at": "m1", "plus": 0.45 }, { "play": "click", "at": "m2", "plus": 0.3 }],
+      "length": 5,
+      "lines": [
+        { "id": "m1", "sub": "Killed before the mark, it went back." },
+        { "id": "m2", "sub": "After it, forward." }
+      ]
+    },
+    {
+      "id": "platform",
+      "off": "until the second app is in next (gate: 30 December 2026, 12:00)",
+      "lines": [
+        { "id": "p1", "sub": "Wishtree knows nothing about schools." },
+        { "id": "p2", "sub": "An app describes its data." },
+        { "id": "p3", "sub": "This is a second one." }
+      ]
+    },
+    {
+      "id": "against",
+      "length": 12.5,
+      "lines": [
+        { "id": "g1", "sub": "Against us: six of ten wishes survived our first update test, | and we wanted nine." },
+        { "id": "g2", "sub": "The comparison stopped eleven of twenty harmless changes by mistake." },
+        { "id": "g3", "sub": "Two attacks still work." }
+      ]
+    },
+    {
+      "id": "end",
+      "length": 5.2,
+      "lines": [
+        { "id": "z1", "sub": "What we showed is in the repository." },
+        { "id": "z2", "sub": "Failed runs, too." }
+      ]
+    }
+  ]
+}

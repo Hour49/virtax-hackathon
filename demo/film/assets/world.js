@@ -1,5 +1,6 @@
 // The shapes that every scene shares. Nothing here reads a clock or a random number: the same frame is the same picture.
 window.WT = (() => {
+  const shared = ["#cfe6b0", "#bcdc9b", "#dcedc4"];
   const colours = { elia: "#5cc8a8", mira: "#f2b134", cai: "#a394f2", iona: "#f08aa6", everyone: "#f4f7f8", database: "#6fb1f7" };
 
   // A path with data-w="from,to" becomes a shape that is wide at its beginning and narrow at its end, as wood is.
@@ -42,7 +43,8 @@ window.WT = (() => {
         `M0 0 C ${size * 0.5} ${-size * 0.7} ${size * 1.5} ${-size * 0.7} ${size * 2.1} 0 C ${size * 1.5} ${size * 0.7} ${size * 0.5} ${size * 0.7} 0 0 Z`,
       );
       leaf.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(1)})`);
-      leaf.setAttribute("fill", colours[whose]);
+      // the shared app's leaves are light green, three tones in turn (the website's tokens.json, "leaves")
+      leaf.setAttribute("fill", whose === "everyone" ? shared[i % 3] : colours[whose]);
       leaf.setAttribute("stroke", "#1b2340");
       leaf.setAttribute("stroke-width", "3");
       into.appendChild(leaf);
@@ -105,5 +107,52 @@ window.WT = (() => {
     return points;
   };
 
-  return { colours, grow, along };
+  // Every machine of the update run as one mark, in the ledger's order (assets/run16.js): a square is an app, a circle
+  // a database, a diamond a workspace. It returns a function that shows the band as it was at a step of the ledger,
+  // a mark full while its machine ran and an outline after it was removed, and gives the counts of that step.
+  const band = (group, top) => {
+    const ns = "http://www.w3.org/2000/svg";
+    const all = window.RUN16.marks.map(([from, to, whose, what], i) => {
+      const cx = 47 + (i % 84) * 21.74;
+      const cy = top + Math.floor(i / 84) * 27;
+      const mark = document.createElementNS(ns, what === "d" ? "circle" : what === "a" ? "rect" : "path");
+      if (what === "d") {
+        mark.setAttribute("cx", cx.toFixed(1));
+        mark.setAttribute("cy", cy);
+        mark.setAttribute("r", 8);
+      } else if (what === "a") {
+        mark.setAttribute("x", (cx - 8).toFixed(1));
+        mark.setAttribute("y", cy - 8);
+        mark.setAttribute("width", 16);
+        mark.setAttribute("height", 16);
+        mark.setAttribute("rx", 5);
+      } else {
+        mark.setAttribute("d", `M${cx.toFixed(1)} ${cy - 9} L${(cx + 9).toFixed(1)} ${cy} L${cx.toFixed(1)} ${cy + 9} L${(cx - 9).toFixed(1)} ${cy} Z`);
+      }
+      mark.setAttribute("fill", colours[whose]);
+      mark.setAttribute("stroke-width", "2.5");
+      group.appendChild(mark);
+      return { mark, from, to, colour: colours[whose] };
+    });
+    return (step) => {
+      let made = 0;
+      let running = 0;
+      all.forEach(({ mark, from, to, colour }) => {
+        const there = from <= step;
+        const gone = there && to > 0 && to <= step;
+        made += there ? 1 : 0;
+        running += there && !gone ? 1 : 0;
+        mark.setAttribute("fill-opacity", there && !gone ? "1" : "0");
+        mark.setAttribute("stroke", there ? colour : "#383d6b");
+        mark.setAttribute("stroke-opacity", gone ? "0.7" : "1");
+      });
+      return { made, running, removed: made - running };
+    };
+  };
+
+  // When the sentences of a scene are said: { id: { at, end } }, in seconds of that scene (assets/film.js).
+  const said = (scene) => window.FILM.scenes[scene].said;
+  const length = (scene) => window.FILM.scenes[scene].length;
+
+  return { colours, grow, along, band, said, length };
 })();
