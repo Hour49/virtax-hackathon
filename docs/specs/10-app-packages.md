@@ -96,5 +96,5 @@ Only on Postgres, with two connections: a role that is taken away while a save r
 - [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update still do.
 - [x] A wish on it goes from the sentence to the yes in containers (28 December).
 - [ ] The same on virtax.
-- [ ] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored.
+- [ ] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored. Tried with 60 people, but our test let their pages through one after the other. Saves that really meet are only tried with two or three connections, in `crates/adapters/postgres/tests/app_database.rs`.
 - [x] The class app passes as before: `whole-wish.sh`, `whole-update.sh` and `run-postgres.sh` (28 December).

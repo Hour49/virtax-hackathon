@@ -166,7 +166,7 @@ fn a_new_app_that_gives_no_answer_is_asked_again() {
 fn what_cannot_be_played_twice_is_refused_at_once() {
     let mut too_many = new_app();
     too_many.app.journeys = vec![journey("all", &[("pupil-1", json!([{"open": "/form"}]))])];
-    too_many.limits.steps = 1;
+    too_many.limits.steps_of_the_owner = 1;
     let mut not_opened = new_app();
     let follow = json!([{"follow": {"link": "On"}}]);
     not_opened.owner_checks = vec![check(&[("pupil-1", follow)])];

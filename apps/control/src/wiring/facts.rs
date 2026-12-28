@@ -73,16 +73,15 @@ impl Releases for WithFacts {
         Box::pin(async move {
             let release = self.0.release(id).await?;
             let facts = self.facts(id).await?;
-            let checks = &release.owner_checks;
-            facts
-                .can_be_played(checks, &Limits::default())
-                .map_err(|error| {
-                    damaged(match error {
-                        CheckError::BadCheck { why } => why,
-                        error => error.to_string(),
-                    })
-                })?;
-            Ok(release)
+            match facts.can_be_played(&release.owner_checks, &Limits::default()) {
+                Ok(()) => Ok(release),
+                Err(CheckError::BadCheck { why } | CheckError::NotTyped { why }) => {
+                    Err(damaged(why))
+                }
+                Err(error @ (CheckError::NotBegun(_) | CheckError::Visit(_))) => {
+                    Err(damaged(error.to_string()))
+                }
+            }
         })
     }
 }

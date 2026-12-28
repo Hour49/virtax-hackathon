@@ -206,14 +206,7 @@ impl Recorder {
         let others: Vec<_> = worlds.people.iter().filter(not_in_it).collect();
         let journeys = self.journeys_of(worlds.people);
         // Every step of the check can end at another page.
-        let count = steps.len() * (1 + others.len()) + journeys.len();
-        if count > self.limits.steps {
-            return Err(bad(&format!(
-                "the check of the wish and the journeys have {count} steps together, and at most {} are played for a \
-                 version",
-                self.limits.steps
-            )));
-        }
+        self.if_not_too_many(steps.len() * (1 + others.len()) + journeys.len())?;
         let people = self.people_of(worlds.old).await?;
 
         let begin = self.outside.clock.now();
@@ -346,6 +339,17 @@ impl Recorder {
             }
         }
         steps
+    }
+
+    fn if_not_too_many(&self, count: usize) -> Result<(), CheckError> {
+        let most = self.limits.steps;
+        if count > most {
+            return Err(bad(&format!(
+                "the check of the wish and the journeys have {count} steps together, and at most {most} are played for a \
+                 version"
+            )));
+        }
+        Ok(())
     }
 }
 
