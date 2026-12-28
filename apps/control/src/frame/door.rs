@@ -13,10 +13,15 @@ impl Frame {
             return Err(self.nothing_here());
         }
         let body = format!(
-            "<main>{}<h1>A school app that everybody can change for themselves: write a wish, try what comes out, \
+            "<main>{}<h1>{} that everybody can change for themselves: write a wish, try what comes out, \
              and keep it if you like it.</h1>\
              <p><a class=\"button main\" href=\"{}\">Open Wishtree</a></p></main>",
             name(),
+            if self.is_school() {
+                "A school app"
+            } else {
+                "An app"
+            },
             escape(&self.app_address())
         );
         Ok(self.page(&Page {

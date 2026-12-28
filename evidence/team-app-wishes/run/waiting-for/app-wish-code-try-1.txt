@@ -1,0 +1,72 @@
+CHANGE 1
+FILE pages/task.php
+SEARCH
+        } else {
+            check_text($errors, 'text', 'Your comment', 4000);
+REPLACE
+        } elseif ($save === 'waiting') {
+            $value = ['waiting' => posted('waiting') === '1'];
+            save_or_error(fn(): array => $space->api->saveExtra('d4b1', 'task-' . $id, $value), $address, $errors);
+        } else {
+            check_text($errors, 'text', 'Your comment', 4000);
+END
+FILE pages/task.php
+SEARCH
+    $project = $space->project($task['project']);
+REPLACE
+    $project = $space->project($task['project']);
+    $saved = $space->api->extra('d4b1', 'task-' . $id);
+    $waiting = posted('save') === 'waiting' ? posted('waiting') === '1' : ($saved['value']['waiting'] ?? false) === true;
+END
+FILE pages/task.php
+SEARCH
+            <dl>
+REPLACE
+            <?php form_start($address, 'inline'); ?>
+                <?php hidden('save', 'waiting'); ?>
+                <div class="field">
+                    <label class="tick"><input type="checkbox" name="waiting" value="1"<?= $waiting ? ' checked' : '' ?>>I am waiting for this</label>
+                </div>
+                <button class="quiet" type="submit">Save tick</button>
+            </form>
+            <dl>
+END
+NEW pages/waiting.php
+CONTENT
+<?php
+declare(strict_types=1);
+$requireLibrary('task-view');
+
+$handler = static function (Workspace $space): string
+{
+    only_links();
+    // Small records can't be listed, so each visible task is looked up by its key.
+    $tasks = array_filter($space->api->items('tasks.list'), static function (array $task) use ($space): bool {
+        $saved = $space->api->extra('d4b1', 'task-' . $task['id']);
+        return ($saved['value']['waiting'] ?? false) === true;
+    });
+    // What is due first comes first, and tasks without a date come last.
+    usort($tasks, fn(array $a, array $b): int =>
+        [$a['due'] === null, (string) $a['due'], $a['id']] <=> [$b['due'] === null, (string) $b['due'], $b['id']]);
+
+    page_heading('What I wait for');
+    if (!$tasks) {
+        empty_state('Nothing yet', 'Open a task and tick that you are waiting for it.');
+    } else {
+        echo '<ul class="rows">';
+        foreach ($tasks as $task) { task_row($task, $space); }
+        echo '</ul>';
+    }
+    return 'What I wait for';
+};
+return ['menu' => 'What I wait for', 'roles' => ['admin', 'member', 'guest'], 'order' => 15, 'handler' => $handler];
+END
+FILE public/app.css
+SEARCH
+.inline .field { flex: 1; margin: 0; }
+REPLACE
+.inline .field { flex: 1; margin: 0; }
+.tick { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; }
+.tick input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+END
+DONE

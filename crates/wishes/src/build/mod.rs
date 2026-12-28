@@ -10,6 +10,7 @@ mod look;
 #[cfg(test)]
 mod more_tests;
 mod owner_checks;
+mod package;
 mod question;
 mod rebuild;
 mod run;
@@ -20,11 +21,13 @@ mod tests;
 pub use cards::{Card, Cards, MOST_CARDS, NoCard};
 pub use frozen::FrozenCheck;
 pub use owner_checks::{Misses, OwnerChecks};
+pub use package::{Package, Somebody};
 pub use steps::LAST_TRY;
 
 use crate::kind::{HasKind, Kind};
 use crate::owner::ForOwner;
 use answer::Known;
+use question::Told;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -254,8 +257,8 @@ pub struct Builder {
 /// What every wish works with.
 struct Tools {
     ports: Ports,
-    /// The test school as the AI gets it.
-    school: String,
+    /// What the AI hears about the app besides its files.
+    told: Told,
     /// With the names of the first release. `Job::known` has those of the live one.
     known: Known,
     /// Those of the test worlds that the builder makes.
@@ -272,16 +275,30 @@ const KIND: &str = "build-wish";
 impl Builder {
     /// Reads the test school and the names of the app. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
+        Ok(Self::with(ports, settings, Told::school()?, Known::read()?))
+    }
+
+    /// For the app of a package. It has no cards.
+    pub fn for_package(
+        ports: Ports,
+        settings: Settings,
+        package: Package,
+    ) -> Result<Self, serde_json::Error> {
+        let known = Known::of(&package)?;
+        Ok(Self::with(ports, settings, Told::package(package), known))
+    }
+
+    fn with(ports: Ports, settings: Settings, told: Told, known: Known) -> Self {
         let tools = Tools {
             databases: TestDatabases::new(ports.connections.clone()),
             ports,
-            school: question::school()?,
-            known: Known::read()?,
+            told,
+            known,
         };
-        Ok(Self {
+        Self {
             tools: Arc::new(tools),
             settings,
-        })
+        }
     }
 
     /// Writes a wish down and does nothing else: first its row, then the operation. The same ID again changes

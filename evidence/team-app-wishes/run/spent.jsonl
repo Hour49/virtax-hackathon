@@ -1,0 +1,13 @@
+{"spent_before_micro_dollars":0}
+{"call":1,"reserved":3000632,"question":"18542cab51f0e0d218daa61b224649871eba38d816541c4003702d812c0ec9e2","prompt":"app-wish-check","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":1,"cost":403368,"input_tokens":79662,"output_tokens":4236,"request_id":null}
+{"call":2,"reserved":2957784,"question":"89b5cce67725036b4b3958030dd46f6dca1a93df62b296ca8b1e9e32b5fe9bcc","prompt":"app-wish-code","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":2,"cost":330908,"input_tokens":77662,"output_tokens":1013,"request_id":null}
+{"call":3,"reserved":2999760,"question":"8b449d2955851c874a78f918b4c7b2c085c28b2d359c4244925a92eea8d47b7c","prompt":"app-wish-check","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":3,"cost":368704,"input_tokens":79546,"output_tokens":2526,"request_id":null}
+{"call":4,"reserved":2957224,"question":"b547cc8f77d5524efb2c1e3c7598ce46a76a2b1c3d9b2335c28f2dd8f702c7e0","prompt":"app-wish-code","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":4,"cost":369140,"input_tokens":77615,"output_tokens":2934,"request_id":null}
+{"call":5,"reserved":2999808,"question":"9fd88f0428693da9971c1efdc65696322dd86ea23d2538b216f645c79bc36839","prompt":"app-wish-check","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":5,"cost":388488,"input_tokens":79462,"output_tokens":3532,"request_id":null}
+{"call":6,"reserved":2958864,"question":"71f8320d60effc15b45f41bcaff13275d7cdbdd45652a9b3b438385739ce7430","prompt":"app-wish-code","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+{"call":6,"cost":364808,"input_tokens":77687,"output_tokens":2703,"request_id":null}

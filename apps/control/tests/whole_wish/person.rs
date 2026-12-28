@@ -168,6 +168,11 @@ impl Person {
         self.goes(&page.link(link), &page.host, None).await
     }
 
+    /// Another page at the address of this one, as somebody types it.
+    pub async fn opens(&mut self, page: &Page, path: &str) -> Page {
+        self.goes(path, &page.host, None).await
+    }
+
     pub async fn loads_again(&mut self, page: &Page) -> Page {
         self.goes("/", &page.host, None).await
     }

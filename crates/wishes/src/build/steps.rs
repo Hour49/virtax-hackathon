@@ -569,7 +569,7 @@ impl Job {
         let known = self.known(app).await?;
         let about = AboutCheck {
             files: &app.files,
-            school: &self.tools.school,
+            told: &self.tools.told,
             known_names: known.names(),
             role: wish.role,
             words: &wish.words,

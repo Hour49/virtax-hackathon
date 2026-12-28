@@ -5,6 +5,7 @@ use crate::pages::Pages;
 use crate::{Error, Operation, Output};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use yours_core::app::{AppRead, AppWrite};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::pass::Pass;
@@ -131,6 +132,18 @@ fn describe(asks: &PersonId, operation: &Operation) -> Option<DataOperation> {
         Operation::ReadV2(read) => (V2, OperationKind::Read, a_read(asks, read)),
         Operation::Save { write, .. } => (V1, OperationKind::Write, a_save(asks, write)?),
         Operation::SaveV2 { write, .. } => (V2, OperationKind::Write, a_save_v2(asks, write)?),
+        Operation::ReadApp { contract, read } => (
+            contract.as_str(),
+            OperationKind::Read,
+            an_app_read(asks, read),
+        ),
+        Operation::SaveApp {
+            contract, write, ..
+        } => (
+            contract.as_str(),
+            OperationKind::Write,
+            an_app_save(asks, write)?,
+        ),
     };
     Some(DataOperation {
         contract: ContractName::new(contract).ok()?,
@@ -146,8 +159,8 @@ fn describe(asks: &PersonId, operation: &Operation) -> Option<DataOperation> {
 const V1: &str = "class-app-v1";
 const V2: &str = "class-app-v2";
 
-struct Asked {
-    name: &'static str,
+struct Asked<'a> {
+    name: &'a str,
     about: Vec<PersonId>,
     fields: Value,
 }
@@ -163,7 +176,44 @@ pub(crate) fn name_of(read: &Read) -> &'static str {
     }
 }
 
-fn a_read(asks: &PersonId, read: &Read) -> Asked {
+pub(crate) fn name_in_app(read: &AppRead) -> &str {
+    match read {
+        AppRead::Me => "me.get",
+        AppRead::List(asked) => asked.operation().as_str(),
+        AppRead::Extra(_) => "extras.get",
+    }
+}
+
+/// Whom a row is about, only the app knows. So `about` names nobody but the one who asks, and only where it is certain.
+fn an_app_read<'a>(asks: &PersonId, read: &'a AppRead) -> Asked<'a> {
+    let own = || vec![asks.clone()];
+    let (about, fields) = match read {
+        AppRead::Me => (own(), json!({})),
+        AppRead::List(asked) => (vec![], json!(asked.values())),
+        AppRead::Extra(record) => (own(), json!(record)),
+    };
+    Asked {
+        name: name_in_app(read),
+        about,
+        fields,
+    }
+}
+
+fn an_app_save<'a>(asks: &PersonId, write: &'a AppWrite) -> Option<Asked<'a>> {
+    match write {
+        AppWrite::Change(asked) => Some(Asked {
+            name: asked.operation().as_str(),
+            about: vec![],
+            fields: json!(asked.values()),
+        }),
+        AppWrite::PutExtra(extra, value) => {
+            a_save(asks, &Write::PutExtra(extra.clone(), value.clone()))
+        }
+        AppWrite::DeleteExtra(extra) => a_save(asks, &Write::DeleteExtra(extra.clone())),
+    }
+}
+
+fn a_read(asks: &PersonId, read: &Read) -> Asked<'static> {
     let own = || vec![asks.clone()];
     let named = |pupil: &Option<PersonId>| vec![pupil.as_ref().unwrap_or(asks).clone()];
     let (about, fields) = match read {
@@ -186,7 +236,7 @@ fn a_read(asks: &PersonId, read: &Read) -> Asked {
     }
 }
 
-fn a_save(asks: &PersonId, write: &Write) -> Option<Asked> {
+fn a_save(asks: &PersonId, write: &Write) -> Option<Asked<'static>> {
     let own = || vec![asks.clone()];
     let (name, about, fields) = match write {
         Write::CreateAssignment(new) => ("assignments.create", vec![], serde_json::to_value(new)),
@@ -212,7 +262,7 @@ fn a_save(asks: &PersonId, write: &Write) -> Option<Asked> {
 }
 
 /// Its own names and fields, where they are not those of contract 1.
-fn a_save_v2(asks: &PersonId, write: &class_app_v2::Write) -> Option<Asked> {
+fn a_save_v2(asks: &PersonId, write: &class_app_v2::Write) -> Option<Asked<'static>> {
     use class_app_v2::Write as WriteV2;
     let same = a_save(asks, &write.in_v1())?;
     let (name, fields) = match write {
@@ -246,7 +296,9 @@ fn class(operation: &Operation) -> Option<ClassId> {
         Operation::Read(_)
         | Operation::ReadV2(_)
         | Operation::Save { .. }
-        | Operation::SaveV2 { .. } => None,
+        | Operation::SaveV2 { .. }
+        | Operation::ReadApp { .. }
+        | Operation::SaveApp { .. } => None,
     }
 }
 

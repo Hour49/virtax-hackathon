@@ -149,6 +149,9 @@ pub enum DataError {
     /// The same person, action and step came before with other content. Nothing was saved.
     #[error("repeated with other content")]
     OtherContent,
+    /// Only for an app package: somebody has changed the value that the person saw. Nothing was saved.
+    #[error("somebody else has changed it")]
+    Changed,
     #[error(transparent)]
     Store(#[from] StoreError),
 }

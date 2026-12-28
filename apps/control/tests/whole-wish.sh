@@ -9,6 +9,10 @@
 # `whole-wish.sh update` is the rehearsal of evidence/golden-1/live.sh with UPDATE=yes: the people in Chromium make a wish, and then
 # the owner begins release 2. Twice, with everything new: with the stored version of the wish, which has to be built again
 # because release 2 has renamed what it reads, and with one that collides with release 2 and that nobody can build again. It needs `npm ci --ignore-scripts` in evidence/browser.
+#
+# `whole-wish.sh package` starts the same `control` with the app of guests/team-app and its package (spec 10), in place of
+# the class app: people work in their teams, and then a wish goes from the sentence to the yes, with the
+# answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
 set -euo pipefail
@@ -16,7 +20,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; *) echo "usage: $0 [update]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; *) echo "usage: $0 [update | package]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -55,22 +59,28 @@ printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:
     docker build -q -t "$RUN-$first:postgres" - >/dev/null
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
-docker build -q -t "$RUN-$first:plain" guests/class-app >/dev/null
+APP=guests/class-app
+[ "$first" != package ] || APP=guests/team-app
+docker build -q -t "$RUN-$first:plain" "$APP" >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
 if [ "$first" = comes ]; then
     docker build -q -t "$RUN-$first:plain" guests/class-app-v2 >/dev/null
     printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" | docker build -q -t "$RUN-$first:release-2" - >/dev/null
 fi
-for image in $(docker images --format '{{.Tag}}' "$RUN-$first"); do docker tag "$RUN-$first:$image" "$RUN-${CASES##* }:$image"; done
+for image in $(docker images --format '{{.Tag}}' "$RUN-$first"); do
+    for other in ${CASES#* }; do docker tag "$RUN-$first:$image" "$RUN-$other:$image"; done
+done
 
 # The names are invented: the fake of virtax knows which image each one is.
 named() { printf '%s@sha256:%s' "$1" "$(printf "$2%.0s" {1..64})"; } # NAME DIGIT
-VX_WISH_APP=$(named class-app a)
+VX_WISH_APP=$(named "${APP#guests/}" a)
 mkdir "$work/releases"
 VX_WISH_NEXT_APP=$(named class-app b)
 if [ "$first" = comes ]; then export VX_WISH_NEXT_APP; else VX_WISH_NEXT_APP=; fi
-releases/make --to "$work/releases" --image "release-1=$VX_WISH_APP" ${VX_WISH_NEXT_APP:+--image "release-2=$VX_WISH_NEXT_APP"}
+OF_PACKAGE=()
+[ "$first" != package ] || OF_PACKAGE=(--package "$APP")
+releases/make --to "$work/releases" "${OF_PACKAGE[@]}" --image "release-1=$VX_WISH_APP" ${VX_WISH_NEXT_APP:+--image "release-2=$VX_WISH_NEXT_APP"}
 export VX_WISH_APP
 export CONTROL_CLAUDE_ADDRESS=nobody@example.test
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
@@ -94,15 +104,16 @@ wish() { # CASE TEST
     mkdir "$its"
     mkdir -m 700 "$its/ai" "$its/ai/scratch" "$its/ai/config"
     echo '{"spent_before_micro_dollars":0}' >"$its/ai/spent.jsonl"
-    case $1 in wrong) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
+    case $1 in wrong | unlike) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
     # The cap: `update` has no stored answer about the cards, and both of its wishes ask for one. A question that gets no answer counts with all
     # that was reserved for it, about 2 dollars. With a cap of 5, the update could not ask for the code any more, and would wait for ever.
     jq --arg its "$its" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
-        --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" \
+        --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" --arg package "${OF_PACKAGE[1]:+$ROOT/$APP/package}" \
         '.ledger_file = $its + "/ledger.sqlite" | .releases = $releases
         | .app_image = $app | .database_image = $database
         | if $owner == "" then . else .owners = [$owner] end
+        | if $package == "" then . else del(.school) | .package = $package end
         | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1,
             ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 10000000, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
@@ -122,6 +133,12 @@ if [ "$first" = comes ]; then
         jq -r 'select(.reason == "compiler-artifact" and .target.name == "golden-2-live" and .executable).executable')
     [ -x "$updater" ]
     for case in $CASES; do wish "$case" a_wish_goes_through_an_update_while_the_script_asks; done
+    exit
+fi
+if [ "$first" = package ]; then
+    wish package the_second_app_runs_from_its_package_through_the_live_wiring
+    wish waiting-for a_sentence_becomes_an_app_of_ones_own_in_the_second_app
+    wish unlike a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_try
     exit
 fi
 wish right a_sentence_becomes_an_app_of_ones_own_through_the_live_wiring

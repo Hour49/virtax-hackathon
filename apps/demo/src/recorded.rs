@@ -77,6 +77,8 @@ fn name_of(role: Role) -> &'static str {
         Role::Pupil => "pupil",
         Role::Teacher => "teacher",
         Role::Parent => "parent",
+        // The demo has the class app only.
+        Role::Of(words) => words.as_str(),
     }
 }
 
@@ -89,7 +91,7 @@ fn where_to_look(role: Role) -> Option<&'static str> {
         Role::Teacher => {
             Some("In Toma's class nobody has missed two in a row, so that list is empty.")
         }
-        Role::Parent => None,
+        Role::Parent | Role::Of(_) => None,
     }
 }
 

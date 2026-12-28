@@ -143,13 +143,15 @@ impl Job {
         let known = self.known(app).await?;
         let about = AboutCards {
             files: &app.files,
-            school: &self.tools.school,
+            told: &self.tools.told,
             known_names: known.names(),
             role: wish.role,
             words: &wish.words,
             change,
         };
-        let question = about.question(settings);
+        let Some(question) = about.question(settings) else {
+            return Ok(Ok(vec![]));
+        };
         let reply = self.tools.ports.model.ask(&question).await;
         let reply = reply.map_err(later)?;
         let reply = serde_json::from_str(&reply.text).ok().and_then(object);

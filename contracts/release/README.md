@@ -13,7 +13,7 @@ bundle. Example hashes and image references are placeholders, not real artifacts
 | `previous` | Expected previous release ID, or `null` for initial installation |
 | `app` | Source archive `{kind:"source",path,sha256}` or immutable image `{kind:"image",reference}` |
 | `migrations` | Ordered array, 0–100 entries `{id,path,sha256}` |
-| `data_contract` | `{name:"class-app",version,schema:{path,sha256},keeps:[...]}` |
+| `data_contract` | `{name,version,schema:{path,sha256},keeps:[...]}` |
 | `policy_revision` | ID of the current data permission rules |
 | `owner_checks` | 1–100 `{path,sha256}` check documents for the plain new app |
 | `operation_renames` | 0–100 reviewed rename entries described below |
@@ -33,7 +33,8 @@ the database, with no emails or other outside effects. The manifest itself
 contains no command, script text, credentials, connection address or rollback
 instruction. The executor verifies the files and records which migrations ran.
 
-The data contract's version is 1–1,000. `keeps` is a distinct list of at most 20
+The data contract's `name` is the app: `class-app`, or the `app` of a package's `contract.json`, which is its
+schema then (docs/specs/10-app-packages.md). Its version is 1–1,000. `keeps` is a distinct list of at most 20
 older API versions still served through adapters. This is an owner's declaration
 to test, not proof that an old app is safe. Every version obeys `policy_revision`,
 including an old version using `/v1`. Owner check paths are unique and resolve to

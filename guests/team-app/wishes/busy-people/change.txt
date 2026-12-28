@@ -1,0 +1,45 @@
+CHANGE 1
+FILE pages/people.php
+SEARCH
+<?php
+declare(strict_types=1);
+REPLACE
+<?php
+declare(strict_types=1);
+$requireLibrary('task-view');
+END
+FILE pages/people.php
+SEARCH
+    uasort($people, fn(array $a, array $b): int => strcoll($a['name'], $b['name']));
+REPLACE
+    $counts = array_fill_keys(array_keys($people), ['open' => 0, 'late' => 0]);
+    foreach ($space->api->items('tasks.list') as $task) {
+        if ($task['state'] === 'done' || !isset($counts[$task['assignee'] ?? ''])) { continue; }
+        $counts[$task['assignee']]['open']++;
+        if ($task['due'] !== null && $task['due'] < $space->today()) { $counts[$task['assignee']]['late']++; }
+    }
+    $most = max(1, ...array_column($counts, 'open'));
+    uksort($people, fn(string $a, string $b): int => [$counts[$b]['open'], $people[$a]['name']] <=> [$counts[$a]['open'], $people[$b]['name']]);
+END
+FILE pages/people.php
+SEARCH
+                <p class="chips"><?= implode('', array_map(team_chip(...), $person['teams'])) ?></p>
+REPLACE
+                <p class="chips"><?= implode('', array_map(team_chip(...), $person['teams'])) ?></p>
+                <p class="load"><?= h($counts[$id]['open'] . ' open, ' . $counts[$id]['late'] . ' late') ?></p>
+                <svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <rect class="doing" x="0" y="0" width="<?= h((string) round(100 * $counts[$id]['open'] / $most, 2)) ?>" height="4"/>
+                    <rect class="late" x="0" y="0" width="<?= h((string) round(100 * $counts[$id]['late'] / $most, 2)) ?>" height="4"/>
+                </svg>
+END
+FILE public/app.css
+SEARCH
+.role { color: var(--muted); font-size: 14px; }
+REPLACE
+.role { color: var(--muted); font-size: 14px; }
+.people li > div { flex: 1; min-width: 0; }
+.people .load { margin-top: 10px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.people .bar { display: block; margin-top: 6px; }
+.bar .late { fill: var(--danger); }
+END
+DONE

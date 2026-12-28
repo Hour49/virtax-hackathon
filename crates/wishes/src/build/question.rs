@@ -3,6 +3,7 @@
 
 use super::Settings;
 use super::app::Files;
+use super::package::Package;
 use super::rebuild::as_reply;
 use super::steps::Unusable;
 use serde_json::{Map, Value, json};
@@ -36,6 +37,18 @@ const CARDS: Prompt = Prompt {
     name: "wish-cards",
     version: 1,
     text: include_str!("prompts/wish-cards-1.md"),
+};
+
+const PACKAGE_CHECK: Prompt = Prompt {
+    name: "app-wish-check",
+    version: 1,
+    text: include_str!("prompts/app-wish-check-1.md"),
+};
+
+const PACKAGE_CODE: Prompt = Prompt {
+    name: "app-wish-code",
+    version: 1,
+    text: include_str!("prompts/app-wish-code-1.md"),
 };
 
 /// The name of a part and its text. Whatever is not ours goes into one, and never into the instructions.
@@ -72,7 +85,7 @@ fn input(parts: &[Part]) -> String {
 }
 
 /// The test school without e-mail addresses and small records.
-pub(super) fn school() -> Result<String, serde_json::Error> {
+fn school() -> Result<String, serde_json::Error> {
     let school = include_str!("../../../../contracts/seed.json");
     let mut school: Map<String, Value> = serde_json::from_str(school)?;
     school.remove("extras");
@@ -84,11 +97,44 @@ pub(super) fn school() -> Result<String, serde_json::Error> {
     Ok(Value::Object(school).to_string())
 }
 
-/// How every question begins.
-fn app_and_school(files: &Files, school: &str) -> Vec<Part> {
-    let files = files.iter();
-    let files = files.map(|(path, text)| part(&format!("THE APP: {path}"), text));
-    files.chain([part("THE TEST SCHOOL", school)]).collect()
+/// What the AI hears about the app besides its files, and which instructions go with it.
+pub(super) struct Told {
+    parts: Vec<Part>,
+    check: &'static Prompt,
+    code: &'static Prompt,
+    /// `None`: nobody asks what the AI decided.
+    cards: Option<&'static Prompt>,
+}
+
+impl Told {
+    pub(super) fn school() -> Result<Self, serde_json::Error> {
+        Ok(Self {
+            parts: vec![part("THE TEST SCHOOL", school()?)],
+            check: &CHECK,
+            code: &CODE,
+            cards: Some(&CARDS),
+        })
+    }
+
+    pub(super) fn package(package: Package) -> Self {
+        Self {
+            parts: vec![
+                part("ABOUT THE APP", package.about),
+                part("THE CONTRACT", package.contract),
+                part("THE TEST DATA", package.data),
+            ],
+            check: &PACKAGE_CHECK,
+            code: &PACKAGE_CODE,
+            cards: None,
+        }
+    }
+
+    /// How every question begins.
+    fn with(&self, files: &Files) -> Vec<Part> {
+        let files = files.iter();
+        let files = files.map(|(path, text)| part(&format!("THE APP: {path}"), text));
+        files.chain(self.parts.iter().cloned()).collect()
+    }
 }
 
 fn who(role: Role) -> Part {
@@ -96,6 +142,7 @@ fn who(role: Role) -> Part {
         Role::Teacher => "teacher",
         Role::Pupil => "pupil",
         Role::Parent => "parent",
+        Role::Of(words) => words.as_str(),
     };
     part("WHO ASKS", role)
 }
@@ -103,7 +150,7 @@ fn who(role: Role) -> Part {
 /// All that the writer of the check learns.
 pub(super) struct AboutCheck<'a> {
     pub files: &'a Files,
-    pub school: &'a str,
+    pub told: &'a Told,
     /// Of the app, in the release that the wish is built on.
     pub known_names: &'a str,
     pub role: Role,
@@ -113,7 +160,7 @@ pub(super) struct AboutCheck<'a> {
 
 impl AboutCheck<'_> {
     pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
-        let mut parts = app_and_school(self.files, self.school);
+        let mut parts = self.told.with(self.files);
         parts.extend([
             part("KNOWN NAMES", self.known_names),
             who(self.role),
@@ -123,14 +170,14 @@ impl AboutCheck<'_> {
             parts.extend(answer.map(|answer| part("YOUR LAST ANSWER", answer)));
             parts.push(part("WHY IT CANNOT BE USED", why));
         }
-        CHECK.question(settings, &parts, try_number)
+        self.told.check.question(settings, &parts, try_number)
     }
 }
 
 /// All that the writer of the code learns.
 pub(super) struct AboutCode<'a> {
     pub files: &'a Files,
-    pub school: &'a str,
+    pub told: &'a Told,
     pub names: &'a Names,
     pub family: &'a FamilyId,
     /// `None` in a rebuild: there the old change shows it.
@@ -145,20 +192,20 @@ pub(super) struct AboutCode<'a> {
 impl AboutCode<'_> {
     pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
         let names = json!({ "version": 1, "names": self.names });
-        let mut parts = app_and_school(self.files, self.school);
+        let mut parts = self.told.with(self.files);
         parts.extend([part("NAMES", names), part("FAMILY ID", self.family)]);
         parts.extend(self.role.map(who));
         parts.push(part("THE WISH", self.words.as_str()));
         parts.extend(self.earlier.map(|text| part("AN EARLIER CHANGE", text)));
         parts.extend(self.happened.map(|text| part("WHAT HAPPENED", text)));
-        CODE.question(settings, &parts, try_number)
+        self.told.code.question(settings, &parts, try_number)
     }
 }
 
 /// All that the AI learns when it says what it decided.
 pub(super) struct AboutCards<'a> {
     pub files: &'a Files,
-    pub school: &'a str,
+    pub told: &'a Told,
     /// As in the question about the check.
     pub known_names: &'a str,
     pub role: Role,
@@ -168,15 +215,17 @@ pub(super) struct AboutCards<'a> {
 
 impl AboutCards<'_> {
     /// There is only one try.
-    pub(super) fn question(self, settings: &Settings) -> Question {
-        let mut parts = app_and_school(self.files, self.school);
+    /// `None`: the app of a package has no cards.
+    pub(super) fn question(self, settings: &Settings) -> Option<Question> {
+        let mut parts = self.told.with(self.files);
         parts.extend([
             part("KNOWN NAMES", self.known_names),
             who(self.role),
             part("THE WISH", self.words.as_str()),
             part("THE CHANGE", as_reply(self.change)),
         ]);
-        CARDS.question(settings, &parts, 1)
+        let prompt = self.told.cards?;
+        Some(prompt.question(settings, &parts, 1))
     }
 }
 

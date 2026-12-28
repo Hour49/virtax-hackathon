@@ -8,15 +8,68 @@ use crate::ids::{ActionId, Epoch, FamilyId, MachineId, PersonId, ReleaseId, Requ
 use crate::machine::{MachineRecord, MachineState, Purpose};
 use crate::serves::{AppVersion, Serves, World};
 use crate::time::Time;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
-/// What somebody is in the school. It comes from the live database, never from a form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// What somebody is in the app. It comes from the live database, never from a form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Pupil,
     Teacher,
     Parent,
+    /// In an app package (spec 10). In the ledger it has another form than the three above, so that a package can call
+    /// somebody "teacher" too.
+    Of(RoleWords),
+}
+
+/// All that somebody is in the groups of an app package, in the order of the alphabet: `admin, guest`. Whoever is in no
+/// group is nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct RoleWords(&'static str);
+
+impl RoleWords {
+    /// The words are those of one contract, so there are only a few such sets, and each is kept once.
+    fn of(words: &BTreeSet<String>) -> Self {
+        static KNOWN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let words = words.join(", ");
+        let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        let found = known.get(words.as_str()).copied();
+        Self(found.unwrap_or_else(|| {
+            let words: &'static str = Box::leak(words.into_boxed_str());
+            known.insert(words);
+            words
+        }))
+    }
+
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// The ledger keeps the role of whoever made a wish.
+impl<'de> Deserialize<'de> for RoleWords {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(from)?;
+        let words = text.split(", ").filter(|word| !word.is_empty());
+        let known = Self::of(&words.map(str::to_owned).collect());
+        if known.as_str() == text {
+            Ok(known)
+        } else {
+            Err(D::Error::custom(
+                "the words of a role in another order or form",
+            ))
+        }
+    }
+}
+
+impl Role {
+    pub fn of(words: &BTreeSet<String>) -> Self {
+        Self::Of(RoleWords::of(words))
+    }
 }
 
 /// What one person uses now, and what they are trying. One row of the live database.
@@ -386,6 +439,14 @@ impl Admitted<'_> {
         }
     }
 
+    /// As `may_write`, for a save that changes the rows of an app package.
+    pub fn may_change_the_app(&self) -> Result<(), Refusal> {
+        if self.is_trial {
+            return Err(Refusal::TrialMayNotSave);
+        }
+        Ok(())
+    }
+
     /// Line 6 of the decision, for a save. A trial saves only the small records of its own wish, so
     /// that a "no" can be undone completely.
     pub fn may_write(&self, write: &Write) -> Result<(), Refusal> {
@@ -398,11 +459,7 @@ impl Admitted<'_> {
                 Ok(())
             }
             Write::CreateAssignment(_) | Write::CreateSubmission(_) | Write::CreateMessage(_) => {
-                if self.is_trial {
-                    Err(Refusal::TrialMayNotSave)
-                } else {
-                    Ok(())
-                }
+                self.may_change_the_app()
             }
         }
     }

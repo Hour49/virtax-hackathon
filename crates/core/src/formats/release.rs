@@ -2,6 +2,7 @@
 
 use super::check::{Check, not_null};
 use super::{FormatOne, Label};
+use crate::app::AppWord;
 use crate::ids::{Hash, PersonId, ReleaseId};
 use crate::text::{Few, checked_number, checked_text};
 use crate::time::TextTime;
@@ -44,10 +45,12 @@ checked_text! {
     MigrationId, "migration ID", |text| PersonId::new(text).is_ok();
     /// Which set of privacy rules a release uses.
     PolicyRevision, "policy revision", |text| PersonId::new(text).is_ok();
-    /// A version of the data contract, such as `class-app-v2`.
+    /// A version of the data contract of an app, such as `class-app-v2`.
     ContractName, "contract name", |text| {
-        text.strip_prefix("class-app-v").is_some_and(|number| {
-            !number.starts_with('0') && number.parse::<u16>().is_ok_and(|n| n > 0)
+        text.rsplit_once("-v").is_some_and(|(app, number)| {
+            AppWord::new(app).is_ok()
+                && number.starts_with(|c: char| matches!(c, '1'..='9'))
+                && number.parse::<u16>().is_ok()
         })
     };
     /// A field of a request, such as `about_pupil`.
@@ -138,17 +141,11 @@ pub struct Asset {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DataContract {
-    pub name: AppName,
+    pub name: AppWord,
     pub version: ContractVersion,
     pub schema: Asset,
     /// Older contracts that old versions of the app may still use.
     pub keeps: Few<ContractVersion, 0, 20>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AppName {
-    #[serde(rename = "class-app")]
-    ClassApp,
 }
 
 /// An operation that has a new name in the new contract, or new names for its fields. Then the operation

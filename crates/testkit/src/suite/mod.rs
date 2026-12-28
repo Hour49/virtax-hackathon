@@ -11,6 +11,7 @@
     clippy::indexing_slicing
 )]
 
+pub mod app;
 pub mod build_again;
 pub mod checks;
 pub mod connections;
