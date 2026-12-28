@@ -758,7 +758,7 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
     "On DAY [N of them ran again](RUN.json): N got through, N proved nothing." Without the part that is 0. A scene proved nothing if the attack was not seen, or did not work without its defence. If all scenes are as expected and the run
     still failed: "each as expected, but the run failed." If it broke off: "On DAY [a run on virtax broke off](RUN.txt).", or ", and N got through before that."
   - **What it doesn't notice:** that Ben's page didn't answer during the memory attack, if a scene of that run is red too (it is in the note of that row), and whether the README of golden path 3 says that a run used our stand-in for
-    `docker`. The picture `request.svg` and the film speak of the two runs of 24 December only, and `docs/pictures/test_draw.py` compares them with that day.
+    `docker`. The picture `request.svg` and the film speak of the two runs of 24 December only, and their tests (`docs/pictures/test_draw.py`, `demo/film/tools/test_film.py`) compare them with that day.
 - **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
   that nobody counts, words around a number that the command no longer finds, a raw file that is missing or can't be read, no such table.
 

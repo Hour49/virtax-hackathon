@@ -490,7 +490,7 @@ def did_not_pass(log, begins, day, name):
     ])
 
 
-def attack_scenes(root, row):
+def attack_scenes(root):
     names = ", ".join(name for _, name in ATTACK_PAGE)
     groups = [getattr(page, read)(root / name) for read, name in ATTACK_PAGE]
     states = [card.state for group in groups for card in group.cards]
@@ -505,16 +505,15 @@ def attack_scenes(root, row):
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
         Count("{} still work", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
         Count("{} hostile versions together", [(value(only(machines, "a number of machines in X11c")), "set, in the name of X11c", offline)]),
-        *later_attacks(root, row),
     ]
 
 
-def later_attacks(root, row):
+def all_attacks(root, row):
     """The numbers above stay with their three files. A later run on virtax in which a scene is red or says nothing has half a
     sentence of its own (decided on 28 December 2026, before there was one). One without such a scene is only in the README of the attacks."""
     shown = Path(next(name for read, name in ATTACK_PAGE if read == "attacks")).stem
     names = sorted({found[0] for path in root.glob(LATER_ATTACKS) if (found := re.match(r"live-\d{4}-\d\d-\d\d-\d{4}", path.name))})
-    counts = []
+    counts = attack_scenes(root)
     for name in (name for name in names if name > shown):
         folder = (root / LATER_ATTACKS).parent
         run = next((path for end in (".json", ".txt") if (path := folder / f"{name}{end}").is_file()), None)
@@ -709,7 +708,7 @@ ROWS = {
     "From a sentence to an app of your own": a_sentence,
     "Our own server, killed {} in its switch": our_own_server,
     "A hostile version": a_hostile_version,
-    "{} attack scenes": attack_scenes,
+    "{} attack scenes": all_attacks,
     "{} wishes through our own builder": ten_wishes,
     "The same {} sentences": same_ten_sentences,
     "Faults that we planted": planted_faults,
