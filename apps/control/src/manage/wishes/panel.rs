@@ -1,7 +1,7 @@
 //! The answers of the widget on `app` and `try` (spec 12). **The decisions are those of the pages on `manage`:** what may be
 //! done, and when, is in `forms` and `stands`. Here is only what another address has to answer.
 
-use super::forms::{Decision, Taken, plain_lines};
+use super::forms::{Decision, Taken, only_seen, plain_lines};
 use super::stands::Now;
 use super::widget::{self, AGAIN, BECAUSE, Piece, THEN};
 use super::words::{Around, Shows, WORDS};
@@ -245,13 +245,14 @@ impl Wishes {
     /// The number of the new wish follows from the old one. So the same text counts once, also if we stopped in between.
     async fn asks_again(&self, asks: &Asks<'_>, wish: &VersionId) -> Answer {
         // Only the form that comes after a trial has the whole text in it.
-        let whole = field(asks.request.body(), WORDS);
-        let because = asks.sent(BECAUSE);
-        let typed = whole.as_deref().unwrap_or(&because);
+        let sent_whole = field(asks.request.body(), WORDS);
+        let is_whole = sent_whole.is_some();
+        let sent = sent_whole.unwrap_or_else(|| asks.sent(BECAUSE));
+        let typed = &only_seen(&sent);
         let refused = |says, why: &str| {
-            self.piece(asks, "", |around| match &whole {
-                Some(whole) => widget::whole(wish, whole, (says, why), around),
-                None => widget::no_because(wish, &because, Some((says, why)), around),
+            self.piece(asks, "", |around| match is_whole {
+                true => widget::whole(wish, typed, (says, why), around),
+                false => widget::no_because(wish, typed, Some((says, why)), around),
             })
         };
         let facts = match self.facts(asks.person()).await {
@@ -267,12 +268,16 @@ impl Wishes {
         let Some(old) = facts.mine().find(|one| one.id == *wish) else {
             return self.parts.frame.manage_has_no_such_page();
         };
+        if *typed != sent {
+            return refused(Says::NotUnderstood, widget::UNSEEN);
+        }
         if typed.trim().is_empty() {
             return refused(Says::NotUnderstood, widget::SAY_WHAT);
         }
-        let text = match &whole {
-            Some(whole) => plain_lines(whole),
-            None => widget::not_like_this(old.words.as_str(), &plain_lines(&because)),
+        let typed_lines = plain_lines(typed);
+        let text = match is_whole {
+            true => typed_lines,
+            false => widget::not_like_this(old.words.as_str(), &typed_lines),
         };
         let Ok(words) = WishWords::new(text) else {
             return refused(Says::NotUnderstood, widget::TOO_LONG);

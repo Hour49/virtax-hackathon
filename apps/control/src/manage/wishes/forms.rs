@@ -68,6 +68,12 @@ fn is_unseen(letter: char) -> bool {
     turns_the_text(letter) || matches!(letter, '\u{e0000}'..='\u{e007f}')
 }
 
+/// An AI judges a wish by its words. So they have to be what the person sees, also in the form that comes again.
+/// **Whoever sends words to the AI refuses them if this is another text.**
+pub(super) fn only_seen(sent: &str) -> String {
+    sent.replace(is_unseen, "")
+}
+
 /// What became of a wish that somebody sent.
 pub(super) enum Taken {
     /// It is written down, now or before.
@@ -111,8 +117,7 @@ impl Wishes {
     /// "Send my wish". Whatever goes wrong, what they typed is on the next page.
     pub(super) async fn wish(&self, asks: &Asks<'_>) -> Answer {
         let (number, sent) = (asks.sent(NUMBER), asks.sent(WORDS));
-        // An AI judges a wish by its words. So they have to be what the person sees, also in the form that comes again.
-        let typed = &sent.replace(is_unseen, "");
+        let typed = &only_seen(&sent);
         let is_deed = match self.is_deed(asks, &Deed::Wish { number: &number }) {
             // Only a page of ours may put words into a page of ours.
             Err(refused) if !self.is_from_here(asks) => return *refused,
