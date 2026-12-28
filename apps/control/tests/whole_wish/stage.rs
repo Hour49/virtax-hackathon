@@ -103,7 +103,15 @@ impl Server {
             };
             fake.add_image(&ImageRef::new(image).unwrap(), Arc::new(app), files);
         };
-        add(setting("VX_WISH_APP"), app.clone(), "class-app");
+        let guest = match &settings.package {
+            // guests/team-app/package
+            Some(package) => {
+                let app = package.parent().unwrap().file_name().unwrap();
+                app.to_str().unwrap()
+            }
+            None => "class-app",
+        };
+        add(setting("VX_WISH_APP"), app.clone(), guest);
         if let Ok(next) = std::env::var("VX_WISH_NEXT_APP") {
             add(next, app_of("release-2"), "class-app-v2");
         }
@@ -140,7 +148,10 @@ impl Server {
         let steps = StartSteps::default();
         let parts = live::start(self.real(), platform, streams, router, owners, &steps).await;
         let parts = parts.unwrap();
-        let endpoint = || DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone());
+        let endpoint = || {
+            DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone())
+                .with_app(parts.contract.clone())
+        };
         self.line.answers_with(endpoint());
         let public = Entrance {
             door: Box::new(door),

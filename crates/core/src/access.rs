@@ -8,7 +8,8 @@ use crate::ids::{ActionId, Epoch, FamilyId, MachineId, PersonId, ReleaseId, Requ
 use crate::machine::{MachineRecord, MachineState, Purpose};
 use crate::serves::{AppVersion, Serves, World};
 use crate::time::Time;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
@@ -19,8 +20,8 @@ pub enum Role {
     Pupil,
     Teacher,
     Parent,
-    /// In an app package (spec 10).
-    #[serde(untagged, deserialize_with = "no_words")]
+    /// In an app package (spec 10). In the ledger it has another form than the three above, so that a package can call
+    /// somebody "teacher" too.
     Of(RoleWords),
 }
 
@@ -30,29 +31,44 @@ pub enum Role {
 pub struct RoleWords(&'static str);
 
 impl RoleWords {
-    pub fn as_str(self) -> &'static str {
-        self.0
-    }
-}
-
-/// Only the store knows such a role. A file can't bring one.
-fn no_words<'de, D: serde::Deserializer<'de>>(_: D) -> Result<RoleWords, D::Error> {
-    Err(serde::de::Error::custom("not a role of the class app"))
-}
-
-impl Role {
     /// The words are those of one contract, so there are only a few such sets, and each is kept once.
-    pub fn of(words: &BTreeSet<String>) -> Self {
+    fn of(words: &BTreeSet<String>) -> Self {
         static KNOWN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         let words = words.join(", ");
         let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
         let found = known.get(words.as_str()).copied();
-        Self::Of(RoleWords(found.unwrap_or_else(|| {
+        Self(found.unwrap_or_else(|| {
             let words: &'static str = Box::leak(words.into_boxed_str());
             known.insert(words);
             words
-        })))
+        }))
+    }
+
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// The ledger keeps the role of whoever made a wish.
+impl<'de> Deserialize<'de> for RoleWords {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(from)?;
+        let words = text.split(", ").filter(|word| !word.is_empty());
+        let known = Self::of(&words.map(str::to_owned).collect());
+        if known.as_str() == text {
+            Ok(known)
+        } else {
+            Err(D::Error::custom(
+                "the words of a role in another order or form",
+            ))
+        }
+    }
+}
+
+impl Role {
+    pub fn of(words: &BTreeSet<String>) -> Self {
+        Self::Of(RoleWords::of(words))
     }
 }
 

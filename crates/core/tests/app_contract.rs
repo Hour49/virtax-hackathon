@@ -9,6 +9,7 @@
 )]
 
 use serde_json::{Value, json};
+use yours_core::access::Role;
 use yours_core::app::{Contract, Data};
 use yours_testkit::club;
 
@@ -363,4 +364,30 @@ fn data_that_does_not_fit_is_refused() {
         "another type",
     );
     refused(r#""log": []"#, r#""other": []"#, "no such table");
+}
+
+/// Whoever makes a wish has their role in the ledger, and a wish goes on after a restart.
+#[test]
+fn a_role_of_a_package_comes_back_from_the_ledger_and_is_never_one_of_the_class_app() {
+    let of = |words: &[&str]| Role::of(&words.iter().map(|word| (*word).to_owned()).collect());
+    for role in [of(&[]), of(&["teacher"]), of(&["guest", "admin"])] {
+        let kept = serde_json::to_value(role).unwrap();
+        assert_eq!(serde_json::from_value::<Role>(kept).unwrap(), role);
+    }
+    // As stored rows of the class app have it.
+    assert_eq!(json!(Role::Teacher), json!("teacher"));
+    assert_eq!(
+        serde_json::from_value::<Role>(json!("teacher")).unwrap(),
+        Role::Teacher
+    );
+    for wrong in [
+        json!("admin"),
+        json!({ "of": "guest, admin" }),
+        json!({ "of": 1 }),
+    ] {
+        assert!(
+            serde_json::from_value::<Role>(wrong.clone()).is_err(),
+            "{wrong}"
+        );
+    }
 }
