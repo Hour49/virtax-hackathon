@@ -4,11 +4,11 @@
 
 | Wish | Who | AI, seconds | List price | What the check doesn't notice |
 |---|---|---|---|---|
-| [busy-people](run/busy-people): open and late tasks of each person | an admin | 34 + 8 | $0.73 | nothing |
+| [busy-people](run/busy-people): open and late tasks of each person | an admin | not kept + 8 | $0.73 | nothing |
 | [paste-a-list](run/paste-a-list): a pasted list becomes tasks | a member | 22 + 25 | $0.74 | the block with the looks |
 | [waiting-for](run/waiting-for): tick what I wait for, and a page with it | a guest | 29 + 21 | $0.75 | the block with the looks |
 
-Six questions of about 78,000 tokens, $2.22 at list price together. It ran on a subscription, so nobody paid that. Three wishes are few: this shows that it works on another app, and not how often.
+Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a subscription, so nobody paid that. Three wishes are few: this shows that it works on another app, and not how often.
 
 ## What is real here, and what isn't
 
@@ -20,11 +20,11 @@ Six questions of about 78,000 tokens, $2.22 at list price together. It ran on a 
 
 - The app's own three checks of release 1 pass on each of the three versions.
 - For `busy-people`, our check by hand uses no new names, so it can be played on the AI's code: passed. The AI's check on our code: passed too. For the other two the names differ, so this isn't possible.
-- Pictures before and after, from the AI's code: [pictures](pictures). The data are invented.
+- Pictures before and after, from the AI's code: [pictures](pictures). The data are invented. Those of `waiting-for` show Hugo. The wish is of Ravi, who is a guest too.
 
 ## What went wrong
 
-- **The first run stopped** after its first answer with "No route to host" to the app's container. The Docker of our test computer had been stopped by mistake at that moment, by a script of ours. The answer was stored, so the second run used it and asked only for the code: its result shows 0 seconds and no cost for the check, and the ledger has the real cost.
+- **The first run stopped** after its first answer with "No route to host" to the app's container. The Docker of our test computer had been stopped by mistake at that moment, by a script of ours. The answer was stored, so the second run used it and asked only for the code: its result shows 0 seconds and no cost for the check. The ledger has the real cost, but the seconds of that answer were not kept.
 - **`paste-a-list` takes up to 200 lines, but one person can add only 50 tasks in 24 hours.** The data service refuses the 51st, and the page then shows an error and the lines that are left. The AI couldn't know the limit, because we had told it nowhere. Now `about.md` says it, and the AI was not asked again. So these answers are to the text before that sentence.
 
 ## Do it again
