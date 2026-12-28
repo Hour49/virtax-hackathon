@@ -1,6 +1,6 @@
 # What a hostile page can do in a real browser
 
-`npm ci --ignore-scripts`, then `npm test`. It takes about 40 seconds and needs the browsers of Playwright 1.65.2 (`npx playwright-core install chromium firefox`). It is not part of CI. Everything stays on this computer: `*.localhost` names, and servers that only listen on 127.0.0.1.
+`npm ci --ignore-scripts`, then `npm test`. It takes about 40 seconds and needs the browsers of Playwright 1.65.2 (`npx playwright-core install chromium firefox`; if one does not start on a bare Linux, also `npx playwright-core install-deps chromium firefox`). It is not part of CI. Everything stays on this computer: `*.localhost` names, and servers that only listen on 127.0.0.1.
 
 The app's page comes from the **real router** (`apps/control/tests/frame/serve`) with the fakes behind it. For `npm test` it is told that the app has scripts. For the class app it runs none, and then most of these ways would not even begin. Our outer page is a **stand-in** (`outer` in `layers.js`), because each layer has to be switched off alone.
 

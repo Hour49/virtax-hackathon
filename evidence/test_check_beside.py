@@ -30,6 +30,7 @@ EXPECTED = "evidence/faults/EXPECTED-3.md"
 # It did not pass, and came after all that did.
 AFTER_THEM = "evidence/golden-2/results/golden-2-2026-12-25-091235"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
+EMPTY = "evidence/empty-container/results/2026-12-28-154800.txt"
 
 
 def lines(said, title):
@@ -260,6 +261,9 @@ RAW = {
     "the storage came back": ([OUTSIDE, SITE], lambda: in_each_look("all four are back", "stored", -(768 * 2**20)), "some of the storage came back"),
     "one machine did not sleep": ([OUTSIDE, SITE], lambda: once(HOME, "virtax's list: wanted and got 'parent-1=hibernated", "virtax's list: wanted and got 'parent-1=running"), "these machines slept"),
     "one person did not find their save": ([OUTSIDE, SITE], lambda: once(HOME, "    ok  pupil-3 finds their wish and their save, back again", "FAILED  pupil-3 finds their wish and their save, back again"), "did not pass"),
+    "the first build took longer": ([OUTSIDE], lambda: once(EMPTY, "target(s) in 2m 59s", "target(s) in 4m 59s"), "minutes, rounded"),
+    "the first build left more on the disk": ([OUTSIDE], lambda: once(EMPTY, "has 14462 MiB", "has 55296 MiB"), "GiB in target/, rounded"),
+    "a command failed in the empty container": ([OUTSIDE], lambda: once(EMPTY, "[exit 0, 347 s]", "[exit 101, 347 s]"), "did not pass"),
     "a second night": ([OUTSIDE, SITE], lambda: {HOME.replace("074245", "094245"): read(HOME)}, "stored run of everybody-home"),
     "something was left of the fork": ([SITE], lambda: the_storage(some_was_left_after_the_fork), "did not give back all"),
 }

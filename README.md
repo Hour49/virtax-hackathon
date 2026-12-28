@@ -72,10 +72,10 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
 
 ## Check us in five minutes
 
-1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history (a clone without `--depth`). It counts
+1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history (no `--depth`). It counts
    each result in digits in the raw files. Only the lines of Rust may be five percent off.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (on Linux, with Rust, gcc, Docker, uv and jq).
-   `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (Linux, with Rust, gcc, Docker, uv and jq).
+   `python3 evidence/faults/show.py` with the file it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
 3. **Take one save out, and see if we notice.** In the last run that passed, pages had to show one of the 31 saves 1,493 times, 276 of them across the switch, and always did.
    This hides one (bash):
 
@@ -151,13 +151,13 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 ```bash
 # our server on fakes. Then open http://app.localhost:8080
 cargo run -p control --features offline -- apps/control/profiles/offline.json
-# the tests without Docker. They need Python 3 too
+# the tests without Docker. They need Python 3
 cargo test
 ```
 
-The first command runs our real update code with fake machines and a fake app, an almost empty page: sign in as Mira Lumen,
-open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands and `demo/start` ran
-on 25 December in `ubuntu:24.04` containers with only git, curl and what is named here, and on 28 December in a fresh clone on a desktop that had the tools.
+The first command runs our real update code with fake machines and a fake, almost empty app: sign in as Mira Lumen,
+open "My wishes", then "Updates", type `offline-2` and press "Begin". What needs no virtax ran
+on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([output](evidence/empty-container/README.md)). On 4 processors of a `Ryzen 7 9800X3D`, the first build of all tests took 3 minutes and 14 GiB of disk.
 
 **With Docker and Python 3:**
 

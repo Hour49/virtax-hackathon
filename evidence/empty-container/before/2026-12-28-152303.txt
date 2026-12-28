@@ -1,0 +1,38 @@
+docker.io/library/ubuntu:24.04
+ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+== with git and curl only: cargo needs a C compiler and the tests need Python 3, as README.md says
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+Python 3.12.3
+
+### 15:23:03  computer: AMD Ryzen 7 9800X3D 8-Core Processor, 16 of 16 threads by quota 400000 100000, memory 5368709120, Linux 7.3.4+deb13-amd64, Ubuntu 24.04.5 LTS
+
+### 15:23:03  tools before: git curl gcc cc python3 
+
+### 15:23:03  $ git clone -q file:///src/virtax-hackathon.git virtax-hackathon
+### exit 0 after 0.6 s
+
+### 15:23:04  commit 6618d2bde9e7d6e42cdb3b2e4e36ba18ea9ee7a1
+
+### 15:23:04  $ curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q 2>&1 | tail -3
+CFLAGS_x86_64_unknown_linux_gnu = None
+cargo:rerun-if-env-changed=CFLAGS_x86_64-unknown-linux-gnu
+CFLAGS_x86_64-unknown-linux-gnu = None
+### exit 0 after 9.2 s
+
+### 15:23:13  $ cargo test 2>&1 | tee ~/cargo-test.log | grep -E "^test result|FAILED|panicked|^error|Finished|Running|warning: unused" | tail -400 > ~/short.log; exit ${PIPESTATUS[0]}
+### exit 0 after 504.0 s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 29s
+225 test programs and doc tests, passed 3671, failed 0, ignored 114
+
+### 15:31:38  disk: 54G target, 312M ~/.cargo, 2.2G ~/.rustup
+
+### 15:31:38  $ cargo run -p control --features offline -- apps/control/profiles/offline.json
+Mira Lumen
+server exit 0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.77s
+     Running `target/debug/control apps/control/profiles/offline.json`
+ready public=127.0.0.1:8080 data=127.0.0.1:8081
+Open http://app.localhost:8080/ in a browser.
+
+### 15:32:11  disk after both commands: 56G target
+exit 0

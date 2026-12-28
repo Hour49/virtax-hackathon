@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The README's commands that need no virtax, in an empty ubuntu:24.04, with nothing but git, curl and what the README names for each.
 #
-#     evidence/empty-container/run.sh            the last commit of this checkout. About 25 minutes with four processors
+#     evidence/empty-container/run.sh            the last commit of this checkout. About 15 minutes with four processors
 #     CPUS=8 MEMORY=12g evidence/empty-container/run.sh
 #
 # Needs Linux, Docker, git and about 40 GB of free disk. The container has a Docker of its own inside, so it runs with --privileged: only
