@@ -3,6 +3,9 @@
 //! The states are those of `Now`, and the sentences are those of the pages on `manage` where they say the same. Text from
 //! outside becomes markup only in `words::parts`, or goes through `escape` right here.
 
+pub mod others;
+
+use self::others::Places;
 use super::forms::{Decision, Deed};
 use super::place::{NoList, PAGE, PLACE, Spot};
 use super::stands::{At, NotHere, Now, Page};
@@ -319,7 +322,7 @@ fn form_or_why(
 }
 
 /// On `app`, everything that a page about a wish can show.
-pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
+pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> Piece {
     let write = |says, why: &str, below: String| {
         Piece::new(asks_for_words(ways), MAKE, WHAT, problem(why) + &below).says(says)
     };
@@ -327,13 +330,13 @@ pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
         Shows::First {
             page, problem: why, ..
         } => {
-            let mut piece = about(page, ways, around);
+            let mut piece = about(page, ways, places, around);
             if let Some(why) = why {
                 piece.below.insert_str(0, &problem(&why.to_string()));
             }
             piece.says(says(why))
         }
-        Shows::OnlyTheApp { page } => about(page, ways, around),
+        Shows::OnlyTheApp { page } => about(page, ways, places, around),
         Shows::NotSent { typed, why } => {
             let (says, why) = not_sent(why);
             write(says, why, form(WHAT, typed, ways, around))
@@ -402,7 +405,7 @@ fn back(text: &'static str, ways: Ways<'_>) -> String {
     format!("<a class=\"inline\" href=\"{}\">{text}</a>", ways.wish())
 }
 
-fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
+fn about(page: &Page, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> Piece {
     let mut piece = match &page.now {
         Now::NoWish => write(WHAT, "", page, ways, around),
         Now::Again { words, card } => {
@@ -458,12 +461,32 @@ fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
     if !page.now.is_open() {
-        piece.below += &apps(&page.apps, Some(&(ways.wish() + "&amp;")), around);
-        if !page.earlier.is_empty() {
-            piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", ways));
-        }
+        piece.below += &below_the_form(piece.state, page, ways, places, around);
     }
     piece
+}
+
+fn below_the_form(
+    state: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    places: &Places,
+    around: &Around<'_>,
+) -> String {
+    // Somebody who reads why their own wish came to nothing gets no other one offered.
+    let others = if ["write", "mine"].contains(&state) {
+        places.others.as_str()
+    } else {
+        ""
+    };
+    let again = ways.wish() + "&amp;";
+    let apps = apps(&page.apps, Some(&again), &places.share, around);
+    let earlier = if page.earlier.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}</p>", to_manage("Earlier wishes", ways))
+    };
+    format!("{others}{apps}{earlier}")
 }
 
 const SAY_IT: &str = "Say it another way";
@@ -536,6 +559,8 @@ pub enum Keep {
     Never,
 }
 
+const NOT_YET: &str = "You can keep it as soon as you see it here.";
+
 /// The small strip on `try`, so that the change can be seen. **What a yes changes stands above the button,** because there is
 /// no second question.
 pub fn trying(
@@ -575,7 +600,7 @@ pub fn trying(
             let yes = "If you keep it: from then on it can save and send in your name.";
             (yes, act(&[no, keep]))
         }
-        Keep::NotYet => ("You can keep it as soon as you see it here.", act(&[no])),
+        Keep::NotYet => (NOT_YET, act(&[no])),
         Keep::Never => {
             let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
             (cant, act(&[no]))

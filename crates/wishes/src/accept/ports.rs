@@ -4,7 +4,7 @@ use super::settle::is_accepted;
 use super::steps::Asked;
 use super::{Ports, Problem};
 use crate::kind::HasKind;
-use yours_core::access::{AccessError, PersonAccess};
+use yours_core::access::{AccessError, PersonAccess, Role};
 use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::ports::fleet::Retire;
 use yours_core::ports::ledger::{Change, change_version};
@@ -45,6 +45,11 @@ impl Ports {
         let row = self.store.access(&World::Live, person).await;
         row.map_err(later)?
             .ok_or_else(|| later("we don't know this person"))
+    }
+
+    /// From the live database. `None`: it has no such person.
+    pub(super) async fn role(&self, person: &PersonId) -> Result<Option<Role>, Problem> {
+        self.store.role(&World::Live, person).await.map_err(later)
     }
 
     pub(super) async fn record(&self, wish: &VersionId) -> Result<VersionRecord, Problem> {

@@ -1,13 +1,17 @@
 //! The answers of the widget on `app` and `try` (spec 12). **The decisions are those of the pages on `manage`:** what may be
 //! done, and when, is in `forms` and `stands`. Here is only what another address has to answer.
 
+mod others;
+
 use super::forms::{Decision, Taken, only_seen, plain_lines};
 use super::place::Spotted;
 use super::stands::Now;
+use super::widget::others::Places;
 use super::widget::{self, AGAIN, BECAUSE, Keep, LIST, POINT, POINTED, Piece, THEN, Ways};
 use super::words::{Around, Shows, WORDS};
 use super::{Answer, Asks, THE_APP, USE, VIEW, WISH, Wishes, card_at};
 use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
+use crate::manage::shared::{EPOCH, STOP, TRY};
 use crate::router::{InFrame, PointedAt, Show, field};
 use crate::shell::site::{Answered, NoAnswer, Site};
 use http::request::Parts as Head;
@@ -68,6 +72,8 @@ fn is_of_the_widget(place: Place, at: (&Method, &str)) -> bool {
             (&Method::GET, WISH),
             (&Method::POST, WISH),
             (&Method::POST, USE),
+            (&Method::POST, TRY),
+            (&Method::POST, STOP),
         ]
         .contains(&at),
         Place::Try => [
@@ -82,6 +88,15 @@ fn is_of_the_widget(place: Place, at: (&Method, &str)) -> bool {
 
 fn is(version: &AppVersion, wish: &VersionId) -> bool {
     matches!(version, AppVersion::Wish(one) if one == wish)
+}
+
+/// **The one rule for "Keep it",** also for the change of somebody else.
+fn keep_of(frame: &InFrame, version: &VersionId) -> Keep {
+    match is(&frame.displayed, version) {
+        true if frame.has_shown => Keep::Now,
+        true => Keep::NotYet,
+        false => Keep::Never,
+    }
 }
 
 /// Everything else in the panel ends it. A form that is refused comes again as the note, and then they can still click another place.
@@ -117,6 +132,16 @@ impl Wishes {
         match (asks.request.method(), asks.request.uri().path()) {
             (&Method::POST, WISH) => self.wish(asks).await,
             (&Method::POST, USE) => self.use_app(asks).await,
+            // For an app package these are not there (spec 13).
+            (&Method::POST, TRY | STOP) if !self.parts.frame.is_school() => {
+                self.parts.frame.manage_has_no_such_page()
+            }
+            (&Method::POST, TRY) => self.tries_anothers(asks).await,
+            (&Method::POST, STOP) => self.stops_sharing(asks).await,
+            // Only the form for the change of somebody else has an epoch in it.
+            (&Method::POST, at @ (TRIAL_YES | TRIAL_NO)) if !asks.sent(EPOCH).is_empty() => {
+                self.answers_anothers(asks, &frame, at == TRIAL_YES).await
+            }
             (&Method::POST, TRIAL_YES) => self.keeps(asks, &frame).await,
             (&Method::POST, TRIAL_NO) => self.says_no(asks, &frame).await,
             _ if asks.place == Place::Try => self.trial_now(asks, &frame, None).await,
@@ -165,7 +190,10 @@ impl Wishes {
     pub(super) fn made_on_app(&self, shows: &Shows<'_>, asks: &Asks<'_>, number: &str) -> Answer {
         let manage = self.parts.frame.manage_address();
         let ways = ways_of(asks, &manage);
-        self.piece(asks, number, |around| widget::on_app(shows, ways, around))
+        let places = Places::default();
+        self.piece(asks, number, |around| {
+            widget::on_app(shows, ways, &places, around)
+        })
     }
 
     /// After a form on `app` that worked. `to` is where `manage` goes on.
@@ -186,7 +214,7 @@ impl Wishes {
         let ways = ways_of(asks, &manage);
         // The app in the frame is the one of before.
         self.piece(asks, &self.number(), |around| {
-            widget::on_app(&shows, ways, around).goes()
+            widget::on_app(&shows, ways, &Places::default(), around).goes()
         })
     }
 
@@ -197,12 +225,21 @@ impl Wishes {
         }
         match self.places(asks).await {
             Ok(spots) => self.piece(asks, "", |_| widget::list(&spots, asks.view)),
-            Err(why) => self.wish_now(asks, Some(widget::no_list(why))).await,
+            Err(why) => {
+                self.wish_now(asks, Some((Says::Fine, widget::no_list(why))))
+                    .await
+            }
         }
     }
 
-    /// A wish that is open needs no place any more, and then nobody has to wait for the page.
+    /// A wish that is open needs no place any more, and then nobody has to wait for the page. And while they try the change of somebody
+    /// else, there is no form.
     async fn needs_no_place(&self, asks: &Asks<'_>) -> Option<Answer> {
+        match self.anothers(asks).await {
+            Ok(Some(trying)) => return Some(self.is_ready(asks, &trying)),
+            Ok(None) => {}
+            Err(unclear) => return Some(self.cant_show(asks, unclear)),
+        }
         match self.stands(asks.person()).await {
             Ok(page) if page.now.is_open() => Some(self.wish_now(asks, None).await),
             Ok(_) => None,
@@ -217,7 +254,10 @@ impl Wishes {
         }
         match self.points(asks).await {
             Ok(code) => self.points_now(asks, Some(code)),
-            Err(why) => self.wish_now(asks, Some(widget::no_list(why))).await,
+            Err(why) => {
+                self.wish_now(asks, Some((Says::Fine, widget::no_list(why))))
+                    .await
+            }
         }
     }
 
@@ -239,7 +279,12 @@ impl Wishes {
     }
 
     /// `GET /wish` on `app`. `why`: what they asked for did not work.
-    async fn wish_now(&self, asks: &Asks<'_>, why: Option<&'static str>) -> Answer {
+    async fn wish_now(&self, asks: &Asks<'_>, why: Option<(Says, &str)>) -> Answer {
+        match self.anothers(asks).await {
+            Ok(Some(trying)) => return self.is_ready(asks, &trying),
+            Ok(None) => {}
+            Err(unclear) => return self.cant_show(asks, unclear),
+        }
         let facts = match self.facts(asks.person()).await {
             Ok(facts) => facts,
             Err(unclear) => return self.cant_show(asks, unclear),
@@ -250,6 +295,10 @@ impl Wishes {
         };
         let page = match page {
             Ok(page) => page,
+            Err(unclear) => return self.cant_show(asks, unclear),
+        };
+        let for_others = match self.for_others(asks, &page).await {
+            Ok(for_others) => for_others,
             Err(unclear) => return self.cant_show(asks, unclear),
         };
         let is_kept = asks.query("kept").is_some() && matches!(page.now, Now::Own { .. });
@@ -268,9 +317,10 @@ impl Wishes {
             if is_kept {
                 return widget::kept();
             }
-            let piece = widget::on_app(&shows, ways, around).unless_read(was_read);
+            let places = self.beside_the_form(&for_others, ways, around);
+            let piece = widget::on_app(&shows, ways, &places, around).unless_read(was_read);
             match why {
-                Some(why) => piece.but(why),
+                Some(why) => piece.because(why),
                 None => piece,
             }
         });
@@ -282,6 +332,11 @@ impl Wishes {
 
     /// `GET /wish` on `try`. `why`: their yes did not work.
     async fn trial_now(&self, asks: &Asks<'_>, frame: &InFrame, why: Option<&Problem>) -> Answer {
+        match self.anothers(asks).await {
+            Ok(Some(it)) => return self.trial_of_anothers(asks, frame, &it, None),
+            Ok(None) => {}
+            Err(unclear) => return self.cant_show(asks, unclear),
+        }
         let page = match self.stands(asks.person()).await {
             Ok(page) => page,
             Err(unclear) => return self.cant_show(asks, unclear),
@@ -294,11 +349,7 @@ impl Wishes {
         if !is(&frame.version, &trying.wish) {
             return self.stale(asks, true);
         }
-        let can_keep = match is(&frame.displayed, &trying.wish) {
-            true if frame.has_shown => Keep::Now,
-            true => Keep::NotYet,
-            false => Keep::Never,
-        };
+        let can_keep = keep_of(frame, &trying.wish);
         self.piece(asks, "", |around| {
             if asks.query("no").is_none() {
                 return widget::trying(words, trying, why, can_keep, ways, around);
@@ -317,7 +368,7 @@ impl Wishes {
             Ok(wish) => wish,
             Err(answer) => return answer,
         };
-        if !frame.has_shown || !is(&frame.displayed, &wish) {
+        if keep_of(frame, &wish) != Keep::Now {
             return self.stale(asks, self.is_another_tried(asks, frame).await);
         }
         // The frame can still have a page of it from before.

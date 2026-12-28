@@ -13,10 +13,12 @@ use control::router;
 use control::shell::settings::Restarts;
 use control::shell::site::{Answered, Site};
 use control::shell::work::Background;
-use control::wiring::{Ai, Mounted, Ports, mount};
+use control::wiring::package::{AppPackage, Hosted};
+use control::wiring::{Ai, Mounted, Ports, mount_app};
 use http::{Request, Response};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -207,6 +209,8 @@ pub struct Town {
     program: Mutex<Option<Mounted>>,
     /// The versions that the stage has: `steps` and `colours` of `pupil-1`.
     before: BTreeSet<VersionId>,
+    /// The setting `owners`.
+    owners: Vec<PersonId>,
 }
 
 impl Town {
@@ -216,6 +220,11 @@ impl Town {
 
     /// `change` gives the program other ports than the usual ones.
     pub async fn with(change: impl FnOnce(&mut Ports)) -> Self {
+        Self::owned_by(&[], change).await
+    }
+
+    /// These people own the app.
+    pub async fn owned_by(owners: &[&str], change: impl FnOnce(&mut Ports)) -> Self {
         let door = Arc::<Door>::default();
         let behind = door.clone();
         let ours = Ours::with_pages(|settings| settings.has_ai = true, |_, _| Some(behind)).await;
@@ -232,6 +241,7 @@ impl Town {
             door,
             program: Mutex::default(),
             before: before.into_iter().map(|version| version.id).collect(),
+            owners: owners.iter().map(|name| person(name)).collect(),
         };
         town.starts_with(change).await;
         town
@@ -247,6 +257,21 @@ impl Town {
 
     /// The program starts, also after it has ended: the stores stay, and its memory is gone.
     pub async fn starts_with(&self, change: impl FnOnce(&mut Ports)) {
+        self.starts(change, None).await;
+    }
+
+    /// It starts as the program of the team app, and everything in the stores is still from the class app: who has which role, and
+    /// what is open to others.
+    pub async fn starts_with_a_package(&self) {
+        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/team-app/package");
+        let app = Hosted {
+            package: Arc::new(AppPackage::read(&package).unwrap()),
+            store: self.stage().live.clone(),
+        };
+        self.starts(|_| {}, Some(app)).await;
+    }
+
+    async fn starts(&self, change: impl FnOnce(&mut Ports), app: Option<Hosted>) {
         let stage = self.stage();
         let ledger = self.through(&stage.ledger);
         let settings = Settings {
@@ -277,7 +302,14 @@ impl Town {
             }),
         };
         change(&mut ports);
-        let mounted = mount(ports, router::Settings::new("https", HOST), vec![], [3; 32]).await;
+        let mounted = mount_app(
+            ports,
+            router::Settings::new("https", HOST),
+            self.owners.clone(),
+            [3; 32],
+            app,
+        )
+        .await;
         let mounted = mounted.unwrap();
         *self.door.0.lock().unwrap() = Some(mounted.sites.manage.clone());
         *self.program.lock().unwrap() = Some(mounted);

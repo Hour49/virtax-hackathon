@@ -28,24 +28,24 @@ async fn answer(town: &Town, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
 }
 
 /// A tab that stays open: our page on `app` or `try`, and what our script knows about its frame.
-struct Tab {
-    host: &'static str,
-    view: String,
+pub struct Tab {
+    pub host: &'static str,
+    pub view: String,
 }
 
 impl Tab {
-    async fn new(town: &Town, who: &Person, host: &'static str) -> Self {
+    pub async fn new(town: &Town, who: &Person, host: &'static str) -> Self {
         let view = town.opens_a_tab(who, host).await.unwrap();
         Self { host, view }
     }
 
-    async fn looks(&self, town: &Town, who: &Person, path: &str) -> Shown {
+    pub async fn looks(&self, town: &Town, who: &Person, path: &str) -> Shown {
         let path = in_view(path, &self.view);
         shown(answer(town, who.browser.get(self.host, &path)).await)
     }
 
     /// The form of this piece, with these values in place of its own or besides them. An empty view: without that field.
-    async fn sends(
+    pub async fn sends(
         &self,
         town: &Town,
         who: &Person,
@@ -61,7 +61,7 @@ impl Tab {
     }
 }
 
-fn said(page: &Shown, name: &str) -> String {
+pub fn said(page: &Shown, name: &str) -> String {
     let mut found = page.all("section.wish", name);
     assert_eq!(found.len(), 1, "{}", page.html);
     found.remove(0)
@@ -69,7 +69,7 @@ fn said(page: &Shown, name: &str) -> String {
 
 /// They can open the page anew, and nothing else: there is no button for any deed.
 #[track_caller]
-fn is_stale(page: &Shown, at: &str) {
+pub fn is_stale(page: &Shown, at: &str) {
     assert_eq!(said(page, "data-state"), "stale", "{at}: {}", page.text());
     assert_eq!(said(page, "data-button"), "Open again", "{at}");
     assert_eq!(said(page, "data-again"), "", "{at}");
@@ -79,7 +79,7 @@ fn is_stale(page: &Shown, at: &str) {
 }
 
 /// Ben wishes for this in the panel, and can try it.
-async fn wishes(town: &Town, ben: &Person, words: &str) -> VersionId {
+pub async fn wishes(town: &Town, ben: &Person, words: &str) -> VersionId {
     let tab = Tab::new(town, ben, APP).await;
     let page = tab.looks(town, ben, WISH).await;
     tab.sends(town, ben, (&page, WISH), &[(WORDS, words)]).await;

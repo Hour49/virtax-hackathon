@@ -24,6 +24,8 @@ use yours_core::ports::updates::ReleaseError;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::WishState;
+use yours_sharing::joins;
+use yours_sharing::openings::Openings;
 use yours_testkit::build::operation;
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::orders::{Order, in_every_order};
@@ -254,6 +256,12 @@ fn pages_alone(town: &Town) -> Wishes {
         ledger: stage.ledger.clone(),
         at_once: 1,
     };
+    let of_openings = joins::Ports {
+        store: stage.live.clone(),
+        release: stage.live.clone(),
+        ledger: stage.ledger.clone(),
+        clock: stage.clock.clone(),
+    };
     Wishes::new(Parts {
         frame: town.ours.frame.clone(),
         live: stage.live.clone(),
@@ -262,6 +270,7 @@ fn pages_alone(town: &Town) -> Wishes {
         ids: Arc::new(Numbers::default()),
         builder,
         trials,
+        openings: Arc::new(Openings::new(of_openings, vec![])),
         wishing: Arc::new(Wishing::new(wishing)),
         names: Arc::new(NoNames),
         has_ai: true,

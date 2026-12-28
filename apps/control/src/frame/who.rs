@@ -39,7 +39,7 @@ impl Frame {
     }
 
     /// The name of a test person. Anybody else is shown by their ID.
-    pub(super) fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
+    pub fn name_of<'a>(&'a self, person: &'a PersonId) -> &'a str {
         let mut people = self.settings.people.iter();
         let known = people.find(|one| one.id == *person);
         known.map_or(person.as_str(), |one| &one.name)

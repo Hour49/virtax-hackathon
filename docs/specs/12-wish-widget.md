@@ -81,7 +81,7 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 
 ## Who may press
 
-**Each address takes only its own buttons:** `app` takes `POST /wish` and `/use`, `try` takes `/trial/yes` and `/trial/no`. All others are a 404 there. They follow the rules of `manage`: the session, the `Origin` of the page that they stand on, and the one-time ID for exactly this deed. `is_deed` gets the name of the address, so a form from `app` is not taken as one from `try` or `manage`. A `GET` changes nothing.
+**Each address takes only its own buttons:** `app` takes `POST /wish` and `/use`, and for the changes of others `/others/try` and `/others/stop` ([13](13-shared-branch.md)). `try` takes `/trial/yes` and `/trial/no`. All others are a 404 there. They follow the rules of `manage`: the session, the `Origin` of the page that they stand on, and the one-time ID for exactly this deed. `is_deed` gets the name of the address, so a form from `app` is not taken as one from `try` or `manage`. A `GET` changes nothing.
 
 **What an attacker would gain:** a yes to their version in somebody's name, a wish in somebody's name (it costs money and says what is built), a move to another app, or the words of somebody's wish. "Keep it" has no second question any more, so one false press is enough.
 
@@ -115,7 +115,7 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 7. Every other address there is answered by our router too: "We don't know a name for this place."
 8. **Without a place, the words go to the AI to the letter as typed.** So stored answers stay valid. With one, the line stands in front of them and is part of the wish.
 
-**Which name.** The list is `names.json` (or the class app's `app-names.json`) with the renames of the live release.
+**Which name.** The list is `names.json` (or the class app's `app-names.json`) with the renames of the live release. For the class app, four more texts are names only here (`ONLY_TO_POINT_AT` in `wiring/releases.rs`), so that its Home has places. They are not in `app-names.json`, because that file is part of the questions to the AI.
 
 | What stands there | The name |
 |---|---|

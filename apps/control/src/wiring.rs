@@ -21,6 +21,7 @@ use self::package::{AppPackage, Hosted, check_runner};
 use self::releases::NamesOfToday;
 use crate::frame::{self, Frame, Pages, Place, StartSteps, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
+use crate::manage::shared::SharedPages;
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
 use crate::manage::wishes::no_ai::NoAi;
@@ -57,6 +58,8 @@ use yours_core::ports::updates::{OpenYeses, Releases};
 use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
+use yours_sharing::joins;
+use yours_sharing::openings::Openings;
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
 use yours_wishes::accept::{self, Trials};
@@ -130,6 +133,7 @@ struct ForOwner {
     owners: Vec<PersonId>,
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
+    openings: Arc<Openings>,
     live: Arc<dyn LiveStore>,
     ledger: Arc<dyn Ledger>,
     release: Arc<dyn ReleaseState>,
@@ -152,6 +156,11 @@ impl ForOwner {
         Arc::new(ManagePages {
             frame: self.frame.clone(),
             wishes: self.wishes.clone(),
+            shared: SharedPages {
+                frame: self.frame.clone(),
+                openings: self.openings.clone(),
+                wishes: self.wishes.clone(),
+            },
             owners,
         })
     }
@@ -242,10 +251,8 @@ async fn mounted(
     let access = access(&ports, pass_key, app.as_ref());
     let package = app.map(|app| app.package);
     let (people, now) = invented(package.as_deref())?;
-    let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
-    pages.owners.clone_from(&owners);
-    pages.sentence = sentence;
-    pages.has_ai = ports.ai.is_some();
+    let mut pages = of_the_frame(&router, people, &owners);
+    (pages.sentence, pages.has_ai) = (sentence, ports.ai.is_some());
     let observations = visits_to_test_worlds(&ports, access.clone(), now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone(), package)?;
@@ -264,9 +271,11 @@ async fn mounted(
         ids: outside.ids,
     };
     let frame = Arc::new(Frame::new(outside.clone(), pages));
+    let openings = openings(&outside, release.clone(), owners.clone());
     let for_owner = ForOwner {
         owners,
-        wishes: Arc::new(made.pages(frame.clone(), &outside)),
+        wishes: Arc::new(made.pages(frame.clone(), &outside, openings.clone())),
+        openings,
         frame: frame.clone(),
         live: outside.live,
         ledger: outside.ledger,
@@ -297,6 +306,31 @@ async fn mounted(
         trials: made.trials,
         for_owner,
     })
+}
+
+fn of_the_frame(
+    router: &router::Settings,
+    people: Vec<TestPerson>,
+    owners: &[PersonId],
+) -> frame::Settings {
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
+    pages.owners = owners.to_vec();
+    pages
+}
+
+/// Others use a change that one person has kept (spec 13).
+fn openings(
+    outside: &frame::Outside,
+    release: Arc<dyn ReleaseState>,
+    owners: Vec<PersonId>,
+) -> Arc<Openings> {
+    let ports = joins::Ports {
+        store: outside.live.clone(),
+        release,
+        ledger: outside.ledger.clone(),
+        clock: outside.clock.clone(),
+    };
+    Arc::new(Openings::new(ports, owners))
 }
 
 /// Whom a visitor can choose, and the time of the test worlds.
@@ -450,7 +484,12 @@ impl Made {
         }
     }
 
-    fn pages(&self, frame: Arc<Frame>, outside: &frame::Outside) -> Wishes {
+    fn pages(
+        &self,
+        frame: Arc<Frame>,
+        outside: &frame::Outside,
+        openings: Arc<Openings>,
+    ) -> Wishes {
         Wishes::new(wishes::Parts {
             frame,
             live: outside.live.clone(),
@@ -459,6 +498,7 @@ impl Made {
             ids: outside.ids.clone(),
             builder: self.builder.clone(),
             trials: self.trials.clone(),
+            openings,
             wishing: self.wishing.clone(),
             names: self.names.clone(),
             has_ai: self.has_ai,
@@ -611,6 +651,7 @@ fn random() -> Result<[u8; 32], WiringError> {
 struct ManagePages {
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
+    shared: SharedPages,
     owners: Option<OwnersPages>,
 }
 
@@ -640,6 +681,11 @@ impl Site for ManagePages {
                     Err(answer) => Err(answer),
                 };
                 return signed_out.unwrap_or_else(|answer| *answer);
+            }
+            if let Ok(session) = &session
+                && let Some(answer) = self.shared.answer(&request, session).await
+            {
+                return answer;
             }
             self.wishes.answer(&request, session).await
         })

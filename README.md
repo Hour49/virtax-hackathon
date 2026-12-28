@@ -193,7 +193,7 @@ For most traits [the same tests](crates/testkit/src/suite) run against both, for
 - The update failed [twice between the six passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. The next four normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone. The run after them failed too: all four wishes came along, but 1 of 755 pages was an error page, and why is not proven. After release 2 had named its new label, the update passed on 28 December: [all 48 checks](evidence/golden-2/results/golden-2-2026-12-28-150806.txt) were ok, all 4 wishes came along, and each of 31 confirmed saves was there once.
 - A passed test shows that the app does what the AI understood, not what the person meant.
 - A wish that changes only the looks is refused: no test could check it.
-- Sharing a version is not open yet: in a shared machine a hostile version can show one person's page to the next.
+- Sharing a version is not open yet. It [has run offline only](docs/specs/13-shared-branch.md): up to five others, each in their own machine.
 - A power cut of the server can take back saves we had answered: on virtax [a flush inside a machine waits for no disk](https://docs.virtax.dev/internals/storage). We haven't measured how many.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - `claude -p` is for the owner's own wishes. A public demo needs a key.

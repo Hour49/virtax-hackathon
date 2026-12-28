@@ -69,6 +69,7 @@ A pure function decides from the person's current version:
 | Uses a personal version, or a version not approved for sharing | Their private fork |
 | Is trying a new version | A trial fork, on `try.<host>`, until they answer yes or no |
 | Has a version that cannot start | Main app, with a small notice from us |
+| Uses or tries somebody else's change, and an owner has taken it back ([13](13-shared-branch.md)) | Main app, with "This change was taken back, so this is the normal app." and a link to choose another one. On `try`, a page of ours that says so |
 | Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why, see below |
 
 ### Our bar
@@ -76,6 +77,7 @@ A pure function decides from the person's current version:
 Our page around the app has one bar. It says whose version stands below it, and it is the only place where that can be believed.
 
 - **First comes the label:** "Your version: " and the words of the wish, or "The normal app". What it says belongs to what the frame shows, so `/normal`, and the main app in place of a version that cannot start, are "The normal app".
+- **For somebody else's change it is "Mira's change: "** and the words. The name comes from our list of people (`View::made_by`), and never from the app.
 - **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
 - **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
 - **Whoever has never made a wish gets the button "Make a wish",** to `/` on `manage`, in the colour of our main buttons. It takes the place of the link "My wishes". It is there only if the ledger says that they have no wish, an AI is set up, and they use the normal app or a version of their own. If we can't know one of these, the link "My wishes" stands there as before.
@@ -133,9 +135,9 @@ It stands in the same line under the bar, when our page on `app` is opened. A pa
 
 **One line at a time.** The first that fits is said:
 
-1. "Your version could not start": it says what stands below.
+1. "Your version could not start", or "This change was taken back": it says what stands below.
 2. News of an update that this browser has not said yet.
-3. "Your wish is ready."
+3. "Your wish is ready.", or "You are trying a change that somebody else has made."
 4. `VersionLeftBehind`, again.
 5. "We didn't build your wish.", or "the app can do this already".
 

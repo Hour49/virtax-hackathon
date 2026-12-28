@@ -60,6 +60,8 @@ pub struct Destination {
 pub enum Notice {
     /// "Your version could not start, so this is the normal app."
     VersionCannotStart,
+    /// "This change was taken back, so this is the normal app." An owner has taken somebody else's change back (spec 13).
+    TakenBack,
     /// "The app was updated, and your version could not come along, because ... This is the normal app. ..."
     VersionLeftBehind(WhyNot),
     /// "The app was updated, and your version came along."
@@ -174,7 +176,8 @@ pub enum NoReturn {
 /// what it has about the family of the version.
 ///
 /// It is theirs if they wished for it, or if they once joined it. Whoever's wish was only named as alike has
-/// to try the shared version first. It needs no approval: without one, they get a fork of their own.
+/// to try the shared version first. It needs no approval: without one, they get a fork of their own. But if an owner has taken
+/// it back (spec 13), it is only its author's. **The role is not asked here:** that needs the live database.
 pub fn may_return(
     person: &PersonId,
     version: &VersionRecord,
@@ -183,7 +186,8 @@ pub fn may_return(
 ) -> Result<(), NoReturn> {
     let joined = shared
         .is_some_and(|shared| shared.family == version.family && shared.joined.contains(person));
-    if version.author != *person && !joined {
+    let is_back = shared.is_some_and(SharedWish::is_taken_back);
+    if version.author != *person && (!joined || is_back) {
         return Err(NoReturn::NotTheirs);
     }
     can_be_used(version, updates)

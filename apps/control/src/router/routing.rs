@@ -3,20 +3,26 @@
 use super::{Router, Show, ViewError};
 use yours_core::access::PersonAccess;
 use yours_core::choice::{self, Address, Destination, Notice, VersionFacts, Wanted};
-use yours_core::ids::{Epoch, ReleaseId};
+use yours_core::ids::{Epoch, PersonId, ReleaseId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{Session, StoreError};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
-use yours_core::version::{Sharing, WishWords};
+use yours_core::version::{Sharing, VersionRecord, WishWords};
 
 pub(super) struct Route {
     pub session: Session,
     pub access: PersonAccess,
     pub destination: Destination,
-    /// Of the wish whose version answers. `None`: the main app does.
-    pub words: Option<WishWords>,
+    /// The wish whose version answers. `None`: the main app does.
+    pub wish: Option<Shown>,
     pub binding: Binding,
+}
+
+/// The wish whose version somebody sees.
+pub(super) struct Shown {
+    pub words: WishWords,
+    pub author: PersonId,
 }
 
 /// Bind both the selected right and the displayed app, including a fallback from a broken trial.
@@ -72,7 +78,7 @@ impl Router {
             Show::Trial => choice::wanted(Address::Try, &access, self.outside.clock.now())
                 .map_err(|_| ViewError::NoTrial)?,
         };
-        let (destination, words) = self.destination(wanted, &session, &release).await?;
+        let (destination, wish) = self.destination(wanted, &session, &release).await?;
         let (version, epoch) = right(&access, show, self.outside.clock.now())?;
         let binding = Binding {
             version,
@@ -85,7 +91,7 @@ impl Router {
             session,
             access,
             destination,
-            words,
+            wish,
             binding,
         })
     }
@@ -114,7 +120,7 @@ impl Router {
         wanted: Wanted,
         session: &Session,
         release: &ReleaseId,
-    ) -> Result<(Destination, Option<WishWords>), ViewError> {
+    ) -> Result<(Destination, Option<Shown>), ViewError> {
         match wanted {
             Wanted::Main { epoch } => {
                 let destination = Destination {
@@ -133,6 +139,16 @@ impl Router {
                     .version(&wanted.version)
                     .await?
                     .ok_or(LedgerError::Missing)?;
+                if self.is_taken_back(&session.person, &record).await? {
+                    let destination = Destination {
+                        serves: Serves::Everyone {
+                            release: release.clone(),
+                        },
+                        epoch: wanted.main_epoch,
+                        notice: Some(Notice::TakenBack),
+                    };
+                    return Ok((destination, None));
+                }
                 let mut is_shared = false;
                 if record.sharing == Sharing::Shared
                     && let Some(build) = record.build
@@ -152,9 +168,27 @@ impl Router {
                 };
                 let destination = wanted.destination(&session.person, facts, release);
                 let is_main = destination.serves.app_version() == AppVersion::Main;
-                Ok((destination, (!is_main).then_some(record.words)))
+                let shown = Shown {
+                    words: record.words,
+                    author: record.author,
+                };
+                Ok((destination, (!is_main).then_some(shown)))
             }
         }
+    }
+
+    /// Does this person use a change of somebody else that an owner has taken back (spec 13)? It is the same question for a trial.
+    /// **Without an answer nobody gets the version.** Whoever made it is not asked about: it stays theirs.
+    async fn is_taken_back(
+        &self,
+        person: &PersonId,
+        version: &VersionRecord,
+    ) -> Result<bool, LedgerError> {
+        if version.author == *person {
+            return Ok(false);
+        }
+        let wish = self.outside.ledger.shared_wish(&version.family).await?;
+        Ok(wish.is_some_and(|wish| wish.is_taken_back()))
     }
 }
 
