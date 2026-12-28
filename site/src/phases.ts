@@ -1,4 +1,4 @@
-/** The words of the one wish, and the settings of what isn't merged yet. The numbers of the phases are counted, so one more phase moves the others up. */
+/** The words of the one wish, and two settings. The numbers of the phases are counted, so one more phase moves the others up. */
 export const SHARED: 'next' | 'real' = 'next'
 /** The wish check (docs/specs/11-wish-okay.md): phase 2 everywhere, the first wall, and in the headline of Safety. test_sentences.py wants a source for each of its words while it is on. */
 export const OKAY_IS_IN: boolean = true
@@ -11,7 +11,7 @@ export const OKAY: { step: Step; part: Part; title: string; wall: string; text: 
   step: { id: 'okay', name: 'Is it okay?', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.' },
   part: { name: 'Is it okay?', code: 'crates/wishes/src/build/okay.rs', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
   title: 'Nobody reads the code. So we check the wish before, and lock in the code after.',
-  wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.',
+  wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged two sentences, both chosen by us, and stopped the harmful one.',
 }
 // The words of the wish check: end
 export const STEPS: Step[] = [
@@ -25,7 +25,7 @@ export const STEPS: Step[] = [
   { id: 'update', name: 'An update', p: 7, phase: false, says: 'With an update, Mira’s wish comes along, written again and tested again.' },
 ]
 /** Where Mira's pages come from. Mira's version was made before the run, before "Is it okay?" was built, and not through the button. */
-export const MADE = 'A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run, outside of our server and without “Is it okay?”. No wish has gone through this button on virtax yet, and “Show us the place” is planned.'
+export const MADE = 'A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Is it okay?” are newer: no wish has gone through the button on virtax yet. “Show us the place” is planned.'
 export const NOTHING_LEFT = 'Mira said no. The copy is gone, and Mira’s app is as it was.'
 
 export type Part = { name: string; what: string; why: string; fails: string; code: string }

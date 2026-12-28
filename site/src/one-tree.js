@@ -39,7 +39,7 @@ const fresh = [{ c: [[297, 100], [292, 78], [306, 60], [300, 40]], w0: 11, w1: 5
 const twig = (own, along, low = 0) => turn({ c: [[306, 470], [410, 474], [540, 462], [lerp(660, 690, along), lerp(344, 306, along) + low]], w0: lerp(11, 30, own), w1: lerp(4.5, 11, own), seed: 14, much: 9 })
 function leavesOn(l, from, count, size, fill, grown = 1, swing = 0) { let out = ''; for (let i = 0; i < count; i++) { const u = lerp(from, 1, (i + 0.5) / count), p = bent(l.c, u, l.seed, l.much), side = i % 2 ? 1 : -1, much = ease(clamp(grown * 1.6 - (u - from) / (1 - from) * 0.6)), k = (Math.sin(i * 12.9 + l.seed * 4.1) + 1) / 2; if (i === count - 1) out += leaf(p.x, p.y, p.a - Math.PI / 2 + swing, size * 1.05 * much, fill(i)); else out += leaf(p.x, p.y, p.a - Math.PI / 2 + side * (0.75 + k * 0.5) + swing, size * (0.85 + k * 0.35) * much, fill(i)) } return out }
 /** The phases on the twig: when each is done, where it stands, and whether its name is above the twig. */
-const stations = (okay) => [...(okay ? [{ p: 1.5, u: 0.2, name: 'Is it okay?', above: true }] : []), { p: 2, u: 0.33, name: 'The test first' }, { p: 3, u: 0.61, name: 'Build' }, { p: 4, u: 0.82, name: 'Try' }].map((s, i, all) => ({ ...s, n: i + 2, from: i ? all[i - 1].p : 1 }))
+const stations = (okay) => [...(okay ? [{ p: 1.5, u: 0.19, name: 'Is it okay?', above: true }] : []), { p: 2, u: okay ? 0.345 : 0.33, name: 'The test first' }, { p: 3, u: 0.61, name: 'Build' }, { p: 4, u: 0.82, name: 'Try' }].map((s, i, all) => ({ ...s, n: i + 2, from: i ? all[i - 1].p : 1 }))
 const twigAt = (p, real, small = false) => { const own = ease(p - 4), along = ease(p - 6), others = ease(p - 5) * (real ? 1 : 1 - along), t = small ? twig(own, 0, 26) : twig(own, along); return real ? { ...t, w0: t.w0 + 22 * others, w1: t.w1 + 12 * others } : t }
 /** Where things are, in the units of BOX: the tip of the twig as far as it has grown, the phases, the three others of step 6, the new leaves of step 7, and the trunk. */
 export function places(p, { shared = 'next', okay = false } = {}) {
@@ -69,11 +69,11 @@ export function layers(p, { size = 1, words = true, now = Math.round(p * 2) / 2,
   if (!words) return [wish, tree, front, '']
   // The words. Each name of a thing stands once, where the thing happens.
   let said = text(TURN - 252, size > 1 ? 566 : 562, 'the app that', 20 * size, 600, 'start') + text(TURN - 252, (size > 1 ? 566 : 562) + 24 * size, 'everybody uses', 20 * size, 600, 'start')
-  // The wish has its name from the first moment, and it goes along with the tip.
-  const tip = bent(t.c, Math.max(0.02, ask), 14, 9), x = Math.max(14 - left, tip.x - 86 * size - (ask > 0.9 ? left : 0)), come = ease(ask * 5 - 0.6)
+  // The wish has its name from the first moment, and it goes along with the tip. While somebody asks if it is okay, there is no copy yet.
+  const tip = bent(t.c, Math.max(0.02, ask), 14, 9), x = Math.max(14 - left, tip.x - 86 * size - (ask > 0.9 ? left : 0)), come = ease(ask * 5 - 0.6), copied = ask > 0.9 && (!okay || p > 1.75)
   if (come > 0.02) {
     const y = tip.y - lerp(24, size > 1.35 ? 50 : 58, own), others_ = p >= 5.5 && p <= 6.5, second = p < 4.5 ? 'a copy (a fork)' : !others_ ? 'a branch of its own' : real ? 'a shared branch' : 'next: a shared branch'
-    said += `<g opacity="${come.toFixed(2)}">${text(x, y - (ask > 0.9 ? 24 * size : 0), p < 4.5 ? `${name}’s wish` : others_ ? 'Others use it' : `${name}’s version`, 22 * size, 700, 'start')}${ask > 0.9 ? text(x, y, second, 20 * size, 560, 'start') : ''}</g>`
+    said += `<g opacity="${come.toFixed(2)}">${text(x, y - (copied ? 24 * size : 0), p < 4.5 ? `${name}’s wish` : others_ ? 'Others use it' : `${name}’s version`, 22 * size, 700, 'start')}${copied ? text(x, y, second, 20 * size, 560, 'start') : ''}</g>`
   }
   if (along > 0.6) said += `<g opacity="${ease(along * 2.5 - 1.5).toFixed(2)}">${text(272, 62, 'new in the app', 20 * size, 640, 'end')}</g>`
   const gone = 1 - ease(own * 1.6)
