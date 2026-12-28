@@ -3,6 +3,7 @@
 # Chromium, and the look behind the pages. The program is the one of the live run, golden-1-live. With `stands` in place of `serve`
 # it has containers and a fake for virtax (golden_1/live/stands.rs), and the AI's answers are stored ones. So the scripts and the
 # program of the live run are tried here, and nothing is said about virtax and the doorman.
+# With SHARED=yes (`whole-wish.sh shared`) they are the people of live.sh with SHARED=yes, and the checks of then-shared.sh that ask virtax itself are left out.
 # With KEEP, a folder, the pictures and what everybody said are kept there.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -13,6 +14,7 @@ APP=$1 its=$2 program=$3
 . "$ROOT/apps/control/tests/live-helpers.sh"
 . "$HERE/helpers.sh"
 . "$HERE/behind.sh"
+. "$HERE/then-shared.sh"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
 RUN=$VX_WISH_RUN
 case $APP in
@@ -28,6 +30,12 @@ team-app)
     ;;
 *) echo "class-app or team-app" >&2; exit 2 ;;
 esac
+SHARED=${SHARED:-}
+if [ -n "$SHARED" ]; then
+    [ "$APP" = class-app ] || die "SHARED is only for the class app"
+    REFUSER='' STOPPED='' JOINS=parent-2 OWNER=teacher-2 OTHER_ROLES='teacher-1 pupil-3' NO_VIRTAX=yes
+    SPENT=$its/ai/spent.jsonl PROMPTS='wish-okay wish-check wish-code wish-cards'
+fi
 work=$its/people
 mkdir "$work" "$work/shots"
 
@@ -44,7 +52,7 @@ clean() { # [CODE]
     [ -z "${ask:-}" ] || exec {ask}>&-
     stop_both
     [ "$code" = 0 ] || tail -n 12 "$work"/*.said >&2 || true
-    if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP" && cp -r "$work"/{shots,*.said} "$KEEP/" || true; [ ! -e "$its/ai/config/asked" ] || cp "$its/ai/config/asked" "$KEEP/" || true; fi
+    if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP" && cp -r "$work"/{shots,*.said} "$KEEP/" || true; [ -z "$SHARED" ] || cp "$work"/shared-*.json "$work/ledger.json" "$its/ledger.sqlite" "$KEEP/" || true; [ ! -e "$its/ai/config/asked" ] || cp "$its/ai/config/asked" "$KEEP/" || true; fi
     exit "$code"
 }
 trap clean EXIT
@@ -59,16 +67,17 @@ hears 300
 address=$(asks public)
 database=$(asks databases)
 
-part "three people of $APP, and a wish"
+part "the people of $APP, and a wish"
 [ -z "$STOPPED" ] || echo "            $STAYS sends one in the end that has to be stopped. The \"no\" is an answer that we wrote ourselves: \"$STOPPED\""
-export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS $REFUSER" STOPPED
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS${REFUSER:+ $REFUSER}" STOPPED SHARED
 start_people 700 "$address" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 part "at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
 stop_control
-red_then_green "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
-the_owners_checks_ran "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
+red_then_green "$its/ledger.sqlite" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+the_owners_checks_ran "$its/ledger.sqlite" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 [ -z "$STOPPED" ] || nothing_was_built_for "$its/ledger.sqlite" "$STAYS" "$its/ai/spent.jsonl"
-[ "$APP" != class-app ] || the_cards_came "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
+[ "$APP" != class-app ] || the_cards_came "$its/ledger.sqlite" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+[ -z "$SHARED" ] || shared_at_the_end "$its/ledger.sqlite"
 ends
