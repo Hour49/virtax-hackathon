@@ -90,6 +90,11 @@ class Below(unittest.TestCase):
             self.assertRegex(run, rf"(?m)^    ok  after {way}: the release, the gate and the columns: wanted and got 'release-1 ")
             self.assertRegex(run, rf"(?m)^    ok  after {way}: everybody has the version that they had: ")
         self.assertIn("goes on. The new app is live.", page)
+        # How our script helped each kill to hit: the first one by stopping the server, the others by holding the database at that step.
+        self.assertIn("n === 0 ? 'our script had stopped the server first' : 'our script held the database here'", page)
+        self.assertLess(run.index("THE SCRIPT STOPPED control FIRST (SIGSTOP)"), run.index("control ended by kill -9"))
+        kill = below.the_kill()
+        self.assertEqual(re.findall(r'THE SCRIPT HOLDS THE DATABASE at the step "(.+?)"', run), [kill["steps"][place] for place in kill["killed"][1:]])
         self.assertNotIn("Everybody has release", page)
 
     def test_every_attack_has_plain_words_and_a_wall(self):
