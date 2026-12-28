@@ -9,6 +9,7 @@ use http::Method;
 use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::time::Duration;
+use tokio::sync::OwnedMutexGuard;
 use yours_core::Answer;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::secret::Secret;
@@ -91,6 +92,24 @@ pub enum NoList {
     NoName,
 }
 
+/// A version can write a page that takes long to read, and the requests of all people use the same threads. So it is read on
+/// another one. That one goes on when the person has gone, and `turn` is theirs until it ends: nobody has two of them.
+async fn read(
+    turn: OwnedMutexGuard<()>,
+    html: Vec<u8>,
+    names: BTreeSet<String>,
+) -> Result<Pointed, NoList> {
+    let reading = tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        let names: Vec<_> = names.iter().map(String::as_str).collect();
+        point(&html, &names).map_err(|_| NoList::Failed)
+    });
+    reading.await.unwrap_or_else(|error| {
+        tracing::error!(%error, "a page to point at was not read to its end");
+        Err(NoList::Failed)
+    })
+}
+
 impl Wishes {
     /// Only on `app`: on `try` the wish is made already.
     pub(super) async fn spotted(&self, asks: &Asks<'_>) -> Spotted {
@@ -124,6 +143,7 @@ impl Wishes {
 
     /// The page that is open in the frame, read with the names of today. It has at least one of them.
     async fn page_with_places(&self, asks: &Asks<'_>) -> Result<Pointed, NoList> {
+        let turn = self.readings.of(asks.person()).await;
         let html = self.parts.frame.page_again(asks.session, asks.view).await;
         let html = html.map_err(|why| match why {
             NoPage::NotOpen => NoList::NotOpen,
@@ -133,8 +153,7 @@ impl Wishes {
             tracing::error!(%error, "nobody can say what the app calls its places");
             NoList::Failed
         })?;
-        let names: Vec<_> = names.iter().map(String::as_str).collect();
-        let pointed = point(&html, &names).map_err(|_| NoList::Failed)?;
+        let pointed = read(turn, html, names).await?;
         if pointed.places().is_empty() {
             return Err(NoList::NoName);
         }
@@ -176,7 +195,71 @@ impl Wishes {
 
 #[cfg(test)]
 mod tests {
-    use super::Spot;
+    use super::{Spot, read};
+    use crate::manage::wishes::locks::Locks;
+    use std::collections::BTreeSet;
+    use std::future::{Future, ready};
+    use std::sync::mpsc::{Sender, channel};
+    use tokio::runtime::Builder;
+    use tokio::task::spawn_blocking;
+    use yours_testkit::build::person;
+
+    /// There is one thread for such work, and it is busy until somebody sends or drops this.
+    fn with_a_busy_thread<F: Future<Output = ()>>(test: impl FnOnce(Sender<()>) -> F) {
+        let runtime = Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let (goes_on, waits) = channel();
+            spawn_blocking(move || waits.recv());
+            test(goes_on).await;
+        });
+    }
+
+    /// Whether it ends without waiting for anything.
+    async fn ends_at_once(work: impl Future) -> bool {
+        tokio::select! {
+            biased;
+            _ = work => true,
+            () = ready(()) => false,
+        }
+    }
+
+    fn page() -> (Vec<u8>, BTreeSet<String>) {
+        let names = BTreeSet::from(["Assignments".to_owned()]);
+        (b"<h1>Assignments</h1>".to_vec(), names)
+    }
+
+    /// Red when it is read here: then one hostile page holds up the requests of everybody.
+    #[test]
+    fn a_page_is_read_on_another_thread() {
+        with_a_busy_thread(|goes_on| async move {
+            let turn = Locks::default().of(&person("pupil-1")).await;
+            let (html, names) = page();
+            let mut reading = Box::pin(read(turn, html, names));
+            assert!(!ends_at_once(&mut reading).await, "it was read here");
+            goes_on.send(()).unwrap();
+            let read = reading.await.ok().unwrap();
+            assert_eq!(read.places(), ["Assignments"]);
+        });
+    }
+
+    /// Red when it is off: whoever asks and leaves, again and again, has all of these threads.
+    #[test]
+    fn whoever_leaves_has_their_turn_until_the_page_is_read() {
+        with_a_busy_thread(|goes_on| async move {
+            let (locks, ben) = (Locks::default(), person("pupil-1"));
+            let (html, names) = page();
+            let reading = Box::pin(read(locks.of(&ben).await, html, names));
+            assert!(!ends_at_once(reading).await);
+            assert!(!ends_at_once(locks.of(&ben)).await, "a second one");
+            // Other people don't wait for it.
+            assert!(ends_at_once(locks.of(&person("pupil-2"))).await);
+            goes_on.send(()).unwrap();
+            drop(locks.of(&ben).await);
+        });
+    }
 
     #[test]
     fn a_name_in_an_address_is_only_a_name() {
