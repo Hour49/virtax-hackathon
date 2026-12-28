@@ -92,6 +92,11 @@ class Below(unittest.TestCase):
             self.assertRegex(run, rf"(?m)^    ok  after {way}: the release, the gate and the columns: wanted and got 'release-1 ")
             self.assertRegex(run, rf"(?m)^    ok  after {way}: everybody has the version that they had: ")
         self.assertIn("goes on. The new app is live.", page)
+        # The run counts after each restart, while people go on saving. So no number is one of saves answered before a kill.
+        self.assertIn("We counted after the restart: each of ${saves[n]} answered saves was there once.", page)
+        self.assertNotIn("answered until then", page)
+        for way in ("the pause", "going back", "going forward"):
+            self.assertRegex(run, rf"control has repaired the switch and is ready\n(?:(?!THE SCRIPT STARTS).*\n)*    ok  after {way}: each of \d+ answered saves is there once")
         # How our script helped each kill to hit: the first one by stopping the server, the others by holding the database at that step.
         self.assertIn("n === 0 ? 'our script had stopped the server first' : 'our script held the database here'", page)
         self.assertLess(run.index("THE SCRIPT STOPPED control FIRST (SIGSTOP)"), run.index("control ended by kill -9"))
