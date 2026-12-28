@@ -62,6 +62,9 @@ first shot's line begins "a stand-in" until its take exists.
   few signs of its own to the diagram, each with its word: a wall round the wish's machine, "no internet", "no
   database", the door with "only what Mira may see", and a red line for a version that asks for another person's
   data. That line ends at the door and says "refused": it never reaches the database.
+- **The phase "Is it okay?"** is newer than every run that the film shows: those are of 24 and 25 December 2026,
+  and the check came into `next` on 28 December. The wish's line of origin says so, until a live run with it has
+  passed.
 - **The update** is a replay of run 16 of 25 December 2026
   (`evidence/golden-2/results/golden-2-2026-12-25-072530.txt`), for the wish `missed-deadlines` of `teacher-1`, who
   is Mira Lumen: the first try failed its own test at a page that answered 502, the second was written again and
