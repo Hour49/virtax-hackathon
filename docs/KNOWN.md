@@ -682,7 +682,7 @@ State them plainly. The README and the video script are written from this file.
     `crates/wishes/src/build/tests/recorded/`.
   - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
     three runs with one sentence and three questions each, and `golden-1-2026-12-25-065015*`, 25 December, with one sentence and five questions, two of them about the cards. `golden-1-2026-12-28-175758*`, 28 December: two sentences and seven questions, two of them about the cards and two whether a wish is okay.
-  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again.
+  - *A new wish that then met an update, on virtax, in the same wiring:* `evidence/golden-1/results/wish-update-2026-12-25-005217*`, four questions, the last one to build it again. `film-2026-12-28-185502*`, 28 December, the run of the film: five questions, the first one whether the wish is okay, the last one to build it again.
   - *On our second app:* `evidence/team-app-wishes/`, 28 December. Three wishes with six questions, and two of them built again with one question each: a test program ran these, and the app was in one container. On virtax, in `control`'s own wiring,
     `live/team-app-2026-12-28-123615*`: one sentence and three questions.
   - All other tests of the builder use recorded or made-up answers.
