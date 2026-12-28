@@ -101,6 +101,20 @@ struct Container {
 }
 
 impl Container {
+    /// The one that `package-wish.sh` has started. It asks this endpoint for data.
+    fn of_the_script(endpoint: DataEndpoint) -> Self {
+        let host = std::env::var("CLASS_APP_HOST").unwrap();
+        Self {
+            name: std::env::var("CLASS_APP_NAME").unwrap(),
+            php: Php {
+                // The tests are a few in one program.
+                host: host.leak(),
+                line: Line::to(endpoint),
+            },
+            has: Mutex::default(),
+        }
+    }
+
     fn command(&self, user: &str, command: &[&str], input: &[u8]) -> Output {
         let mut docker = Command::new("docker");
         docker.args(["exec", "-i", "-u", user, "-w", "/var/www/html", &self.name]);
@@ -194,16 +208,6 @@ impl Stage {
         let access = Arc::new(access.with_app(live.clone()));
         let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
         let endpoint = endpoint.with_app(folder.contract.clone());
-        let host = std::env::var("CLASS_APP_HOST").unwrap();
-        let container = Container {
-            name: std::env::var("CLASS_APP_NAME").unwrap(),
-            php: Php {
-                // The tests are a few in one program.
-                host: host.leak(),
-                line: Line::to(endpoint),
-            },
-            has: Mutex::default(),
-        };
         let image = format!("team-app@sha256:{}", "a".repeat(64));
         let reference = ImageRef::new(image).unwrap();
         let source = AppSource::Image { reference };
@@ -211,7 +215,8 @@ impl Stage {
             files: folder.files(),
             ..Inside::default()
         };
-        fleet.add_app(&source, Arc::new(container), inside).unwrap();
+        let container = Arc::new(Container::of_the_script(endpoint));
+        fleet.add_app(&source, container, inside).unwrap();
         // Nobody has used the app yet, so this is the data of the package.
         let school = fleet.capture_database().await.unwrap();
         let base = fleet.build_base(&release(RELEASE), &source, &school).await;
