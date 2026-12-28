@@ -2,7 +2,7 @@
 const raw = import.meta.glob('./pages/teacher-1-*', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>
 export type Name = 'normal' | 'before' | 'after'
 export type Mark = { where: string; how: 'wish' | 'update' }
-const OURS = `.around{container-type:size;height:100%;overflow:hidden}.wish,.update{border-radius:6px;outline:4px solid #f2b134;outline-offset:3px}.update{outline-color:#6fb1f7}.known{outline:2px dashed #0b57c2;outline-offset:2px;border-radius:4px;cursor:pointer}.known:hover{outline-style:solid}.meant{outline:3px solid #0b57c2;outline-offset:4px;border-radius:8px}`
+const OURS = `.around{container-type:size;height:100%;overflow:hidden}@container (max-width:700px){.top{display:none}}.wish,.update{border-radius:6px;outline:4px solid #f2b134;outline-offset:3px}.update{outline-color:#6fb1f7}.known{outline:2px dashed #0b57c2;outline-offset:2px;border-radius:4px;cursor:pointer}.known:hover{outline-style:solid}.meant{outline:3px solid #0b57c2;outline-offset:4px;border-radius:8px}`
 export class Page {
   readonly host = document.createElement('div')
   readonly #body = document.createElement('div')

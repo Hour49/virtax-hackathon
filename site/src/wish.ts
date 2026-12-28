@@ -12,15 +12,15 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), at = (id: Step['id'
 
 /** While somebody writes, the twig comes out a little. It goes on when the wish is sent. */
 const WRITTEN = 0.42
-let step = 0, sent = false, said: 'no' | null = null, open = false, place = '', typed = 0, shown: Widget | null = null, timers: number[] = []
+let step = 0, sent = false, said: 'no' | null = null, open = false, away = false, place = '', typed = 0, shown: Widget | null = null, timers: number[] = []
 const now = (): Step => STEPS[step]!
 
 /* The tree. A layer is set only when it has changed, and the crown changes only with an update. */
 const parts = [s('g'), s('g'), s('g'), s('g')], had = ['', '', '', '']; svg.append(...parts)
-let size = 1
+let size = 1, left = 0
 const grow = new Follow(0, draw, calm, 16)
 function draw(): void {
-  const p = grow.value, options: TreeOptions = { size, now: now().p, shared: SHARED, name: NAME }
+  const p = grow.value, options: TreeOptions = { size, left, now: now().p, shared: SHARED, name: NAME }
   layers(p, options).forEach((text, i) => { if (had[i] !== text) { had[i] = text; parts[i]!.innerHTML = text } })
 }
 
@@ -33,7 +33,7 @@ function show(name: Name): Page {
   return page
 }
 const pageNow = (): Name => step < TRY ? 'normal' : now().id === 'update' ? 'after' : 'before'
-const widgetNow = (): Widget => said === 'no' ? 'removed' : step === 0 && !sent ? (shown === 'point' || shown === 'note' ? shown : open ? 'write' : 'shut') : step < at('build') ? 'building' : step < TRY ? (grow.target - grow.value < 0.12 ? 'ready' : 'building') : step === TRY ? 'trying' : 'shut'
+const widgetNow = (): Widget => said === 'no' ? 'removed' : step === 0 && !sent ? (shown === 'point' || shown === 'note' ? shown : open ? 'write' : 'shut') : step < TRY ? (step === at('build') && grow.target - grow.value < 0.12 ? (away ? 'ready-shut' : 'ready') : away ? 'building-shut' : 'building') : step === TRY ? 'trying' : 'shut'
 function paint(): void {
   const w = widgetNow(), inside = popup.contains(document.activeElement)
   if (w !== shown || !popup.firstChild) { shown = w; popup.innerHTML = widget(w, SENTENCE, place); if (inside) (popup.querySelector<HTMLElement>('#popup') ?? popup.querySelector('button'))?.focus({ preventScroll: true }) }
@@ -52,6 +52,7 @@ function go(to: number, atOnce = false): void {
 }
 /** After "Send" everything up to the trial goes on by itself. With less movement each step waits for "Next". */
 function send(): void {
+  away = false
   if (calm.matches) { go(1); return }
   stop(); sent = true; typed = 1; grow.to(1); paint()
   later(900, () => { go(1); later(2600, () => { go(2); later(2000, paint); later(2900, () => go(TRY)) }) })
@@ -69,8 +70,9 @@ function write(): void {
 function no(): void { stop(); step = 0; sent = false; said = 'no'; shown = null; grow.to(0); paint() }
 
 const DO: Record<string, () => void> = {
-  open: () => { if (step > 0) begin(true); else { stop(); open = true; typed = 1; shown = 'write'; popup.replaceChildren(); grow.to(WRITTEN); paint() } },
-  point: () => { stop(); typed = 1; grow.to(WRITTEN); shown = 'point'; popup.innerHTML = widget('point', SENTENCE, ''); show('normal').point((name) => { place = `“${name}” in the menu`; shown = 'note'; popup.innerHTML = widget('note', SENTENCE, place); paint(); popup.querySelector<HTMLElement>('#popup')?.focus({ preventScroll: true }) }) },
+  shut: () => { if (step > 0 || sent) { away = true; paint() } else { stop(); typed = 1; open = false; shown = null; grow.to(WRITTEN); paint() } if (!popup.contains(document.activeElement)) popup.querySelector('button')?.focus({ preventScroll: true }) },
+  open: () => { if (step > 0 && step < TRY) { away = false; paint() } else if (step > 0) begin(true); else { stop(); open = true; typed = 1; shown = 'write'; popup.replaceChildren(); grow.to(WRITTEN); paint() } },
+  point: () => { stop(); typed = 1; grow.to(WRITTEN); shown = 'point'; popup.innerHTML = widget('point', SENTENCE, ''); show('normal').point((name) => { place = `“${name}” on the page “Home”`; shown = 'note'; popup.innerHTML = widget('note', SENTENCE, place); paint(); popup.querySelector<HTMLElement>('#popup')?.focus({ preventScroll: true }) }) },
   send, keep: () => go(KEEP), no, again: () => begin(true),
 }
 popup.addEventListener('click', (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-go]') : null; if (b) DO[b.dataset.go!]?.() })
@@ -83,8 +85,8 @@ for (const [i, x] of STEPS.entries()) {
   b.addEventListener('click', () => { if (i === 0) begin(true); else go(i) })
 }
 say(el('made', HTMLElement), MADE)
-new ResizeObserver(() => { const wide = svg.getBoundingClientRect().width; if (!wide) return; size = Math.min(2.2, Math.max(1, 14.5 / (20 * wide / 800))); set(svg, { 'data-size': size.toFixed(2) }); draw() }).observe(svg)
-new ResizeObserver(() => { const r = glass.getBoundingClientRect(), k = r.width > 560 ? 0.8 : 0.78; glass.style.setProperty('--k', String(k)); glass.style.setProperty('--w', `${r.width / k}px`); glass.style.setProperty('--h', `${r.height / k}px`) }).observe(glass)
+new ResizeObserver(() => { const z = getComputedStyle(svg), pad = parseFloat(z.paddingLeft) + parseFloat(z.paddingRight), q = svg.getBoundingClientRect(), wide = q.width - pad, r = { k: Math.min(wide / 800, q.height / 680) }; if (!(r.k > 0)) return; left = Math.min(110, Math.max(0, wide / r.k - 800)); size = Math.min(2, Math.max(1, (wide > 420 ? 17 : 14) / (20 * r.k))); set(svg, { 'data-size': size.toFixed(2) }); draw() }).observe(svg)
+new ResizeObserver(() => { const r = glass.getBoundingClientRect(), k = r.width <= 560 ? 0.78 : r.height < 350 ? 0.72 : 0.77; glass.style.setProperty('--k', String(k)); glass.style.setProperty('--w', `${r.width / k}px`); glass.style.setProperty('--h', `${r.height / k}px`) }).observe(glass)
 new IntersectionObserver(([e]) => document.body.classList.toggle('further', !e?.isIntersecting), { threshold: 0.5 }).observe(screen)
 // The tests and the film go to a step with this. The address can hold one, too: #step=try
 addEventListener('wish', (e) => { const i = STEPS.findIndex((x) => x.id === (e as CustomEvent).detail); if (i >= 0) go(i, true) })

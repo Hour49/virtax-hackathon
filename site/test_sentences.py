@@ -94,8 +94,8 @@ SENTENCES = {
     "The AI writes the change, on a copy. Mira’s app stays as it is.": [(BUILDER, r"apply it in a workspace machine"), (SAID, ok("parent-1 still uses the main app, and tries exactly their wish"))],
     "Mira tries the copy, with real data. “No” leaves nothing behind.": [(DATA, r"it reads the person's real data and saves the small records of the \*new\* wish\. Every other save is refused.*A \"no\" can then be undone completely")],
     "Mira said yes. Now it is Mira’s app, and nobody else’s has changed.": [("README.md", r"her yes changes her app only"), (SAID, ok("nobody else's row has changed"))],
-    "Not open yet: others use Mira’s branch. Each of them gets a machine of their own, from the same tested start.": [("README.md", r"Sharing a version is not open yet")],
-    "The app gets an update, and Mira’s wish comes along: written again by the AI, and tested again.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, ok(f"{MIRA}: did it come along: wanted and got 'yes'"))],
+    "Not open yet: others use Mira’s branch, each with a machine of their own, from the same tested start.": [("README.md", r"Sharing a version is not open yet")],
+    "The app gets an update, and Mira’s wish comes along, written again and tested again.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, ok(f"{MIRA}: did it come along: wanted and got 'yes'"))],
     "Mira said no. The copy is gone, and Mira’s app is as it was.": [(BUILDER, r"\*\*No:\*\* the trial, its fork and its small records are removed")],
     "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run.": [(UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Our scripts have used it on one Linux PC, no person yet")],
     # The diagram (src/phases.ts)

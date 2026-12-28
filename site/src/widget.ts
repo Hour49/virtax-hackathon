@@ -1,15 +1,18 @@
 /** The button and the popup of the app, with the words and the look of vx-widget's (apps/control). Whoever changes them there changes them here. */
-export type Widget = 'shut' | 'write' | 'point' | 'note' | 'building' | 'ready' | 'trying' | 'removed'
+export type Widget = 'shut' | 'write' | 'point' | 'note' | 'building' | 'building-shut' | 'ready' | 'ready-shut' | 'trying' | 'removed'
 const icon = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
-const WAND = icon('M4 20 15 9m2-6v3m-1.5-1.5h3M20 9v3m-1.5-1.5h3M12 4v2m-1-1h2M14 8l2 2'), PIN = icon('M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z')
+const WAND = icon('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3'), PIN = icon('M5 3l14 8-6 2-3 6z'), X = icon('M5 5l14 14M19 5L5 19')
 const press = (go: string, words: string, kind = ''): string => `<button type="button" class="b ${kind}" data-go="${go}">${words}</button>`
-const panel = (title: string, body: string, kind = ''): string => `<section class="panel ${kind}" role="group" aria-labelledby="popup"><h2 id="popup" tabindex="-1">${title}</h2>${body}</section>`
+const panel = (title: string, body: string, kind = ''): string => `<section class="panel ${kind}" role="group" aria-labelledby="popup"><h2 id="popup" tabindex="-1">${title}</h2>${kind ? '' : `<button type="button" class="x" data-go="shut" aria-label="Close">${X}</button>`}${body}</section>`
+const tab = (words: string, sign = WAND, kind = ''): string => `<button type="button" class="tab ${kind}" data-go="open">${sign}<span>${words}</span></button>`
 const field = '<p class="field-of"><span id="typed"></span><i aria-hidden="true"></i></p>'
 const steps = (ready: boolean): string => `<ol class="steps"><li class="${ready ? '' : 'now'}">${ready ? '<i aria-hidden="true">✓</i>' : '<span class="ring" aria-hidden="true"></span>'}Building</li><li class="${ready ? 'now' : 'later'}"><i aria-hidden="true"></i>Ready: try it</li></ol>`
 /** `place` is the name that somebody has pointed at. `quote` is the wish. Both are our own words, never a visitor's. */
 export function widget(state: Widget, quote: string, place: string): string {
   switch (state) {
-    case 'shut': return `<button type="button" class="tab" data-go="open">${WAND}<span>Make a wish</span></button>`
+    case 'shut': return tab('Make a wish')
+    case 'building-shut': return tab('Building', '<span class="ring" aria-hidden="true"></span>', 'calm')
+    case 'ready-shut': return tab('Ready: try it')
     case 'write': return panel('What should be different?', `${field}<div class="row">${press('send', 'Send', 'main')}${press('point', `${PIN}Show us the place`)}</div><p class="quiet">An AI reads your words and builds it. Only your own app changes. You try it first, and you can always go back.</p>`)
     case 'point': return `<div class="hint"><b>Click what you mean</b>${press('open', 'Stop')}</div>`
     case 'note': return panel('What should be different here?', `<p class="place">${place}</p>${field}<div class="row">${press('send', 'Send', 'main')}${press('point', 'Another place')}</div>`)

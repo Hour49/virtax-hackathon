@@ -12,8 +12,8 @@ export const STEPS: Step[] = [
   { id: 'build', name: 'Build', p: 3, phase: true, says: 'The AI writes the change, on a copy. Mira’s app stays as it is.' },
   { id: 'try', name: 'Try', p: 4, phase: true, says: 'Mira tries the copy, with real data. “No” leaves nothing behind.' },
   { id: 'keep', name: 'Keep', p: 5, phase: true, says: 'Mira said yes. Now it is Mira’s app, and nobody else’s has changed.' },
-  { id: 'others', name: 'Others use it', p: 6, phase: false, says: 'Not open yet: others use Mira’s branch. Each of them gets a machine of their own, from the same tested start.' },
-  { id: 'update', name: 'An update', p: 7, phase: false, says: 'The app gets an update, and Mira’s wish comes along: written again by the AI, and tested again.' },
+  { id: 'others', name: 'Others use it', p: 6, phase: false, says: 'Not open yet: others use Mira’s branch, each with a machine of their own, from the same tested start.' },
+  { id: 'update', name: 'An update', p: 7, phase: false, says: 'The app gets an update, and Mira’s wish comes along, written again and tested again.' },
 ]
 /** Where Mira's pages come from. Mira's version was made before the run, and not through the button. */
 export const MADE = `A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run.${WIDGET_IS_IN ? '' : ' The button in the app is being built.'}`

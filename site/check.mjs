@@ -33,7 +33,7 @@ const look = () => {
   const W = innerWidth, stage = document.querySelector('#stage').getBoundingClientRect(), ground = document.querySelector('#ground').getBoundingClientRect().top + 18
   const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), seen = (e) => { let o = 1; for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.display === 'none') return 0; o *= Number(s.opacity) } return o }
   const light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
-  const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement) return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
+  const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement && x.id !== 'run') return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
   const found = []
   for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.part h3,.part .abouts span,.walls b,.switch span,.counts b,.wipe .tag,pre code')) {
     if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
@@ -200,7 +200,8 @@ async function links(b) {
 const inTurn = async (jobs) => { const left = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { for (let job = left.shift(); job; job = left.shift()) await job() })) }
 const others = process.env.FOLDER ? Object.keys(OTHERS) : []
 const use = [['Chromium', chromium, process.env.CH]]; if (process.env.FF) use.push(['Firefox', firefox, process.env.FF])
-await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await inTurn([() => motion(b, name), ...SIZES.map((s) => () => first(b, name, s)), ...SIZES.map((s) => () => walk(b, name, s)), () => wishKeys(b, name), () => keys(b, name), ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s)))]); await b.close() }))
+await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); const part = (which, ...jobs) => !process.env.PART || process.env.PART.split(',').includes(which) ? jobs : []
+  await inTurn([...part('motion', () => motion(b, name)), ...part('first', ...SIZES.map((s) => () => first(b, name, s)), () => wishKeys(b, name)), ...part('walk', ...SIZES.map((s) => () => walk(b, name, s)), () => keys(b, name)), ...part('others', ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s))))]); await b.close() }))
 server.close()
 const lines = [...new Set(wrong)]; for (const l of lines) console.log('wrong:', l)
 console.log(`${checks} checks in ${use.map(([n]) => n).join(' and ')}, ${wrong.length} failed`); process.exit(wrong.length ? 1 : 0)
