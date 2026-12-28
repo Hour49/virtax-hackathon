@@ -34,6 +34,6 @@ A new page is a file in `pages/`. `package/about.md` says how.
 
 ## Not done
 
-- Release 2 (a renamed field and a page about who has how much to do) is planned.
+- Release 2 (a renamed field and a new page) is planned.
 - Nothing can be deleted, and a person can't be added: the contract format has no operation for that.
 - Lists hold at most 1,000 rows, and the activity 200.
