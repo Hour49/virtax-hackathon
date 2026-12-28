@@ -6,13 +6,21 @@
   const [button, panel, close, status] = [".wish-button", ".wish-panel", ".wish-close", ".wish-says"].map((one) => side.querySelector(one));
   // Without scripts nothing ever stands in it, so it is no status then.
   status.setAttribute("role", "status");
-  const WISH = "/wish";
+  // Each question names the frame that stands beside the panel. The address is from our page.
+  const view = new URL(document.querySelector("iframe").src).hostname.split(".")[0];
+  const WISH = `/wish?view=${view}`;
   const LOST = "We don't know if it arrived. Press it again: it counts only once.";
   // Only the last question may change the panel, and nothing that was asked before it.
   let turn = 0;
   let timer = 0;
+  // A version knows where the strip appears, and could have a "Next" of its own there. So "Keep it" counts only after it was in
+  // sight for this long, in one piece. Starting value.
+  const SIGHT = 500;
+  let sight = 0;
+  let mayKeep = false;
 
   const piece = () => panel.querySelector("section.wish");
+  const isBusy = () => panel.hasAttribute("aria-busy");
   const isTyped = () => [...panel.querySelectorAll("textarea")].some((one) => one.value !== one.defaultValue);
 
   async function ask(path, form) {
@@ -33,6 +41,13 @@
     if (!document.hidden) look(WISH, { quietly: true });
   }
 
+  /** The strip has just come into sight, or it is out of it. */
+  function seesAnew() {
+    clearTimeout(sight);
+    mayKeep = false;
+    if (piece()?.dataset.state === "trying" && !panel.hidden && !document.hidden) sight = setTimeout(() => (mayKeep = true), SIGHT);
+  }
+
   function show(next) {
     const before = piece();
     const { state, button: words } = next.dataset;
@@ -43,6 +58,7 @@
     if (before) before.replaceWith(next);
     else panel.append(next);
     side.hidden = false;
+    seesAnew();
     document.documentElement.classList.add("has-widget");
   }
 
@@ -51,10 +67,11 @@
   function opens(isOpen) {
     panel.hidden = !isOpen;
     button.hidden = isOpen;
+    seesAnew();
     if (isOpen && button.hasAttribute("data-news")) {
       button.removeAttribute("data-news");
       // Only this browser remembers it. If that fails, the dot comes again.
-      ask(`${WISH}?read`).catch(() => {});
+      ask(`${WISH}&read`).catch(() => {});
     }
   }
 
@@ -72,6 +89,8 @@
 
   /** `quietly`: nobody asked for it, so nothing that they do is disturbed. */
   async function look(path, { quietly = false } = {}) {
+    // The answer to the form is the one that counts, and it would be replaced.
+    if (isBusy()) return;
     const mine = ++turn;
     try {
       const { next } = await ask(path);
@@ -81,6 +100,7 @@
       if (quietly && piece()?.isEqualNode(next)) return;
       show(next);
       if (!quietly || (hadFocus && !panel.hidden)) focus();
+      goes(next.dataset);
     } catch {
       if (mine === turn && !quietly) complain("We can't reach our server right now. Please try again.");
     } finally {
@@ -97,7 +117,7 @@
       if (!next) return complain(title ?? LOST);
       show(next);
       focus();
-      if (next.dataset.goes === "app") goes(next.dataset.state);
+      goes(next.dataset);
     } catch {
       complain(LOST);
     } finally {
@@ -106,9 +126,10 @@
     }
   }
 
-  /** The address is from our page. What comes behind it says only what the panel begins with there. */
-  function goes(state) {
-    location.assign(side.dataset.app + (["kept", "over"].includes(state) ? `#${state}` : ""));
+  /** If the frame has to show something else now. The address is from our page. What comes behind it says only what the panel begins with there. */
+  function goes({ goes: to, state }) {
+    if (to === "app") location.assign(side.dataset.app + (["kept", "over"].includes(state) ? `#${state}` : ""));
+    if (to === "try") location.assign("/");
   }
 
   button.addEventListener("click", () => {
@@ -122,20 +143,24 @@
   side.addEventListener("keydown", (event) => event.key === "Escape" && !panel.hidden && close.click());
   panel.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!panel.hasAttribute("aria-busy")) send(event.target, event.submitter);
+    if (event.target.getAttribute("action") === "/trial/yes" && !mayKeep) return;
+    if (!isBusy()) send(event.target, event.submitter);
   });
   panel.addEventListener("click", (event) => {
     const to = event.target.closest("a")?.getAttribute("href");
-    if (to !== WISH && !to?.startsWith(`${WISH}?`)) return;
+    if (!to?.startsWith("/wish?")) return;
     event.preventDefault();
     look(to);
   });
-  document.addEventListener("visibilitychange", () => piece()?.dataset.again && looksAgain());
+  document.addEventListener("visibilitychange", () => {
+    seesAnew();
+    if (piece()?.dataset.again) looksAgain();
+  });
 
   async function begins() {
     const came = location.hash;
     if (came) history.replaceState(null, "", location.pathname + location.search);
-    await look(came === "#kept" ? `${WISH}?kept` : came === "#over" ? `${WISH}?read` : WISH, { quietly: true });
+    await look(came === "#kept" ? `${WISH}&kept` : came === "#over" ? `${WISH}&read` : WISH, { quietly: true });
     // The change has to be seen, so on `try` only the small strip is open, and it takes no focus.
     if (["kept", "trying"].includes(piece()?.dataset.state)) opens(true);
   }

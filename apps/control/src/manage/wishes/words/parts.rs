@@ -278,11 +278,11 @@ pub fn use_this(words: Option<&WishWords>) -> String {
     format!("<button aria-label=\"Use this: {which}\">Use this</button>")
 }
 
-/// `at`: the page with the form for a wish.
-pub fn ask_again(at: &'static str, wish: &VersionId, words: &WishWords) -> String {
+/// `at`: the page with the form for a wish, up to its first question. Markup.
+pub fn ask_again(at: &str, wish: &VersionId, words: &WishWords) -> String {
     let which = shortened(words.as_str());
     format!(
-        "<a class=\"inline\" href=\"{at}?again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
+        "<a class=\"inline\" href=\"{at}again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
     )
 }
 
