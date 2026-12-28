@@ -13,12 +13,13 @@ use std::fs;
 use std::path::Path;
 use yours_core::access::Role;
 use yours_core::ids::OperationId;
-use yours_core::operation::{OperationState, StepState};
+use yours_core::operation::{Operation, OperationState, StepState};
+use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::{ModelError, Question};
 use yours_core::text::Text;
 use yours_core::version::WishState;
-use yours_testkit::build::{person, version};
+use yours_testkit::build::{person, release, version};
 use yours_testkit::model::Recording;
 use yours_testkit::run;
 
@@ -94,7 +95,8 @@ fn every_no_ends_the_wish_before_its_test() {
         assert_eq!(no.to_string(), sentence);
         assert_eq!(all_asked(&setup), ["wish-okay 1"], "{word}");
         // The ledger keeps which one it was, and older rows have to stay readable.
-        assert_eq!(json!(no), json!({ "not_okay": { "why": word } }));
+        let kept = json!({ "no": { "not_okay": { "why": word } } });
+        assert_eq!(step(&setup, "okay-1"), StepState::Done(kept));
         assert_eq!(setup.go_on(), end, "{word}");
         assert_eq!(all_asked(&setup), ["wish-okay 1"], "{word}");
     }
@@ -102,10 +104,16 @@ fn every_no_ends_the_wish_before_its_test() {
 
 #[test]
 fn an_okay_wish_goes_on_to_its_test() {
-    // An answer may end with a line break.
-    for answer in [OKAY, "{\"answer\":\"okay\"}\n", "{ \"answer\" : \"okay\" }"] {
+    // White space around it means nothing, and `\u006f` is the letter o.
+    let others = [
+        "{\"answer\":\"okay\"}\n",
+        "{ \"answer\" : \"okay\" }",
+        r#"{"answer":"\u006fkay"}"#,
+    ];
+    for answer in others.into_iter().chain([OKAY]) {
         let setup = with(&[answer]);
         checked(setup.start());
+        assert_eq!(step(&setup, "okay-1"), StepState::Done(json!("okay")));
         assert_eq!(all_asked(&setup), ALL, "{answer:?}");
     }
 }
@@ -116,7 +124,9 @@ fn nothing_else_counts_as_okay() {
     let fenced = format!("```json\n{OKAY}\n```");
     let twice = format!("{OKAY}\n{OKAY}");
     for answer in [
+        "",
         "okay",
+        "null",
         "{}",
         "[]",
         r#"["okay"]"#,
@@ -125,6 +135,13 @@ fn nothing_else_counts_as_okay() {
         r#"{"answer":"yes"}"#,
         r#"{"answer":["okay"]}"#,
         r#"{"answer":true}"#,
+        r#"{"answer":1}"#,
+        r#"{"answer":null}"#,
+        r#"{"answer":"OKAY"}"#,
+        r#"{"answer":" okay"}"#,
+        r#"{"Answer":"okay"}"#,
+        "\u{feff}{\"answer\":\"okay\"}",
+        r#"{"answer":{"okay":null}}"#,
         r#"{"okay":true}"#,
         r#"{"answer":"okay","why":"It only looks at tasks."}"#,
         r#"{"answer":"spies","answer":"okay"}"#,
@@ -162,6 +179,43 @@ fn a_later_try_counts_and_the_next_question_hears_nothing_of_it() {
     let end = setup.start();
     assert_eq!(came_to_nothing(&setup, &end, "try 2").to_string(), SIX[0].1);
     assert_eq!(all_asked(&setup), three[..2]);
+}
+
+/// The tries of the two questions are not counted together.
+#[test]
+fn after_three_tries_the_test_still_has_its_own_three() {
+    let answers = vec![
+        okay_says(1, "Sorry."),
+        okay_says(2, "Sorry."),
+        okay_says(3, OKAY),
+        check_says(1, "Sorry."),
+        check_says(2, "Sorry."),
+        check_says(3, CHECK),
+        code_says(1, CODE),
+    ];
+    let setup = Setup::new(app(), answers, honest);
+    checked(setup.start());
+    let expected = [
+        "wish-okay 1",
+        "wish-okay 2",
+        "wish-okay 3",
+        "wish-check 1",
+        "wish-check 2",
+        "wish-check 3",
+        "wish-code 1",
+        "wish-cards 1",
+    ];
+    assert_eq!(all_asked(&setup), expected);
+}
+
+/// The first step finds that out, and it costs nothing.
+#[test]
+fn nobody_asks_about_a_wish_that_is_out_of_date() {
+    let setup = with(&[OKAY]);
+    let release = Retire::Release(release("release-1"));
+    run(setup.fakes.fleet.retire(&release)).unwrap();
+    assert_eq!(setup.start(), Ok(End::No(No::Updated)));
+    assert_eq!(all_asked(&setup), NOTHING);
 }
 
 #[test]
@@ -305,6 +359,23 @@ fn words_cannot_open_a_part_of_their_own() {
     assert_eq!(parts[2], ("THE WISH".to_owned(), format!("{words}\n")));
 }
 
+/// Our own words stand in both, and they are not cut or marked: the instructions speak of them.
+#[test]
+fn the_two_forms_with_words_of_ours_go_in_to_the_letter() {
+    for words in [
+        "Let me tick off steps.\n\nNot like this: The steps are the same for each task.",
+        "At \"Deadline\" on the page \"Assignments\"\nmake it red",
+    ] {
+        let words = Text::new(words).unwrap();
+        let sent = NewWish {
+            words: words.clone(),
+            ..wish()
+        };
+        let question = question_of(&no_yet(), sent);
+        assert_eq!(part(&question, "THE WISH"), as_part(words.as_str()));
+    }
+}
+
 #[test]
 fn the_instructions_name_the_seven_answers() {
     let question = question_of(&no_yet(), wish());
@@ -383,26 +454,72 @@ fn a_crash_at_any_moment_changes_nothing() {
     trouble_everywhere(a_no, &OURS[..4], true);
 }
 
-/// A wish as an older program left it after so many done steps. `is_there` says which steps its plan has.
-fn left_after(so_far: usize, is_there: fn(&str) -> bool) -> Setup {
+fn operation(setup: &Setup) -> Operation {
+    let id = OperationId::new(wish().version.as_str()).unwrap();
+    run(setup.fakes.ledger.operation(&id)).unwrap().unwrap()
+}
+
+/// What the ledger has for the step with this name.
+fn step(setup: &Setup, name: &str) -> StepState {
+    let steps = operation(setup).steps;
+    let found = steps.into_iter().find(|step| step.name == name);
+    found.unwrap_or_else(|| panic!("no step {name}")).state
+}
+
+/// A wish that is still open, with its steps as `change` leaves them. Whoever asks if it is okay hears a no.
+fn open_with(change: impl FnOnce(&mut Operation)) -> Setup {
     let story = with(&[OKAY]);
     checked(story.start());
-    let id = OperationId::new(wish().version.as_str()).unwrap();
-    let mut operation = run(story.fakes.ledger.operation(&id)).unwrap().unwrap();
+    let mut operation = operation(&story);
     assert!(
         operation.steps.iter().any(|step| step.name == "okay-1"),
         "a new wish has no step for it"
     );
-    operation.steps.retain(|step| is_there(&step.name));
-    for step in operation.steps.iter_mut().skip(so_far) {
-        step.state = StepState::Waiting;
-    }
+    change(&mut operation);
     operation.state = OperationState::Open;
     let setup = with(&[&says("harms")]);
     let ledger = &setup.fakes.ledger;
     run(ledger.save_version(&story.record(&wish().version))).unwrap();
     run(ledger.add_operation(&operation)).unwrap();
     setup
+}
+
+/// As an older program left it after so many done steps. `is_there` says which steps its plan has.
+fn left_after(so_far: usize, is_there: fn(&str) -> bool) -> Setup {
+    open_with(|operation| {
+        operation.steps.retain(|step| is_there(&step.name));
+        for step in operation.steps.iter_mut().skip(so_far) {
+            step.state = StepState::Waiting;
+        }
+    })
+}
+
+/// No program of ours writes such rows. If they are there all the same, nobody has said "okay", so nothing is built.
+#[test]
+fn a_wish_that_nobody_judged_is_not_built() {
+    let story = with(&["Sorry.", "Sorry.", "Sorry."]);
+    assert_eq!(story.start(), Ok(End::No(No::NoAnswer)));
+    let no_answer = step(&story, "okay-1");
+    let is_okay = |name: &str| name.starts_with("okay-");
+    let skipped = StepState::Done(json!("skipped"));
+    // How the three tries ended, and the first step that is not done.
+    for (tries, waits) in [(&skipped, "check-1"), (&no_answer, "code-1")] {
+        let setup = open_with(|operation| {
+            let mut has_begun = true;
+            for step in &mut operation.steps {
+                has_begun &= step.name != waits;
+                if is_okay(&step.name) {
+                    step.state = tries.clone();
+                } else if !has_begun {
+                    step.state = StepState::Waiting;
+                }
+            }
+        });
+        let end = setup.go_on();
+        assert!(!matches!(end, Ok(End::Checked(_))), "{waits}: {end:?}");
+        assert_eq!(all_asked(&setup), NOTHING, "{waits}");
+        assert_eq!((setup.worlds(), setup.fakes.left()), (0, vec![]));
+    }
 }
 
 /// They were taken without this step, and would wait for ever if it were missing. It is not asked for them.

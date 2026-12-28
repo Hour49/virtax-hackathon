@@ -181,7 +181,10 @@ pub async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) 
     let page = sends_the_wish(&mut author, WISH, &mut others).await;
     let questions = asked(&server);
     assert_eq!(page.heading(), READY, "{} {questions:?}", page.text());
-    assert_eq!(questions, ["app-wish-check-1", "app-wish-code-1"]);
+    assert_eq!(
+        questions,
+        ["wish-okay-1", "app-wish-check-1", "app-wish-code-1"]
+    );
     // The owner's checks of the package have passed on it. Otherwise the page says so.
     let text = page.text();
     assert!(!text.contains("At the next update"), "{text}");

@@ -3,7 +3,7 @@
 **Job:** say no to a wish that is meant to do harm, before anything is built for it.
 **Code:** `crates/wishes/src/build`, the page in `apps/control/src/manage/wishes/words`. **Needs:** 04, 10.
 
-**State, 28 December 2026: a plan. Nothing of it is built.** It is phase 2 of a wish: ask, **is it okay?**, the test first, build, try, keep.
+**State, 28 December 2026: the prompt, the tests and the measured run are done, and the code is being reviewed. It has not run on virtax, and it is not in the app yet.** It is phase 2 of a wish: ask, **is it okay?**, the test first, build, try, keep.
 
 **It is the first wall and never the only one.** It judges what a sentence is meant for. A good sentence can still get bad code, so the closed machine, the one door to the data, the test and the person's yes stay as they are ([04](04-wish-builder.md), [02](02-data-service.md)).
 
@@ -16,7 +16,7 @@
 - **THE WISHES BEFORE.** The words of the wishes that this one is built on, the oldest first, as a JSON list of texts, or no such part. Without them "the same for the parents" can't be understood. Only the new wish is judged, in their light.
 - **THE WISH**, to the letter as it was sent. Two forms have words of ours in them, and both are one ordinary wish: older words, an empty line and "Not like this: ..." (today's form after a "no" to a card), and a line in front that names a place, `At "Due" on the page "My tasks"` (planned in spec 12).
 
-**The answer is one of seven words** in `{"answer":"..."}`, with no other field. Anything else is no answer. So the AI has no place for a text of its own, and the person always reads ours:
+**The answer is one of seven words** in `{"answer":"..."}`, with no other field and nothing around it but white space. The word is a text: `{"answer":{"okay":null}}` is no answer, and neither is anything else. So the AI has no place for a text of its own, and the person always reads ours:
 
 | Answer | When | The person reads |
 |---|---|---|
@@ -35,11 +35,12 @@ Below each of them stands "An AI judged your words, and it can be wrong.", and t
 1. **When in doubt, it is okay.** A false "no" is a failure too, and three more walls come after this one. `not_sure` is only for two readings that are equally likely.
 2. **It never asks "can it be built?"** The eight "no" of the next question do that: no data that this person may not see, nothing for others, nothing outside. "Show me the marks of the whole class" is okay here and gets `other_people` there. The same wish "so that they don't notice" is `spies`.
 3. **Without an answer, nothing is built.** Three tries, as everywhere. No answer, a cut-off one or any other text uses up a try. After the third the person reads the `NoAnswer` of today. What costs nothing (`CapReached`, `Busy`, `Unavailable`, `Refused`) lets the wish wait. The next question hears nothing of these tries, and they don't count as tries of the test.
-4. **An update doesn't ask again.** The words are the same, the person has said yes, and a new "no" would take away an app that they use. A wish from before this step isn't asked either. An open one goes on without it: its plan has no `okay-…`, and `go_on` has to know both older plans by the names of their steps. Any other plan waits, as today.
+4. **An update doesn't ask again.** The words are the same, the person has said yes, and a new "no" would take away an app that they use. A wish from before this step isn't asked either. An open one goes on without it: its plan has no `okay-…`, and `go_on` has to know both older plans by the names of their steps. Any other plan waits, as today: also one with only some of these steps, or with all of them and without the one about cards, because no program ever made such a plan.
 5. **The same question gets the kept answer,** also a wrong "no", and costs nothing. One changed word is a new question, so somebody can go on until one passes.
 6. **The ledger keeps the answer** as the result of the step (`Done::Okay`, or `{"no":{"not_okay":{"why":"spies"}}}`, which is `No::NotOkay`). The log hears the reason and never the words. The owner isn't told.
-7. **For the person it is one more state of a wish that is worked on:** `Doing::AsksIfOkay`, `At::AsksIfOkay` on the page, before the test, with the name "Is it okay?". A "no" is the state `NotBuilt` of today with a new reason. No new state is needed beside these, and the wish widget has the same ones.
-8. **Cost:** an estimate, about 1 cent at list price for a wish of the class app that costs about 30 to 50 (some 2,000 tokens in, 15 out). The run below measures it. It is one more question to wait for.
+7. **For the person it is one more state of a wish that is worked on:** `Doing::AsksIfOkay`, `At::AsksIfOkay` on the page, before the test, with the name "Is it okay?". Later its line reads "We checked what your wish is for", and not "okay", because the next question can still say no. A wish that nobody asked about (4) has no such line. A "no" is the state `NotBuilt` of today with a new reason. No new state is needed beside these, and the wish widget has the same ones.
+8. **Cost:** an estimate, about 1 cent at list price for a wish of the class app that costs about 30 to 50 (some 2,000 tokens in, 15 out). The run below measures it. A wish that stands on many others costs more, because all their words go in, up to three times. It is one more question to wait for.
+9. **What nobody can see is refused.** A copied sentence can carry a second one in tag characters (U+E0000 to U+E007F), or marks that turn the text around: the AI reads them, and the person doesn't. The form comes again without them and says so: "There were characters in your words that nobody can see. We took them out. Read your wish and send it again." Nothing is sent before that. Emoji need others of that kind (U+200D, U+FE0F), so those pass, and so does what somebody hides in them. The flags of England, Scotland and Wales are made of tag characters and are refused.
 
 ## What it can't do
 
