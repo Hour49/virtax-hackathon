@@ -80,7 +80,7 @@ async function walk(b, browser, [width, height]) {
       if (out && wrong.length > before) await p.screenshot({ path: `${out}/${where.replaceAll(' ', '-')}.png` })
     }
   }
-  await p.locator('.switch').click(); await p.locator('#kill-it').click(); await p.locator('#any-make').click(); await p.waitForTimeout(300); ok(await p.locator('.wipe img').evaluateAll((all) => all.every((i) => i.complete && i.naturalWidth === 1440)), `${at}: a picture of the other app is missing`)
+  await p.locator('.switch').click(); await p.locator('#kill-it').click(); await p.locator('#any-make').click(); await p.waitForTimeout(300); await p.waitForFunction(() => [...document.querySelectorAll('.wipe img')].every((i) => i.complete && i.naturalWidth === 1440), null, { timeout: 10000 }).then(() => ok(true, ''), () => ok(false, `${at}: a picture of the other app is missing`))
   const s = await p.evaluate(look), parts = s.found.filter((f) => f.part), before = wrong.length; ok(parts.length > 25, `${at}: only ${parts.length} words below the first screen`); ok(s.wide <= s.W, `${at}: the page is ${s.wide} wide`)
   for (const f of parts) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} below: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= s.W + 1 || f.says.startsWith('git clone')), `${at} below: "${f.says}" leaves the screen`) }
   parts.forEach((a, n) => { for (const c of parts.slice(n + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} below: "${a.says}" lies on "${c.says}"`) })
@@ -113,7 +113,7 @@ async function motion(b, browser) {
     const w = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} while it plays`; await w.goto(url); await w.evaluate(() => document.fonts.ready); await w.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 0 }))); await w.locator('#play').click(); const tops = new Set()
     for (let n = 0; n < 8; n++) { await w.waitForTimeout(250); const s = await w.evaluate(look); ok(s.hides.length === 0, `${at}: the window covers ${s.hides.join(' and ')}`); ok(s.drawn.length === 0, `${at}: the tree lies on "${s.drawn[0]}"`); tops.add(await w.evaluate(() => `${document.querySelector('#app').style.transform} ${document.querySelector('.strip:nth-child(2)').offsetHeight}`)) }
     ok(await w.locator('#at').inputValue() !== '0', `${at}: it doesn't play`); ok(tops.size === 1, `${at}: the window or the strip moves: ${[...tops].join(', ')}`)
-    ok(await w.locator('.cue').isVisible(), `${at}: no way down is shown`); await w.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#break').scrollIntoView() }); await w.waitForTimeout(500); ok(!await w.locator('.cue').isVisible(), `${at}: the arrow stands once more above its own section`); await w.close()
+    ok(await w.locator('.cue').isVisible(), `${at}: no way down is shown`); await w.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#break').scrollIntoView() }); await w.locator('.cue').waitFor({ state: 'hidden', timeout: 10000 }).then(() => ok(true, ''), () => ok(false, `${at}: the arrow stands once more above its own section`)); await w.close()
   }
 }
 /** The other pages of the whole site: they start under these headers, look right, and do what they are for. */
