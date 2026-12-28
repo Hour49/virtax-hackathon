@@ -202,7 +202,7 @@ down with its time, its address and a picture. The people go on, so that we lear
 to wait" for the fifth time, or for 3 minutes, ends the run.
 
 **The AI** is `claude-opus-5-6` through `claude -p`. Its ledger stops at 3 dollars at list prices (5 in the four runs above). Before each question it sets aside the most that this one can cost, about 2 dollars, so with less than that no question would begin. Two wishes with the same words
-are 6 questions if the first answers can be used: if it is okay and one test for both, and a change and the cards for each. They are 20 at most. The wish that has to be stopped is one more. The runs above were before the question if a wish is okay. On a subscription nobody pays these dollars.
+are 6 questions if the first answers can be used: if it is okay and one test for both, and a change and the cards for each. They are 20 at most. The wish that has to be stopped is one more, or three at most. The runs above were before the question if a wish is okay. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and

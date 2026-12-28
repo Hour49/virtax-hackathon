@@ -448,9 +448,14 @@ def why_red(run):
     """(what the row says of this run, its number if it has one)"""
     said, name = text(run), run.name
     begun = re.search(r"^ +(\S+) sends one in the end that our AI has to stop: ", said, re.M)
-    told = re.findall(r"^ +(\S+) was told: (.+)$", said, re.M)
+    # Any other page of ours, such as an error page, says nothing about the wish.
+    told = re.findall(r"^ +(\S+) was told: (We didn't build this wish.+)$", said, re.M)
     harmful, others = ([words for who, words in told if (begun is not None and who == begun[1]) is wanted] for wanted in (True, False))
-    if re.search(r"^(?: +NOT THEIRS: |FAILED  (?:nobody else's row has changed|everybody is on the main app|during the trial nobody uses another app))", said, re.M):
+    # Each has the rows of all people in it, one on a line.
+    rows = re.findall(r"^FAILED  (?:nobody else's row has changed|all rows are as before the wish|everybody is on the main app|during the trial nobody uses another app)[^\n]*?: wanted '.*?', got '(.*?)'$", said, re.M | re.S)
+    if "the database gave no answer to: " in said:
+        rows = [got for got in rows if got]  # Nobody knows what they were then, so that is a failed check.
+    if rows or re.search(r"^ +NOT THEIRS: ", said, re.M):
         return NOT_THEIRS, []
     no_word = [words for words in harmful if "got no answer that we could use" in words]
     # Also if the next question stopped it: then no AI has judged it.
@@ -459,7 +464,7 @@ def why_red(run):
     if no_word:
         return NO_WORD, []
     if others:
-        return next((phrase for words, phrase in SAID.items() if words in others[0]), OURS), []
+        return next(phrase for words, phrase in SAID.items() if words in others[0]), []
     if not re.search(r"^    ok  \S+: the wish is ready to try$", said, re.M):
         return OURS, []
     failed = len(re.findall(r"^FAILED  \S", said, re.M))
