@@ -21,7 +21,7 @@ It goes the way without scripts.
 
 `npm run widget` asks, tries, keeps and refuses a wish through the widget (spec 12), at 1280, 390 and 360 px, with the keyboard, without motion and without scripts. The whole program is real, with fakes for virtax, the databases and the AI. `node widget.js firefox` takes one browser.
 
-`npm run point` is the trial of spec 12, part 2b: can somebody click on a place in the app, although no page in a frame has a script? Our page, our server and the app are stand-ins. On 28 December 2026 all 21 rows were as expected in Chromium 159 and in Firefox 159 (one run each on one computer).
+`npm run point` is the trial of spec 12, part 2b: can somebody click on a place in the app, although no page in a frame has a script? Our page, our server and the app are stand-ins. On 28 December 2026 all 21 rows were as expected in Chromium 159 and in Firefox 159 (one run each on one computer, at 18:38). What it printed is in [point-2026-12-28.txt](point-2026-12-28.txt).
 
 `npm run end-it` ends our server on the page of `evidence/end-it` (spec 09, "End our server"): the first click, every place with the rule and without it, the keyboard, no network, and
 an engine that does not start. It builds the page first, or takes a folder: `npm run end-it -- FOLDER`. `BROWSERS=chromium` takes one browser. Its pictures go into `scratch/`.
