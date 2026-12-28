@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/world.css" />
+    <script src="assets/world.js"></script>
+    <style>
+      /* The one place for colour and type. The values are vx-look's tokens for the website
+         (site/src/tokens.json of 28 December 2026): colour says whose, shape says what. */
+      @font-face {
+        font-family: "Familjen Grotesk";
+        src: url("assets/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2");
+        font-weight: 400 700;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Familjen Grotesk";
+        src: url("assets/fonts/familjen-grotesk-latin-ext-wght-normal.woff2") format("woff2");
+        font-weight: 400 700;
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Patrick Hand";
+        src: url("assets/fonts/patrick-hand-latin-400-normal.woff2") format("woff2");
+        font-weight: 400;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Patrick Hand";
+        src: url("assets/fonts/patrick-hand-latin-ext-400-normal.woff2") format("woff2");
+        font-weight: 400;
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+        font-weight: 400 700;
+      }
+      :root {
+        --sky: #dce8ee;
+        --on-sky: #1b2340;
+        --on-sky-quiet: #4a5573;
+        --earth: #1e2140;
+        --earth-2: #2a2e55;
+        --earth-3: #383d6b;
+        --on-earth: #eceffa;
+        --on-earth-quiet: #b3b9da;
+        --mira: #f2b134;
+        --iona: #f08aa6;
+        --cai: #a394f2;
+        --elia: #5cc8a8;
+        --everyone: #f4f7f8;
+        --database: #6fb1f7;
+        --failed-on-earth: #ff7a66;
+        --failed-on-sky: #b8301c;
+        --words: "Familjen Grotesk", sans-serif;
+        --strip: "Patrick Hand", cursive;
+        --code: "JetBrains Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--sky);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="27" data-width="1920" data-height="1080">
+      <div
+        id="hook"
+        data-composition-id="hook"
+        data-composition-src="compositions/hook.html"
+        data-start="0"
+        data-duration="15"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="worlds"
+        data-composition-id="worlds"
+        data-composition-src="compositions/worlds.html"
+        data-start="15"
+        data-duration="12"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
