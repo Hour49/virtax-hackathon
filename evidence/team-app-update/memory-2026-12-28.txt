@@ -1,0 +1,4 @@
+2026-12-28T13:39:29Z, commit d188b7fe and changes, 16 threads, load 31.55, not optimized
+styles, one silent page: 1951 steps, 61 MiB a world, Complete: before 7 MiB, recorded 332 MiB, judged 655 MiB, Ok(Unknown { why: "journey owner-check-1, step 1: no answer in time" })
+styles: 1950 steps, 61 MiB a world, Complete: before 7 MiB, recorded 331 MiB, judged 334 MiB, Ok(Same)
+rows: 1950 steps, 61 MiB a world, Complete: before 7 MiB, recorded 325 MiB, judged 334 MiB, Ok(Same)

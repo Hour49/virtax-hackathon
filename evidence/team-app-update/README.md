@@ -10,7 +10,12 @@ The app is [Tidewater](../../guests/team-app/README.md), and its [release 2](../
 |---|---|---|---|
 | [1](run-1.txt), 28 December 2026 | `2373ef31` | **Red.** The update tried again and again, without an end | The new app is compared with itself first, and 400 steps were allowed. The days of this app's 60 people have 1,066. We ended the run by hand after 326 s |
 | [2](run-2.txt), 28 December 2026 | `c792c840` | **Red.** The update came to its end, and one person lost their version | `busy-people` was built again and passed. 40 tasks were saved meanwhile, and each was there once. `waiting-for` works on release 2, but to find what Ravi had saved, we wanted to have seen every page. A calendar has no last month, so the answer was "we don't know" three times, and Ravi got the main app |
+| [3](run-3.txt), 28 December 2026 | `d188b7fe` | **Red, at the owner's question.** All three wishes were through their tests | `paste-a-list` was new in this run, and it was built again too. The owner was asked about it and about `waiting-for`. This run had no answer written down, so it had to stop there and keep the pages for us. It failed to keep them: our test program copied files, and the pages are in a folder |
 
-Both were faults of ours, and not of the app or of the AI's code. What we changed is in [spec 05](../../docs/specs/05-update-tester.md): the limits of the owner's part, and pages that go on without an end.
+All three were faults of ours, and not of the app or of the AI's code. What we changed is in [spec 05](../../docs/specs/05-update-tester.md): the limits of the owner's part, and pages that go on without an end.
 
 In run 2 the comparison of the new app with itself played 1,066 steps in 23 seconds, on a desktop that other programs kept busy, and the pages had 29,208,651 bytes in each of the two worlds.
+
+## Memory
+
+[`memory.sh`](memory.sh) measures what the comparison of the new app with itself takes when the pages come near the limit of 64 MiB in each world: 1,950 steps with 61 MiB. The process took at most 334 MiB, and 655 MiB when one page could be our own silence ([output](memory-2026-12-28.txt)). One run on a busy desktop, with pages from memory and not from an app. The fourth case, `rows, one silent page`, is missing: we stopped the run before it had ended, because somebody else needed a quiet computer.

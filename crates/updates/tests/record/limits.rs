@@ -168,6 +168,7 @@ fn a_version_never_gets_the_limit_of_the_owner() {
     assert_eq!(limits.time, Duration::from_mins(10));
     assert_eq!(limits.bytes, 32 * 1024 * 1024);
     assert_eq!(limits.steps_of_the_owner, 2_000);
+    assert_eq!(limits.bytes_of_the_owner, 64 * 1024 * 1024);
     for (more, is_over) in [(398, false), (399, true)] {
         let mut stage = stage(opens(2));
         // A scene has at most 50 steps.
@@ -183,5 +184,29 @@ fn a_version_never_gets_the_limit_of_the_owner() {
             assert!(matches!(ends, Err(CheckError::BadCheck { .. })));
             assert_eq!(stage.seen(), []);
         }
+    }
+}
+
+/// The pages of an app grow with what people save. The plain new app has more room than a version, and a version has no more
+/// than before.
+#[test]
+fn only_the_plain_new_app_may_have_more_bytes() {
+    let with_pages_of = |size| {
+        let mut stage = stage(opens(2));
+        stage.limits.bytes = 10_000;
+        stage.limits.bytes_of_the_owner = 15_000;
+        stage.owner_checks = vec![check(&[("pupil-1", opens(2))])];
+        stage.all("GET /", html(&"x".repeat(size)));
+        stage
+    };
+    for (size, a_version, the_owner) in [
+        (4_000, RunState::Complete, RunState::Complete),
+        (6_000, RunState::Full, RunState::Complete),
+        (8_000, RunState::Full, RunState::Full),
+    ] {
+        let input = with_pages_of(size).records();
+        assert_eq!(input.b_plus.state, a_version, "{size}");
+        let input = with_pages_of(size).tries_twice().unwrap();
+        assert_eq!([input.a.state, input.a2.state], [the_owner; 2], "{size}");
     }
 }

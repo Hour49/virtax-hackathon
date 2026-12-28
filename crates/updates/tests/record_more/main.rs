@@ -135,7 +135,7 @@ fn a_new_app_whose_pages_are_too_large_together_is_not_asked_again() {
     let mut stage = new_app();
     let twice = json!([{"open": "/form"}, {"open": "/form"}]);
     stage.owner_checks = vec![check(&[("pupil-1", twice)])];
-    stage.limits.bytes = 5_000;
+    stage.limits.bytes_of_the_owner = 5_000;
     for world in [B, B_PLUS] {
         stage.at(world, "GET /form", html(&"x".repeat(3_000)));
     }
@@ -193,4 +193,70 @@ fn a_difference_without_a_step_is_about_the_whole_app() {
         panic!("a second time can settle it");
     };
     assert_eq!(why, "the whole app: it was cut off");
+}
+
+/// A measurement and no test: the most memory that the comparison of the plain new app with itself takes, with pages up to
+/// the limit in both worlds. `VX_SHAPE`: `rows`, all bytes are in the page, or `styles`, most are in its style file.
+/// `VX_SILENT`: one page is an error that can be our own silence, so the comparison makes a copy of everything.
+#[test]
+#[ignore = "a measurement: evidence/team-app-update/memory.sh"]
+fn how_much_memory_the_owners_part_takes() {
+    let most = |name: &str| {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        let line = status.lines().find(|line| line.starts_with(name)).unwrap();
+        let number = line.split_whitespace().nth(1).unwrap();
+        number.parse::<usize>().unwrap() / 1024
+    };
+    let is_rows = std::env::var("VX_SHAPE").unwrap() == "rows";
+    let mut stage = new_app();
+    stage.compare = compare;
+    let (steps, each) = (2_000, stage.limits.bytes_of_the_owner / 2_000 - 300);
+    let row = "<li><a href=\"/task?id=12\">Count the chairs</a> <span class=\"due\">Sat 2 Jan</span></li>";
+    let rows = |bytes: usize| format!("<ul>{}</ul>", row.repeat(bytes / row.len()));
+    let sheet = "<link rel=\"stylesheet\" href=\"/app.css\">";
+    let main = if is_rows {
+        rows(each)
+    } else {
+        format!("{sheet}{}", rows(each / 4))
+    };
+    stage.all("GET /form", html(&main));
+    stage.all(
+        "GET /app.css",
+        css(".due { color: red; }\n".repeat(each * 3 / 4 / 21)),
+    );
+    if std::env::var("VX_SILENT").is_ok() {
+        stage.all("GET /silent", html("fine"));
+        stage.at(
+            B_PLUS,
+            "GET /silent",
+            with_status(502, "We could not load this page"),
+        );
+        stage.owner_checks = vec![check(&[("pupil-1", json!([{"open": "/silent"}]))])];
+    } else {
+        stage.owner_checks = vec![];
+    }
+    let opens = vec![json!({"open": "/form"}); 50];
+    let journeys = (0..(steps - 1) / 50)
+        .map(|number| journey(&format!("day-{number}"), &[("pupil-1", json!(opens))]));
+    stage.app.journeys = journeys.collect();
+    let before = most("VmHWM");
+    let input = stage.tries_twice().unwrap();
+    let recorded = most("VmHWM");
+    let bytes = |run: &yours_updates::compare::Run| -> usize {
+        let steps = run.steps.values();
+        steps
+            .map(|step| {
+                let page = step.page.as_ref().map_or(0, |page| page.body.len());
+                page + step.styles.values().map(Vec::len).sum::<usize>()
+            })
+            .sum()
+    };
+    let mib = bytes(&input.a) / 1024 / 1024;
+    let says = stage.recorder().judges_itself(&input);
+    println!(
+        "{} steps, {mib} MiB a world, {:?}: before {before} MiB, recorded {recorded} MiB, judged {} MiB, {says:?}",
+        input.steps.len(),
+        input.a.state,
+        most("VmHWM"),
+    );
 }

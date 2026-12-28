@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use std::{env, fs};
+use std::{env, fs, process};
 use tokio::time::sleep;
 use yours_core::ids::VersionId;
 use yours_testkit::build::{person, release};
@@ -113,10 +113,36 @@ fn keeps_the_pages() {
     };
     let profile = env::var_os("VX_WISH_PROFILE").unwrap();
     let pages = Path::new(&profile).with_file_name("ledger.sqlite.pages");
-    for page in fs::read_dir(pages).unwrap() {
-        let page = page.unwrap();
-        fs::copy(page.path(), Path::new(&folder).join(page.file_name())).unwrap();
+    copies(&pages, Path::new(&folder));
+}
+
+/// With all folders in it.
+fn copies(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let (from, to) = (entry.path(), to.join(entry.file_name()));
+        if from.is_dir() {
+            copies(&from, &to);
+        } else {
+            fs::copy(from, to).unwrap();
+        }
     }
+}
+
+/// A run ended because this copied only files, and each update has a folder of its own.
+#[test]
+fn the_pages_of_an_update_are_copied_with_their_folder() {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pages-{}", process::id()));
+    let (from, to) = (place.join("from"), place.join("to"));
+    fs::create_dir_all(from.join("update-1")).unwrap();
+    fs::write(from.join("update-1/version-1.json"), "both").unwrap();
+    copies(&from, &to);
+    assert_eq!(
+        fs::read(to.join("update-1/version-1.json")).unwrap(),
+        b"both"
+    );
+    fs::remove_dir_all(place).unwrap();
 }
 
 async fn says_what_is_written_down(open: &Open, crew: &Crew, question: &Question) {

@@ -78,7 +78,7 @@ pub struct AppFacts {
     pub endless_pages: BTreeSet<String>,
 }
 
-/// So that a hostile version can't keep an update busy. Only `steps_of_the_owner` is about no version.
+/// So that a hostile version can't keep an update busy. Only the two `of_the_owner` are about no version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {
     /// In all journeys together, for the comparison of one version.
@@ -90,6 +90,9 @@ pub struct Limits {
     pub time: Duration,
     /// Pages and style files, for each world.
     pub bytes: usize,
+    /// The same for the plain new app next to itself. Pages grow with what people save, and an app that is over it can't
+    /// be updated any more.
+    pub bytes_of_the_owner: usize,
     /// Style files of one page, with the imported ones.
     pub styles: usize,
 }
@@ -102,6 +105,7 @@ impl Default for Limits {
             steps_of_the_owner: 2_000,
             time: Duration::from_mins(10),
             bytes: 32 * 1024 * 1024,
+            bytes_of_the_owner: 64 * 1024 * 1024,
             styles: 20,
         }
     }
@@ -265,8 +269,12 @@ impl Recorder {
         let checks = &twice.release.owner_checks;
         let steps = self.app.steps_of_the_owner(checks, &self.limits)?;
         let begin = self.outside.clock.now();
-        let mut two = two
-            .map(|world| World::new(&self.outside, &self.limits, begin, (&world.app, Side::New)));
+        let limits = Limits {
+            bytes: self.limits.bytes_of_the_owner,
+            ..self.limits.clone()
+        };
+        let mut two =
+            two.map(|world| World::new(&self.outside, &limits, begin, (&world.app, Side::New)));
         for step in &steps {
             play(&mut two, step).await?;
         }
