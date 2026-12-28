@@ -217,6 +217,11 @@ impl Access {
         self.pages.too_many_saves(request)
     }
 
+    /// Did the store refuse a save of this page, because a trial doesn't save that? Ask before `end`, too.
+    pub fn trial_did_not_save(&self, request: &RequestId) -> bool {
+        self.pages.trial_did_not_save(request)
+    }
+
     async fn answer(
         &self,
         machine: &MachineId,
@@ -289,6 +294,10 @@ impl Access {
         let (arrived, time) = started?;
         store_asked.get_or_init(Instant::now);
         let result = self.act(&arrived, operation, time).await;
+        // Only the store knows whether somebody tries this version. No version can say it.
+        if let (Err(Error::Refused(Refusal::TrialMayNotSave)), Some(own)) = (&result, own) {
+            self.pages.not_in_a_trial(own);
+        }
         if saves && result != Err(Error::SaveUncertain) {
             place.save_is_certain();
         }

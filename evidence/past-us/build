@@ -71,12 +71,15 @@ def counts(faults, before):
     of = "\N{NO-BREAK SPACE}of\N{NO-BREAK SPACE}"
     noticed = f'{sum(any(row["seen"]) for row in planted)}{of}{len(planted)}'
     alone = {row["id"] for row in planted if any(row["seen"][2:])}
-    later = len(alone - {row["id"] for row in show.rows(then) if any(row["seen"][2:])})
+    # If another test had noticed it before the rule, it is not the rule that found it.
+    later = len(alone - {row["id"] for row in show.rows(then) if any(row["seen"])})
     also = f", {later} of them only by the same rule" if later else ""
     words = json.loads((HERE.parent / "faults/words.json").read_text(encoding="utf-8"))
     missed = "".join(f'<li class="bad">No test noticed this one: {escape(words[row["id"]])}.</li>\n' for row in planted if not any(row["seen"]))
     stopped = [any(word.startswith("stops") for word in said) for said in harmless]
     asked = sum("asks" in said and not stops for said, stops in zip(harmless, stopped, strict=True))
+    held = [show.is_stopped(row) for row in planted]
+    only_asked = sum("asks" in (row["alone"], row["with"]) and not stops for row, stops in zip(planted, held, strict=True))
     note = f"<p>{escape(now.note)}</p>\n" if now.note else ""
     return f"""<div class="counts" data-counts>
 <h2>What it noticed in {len(rows)} tries, and what it got wrong</h2>
@@ -84,7 +87,8 @@ def counts(faults, before):
 <ul>
 <li><b>{noticed}</b> mistakes that we planted were noticed by all our tests together, {escape(now.later)}. Noticed can also mean that a person is asked.</li>
 {missed}<li><b>{len(alone)}{of}{len(planted)}</b> were noticed by the comparison alone{also}.</li>
-<li class="bad"><b>{sum(stopped)}{of}{len(stopped)}</b> harmless changes were stopped by the comparison, by mistake. It asks a person about {asked} more.</li>
+<li class="bad"><b>{sum(stopped)}{of}{len(stopped)}</b> harmless changes were stopped by the comparison, by mistake. It asks a person about {asked} more.
+The price for that: our tests stop only <b>{sum(held)}{of}{len(held)}</b> faulty versions, and ask a person about {only_asked} more. A version that forgets a piece of a list is only asked about, too.</li>
 </ul>
 {note}<p>This page has only the comparison, on two steps. An update also has the checks and the owner, and many more steps. So more gets past this page than past an update.</p>
 <p>One run of all {len(rows)}, on {escape(result["date"][:10])}, from commit {escape(result["commit"][:12])}: our class app in containers, with a stand-in for virtax and the database.</p>

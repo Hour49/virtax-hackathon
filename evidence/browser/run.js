@@ -31,7 +31,7 @@ function expect(name, { ways, addresses }) {
     same(saves[`${host}, as the router sends them`], arrives, `a save on ${host}`);
     same(saves[`${host}, with no-referrer`], { opens: "200 app", origin: "null", arrived: 0 }, `no-referrer on ${host}`);
   }
-  same(saves["localhost, with SameSite=Strict"], { opens: "403 Refused" }, "Strict on localhost");
+  same(saves["localhost, with SameSite=Strict"], { opens: "403 NotOpen" }, "Strict on localhost");
   same(cookies.localhost, { kept: 0, "the next address": "200 app" }, "cookies for localhost");
   check(cookies["v.localhost"].kept > 100_000 && cookies["v.localhost"]["the next address"] === "431", "cookies for v.localhost lock nobody out");
   for (const [where, places] of Object.entries(storage)) {

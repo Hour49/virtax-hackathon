@@ -7,6 +7,7 @@
     clippy::indexing_slicing
 )]
 
+mod doors;
 mod failures;
 #[path = "../run/held.rs"]
 mod held;

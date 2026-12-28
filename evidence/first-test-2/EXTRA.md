@@ -40,10 +40,11 @@ do the AI's stored answers do when the checks know the new name?
 - **In wish 4 we know a gap that its check doesn't see.** The person wants what is still to do at the top. The update has a second list of tasks,
   "Upcoming work", and the AI didn't sort that one. This version would have gone to the person with a passed check. A judge might call that lost, and
   lost unnoticed is the worst outcome of the plan.
-- **What the product lacks.** An update hands in a list of its renamed data operations, which a person reviews
-  ([contracts/release](../../contracts/release/README.md)). For a renamed label there is no such list, so the owner would have to find the frozen checks
-  that use it and change them by hand. The new name has to get into the app's list of names too (`contracts/check/app-names.json`): the product's own
-  runner refuses all six checks with the new label, because it isn't there. By the contract that is right. So this section rests on `stand_in.py` alone.
+- **What the product lacked then.** An update hands in a list of its renamed data operations, which a person reviews
+  ([contracts/release](../../contracts/release/README.md)). For a renamed label there was no such list, so the owner would have had to find the frozen
+  checks that use it and change them by hand. Since #144 a release names its renamed labels too, a person reviews them, and an update gives such a
+  check the new text. The new name was not in the app's list of names either (`contracts/check/app-names.json`): the product's own runner refused all
+  six checks with the new label. By the contract that was right. So this section rests on `stand_in.py` alone.
 
 Command: `uv run renamed.py run --release2 <checkout>`. It printed `run/output-renamed.txt`, and every run is in `run/renamed/`.
 
@@ -69,7 +70,11 @@ about a step is the library's. Does it come to the same results?
   product's runner is: a page that refuses a form shows again what was typed, and that must not count as saved. The contract should have that sentence.
 - **What this doesn't show** is that the two always agree. `stand_in.py` names its known gaps at its top, such as line breaks in `pre`. None of them
   made a difference here.
+- **Since 26 December 2026 the two differ on a page that breaks.** For the product's runner, nothing on such a page counts any more, also no link and no
+  form, because people never see it ([contracts/check](../../contracts/check/README.md)). We made the repeat once more with it: 16 of the 3,198 steps have
+  another result, all of them "this text is not there" in the merges of wishes 3 and 8. git had broken these pages, and the runs had failed already, so the
+  counted result stays. No check uses a link or a form on these pages, and all other steps are as in the table (`run/output-product-runner-2.txt`).
 
 Commands: `uv run product.py run --again <part> --release2 <checkout> --runner <program>` for each of the four parts, then `uv run product.py run`,
 which compares what is stored. `run/output-product-runner.txt` has what they printed, also for a control with `stand_in.py` itself, which gave exactly
-the stored results. Every run is in `run/product-runner/`.
+the stored results. Every run of the first repeat is in `run/product-runner/`. Of the second one, only what it printed is stored.

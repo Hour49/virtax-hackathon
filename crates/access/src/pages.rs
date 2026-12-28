@@ -50,6 +50,8 @@ struct Open {
     took_too_long: bool,
     /// We refused one of its saves, because there were too many. It stays so until the page ends.
     too_many_saves: bool,
+    /// The store refused one of its saves, because a trial doesn't save that. It stays so until the page ends.
+    trial_did_not_save: bool,
     /// Only for a visit to a test world.
     watch: Option<Watch>,
 }
@@ -163,6 +165,19 @@ impl Pages {
         open.is_some_and(|open| open.too_many_saves)
     }
 
+    /// A trial doesn't save what came with this pass, which is the pass of an open page.
+    pub(crate) fn not_in_a_trial(&self, pass: &Pass) {
+        if let Some(open) = self.lock().open.get_mut(&pass.request) {
+            open.trial_did_not_save = true;
+        }
+    }
+
+    pub(crate) fn trial_did_not_save(&self, request: &RequestId) -> bool {
+        let table = self.lock();
+        let open = table.open.get(request);
+        open.is_some_and(|open| open.trial_did_not_save)
+    }
+
     pub(crate) fn took_too_long(&self, request: &RequestId) -> bool {
         let table = self.lock();
         table
@@ -212,6 +227,7 @@ impl Open {
             uncertain_saves: 0,
             took_too_long: false,
             too_many_saves: false,
+            trial_did_not_save: false,
             watch,
         }
     }

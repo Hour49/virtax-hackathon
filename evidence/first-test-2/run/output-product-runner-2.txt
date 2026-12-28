@@ -1,0 +1,26 @@
+The repeat of output-product-runner.txt with the check runner of commit 3dbc95ee, which lets nothing count on a page with a status from 500 on, also no
+link and no form. 26 December 2026, once, in a container like GitHub's ubuntu-24.04 (2 processors). App, scripts and stored runs: commit 94f66ddc, with the
+world.py of today, which runs on Linux. Release 2: 3895c0e. No virtax, no AI.
+$ uv run product.py run --again <part> --release2 <checkout> --runner <program> --out <folder>      (once for each of the four parts)
+$ uv run product.py run --out <folder>
+85 pairs of runs with both runners (build-1: 18, build-2: 18, cross: 18, move: 31), 3198 steps. Each pair agrees with itself.
+Not repeated: 0
+The check was refused: 0
+Another result, or another reason: 16 steps
+  wish-03/move/merge 1.8, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 1.9, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 1.10, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 2.7, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 2.8, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 2.9, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 2.10, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 2.11, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 2.12, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 6.9, expect_absent: passed -> expectation_failed
+  wish-03/move/merge 6.10, expect_absent: passed -> expectation_failed
+  wish-08/move/merge 1.17, expect_absent: passed -> expectation_failed
+  wish-08/move/merge 5.6, expect_absent: passed -> expectation_failed
+  wish-08/move/merge 5.7, expect_absent: passed -> expectation_failed
+  wish-08/move/merge 5.8, expect_absent: passed -> expectation_failed
+  wish-08/move/merge 5.9, expect_absent: passed -> expectation_failed
+Failed alike in 393 steps. The page in the failure document differs in 63: text 63

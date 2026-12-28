@@ -1,7 +1,8 @@
 //! What happens after "not now".
 
-use crate::stage::{Piece, Stage, go_on, not_now, over};
-use control::updates::{FIRST_PAUSE, LONGEST_PAUSE, Standing};
+use crate::stage::{Door, Piece, Stage, go_on, not_now, over};
+use control::router::Settings;
+use control::updates::{FIRST_PAUSE, LONGEST_PAUSE, LONGEST_WHILE_PEOPLE_WAIT, Standing};
 use yours_core::ports::system::Clock;
 use yours_core::time::Time;
 use yours_testkit::build::school_time;
@@ -31,6 +32,54 @@ async fn each_pause_is_twice_as_long_as_the_one_before_up_to_five_minutes() {
     for seconds in [5, 10, 20, 40, 80, 160, 300, 300, 300] {
         next_try_is_after(&stage, seconds).await;
     }
+    assert!(stage.is_running());
+}
+
+fn door(stage: &Stage, door: Door) {
+    *stage.script.door.lock().unwrap() = door;
+}
+
+/// Only the next try lets them in. So the pause begins anew, however long the update had waited before.
+#[tokio::test(start_paused = true)]
+async fn while_people_wait_each_pause_is_short() {
+    let held = Settings::new("https", "example.test").gate_time;
+    assert!(LONGEST_WHILE_PEOPLE_WAIT <= held);
+    let stage = Stage::new((0..20).map(|_| not_now("no answer"))).await;
+    stage.said();
+    for seconds in [5, 10, 20, 40, 80] {
+        next_try_is_after(&stage, seconds).await;
+    }
+    // The pause that has begun goes on. After the next try, people wait.
+    door(&stage, Door::Closed);
+    for seconds in [160, 5, 10, 10] {
+        next_try_is_after(&stage, seconds).await;
+    }
+    door(&stage, Door::Open);
+    for seconds in [10, 10, 20, 40] {
+        next_try_is_after(&stage, seconds).await;
+    }
+    door(&stage, Door::Closed);
+    for seconds in [80, 5, 10] {
+        next_try_is_after(&stage, seconds).await;
+    }
+}
+
+/// Then somebody could be waiting.
+#[tokio::test(start_paused = true)]
+async fn if_nobody_knows_whether_people_wait_each_pause_is_short() {
+    let stage = Stage::new((0..20).map(|_| not_now("no answer"))).await;
+    stage.said();
+    door(&stage, Door::NobodyKnows);
+    for seconds in [5, 5, 10, 10, 10] {
+        next_try_is_after(&stage, seconds).await;
+    }
+    // It never answers, and the update goes on all the same.
+    door(&stage, Door::Hangs);
+    stage.passes(10).await;
+    stage.said();
+    stage.passes(60).await;
+    let tries = stage.said().len();
+    assert!(tries >= 5, "{tries} tries in a minute");
     assert!(stage.is_running());
 }
 

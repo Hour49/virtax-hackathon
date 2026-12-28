@@ -84,8 +84,18 @@ pub struct Page {
     pub apps: Vec<App>,
     /// Their other wishes that came to nothing, the newest first.
     pub earlier: Vec<Earlier>,
-    /// `Facts::uses_another_wish`: a wish would be refused, so the page asks for none.
-    pub on_another_wish: bool,
+    /// `Facts::not_here`: a wish would be refused, so the page asks for none.
+    pub not_here: Option<NotHere>,
+}
+
+/// Why nobody can add to the app that this person uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotHere {
+    /// It is made from the wish of somebody else. **Nobody can build on one yet**: that is not decided, and it needs tests
+    /// of its own (spec 06, "Building on top").
+    AnothersWish,
+    /// They stayed on a version of theirs from before the last update.
+    OldVersion,
 }
 
 /// What the page is about. `words` are the person's own.
@@ -289,7 +299,7 @@ impl Facts {
             now,
             apps: self.apps(),
             earlier: self.earlier(about),
-            on_another_wish: self.uses_another_wish(),
+            not_here: self.not_here(),
         }
     }
 
@@ -299,14 +309,30 @@ impl Facts {
         all.filter(|version| version.author == self.person)
     }
 
-    /// The app that they use is made from the wish of somebody else. **Nobody can build on one yet**: that is not
-    /// decided, and it needs tests of its own (spec 06, "Building on top"). A version that the ledger doesn't know is not
-    /// theirs, either.
-    pub fn uses_another_wish(&self) -> bool {
-        match self.access.version() {
-            AppVersion::Main => false,
-            AppVersion::Wish(id) => !self.mine().any(|version| version.id == *id),
-        }
+    /// Why a wish for the app that they use would be refused. `None`: it would be taken. A version that the ledger
+    /// doesn't know is not theirs.
+    pub fn not_here(&self) -> Option<NotHere> {
+        let AppVersion::Wish(id) = self.access.version() else {
+            return None;
+        };
+        let Some(own) = self.mine().find(|version| version.id == *id) else {
+            return Some(NotHere::AnothersWish);
+        };
+        self.is_old(own).then_some(NotHere::OldVersion)
+    }
+
+    /// A finished update has replaced the release that it is made for. The builder ends every wish for such a version
+    /// (`No::WaitsForUpdate`), also if it is safe with the new data. So `works_with` is not the question here.
+    ///
+    /// "It isn't made for the release of the last finished update" would be wrong for a moment: people come to the newest
+    /// one in the live database first, and only then the ledger says that the update is done.
+    fn is_old(&self, version: &VersionRecord) -> bool {
+        let mut done = self
+            .updates
+            .iter()
+            .filter(|update| update.state == UpdateState::Done);
+        let build = version.build.as_ref();
+        build.is_some_and(|build| done.any(|update| update.from == build.release))
     }
 
     /// The oldest first.

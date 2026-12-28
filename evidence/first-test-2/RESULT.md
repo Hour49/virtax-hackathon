@@ -87,8 +87,8 @@ checks failed at a label, and nobody judged them there. With the new label in th
 - Coding agents on a subscription did the work (`claude -p`), not the product's own client. The app got one HTML element per line before the test,
   which makes merging easier.
 - It ran in Docker with stand-ins, not on virtax. The app's stand-in is stricter than the product: it refuses a form that sends one name twice, and
-  small records of any family but `family-steps`. No try failed for that. Our own `stand_in.py` ran the checks; the product's runner repeated them,
-  with the same result in each step ([EXTRA.md](EXTRA.md)).
+  small records of any family but `family-steps`. No try failed for that. Our own `stand_in.py` ran the checks; the product's runner of
+  then repeated them, with the same result in each step ([EXTRA.md](EXTRA.md) says what differs since).
 - For now the product refuses wishes about the look alone. The test built 6 anyway. Pages that a wish doesn't touch were not compared.
 
 ## Numbers

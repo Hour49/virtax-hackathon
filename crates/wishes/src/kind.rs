@@ -1,5 +1,6 @@
 //! What went wrong on our own side, in a few words of ours. The log gets them, and never the text of an error: that
-//! can hold what the AI wrote, words of a page, a row or an address. Each `why` is left out here for that reason.
+//! can hold what the AI wrote, words of a page, a row or an address. Each `why` is left out here for that reason. Only the
+//! text about a release gets there, see `Job::known`.
 
 use yours_core::operation::{RunError, StepError};
 use yours_core::ports::fleet::FleetError;
