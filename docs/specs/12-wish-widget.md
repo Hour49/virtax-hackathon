@@ -3,7 +3,7 @@
 **Job:** a small button at the right edge of the app. Behind it a person says what should be different, tries it, and keeps it or not.
 **Code:** `apps/control/src/frame/widget/` (script, style), `apps/control/src/manage/wishes/widget.rs` (words). **Needs:** 03, 04, 11.
 
-**State, 28 December 2026: both parts are built. The button and the panel have run once on virtax,** in [the film run](../../evidence/golden-1/README.md#the-film-run-of-28-december): a test program sent a wish there, tried it and kept it. The words that they have now are newer than that run, and so is the line that says where the change is. **"Show us the place" (part 2) has run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox, and so has the shared branch ([13](13-shared-branch.md)). No person has used any of it yet. The drawing with invented data is `.agents/reports/widget/widget.html`.
+**State, 28 December 2026: both parts are built. The button and the panel have run twice on virtax,** in the two film runs ([the first](../../evidence/golden-1/README.md#the-film-run-of-28-december), [the second](../../evidence/golden-1/README.md#the-second-film-run-of-28-december)): each time a test program sent the same wish there, tried it and kept it. The words that they have now, and the line that says where the change is, were there in the second run only. **"Show us the place" (part 2) has run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox. What has run of the shared branch is in [13](13-shared-branch.md). No person has used any of it yet. The drawing with invented data is `.agents/reports/widget/widget.html`.
 
 ## What a person sees
 
