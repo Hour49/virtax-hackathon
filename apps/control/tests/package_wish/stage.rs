@@ -40,7 +40,7 @@ pub const FAMILY: &str = "d4b1";
 /// The folders of the app that a change can reach.
 const FOLDERS: [&str; 3] = ["lib", "pages", "public"];
 
-type Files = BTreeMap<FilePath, Vec<u8>>;
+pub type Files = BTreeMap<FilePath, Vec<u8>>;
 
 /// The folder of the app, and its package read.
 pub struct Folder {
@@ -72,16 +72,7 @@ impl Folder {
     }
 
     fn files(&self) -> Files {
-        let mut files = Files::new();
-        for folder in FOLDERS {
-            for entry in std::fs::read_dir(self.app.join(folder)).unwrap() {
-                let entry = entry.unwrap();
-                let name = entry.file_name().into_string().unwrap();
-                let path = FilePath::new(format!("{folder}/{name}")).unwrap();
-                files.insert(path, std::fs::read(entry.path()).unwrap());
-            }
-        }
-        files
+        files_in(&self.app)
     }
 
     /// Every file that the change touches, as it is after it.
@@ -90,6 +81,20 @@ impl Folder {
         let files = files.map(|(path, content)| SourceFile { path, content });
         apply(&files.collect::<Vec<_>>(), change.as_slice()).unwrap()
     }
+}
+
+/// All that a change can reach in the folder of an app.
+pub fn files_in(app: &Path) -> Files {
+    let mut files = Files::new();
+    for folder in FOLDERS {
+        for entry in std::fs::read_dir(app.join(folder)).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().into_string().unwrap();
+            let path = FilePath::new(format!("{folder}/{name}")).unwrap();
+            files.insert(path, std::fs::read(entry.path()).unwrap());
+        }
+    }
+    files
 }
 
 /// The app in one container, which is every fake machine in turn, as in `tests/first_wish`.

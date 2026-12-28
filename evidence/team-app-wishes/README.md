@@ -31,6 +31,19 @@ Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a 
 
 `on-release-2` has the checks of the owner and of each wish, played on [release 2](../../guests/team-app-v2/README.md) with this code in it, on 28 December 2026 with the app's stand-in. `waiting-for` still works, and the other two don't. The paths in these files are shortened, and nothing else is changed.
 
+## The two that broke, built again by the real AI
+
+An update asks the AI to build a wish again when its old code doesn't work on the new release. On 28 December 2026 we asked that question for the two, once each. The AI gets the files, the contract and the test data of release 2, the words of the wish, the old code, and which step of the check failed. It doesn't get the check, and not what the page showed. The answers are in [`again`](again).
+
+| Wish | Seconds | List price | What is different from the first code | On release 2 |
+|---|---|---|---|---|
+| `busy-people` | 5 | $0.32 | `assignee` is `owner` | the owner's four checks and its own passed |
+| `paste-a-list` | 17 | $0.35 | the same, and it takes at most 20 lines, no longer 200 | the owner's four checks and its own passed |
+
+- **The new limit was not in the wish.** The AI took it from `about.md`: after the first run we had written there that a form that saves many rows takes at most 20. So the person gets a version that can do less than before, and its own check doesn't notice, because it pastes a short list.
+- **Tried on the stand-in only.** No update of this app has run yet.
+- **The question had release 2 from just before a repair:** the page transitions were still in `app.css`, and `about.md` didn't forbid them yet. We didn't ask again. The checks in the table ran on the repaired release.
+
 ## On virtax
 
 **One run, on 28 December 2026, and it failed.** At commit `30ca1122`, from 11:49:26 UTC, 215 seconds: 9 checks, 7 failed ([output](live/team-app-2026-12-28-114926.txt), [what `control` said](live/team-app-2026-12-28-114926-control.txt)). Virtax had started the machines, and `control` was ready. All four people signed in, and in place of the app each saw its page "Page unavailable" ([Ravi's](live/team-app-2026-12-28-114926-ravi.png)). Nobody could make a wish, so the AI was never asked. The other failures follow from that.
@@ -52,5 +65,6 @@ Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a 
 
     apps/control/tests/package-wish.sh stage           # without the AI, with our changes by hand
     apps/control/tests/package-wish.sh ai FOLDER WISH  # one real attempt
+    apps/control/tests/package-wish.sh again FOLDER WISH FAILURE.json  # one question for release 2
 
-`run/spent.jsonl` is the ledger of the six questions. On dev1 (16 cores, Debian), in Docker.
+`run/spent.jsonl` is the ledger of the six questions, and `again/spent.jsonl` the one of the two. On dev1 (16 cores, Debian), in Docker.
