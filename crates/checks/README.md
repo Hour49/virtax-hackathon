@@ -29,5 +29,5 @@ What stands in a `textarea` or a `select` is the value of that field and never t
 
 ## For the app of a package
 
-`Runner::of` takes the app's names and people from its package ([spec 10](../../docs/specs/10-contract-format.md)). `examples/play_package.rs` plays
+`Runner::of` takes the app's names and people from its package (spec 10, #489). `examples/play_package.rs` plays
 checks against the app with the stand-in of `guests/team-app/stub`, without our server.
