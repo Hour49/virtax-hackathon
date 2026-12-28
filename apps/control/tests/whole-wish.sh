@@ -22,8 +22,8 @@
 # them stays on the old version, on the new tables. Somebody saves all the time. With VX_WISH_ONLY=next or kept, only one of the
 # two, so that both can run at the same moment. VX_WISH_PAGES names a folder for the pages that the owner is asked about.
 #
-# `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, press at the same moments, and
-# their pages go through to the app one after the other. Nothing may be lost,
+# `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, press at the same moments.
+# At least five saves have to be open at the same time. Nothing may be lost,
 # there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save,
 # and VX_WISH_STATEMENTS one for how long each statement of Postgres took meanwhile. With VX_WISH_SHORT, only three have a version: to try the test itself.
 #
