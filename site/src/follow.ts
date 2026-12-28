@@ -8,7 +8,8 @@ export class Follow {
     if (this.#running) return
     this.#running = true; this.#last = performance.now()
     const tick = (now: number): void => {
-      const dt = Math.min(0.032, (now - this.#last) / 1000); this.#last = now
+      // A frame's time can lie before the last one. Backwards the spring would run away, and the tree would show the end beside "Ask".
+      const dt = Math.max(0, Math.min(0.032, (now - this.#last) / 1000)); this.#last = now
       this.#speed += (this.stiff * (this.target - this.value) - 2 * Math.sqrt(this.stiff) * this.#speed) * dt
       this.value += this.#speed * dt
       if (Math.abs(this.target - this.value) < 0.0005 && Math.abs(this.#speed) < 0.005) { this.value = this.target; this.#speed = 0; this.#running = false }

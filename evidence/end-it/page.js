@@ -93,10 +93,15 @@ function element(name, ...inside) {
 }
 
 const many = (count, one, more = `${one}s`) => `${count.toLocaleString("en")} ${count === 1 ? one : more}`;
-const releaseOf = (id) => id.replace("-", " ");
+/** The words of the front page: the app before the update and after it, a snapshot, and copies for the tests. The engine says release, point and world. */
+const APPS = { "release-1": "the old app", "release-2": "the new app" };
+const appOf = (id) => APPS[id] ?? id;
+const STEPS = { "take the point": "take the snapshot", "wait for the point": "wait for the snapshot", copy_world: "make a test copy" };
+const stepOf = (step) => STEPS[step] ?? step;
+const copies = (count) => many(count, "test copy", "test copies");
 
 function where([, when, what]) {
-  const name = `“${what.replaceAll("_", " ")}”`;
+  const name = `“${stepOf(what).replaceAll("_", " ")}”`;
   return {
     before: `just before the call ${name}`,
     after: `the call ${name} was done, and our server had not heard so`,
@@ -107,7 +112,7 @@ function where([, when, what]) {
   }[when] ?? `${when} ${name}`;
 }
 
-const went = { none: "No update had begun, so nothing changes.", old: "It went back, and release 1 is live as before.", new: "It went on, and release 2 is live." };
+const went = { none: "No update had begun, so nothing changes.", old: "It went back, and the old app is live as before.", new: "It went on, and the new app is live." };
 const saved = (count) => (count === 1 ? "The 1 save that got an answer is there." : `All ${count} saves that got an answer are there.`);
 
 /** What the repair did, from the places that it passed. A line stands there only if it happened. */
@@ -116,24 +121,24 @@ function whatItDid(repair) {
   const steps = (when) => [...new Set(repair.filter((one) => one[0] === when).map((one) => one[1]))].filter((step) => step !== "begin");
   const lines = [];
   const add = (count, text) => count && lines.push(text);
-  add(times("after", "go_back"), "Put the live database back to the backup");
+  add(times("after", "go_back"), "Put the live database back to the snapshot");
   const back = steps("undo-recorded"), did = steps("step-recorded");
-  add(back.length, `Took back: ${back.join(", ")}`);
+  add(back.length, `Took back: ${back.map(stepOf).join(", ")}`);
   const worlds = times("after", "copy_world"), tries = times("after", "one_try"), checks = times("after", "run"), removed = times("after", "retire");
-  add(worlds, `Made ${many(worlds, "test world")} from a copy`);
+  add(worlds, `Made ${copies(worlds)} from a snapshot`);
   add(tries, `Built wishes again, in ${many(tries, "try", "tries")}, and ran ${many(checks, "check")}`);
-  add(did.includes("switch"), "Switched everybody to release 2");
-  add(!did.includes("switch") && did.length, `Finished: ${did.join(", ")}`);
+  add(did.includes("switch"), "Switched everybody to the new app");
+  add(!did.includes("switch") && did.length, `Finished: ${did.map(stepOf).join(", ")}`);
   add(removed, `Cleared up ${many(removed, "time")}`);
   lines.push(`It could have died at ${many(repair.length, "more place")} here`);
   return lines;
 }
 
 function whatTheyHave([person, version, release], live) {
-  const on = releaseOf(release);
-  const has = version === "main" ? `the normal app, on ${on}`
-    : release === live ? `their version, on ${on}`
-    : live === "release-2" ? `their old version, on ${on}, tested with the new data`
+  const on = appOf(release);
+  const has = version === "main" ? `the normal app, ${on.replace(/app$/, "one")}`
+    : release === live ? `their version on ${on}`
+    : live === "release-2" ? `their old version on ${on}, tested with the new data`
     : bad(`a version for ${on}, which is not live`);
   const line = element("span", b(NAMES[person] ?? person), " has ", has);
   line.dataset.person = person;
@@ -147,7 +152,7 @@ function partsOf(list) {
   const last = (when, what) => list.findLastIndex((one) => one[1] === when && one[2] === what);
   const begins = [
     ["copy", "copy", 0.16, 0],
-    ["build and test each wish", "test", 0.24, last("step-recorded", "remove the school's machine") + 1],
+    ["move and compare each wish", "move", 0.24, last("step-recorded", "remove the school's machine") + 1],
     ["switch", "switch", 0.5, last("step-before", "begin")],
     ["clear up", "clear", 0.1, last("step-before", "let pages in and clear up")],
   ];
@@ -241,10 +246,10 @@ function showEnd({ place, how, died, repair, after, saves }) {
   const gone = `${many(lost, "save")} that got an answer ${lost === 1 ? "is" : "are"} gone.`;
   const people = after.people.map((one) => whatTheyHave(one, after.release));
   const count = element("span", `${many(saves.answered, "save")} answered, `, lost ? bad(`${lost} lost`) : "every one is there");
-  const worlds = `${many(after.machines, "app machine")}, ${many(after.test_worlds, "test world")}, ${many(after.snapshots, "snapshot")}`;
+  const worlds = `${many(after.machines, "app machine")}, ${copies(after.test_worlds)}, ${many(after.snapshots, "snapshot")}`;
   showResult(place, lost ? "lost" : how, lost ? [bad(gone), ` ${went[how]}`] : [b(went[how]), ` ${saved(saves.answered)}`], [
-    `Live: ${releaseOf(died.release)}`,
-    `${many(died.machines, "app machine")}, ${many(died.test_worlds, "test world")}, ${many(died.snapshots, "snapshot")}`,
+    `Live: ${appOf(died.release)}`,
+    `${many(died.machines, "app machine")}, ${copies(died.test_worlds)}, ${many(died.snapshots, "snapshot")}`,
     died.half_done.length ? `Half done: ${died.half_done.map((one) => one.replace("updates/", "the ")).join(", ")}` : "Nothing was half done",
   ], whatItDid(repair), [...people, count, ...(waited ? [`${waited} more ${waited === 1 ? "was" : "were"} told to wait, because saves were paused`] : []), `Left: ${worlds}`]);
 }
@@ -311,7 +316,7 @@ function sentenceOfAll(count, answered, lost, failed) {
   if (failed.length) wrong.push(bad(`At ${many(failed.length, "place")} a check of our crash tests failed,`), ` first at place ${failed[0][0]}: ${failed[0][1]}. `);
   if (lost) wrong.push(bad(`${many(lost, "save")} of ${total} that got an answer ${lost === 1 ? "is" : "are"} gone, after an end at ${count.lost - failed.length} of the places.`), " Press a red bar.");
   if (wrong.length) return [all, ...wrong];
-  return [all, `It went back to the old release ${many(count.old, "time")}, went on to the new one ${many(count.new, "time")}, and ${many(count.none, "time")} no update had begun. `, b(`All ${total} saves that got an answer are there.`)];
+  return [all, `It went back to the old app ${many(count.old, "time")}, went on to the new one ${many(count.new, "time")}, and ${many(count.none, "time")} no update had begun. `, b(`All ${total} saves that got an answer are there.`)];
 }
 
 // The page
@@ -326,7 +331,7 @@ function begin() {
   sweep.hidden = result.hidden = true;
   hint.hidden = false;
   hint.replaceChildren(...(off.checked
-    ? [bad("The rule is off."), " Saves now get through while the backup is made and the release is switched."]
+    ? [bad("The rule is off."), " Saves now get through while the snapshot is taken and everybody is switched."]
     : [`There are ${places.length} places in this update where our server can die.`]));
   draw();
 }

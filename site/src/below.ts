@@ -23,7 +23,7 @@ class Field {
   run(seconds: number): void { this.now = calm.matches ? seconds : 0; this.#until = seconds; this.#last = performance.now(); this.ask() }
   ask(): void { if (!this.#asked) this.#asked = requestAnimationFrame((t) => this.#frame(t)) }
   #frame(t: number): void {
-    this.#asked = 0; if (this.now < this.#until) this.now = Math.min(this.#until, this.now + Math.min(0.05, (t - this.#last) / 1000)); this.#last = t
+    this.#asked = 0; if (this.now < this.#until) this.now = Math.min(this.#until, this.now + Math.max(0, Math.min(0.05, (t - this.#last) / 1000))); this.#last = t
     const d = Math.min(2, devicePixelRatio || 1); this.g.setTransform(d, 0, 0, d, 0, 0); this.g.clearRect(0, 0, this.W, this.H); if (this.W) this.draw()
     if (this.now < this.#until) this.ask()
   }
