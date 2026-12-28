@@ -77,7 +77,12 @@ const SET_PASSWORD: &str = "DO $$ BEGIN
 /// The database at this address, whose password stays the same.
 pub async fn fill(url: &Secret<String>) -> Result<(), StoreError> {
     let pool = Arc::new(Pool::new(url)?);
-    let filled = fill_empty(&pool, Tables::First, Seed::Test, None).await;
+    let filled = async {
+        let tx = pool.write().await?;
+        let filled = fill_school(&tx, Tables::First, Seed::Test).await;
+        tx.finish(filled).await
+    };
+    let filled = filled.await;
     pool.close().await;
     filled
 }
@@ -94,6 +99,18 @@ pub async fn fill_machine(
     limit: Duration,
 ) -> Result<(), StoreError> {
     let tables = Tables::of(release)?;
+    let fill = async |tx: &Tx| fill_school(tx, tables, seed).await;
+    in_machine(tunnels, machine, starting, limit, fill).await
+}
+
+/// All of `fill_machine` but what comes into the database.
+pub(crate) async fn in_machine(
+    tunnels: Arc<dyn Tunnels>,
+    machine: &MachineId,
+    starting: &Secret<String>,
+    limit: Duration,
+    fill: impl AsyncFnOnce(&Tx) -> Result<(), StoreError>,
+) -> Result<(), StoreError> {
     let ours = tunnels.login(machine)?;
     let start = Login {
         password: starting.clone(),
@@ -102,7 +119,13 @@ pub async fn fill_machine(
     let pool = Arc::new(Pool::in_machine(tunnels, machine, &start));
     let filled = async {
         pool.answers(limit).await?;
-        fill_empty(&pool, tables, seed, Some(&ours.password)).await
+        let tx = pool.write().await?;
+        let steps = async {
+            fill(&tx).await?;
+            set_password(&tx, &ours.password).await
+        };
+        let filled = steps.await;
+        tx.finish(filled).await
     };
     let filled = filled.await;
     pool.close().await;
@@ -129,37 +152,29 @@ impl Tables {
     }
 }
 
-/// One transaction.
-async fn fill_empty(
-    pool: &Arc<Pool>,
-    tables: Tables,
-    seed: Seed,
-    password: Option<&Secret<String>>,
-) -> Result<(), StoreError> {
-    let tx = pool.write().await?;
-    let steps = async {
-        school(&tx, seed).await?;
-        if let Tables::Second = tables {
-            change(&tx, v2::CHANGE_ID, v2::CHANGE).await?;
-            tx.batch("the release", IS_SECOND).await?;
-        }
-        match password {
-            Some(password) => set_password(&tx, password).await,
-            None => Ok(()),
-        }
-    };
-    let filled = steps.await;
-    tx.finish(filled).await
+/// In one transaction, which the caller ends.
+async fn fill_school(tx: &Tx, tables: Tables, seed: Seed) -> Result<(), StoreError> {
+    school(tx, seed).await?;
+    if let Tables::Second = tables {
+        change(tx, v2::CHANGE_ID, v2::CHANGE).await?;
+        tx.batch("the release", IS_SECOND).await?;
+    }
+    Ok(())
 }
 
-async fn school(tx: &Tx, seed: Seed) -> Result<(), StoreError> {
-    let seed: Value = serde_json::from_str(seed.text()).map_err(damaged)?;
+pub(crate) async fn must_be_empty(tx: &Tx) -> Result<(), StoreError> {
     let row = tx.row("look for tables", HAS_SOMETHING, &[]).await?;
     let row = row.ok_or_else(|| failed("look for tables", "no answer"))?;
     if get(&row, "something")? {
         let why = "the database is not empty. Nothing was changed";
         return Err(failed("the school", why));
     }
+    Ok(())
+}
+
+async fn school(tx: &Tx, seed: Seed) -> Result<(), StoreError> {
+    let seed: Value = serde_json::from_str(seed.text()).map_err(damaged)?;
+    must_be_empty(tx).await?;
     tx.batch("the tables", SCHEMA).await?;
     for table in TABLES {
         tx.run("the school", table, &[&seed]).await?;

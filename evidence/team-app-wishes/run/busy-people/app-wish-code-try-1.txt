@@ -1,0 +1,28 @@
+CHANGE 1
+FILE pages/people.php
+SEARCH
+        $people[$row['person']['id']] ??= $row['person'] + ['teams' => []];
+REPLACE
+        $people[$row['person']['id']] ??= $row['person'] + ['teams' => [], 'open' => 0, 'late' => 0];
+END
+FILE pages/people.php
+SEARCH
+    uasort($people, fn(array $a, array $b): int => strcoll($a['name'], $b['name']));
+REPLACE
+    foreach ($space->api->items('tasks.list') as $task) {
+        $who = $task['assignee'];
+        if ($who === null || $task['state'] === 'done' || !isset($people[$who])) { continue; }
+        $people[$who]['open']++;
+        if ($task['due'] !== null && $task['due'] < $space->today()) { $people[$who]['late']++; }
+    }
+    // The most open tasks first, and the same number by name.
+    uasort($people, fn(array $a, array $b): int => ($b['open'] <=> $a['open']) ?: strcoll($a['name'], $b['name']));
+END
+FILE pages/people.php
+SEARCH
+                <p><?= h($person['title']) ?></p>
+REPLACE
+                <p><?= h($person['title']) ?></p>
+                <p><?= h($person['open'] . ' open, ' . $person['late'] . ' late') ?></p>
+END
+DONE

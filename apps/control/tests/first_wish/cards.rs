@@ -67,6 +67,7 @@ fn question(who: &str, wish: &Wish, change: &str) -> Question {
         Role::Teacher => "teacher",
         Role::Pupil => "pupil",
         Role::Parent => "parent",
+        Role::Of(words) => words.as_str(),
     };
     let names = include_str!("../../../../contracts/check/app-names.json");
     parts.extend([

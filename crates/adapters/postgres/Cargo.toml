@@ -30,6 +30,10 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-
 name = "live_database"
 test = false
 
+[[test]]
+name = "app_database"
+test = false
+
 [[example]]
 name = "postgres_fixture"
 path = "tests/support/preflight.rs"

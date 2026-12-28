@@ -679,9 +679,16 @@ State them plainly. The README and the video script are written from this file.
   - A run takes six wishes, but people who send theirs at the same moment can all get in, so there can be a seventh.
   - If a recorded answer ever failed its test, the page would say "We asked the AI three times and got no answer that we could use. Please ask again." Asking again would not help: the demo has one answer for each question, and no second one.
 
-- **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
-  `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran
-  as a separate test with its own data, without our data service.
+- **A second app runs from a package, but only in containers so far** ([spec 10](specs/10-app-packages.md)). Nothing of it has run on
+  virtax. The app is ours too, and its people are invented.
+  - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
+    the page of a wish doesn't say what the AI decided.
+  - Its saves run one after the other, for the whole app. How many a second that allows is not measured.
+  - One `control` runs one app. Several apps are several installations.
+  - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
+    from the shared data can't be built.
+  - Whoever writes the package decides who sees what. We check that its rules fit together, and not that they are wise.
+  - The class app still has its own operations in our program. Pixelfed ran as a separate test with its own data, without our data service.
 
 ## Declare in the submission
 

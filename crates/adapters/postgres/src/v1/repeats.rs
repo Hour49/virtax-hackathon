@@ -3,9 +3,10 @@
 use super::pool::{Tx, damaged, get, number};
 use crate::v2::Asked;
 use serde_json::{Value, json};
+use yours_core::access::Arrived;
 use yours_core::formats::pass::MAX_LIFE;
 use yours_core::formats::save::Save;
-use yours_core::ids::Hash;
+use yours_core::ids::{ActionId, Hash, PersonId, SaveStep};
 use yours_core::ports::live::{DataError, StoreError};
 use yours_core::time::Time;
 
@@ -15,7 +16,8 @@ const STAYS: u64 = 24 * 60 * 60 + MAX_LIFE;
 
 /// The name of a save and the hash of its content.
 pub struct Name<'a> {
-    pub save: &'a Save,
+    person: &'a PersonId,
+    action: &'a ActionId,
     step: i32,
     fingerprint: Hash,
 }
@@ -39,29 +41,43 @@ fn fingerprint(save: &Save, asked: Asked<'_>) -> Result<Hash, StoreError> {
         let part = other.map(|(_, value)| value).or_else(|| save.get(name));
         part.cloned().unwrap_or_default()
     };
-    let mut content = json!({
+    Ok(hash_of(json!({
         "body": part("body"),
         "contract": part("contract"),
         "operation": part("operation"),
         "parameters": part("parameters"),
-    });
+    })))
+}
+
+fn hash_of(mut content: Value) -> Hash {
     // Without this, a crate anywhere in the build could change the order, and with it every hash.
     content.sort_all_objects();
-    Ok(Hash::of(content.to_string().as_bytes()))
+    Hash::of(content.to_string().as_bytes())
 }
 
 impl<'a> Name<'a> {
     pub fn of(save: &'a Save, asked: Asked<'_>) -> Result<Self, StoreError> {
         Ok(Self {
-            save,
+            person: &save.person,
+            action: &save.action,
             step: u16::from(save.step).into(),
             fingerprint: fingerprint(save, asked)?,
         })
     }
 
+    /// A save in the contract of an app package. `content` has the four parts of `contracts/save`.
+    pub fn of_app(from: &'a Arrived, step: SaveStep, content: Value) -> Self {
+        Self {
+            person: from.person(),
+            action: from.action(),
+            step: u16::from(step).into(),
+            fingerprint: hash_of(content),
+        }
+    }
+
     /// Waits for a save with the same name that is still running.
     pub async fn claim(&self, tx: &Tx) -> Result<Claimed, DataError> {
-        let (person, action) = (self.save.person.as_str(), self.save.action.0.as_str());
+        let (person, action) = (self.person.as_str(), self.action.0.as_str());
         let claimed = tx
             .run(
                 "claim the save",
@@ -102,8 +118,8 @@ impl<'a> Name<'a> {
             "UPDATE applied_requests SET status = $4, answer = $5, saved_at = $6
              WHERE person = $1 AND action = $2 AND step = $3",
             &[
-                &self.save.person.as_str(),
-                &self.save.action.0.as_str(),
+                &self.person.as_str(),
+                &self.action.0.as_str(),
                 &self.step,
                 &status,
                 answer,
@@ -123,7 +139,7 @@ impl<'a> Name<'a> {
             "DELETE FROM applied_requests WHERE (person, action, step) IN (
                  SELECT person, action, step FROM applied_requests
                  WHERE person = $1 AND saved_at < $2 LIMIT 20 FOR UPDATE SKIP LOCKED)",
-            &[&self.save.person.as_str(), &since],
+            &[&self.person.as_str(), &since],
         )
         .await?;
         Ok(())

@@ -178,12 +178,14 @@ pub fn next_update(checks: &OwnerChecks) -> String {
     format!("<h2>At the next update</h2>{says}")
 }
 
-fn as_a(role: Role) -> &'static str {
-    match role {
+fn as_a(role: Role) -> String {
+    let role = match role {
         Role::Pupil => "As a pupil",
         Role::Teacher => "As a teacher",
         Role::Parent => "As a parent",
-    }
+        Role::Of(words) => return format!("As {}", words.as_str()),
+    };
+    role.to_owned()
 }
 
 fn what_it_misses(misses: &Misses) -> String {

@@ -98,7 +98,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
         Now::NoWish => {
             let first = Form {
                 label: WHAT,
-                example: around.role.map(example),
+                example: around.role.and_then(example),
                 ..Form::default()
             };
             form(&first, around) + SAFE
@@ -125,7 +125,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
         } => {
             let sent = since.map(|since| format!("You sent it {}. ", ago(around.now.since(since))));
             let sent = sent.unwrap_or_default();
-            let steps = steps(*at, *try_number);
+            let steps = steps(*at, *try_number, around.role);
             format!("{}{steps}<p>{sent}It can take a while.</p>", quote(words))
         }
         Now::Waits { words } => quote(words) + WAITS,
@@ -170,13 +170,14 @@ fn kept(apps: &[App]) -> &'static str {
     }
 }
 
-/// For the first wish.
-fn example(role: Role) -> &'static str {
-    match role {
+/// For the first wish. We don't know what somebody in an app package could want.
+fn example(role: Role) -> Option<&'static str> {
+    Some(match role {
         Role::Pupil => "Split long tasks into short steps and let me tick them off.",
         Role::Teacher => "Show me who has missed two deadlines in a row.",
         Role::Parent => "Show me one page with everything for this week.",
-    }
+        Role::Of(_) => return None,
+    })
 }
 
 /// What became of a wish (`told` is markup), and the form with its words, so that nobody has to type them twice.
@@ -248,18 +249,24 @@ const STEPS: [(At, &str, &str, &str); 4] = [
     ),
 ];
 
-fn steps(at: At, try_number: u8) -> String {
+fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
+    // Only an app package has such roles.
+    let is_school = !matches!(role, Some(Role::Of(_)));
+    let named = |text: &str| match is_school {
+        true => text.to_owned(),
+        false => text.replace("in an invented school", "with invented people"),
+    };
     let mut lines = String::new();
     let mut is_done = true;
     for (step, done, doing, later) in STEPS {
         let (kind, mark, text) = if step == at {
             is_done = false;
-            let text = one_more_try(at, try_number).unwrap_or_else(|| doing.to_owned());
+            let text = one_more_try(at, try_number).unwrap_or_else(|| named(doing));
             (" class=\"now\" aria-current=\"step\"", "●", text)
         } else if is_done {
             ("", "✓", done.to_owned())
         } else {
-            (" class=\"later\"", "○", later.to_owned())
+            (" class=\"later\"", "○", named(later))
         };
         lines += &format!("<li{kind}><span aria-hidden=\"true\">{mark}</span>{text}</li>");
     }

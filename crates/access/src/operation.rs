@@ -3,8 +3,10 @@
 
 use serde_json::Value;
 use std::fmt;
+use yours_core::app::{AppRead, AppWrite};
 use yours_core::formats::class_app_v1::{Read, Write};
 use yours_core::formats::class_app_v2;
+use yours_core::formats::release::ContractName;
 use yours_core::ids::{FormId, SaveStep};
 use yours_core::ports::live::Saved;
 
@@ -25,6 +27,17 @@ pub enum Operation {
         form: FormId,
         write: class_app_v2::Write,
     },
+    /// The same two in the contract of an app package. Every check is the same.
+    ReadApp {
+        contract: ContractName,
+        read: AppRead,
+    },
+    SaveApp {
+        contract: ContractName,
+        step: SaveStep,
+        form: FormId,
+        write: AppWrite,
+    },
 }
 
 #[derive(Clone, PartialEq)]
@@ -40,6 +53,8 @@ impl fmt::Debug for Operation {
             Self::Save { .. } => "Save([hidden])",
             Self::ReadV2(_) => "ReadV2([hidden])",
             Self::SaveV2 { .. } => "SaveV2([hidden])",
+            Self::ReadApp { .. } => "ReadApp([hidden])",
+            Self::SaveApp { .. } => "SaveApp([hidden])",
         })
     }
 }

@@ -9,7 +9,7 @@ use yours_core::formats::check::{
     SceneNumber, Status, Step, StepKind, StepNumber,
 };
 use yours_core::formats::{FormatOne, Route};
-use yours_core::ids::FamilyId;
+use yours_core::ids::{FamilyId, PersonId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::guest::{self, DialError, Method, PageRequest};
 use yours_core::ports::versions::{
@@ -35,6 +35,20 @@ impl Runner {
     /// Reads the app's names and the test people from `contracts/`. Both files are built in.
     pub fn new(observations: Arc<dyn Observations>) -> Result<Self, serde_json::Error> {
         let known = Known::read()?;
+        Ok(Self {
+            known,
+            observations,
+        })
+    }
+
+    /// For the app of a package: the names that it keeps, as a document like `contracts/check/app-names.json`, and the
+    /// people of its test data. Nothing of the class app is known then.
+    pub fn of(
+        names: &str,
+        people: impl IntoIterator<Item = PersonId>,
+        observations: Arc<dyn Observations>,
+    ) -> Result<Self, serde_json::Error> {
+        let known = Known::of(names, people)?;
         Ok(Self {
             known,
             observations,

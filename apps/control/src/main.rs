@@ -107,11 +107,10 @@ async fn run() -> Result<(), StartError> {
         .map_err(|_| StartError::Listen { part: "data" })?;
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
-    let steps = Arc::new(StartSteps::default());
-    let sites = starting(&steps);
+    let steps = Arc::new(StartSteps::of(settings.package.is_some()));
     let meanwhile = Entrance {
         door: Box::new(meanwhile),
-        site: Arc::new(Public::new(&settings.host, sites)),
+        site: Arc::new(Public::new(&settings.host, starting(&steps))),
     };
     let waiting = Waiting::start(meanwhile, settings.limits);
     let parts = tokio::select! {
@@ -128,7 +127,9 @@ async fn run() -> Result<(), StartError> {
         },
         Entrance {
             door: Box::new(data),
-            site: Arc::new(DataEndpoint::new(parts.doorman_key, parts.access)),
+            site: Arc::new(
+                DataEndpoint::new(parts.doorman_key, parts.access).with_app(parts.contract),
+            ),
         },
         parts.work,
         settings.limits,

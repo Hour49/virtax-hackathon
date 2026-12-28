@@ -1,4 +1,5 @@
-//! The class-app-v1 endpoint, authenticated before decoding any operation.
+//! The address for data: of the class app, or of an app package. Each request is authenticated before decoding any
+//! operation.
 
 use super::data_request as request;
 use super::refusals::Refusals;
@@ -11,6 +12,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::time::Duration;
 use yours_access::{Access, Output};
+use yours_core::app::Contract;
 use yours_core::ids::MachineId;
 use yours_core::ports::live::Saved;
 use yours_core::secret::Secret;
@@ -25,6 +27,8 @@ const READ_TIME: Duration = Duration::from_millis(1500);
 pub struct DataEndpoint {
     key: Secret<String>,
     access: Arc<Access>,
+    /// The contract of the package. Without it, the addresses are those of the class app.
+    app: Option<Arc<Contract>>,
     refusals: Refusals,
 }
 
@@ -58,8 +62,15 @@ impl DataEndpoint {
         Self {
             key,
             access,
+            app: None,
             refusals: Refusals::default(),
         }
+    }
+
+    /// The same contract as the one of the store. `None`: the class app.
+    pub fn with_app(mut self, app: impl Into<Option<Arc<Contract>>>) -> Self {
+        self.app = app.into();
+        self
     }
 
     fn authenticate(&self, headers: &HeaderMap) -> Result<(), Error> {
@@ -80,7 +91,11 @@ impl DataEndpoint {
         // The answer is the same refusal, whatever becomes of the line. A panic has its own line already.
         let say = || self.refusals.say(machine, error, self.access.now());
         let _ = catch_unwind(AssertUnwindSafe(say));
-        refused()
+        if let Error::Access(error) = error {
+            said(error)
+        } else {
+            refused()
+        }
     }
 
     /// For the log. Without the right key, the name is only a claim.
@@ -97,8 +112,8 @@ impl DataEndpoint {
             return Err(Error::Pass);
         }
         let pass = Secret::new(pass.to_owned());
-        let operation = request::operation(&request)?;
-        let status = request::status(&operation);
+        let operation = request::operation(&request, self.app.as_deref())?;
+        let status = request::status(&operation, self.app.as_deref());
         // Begins with its first look, as `execute_within` wants it.
         let time_is_up = Box::pin(async { tokio::time::sleep(READ_TIME).await });
         let output = self
@@ -161,12 +176,14 @@ fn json_response(
 }
 
 fn refused() -> Response<Vec<u8>> {
-    let guest = yours_access::Error::OtherForm.guest();
-    json_response(
-        guest.body.into_bytes(),
-        StatusCode::FORBIDDEN,
-        "application/json",
-    )
+    said(&yours_access::Error::OtherForm)
+}
+
+/// What a machine hears: the one refusal, or that somebody else has changed the row.
+fn said(error: &yours_access::Error) -> Response<Vec<u8>> {
+    let guest = error.guest();
+    let status = StatusCode::from_u16(guest.status).unwrap_or(StatusCode::FORBIDDEN);
+    json_response(guest.body.into_bytes(), status, "application/json")
 }
 
 fn answer(output: Output, status: StatusCode) -> Result<Response<Vec<u8>>, Error> {
@@ -186,4 +203,127 @@ fn answer(output: Output, status: StatusCode) -> Result<Response<Vec<u8>>, Error
         status,
         "application/json; charset=utf-8",
     ))
+}
+
+/// An app package at the real address, with the fakes behind it.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+    use yours_access::ActivePage;
+    use yours_core::ids::FormId;
+    use yours_core::ports::ledger::Ledger;
+    use yours_core::serves::World;
+    use yours_testkit::build::Visitor;
+    use yours_testkit::ledger::FakeLedger;
+    use yours_testkit::live::FakeLive;
+    use yours_testkit::system::FakeClock;
+    use yours_testkit::{club, run};
+
+    const KEY: &str = "the key of the doorman";
+
+    /// One page of this person with one request, and what the app hears.
+    fn ask(live: &Arc<FakeLive>, who: &str, line: (&str, &str), body: &Value) -> (u16, Value) {
+        let visitor = Visitor::new(who).sends(&format!("{line:?}{body}"));
+        let ledger = Arc::new(FakeLedger::default());
+        run(ledger.save_machine(&visitor.machine())).unwrap();
+        let clock = Arc::new(FakeClock::new(visitor.now));
+        let key = Secret::new([5; 32]);
+        let access = Access::new(key, clock, ledger, live.clone(), vec![]);
+        let access = Arc::new(access.with_app(live.clone()));
+        let form = "b".repeat(32);
+        let page = ActivePage {
+            pass: visitor.pass(),
+            world: World::Live,
+            may_write: true,
+            form: Some(FormId::new(form.as_str()).unwrap()),
+            fixed_time: None,
+        };
+        let wire = access.open(page).unwrap();
+        let door = DataEndpoint::new(Secret::new(KEY.to_owned()), access);
+        let door = door.with_app(Arc::new(club::contract()));
+        let (method, address) = line;
+        let mut request = Request::builder()
+            .method(method)
+            .uri(address)
+            .header(KEY_HEADER, KEY)
+            .header(MACHINE_HEADER, "machine-1")
+            .header("x-app-pass", wire.expose());
+        let mut bytes = Vec::new();
+        if method != "GET" {
+            request = request
+                .header("x-app-step", "1")
+                .header("x-app-form-id", form)
+                .header("content-type", "application/json; charset=utf-8");
+            bytes = body.to_string().into_bytes();
+        }
+        let answer = run(async { Ok::<_, ()>(door.answer(request.body(bytes).unwrap()).await) });
+        let answer = answer.unwrap();
+        let told = serde_json::from_slice(answer.body()).unwrap_or_default();
+        (answer.status().as_u16(), told)
+    }
+
+    fn club_live() -> Arc<FakeLive> {
+        let live = FakeLive::default();
+        let release = Visitor::new("ada").release;
+        let contract = Arc::new(club::contract());
+        live.add_app(World::Live, contract, &club::data(), release);
+        Arc::new(live)
+    }
+
+    #[test]
+    fn a_package_has_the_addresses_of_its_contract_and_one_answer_of_its_own() {
+        let live = club_live();
+        let refused = (403, json!({ "error": "refused" }));
+        let none = Value::Null;
+        let (status, me) = ask(&live, "cy", ("GET", "/v1/me.get"), &none);
+        assert_eq!((status, &me["groups"][1]["role"]), (200, &json!("player")));
+        let (_, games) = ask(&live, "bo", ("GET", "/v1/games.list?state=planned"), &none);
+        assert_eq!(games["items"].as_array().unwrap().len(), 2);
+
+        let move_it = ("POST", "/v1/games.state");
+        let moved = json!({ "id": 1, "from": "played", "state": "lost" });
+        assert_eq!(ask(&live, "bo", move_it, &moved).0, 200);
+        let late = json!({ "id": 1, "from": "played", "state": "planned" });
+        let changed = (409, json!({ "error": "changed" }));
+        assert_eq!(ask(&live, "ada", move_it, &late), changed);
+        // Without the right, nobody learns that it has changed.
+        assert_eq!(ask(&live, "cy", move_it, &late), refused);
+        let entry = json!({ "text": "Tired." });
+        assert_eq!(
+            ask(&live, "bo", ("POST", "/v1/diary.create"), &entry).0,
+            201
+        );
+
+        for line in [
+            ("GET", "/v2/me.get"),
+            ("GET", "/v1/me"),
+            ("GET", "/v1/assignments"),
+            ("GET", "/v1/games.list?title=x"),
+            ("GET", "/v1/me.get?x=1"),
+            ("GET", "/v1/diary.create"),
+            ("POST", "/v1/games.list"),
+            ("PUT", "/v1/games.state"),
+        ] {
+            assert_eq!(ask(&live, "ada", line, &moved), refused, "{line:?}");
+        }
+        let more = json!({ "text": "Tired.", "author": "ada" });
+        assert_eq!(
+            ask(&live, "bo", ("POST", "/v1/diary.create"), &more),
+            refused
+        );
+    }
+
+    #[test]
+    fn a_small_record_of_a_package_has_one_address() {
+        let club = club::contract();
+        let is_known = |address: &str| {
+            let request = Request::builder().uri(address).body(Vec::new()).unwrap();
+            request::operation(&request, Some(&club)).is_ok()
+        };
+        assert!(is_known("/v1/extras/family-steps/one"));
+        for other in ["/v1//extras", "/v1extras", "//v1/extras", "/v1/extras/"] {
+            assert!(!is_known(&format!("{other}/family-steps/one")), "{other}");
+        }
+    }
 }

@@ -157,6 +157,7 @@ fn addresses_and_methods_that_contract_2_does_not_have_are_refused() {
         "/v2/messages?teacher_only=true",
         "/v2/me?all=1",
         "/v2/submissions?assignment=02",
+        "/v2extras/family-steps/assignment-5.step-1",
         "/v2/extras/another-family/a",
     ] {
         assert_refused(&room.send(room.read(target)), target);

@@ -1,6 +1,7 @@
 //! IDs, types, pure rules, state machines, ports and the operation runner. No input or output.
 
 pub mod access;
+pub mod app;
 pub mod choice;
 pub mod files;
 pub mod formats;

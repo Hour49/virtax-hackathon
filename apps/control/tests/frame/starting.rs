@@ -170,3 +170,21 @@ fn the_page_shows_no_time_and_no_percentage() {
         }
     });
 }
+
+/// The class app is the only school.
+#[test]
+fn the_start_of_an_app_package_speaks_of_no_school() {
+    play(async {
+        for is_package in [true, false] {
+            let steps = Arc::new(StartSteps::of(is_package));
+            let page = Starting {
+                ids: Arc::new(FakeIds::default()),
+                steps: steps.clone(),
+            };
+            let start = Start { steps, page };
+            start.steps.begins(StartStep::App);
+            let html = start.html("app.localhost").await;
+            assert_eq!(html.contains("school"), !is_package, "{html}");
+        }
+    });
+}
