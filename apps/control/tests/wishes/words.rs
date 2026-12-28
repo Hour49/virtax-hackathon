@@ -607,6 +607,12 @@ What should your app do for you?
 What should your app do for you?
 [And a clock.]
 {send}"),
+    ("something that nobody sees", Says::NotUnderstood, "
+# Make a wish
+! There were characters in your words that nobody can see. We took them out. Read your wish and send it again.
+What should your app do for you?
+[And a clock.]
+{send}"),
     ("a form from another session", Says::NotPossible, "
 # Make a wish
 ! This page was too old, so your wish was not sent. Send it again.
@@ -1131,6 +1137,7 @@ fn answer(name: &str) -> ManagePage<'static> {
         "on an old version" => not_here(NotHere::OldVersion),
         "nothing typed" => not_sent("", NotSent::Empty),
         "too long" => not_sent(typed, NotSent::TooLong),
+        "something that nobody sees" => not_sent(typed, NotSent::Unseen),
         "a form from another session" => not_sent(typed, NotSent::TooOld),
         "did it arrive?" => not_sent(typed, NotSent::NoAnswer),
         "signed out" => made(&Shows::SignedOut { typed }),

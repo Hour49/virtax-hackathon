@@ -116,7 +116,7 @@ Open http://app.localhost:{port} in three places. All private windows of one bro
   2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"
   3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
 
-Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+Then make a wish. No AI is asked: the answers were recorded on 24 and 28 December 2026.
   4  sign Toma out       choose Iona Mără    \"Make a wish\", and type: {wish}
 
 {READY}
