@@ -9,20 +9,19 @@ $handler = static function (Workspace $space): string
     if (!is_string($month) || !valid_day($month . '-01')) { $month = substr($space->now, 0, 7); }
     $first = new DateTimeImmutable($month . '-01');
     $entries = calendar_entries($space->api->items('dates.list'), $space->api->items('tasks.list'));
+    page_heading($first->format('F Y'), 'Calendar');
     ?>
-    <div class="heading-row">
-        <?php page_heading($first->format('F Y'), 'Calendar'); ?>
-        <div class="actions">
-            <a class="button quiet" href="/calendar?month=<?= h($first->modify('-1 month')->format('Y-m')) ?>">Earlier</a>
-            <a class="button quiet" href="/calendar?month=<?= h($first->modify('+1 month')->format('Y-m')) ?>">Later</a>
-            <?php if ($space->working_teams()): ?>
-            <a class="button" href="/new-date">New date</a>
-            <?php endif; ?>
-        </div>
-    </div>
+    <p class="top-actions">
+        <a class="button quiet" href="/calendar?month=<?= h($first->modify('-1 month')->format('Y-m')) ?>">Earlier</a>
+        <a class="button quiet" href="/calendar?month=<?= h($first->modify('+1 month')->format('Y-m')) ?>">Later</a>
+        <?php if ($space->working_teams()): ?>
+        <a class="button" href="/new-date">New date</a>
+        <?php endif; ?>
+    </p>
     <ol class="month">
         <?php foreach (month_days($month) as $day): ?>
-        <?php $class = (str_starts_with($day, $month) ? '' : ' outside') . ($day === $space->today() ? ' today' : '') . (isset($entries[$day]) ? '' : ' free'); ?>
+        <?php $class = str_starts_with($day, $month) ? '' : ' outside'; ?>
+        <?php $class .= ($day === $space->today() ? ' today' : '') . (isset($entries[$day]) ? '' : ' free'); ?>
         <li class="day<?= h($class) ?>" id="day-<?= h($day) ?>">
             <h2>
                 <span class="weekday"><?= h((new DateTimeImmutable($day))->format('D')) ?></span>

@@ -92,10 +92,17 @@ class Store:
             right(write['who'] and len(named) == len(set(named)) and set(named) <= set(table['fields']), name)
             if kind == 'insert':
                 right(table['id'] == 'number' and set(named) == set(table['fields']), name + ': every field once')
+                for rule in write['who'] if isinstance(write['who'], list) else [write['who']]:
+                    for field in rule.get('person', []):
+                        right(write['set'].get(field) == 'person' and not self.has_group(table), name + ': rows of their own')
                 right('person' in write['set'].values() and 'now' in write['set'].values(), name + ': who and when')
             if 'also' in write:
                 only(write['also'], ['insert', 'set'])
                 right(set(write['also']['set']) == set(self.tables[write['also']['insert']]['fields']), name + ': also')
+
+    def has_group(self, table):
+        groups = self.tables[self.scope['table']]['fields'][self.scope['group']]['to']
+        return any(field['type'] == 'ref' and field['to'] == groups for field in table['fields'].values())
 
     def load(self, data):
         for name, table in self.tables.items():
@@ -166,7 +173,8 @@ class Store:
             if 'group' in rule:
                 if self.roles(person, self.value(rule['group'], person, body, row, table)) & set(rule['roles']):
                     return True
-            elif any(row[field] == person for field in rule['person']):
+            # In an insert there is no row yet. check_contract() has seen that these fields are set to this person.
+            elif row is None or any(row[field] == person for field in rule['person']):
                 return True
         return False
 
@@ -241,7 +249,8 @@ class Store:
             elif 'not_me' in rule:
                 need(get(rule['not_me']) != person, 'must: not me')
             else:
-                need(get(rule['later'][0]) > get(rule['later'][1]), 'must: later')
+                late, early = map(get, rule['later'])
+                need(late is None or early is None or late > early, 'must: later')
         row = dict(before) if update else {'id': max(self.rows[table], default=0) + 1}
         row |= {field: body[field] for field in write['input']}
         row |= {field: self.value(source, person, body, before, table) for field, source in write['set'].items()}

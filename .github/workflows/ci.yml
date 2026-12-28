@@ -242,6 +242,23 @@ jobs:
           test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  team-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The app in containers, and people who use it over HTTP
+        run: guests/team-app/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: Tests ran in both groups and none was skipped
+        run: |
+          test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 2
+          if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
+
   # It builds all of `control` too: 5 to 10 minutes without a cache (calculated), and its tests may take 5.
   release-checks:
     runs-on: ubuntu-24.04

@@ -20,13 +20,7 @@ $handler = static function (Workspace $space): string
     ?>
     <ul class="tiles">
         <?php foreach ($space->projects() as $project): ?>
-        <?php if ($project['team'] !== $team['id']) { continue; } ?>
-        <li class="tile <?= h(tone($team['id'])) ?>" id="project-<?= h($project['id']) ?>">
-            <h2>
-                <a href="/board?project=<?= h($project['id']) ?>"><?= h($project['name']) ?></a>
-            </h2>
-            <?php state_bar(array_filter($tasks, fn(array $task): bool => $task['project'] === $project['id'])); ?>
-        </li>
+        <?php if ($project['team'] === $team['id']) { project_tile($project, $tasks, 'h2'); } ?>
         <?php endforeach; ?>
     </ul>
     <section class="section" id="members">

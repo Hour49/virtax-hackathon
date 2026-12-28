@@ -27,8 +27,9 @@ function calendar_entries(array $dates, array $tasks): array
         $entries[$date['day']][] = ['kind' => $date['kind'], 'title' => $date['title'], 'team' => $date['team'], 'task' => null, 'id' => $date['id']];
     }
     foreach ($tasks as $task) {
-        if ($task['due'] === null || $task['state'] === 'done') { continue; }
-        $entries[$task['due']][] = ['kind' => 'task', 'title' => $task['title'], 'team' => $task['team'], 'task' => $task['id'], 'id' => $task['id']];
+        if ($task['due'] === null) { continue; }
+        $kind = $task['state'] === 'done' ? 'task finished' : 'task';
+        $entries[$task['due']][] = ['kind' => $kind, 'title' => $task['title'], 'team' => $task['team'], 'task' => $task['id'], 'id' => $task['id']];
     }
     ksort($entries);
     return $entries;

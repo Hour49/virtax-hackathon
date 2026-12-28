@@ -10,9 +10,13 @@ function activity_feed(array $activity, array $titles, Workspace $space): void
     foreach (array_reverse($activity) as $entry) {
         $on = substr($entry['at'], 0, 10);
         if ($on !== $day) {
-            if ($day !== '') { echo '</ol>'; }
+            if ($day !== '') {
+                echo '</ol>';
+                echo '</section>';
+            }
             $day = $on;
-            echo '<h2 class="feed-day">' . h($on === $space->today() ? 'Today' : day($on, $space->now)) . '</h2>';
+            echo '<section class="feed-day">';
+            echo '<h2>' . h($on === $space->today() ? 'Today' : day($on, $space->now)) . '</h2>';
             echo '<ol class="feed">';
         }
         $name = $space->name($entry['person']);
@@ -26,5 +30,8 @@ function activity_feed(array $activity, array $titles, Workspace $space): void
         echo '<time datetime="' . h($entry['at']) . '">' . h(substr($entry['at'], 11, 5)) . '</time>';
         echo '</li>';
     }
-    if ($day !== '') { echo '</ol>'; }
+    if ($day !== '') {
+        echo '</ol>';
+        echo '</section>';
+    }
 }

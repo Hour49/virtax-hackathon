@@ -14,7 +14,8 @@ $handler = static function (Workspace $space): string
         $save = posted('save');
         if ($save === 'move') {
             check_choice($errors, 'state', 'State', TASK_STATES);
-            save_or_error(fn(): array => $space->api->save('tasks.move', ['id' => $id, 'from' => posted('from'), 'state' => posted('state')]), $address, $errors);
+            $body = ['id' => $id, 'from' => posted('from'), 'state' => posted('state')];
+            save_or_error(fn(): array => $space->api->save('tasks.move', $body), $address, $errors);
         } elseif ($save === 'assign') {
             check_choice($errors, 'assignee', 'Who does it', $workers);
             $body = ['id' => $id, 'from' => posted('from') ?: null, 'assignee' => posted('assignee') ?: null];
@@ -33,9 +34,9 @@ $handler = static function (Workspace $space): string
     <p class="above">
         <a href="/board?project=<?= h($project['id']) ?>"><?= h($project['name']) ?></a>
     </p>
+    <h1><?= h($task['title']) ?></h1>
     <article class="columns task" id="task-<?= h($id) ?>">
         <div>
-            <h1><?= h($task['title']) ?></h1>
             <p class="facts"><?= state_label($task['state']) . priority_label($task['priority']) . due_label($task, $space->now) ?></p>
             <?php if ($task['details'] !== ''): ?>
             <p class="prose details"><?= h($task['details']) ?></p>

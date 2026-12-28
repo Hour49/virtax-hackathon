@@ -15,14 +15,16 @@ function icon(string $name): string
         'projects' => 'M3 4h4v12H3zM8.5 4h4v8h-4zM14 4h3v5h-3z',
         'calendar' => 'M3.5 5h13v11.5h-13zM3.5 8.5h13M7 3v3.5M13 3v3.5',
         'activity' => 'M2.5 11H6l2.5-6.5 3.5 11 2.5-4.5h3',
-        'people' => 'M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 16.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5M13 4a3 3 0 0 1 0 5.500M15 12c1.800.6 3 2.300 3 4.500',
+        'people' => 'M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 16.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5M13 4a3 3 0 0 1 0 5.500M15 12c1.8.6 3 2.3 3 4.5',
         'workload' => 'M3 16.5h14M5 13V9M10 13V4M15 13V7',
-        'late' => 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM10 6.5V10l2.500 1.500',
-        'comment' => 'M3.5 4.500h13v9H10l-3.500 3v-3h-3z',
-        'arrow' => 'M4 10h11M11 5.500 15.500 10 11 14.500',
+        'late' => 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM10 6.5V10l2.5 1.5',
+        'comment' => 'M3.5 4.500h13v9H10l-3.5 3v-3h-3z',
+        'arrow' => 'M4 10h11M11 5.5 15.5 10 11 14.5',
         'other' => 'M4 5h12v10H4zM4 9h12',
     ];
-    return '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="' . ($paths[$name] ?? $paths['other']) . '"/></svg>';
+    return '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
+        . '<path d="' . ($paths[$name] ?? $paths['other']) . '"/>'
+        . '</svg>';
 }
 
 function avatar(string $id, string $name, string $size = ''): string
@@ -82,7 +84,7 @@ function layout(string $title, ?Workspace $space, array $pages, string $current,
     echo '<header class="side">';
     echo '<a class="brand" href="/">';
     echo '<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">';
-    echo '<path d="M3 13c4.300 0 4.300-4 8.700-4s4.300 4 8.600 4 4.400-4 8.700-4M3 22c4.300 0 4.300-4 8.700-4s4.300 4 8.600 4 4.400-4 8.700-4"/>';
+    echo '<path d="M3 13c4.3 0 4.3-4 8.7-4s4.3 4 8.6 4 4.4-4 8.7-4M3 22c4.3 0 4.3-4 8.7-4s4.3 4 8.6 4 4.4-4 8.7-4"/>';
     echo '</svg>';
     echo '<span>Tidewater</span>';
     echo '</a>';

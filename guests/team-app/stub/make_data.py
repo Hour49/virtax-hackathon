@@ -227,6 +227,11 @@ def day(offset):
     return (NOW + timedelta(days=int(offset))).strftime('%Y-%m-%d')
 
 
+def at_work(days_ago, number):
+    """Some moment between 8:00 and 18:00 on that day."""
+    return (NOW - timedelta(days=days_ago)).replace(hour=8) + timedelta(minutes=number * 47 % 600)
+
+
 def make():
     people, members = [], []
     for line in PEOPLE.strip().splitlines():
@@ -251,8 +256,8 @@ def make():
         state, priority, due, who = head.split()
         project, number = projects[-1], len(tasks) + 1
         maker = project['created_by']
-        made = NOW - timedelta(days=30 - number % 9, hours=number % 7, minutes=number * 7 % 60)
-        moved = NOW - timedelta(days=number % 6, hours=1 + number % 5, minutes=number * 13 % 60) if state != 'todo' else made
+        made = at_work(30 - number % 9, number)
+        moved = at_work(1 + number % 6, number * 3) if state != 'todo' else made
         who = None if who == '-' else who
         assert who is None or (project['team'], who) in working, (title, who)
         assert (project['team'], maker) in working, (title, maker)
@@ -267,9 +272,10 @@ def make():
         start, author, text = line.split('|')
         task, = [t for t in tasks if t['title'].startswith(start)]
         assert any(m['team'] == task['team'] and m['person'] == author for m in members), line
-        comments.append({'id': number, 'team': task['team'], 'task': task['id'], 'author': author, 'text': text,
-                         'created_at': stamp(NOW - timedelta(hours=(30 - number) * 5, minutes=number * 11 % 60))})
-        happened(task['team'], task['id'], author, 'commented', None, NOW - timedelta(hours=(30 - number) * 5, minutes=number * 11 % 60))
+        back = len(TALK.strip().splitlines()) - number
+        written = (NOW - timedelta(days=1 + back // 4)).replace(hour=8) + timedelta(minutes=(3 - back % 4) * 140 + number * 7 % 60)
+        comments.append({'id': number, 'team': task['team'], 'task': task['id'], 'author': author, 'text': text, 'created_at': stamp(written)})
+        happened(task['team'], task['id'], author, 'commented', None, written)
     activity.sort(key=lambda row: (row['at'], row['task']))
     dates = []
     for number, line in enumerate(DATES.strip().splitlines(), 1):

@@ -40,7 +40,8 @@ final class DataApi
             'priority' => 'word', 'assignee' => '?word', 'due' => '?day', 'created_by' => 'word', 'created_at' => 'time',
             'changed_by' => 'word', 'changed_at' => 'time'],
         'comments.list' => ['id' => 'number', 'team' => 'word', 'task' => 'number', 'author' => 'word', 'text' => 'text', 'created_at' => 'time'],
-        'dates.list' => ['id' => 'number', 'team' => 'word', 'title' => 'text', 'day' => 'day', 'kind' => 'word', 'created_by' => 'word', 'created_at' => 'time'],
+        'dates.list' => ['id' => 'number', 'team' => 'word', 'title' => 'text', 'day' => 'day', 'kind' => 'word',
+            'created_by' => 'word', 'created_at' => 'time'],
         'activity.list' => ['id' => 'number', 'team' => 'word', 'task' => 'number', 'person' => 'word', 'what' => 'word', 'to' => '?word', 'at' => 'time'],
     ];
     private int $step = 0;
@@ -86,6 +87,9 @@ final class DataApi
             throw new DataFailure(false, $saving);
         }
         try {
+            // {"items": {}} is a wrong answer and no empty list. With arrays alone both would look the same.
+            $wire = json_decode($raw, false, 64, JSON_THROW_ON_ERROR);
+            if (isset($wire->items) && !is_array($wire->items)) { throw new DataFailure(false, $saving); }
             $result = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             throw new DataFailure(false, $saving);

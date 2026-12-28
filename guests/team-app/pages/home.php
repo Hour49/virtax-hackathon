@@ -13,6 +13,11 @@ $handler = static function (Workspace $space): string
     $review = array_filter($tasks, fn(array $task): bool => $task['state'] === 'review' && $task['assignee'] !== $space->id);
     $soon = day_after($space->now, 14);
     $dates = array_filter($space->api->items('dates.list'), fn(array $date): bool => $date['day'] >= $space->today() && $date['day'] <= $soon);
+    // Those with a task of this person come first.
+    $projects = $space->projects();
+    $own = array_column($mine, 'project');
+    uasort($projects, fn(array $a, array $b): int => in_array($b['id'], $own, true) <=> in_array($a['id'], $own, true));
+    $projects = array_slice($projects, 0, 4);
     $activity = array_slice($space->api->items('activity.list'), -6);
 
     errors($errors);
@@ -23,6 +28,12 @@ $handler = static function (Workspace $space): string
             <?php task_list('Your next tasks', array_slice($mine, 0, 5), $space, '/', 'next-tasks'); ?>
             <?php if (!$mine) { empty_state('Nothing is waiting for you', 'A task shows up here when somebody gives it to you.'); } ?>
             <?php task_list('Waiting for a second look', array_slice($review, 0, 5), $space, '', 'waiting'); ?>
+            <section class="section" id="your-projects">
+                <h2>Your projects</h2>
+                <ul class="tiles">
+                    <?php foreach ($projects as $project) { project_tile($project, $tasks); } ?>
+                </ul>
+            </section>
         </div>
         <aside>
             <section class="section" id="next-dates">
@@ -40,9 +51,7 @@ $handler = static function (Workspace $space): string
                     <?php endforeach; ?>
                 </ul>
             </section>
-            <section class="section" id="latest">
-                <?php activity_feed($activity, array_column($tasks, 'title', 'id'), $space); ?>
-            </section>
+            <?php activity_feed($activity, array_column($tasks, 'title', 'id'), $space); ?>
         </aside>
     </div>
     <?php

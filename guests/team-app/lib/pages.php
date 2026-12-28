@@ -56,7 +56,8 @@ function load_libraries(): array
 {
     // Reserve exports even when a damaged module cannot declare them this request.
     $modules = [
-        'task-view' => ['task_title', 'task_card', 'task_row', 'task_list', 'move_button', 'due_label', 'state_label', 'priority_label', 'state_bar'],
+        'task-view' => ['task_title', 'task_card', 'task_row', 'task_list', 'move_button', 'due_label', 'state_label', 'priority_label', 'state_bar',
+            'project_tile'],
         'move-task' => ['move_task'],
         'feed' => ['activity_feed'],
         'calendar' => ['month_days', 'calendar_entries', 'date_kind'],

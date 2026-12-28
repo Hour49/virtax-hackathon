@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "emeka-strand",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Your next tasks"
+            },
+            "contains": "Order two spare generators"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Next two weeks"
+            },
+            "contains": "Walk around the harbour"
+          }
+        },
+        {
+          "follow": {
+            "link": "My tasks"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Order two spare generators"
+          }
+        },
+        {
+          "follow": {
+            "link": "Projects"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Harbour plan"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Posters and website"
+          }
+        },
+        {
+          "follow": {
+            "link": "Calendar"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "follow": {
+            "link": "Activity"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "follow": {
+            "link": "People"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Linnea Croft"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Vera Lockridge"
+          }
+        }
+      ]
+    },
+    {
+      "as": "ravi-menonte",
+      "steps": [
+        {
+          "open": "/projects"
+        },
+        {
+          "follow": {
+            "link": "Harbour plan"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "To do"
+            },
+            "contains": "Check the pontoon for the boat stage"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "New task"
+          }
+        },
+        {
+          "open": "/new-task?project=4"
+        },
+        {
+          "expect_status": 403
+        }
+      ]
+    },
+    {
+      "as": "zofia-klimt",
+      "steps": [
+        {
+          "open": "/projects"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Harbour plan"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Posters and website"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Artist booking"
+          }
+        }
+      ]
+    },
+    {
+      "as": "vera-lockridge",
+      "steps": [
+        {
+          "open": "/board?project=4"
+        },
+        {
+          "expect_status": 404
+        }
+      ]
+    }
+  ]
+}

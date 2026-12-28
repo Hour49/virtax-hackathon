@@ -23,7 +23,8 @@ function due_label(array $task, string $now): string
 {
     if ($task['due'] === null) { return ''; }
     $late = $task['state'] !== 'done' && $task['due'] < substr($now, 0, 10);
-    return '<span class="due' . ($late ? ' late' : '') . '">' . icon($late ? 'late' : 'calendar') . h(day($task['due'], $now)) . ($late ? ' · late' : '') . '</span>';
+    $words = day($task['due'], $now) . ($late ? ' · late' : '');
+    return '<span class="due' . ($late ? ' late' : '') . '">' . icon($late ? 'late' : 'calendar') . h($words) . '</span>';
 }
 
 // The one next step of a task: Start, To review, or Finish.
@@ -95,4 +96,15 @@ function state_bar(array $tasks): void
     }
     echo '</svg>';
     echo '<p class="bar-words">' . h(($counts['done'] ?? 0) . ' of ' . count($tasks) . ' done') . '</p>';
+}
+
+function project_tile(array $project, array $tasks, string $heading = 'h3'): void
+{
+    echo '<li class="tile ' . h(tone($project['team'])) . '" id="project-' . h($project['id']) . '">';
+    echo '<' . $heading . '>';
+    echo '<a href="/board?project=' . h($project['id']) . '">' . h($project['name']) . '</a>';
+    echo '</' . $heading . '>';
+    echo '<p>' . h($project['summary']) . '</p>';
+    state_bar(array_filter($tasks, fn(array $task): bool => $task['project'] === $project['id']));
+    echo '</li>';
 }

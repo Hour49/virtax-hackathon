@@ -29,10 +29,11 @@ function when(string $value): string
     return (new DateTimeImmutable($value))->format('j M Y, H:i') . ' UTC';
 }
 
-// "Thu 31 Dec", or with the year for days in another year than now.
+// "Thu 31 Dec", and with the year if the day is more than half a year away.
 function day(string $value, string $now): string
 {
-    return (new DateTimeImmutable($value))->format(substr($value, 0, 4) === substr($now, 0, 4) ? 'D j M' : 'D j M Y');
+    $date = new DateTimeImmutable(substr($value, 0, 10));
+    return $date->format($date->diff(new DateTimeImmutable(substr($now, 0, 10)))->days > 183 ? 'D j M Y' : 'D j M');
 }
 
 // The day that is this many days after now, as 2026-12-31.
@@ -141,7 +142,9 @@ function errors(array $errors): void
     echo '<h2 id="error-title">Please check this</h2>';
     echo '<ul>';
     foreach ($errors as $key => $message) {
-        echo '<li>' . ($key === 'save' ? h($message) : '<a href="#' . h($key) . '">' . h($message) . '</a>') . '</li>';
+        echo '<li>';
+        echo $key === 'save' ? h($message) : '<a href="#' . h($key) . '">' . h($message) . '</a>';
+        echo '</li>';
     }
     echo '</ul>';
     echo '</section>';
@@ -174,9 +177,7 @@ function empty_state(string $title, string $text): void
 
 function page_heading(string $title, string $above = '', string $lead = ''): void
 {
-    echo '<div class="page-heading">';
     if ($above !== '') { echo '<p class="above">' . h($above) . '</p>'; }
     echo '<h1>' . h($title) . '</h1>';
     if ($lead !== '') { echo '<p class="lead">' . h($lead) . '</p>'; }
-    echo '</div>';
 }
