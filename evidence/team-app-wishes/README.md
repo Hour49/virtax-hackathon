@@ -87,4 +87,4 @@ At commit `30ca1122`: 9 checks, 7 failed ([output](live/team-app-2026-12-28-1149
     apps/control/tests/package-wish.sh ai FOLDER WISH  # one real attempt
     apps/control/tests/package-wish.sh again FOLDER WISH FAILURE.json  # one question for release 2
 
-`run/spent.jsonl` is the ledger of the six questions, and `again/spent.jsonl` the one of the two. On dev1 (16 cores, Debian), in Docker.
+`run/spent.jsonl` is the ledger of the six questions, and `again/spent.jsonl` the one of the two. On our desktop PC (Ryzen 7 9800X3D: 8 cores, 16 threads; Debian), in Docker.
