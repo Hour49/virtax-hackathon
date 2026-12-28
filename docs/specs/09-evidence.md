@@ -328,7 +328,7 @@ Nothing in them is copied or changed after they are made. Two things have to hol
 After the three windows:
 
 ```text
-Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+Then make a wish. No AI is asked: the answers were recorded on 24 and 28 December 2026.
   4  sign Toma out       choose Iona Mără    "Make a wish", and type: Show me one page with everything for this week.
 ```
 
