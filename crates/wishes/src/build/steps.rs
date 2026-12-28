@@ -304,16 +304,22 @@ impl Stand {
         Ok(stand)
     }
 
+    /// A wish from before "Is it okay?" goes straight to its test.
+    fn begun(plan: Plan, app: App) -> Self {
+        if plan.asks_if_okay() {
+            Self::NotJudged { app }
+        } else {
+            Self::Read { app, last: None }
+        }
+    }
+
     /// `None` if no step can say this here.
     fn after(self, plan: Plan, done: Done) -> Option<Self> {
         Some(match (self, done) {
-            (stand, Done::Skipped) => stand,
+            (stand, Done::Skipped) | (stand @ Self::NotJudged { .. }, Done::Unusable(_)) => stand,
             (_, Done::No(no)) => Self::Ended(no),
-            (Self::New, Done::App(app)) if plan.asks_if_okay() => Self::NotJudged { app },
-            (Self::NotJudged { app }, Done::Unusable(_)) => Self::NotJudged { app },
-            (Self::New, Done::App(app)) | (Self::NotJudged { app }, Done::Okay) => {
-                Self::Read { app, last: None }
-            }
+            (Self::New, Done::App(app)) => Self::begun(plan, app),
+            (Self::NotJudged { app }, Done::Okay) => Self::Read { app, last: None },
             (Self::Read { app, .. }, Done::Unusable(last)) => Self::Read {
                 app,
                 last: Some(last),
