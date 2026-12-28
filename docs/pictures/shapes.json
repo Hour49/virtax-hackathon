@@ -1,7 +1,7 @@
 {
  "about": "Written by shapes.mjs from site/src/one-tree.js and site/src/one-diagram.js: change those files, never this one. draw.py reads it. \"okay\" is the drawing with the phase \"Checking your wish\".",
  "from": {
-  "one-tree.js": "0581cb4a7ba8cee5d2fa3ca163b1b6952fab44dd746bc0605bd691d5a5228983",
+  "one-tree.js": "4b12b9741970444cbb3210d1c73101b5aabfb37e671b7baa1ea6d35d2bf8a7c1",
   "one-diagram.js": "fc9867f88726b5cf99ec657ab5a37bb7ef7a33f45902a8c18d5e274bf0df564f"
  },
  "tree": {
