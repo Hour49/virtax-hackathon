@@ -11,6 +11,23 @@ The times are of a nested VM on a busy desktop and not for publishing.
 | `apps/control/tests/whole-wish.sh people` | `control`'s own wiring, Postgres, the class app and Chromium. Containers stand in for virtax, and the AI's answers are stored ones. The "no" to the wish that has to be stopped is one that we wrote ourselves | By hand, some minutes |
 | `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed |
 
+## Somebody else uses the change (spec 13)
+
+```bash
+python3 evidence/golden-1/test_then_shared.py    # the rules, each with made-up worlds that break it. Seconds, no browser
+apps/control/tests/whole-wish.sh shared          # the rehearsal: containers, stored answers, Chromium. No virtax, no AI
+SHARED=yes evidence/golden-1/live.sh             # on virtax, with the AI. The results are called shared-branch-DATE-TIME
+```
+
+`parent-1` makes the wish and keeps it, and nobody says no. Then `parent-1` offers it to others, `teacher-2` (the owner) reads the whole code and opens it, `parent-2` tries it and
+keeps it, and in the end the owner takes it back. `teacher-1` and `pupil-3` are offered nothing, and each sends a made-up request with the right form field.
+`shared.js` only tells what these people saw at seven moments, and `then-shared.sh` decides if it was right, together with the database, the ledger, the files in both machines and virtax's own list.
+
+The answers of the AI to "Is it okay?" and about the test are the kept ones of the run of 28 December (`results/golden-1-2026-12-28-175758`), because those questions are the same to the letter.
+The code and the cards are asked anew. The output says which answers were kept.
+
+**Not run on virtax yet** (28 December 2026). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
+
 ## The second half: the wish goes through an update
 
 ```bash
