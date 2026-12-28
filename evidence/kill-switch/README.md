@@ -16,13 +16,12 @@ One run, the first one of this form: 48 checks, 0 failed, 556 s, virtax 0.1.19, 
 
 - **Killed while the database stood still** (`-killed-pause.ledger`: "stand still: started"): our script heard from virtax that the machine of the database stands still, and stopped `control`. A second later virtax still called the machine `paused`, and wanted it so. Then came `kill -9`. After it the
   machine still stood still. The new `control` let the same machine go on. Release 1 was live, everybody had the version that they had before, and there were as many points as before the update. Each of the 93 saves answered until then was there once.
-  By virtax's events the machine stood still once in this run, for 1,060 ms, and most of that is the second that our script waits (`-events.json`).
+  By virtax's events the machine stood still once in this run, and for longer than in an update without a kill, because our script waited a second (`-events.json`).
 - **Killed before the mark** (`-killed-before.ledger`: "switch: started"): the next start went back to release 1, on another machine of the database, and everybody had their version. Each of 132 answered saves was there once; the 93 are among them.
-- **Killed after the mark** (`-killed-after.ledger`: "let saves in: started"): the next start went forward. Release 2 was live on the same machine of the database. Each of 204 answered saves was there once; the 132 are among them.
-- **At each kill three saves were under way,** made by the script as in the runs below. They got no answer (`unknown` in `-saves.txt`, nine in all), and none is there twice. At the first kill they had come as far as our stopped program.
+- **Killed after the mark** (`-killed-after.ledger`: "let saves in: started"): the next start went forward. Release 2 was live on the same machine of the database. Each of 204 answered saves was there once. That is all of the run: the 132 are among them.
+- **At each kill three saves were under way,** made by the script as in the runs below. They got no answer (`unknown` in `-saves.txt`, nine in all), so nobody learned what became of them, and none is there twice. At the first kill they had come as far as our stopped program.
 - **Who has which version after the third kill** the script itself checks only for Cai: he kept his old version, which was tested as safe. By the ledger at the end (not in this repository) git alone carried Élia's over, and the other three kept their old ones, because no AI was there to build them again.
-- **Conditions:** the load was 0.18 at the start and 7 at most (`-load.txt`), and this computer had 183 open connections at the start. Other programs of this computer's owner ran beside it. No other job of ours was started through our queue meanwhile.
-- **Measured before it,** on a small idle machine in the same VM: in 20 pauses virtax's event reached a program on this computer 0.5 ms late at most (median 0.4; the two clocks can be off by 0.7).
+- **Conditions:** the load was 0.18 at the start and 7 at most (`-load.txt`), the VM was empty (`-vm.txt`), and this computer had 183 open connections at the start. Other programs of this computer's owner ran beside it. No other job of ours was started through our queue meanwhile.
 
 ## 25 December 2026, 07:18, the run of the film (`results/kill-switch-2026-12-25-051828*`, commit ed47bf6f): passed
 
