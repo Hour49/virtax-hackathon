@@ -38,6 +38,11 @@ impl Recording {
         }
     }
 
+    /// The wish may be done (spec 11). Without this answer, no wish gets as far as its test.
+    pub fn okay() -> Self {
+        Self::new("wish-okay", r#"{"answer":"okay"}"#)
+    }
+
     pub fn about(mut self, input_has: &str) -> Self {
         input_has.clone_into(&mut self.input_has);
         self

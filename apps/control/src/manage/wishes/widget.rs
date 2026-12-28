@@ -5,7 +5,7 @@
 
 use super::forms::{Decision, Deed};
 use super::stands::{At, NotHere, Now, Page};
-use super::words::first::{apps, heading, in_line, once_more};
+use super::words::first::{apps, heading, in_line, judged, once_more};
 use super::words::parts::{
     act, bright, card_lines, deed_field, hidden, in_a_field, press, quote, sentence, to_copy,
     where_they_go,
@@ -26,6 +26,8 @@ pub const AGAIN: &str = "again";
 
 const MAKE: &str = "Make a wish";
 const BUILDING: &str = "Building";
+const IS_IT_OKAY: &str = "Is it okay?";
+const READY: &str = "Ready: try it";
 const WHAT: &str = "What should be different?";
 pub const NO_AI: &str = "Wishes need an AI, and none is set up here. Everything else works.";
 pub const ONE_AT_A_TIME: &str =
@@ -239,6 +241,7 @@ fn not_sent(why: NotSent) -> (Says, &'static str) {
     match why {
         NotSent::Empty => (Says::NotUnderstood, "Write your wish first."),
         NotSent::TooLong => (Says::NotUnderstood, TOO_LONG),
+        NotSent::Unseen => (Says::NotUnderstood, UNSEEN),
         NotSent::TooOld => (
             Says::NotPossible,
             "This page was too old, so your wish was not sent. Send it again.",
@@ -248,6 +251,8 @@ fn not_sent(why: NotSent) -> (Says, &'static str) {
 }
 
 pub const TOO_LONG: &str = "That is too long. A wish has at most 4,096 characters.";
+pub const UNSEEN: &str = "There were characters in your words that nobody can see. We took them out. Read your words and \
+                          send them again.";
 
 fn to_manage(text: &'static str, manage: &str) -> String {
     format!("<a class=\"inline\" href=\"{}\">{text}</a>", escape(manage))
@@ -272,8 +277,13 @@ fn about(page: &Page, manage: &str, around: &Around<'_>) -> Piece {
             let below = quote(words) + &in_line(*before) + GO_ON;
             Piece::new("line", BUILDING, "Your wish is in line", below).changes()
         }
-        Now::Working { words, at, .. } => {
-            let below = quote(words) + &steps(*at) + GO_ON;
+        Now::Working {
+            words,
+            at,
+            asks_if_okay,
+            ..
+        } => {
+            let below = quote(words) + &steps(*at, *asks_if_okay) + GO_ON;
             Piece::new("working", BUILDING, "We are on it", below).changes()
         }
         Now::Waits { words } => {
@@ -288,7 +298,7 @@ fn about(page: &Page, manage: &str, around: &Around<'_>) -> Piece {
                 quote(words),
                 act(&[bright("Try it", around.trial)])
             );
-            Piece::new("ready", "Ready: try it", "Ready: try it", below)
+            Piece::new("ready", READY, READY, below)
         }
         Now::Own { .. } | Now::Normal => {
             Piece::new("mine", MAKE, WHAT, form_or_why(WHAT, "", page, around))
@@ -298,7 +308,8 @@ fn about(page: &Page, manage: &str, around: &Around<'_>) -> Piece {
             again("over", told, SAY_IT, words, page, around)
         }
         Now::NotBuilt { words, no } => {
-            again("no", &sentence(no), once_more(no), words, page, around)
+            let told = sentence(no) + judged(no);
+            again("no", &told, once_more(no), words, page, around)
         }
         Now::OutOfDate { words } => {
             let told = sentence(&Problem::Changed);
@@ -336,21 +347,29 @@ fn again(
     Piece::new(state, MAKE, heading(page, around), below)
 }
 
-/// Whether a wish is okay is a step of its own once somebody asks for that (spec 11). Until then nothing here says it.
-fn steps(at: At) -> String {
-    let is_now = match at {
-        At::WritesTest | At::WritesCode | At::RunsTest | At::GetsReady => BUILDING,
+/// `asks_if_okay` is that of `Now::Working`: nothing here says that we looked at a wish if nobody did.
+fn steps(at: At, asks_if_okay: bool) -> String {
+    // Not "okay": a later step can still say no.
+    let was_asked = asks_if_okay.then_some((DONE, "We checked what your wish is for"));
+    let (okay, building) = match at {
+        At::AsksIfOkay => (Some((NOW, IS_IT_OKAY)), (LATER, BUILDING)),
+        At::WritesTest | At::WritesCode | At::RunsTest | At::GetsReady => {
+            (was_asked, (NOW, BUILDING))
+        }
     };
-    let lines = [BUILDING, "Ready: try it"].map(|step| {
-        let kind = if step == is_now {
-            "class=\"now\" aria-current=\"step\""
-        } else {
-            "class=\"later\""
-        };
-        format!("<li {kind}><span aria-hidden=\"true\"></span>{step}</li>")
-    });
-    format!("<ol class=\"steps\" role=\"list\">{}</ol>", lines.concat())
+    let steps = okay.into_iter().chain([building, (LATER, READY)]);
+    let lines: String = steps
+        .map(|((kind, mark), step)| {
+            format!("<li{kind}><span aria-hidden=\"true\">{mark}</span>{step}</li>")
+        })
+        .collect();
+    format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
 }
+
+/// How a step looks: the class, and what stands in the circle in front of it.
+const DONE: (&str, &str) = ("", "✓");
+const NOW: (&str, &str) = (" class=\"now\" aria-current=\"step\"", "");
+const LATER: (&str, &str) = (" class=\"later\"", "");
 
 /// The new wish after a "no": the old words, and only what the person says about them.
 pub fn not_like_this(words: &str, because: &str) -> String {

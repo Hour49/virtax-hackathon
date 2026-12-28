@@ -370,6 +370,8 @@ async fn a_recording_answers_its_own_wish_once_and_nothing_else() {
     let player = Player { wishes: vec![wish] };
     let ask = async |question: Question| player.ask(&question).await;
 
+    let okay = ask(question("wish-okay", "pupil", &words, 1)).await;
+    assert_eq!(okay.unwrap().text.trim(), r#"{"answer":"okay"}"#);
     let check = ask(question("wish-check", "pupil", &words, 1)).await;
     let check = check.unwrap();
     assert_eq!(check.text, "the test");
@@ -380,6 +382,8 @@ async fn a_recording_answers_its_own_wish_once_and_nothing_else() {
 
     for other in [
         // `Refused` or `Busy` would let the wish wait for ever.
+        question("wish-okay", "pupil", &words, 2),
+        question("wish-okay", "pupil", "Give me a cat.", 1),
         question("wish-check", "pupil", &words, 2),
         question("wish-code", "pupil", &words, 2),
         question("wish-check", "teacher", &words, 1),

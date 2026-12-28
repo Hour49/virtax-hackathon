@@ -3,8 +3,8 @@
 
 use crate::browser::{APP, Shown, TRY};
 use crate::buttons::kept;
-use crate::stage::{BEN, play};
-use crate::town::{CLOCK, Person, SCRIPTS, STEPS, Town, fields, shown, typed};
+use crate::stage::{BEN, play, settle};
+use crate::town::{CLOCK, NOT_OKAY, Person, SCRIPTS, STEPS, Town, fields, shown, typed};
 use control::frame::FORM_ID;
 use control::manage::wishes::words::{VERSION, WORDS};
 use http::{Request, Response};
@@ -200,5 +200,42 @@ fn an_id_from_another_address_or_an_older_wish_is_worth_nothing() {
         }
         let page = sends(&town, &ben, (TRY, &strip), "/trial/yes", &[]).await;
         assert_eq!(said(&page, "data-state"), "kept");
+    });
+}
+
+/// The first step is the question, and only a no of the AI says that an AI judged the words (spec 11).
+#[test]
+fn the_panel_says_when_we_look_at_the_words_and_who_judged_them() {
+    play(async {
+        let now =
+            |step| format!("aria-current=\"step\"><span aria-hidden=\"true\"></span>{step}</li>");
+        let town = Town::new().await;
+        town.porter.okay.hold(true);
+        town.porter.turns.hold(true);
+        let ben = town.signs_in(BEN).await;
+        let page = looks(&town, &ben, APP, WISH).await;
+        sends(&town, &ben, (APP, &page), WISH, &[(WORDS, STEPS)]).await;
+        let works = town.works();
+        settle().await;
+        let page = looks(&town, &ben, APP, WISH).await;
+        assert_eq!(said(&page, "data-state"), "working");
+        assert!(page.html.contains(&now("Is it okay?")), "{}", page.html);
+
+        town.porter.okay.hold(false);
+        settle().await;
+        let page = looks(&town, &ben, APP, WISH).await;
+        assert!(page.html.contains(&now("Building")), "{}", page.html);
+        assert!(page.text().contains("We checked what your wish is for"));
+        drop(works);
+        town.porter.turns.hold(false);
+
+        let judged = "An AI judged your words, and it can be wrong.";
+        for (words, is_judged) in [(NOT_OKAY[0].1, true), (SCRIPTS, false)] {
+            let (town, ben) = wished(words).await;
+            let page = looks(&town, &ben, APP, WISH).await;
+            assert_eq!(said(&page, "data-state"), "no");
+            assert_eq!(page.text().contains(judged), is_judged, "{}", page.text());
+            assert_eq!(typed(&page), words);
+        }
     });
 }

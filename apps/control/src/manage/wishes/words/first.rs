@@ -122,10 +122,11 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             since,
             at,
             try_number,
+            asks_if_okay,
         } => {
             let sent = since.map(|since| format!("You sent it {}. ", ago(around.now.since(since))));
             let sent = sent.unwrap_or_default();
-            let steps = steps(*at, *try_number, around.role);
+            let steps = steps(*at, *try_number, *asks_if_okay, around.role);
             format!("{}{steps}<p>{sent}It can take a while.</p>", quote(words))
         }
         Now::Waits { words } => quote(words) + WAITS,
@@ -222,12 +223,18 @@ pub fn in_line(before: usize) -> String {
 
 /// Each step as it reads when it is done, while we are at it, and before that. The first never comes later,
 /// and once the last is done, the page shows the trial.
-const STEPS: [(At, &str, &str, &str); 4] = [
+const STEPS: [(At, &str, &str, &str); 5] = [
+    (
+        At::AsksIfOkay,
+        "We checked what your wish is for",
+        "We are checking if your wish is okay",
+        "",
+    ),
     (
         At::WritesTest,
         "The test is written",
         "We are writing a test for it",
-        "",
+        "Then we write a test for it",
     ),
     (
         At::WritesCode,
@@ -249,7 +256,7 @@ const STEPS: [(At, &str, &str, &str); 4] = [
     ),
 ];
 
-fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
+fn steps(at: At, try_number: u8, asks_if_okay: bool, role: Option<Role>) -> String {
     // Only an app package has such roles.
     let is_school = !matches!(role, Some(Role::Of(_)));
     let named = |text: &str| match is_school {
@@ -258,7 +265,11 @@ fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
     };
     let mut lines = String::new();
     let mut is_done = true;
-    for (step, done, doing, later) in STEPS {
+    // It would say something about a wish that nobody has judged.
+    let its = STEPS
+        .into_iter()
+        .filter(|(step, ..)| asks_if_okay || *step != At::AsksIfOkay);
+    for (step, done, doing, later) in its {
         let (kind, mark, text) = if step == at {
             is_done = false;
             let text = one_more_try(at, try_number).unwrap_or_else(|| named(doing));
@@ -273,10 +284,11 @@ fn steps(at: At, try_number: u8, role: Option<Role>) -> String {
     format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
 }
 
-/// Only what the AI writes has several tries. The page gives no reason: a try is also used up when the answer of
+/// Only what the AI answers has several tries. The page gives no reason: a try is also used up when the answer of
 /// the AI was cut off or got lost.
 fn one_more_try(at: At, try_number: u8) -> Option<String> {
     let doing = match at {
+        At::AsksIfOkay => "We are checking your wish again",
         At::WritesTest => "We are writing the test again",
         At::WritesCode => "We are building it again",
         At::RunsTest | At::GetsReady => return None,
@@ -323,14 +335,25 @@ fn not_built(words: &WishWords, no: &No, page: &Page, around: &Around<'_>) -> St
     } else {
         String::new()
     };
-    say_again(&(sentence(no) + &open), once_more(no), words, page, around)
+    let told = sentence(no) + judged(no) + &open;
+    say_again(&told, once_more(no), words, page, around)
+}
+
+/// Markup. The other reasons come from us alone.
+pub fn judged(no: &No) -> &'static str {
+    if matches!(no, No::NotOkay { .. }) {
+        "<p>An AI judged your words, and it can be wrong.</p>"
+    } else {
+        ""
+    }
 }
 
 /// Above their words. Only somebody whose words were the reason needs other ones.
 pub fn once_more(no: &No) -> &'static str {
     match no {
         No::Already { .. } => "Did you mean something else?",
-        No::OtherPeople
+        No::NotOkay { .. }
+        | No::OtherPeople
         | No::SharedData
         | No::AtATime
         | No::Scripts

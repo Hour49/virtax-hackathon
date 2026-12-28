@@ -36,6 +36,8 @@ pub struct Answers {
     pub waits: bool,
     /// How many wishes of other people come first.
     pub before: usize,
+    /// `false`: a wish from before that question, or nobody could say.
+    pub asks_if_okay: bool,
 }
 
 /// `Builder::look`, without what no page needs.
@@ -62,6 +64,7 @@ impl From<Result<Look, NotYet>> for Built {
                 since,
                 doing,
                 try_number,
+                asks_if_okay: _,
             }) => Self::Working {
                 since,
                 doing,
@@ -119,6 +122,8 @@ pub enum Now {
         since: Option<Time>,
         at: At,
         try_number: u8,
+        /// `false`: nobody has judged the words, so the page doesn't say so.
+        asks_if_okay: bool,
     },
     /// Our own side is in trouble, and we go on by ourselves.
     Waits {
@@ -170,6 +175,7 @@ impl Now {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum At {
+    AsksIfOkay,
     WritesTest,
     WritesCode,
     RunsTest,
@@ -566,6 +572,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
                     let before = answers.before;
                     return Ok(Now::InLine { words, before });
                 }
+                Doing::AsksIfOkay => At::AsksIfOkay,
                 Doing::WritesTest => At::WritesTest,
                 Doing::WritesCode => At::WritesCode,
                 Doing::RunsTest => At::RunsTest,
@@ -582,6 +589,7 @@ fn at_work(words: WishWords, answers: &Answers) -> Result<Now, Unclear> {
         since,
         at,
         try_number,
+        asks_if_okay: answers.asks_if_okay,
     })
 }
 

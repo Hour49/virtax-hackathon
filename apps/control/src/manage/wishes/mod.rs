@@ -306,7 +306,13 @@ impl Wishes {
         let parts = &self.parts;
         // A trial begins when the builder is done. In the other order, the two answers may not fit together.
         let tried = parts.trials.look(&facts.person, &wish.id).await;
-        let built = Built::from(parts.builder.look(&wish.id).await);
+        let look = parts.builder.look(&wish.id).await;
+        let asks_if_okay = match &look {
+            Ok(Look::Working { asks_if_okay, .. }) => *asks_if_okay,
+            Ok(Look::Ended(End::Checked(checked))) => checked.asks_if_okay,
+            Ok(Look::Ended(End::No(_))) | Err(_) => false,
+        };
+        let built = Built::from(look);
         let nobody_has_begun = Doing::Nothing;
         let is_in_line = matches!(built, Built::Working { doing, .. } if doing == nobody_has_begun);
         let before = if is_in_line {
@@ -322,6 +328,7 @@ impl Wishes {
             tried,
             waits: parts.wishing.waits(&wish.id),
             before,
+            asks_if_okay,
         };
         facts.page_about(wish, Some(&answers))
     }

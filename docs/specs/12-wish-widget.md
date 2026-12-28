@@ -3,7 +3,7 @@
 **Job:** a small button at the right edge of the app. Behind it a person says what should be different, tries it, and keeps it or not.
 **Code:** `apps/control/src/frame/widget/` (script, style), `apps/control/src/manage/wishes/widget.rs` (words). **Needs:** 03, 04, 11.
 
-**State, 28 December 2026: part 1 is built and has run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox. The step "Is it okay?" comes with spec 11. Part 2 is a plan. The drawing with invented data is `.agents/reports/widget/widget.html`.
+**State, 28 December 2026: part 1 is built and has run offline only,** with fakes for virtax, the databases and the AI, in Chromium and Firefox. Part 2 is a plan. The drawing with invented data is `.agents/reports/widget/widget.html`.
 
 ## What a person sees
 
@@ -18,7 +18,7 @@ One button, one small panel, on a phone a sheet at the bottom. The states are th
 | `Ready`, on `try` | Keep it? | A small strip, so that the change can be seen: "You are trying it", "If you keep it: from then on it can save and send in your name.", "Keep it", "No", and "More" (a `details`) with their words and what the AI decided (at most three cards). If it decided something, the strip says so |
 | `Own`, `Normal` | Make a wish | The field for the next wish, and "Which app do you use?" |
 
-- **"Is it okay?"** is `At::AsksIfOkay`. "Building" is everything from `WritesTest` to `GetsReady`.
+- **"Is it okay?"** is `At::AsksIfOkay`. "Building" is everything from `WritesTest` to `GetsReady`. When the first step is done it reads "We checked what your wish is for", and a wish that nobody asked about has no such step (spec 11).
 - **Under the field stands** "An AI reads your words and builds it. Only your own app changes." So nobody writes a child's name into it without knowing that.
 - **"No" asks what is wrong.** With an answer, the trial ends and a new wish begins: the old words, an empty line and "Not like this: ...", as with a card today. The AI hears only these words of the person, and nothing of what the trial showed. "Just remove it" only ends the trial.
 - **"Keep it" works at once,** without the second question of today, because one can go back at any time. (orchestrator, 28 December 2026.) Above it stands what changes: "If you keep it: from then on it can save and send in your name." It isn't where "Try it" was, so a double click doesn't do both. What stands on that second page today stays: if the owner's checks fail, the panel says "This will probably not come along with the next update." with a link to the page on `manage`.

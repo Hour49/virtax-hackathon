@@ -102,6 +102,8 @@ pub enum Shows<'a> {
 pub enum NotSent {
     Empty,
     TooLong,
+    /// Characters that nobody sees were in it. The form has them no more, or nobody could ever send it.
+    Unseen,
     /// The form is from another session.
     TooOld,
     /// We don't know if it arrived. The same form counts once, so it keeps its number.
