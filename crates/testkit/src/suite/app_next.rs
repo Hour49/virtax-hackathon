@@ -361,6 +361,9 @@ async fn a_new_table_is_there_and_has_its_rules(it: Setup) {
     // Contract 1 has no such table.
     let in_1 = it.asks("eli", &in_v1(), &list_2("cups.list", &[])).await;
     assert_eq!(in_1, Err(NOT_THERE));
+    let spring = cup("Spring cup");
+    let in_1 = it.sends("eli", "three", &in_v1(), &spring).await;
+    assert_eq!(in_1, Err(NOT_THERE));
 }
 
 async fn only_the_contract_after_this_one_can_come(it: Setup) {
