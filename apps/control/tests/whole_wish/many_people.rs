@@ -250,6 +250,16 @@ impl Somebody {
     }
 }
 
+/// What an answer says about a save. If somebody pressed twice, the last of these counts that one of the answers says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Told {
+    /// Somebody else was faster, so nothing was saved.
+    NotSaved,
+    /// An error page promises nothing: after it the row can be there once or not at all.
+    Nothing,
+    Saved,
+}
+
 /// One save of one person: what they typed, and what they were told.
 #[derive(Debug, Clone)]
 struct Save {
@@ -265,8 +275,12 @@ struct Save {
 }
 
 impl Save {
-    fn is_told(&self) -> bool {
-        self.status == 200
+    fn told(&self) -> Told {
+        match self.status {
+            200 => Told::Saved,
+            409 => Told::NotSaved,
+            _ => Told::Nothing,
+        }
     }
 }
 
@@ -421,14 +435,13 @@ struct Wrong {
     unknown: Vec<String>,
 }
 
-/// `told`: each row that somebody wanted, and if they were told that it is there. An error page promises nothing: after
-/// it the row can be there once or not at all.
-fn wrong(told: &[(String, bool)], there: &[String]) -> Wrong {
+/// `told`: each row that somebody wanted, and what they were told about it.
+fn wrong(told: &[(String, Told)], there: &[String]) -> Wrong {
     let mut wanted: BTreeMap<&str, usize> = BTreeMap::new();
     let mut promised: BTreeMap<&str, usize> = BTreeMap::new();
-    for (row, is_told) in told {
-        *wanted.entry(row).or_default() += 1;
-        *promised.entry(row).or_default() += usize::from(*is_told);
+    for (row, told) in told {
+        *wanted.entry(row).or_default() += usize::from(*told != Told::NotSaved);
+        *promised.entry(row).or_default() += usize::from(*told == Told::Saved);
     }
     let mut found: BTreeMap<&str, usize> = BTreeMap::new();
     for row in there {
@@ -451,8 +464,8 @@ fn wrong(told: &[(String, bool)], there: &[String]) -> Wrong {
 }
 
 /// Each row that a save wanted, once. The two presses of a comment are one save, and one yes is enough.
-fn wanted(saves: &[Save]) -> Vec<(String, bool)> {
-    let mut rows: BTreeMap<(usize, &str), bool> = BTreeMap::new();
+fn wanted(saves: &[Save]) -> Vec<(String, Told)> {
+    let mut rows: BTreeMap<(usize, &str), Told> = BTreeMap::new();
     for save in saves {
         for row in &save.rows {
             // A task comes back to the same state only in another round, and a tick of the same task is one record.
@@ -461,7 +474,8 @@ fn wanted(saves: &[Save]) -> Vec<(String, bool)> {
             } else {
                 save.round
             };
-            *rows.entry((round, row)).or_default() |= save.is_told();
+            let told = rows.entry((round, row)).or_insert(Told::NotSaved);
+            *told = save.told().max(*told);
         }
     }
     let rows = rows.into_iter();
@@ -577,8 +591,9 @@ async fn counts_right(server: &Server, people: &mut [Somebody]) {
     }
 }
 
-/// One line for each save and one for the whole, in the file for the raw output. The last one is printed too.
-fn write_down(saves: &[Save], [pages, waited]: [usize; 2], versions: usize) {
+/// One line for each save, one with the rows that the database has, and one for the whole, in the file for the raw output.
+/// The last one is printed too.
+fn write_down(saves: &[Save], there: &[String], [pages, waited]: [usize; 2], versions: usize) {
     let mut lines = Vec::new();
     let mut kinds: BTreeMap<&str, Vec<&Save>> = BTreeMap::new();
     for save in saves {
@@ -600,6 +615,7 @@ fn write_down(saves: &[Save], [pages, waited]: [usize; 2], versions: usize) {
     let kinds: serde_json::Map<_, _> = kinds.collect();
     let whole = json!({"people": 60, "versions": versions, "rounds": ROUNDS, "pages_looked_at": pages, "app_is_starting": waited, "saves": kinds});
     println!("many people: {whole}");
+    lines.push(json!({"rows_in_the_database": there}));
     lines.push(whole);
     let lines: Vec<_> = lines.iter().map(Value::to_string).collect();
     fs::write(setting("VX_WISH_RAW"), lines.join("\n") + "\n").unwrap();
@@ -698,7 +714,7 @@ pub async fn save_at_once(server: Arc<Server>, open: Arc<Open>) {
         .map(|one| finds_it_all(one, all.clone(), there.clone()));
     let looked = together(looks).await;
     let looked = [0, 1].map(|which| looked.iter().map(|one| one[which]).sum());
-    write_down(&done, looked, versions);
+    write_down(&done, &there, looked, versions);
     assert_eq!(wrong, Wrong::default());
     only_the_first_moves_it(&done);
     let others: Vec<_> = done
@@ -717,7 +733,7 @@ fn only_the_first_moves_it(saves: &[Save]) {
     let mut first: BTreeMap<(usize, &str), usize> = BTreeMap::new();
     for save in saves.iter().filter(|save| save.kind.starts_with("move")) {
         let task = save.rows[0].split('|').nth(1).unwrap();
-        *first.entry((save.round, task)).or_default() += usize::from(save.is_told());
+        *first.entry((save.round, task)).or_default() += usize::from(save.told() == Told::Saved);
     }
     assert_eq!(first.len(), ROUNDS * 4);
     assert!(first.values().all(|first| *first == 1), "{first:?}");
@@ -726,7 +742,12 @@ fn only_the_first_moves_it(saves: &[Save]) {
 #[test]
 fn a_lost_a_double_and_an_unknown_row_are_noticed() {
     let row = |name: &str| name.to_owned();
-    let told = [(row("a"), true), (row("b"), true), (row("c"), false)];
+    let told = [
+        (row("a"), Told::Saved),
+        (row("b"), Told::Saved),
+        (row("c"), Told::Nothing),
+        (row("e"), Told::NotSaved),
+    ];
     let is = |there: &[&str]| {
         wrong(
             &told,
@@ -740,6 +761,8 @@ fn a_lost_a_double_and_an_unknown_row_are_noticed() {
     assert_eq!(is(&["a", "b", "b"]).twice, ["b"]);
     assert_eq!(is(&["a", "b", "c", "c"]).twice, ["c"]);
     assert_eq!(is(&["a", "b", "d"]).unknown, ["d"]);
+    // They were told that somebody else was faster.
+    assert_eq!(is(&["a", "b", "e"]).twice, ["e"]);
 }
 
 #[test]
