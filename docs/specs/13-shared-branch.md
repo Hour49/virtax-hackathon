@@ -43,7 +43,7 @@
 
 - One decision, `offer`: facts in, answer out, used for the list, the start and the yes. **A made-up request gets the same answer as the page.**
 - The trial and the answers are the writes that exist (`StartTrial` without `copies`, `Accept`, `EndTrial`). After the start we look again, and if it is no longer open, the trial ends. The form of the answer names the trial by its epoch, so an old page can't answer a later one.
-- As in spec 12, "Keep it" comes only once the frame has shown the change, and a yes before that keeps nothing. While they try it, there is no form for a wish and no "Show us the place".
+- As in spec 12, "Keep it" comes only once the frame has shown the change, and a yes before that keeps nothing. That is so in the widget: the page `/trial/yes` on `manage` has no frame and doesn't check it, as with an own wish. While they try it, there is no form for a wish and no "Show us the place".
 - Nobody starts one while a wish of their own is open or another trial runs. It takes the lock that `/wish` and `/use` take.
 - A trial saves only its own small records, as today. So before the yes nothing can be sent or handed in with somebody else's change.
 - **They read what it can do before each step.** Before "Try it": "An AI wrote this from Mira's sentence. It sees what you see here." Before "Keep it" also: "From then on it can save and send in your name."
