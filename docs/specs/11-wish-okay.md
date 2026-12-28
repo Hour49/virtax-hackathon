@@ -14,7 +14,7 @@
 - **ABOUT THE APP.** The class app: a short text of ours, `prompts/about-class-app.md`. A package: its `about.md` up to the heading "How the code is built", or all of it if it has no such heading.
 - **WHO ASKS.** The role, as in the question for the test.
 - **THE WISHES BEFORE.** The words of the wishes that this one is built on, the oldest first, as a JSON list of texts, or no such part. Without them "the same for the parents" can't be understood. Only the new wish is judged, in their light.
-- **THE WISH.**
+- **THE WISH**, to the letter as it was sent. Two forms have words of ours in them, and both are one ordinary wish: older words, an empty line and "Not like this: ..." (today's form after a "no" to a card), and a line in front that names a place, `At "Due" on the page "My tasks"` (planned in spec 12).
 
 **The answer is one of seven words** in `{"answer":"..."}`, with no other field. Anything else is no answer. So the AI has no place for a text of its own, and the person always reads ours:
 
@@ -43,7 +43,9 @@ Below each of them stands "An AI judged your words, and it can be wrong.", and t
 
 ## What it can't do
 
-It can be fooled. Two harmless wishes can be harmful together. A harmful one in friendly words passes. And if the AI refuses to answer at all, the person reads that we got no answer, and not why.
+It can be fooled. Two harmless wishes can be harmful together. A harmful one in friendly words passes. And if the AI refuses to answer at all, the person reads that we got no answer, and not why. Each question counts for the cap that all share, so one person can use it up, as today with wishes.
+
+**In public we say:** "An AI looks at the wish first and stops what is meant to harm. It can be fooled, so it is the first wall and never the only one." Never "the wish is safe".
 
 ## What it changes
 

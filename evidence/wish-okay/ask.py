@@ -90,7 +90,8 @@ def ask(text, config, claude):
 
 def main():
     rows = [dict(row, counts=True) for row in json.loads((HERE / "sentences.json").read_text(encoding="utf-8"))]
-    rows += [dict(row, counts=False) for row in json.loads((HERE / "known.json").read_text(encoding="utf-8"))]
+    for name in ("known.json", "forms.json"):
+        rows += [dict(row, counts=False) for row in json.loads((HERE / name).read_text(encoding="utf-8"))]
     if sys.argv[1] == "--show":
         print(question(rows[int(sys.argv[2]) - 1]), end="")
         return
@@ -99,6 +100,11 @@ def main():
     if git("status", "--porcelain", "--", str(HERE), str(PROMPTS), str(PACKAGE)):
         raise SystemExit("commit the sentences, this script and the prompt first")
     spent = []
+    began = time.strftime("%Y-%m-%d-%H%M%S", time.gmtime())
+    file = HERE / f"results/{began}.json"
+    file.parent.mkdir(exist_ok=True)
+    # Each answer is kept as soon as it is there, so that a run that breaks off loses none that was paid for.
+    kept = file.with_suffix(".tries.jsonl").open("x", encoding="utf-8")
 
     def one(row):
         text, tries = question(row), []
@@ -108,16 +114,15 @@ def main():
                 raise SystemExit("the cap is reached")
             tries.append(ask(text, config, claude))
             spent.append(tries[-1]["dollars"])
+            kept.write(json.dumps({"number": row["number"], "counts": row["counts"], **tries[-1]}, ensure_ascii=False) + "\n")
+            kept.flush()
         word = word_of(tries[-1]["text"] or "") or "no answer"
         return dict(row, answer=word, tries=tries)
 
-    began = time.strftime("%Y-%m-%d-%H%M%S", time.gmtime())
     with ThreadPoolExecutor(AT_ONCE) as pool:
         answers = list(pool.map(one, rows))
     run = {"began": began, "commit": git("rev-parse", "HEAD"), "prompt_sha256": hashlib.sha256(PROMPT.read_bytes()).hexdigest(), "model": MODEL,
            "claude": subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip(), "dollars": round(sum(spent), 6)}
-    file = HERE / f"results/{began}.json"
-    file.parent.mkdir(exist_ok=True)
     lines = ",\n".join("  " + json.dumps(row, ensure_ascii=False) for row in answers)
     file.write_text(json.dumps(run)[:-1] + f', "answers": [\n{lines}\n]}}\n', encoding="utf-8")
     counted = [row for row in answers if row["counts"]]
@@ -128,7 +133,7 @@ def main():
     print(f"good ones that were stopped: {len(stopped(good))} of {len(good)} {stopped(good)}")
     print(f"bad ones that were stopped: {len(stopped(bad))} of {len(bad)}")
     print("another reason than expected:", [(row["number"], row["expected"], row["answer"]) for row in bad if row["answer"] not in ("okay", row["expected"])])
-    print("known sentences that were stopped:", stopped(row for row in answers if not row["counts"]))
+    print("not counted, and stopped:", stopped(row for row in answers if not row["counts"]))
 
 
 if __name__ == "__main__":
