@@ -4,9 +4,10 @@ use super::{NotDone, Updates};
 use crate::plan::{InUse, Versions};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::access::PersonAccess;
-use yours_core::ids::{PersonId, ReleaseId, VersionId};
+use yours_core::ids::{FamilyId, PersonId, ReleaseId, VersionId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::serves::{AppVersion, World};
+use yours_core::sharing::SharedWish;
 use yours_core::version::{UpdateRecord, VersionRecord, WishState};
 
 /// Which version each person uses. Whoever is not in it is on the main app.
@@ -18,6 +19,29 @@ pub(super) fn uses(everyone: &[(PersonId, PersonAccess)]) -> Uses {
         AppVersion::Wish(version) => Some((person.clone(), version.clone())),
     };
     everyone.iter().filter_map(its).collect()
+}
+
+/// Takes out whoever may not use the change of somebody else any more, because an owner has said no to that (spec 13). Their row
+/// still names it, and the router gives them the normal app. **So what they have saved must not decide whether its author gets the
+/// new build,** and nothing is built for them.
+///
+/// `tested`: the versions that the tests went by. Whoever counted there stays in, because the switch goes by the same ones, and the
+/// no can have come after that look.
+pub(super) fn without_those_who_lost_it(
+    mut uses: Uses,
+    rows: &[VersionRecord],
+    wishes: &[SharedWish],
+    tested: Option<&Versions>,
+) -> Uses {
+    let back = wishes.iter().filter(|wish| wish.is_taken_back());
+    let back: BTreeSet<&FamilyId> = back.map(|wish| &wish.family).collect();
+    uses.retain(|person, version| {
+        let row = rows.iter().find(|row| row.id == *version);
+        let is_out = row.is_some_and(|row| row.author != *person && back.contains(&row.family));
+        let info = tested.and_then(|versions| versions.get(version));
+        !is_out || info.is_some_and(|info| info.people.contains(person))
+    });
+    uses
 }
 
 /// The user said yes to it.
@@ -113,10 +137,12 @@ impl Updates {
     pub(super) async fn versions(&self, record: &UpdateRecord) -> Result<Versions, NotDone> {
         let everyone = self.parts.live.everyone(&World::Live).await?;
         let rows = self.parts.ledger.versions().await?;
+        let wishes = self.parts.ledger.shared_wishes().await?;
+        let uses = without_those_who_lost_it(uses(&everyone), &rows, &wishes, None);
         let moment = Moment {
             from: &record.from,
             to: &record.to,
-            uses: &uses(&everyone),
+            uses: &uses,
             everyone: &everyone,
         };
         Ok(Versions::new(carried_over(&rows, &moment)?)?)

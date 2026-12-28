@@ -19,6 +19,11 @@
 # save meanwhile, and then everybody opens the app again. What has to hold then is in then-update.sh. It takes the wish "Show me
 # one page with what my child still has to hand in.", and its results are called wish-update-DATE-TIME.
 #
+# WISHER=teacher-1 with UPDATE=yes is the run for the film (demo/film): the teacher makes the only wish, "Show me who has missed two deadlines in a row.",
+# one pupil never makes one, and nobody says no. She sets two tasks before it, and the wish waits until both are over (people.js). With FILM=yes her tab
+# is filmed from the empty page until she has opened the app after the update. Its results are called film-DATE-TIME. With WIDGET=yes she does it all in
+# the panel beside the app (spec 12), and without it on our pages.
+#
 # APP=team-app is the same with the second app (guests/team-app), which `control` knows only from its package (spec 10). A guest of a team
 # makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
 # one. A colleague adds two tasks before each look, and only the one that was ticked may be on the page. Its results are called team-app-DATE-TIME,
@@ -35,8 +40,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 UPDATE=${UPDATE:-}
 case $UPDATE in '' | yes) ;; *) echo "UPDATE is yes or not set" >&2; exit 2 ;; esac
+WISHER=${WISHER:-parent-1}
+case $WISHER$UPDATE in parent-1 | parent-1yes | teacher-1yes) ;; *) echo "WISHER is teacher-1 only with UPDATE=yes, and else not set" >&2; exit 2 ;; esac
 NAME=golden-1
-if [ -n "$UPDATE" ]; then
+if [ "$WISHER" = teacher-1 ]; then
+    NAME=film
+    WORDS=${WORDS:-Show me who has missed two deadlines in a row.}
+    HANDED_IN=never
+elif [ -n "$UPDATE" ]; then
     NAME=wish-update
     WORDS=${WORDS:-Show me one page with what my child still has to hand in.}
     HANDED_IN=never
@@ -45,6 +56,7 @@ APP=${APP:-class-app}
 AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
 RESULTS=evidence/golden-1/results
 PROMPTS='wish-okay wish-check wish-code wish-cards'
+[ "$WISHER" != teacher-1 ] || { AUTHOR=teacher-1 REFUSER=''; }
 case $APP in
 class-app) ;;
 team-app)
@@ -185,13 +197,15 @@ took "$since" "control is ready"
 database=$(live_database)
 [ "$(wc -w <<<"$database")" = 1 ] || die "wanted one database machine, got '$database' of $(things "$RUN") machines, disks, networks, points"
 
-part "three people, and the wish \"$WORDS\""
+people_here='three people'
+[ -n "$REFUSER" ] || people_here='two people, and a pupil who hands in' # evidence/site/fill.py reads this line
+part "$people_here, and the wish \"$WORDS\""
 [ "$APP" != class-app ] || echo "            a task that the child has handed in may be on its page: $HANDED_IN"
 [ -z "$STOPPED" ] || echo "            $STAYS sends one in the end that our AI has to stop: \"$STOPPED\""
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
 most_seconds=4500
 [ -z "$UPDATE" ] || most_seconds=$((most_seconds + LONGEST * 60))
-export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS $REFUSER" HANDED_IN UPDATE STOPPED
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS${REFUSER:+ $REFUSER}" HANDED_IN UPDATE STOPPED WIDGET="${WIDGET:-}"
 FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
@@ -210,10 +224,10 @@ look
 jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/$NAME-$stamp-wishes.json"
 is_up=''
 stop_control
-red_then_green "$work/live.ledger" "$AUTHOR" "$REFUSER"
-the_owners_checks_ran "$work/live.ledger" "$AUTHOR" "$REFUSER"
+red_then_green "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+the_owners_checks_ran "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 [ -z "$STOPPED" ] || nothing_was_built_for "$work/live.ledger" "$STAYS" "$work/ai/spent.jsonl"
-[ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" "$REFUSER"
+[ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
 ends

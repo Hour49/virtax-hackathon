@@ -2,7 +2,7 @@
 
 use super::Updates;
 use super::record::{Going, Halt, after, not_now};
-use super::used::uses;
+use super::used::{uses, without_those_who_lost_it};
 use crate::plan::Event;
 use crate::switch::{Ended, Order};
 use yours_core::ids::OperationId;
@@ -10,11 +10,16 @@ use yours_core::serves::World;
 use yours_core::version::UsedBefore;
 
 impl Updates {
-    /// Stores who uses which version, so that the router can tell those who could not come along.
+    /// Stores who uses which version, so that the router can tell those who could not come along, and the clearing up knows who
+    /// counted.
     pub(super) async fn prepare(&self, going: &mut Going) -> Result<(), Halt> {
         let everyone = self.parts.live.everyone(&World::Live).await;
         let everyone = everyone.map_err(not_now)?;
+        let ledger = &self.parts.ledger;
+        let rows = ledger.versions().await.map_err(not_now)?;
+        let wishes = ledger.shared_wishes().await.map_err(not_now)?;
         let used = uses(&everyone);
+        let used = without_those_who_lost_it(used, &rows, &wishes, Some(&going.versions));
         let used = everyone.into_iter().filter_map(|(person, access)| {
             let before = UsedBefore {
                 version: used.get(&person)?.clone(),

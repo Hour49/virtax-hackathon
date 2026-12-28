@@ -3,7 +3,8 @@
 //! - `serve PROFILE`: `control` with its own wiring, and nothing in the place of any part of it.
 //! - `stands`: the same `serve`, with containers and a fake in the place of virtax (`stands.rs`). `whole-wish.sh` starts it.
 //! - `rehearse ADDRESS`: the whole program with the fakes and the small app of the offline test, for real browsers.
-//!   So the people of the live run can be tried without virtax and without an AI.
+//!   So the people of the live run can be tried without virtax and without an AI. With `tasks` behind it, the app has names that
+//!   we know, so that somebody can point at them (`evidence/browser/widget.js`).
 //!
 //! Each says one line when they are ready. Then each line `ledger` on the input gets one line of JSON: every wish, every
 //! machine, every update and every open operation that is written down (`line.rs`). It comes through the connection of the program itself, because
@@ -76,11 +77,16 @@ async fn main() {
             serve(&or_end(settings), None).await;
         }
         ["stands"] => stands::serve().await,
-        ["rehearse", address] => {
+        ["rehearse", address, ref more @ ..] => {
+            let home = match more {
+                [] => app::HOME,
+                ["tasks"] => app::TASKS,
+                _ => panic!("rehearse ADDRESS, or rehearse ADDRESS tasks"),
+            };
             let door = TcpListener::bind(address).await.unwrap();
             let host = format!("localhost:{}", door.local_addr().unwrap().port());
             let (nobody, _) = shell::door();
-            let town = Town::behind(Box::new(door), nobody, &host, AN_ANSWER_TAKES).await;
+            let town = Town::showing(home, Box::new(door), nobody, &host, AN_ANSWER_TAKES).await;
             println!("http://app.{host}/");
             answers(&*town.ledger, None, None).await;
         }

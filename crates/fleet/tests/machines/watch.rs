@@ -22,7 +22,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::platform::{
     Capacity, Disks, Machines, Networks, Phase, PlatformError, Points, Room, Seen, Size, Tag, Which,
 };
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::ledger::FakeLedger;
@@ -536,6 +536,7 @@ watched! { Ledger on ledger;
     shared_wishes() -> Vec<SharedWish>, LedgerError = Call::asks("read shared wishes");
     set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError = Call::does("set a report");
     add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError = Call::does("add who joined");
+    change_open(family: &'a FamilyId, was: Option<&'a Open>, now: &'a Open) -> (), LedgerError = Call::does("change who may use it");
     save_update(update: &'a UpdateRecord) -> (), LedgerError = Call::does("save an update");
     replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError = Call::does("save an update");
     update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError = Call::asks("read an update");

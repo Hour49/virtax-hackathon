@@ -12,6 +12,7 @@ The words themselves stand in each picture's <title> and <desc>, for a screen re
 import io
 import json
 import pathlib
+import re
 import sys
 
 import uharfbuzz as hb
@@ -29,6 +30,13 @@ FONTS = {
     "w5": (("familjen-grotesk-latin-wght-normal.woff2", "familjen-grotesk-latin-ext-wght-normal.woff2"), 500),
     "s4": (("patrick-hand-latin-400-normal.woff2", "patrick-hand-latin-ext-400-normal.woff2"), None),
 }
+
+
+def files_of(name):
+    """A font of draw.py. "wNNN" is Familjen Grotesk at that weight: the website's drawings name their weights so."""
+    if name not in FONTS and re.fullmatch(r"w\d{3}", name):
+        return FONTS["w7"][0], int(name[1:])
+    return FONTS[name]
 
 
 def load(path, weight):
@@ -50,7 +58,7 @@ def main(argv):
     wanted = draw.texts_wanted()
     loaded, glyphs, texts = {}, {}, {}
     for name, text in sorted(wanted):
-        files, weight = FONTS[name]
+        files, weight = files_of(name)
         for n, file in enumerate(files):
             key = (name, n)
             if key not in loaded:
@@ -78,8 +86,8 @@ def main(argv):
         texts[f"{name}|{text}"] = {"width": round(x * scale), "letters": placed}
     about = (
         "Written by letters.py: the outlines of the letters that draw.py uses, 1000 units to the letter's size, and where each "
-        "letter of each text stands. Familjen Grotesk (w7 bold, w5 medium) and Patrick Hand (s4), both under the SIL Open Font "
-        "License 1.1: the licences are beside this file."
+        "letter of each text stands. Familjen Grotesk (w7 bold, w5 medium, wNNN at the weight NNN) and Patrick Hand (s4), both "
+        "under the SIL Open Font License 1.1: the licences are beside this file."
     )
     out = {"about": about, "glyphs": dict(sorted(glyphs.items())), "texts": dict(sorted(texts.items()))}
     (HERE / "letters.json").write_text(json.dumps(out, ensure_ascii=False, indent=0, separators=(",", ":")) + "\n", encoding="utf-8")

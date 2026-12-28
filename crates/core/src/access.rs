@@ -70,6 +70,16 @@ impl Role {
     pub fn of(words: &BTreeSet<String>) -> Self {
         Self::Of(RoleWords::of(words))
     }
+
+    /// **May the change of one of them be used by the other (spec 13, rule 1)?** Only with the same one of the three roles of the
+    /// class app. `None`: nobody knows it, so it is like no other. And nobody has thought through what the roles of an app
+    /// package may send to each other, so those fit nobody.
+    pub fn is_the_same(one: Option<Self>, other: Option<Self>) -> bool {
+        match one {
+            Some(Self::Pupil | Self::Teacher | Self::Parent) => one == other,
+            Some(Self::Of(_)) | None => false,
+        }
+    }
 }
 
 /// What one person uses now, and what they are trying. One row of the live database.

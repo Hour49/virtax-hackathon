@@ -30,11 +30,19 @@ async fn school() -> Arc<Ours> {
     ours
 }
 
-/// The addresses that the policy of this page names, in order.
+/// The addresses of the app that the policy of this page names, in order.
 fn named(page: &Shown) -> Vec<String> {
     let policy = directives(&page.policy);
-    let all = policy["frame-src"].split(' ');
+    let all = of_the_app(&page.html, &policy["frame-src"]);
+    let all = all.split(' ');
     all.map(|one| split(&format!("{one}/")).0).collect()
+}
+
+/// Without the last one, if it is the frame in which somebody points at a place (spec 12, part 2).
+fn of_the_app(html: &str, named: &str) -> String {
+    let point = all(html, "[data-point]", "data-point").pop();
+    let rest = point.and_then(|point| named.strip_suffix(&format!(" {point}")));
+    rest.unwrap_or(named).to_owned()
 }
 
 /// A person at another page of ours presses "back". The frame is at `before` then, and our page has made a new address for it.
@@ -301,7 +309,8 @@ fn whatever_the_cookie_says_only_addresses_of_ours_are_named() {
             let html = String::from_utf8_lossy(answer.body());
             let (new, _) = split(&all(&html, "iframe", "src")[0]);
             let policy = header(&answer, "content-security-policy");
-            (new, directives(&policy)["frame-src"].clone())
+            let named = &directives(&policy)["frame-src"];
+            (new, of_the_app(&html, named))
         };
         for (value, labels) in cases {
             let (new, policy) = policy(value.as_bytes()).await;

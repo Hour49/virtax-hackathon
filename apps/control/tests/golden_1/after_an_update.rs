@@ -15,11 +15,11 @@ use yours_testkit::model::{FakeModel, Recording};
 use yours_testkit::updates::FakeReleases;
 
 /// `contracts/check/app-names.json` has the first one, and release 2 calls that field the second.
-const OLD: &str = "Deadline";
-const NEW: &str = "Due date and time";
+pub const OLD: &str = "Deadline";
+pub const NEW: &str = "Due date and time";
 
 /// The start page has the form of release 2.
-const HOME: &str = r#"<h1>Home</h1>
+pub const HOME: &str = r#"<h1>Home</h1>
 <section><h2>New assignment</h2>
 <form method="post" action="/"><input type="hidden" name="_form_id" value="{form}">
 <label>Due date and time <input name="due"></label><button>Set assignment</button></form></section>
@@ -53,7 +53,7 @@ fn check(label: &str) -> String {
 }
 
 /// Release 1 with the list of release 2, because the stage has only one.
-fn renamed() -> FakeReleases {
+pub fn renamed() -> FakeReleases {
     let releases = FakeReleases::default();
     let image = format!("small-app@sha256:{}", "c".repeat(64));
     releases.add(NewRelease {

@@ -1,5 +1,8 @@
 :root:not(.has-widget) .with-widget,.has-widget .without-widget{display:none!important}
 .ours.with-widget nav{display:flex;flex-wrap:nowrap}
+.frames{position:relative;display:flex;flex:1;min-height:0}
+.frames:has(.wish-copy) iframe:not(.wish-copy){visibility:hidden}
+.app iframe.wish-copy{position:absolute;inset:0 auto auto 0;width:calc(100% - 23.5rem);height:100%}
 .wish-side [hidden],.wish-side[hidden]{display:none}
 .wish-says{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .wish-button{position:fixed;z-index:5;right:0;top:50%;translate:0 -50%;gap:.6rem;min-width:2.75rem;padding:1rem .55rem;writing-mode:vertical-rl;border-color:var(--strong);border-right:0;border-radius:.6rem 0 0 .6rem;background:var(--strong);color:var(--on-strong);font-weight:600;box-shadow:0 .15rem .6rem rgb(0 0 0/.2)}
@@ -31,10 +34,13 @@ section.wish .or{display:flex;align-items:center;gap:.75rem;margin:0 0 .75rem;co
 section.wish .or::before,section.wish .or::after{content:'';flex:1;height:1px;background:var(--line)}
 section.wish summary{min-height:2.75rem}
 section.wish .apps p:not(.using){flex-basis:9rem}
+section.wish .places{margin:0 0 .75rem;padding:0;list-style:none}
+section.wish .places .wide{margin:0 0 .4rem}
 @media (max-width:43.75rem){
 .ours.with-widget nav p{display:none}
 .wish-button{top:auto;right:1rem;bottom:1rem;translate:none;writing-mode:horizontal-tb;padding:.5rem 1.1rem;border-right:1px solid var(--strong);border-radius:2rem}
 .wish-panel{right:0;bottom:0;left:0;width:auto}
+.app iframe.wish-copy{width:100%;height:calc(100% - 13rem)}
 section.wish{max-height:70dvh;border-width:1px 0 0;border-radius:1rem 1rem 0 0}
 }
 @media (prefers-reduced-motion:no-preference){

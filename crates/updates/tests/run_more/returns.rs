@@ -5,7 +5,7 @@ use crate::outside::until_it_ends;
 use crate::stage::{BROKEN, GOOD, How, Now, Stage, Wish, a_wish, id};
 use yours_core::choice::{NoReturn, may_return};
 use yours_core::ports::ledger::Ledger;
-use yours_core::sharing::{NamedWish, SharedWish};
+use yours_core::sharing::{NamedWish, Open, OwnersNo, SharedWish};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{UpdateState, VersionRecord, WishState};
 use yours_testkit::build::{family, person, version};
@@ -153,6 +153,7 @@ fn a_version_is_only_for_its_author_and_whoever_joined_it() {
         }],
         joined: [joined.clone()].into(),
         factory: None,
+        open: None,
     };
     let back = |who, shared: &SharedWish| may_return(who, &good, Some(shared), &[]);
     assert_eq!(back(&joined, &shared), Ok(()));
@@ -164,6 +165,18 @@ fn a_version_is_only_for_its_author_and_whoever_joined_it() {
     };
     let answer = may_return(&joined, &gone, Some(&shared), &[]);
     assert_eq!(answer, Err(NoReturn::NotUsable));
+    // An owner took it back, for everybody but its author.
+    shared.open = Some(Open {
+        offered: None,
+        approved: None,
+        taken_back: Some(OwnersNo {
+            by: person("teacher-1"),
+            at: yours_testkit::build::school_time(),
+        }),
+    });
+    assert_eq!(back(&joined, &shared), Err(NoReturn::NotTheirs));
+    assert_eq!(back(&good.author, &shared), Ok(()));
+    shared.open = None;
     shared.family = family("another");
     assert_eq!(back(&joined, &shared), Err(NoReturn::NotTheirs));
 }
