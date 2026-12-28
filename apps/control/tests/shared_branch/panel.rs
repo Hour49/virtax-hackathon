@@ -225,7 +225,8 @@ fn a_strip_keeps_only_the_trial_beside_it() {
         old.sends(&town, &ben, (&no, NO), &[]).await;
         assert_eq!(town.rows().await, before, "the second trial goes on");
         assert_eq!(*town.row(BEN).await.version(), AppVersion::Main);
-        assert_eq!(version, before.versions[0].id);
+        let trial = town.row(BEN).await.stored_trial().cloned().unwrap();
+        assert_eq!(trial.version, version);
     });
 }
 

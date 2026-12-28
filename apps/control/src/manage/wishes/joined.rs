@@ -2,12 +2,15 @@
 //! ask about somebody's own wishes.
 
 use super::stands::{App, Choice, Facts, Page, Unclear};
-use super::{Asks, LIVE, Wishes, no_ledger};
+use super::{Answer, Asks, LIVE, Wishes, no_ledger};
+use crate::frame::Place;
 use crate::manage::shared::{OTHERS, SHARING};
+use http::Request;
 use tokio::sync::OwnedMutexGuard;
 use yours_core::access::Role;
 use yours_core::choice::{NoReturn, may_return};
 use yours_core::ids::{PersonId, VersionId};
+use yours_core::ports::live::Session;
 use yours_core::serves::{AppVersion, World};
 use yours_core::sharing::SharedWish;
 use yours_core::version::VersionRecord;
@@ -23,6 +26,23 @@ impl Wishes {
     pub async fn has_an_open_wish(&self, person: &PersonId) -> Result<bool, Unclear> {
         let facts = self.facts(person).await?;
         Ok(self.open_wish(&facts).await.is_some())
+    }
+
+    /// For the question about a trial, if nobody says whose it is: the page that `/trial/yes` has for its own silence.
+    pub fn nobody_knows(
+        &self,
+        request: &Request<Vec<u8>>,
+        session: &Session,
+        problem: &Problem,
+    ) -> Answer {
+        tracing::warn!(?problem, "nobody knows whose change is tried");
+        let asks = Asks {
+            request,
+            session,
+            place: Place::Manage,
+            view: "",
+        };
+        self.cant_show(&asks, Unclear("the ledger or the live database"))
     }
 
     /// "Try it", for the change of somebody else. `Ok(None)`: a wish of their own is open, so nothing began.

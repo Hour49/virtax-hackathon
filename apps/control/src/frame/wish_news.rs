@@ -61,14 +61,29 @@ pub(super) fn was_said(answer: &mut Answer, wish: &VersionRecord) {
 impl Frame {
     /// The line while this version is tried.
     pub(super) async fn line_of_a_trial(&self, person: &PersonId, tried: &VersionId) -> Line {
-        match self.outside.ledger.version(tried).await {
-            Ok(Some(version)) if version.author != *person => Line::Tries,
-            Ok(_) => Line::Ready,
+        match self.is_anothers(person, tried).await {
+            Ok(true) => Line::Tries,
+            Ok(false) => Line::Ready,
             Err(error) => {
                 tracing::warn!(%error, "our bar can't say whose change is tried");
                 Line::Ready
             }
         }
+    }
+
+    /// Somebody else has made it and offered it to others (spec 13).
+    async fn is_anothers(
+        &self,
+        person: &PersonId,
+        version: &VersionId,
+    ) -> Result<bool, LedgerError> {
+        let ledger = &self.outside.ledger;
+        let version = ledger.version(version).await?;
+        let Some(version) = version.filter(|version| version.author != *person) else {
+            return Ok(false);
+        };
+        let wish = ledger.shared_wish(&version.family).await?;
+        Ok(wish.is_some_and(|wish| wish.open.is_some()))
     }
 
     /// The wish that they made last. `Ok(None)`: they have never made one. An update makes a new version of an

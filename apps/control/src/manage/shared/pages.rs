@@ -290,7 +290,12 @@ impl SharedPages {
     async fn question(&self, asks: &Asks<'_>, path: &str) -> Option<Answer> {
         let trying = match self.openings.trying(&asks.session.person).await {
             Ok(trying) => trying?,
-            Err(problem) => return Some(*self.refused(asks, &problem)),
+            Err(problem) => {
+                return Some(
+                    self.wishes
+                        .nobody_knows(asks.request, asks.session, &problem),
+                );
+            }
         };
         let (version, epoch) = (&trying.version, trying.epoch);
         let (deed, title, says, button) = if path == TRIAL_YES {
