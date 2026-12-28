@@ -7,14 +7,15 @@ strip of paper is a wish, as its person wrote it.
 
 | File | What it shows | Where it comes from |
 |---|---|---|
-| `wishtree.svg` | One wish of Mira on the tree, in four stages from left to right: a thin twig (Ask), the twig with the numbers of the phase "Checking your wish", the test, the build and the try, a branch of its own (Keep), and dashed what comes next, others who use it. Under the ground line Mira's sentence on a strip beside the app, and the diagram of a wish, with the same numbers on its ways and the list of the steps | The tree and the diagram are the website's own drawings, `site/src/one-tree.js` and `one-diagram.js`. The steps have the names of the README's list "A wish". Nothing is counted |
+| `wishtree.svg` | One wish of Mira on the tree, in four stages from left to right: a thin twig (Ask), the twig with the numbers of the phase "Checking your wish", the test, the build and the try, a branch of its own (Keep), and the branch with one more person on it, in a box of their own: others can use it, which ran once on virtax, with one person joining and with another person's wish. Under the ground line Mira's sentence on a strip beside the app, and the diagram of a wish, with the same numbers on its ways and the list of the steps | The tree and the diagram are the website's own drawings, `site/src/one-tree.js` and `one-diagram.js`. The steps have the names of the README's list "A wish". Nothing is counted |
 | `update.svg` | The diagram of an update, drawn at step 3, Compare, with the list of the steps 1 Copy to 5 Switch. The person in it is the owner of the app, who decides at step 4 | The website's `one-diagram.js`, and the names of the README's list "An update". Nothing is counted. Of the five worlds that are compared it shows four: the old app runs twice |
 | `request.svg` | One request for data on its way through our server, a version's machine, the doorman and our server again, which checks the pass, and one from the same machine for another person's rows, which our server refuses | The two runs of the hostile version on 24 December 2026: `evidence/golden-3/results/golden-3-2026-12-24-*.txt`. A third one, of 28 December, is in the README's table |
 
-All three are drawings, and each says so. The pages inside the machines and the
-browser are drawn, not real pages. Mira's wish has not gone this whole way on virtax (the README says which wishes
-have), and "others use it" is not open: it is drawn dashed. Whose machine asks for whose rows in `request.svg` is our
-choice for the picture.
+All three are drawings, and each says so. The pages inside the machines and the browser are drawn, not real pages.
+Mira's wish went this whole way on virtax twice, on 28 December 2026 (the README's "A wish" has the link). Nobody
+has joined Mira's branch: sharing ran once on virtax, with another person's wish and one test program joining
+(`evidence/shared-branch/README.md`), and the picture says so under its fourth tree. Whose machine asks for whose
+rows in `request.svg` is our choice for the picture.
 
 ```bash
 python3 docs/pictures/draw.py             # draws the three files again
