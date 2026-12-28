@@ -16,7 +16,7 @@ use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::files::{MadeOf, NoWay, files_of, made_of};
 use yours_core::ids::{OperationId, PersonId, ReleaseId};
-use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
+use yours_core::operation::{Found, Made, Outcome, PlannedStep, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Change, change_version};
 use yours_core::ports::model::{ModelError, Question};
@@ -55,19 +55,21 @@ impl NewWish {
 pub(super) struct Job {
     pub tools: Arc<Tools>,
     pub asked: Asked,
+    plan: Plan,
 }
 
 /// What a step is for. The number is the one of the try.
 #[derive(Clone, Copy)]
 enum Does {
     App,
+    Okay(u8),
     Check(u8),
     Code(u8),
     Blocks,
     Cards,
 }
 
-/// The check and the code have as many tries each.
+/// "Is it okay?", the check and the code have as many tries each.
 pub const LAST_TRY: u8 = 3;
 
 /// So many wishes can stand on each other, with the new one. An update tests each of them with the checks of all that
@@ -75,8 +77,12 @@ pub const LAST_TRY: u8 = 3;
 /// an update it would leave people behind. A starting value.
 const MOST_ON_EACH_OTHER: usize = 32;
 
-const PLAN: [(&str, Does); 9] = [
+/// Every step that a wish can have.
+const STEPS: [(&str, Does); 12] = [
     ("app", Does::App),
+    ("okay-1", Does::Okay(1)),
+    ("okay-2", Does::Okay(2)),
+    ("okay-3", Does::Okay(LAST_TRY)),
     ("check-1", Does::Check(1)),
     ("check-2", Does::Check(2)),
     ("check-3", Does::Check(LAST_TRY)),
@@ -84,9 +90,60 @@ const PLAN: [(&str, Does); 9] = [
     ("code-2", Does::Code(2)),
     ("code-3", Does::Code(LAST_TRY)),
     ("blocks", Does::Blocks),
-    // It has to stay the last one (`Builder::go_on`).
     ("cards", Does::Cards),
 ];
+
+/// Which of them it has. An open wish goes on with the ones that it was taken with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Plan {
+    Today,
+    /// Before "Is it okay?" was asked.
+    BeforeOkay,
+    /// Before that, and before the AI said what it decided.
+    BeforeCards,
+}
+
+impl Plan {
+    /// From the names in the ledger. If they are those of no plan, the runner says so: a wish with only some of the steps
+    /// `okay-…` is one of today that misses the others, and never one that nobody has to ask about.
+    pub(super) fn of(planned: &[PlannedStep]) -> Self {
+        let has = |does: fn(&Does) -> bool| {
+            let mut names = STEPS.iter().filter(|(_, it)| does(it));
+            names.any(|(name, _)| planned.iter().any(|step| step.name == *name))
+        };
+        if has(|it| matches!(it, Does::Okay(_))) {
+            Self::Today
+        } else if has(|it| matches!(it, Does::Cards)) {
+            Self::BeforeOkay
+        } else {
+            Self::BeforeCards
+        }
+    }
+
+    pub(super) fn asks_if_okay(self) -> bool {
+        self == Self::Today
+    }
+
+    fn has(self, does: Does) -> bool {
+        match does {
+            Does::Okay(_) => self.asks_if_okay(),
+            Does::Cards => self != Self::BeforeCards,
+            Does::App | Does::Check(_) | Does::Code(_) | Does::Blocks => true,
+        }
+    }
+
+    pub(super) fn steps(self, tools: &Arc<Tools>, asked: Asked) -> Vec<Box<dyn Step>> {
+        let tools = Arc::clone(tools);
+        let plan = self;
+        let job = Arc::new(Job { tools, asked, plan });
+        let step = |(name, does)| -> Box<dyn Step> {
+            let job = Arc::clone(&job);
+            Box::new(WishStep { job, name, does })
+        };
+        let its = STEPS.into_iter().filter(|(_, does)| self.has(*does));
+        its.map(step).collect()
+    }
+}
 
 /// What a done step says, as the ledger keeps it.
 #[derive(Serialize, Deserialize)]
@@ -95,6 +152,8 @@ pub(super) enum Done {
     /// It was not needed any more.
     Skipped,
     App(App),
+    /// The wish may be done.
+    Okay,
     Frozen(#[serde(deserialize_with = "frozen::from_done_step")] FrozenCheck),
     Unusable(Unusable),
     Built(Built),
@@ -193,6 +252,11 @@ impl From<FleetError> for Stop {
 /// a question about the code.
 enum Stand {
     New,
+    /// Nobody has said yet that the wish is okay. The answers that were none are left out, so no later question can have
+    /// them. A wish that stays here is never built.
+    NotJudged {
+        app: App,
+    },
     /// `last` is the last answer about the check.
     Read {
         app: App,
@@ -227,25 +291,35 @@ impl HasKind for Unread {
 
 impl Stand {
     /// `made` is what the step with this name says. `None`: it is not done yet.
-    fn read<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<Self, Unread> {
+    fn read<'a>(plan: Plan, made: impl Fn(&str) -> Option<&'a Made>) -> Result<Self, Unread> {
         let mut stand = Self::New;
-        for (name, _) in PLAN {
+        for (name, _) in STEPS {
             let Some(made) = made(name) else { continue };
             let done =
                 Done::deserialize(made).map_err(|error| Unread(format!("{name}: {error}")))?;
-            let next = stand.after(done);
+            let next = stand.after(plan, done);
             stand =
                 next.ok_or_else(|| Unread(format!("{name} does not fit to the steps before it")))?;
         }
         Ok(stand)
     }
 
+    /// A wish from before "Is it okay?" goes straight to its test.
+    fn begun(plan: Plan, app: App) -> Self {
+        if plan.asks_if_okay() {
+            Self::NotJudged { app }
+        } else {
+            Self::Read { app, last: None }
+        }
+    }
+
     /// `None` if no step can say this here.
-    fn after(self, done: Done) -> Option<Self> {
+    fn after(self, plan: Plan, done: Done) -> Option<Self> {
         Some(match (self, done) {
-            (stand, Done::Skipped) => stand,
+            (stand, Done::Skipped) | (stand @ Self::NotJudged { .. }, Done::Unusable(_)) => stand,
             (_, Done::No(no)) => Self::Ended(no),
-            (Self::New, Done::App(app)) => Self::Read { app, last: None },
+            (Self::New, Done::App(app)) => Self::begun(plan, app),
+            (Self::NotJudged { app }, Done::Okay) => Self::Read { app, last: None },
             (Self::Read { app, .. }, Done::Unusable(last)) => Self::Read {
                 app,
                 last: Some(last),
@@ -310,14 +384,9 @@ struct WishStep {
     does: Does,
 }
 
+/// The steps of a new wish.
 pub(super) fn plan(tools: &Arc<Tools>, asked: Asked) -> Vec<Box<dyn Step>> {
-    let tools = Arc::clone(tools);
-    let job = Arc::new(Job { tools, asked });
-    let step = |(name, does)| -> Box<dyn Step> {
-        let job = Arc::clone(&job);
-        Box::new(WishStep { job, name, does })
-    };
-    PLAN.into_iter().map(step).collect()
+    Plan::Today.steps(tools, asked)
 }
 
 impl WishStep {
@@ -336,7 +405,7 @@ impl Step for WishStep {
 
     fn run<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Made, StepError> {
         Box::pin(async move {
-            let stand = Stand::read(|name| so_far.made(name));
+            let stand = Stand::read(self.job.plan, |name| so_far.made(name));
             let stand = stand.map_err(|error| self.waits(later(error)))?;
             let done = match self.job.work(self.does, stand).await {
                 Ok(done) => done,
@@ -378,6 +447,7 @@ impl Job {
         self.remove_worlds().await?;
         match (does, stand) {
             (Does::App, _) => self.app().await.map(Done::App),
+            (Does::Okay(number), Stand::NotJudged { app }) => self.is_okay(&app, number).await,
             (Does::Check(number), Stand::Read { app, last }) => {
                 self.check(&app, last, number).await
             }
@@ -407,7 +477,7 @@ impl Job {
                 let cards = self.cards(&app, records, &built.change).await;
                 cards.map(Done::Cards)
             }
-            (Does::Check(_) | Does::Code(_) | Does::Cards, _) => Ok(Done::Skipped),
+            (Does::Okay(_) | Does::Check(_) | Does::Code(_) | Does::Cards, _) => Ok(Done::Skipped),
         }
     }
 
@@ -620,7 +690,11 @@ pub(super) fn used_up(ended: Result<Done, Stop>, answer: String) -> Result<Done,
 }
 
 /// How the operation ended, or why it did not.
-pub(super) fn end(wish: &OperationId, outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
+pub(super) fn end(
+    wish: &OperationId,
+    plan: Plan,
+    outcome: Result<Outcome, RunError>,
+) -> Result<End, NotYet> {
     let made = match outcome {
         Ok(Outcome::Done(made)) => made,
         Ok(Outcome::StillOpen { step, why }) => {
@@ -640,18 +714,20 @@ pub(super) fn end(wish: &OperationId, outcome: Result<Outcome, RunError>) -> Res
             return Err(super::later(wish, error));
         }
     };
-    ended(wish, |name| made.get(name))
+    ended(wish, plan, |name| made.get(name))
 }
 
 /// What all steps of a done operation say together. `made` is what the step with this name says.
 pub(super) fn ended<'a>(
     wish: &OperationId,
+    plan: Plan,
     made: impl Fn(&str) -> Option<&'a Made>,
 ) -> Result<End, NotYet> {
-    let stand = Stand::read(made).map_err(|error| super::later(wish, error))?;
+    let stand = Stand::read(plan, made).map_err(|error| super::later(wish, error))?;
     Ok(match stand {
         Stand::New => return Err(super::later(wish, "no step says what the app is")),
-        Stand::Read {
+        Stand::NotJudged { .. }
+        | Stand::Read {
             last: Some(Unusable { answer: None, .. }),
             ..
         }
@@ -680,6 +756,7 @@ pub(super) fn ended<'a>(
             not_looked_at: missed.not_looked_at,
             cards,
             owner_checks: missed.owner_checks,
+            asks_if_okay: plan.asks_if_okay(),
             _made_here: (),
         })),
         Stand::Ended(no) => End::No(no),

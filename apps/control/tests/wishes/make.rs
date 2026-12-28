@@ -51,6 +51,7 @@ fn a_wish_is_taken() {
             since: town.stage().clock.now(),
             doing: Doing::Nothing,
             try_number: 1,
+            asks_if_okay: true,
         };
         assert_eq!(look.look(&id).await, Ok(in_line));
         // The request did nothing else.

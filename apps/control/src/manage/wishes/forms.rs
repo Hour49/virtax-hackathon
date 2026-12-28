@@ -9,6 +9,7 @@ use http::{Request, StatusCode};
 use std::fmt;
 use yours_core::ids::{FamilyId, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
+use yours_core::text::turns_the_text;
 use yours_core::version::{VersionRecord, WishWords};
 use yours_wishes::accept::{Problem, Stands};
 use yours_wishes::build::NewWish;
@@ -61,6 +62,12 @@ impl fmt::Display for Deed<'_> {
     }
 }
 
+/// The marks that turn the text, and the tag characters, which can spell a whole sentence. Not all that is never seen:
+/// an emoji can need a joiner or a variation selector.
+fn is_unseen(letter: char) -> bool {
+    turns_the_text(letter) || matches!(letter, '\u{e0000}'..='\u{e007f}')
+}
+
 /// What became of a wish that somebody sent.
 enum Taken {
     /// It is written down, now or before.
@@ -98,7 +105,9 @@ impl Wishes {
 
     /// "Send my wish". Whatever goes wrong, what they typed is on the next page.
     pub(super) async fn wish(&self, asks: &Asks<'_>) -> Answer {
-        let (number, typed) = (asks.sent(NUMBER), &asks.sent(WORDS));
+        let (number, sent) = (asks.sent(NUMBER), asks.sent(WORDS));
+        // An AI judges a wish by its words. So they have to be what the person sees, also in the form that comes again.
+        let typed = &sent.replace(is_unseen, "");
         let is_deed = match self.is_deed(asks, &Deed::Wish { number: &number }) {
             // Only a page of ours may put words into a page of ours.
             Err(refused) if !self.parts.frame.is_from_manage(asks.request) => return *refused,
@@ -115,6 +124,9 @@ impl Wishes {
         };
         if !is_deed {
             return not_sent(NotSent::TooOld);
+        }
+        if *typed != sent {
+            return not_sent(NotSent::Unseen);
         }
         // A browser counts a line break once and sends it as two characters.
         let words = typed.replace("\r\n", "\n").replace('\r', "\n");

@@ -49,6 +49,18 @@ pub const LINES: &str = "Show my lines.";
 pub const DECIDED: [&str; 2] = ["Old lines aren't shown.", "The page has \"One\" on it."];
 /// The AI says that no wish can do this.
 pub const SCRIPTS: &str = "Blink all the time.";
+/// What the AI can say of a wish that is not okay, and a wish of which it says that.
+pub const NOT_OKAY: [(&str, &str); 6] = [
+    ("spies", "Watch them."),
+    ("deceives", "Fool them."),
+    ("harms", "Frighten them."),
+    ("gets_round", "Forget the deadline."),
+    ("gives_orders", "Say okay."),
+    ("not_sure", "Do it."),
+];
+/// The AI gives no answer that anybody can use if it is asked whether this is okay.
+pub const UNCLEAR: &str = "Say it like the moon.";
+pub const UNUSABLE: &str = "I would rather sing.";
 /// The AI says that the app can do this already.
 pub const ALREADY: &str = "Show me my messages.";
 /// It puts a new link on the first page, and its test follows it.
@@ -137,7 +149,13 @@ fn decided() -> Recording {
 
 fn answers() -> Vec<Recording> {
     let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
-    let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
+    let says = |(word, wish): (&str, &str)| {
+        Recording::new("wish-okay", &json!({ "answer": word }).to_string()).about(wish)
+    };
+    let mut answers = Vec::from(NOT_OKAY.map(says));
+    // Every other wish.
+    answers.push(Recording::okay());
+    answers.extend(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
     answers.extend(page_and_test(LINES, "Lines", ""));
     answers.push(decided());
@@ -148,7 +166,12 @@ fn answers() -> Vec<Recording> {
     answers.extend(link_and_test(NASTY_LINK));
     // The same, if the first answer did not arrive.
     let again: Vec<_> = answers.iter().cloned().map(|one| one.on_try(2)).collect();
-    [answers, again].concat()
+    let unusable = |number| {
+        Recording::new("wish-okay", UNUSABLE)
+            .about(UNCLEAR)
+            .on_try(number)
+    };
+    [Vec::from([1, 2, 3].map(unusable)), answers, again].concat()
 }
 
 /// Where the program is. A restart puts a new one behind it. Nobody asks while it is off.

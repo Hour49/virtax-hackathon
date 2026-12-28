@@ -30,7 +30,8 @@ impl Author {
             ("wish-code", ABOUT_A_FORM, change_of_the_form()),
         ];
         let answers = answers.map(|(prompt, wish, text)| Recording::new(prompt, &text).about(wish));
-        let model = FakeModel::new(answers.into());
+        let answers = answers.into_iter().chain([Recording::okay()]);
+        let model = FakeModel::new(answers.collect());
         Self { model, takes }
     }
 }
