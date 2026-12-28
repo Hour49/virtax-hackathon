@@ -151,8 +151,8 @@ impl Frame {
         }
     }
 
-    /// For the bar of a trial, as markup. The name comes from the AI's check, so it is a text from outside.
-    pub(super) async fn where_to_look(&self, version: &VersionId) -> String {
+    /// For the bar of a trial and the strip of the widget, as markup. The name comes from the AI's check, so it is a text from outside.
+    pub async fn where_to_look(&self, version: &VersionId) -> String {
         let link = match build::look(&*self.outside.ledger, version).await {
             Ok(Look::Ended(End::Checked(checked))) => checked.look_at,
             // An update made this version, say.

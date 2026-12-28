@@ -81,7 +81,7 @@ Our page around the app has one bar. It says whose version stands below it, and 
 - **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
 - **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
 - **Whoever has never made a wish gets the button "Make a wish",** to `/` on `manage`, in the colour of our main buttons. It takes the place of the link "My wishes". It is there only if the ledger says that they have no wish, an AI is set up, and they use the normal app or a version of their own. If we can't know one of these, the link "My wishes" stands there as before.
-- Then come the links "Normal app", "Try your new version", "My wishes" and "Open again", the name of the person, and "Sign out".
+- Then come the links "The normal app", "Try your new version", "My wishes" and "Open again", the name of the person, and "Sign out".
 - **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Make a wish" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
 
 `npm run bar` in `evidence/browser` measures it in Chromium and Firefox.
@@ -119,7 +119,7 @@ An update changes the app of everybody at one moment. Each person hears in one p
 - **"The app was updated." is said only in a browser in which this person has seen another release.** Somebody new has nothing to compare it with.
 - There is no button to close it. It would have to load the page again, and what somebody has typed in the app would be gone.
 
-**"Open again" is a link in our bar,** and on a phone it is behind "More". Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the link: "Press "Open again" above. On a phone it is behind "More"." The page about a version with a problem says the same of "Normal app". Our bar can't show it only when it is needed: it was made when the page was opened, and the reason comes later, in the frame.
+**"Open again" is a link in our bar,** and on a phone it is behind "More". Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the link: "Press "Open again" above. On a phone it is behind "More"." The page about a version with a problem says the same of "The normal app". Our bar can't show it only when it is needed: it was made when the page was opened, and the reason comes later, in the frame.
 
 **Typed text.** A save that comes after the switch gets the text back, as in "The gate". "Open again" opens a new page and takes that text away, so the page says first: "Copy it before you press "Open again"." What somebody is still typing stays in their page until they send it.
 

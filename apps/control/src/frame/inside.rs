@@ -19,7 +19,7 @@ const COPY_FIRST: &str = "What you typed is below. Copy it before you press \"Op
 const NOTHING_SAVED: &str = "Nothing was saved.";
 
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
-     link \"Normal app\" above. On a phone it is behind \"More\". You keep your version.";
+     link \"The normal app\" above. On a phone it is behind \"More\". You keep your version.";
 
 const REFUSED: (&str, &str) = (
     "This is not allowed",
