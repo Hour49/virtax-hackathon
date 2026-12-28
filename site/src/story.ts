@@ -13,7 +13,7 @@ export const PEOPLE: Who[] = ['mira', 'iona', 'cai', 'elia']
 export const NAMES: Record<Who, string> = { mira: 'Mira', iona: 'Iona', cai: 'Cai', elia: 'Élia' }
 export const ROLES: Record<Who, string> = { mira: 'teacher', iona: 'parent', cai: 'parent', elia: 'pupil' }
 
-export const STEPS = ['Ask', 'Try', 'Keep', 'Release 2', 'Compare', 'The owner', 'Switch'] as const
+export const STEPS = ['Ask', 'The test first', 'Build', 'Try', 'Keep', 'Before it', 'Copy', 'Compare', 'Decide', 'Switch'] as const
 export type Step = (typeof STEPS)[number]
 /** Where in the picture the beat happens. The rest is dimmed. */
 export type Focus = 'all' | 'live' | 'tests' | 'database' | 'server'
@@ -34,52 +34,52 @@ if (JSON.stringify(question) !== JSON.stringify(update.people.iona.question) || 
 export const BEATS: Beat[] = [
   { id: 'same', step: 'Ask', run: 'wish', ops: [5, 5], seconds: 3, focus: 'live', who: 'iona', turn: 'Make this wish',
     see: 'Everybody has the same school app. Iona, a parent, wants one thing more from it.',
-    behind: 'One machine runs the app for everybody. Another one keeps the data.' },
-  { id: 'red', step: 'Ask', run: 'wish', ops: [6, 15], seconds: 8, focus: 'tests', who: 'iona',
+    behind: 'One virtual machine runs the app for everybody. Another one keeps the data.' },
+  { id: 'red', step: 'The test first', run: 'wish', ops: [6, 15], seconds: 8, focus: 'tests', who: 'iona',
     see: 'Iona’s app stays as it is while the wish is built.',
-    behind: `The AI writes a test before any code. On the app of today the test has to fail, and it does: ${wish.without}.` },
-  { id: 'green', step: 'Ask', run: 'wish', ops: [15, 22], seconds: 7, focus: 'tests', who: 'iona',
+    behind: `The AI writes a test before any code. On the normal app it has to fail, or it proves nothing. It does: ${wish.without}.` },
+  { id: 'green', step: 'Build', run: 'wish', ops: [15, 22], seconds: 7, focus: 'tests', who: 'iona',
     see: 'Nobody else’s app has changed.',
     behind: `Now it writes the code: one new page. The same ${wish.check_steps} steps run on two fresh copies, and pass on both.` },
   { id: 'try', step: 'Try', run: 'wish', ops: [23, 39], seconds: 7, focus: 'live', who: 'iona', turn: 'Keep it',
     see: 'The wish is ready. Iona tries it, and the real app stays as it is.',
-    behind: 'A snapshot of the finished machine, and a fork of it that belongs to Iona.' },
+    behind: 'virtax takes a photo of the finished machine, a snapshot. Iona gets a new machine that goes on from it, a fork.' },
   { id: 'keep', step: 'Keep', run: 'wish', ops: [39, 40], seconds: 7, focus: 'live', who: 'iona',
     see: 'Iona keeps it. From now on this is Iona’s app, and nobody else’s has changed.',
     behind: 'Nothing is built again: what Iona keeps is what Iona tried.' },
-  { id: 'four', step: 'Release 2', run: 'update', ops: [1, 13], seconds: 6, focus: 'live', turn: 'Bring out release 2',
-    see: 'A second run: four people, each with a wish of their own, and Iona’s is another one here. Then the app itself gets a new release.',
-    behind: 'Each version runs in a machine of its own. All of them share one live database.' },
-  { id: 'copy', step: 'Release 2', run: 'update', ops: [u.begin, 16], seconds: 6, focus: 'database',
+  { id: 'four', step: 'Before it', run: 'update', ops: [1, 13], seconds: 6, focus: 'live', turn: 'Start the update',
+    see: 'A second run: four people, each with a wish of their own, and Iona’s is another one here. Then the app itself gets an update.',
+    behind: 'Each version runs in a virtual machine of its own. All of them share one live database.' },
+  { id: 'copy', step: 'Copy', run: 'update', ops: [u.begin, 16], seconds: 6, focus: 'database',
     see: 'People go on working. No save is refused.',
     behind: 'Saves wait for a moment while virtax takes a snapshot of the running database, with its memory.' },
-  { id: 'plain', step: 'Release 2', run: 'update', ops: [17, 27], seconds: 6, focus: 'tests',
+  { id: 'plain', step: 'Copy', run: 'update', ops: [17, 27], seconds: 6, focus: 'tests',
     see: 'Still the old app, for everybody.',
-    behind: 'The new release goes first, without any wish: on a small test school, then on forks of that snapshot. If it failed, all would stop here.' },
+    behind: 'The new app goes first, without any wish: on a small test school, then on copies of the live data. If it failed, all would stop here.' },
   { id: 'elia', step: 'Compare', run: 'update', ops: [28, 57], seconds: 11, focus: 'tests', who: 'elia',
-    see: 'Élia goes on with the old app.',
-    behind: 'Élia’s wish fits the new release by itself. To be sure, the same clicks run in five worlds side by side.' },
+    see: 'Élia’s wish is tried with the new app, on copies. Élia notices nothing.',
+    behind: 'Élia’s wish fits the new app by itself. To be sure, the same clicks run on five copies: the old app and the new one, with and without the wish, and the old one twice.' },
   { id: 'mira-1', step: 'Compare', run: 'update', ops: [58, 94], seconds: 9, focus: 'tests', who: 'mira',
-    see: 'Mira goes on with the old app.',
-    behind: 'Git moves Mira’s change without a conflict, and Mira’s page breaks all the same. Nobody has seen it, because it broke on a fork.' },
+    see: 'Mira’s wish is next. On the copy Mira’s page breaks, and nobody has seen it.',
+    behind: 'Mira’s change can be put together with the new app, and one of its pages breaks all the same. The wish’s own test notices it.' },
   { id: 'mira-2', step: 'Compare', run: 'update', ops: [95, 125], seconds: 9, focus: 'tests', who: 'mira',
-    see: 'Mira goes on with the old app.',
+    see: 'Mira’s wish is written again. Now the page works, and it looks different.',
     behind: 'The AI writes the change again. Now its test passes, but the pages look different. That question goes to the owner.' },
   { id: 'iona', step: 'Compare', run: 'update', ops: [126, 157], seconds: 9, focus: 'tests', who: 'iona',
-    see: 'Iona goes on with the old app.',
+    see: 'Iona’s wish is written again too, and its page looks different as well.',
     behind: 'Iona’s wish no longer fits, so the AI writes it again. Its test passes, and here too the pages look different: a second question for the owner.' },
   { id: 'cai', step: 'Compare', run: 'update', ops: [158, 189], seconds: 8, focus: 'tests', who: 'cai',
-    see: 'Cai goes on with the old app.',
-    behind: 'Cai’s wish fails three times. The wish’s own test looks for a label that the release has renamed.' },
-  { id: 'old', step: 'Compare', run: 'update', ops: [190, 219], seconds: 8, focus: 'tests',
+    see: 'Cai’s wish doesn’t come along this time. Cai goes on with the old app.',
+    behind: 'Cai’s wish fails three times. The test still looks for a label that the update has renamed. The mistake is our test’s, and not Cai’s.' },
+  { id: 'old', step: 'Decide', run: 'update', ops: [190, 219], seconds: 8, focus: 'tests',
     see: 'Everybody still has the old app.',
-    behind: 'What if a wish can’t come along? The old versions of Cai, Mira and Iona are tried beside the new data, in four worlds each. All three are safe.' },
-  { id: 'asks', step: 'The owner', run: 'update', ops: [220, 220], seconds: 8, focus: 'live', turn: 'Say yes',
-    see: `Mira’s and Iona’s pages look different in the new release. Toma runs this app, and is asked: “${question.title}”`,
+    behind: 'What if a wish can’t come along? The old versions of Cai, Mira and Iona are tried with the new data, on four copies each. All three are safe.' },
+  { id: 'asks', step: 'Decide', run: 'update', ops: [220, 220], seconds: 8, focus: 'live', turn: 'Say yes',
+    see: `Mira’s and Iona’s pages look different in the new app. Toma runs this app, and is asked: “${question.title}”`,
     behind: `Our code may not decide this. It showed ${WORDS[question.pairs]} pairs of pages for each wish. In this run a test program said yes, also to pages that it had not been shown.` },
   { id: 'switch', step: 'Switch', run: 'update', ops: [221, 238], seconds: 8, focus: 'live',
     see: 'Three wishes came along. Cai keeps the old version, and it still works.',
-    behind: 'Everybody moves at one moment, or nobody does. Only the live database says whether it has happened.' },
+    behind: 'Everybody moves at one moment, or nobody does. If our server dies in the middle, the live database says whether it has happened.' },
 ]
 for (const [beat, at] of [['elia', pub('elia', 0)], ['mira-1', pub('mira', 0)], ['mira-2', pub('mira', 1)], ['iona', pub('iona', 0)], ['cai', pub('cai', 0)]] as const) {
   const b = BEATS.find((x) => x.id === beat)
@@ -132,12 +132,12 @@ export function alive(m: Moment): Alive[] {
 }
 
 const TESTS: Record<string, string> = {
-  plain: 'The new release alone, without a wish', own: 'The test of this wish', 'without the wish': 'The same test without the wish: it has to fail', owner: 'The owner’s own tests',
-  'owner, live copy': 'The owner’s tests on a copy of the live data', five: 'The same clicks in five worlds', records: 'Is everything still there that was saved?', 'own again': 'The test of this wish, once more', 'old version': 'The old version beside the new data',
+  plain: 'The new app alone, without a wish', own: 'The test of this wish', 'without the wish': 'The same test without the wish: it has to fail', owner: 'The owner’s own tests',
+  'owner, live copy': 'The owner’s tests on a copy of the live data', five: 'The same clicks on five copies', records: 'Is everything still there that was saved?', 'own again': 'The test of this wish, once more', 'old version': 'The old version beside the new data',
 }
 /** What is being tested right now, in words. */
 export function testNow(m: Moment): string {
-  if (m.beat.run === 'wish') return m.beat.id === 'red' && m.op > wish.places.without[0]! ? 'The test on the app of today' : m.beat.id === 'green' && m.op > wish.places.with[0]! ? 'The same test with the wish' : ''
+  if (m.beat.run === 'wish') return m.beat.id === 'red' && m.op > wish.places.without[0]! ? 'The test on the normal app' : m.beat.id === 'green' && m.op > wish.places.with[0]! ? 'The same test with the wish' : ''
   const now = update.tests.findLast(([at]) => (at as number) <= m.op)
   return now && m.op - (now[0] as number) < 6 && m.beat.focus === 'tests' ? TESTS[now[1] as string] ?? '' : ''
 }

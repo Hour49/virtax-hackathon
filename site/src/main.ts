@@ -1,4 +1,4 @@
-import { BEATS, LAST, NAMES, PEOPLE, STEPS, alive, clamp, doneOf, ease, indexOf, lerp, momentAt, testNow, update, wish, type Moment, type Who, type Whose } from './story'
+import { BEATS, LAST, NAMES, PEOPLE, alive, clamp, doneOf, ease, indexOf, lerp, momentAt, testNow, update, wish, type Moment, type Who, type Whose } from './story'
 import { Follow, Player } from './player'
 import { CROWN, layoutOf, type Layout, type Place, type Rect } from './layout'
 import { drawTree, growth } from './tree'
@@ -58,7 +58,7 @@ function drawWindow(l: Layout, m: Moment, r: Rect): void {
     else { what = { kind: 'picture', file: '04-parent-1-own', alt: 'Iona’s own version, with the new page “This week”', wish: own, near: { x: 44, y: 60, phone: [296, 230], across: 1190 } }; name = 'Iona’s app' }
   } else {
     const which = when ?? (moved ? 'after' : 'before'); what = { kind: 'page', who: who ?? (moved ? 'mira' : 'everyone'), when: which }; if (!who && moved) colour = 'mira'
-    const w = who ?? (moved ? 'mira' : null); name = w ? `${NAMES[w]}’s app` : 'The normal app, as Toma sees it'; name += which === 'after' && w !== 'cai' ? ', release 2' : ', release 1'
+    const w = who ?? (moved ? 'mira' : null); name = w ? `${NAMES[w]}’s app` : 'The normal app, as Toma sees it'; name += which === 'after' && w !== 'cai' ? ', after the update' : ''
   }
   above.style.width = l.wide && fore.value > 0.5 && l.ground > l.H * 0.62 ? `${Math.max(l.textW, r.x - l.pad - 26)}px` : ''
   shown.show(what); say(whoseApp, name); app.style.setProperty('--whose', WHOSE[colour]); shown.fit(r.w, Math.max(fore.value, l.wide ? clamp(view.value * 2) : 0))
@@ -112,18 +112,6 @@ function tellZone(): void {
   el('zoom-back', HTMLButtonElement).disabled = zoneStep === 0; say(el('zoom-next', HTMLButtonElement), zoneStep === z.steps.length - 1 ? 'Back out' : 'Next'); touch()
 }
 
-/** Nobody presses "play" on a page that they don't know yet: after two seconds the story begins by itself, and it stops at the first touch. */
-function softly(): void {
-  const begin = window.setTimeout(() => { if (resting && !document.hidden) { player.auto = true; player.play() } }, 2000)
-  const stop = (e: Event): void => {
-    window.clearTimeout(begin); removeEventListener('pointerdown', stop, true); removeEventListener('keydown', stop, true)
-    if (!player.auto) return
-    player.auto = false
-    // The button that says "Pause" does it by itself.
-    if (!(e.target instanceof Node && play.contains(e.target) && (e.type === 'pointerdown' || ['Enter', ' '].includes((e as KeyboardEvent).key)))) player.pause()
-  }
-  addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true)
-}
 let asked = 0, was = 0, clock = 0, resting = true
 function ask(): void { if (!asked) asked = requestAnimationFrame(frame) }
 function frame(now: number): void {
@@ -154,9 +142,8 @@ function paint(): void {
   drawDoors(l, m)
   svg.classList.toggle('stepping', !!step); for (const [i, name] of (['store', 'snapshot', 'live'] as const).entries()) svg.classList.toggle(`lit-${name}`, step?.lit === name && i >= 0)
   zoomBox.style.opacity = String(clamp(into.value * 2 - 1)); ground.style.transform = `translateY(${l.ground}px)`; ground.style.visibility = into.value > 0.5 ? 'hidden' : 'visible'; const leads = view.target < 0.25 ? 'Look behind it' : view.target > 0.75 ? 'Back to what you see' : 'All of it'; say(ground.firstElementChild!, leads); ground.setAttribute('aria-label', leads); ground.classList.toggle('bare', !l.wide && (view.target === 0.5 || (view.target === 0 && m.beat.run === 'update')))
-  document.body.classList.toggle('deep', into.value > 0.4)
   close.hidden = chosen === null
-  at.value = String(toLine(m.p)); at.setAttribute('aria-valuetext', `${m.beat.step}. ${m.beat.see}`); steps.querySelectorAll('li').forEach((li, i) => { if (STEPS[i] === m.beat.step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current') })
+  at.value = String(toLine(m.p)); at.setAttribute('aria-valuetext', `${m.beat.step}. ${m.beat.see}`); for (const li of steps.querySelectorAll('li')) { const here = li.dataset.run === m.beat.run, all = li.dataset.run === 'wish' ? 'A wish' : 'An update'; say(li, here ? `${all}: ${m.beat.step.toLowerCase()}` : all); if (here) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current') }
   set(playShape, { d: player.playing ? 'M5.5 4h3v12h-3zM11.5 4h3v12h-3z' : 'M6 4v12l10-6z' }); play.setAttribute('aria-label', player.playing ? 'Pause' : 'Play')
   const run = m.beat.run === 'wish' ? wish : update; say(originRun, `Replay of ${m.beat.run === 'wish' ? 'a stored run' : 'a second stored run'} on virtax ${run.virtax}, ${run.date.slice(8, 10)} December 2026. The people were test programs.`); origin.classList.toggle('second', m.beat.run === 'update')
 }
@@ -169,7 +156,8 @@ const toStory = (x: number): number => { const i = Math.max(0, begins.findLastIn
   const n = 240, order: Whose[] = ['database', 'everyone', 'mira', 'iona', 'cai', 'elia'], paths = new Map(order.map((w) => [w, '']))
   for (let i = 0; i < n; i++) { const counts = new Map<Whose, number>(); for (const a of alive(momentAt(toStory((i + 0.5) / n)))) if (a.out === 0) { const k = a.machine.what === 'database' ? 'database' : a.machine.whose; counts.set(k, (counts.get(k) ?? 0) + 1) } let y = 38; for (const w of order) { const h = (counts.get(w) ?? 0) * 2; if (h) { y -= h; paths.set(w, `${paths.get(w)}M${i * 4} ${y}h2.6v${h}h-2.6z`) } } }
   set(core, { viewBox: '0 0 960 38', preserveAspectRatio: 'none' }); core.replaceChildren(...order.map((w) => s('path', { d: paths.get(w)!, fill: WHOSE[w] })))
-  for (const step of STEPS) { const b = begins[BEATS.findIndex((x) => x.step === step)]!, li = document.createElement('li'); li.textContent = step; if (b > 0.75) li.style.right = `${Math.max(0, (1 - b) * 100 - 6)}%`; else li.style.left = `${b * 100}%`; steps.append(li) }
+  // Two names that always stand there, and beside the one of now its phase.
+  for (const run of ['wish', 'update'] as const) { const li = document.createElement('li'); li.dataset.run = run; li.style.left = `${begins[BEATS.findIndex((x) => x.run === run)]! * 100}%`; steps.append(li) }
 }
 at.addEventListener('input', () => { player.pause(); player.seek(toStory(Number(at.value))) })
 turn.addEventListener('click', () => { chosen = null; when = null; player.turn() })
@@ -192,14 +180,15 @@ ground.addEventListener('pointerdown', (e) => {
 ground.addEventListener('click', () => { if (dragged) { dragged = false; return } toView(view.target > 0.75 ? 0 : view.target > 0.25 ? 1 : 0.5) })
 stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const r = stage.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top } } }); stage.addEventListener('pointerleave', () => { pointer = null })
 new ResizeObserver(() => { const r = stage.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; ink.width = Math.round(W * d); ink.height = Math.round(H * d); paint() }).observe(stage)
-new IntersectionObserver(([e]) => { resting = !!e?.isIntersecting; document.body.classList.toggle('further', !resting); if (!resting && player.playing) player.pause(); touch() }).observe(stage); document.addEventListener('visibilitychange', touch); calm.addEventListener('change', touch)
+new IntersectionObserver(([e]) => { resting = !!e?.isIntersecting; if (!resting && player.playing) player.pause(); touch() }).observe(stage); document.addEventListener('visibilitychange', touch); calm.addEventListener('change', touch)
 void document.fonts.ready.then(touch); player.on(touch)
 // The film and the tests go to a place in the story with this.
 addEventListener('go', (e) => { const p = Number((e as CustomEvent).detail); if (Number.isFinite(p)) { player.pause(); player.seek(p) } })
 // The address can hold a place, so that a moment can be shared and photographed: #p=8.5&view=both&into=five&step=3&who=mira
 const hash = new URLSearchParams(location.hash.slice(1)), p = Number(hash.get('p')), v = hash.get('view'), i = hash.get('into'), w = hash.get('who')
+if (hash.has('p') || v !== null || i !== null) stage.parentElement!.scrollIntoView({ behavior: 'instant' })
 if (v !== null && v in VIEW) toView(VIEW[v]!, true)
-if (hash.has('p') && Number.isFinite(p)) { player.seek(Math.min(p, LAST)); const f = player.moment.beat.focus === 'tests' ? 1 : 0; tests.to(f, true); fore.to(player.moment.index > 0 && view.target < 0.2 ? 1 : 0, true) } else if (calm.matches) player.seek(0.92); else { player.seek(0.8); softly() }
+if (hash.has('p') && Number.isFinite(p)) { player.seek(Math.min(p, LAST)); const f = player.moment.beat.focus === 'tests' ? 1 : 0; tests.to(f, true); fore.to(player.moment.index > 0 && view.target < 0.2 ? 1 : 0, true) } else player.seek(0.92)
 if (w !== null && (PEOPLE as string[]).includes(w)) chosen = w as Who
 if (i !== null && i in PARTS) { enter(i as Zone); zoneStep = clamp(Number(hash.get('step') ?? 0), 0, PARTS[i as Zone].steps.length - 1); into.to(1, true); tests.to(i === 'five' ? 1 : 0, true); tellZone() }
 ask()

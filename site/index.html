@@ -17,21 +17,79 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/first.css">
 </head>
 <body>
-<section class="screen" aria-label="How it works">
-<header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a href="#break">Break it</a><a href="#any">Another app</a><a href="#against">What doesn’t work</a><span class="code"><a href="https://github.com/Hour49/virtax-hackathon">Code</a><small>public on 2 January</small></span></nav></header>
-<main class="stage" id="stage">
+<main>
+<section class="first" id="wish" aria-labelledby="headline">
+  <header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a href="#how">How it works</a><a href="#safe">Safety</a><a href="#against">What doesn’t work</a><span class="code"><a href="https://github.com/Hour49/virtax-hackathon">Code</a><small>public on 2 January</small></span></nav></header>
+  <div class="tell">
+    <h1 id="headline">Ask for a change, and the app changes only for you.</h1>
+    <p class="lead">An AI writes the change, and nobody reads its code. So every version runs locked in, in a virtual machine of its own, with virtax.</p>
+  </div>
+  <figure class="window" aria-label="The school app, as Mira sees it">
+    <figcaption><b id="app-now">The normal app</b><span>You are <b>Mira Lumen</b></span></figcaption>
+    <div class="inside"><div class="page" id="page"></div><div class="popups" id="popups"></div></div>
+  </figure>
+  <svg class="tree" id="tree" viewBox="0 0 800 680" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"></svg>
+  <div class="hold">
+    <ol class="phases" id="phases" aria-label="The phases of a wish"></ol>
+    <div class="now"><p id="says" aria-live="polite"></p><button type="button" class="go" id="go">Next</button></div>
+  </div>
+  <p class="made" id="made"></p>
+</section>
+
+<section class="part how" id="how" aria-labelledby="how-title">
+  <a class="cue" href="#how">How it works <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7.5 6 6 6-6"/></svg></a>
+  <div class="tell">
+    <h2 id="how-title">How it works</h2>
+    <p>virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.</p>
+    <fieldset class="views"><legend>What happens</legend><label><input type="radio" name="state" value="wish" checked><span>A wish</span></label><label><input type="radio" name="state" value="update"><span>An update</span></label></fieldset>
+  </div>
+  <div class="picture"><svg id="diagram" aria-hidden="true"></svg></div>
+  <div class="read">
+    <ol class="parts" id="parts" aria-label="The phases"></ol>
+    <h3 id="part-name"></h3>
+    <fieldset class="abouts"><legend>About this phase</legend><label><input type="radio" name="about" value="what" checked><span>What happens</span></label><label><input type="radio" name="about" value="why"><span>Why</span></label><label><input type="radio" name="about" value="fails"><span>If it fails</span></label></fieldset>
+    <p class="part-says" id="part-says" aria-live="polite"></p>
+    <div class="hand"><button type="button" class="go" id="part-next"></button><a id="part-code" href="#">The code</a></div>
+  </div>
+</section>
+
+<section class="part deeper safe" id="safe" aria-labelledby="safe-title">
+  <div class="tell">
+    <h2 id="safe-title">Nobody reads the code. So we lock it in.</h2>
+    <p>An AI writes each version. It can make mistakes, or be tricked by a text in the app. So bad code must not be able to reach anything.</p>
+    <p>We let a hostile version of the app try 31 attacks. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.</p>
+    <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
+    <p class="small">15 ran on virtax, 16 with a stand-in for it.</p>
+  </div>
+  <div class="play">
+    <div class="field"><canvas id="attacks" aria-hidden="true"></canvas><input type="range" id="attack" min="1" max="31" step="1" value="1" aria-label="Attack"></div>
+    <div class="said"><p class="words-of" id="attack-words" aria-live="polite"></p><p id="attack-held"></p><p class="small"><button type="button" id="attack-back" aria-label="The attack before">Before</button><button type="button" id="attack-next" aria-label="The next attack">Next</button><a id="attack-file" href="#">The raw output</a></p></div>
+  </div>
+  <ol class="walls">
+    <li data-wall="room"><b>A locked room</b><p>Each version has a virtual machine of its own: no internet, no way to the database, no other version.</p></li>
+    <li data-wall="door"><b>One door</b><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out.</p></li>
+    <li data-wall="page"><b>Our page around the app</b><p>The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: it takes a teacher’s next click.</p></li>
+    <li><b>The test, and you</b><p>The test checks what your words say, and you try it before your yes.</p></li>
+  </ol>
+</section>
+
+<section class="run" id="run" aria-labelledby="run-title">
+<div class="intro"><h2 id="run-title">A second example, machine by machine</h2><p>Two stored runs on virtax: one wish of a parent, then an update for four people who each have a wish. Every machine is drawn.</p></div>
+<div class="screen">
+<div class="stage" id="stage">
   <canvas id="ink" aria-hidden="true"></canvas>
-  <figure class="app" id="app"><figcaption><span id="whose"></span><span id="whens" role="group" aria-label="Release" hidden><button type="button" value="before">Before</button><button type="button" value="after">After</button></span><button id="close" type="button" aria-label="Back to the story" hidden>×</button></figcaption><div class="glass" id="glass"></div></figure>
+  <figure class="app" id="app"><figcaption><span id="whose"></span><span id="whens" role="group" aria-label="Before or after the update" hidden><button type="button" value="before">Before</button><button type="button" value="after">After</button></span><button id="close" type="button" aria-label="Back to the story" hidden>×</button></figcaption><div class="glass" id="glass"></div></figure>
   <svg id="scene" aria-hidden="true"></svg>
-  <section class="words" id="above"><h1 id="title">Ask for a change, and the app changes only for you.</h1><p id="see" aria-live="polite"></p><button id="turn" type="button" class="go"></button></section>
+  <section class="words" id="above"><h3 id="title">Everybody has the same app. One person asks for more.</h3><p id="see" aria-live="polite"></p><button id="turn" type="button" class="go"></button></section>
   <section class="words" id="below"><p id="behind" aria-live="polite"></p><p id="test-now" hidden></p></section>
   <div class="people" id="people" role="group" aria-label="Whose app you see"></div>
   <button id="ground" type="button" class="ground"><span></span></button>
   <section class="words" id="zoom" hidden aria-label="A closer look"><h2 id="zoom-title"></h2><p id="zoom-says" aria-live="polite"></p><div class="hand"><button id="zoom-back" type="button">Back</button><button id="zoom-next" type="button" class="go">Next</button><span id="zoom-dots" role="img"></span></div><p class="links"><a id="zoom-code" href="#">The code</a><a id="zoom-raw" href="#">The raw output</a><button id="zoom-out" type="button">Back out</button></p></section>
   <p id="tip" hidden></p>
-</main>
+</div>
 <footer class="time">
   <div class="keys">
     <button id="back" type="button" aria-label="One step back"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
@@ -42,30 +100,17 @@
   <fieldset class="views"><legend>View</legend>
     <label><input type="radio" name="view" value="see" checked><span>What you see</span></label><label><input type="radio" name="view" value="both"><span>Both</span></label><label><input type="radio" name="view" value="behind"><span>Behind it</span></label>
   </fieldset>
-  <p id="origin"><span id="origin-run"></span> <span class="more">Each bar is the machines that ran, in the order of our ledger. Each pulse is a page that was opened, about where it belongs.</span></p>
+  <p id="origin"><span id="origin-run"></span> <span class="more">The bars show how many machines ran, one step after the other. They are no times.</span></p>
 </footer>
+</div>
 </section>
 
-<section class="part" id="break" aria-labelledby="break-title">
-  <a class="cue" href="#break" aria-label="Further down: try to break it">Try to break it <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7.5 6 6 6-6"/></svg></a>
-  <div class="tell">
-    <h2 id="break-title">Try to break it</h2>
-    <p>31 attacks by a hostile version of the app. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.</p>
-    <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
-    <p class="small">15 ran on virtax, 16 with a stand-in for it.</p>
-  </div>
-  <div class="play">
-    <div class="field"><canvas id="attacks" aria-hidden="true"></canvas><input type="range" id="attack" min="1" max="31" step="1" value="1" aria-label="Attack"></div>
-    <div class="said"><p class="words-of" id="attack-words" aria-live="polite"></p><p id="attack-held"></p><p class="small"><button type="button" id="attack-back" aria-label="The attack before">Before</button><button type="button" id="attack-next" aria-label="The next attack">Next</button><a id="attack-file" href="#">The raw output</a></p></div>
-  </div>
-</section>
-
-<section class="part deeper" id="kill" aria-labelledby="kill-title">
+<section class="part" id="kill" aria-labelledby="kill-title">
   <div class="tell">
     <h2 id="kill-title">Kill our server in the middle</h2>
-    <p>An update moves everybody in twelve steps. Choose where our server dies. Before release 2 is live, it goes back. After that, it goes on.</p>
+    <p>The switch is the last phase of an update, and it has twelve steps. Choose where our server dies. Before the new app is live, it goes back. After that, it goes on.</p>
     <button type="button" class="go" id="kill-it">Kill it here</button>
-    <p class="small">On virtax we killed it at two of them, in two runs, when the switch still had ten steps. The other places ran only on stand-ins. <a href="/end-it/">Do it with our real update code, on stand-ins</a></p>
+    <p class="small">On virtax we killed it at two of them. The other places ran only on stand-ins. <a href="/end-it/">Do it with our real update code, on stand-ins</a></p>
   </div>
   <div class="play">
     <div class="field low"><canvas id="switching" aria-hidden="true"></canvas><input type="range" id="place" min="1" max="12" step="1" value="10" aria-label="The step at which our server dies"></div>
@@ -75,11 +120,11 @@
 
 <section class="part light" id="any" aria-labelledby="any-title">
   <div class="tell">
-    <h2 id="any-title">Another app, the same tree</h2>
+    <h2 id="any-title">It isn’t only for a school app</h2>
     <p>An app comes to Wishtree as a package, with rules for who may see and change what. Tidewater is our second one: 60 invented people prepare a festival. One of them, Gustav, asks:</p>
     <p class="note">On the People page, show me next to each person how many open tasks they have and how many of those are late, like “3 open, 1 late”. Whoever has the most open tasks comes first, and people with the same number go by name.</p>
     <button type="button" class="go" id="any-make">Make this wish</button>
-    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, and so did two other wishes. That was in containers. On virtax, one of those two was built again and passed, with test programs as the people: one kept it, one said no. The run before that failed, by a mistake of ours. An update of this app has passed in containers only, after five runs that didn’t. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p>
+    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, in containers. On virtax another wish of this app passed at the second run, with test programs as the people. An update of this app has passed in containers only, after five runs that didn’t. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p>
   </div>
   <figure class="wipe" id="wipe">
     <div><img src="/tidewater-before.webp" width="1440" height="900" loading="lazy" alt="The People page: 19 people by name, each with their job and team."><i><img src="/tidewater-after.webp" width="1440" height="900" loading="lazy" alt="The same page with the wish: under each job stands a line such as 5 open, 1 late, and whoever has the most open tasks comes first."></i><b class="tag with">With the wish</b><b class="tag without">Before</b><u class="knob"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5 3 10l4.5 4.5M12.5 5.5 17 10l-4.5 4.5"/></svg></u></div>
@@ -121,6 +166,7 @@ demo/start</code></pre>
     <p><a href="https://github.com/Hour49/virtax-hackathon">The code and the README</a></p>
   </div>
 </section>
-<script type="module" src="/src/main.ts"></script>
+</main>
+<script type="module" src="/src/start.ts"></script>
 </body>
 </html>

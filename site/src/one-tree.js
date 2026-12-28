@@ -2,10 +2,12 @@
 // layers(p) gives the four layers of an <svg viewBox="0 0 800 680">, from back to front, and oneTree(p) all of them in one text.
 // p is the place in the story, any number from 0 to 7, so that each frame of a movement can be drawn:
 //   0 the app · 1 Ask: a thin twig · 2 The test first · 3 Build · 4 Try · 5 Keep: a branch of its own · 6 others use the branch · 7 the app gets an update, and the branch grows along
-// `shared` is the one setting of step 6: 'next' draws it dashed, 'real' solid. Each of the others has a box of their own there: a machine for each, never one for all.
+// `shared` is the setting of step 6: 'next' draws it dashed, 'real' solid. Each of the others has a box of their own there: a machine for each, never one for all.
+// `okay` is the setting of the phase "Is it okay?". With it that phase stands at p = 1.5 and is number 2, and the others move up by one.
+// `words: false` leaves out all words. places(p) says where they belong, for whoever sets them in letters of their own.
 export const BOX = [800, 680]
 const TURN = 760
-const C = { wood: '#f4f7f8', line: '#1b2340', leaves: ['#cfe6b0', '#bcdc9b', '#dcedc4'], wish: '#f08aa6', wishDark: '#d9688a', update: '#6fb1f7', sky: '#dce8ee', bad: '#b8301c', good: '#2f7d4f', quiet: '#4a5573' }
+const C = { wood: '#f4f7f8', line: '#1b2340', leaves: ['#cfe6b0', '#bcdc9b', '#dcedc4'], wish: '#f2b134', update: '#6fb1f7', sky: '#dce8ee', bad: '#b8301c', good: '#2f7d4f', quiet: '#4a5573' }
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t) }, f = (n) => n.toFixed(1)
 const on = (c, u) => { const v = 1 - u, k = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u]; return [0, 1].map((i) => c.reduce((s, q, j) => s + q[i] * k[j], 0)) }
 const bent = (c, u, seed, much) => { const p = on(c, u), a = on(c, Math.max(0, u - 0.02)), b = on(c, Math.min(1, u + 0.02)), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, o = (Math.sin(u * 7.3 + seed) * 0.6 + Math.sin(u * 16.1 + seed * 2.7) * 0.4) * Math.sin(u * Math.PI) * much; return { x: p[0] - dy / l * o, y: p[1] + dx / l * o, a: Math.atan2(dy, dx) } }
@@ -36,12 +38,18 @@ const limbs = [
 const fresh = [{ c: [[297, 100], [292, 78], [306, 60], [300, 40]], w0: 11, w1: 5, seed: 11, much: 4 }, { c: [[170, 146], [150, 108], [154, 84], [140, 46]], w0: 9, w1: 4, seed: 12, much: 4 }, { c: [[428, 150], [444, 114], [440, 86], [456, 50]], w0: 9, w1: 4, seed: 13, much: 4 }].map(turn)
 const twig = (own, along) => turn({ c: [[306, 470], [410, 474], [540, 462], [lerp(660, 690, along), lerp(344, 306, along)]], w0: lerp(11, 30, own), w1: lerp(4.5, 11, own), seed: 14, much: 9 })
 function leavesOn(l, from, count, size, fill, grown = 1, swing = 0) { let out = ''; for (let i = 0; i < count; i++) { const u = lerp(from, 1, (i + 0.5) / count), p = bent(l.c, u, l.seed, l.much), side = i % 2 ? 1 : -1, much = ease(clamp(grown * 1.6 - (u - from) / (1 - from) * 0.6)), k = (Math.sin(i * 12.9 + l.seed * 4.1) + 1) / 2; if (i === count - 1) out += leaf(p.x, p.y, p.a - Math.PI / 2 + swing, size * 1.05 * much, fill(i)); else out += leaf(p.x, p.y, p.a - Math.PI / 2 + side * (0.75 + k * 0.5) + swing, size * (0.85 + k * 0.35) * much, fill(i)) } return out }
-/** The places of the phases on the twig. */
-const STATIONS = { 2: 0.36, 3: 0.61, 4: 0.82 }
+/** The phases on the twig: when each is done, where it stands, and whether its name is above the twig. */
+const stations = (okay) => [...(okay ? [{ p: 1.5, u: 0.2, name: 'Is it okay?', above: true }] : []), { p: 2, u: 0.36, name: 'The test first' }, { p: 3, u: 0.61, name: 'Build' }, { p: 4, u: 0.82, name: 'Try' }].map((s, i, all) => ({ ...s, n: i + 2, from: i ? all[i - 1].p : 1 }))
+const twigAt = (p, real) => { const own = ease(p - 4), along = ease(p - 6), others = ease(p - 5) * (real ? 1 : 1 - along), t = twig(own, along); return real ? { ...t, w0: t.w0 + 22 * others, w1: t.w1 + 12 * others } : t }
+/** Where things are, in the units of BOX: the tip of the twig as far as it has grown, the phases, the three others of step 6, the new leaves of step 7, and the trunk. */
+export function places(p, { shared = 'next', okay = false } = {}) {
+  const t = twigAt(p, shared === 'real'), at = (u) => { const q = bent(t.c, u, 14, 9); return { x: q.x, y: q.y } }
+  return { tip: at(Math.max(0.02, ease(p))), phases: stations(okay).map((s) => ({ n: s.n, name: s.name, above: !!s.above, ...at(s.u) })), others: [0.26, 0.52, 0.78].map((u, i) => { const q = at(u); return { x: q.x, y: q.y + 74 + 6 * i } }), fresh: { x: TURN - 300, y: 46 }, trunk: { x: TURN - 260, y: 566 } }
+}
 const text = (x, y, words, size, weight = 640, anchor = 'middle') => `<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor}" font-size="${f(size)}" font-weight="${weight}" fill="${C.line}">${words}</text>`
 /** `size` makes the words larger, for a tree that stands small on a phone. There only the phase of now has its name. */
-export function layers(p, { size = 1, words = true, now = Math.round(p), shared = 'next', name = 'Iona' } = {}) {
-  const real = shared === 'real', ask = ease(p), own = ease(p - 4), along = ease(p - 6), others = ease(p - 5) * (real ? 1 : 1 - along), t0 = twig(own, along), t = real ? { ...t0, w0: t0.w0 + 22 * others, w1: t0.w1 + 12 * others } : t0
+export function layers(p, { size = 1, words = true, now = Math.round(p * 2) / 2, shared = 'next', okay = false, name = 'Mira' } = {}) {
+  const real = shared === 'real', ask = ease(p), own = ease(p - 4), along = ease(p - 6), others = ease(p - 5) * (real ? 1 : 1 - along), t = twigAt(p, real), all = stations(okay)
   const green = (l) => (i) => C.leaves[(i * 5 + l.seed) % 3], wood = [...limbs.map((l, i) => i ? l : { ...l, w0: l.w0 + 9 * along, w1: l.w1 + 5 * along })], young = along > 0.02 ? fresh : []
   // The wish begins behind the trunk.
   const wish = ask > 0.01 ? `<path d="${limb(t, own > 0.5 ? 2.4 : 2, ask)}" fill="${C.line}"/><path d="${limb(t, 0, ask)}" fill="${C.wish}"/>` : ''
@@ -61,14 +69,22 @@ export function layers(p, { size = 1, words = true, now = Math.round(p), shared 
   if (!words) return [wish, tree, front, '']
   // The words. Each name of a thing stands once, where the thing happens.
   let said = text(TURN - 252, size > 1 ? 566 : 562, 'the app that', 20 * size, 600, 'start') + text(TURN - 252, (size > 1 ? 566 : 562) + 24 * size, 'everybody uses', 20 * size, 600, 'start')
-  const tip = bent(t.c, 1, 14, 9), x = 14
-  if (ask > 0.9) { const y = tip.y - lerp(24, 58, own), second = p < 4.5 ? 'a copy (a fork)' : p < 5.5 || (p > 6.5 && !real) ? 'a branch of its own' : real ? 'a shared branch' : 'next: a shared branch'; said += text(x, y - 24 * size, p < 4.5 ? `${name}’s wish` : p < 5.5 || p > 6.5 ? `${name}’s version` : 'Others use it', 22 * size, 700, 'start') + text(x, y, second, 19 * size, 560, 'start') }
-  const gone = 1 - ease(own * 1.6)
-  if (gone > 0.02) for (const [n, words_] of [[2, 'The test first'], [3, 'Build'], [4, 'Try']]) {
-    const come = ease((p - n + 1) * 1.5); if (come < 0.02) continue
-    const q = bent(t.c, STATIONS[n], 14, 9), r = 17 * come, active = now === n
-    said += `<g opacity="${gone.toFixed(2)}"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(r)}" fill="${active ? C.line : C.wood}" stroke="${C.line}" stroke-width="2.6"/><path d="M${f(q.x - 5.5)} ${f(q.y + 0.5)}l4 4.5 7.5-9" fill="none" stroke="${active ? C.wood : C.line}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="${come.toFixed(2)}"/>${size === 1 || active ? `<path d="M${f(q.x)} ${f(q.y + r)}V${f(q.y + 38)}" stroke="${C.line}" stroke-width="2"/>${text(q.x, q.y + 40 + 20 * size, words_, 21 * size, active ? 700 : 600)}` : ''}</g>`
+  // The wish has its name from the first moment, and it goes along with the tip.
+  const tip = bent(t.c, Math.max(0.02, ask), 14, 9), x = Math.max(14, tip.x - 86), come = ease(ask * 5 - 0.6)
+  if (come > 0.02) {
+    const y = tip.y - lerp(24, 58, own), others_ = p >= 5.5 && p <= 6.5, second = p < 4.5 ? 'a copy (a fork)' : !others_ ? 'a branch of its own' : real ? 'a shared branch' : 'next: a shared branch'
+    said += `<g opacity="${come.toFixed(2)}">${text(x, y - (ask > 0.9 ? 24 * size : 0), p < 4.5 ? `${name}’s wish` : others_ ? 'Others use it' : `${name}’s version`, 22 * size, 700, 'start')}${ask > 0.9 ? text(x, y, second, 20 * size, 560, 'start') : ''}</g>`
   }
+  if (along > 0.6) said += `<g opacity="${ease(along * 2.5 - 1.5).toFixed(2)}">${text(TURN - 326, 40, 'new in the app', 20 * size, 640, 'end')}</g>`
+  const gone = 1 - ease(own * 1.6)
+  if (gone > 0.02) for (const s of all) {
+    const k = ease((p - s.from) / (s.p - s.from) * 1.5); if (k < 0.02) continue
+    const q = bent(t.c, s.u, 14, 9), r = 17 * k * Math.sqrt(size), active = now === s.p, d = s.above ? -1 : 1
+    said += `<g opacity="${gone.toFixed(2)}"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(r)}" fill="${active ? C.line : C.wood}" stroke="${C.line}" stroke-width="2.6"/><text x="${f(q.x)}" y="${f(q.y + 6.5 * Math.sqrt(size))}" text-anchor="middle" font-size="${f(19 * Math.sqrt(size))}" font-weight="700" fill="${active ? C.wood : C.line}" opacity="${k.toFixed(2)}">${s.n}</text>${size === 1 || active ? `<path d="M${f(q.x)} ${f(q.y + d * r)}V${f(q.y + d * 38)}" stroke="${C.line}" stroke-width="2"/>${text(q.x, s.above ? q.y - 46 : q.y + 40 + 20 * size, s.name, 21 * size, active ? 700 : 600)}` : ''}</g>`
+  }
+  // What was tested stays so: one tick on the branch, with its word, as long as nobody else stands there.
+  const kept = ease(own * 2 - 1) * (1 - others) * (1 - along)
+  if (kept > 0.02) { const q = bent(t.c, 0.4, 14, 9); said += `<g opacity="${kept.toFixed(2)}"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="16" fill="${C.wood}" stroke="${C.line}" stroke-width="2.6"/><path d="M${f(q.x - 7)} ${f(q.y + 0.5)}l5 5.5 9-11" fill="none" stroke="${C.line}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${text(q.x, q.y + 38 + 20 * size, 'tested, and tried', 20 * size, 600)}</g>` }
   return [wish, tree, front, said]
 }
 export const oneTree = (p, options) => layers(p, options).join('')
