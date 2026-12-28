@@ -96,7 +96,7 @@ const many = (count, one, more = `${one}s`) => `${count.toLocaleString("en")} ${
 /** The words of the front page: the app before the update and after it, a snapshot, and copies for the tests. The engine says release, point and world. */
 const APPS = { "release-1": "the old app", "release-2": "the new app" };
 const appOf = (id) => APPS[id] ?? id;
-const STEPS = { "take the point": "take the snapshot", "wait for the point": "wait for the snapshot" };
+const STEPS = { "take the point": "take the snapshot", "wait for the point": "wait for the snapshot", copy_world: "make a test copy" };
 const stepOf = (step) => STEPS[step] ?? step;
 const copies = (count) => many(count, "test copy", "test copies");
 

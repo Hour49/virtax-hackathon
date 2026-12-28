@@ -269,6 +269,19 @@ const TESTS = {
     }
   },
 
+  async "each place has a name in the words of the front page"({ browser, url, places }) {
+    const page = await open(browser, url);
+    const names = await page.strip.evaluate((strip, count) => Array.from({ length: count }, (_, at) => {
+      strip.dispatchEvent(new KeyboardEvent("keydown", { key: at ? "ArrowRight" : "Home" }));
+      return strip.getAttribute("aria-valuetext");
+    }), places.length);
+    assert.ok(names.every((name, at) => name.startsWith(`Place ${at + 1} of ${places.length}: `)), "a place was left out");
+    assert.deepEqual(names.filter((name) => OLD_WORDS.test(name)), []);
+    await page.ended(places.length);
+    assert.deepEqual(page.wrong, []);
+    await page.end();
+  },
+
   async "a check that fails is never a good end"({ browser, url, ends, endsOff }) {
     const { body, place, why } = failing();
     for (const [isOff, all] of [ends, endsOff].entries()) {
