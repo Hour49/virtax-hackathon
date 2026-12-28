@@ -497,14 +497,16 @@ class TheBuiltPage(unittest.TestCase):
     def test_a_page_that_is_older_than_the_last_run_is_red(self):
         """On 24 December it said two of two for hours, and the README three of three."""
         runs = sentence_runs()
+        numbers = "zero one two three four five six seven eight nine ten".split()
+        before, now = numbers[len(runs) - 1], numbers[len(runs)]
         older = build({f"{runs[-1]}.txt": None})
-        self.assertIn("in three of three runs", older)
+        self.assertIn(f"in {before} of {before} runs", older)
         code, said = check_page(older)
         self.assertEqual(code, 1, said)
         found = red(said, BUILT)
-        self.assertEqual((found[0][2], found[0][3]), ("three", "four"), said)
-        self.assertIn("three of three runs", found[0][4])
-        self.assertIn("four of four runs", found[0][4])
+        self.assertEqual((found[0][2], found[0][3]), (before, now), said)
+        self.assertIn(f"{before} of {before} runs", found[0][4])
+        self.assertIn(f"{now} of {now} runs", found[0][4])
 
     def test_each_changed_count_is_red(self):
         page = built()
