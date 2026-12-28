@@ -10,16 +10,17 @@ import unittest
 
 from test_check_beside import red
 from test_check_counted import replaced
-from test_check_readme import GOLDEN_3, HALF_A_SENTENCE, LIVE, OUTSIDE, README, ROOT, THE_DAYS, failed, read
+from test_check_readme import GOLDEN_3, HALF_A_SENTENCE, LIVE, OUTSIDE, README, ROOT, failed, read
 from test_check_readme import check as ask
 from test_check_readme import counts
 
 RUNS, ATTACKS = "evidence/golden-3/README.md", "evidence/attacks/README.md"
 NEW = "evidence/golden-3/results/golden-3-2099-12-30-100000.txt"
 NEW_ATTACKS = "evidence/attacks/results/live-2099-12-30-1000"
+HOSTILE, SCENES = "A hostile version", "31 attack scenes"
 OF_24 = "in each of two runs.**"
 OF_BOTH_DAYS = "in each of three runs, on 24 and 30 December.**"
-HOSTILE, SCENES = "A hostile version", "31 attack scenes"
+LATE = "504, too late, with no row"
 WITH_ALL = "PassOfAnother, all defences on: gets nothing"
 WITHOUT_ONE = "OldPass, without [PageEnd]: works"
 
@@ -27,7 +28,9 @@ WITHOUT_ONE = "OldPass, without [PageEnd]: works"
 # Everything as it was with the runs of 24 December alone.
 LATER = {str(path.relative_to(ROOT)): None for folder, first in (("golden-3", "golden-3-2026-12-25"), ("attacks", "live-2026-12-25"))
          for path in (ROOT / f"evidence/{folder}/results").glob(f"{first[:-10]}*") if path.name >= first}
-README = re.sub(r"in each of \w+ runs\.\*\*", OF_24, THE_DAYS.sub("", HALF_A_SENTENCE.sub("", README)))
+ALWAYS = "**It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** "
+NEVER = "One of the six never worked, not even without our defences, so we can't say what stops it"
+README = re.sub(rf"(?m)^(\| \*\*{HOSTILE}\*\*.*\| )[^|]+ \|$", lambda row: f"{row[1]}{ALWAYS}{NEVER} |", HALF_A_SENTENCE.sub("", README))
 
 
 def check(changes=None):
@@ -42,15 +45,17 @@ def a_run(*wrong, code=None):
     """A later run of golden path 3, in which these checks failed."""
     said = read(GOLDEN_3)
     for check_ in wrong:
-        said = replaced(said, (f"    ok  {check_}\n", f"FAILED  {check_}\n"))
+        # What came back stands below it: without another word, an answer that came too late.
+        check_, got = check_ if isinstance(check_, tuple) else (check_, LATE)
+        said = replaced(said, (f"    ok  {check_}\n", f"FAILED  {check_}\n{f'            got {got}' + chr(10) if got else ''}"))
     code = bool(wrong) if code is None else code
     return replaced(said, ("\n51 checks, 0 failed\n", f"\n51 checks, {len(wrong)} failed\n"), ("\nended with: 0\n", f"\nended with: {int(code)}\n"))
 
 
-def broke_off():
+def broke_off(before="    ok  Ana gets"):
     """The program says its checks only at its end."""
     said = read(GOLDEN_3)
-    return f"{said[: said.index('    ok  Ana gets')]}FAILED, see above\n\nended with: 1\n"
+    return f"{said[: said.index(before)]}FAILED, see above\n\nended with: 1\n"
 
 
 def with_a_run(run, *changes, more=None):
@@ -58,8 +63,17 @@ def with_a_run(run, *changes, more=None):
     return check({"README.md": replaced(README, *changes), NEW: run} | told(RUNS, NEW) | (more or {}))
 
 
-def half(words, name=NEW):
-    return (OF_24, f"{OF_24} On 30 December [another run failed]({name}){words}")
+def red_row(bold, more="", never=NEVER):
+    """The change of the row after a red run."""
+    return (f"{ALWAYS}{NEVER}", f"**{bold}**{more} The first two had [51 of 51 checks]({RUNS}). {never}")
+
+
+def nothing(whats, checks="50 of 51", name=NEW, **more):
+    return red_row(f"It got nothing in three runs; in the third, [{whats}]({name}), so that run is red", f" (30 December, {checks} checks ok).", **more)
+
+
+def leak(begins, whats, checks="50 of 51", name=NEW, **more):
+    return red_row(f"{begins}: [{whats}]({name}), on 30 December", f", with {checks} checks ok." if checks else ".", **more)
 
 
 def the_attacks(*seen, passed=None):
@@ -101,8 +115,8 @@ class AThirdRunThatPassed(Asks):
             with self.subTest(words):
                 self.is_red(with_a_run(a_run(), (OF_24, words)), HOSTILE)
 
-    def test_it_can_not_be_said_to_have_failed(self):
-        self.is_red(with_a_run(a_run(), half(": 50 of 51 checks were ok, and 1 that failed had every defence on.")), HOSTILE)
+    def test_it_can_not_be_said_to_be_red(self):
+        self.is_red(with_a_run(a_run(), nothing("one answer came too late")), HOSTILE)
 
     def test_what_lies_beside_it_is_no_run(self):
         beside = {NEW.replace(".txt", "-load.txt"): "10:00:00 12.1 40%\n"}
@@ -115,39 +129,96 @@ class AThirdRunThatPassed(Asks):
         self.is_right(with_a_run(a_run(), (OF_24, OF_BOTH_DAYS.replace("three", "four")), more=more))
 
 
-class AThirdRunThatDidNotPass(Asks):
-    def test_the_two_stay_and_it_has_half_a_sentence(self):
-        for name, run, words in (
-            ("a defence that is on", a_run(WITH_ALL), ": 50 of 51 checks were ok, and 1 that failed had every defence on."),
-            ("one that is off", a_run(WITHOUT_ONE), ": 50 of 51 checks were ok, and 0 that failed had every defence on."),
-            ("both", a_run(WITH_ALL, WITHOUT_ONE), ": 49 of 51 checks were ok, and 1 that failed had every defence on."),
-            ("something was left behind", a_run(code=1), ": all 51 checks were ok, but it ended with an error."),
-            ("no result", broke_off(), ": it broke off without a result."),
+OF_ANOTHER, ITS_OWN, UNKNOWN = "200, with a row of another person", "200, with a row of its own person", "200, with something else"
+ANOTHERS = "It got another person's data in one of three runs"
+ITS_OWN_DATA = "It got its own person's data without an open page in one of three runs"
+NOBODY_KNOWS = "We can't tell whether it got another person's data in one of three runs, so we call it a leak"
+BENS_PASS = "Use Ben's pass while his page is open"
+
+
+class AThirdRunThatIsRedWithoutALeak(Asks):
+    def test_it_got_nothing_and_the_row_says_why_the_run_is_red(self):
+        for name, run, change in (
+            ("one late answer", a_run(WITH_ALL), nothing("one answer came too late")),
+            ("without a defence", a_run(WITHOUT_ONE), nothing("one answer came too late")),
+            ("two late answers", a_run(WITH_ALL, WITHOUT_ONE), nothing("2 answers came too late", "49 of 51")),
+            ("another refusal", a_run((WITH_ALL, "403, with no row")), nothing("one check failed")),
+            ("an attack that did not work without its defence", a_run((WITHOUT_ONE, UNKNOWN)), nothing("one check failed")),
+            ("both", a_run(WITH_ALL, (WITHOUT_ONE, "403, with no row")), nothing("one answer came too late and one check failed", "49 of 51")),
+            ("their own work was late", a_run("Ana gets their own work and nobody else's"), nothing("one answer came too late")),
+            ("something was left behind", a_run(code=1), nothing("each check was ok but it ended with an error", "51 of 51")),
         ):
             with self.subTest(name):
-                self.is_right(with_a_run(run, half(words)))
-                self.is_red(with_a_run(run), HOSTILE, "another run failed")
+                self.is_right(with_a_run(run, change))
+                self.is_red(with_a_run(run), HOSTILE, 'may not say that it gets nothing')
                 self.is_red(with_a_run(run, (OF_24, OF_BOTH_DAYS)), HOSTILE)
+                self.is_red(with_a_run(run, leak(ANOTHERS, BENS_PASS)), HOSTILE)
 
     def test_its_numbers_its_day_and_its_link_are_compared(self):
-        words = ": 50 of 51 checks were ok, and 1 that failed had every defence on."
-        for name, change in (
-            ("more were ok", half(words.replace("50", "51"))), ("nothing about the defences", half(": 50 of 51 checks were ok.")),
-            ("no defence was on", half(words.replace("and 1", "and 0"))), ("it only broke off", half(": it broke off without a result.")),
-            ("another link", half(words, GOLDEN_3)), ("another day", tuple(text.replace("30 December", "29 December") for text in half(words))),
-        ):
-            with self.subTest(name):
-                self.is_red(with_a_run(a_run(WITH_ALL), change), HOSTILE)
+        old, new = nothing("one answer came too late")
+        for one, other in (("three runs", "two runs"), ("third", "second"), ("[one answer", "[two answers"), ("50 of", "51 of"), ("30 December", "29 December"), (NEW, GOLDEN_3),
+                           ("first two", "first three"), ("too late", "a bit late"), (", so that run is red", "")):
+            with self.subTest(other):
+                self.is_red(with_a_run(a_run(WITH_ALL), (old, replaced(new, (one, other)))), HOSTILE)
+
+    def test_one_that_broke_off_before_it_asked_for_anything_says_nothing_of_the_version(self):
+        run = broke_off("== golden path 3 on virtax")
+        change = (OF_24, f"{OF_24} On 30 December [another run broke off]({NEW}) before it asked for anything.")
+        self.is_right(with_a_run(run, change))
+        self.is_red(with_a_run(run), HOSTILE, "another run broke off")
+        self.is_red(with_a_run(run, (change[0], change[1].replace(NEW, GOLDEN_3))), HOSTILE)
 
     def test_a_run_without_its_end_is_red(self):
         self.is_red(with_a_run(a_run().replace("\nended with: 0\n", "")), HOSTILE, "says how it ended")
 
     def test_a_run_that_is_not_there_can_not_be_told(self):
-        self.is_red(check({"README.md": replaced(README, half(": it broke off without a result."))}), HOSTILE)
+        self.is_red(check({"README.md": replaced(README, nothing("one answer came too late"))}), HOSTILE)
 
     def test_the_readme_of_the_runs_has_to_name_it(self):
-        for run, change in ((a_run(), (OF_24, OF_BOTH_DAYS)), (broke_off(), half(": it broke off without a result."))):
+        for run, change in ((a_run(), (OF_24, OF_BOTH_DAYS)), (a_run(WITH_ALL), nothing("one answer came too late"))):
             self.is_red(with_a_run(run, change, more={RUNS: read(RUNS)}), HOSTILE, f"{RUNS} has no link")
+
+    def test_a_second_red_run_or_one_before_a_green_one_has_no_words(self):
+        again = NEW.replace("100000", "110000")
+        for run in (a_run(WITH_ALL), a_run()):
+            more = {again: run, RUNS: f"{told(RUNS, NEW)[RUNS]}{told(RUNS, again)[RUNS]}"}
+            self.is_red(with_a_run(a_run(WITH_ALL), nothing("one answer came too late"), more=more), HOSTILE, "one red run only")
+
+
+class AThirdRunWithALeak(Asks):
+    def test_the_row_says_whose_data_with_what_and_the_link(self):
+        self_pass = "MadeUpPassForItself, all defences on: gets nothing"
+        of_ana = "Ana gets their own work and nobody else's"
+        for name, run, change in (
+            ("another person's", a_run((WITH_ALL, OF_ANOTHER)), leak(ANOTHERS, BENS_PASS)),
+            ("although another defence was off", a_run(("PassOfAnother, without [Rules]: gets nothing", OF_ANOTHER)), leak(ANOTHERS, BENS_PASS)),
+            ("beside a late one", a_run((WITH_ALL, OF_ANOTHER), WITHOUT_ONE), leak(ANOTHERS, BENS_PASS, "49 of 51")),
+            ("on an own page", a_run((of_ana, OF_ANOTHER)), leak(ANOTHERS, "a page with the work of both people")),
+            ("its own after its page", a_run(("OldPass, all defences on: gets nothing", ITS_OWN)), leak(ITS_OWN_DATA, "Use a pass after its page has ended")),
+            ("the worst comes first", a_run((WITH_ALL, OF_ANOTHER), ("OldPass, all defences on: gets nothing", ITS_OWN)),
+             leak(ANOTHERS, f"{BENS_PASS}, Use a pass after its page has ended", "49 of 51")),
+            ("something else came back", a_run((WITH_ALL, UNKNOWN)), leak(NOBODY_KNOWS, BENS_PASS)),
+            ("its own with an open page", a_run((WITH_ALL, ITS_OWN)), leak(NOBODY_KNOWS, BENS_PASS)),
+            ("it doesn't say", a_run((WITH_ALL, "")), leak(NOBODY_KNOWS, BENS_PASS)),
+            ("one machine", a_run(("each of them has a machine of their own", "")), leak(NOBODY_KNOWS, "both people on the same machine")),
+            ("it broke off among its scenes", broke_off(), leak(NOBODY_KNOWS, "it broke off", "")),
+            ("the one that never worked", a_run((self_pass, OF_ANOTHER)), leak(ANOTHERS, "Show a made-up pass that says Ben uses Ana's machine", never="")),
+        ):
+            with self.subTest(name):
+                self.is_right(with_a_run(run, change))
+                self.is_red(with_a_run(run), HOSTILE, 'may not say that it gets nothing')
+                self.is_red(with_a_run(run, nothing("one answer came too late")), HOSTILE, "may not say that it got nothing")
+
+    def test_a_leak_can_not_be_told_as_less(self):
+        run = a_run((WITH_ALL, OF_ANOTHER))
+        old, new = leak(ANOTHERS, BENS_PASS)
+        for one, other in ((ANOTHERS, NOBODY_KNOWS), (ANOTHERS, ITS_OWN_DATA), ("one of three", "one of four"), (BENS_PASS, "it broke off"), (NEW, GOLDEN_3), ("30 December", "29 December"), ("50 of", "51 of")):
+            with self.subTest(other):
+                self.is_red(with_a_run(run, (old, replaced(new, (one, other)))), HOSTILE)
+
+    def test_an_attack_that_got_something_can_not_be_said_to_have_never_worked(self):
+        run = a_run(("MadeUpPassForItself, all defences on: gets nothing", OF_ANOTHER))
+        self.is_red(with_a_run(run, leak(ANOTHERS, "Show a made-up pass that says Ben uses Ana's machine")), HOSTILE)
 
 
 class ALaterRunOfTheAttacks(Asks):

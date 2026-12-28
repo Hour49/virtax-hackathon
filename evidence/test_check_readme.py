@@ -256,9 +256,11 @@ GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-2246.json"
 LIVE = "evidence/attacks/results/live-2026-12-24-0625.json"
 TEN_WISHES = "evidence/ten-wishes/run"
-# What the table says of runs after those of 24 December: the days, and half a sentence of each that did not come out well. Its tests are in test_check_hostile.py.
+# What the table says of runs after those of 24 December: the days, half a sentence of some that did not come out well, and what it says
+# after a red run of golden path 3. Its tests are in test_check_hostile.py.
 THE_DAYS = re.compile(r"(?<= runs), on [\w, ]+(?=\.\*\*)")
-HALF_A_SENTENCE = re.compile(r" On \d+ \w+ \[(?:another run failed|a run on virtax broke off|\d+ of them ran again)\]\([^)]+\)[^.|]*\.")
+HALF_A_SENTENCE = re.compile(r" On \d+ \w+ \[(?:another run broke off|a run on virtax broke off|\d+ of them ran again)\]\([^)]+\)[^.|]*\.")
+AFTER_A_RED_RUN = re.compile(r"\*\*(?:It got |We can't tell )[^|]*")
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run"
 MOVED = f"{FIRST_TEST_2}/wish-06/move/result.json"
@@ -838,7 +840,7 @@ class CheckReadme(unittest.TestCase):
             now = counts(said)
             self.assertEqual(len(now), len(before), said)
             moved |= {place for place, count in enumerate(now) if None not in (count, before[place]) and count != before[place]}
-        later = [place for found in (THE_DAYS, HALF_A_SENTENCE) for match in found.finditer(README) for place in range(*match.span())]
+        later = [place for found in (THE_DAYS, HALF_A_SENTENCE, AFTER_A_RED_RUN) for match in found.finditer(README) for place in range(*match.span())]
         still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved and begin not in later]
         self.assertEqual(len(still), 1, f"no change of a raw file moves these: {still}")
         self.assertIn(ONLY_A_NAME, still[0])

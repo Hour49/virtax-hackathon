@@ -436,8 +436,18 @@ def half_a_sentence(row, words, name):
         raise Wrong(f'the row has no "[{words.replace("{}", "N")}]({name})"')
 
 
+# What the row says of a red run of golden path 3 in which data came back that should not, or in which nobody can tell. The worst comes first.
+LEAKS = {
+    "a row of another person": "It got another person's data in {} of {} runs",
+    "something else": "We can't tell whether it got another person's data in {} of {} runs, so we call it a leak",
+    "a row of its own person": "It got its own person's data without an open page in {} of {} runs",
+}
+SCENES_OF_3 = "\n== golden path 3 on virtax "
+ORDINALS = ("", "first", "second", "third", "fourth", "fifth", "sixth")
+
+
 def a_hostile_version(root, row):
-    """The runs that passed are counted together. Each that did not has half a sentence of its own, with a link
+    """The runs that passed are counted together. After a red one the row says something else, by what came back in it
     (decided on 28 December 2026, before there was one)."""
     stored = files(root, GOLDEN_3)
     # Nobody may leave a run out: neither its file, nor its end.
@@ -445,6 +455,8 @@ def a_hostile_version(root, row):
     ended = {path.stem for path in stored if re.search(r"\nended with: \d+\n\Z", text(path))}
     if left_out := sorted(names - ended):
         raise Wrong(f"no {left_out[0]}.txt says how it ended")
+    for run in stored:
+        is_told(root, RUNS_OF_3, run)
     # One that broke off has no sum below its lines.
     sums = {path: page.log(path) for path in stored if re.search(r"^\d+ checks, \d+ failed", text(path), re.M)}
     runs = [path for path, log in sums.items() if log.failed == log.code == 0]
@@ -452,42 +464,82 @@ def a_hostile_version(root, row):
         raise Wrong(f"none of {GOLDEN_3} passed")
     logs, cards = [sums[run] for run in runs], [page.golden(run).cards for run in runs]
     attacks = (same(len(its) for its in cards), "attacks in each run that passed", GOLDEN_3)
-    never = same(sum(card.state == page.NOT_SHOWN for card in its) for its in cards)
-    # Only if they are from more than one day, the row has to name the days.
-    days = list(dict.fromkeys(the_day_in(run.name) for run in runs))
-    if len({month for _, month in days}) != 1:
-        raise Wrong("the runs are from two months, and there are no words for that")
-    on = [(day, "the days of the runs that passed", GOLDEN_3) for day, _ in days] if days[1:] else []
-    their_days = f", on {', '.join(['{}'] * (len(on) - 1))} and {{}} {days[0][1]}" if on else ""
-    counts = [
-        Count("data in {} ways", [attacks]),
-        Count(f"{{}} of {{}} checks in each of {{}} runs{their_days}.", [
-            (same(log.checks - log.failed for log in logs), "lines ok in each run that passed", GOLDEN_3),
-            (same(log.checks for log in logs), "lines ok or FAILED in each run that passed", GOLDEN_3),
-            (len(runs), "runs that passed", GOLDEN_3), *on,
-        ]),
-        Count("{} of the {} never worked", [(never, "attacks that work with no set of defences off", GOLDEN_3), attacks]),
-    ]
-    for run in stored:
-        is_told(root, RUNS_OF_3, run)
-        if run in runs:
-            continue
+    checks = [(same(log.checks - log.failed for log in logs), "lines ok in each run that passed", GOLDEN_3),
+              (same(log.checks for log in logs), "lines ok or FAILED in each run that passed", GOLDEN_3)]
+    passed = (len(runs), "runs that passed", GOLDEN_3)
+    counts = [Count("data in {} ways", [attacks])]
+    # It has asked for nothing yet, so it says nothing about the version.
+    early = [run for run in stored if run not in sums and SCENES_OF_3 not in text(run)]
+    for run in early:
         (day, month), name = the_day_in(run.name), from_root(root, run)
-        half_a_sentence(row, "another run failed", name)
-        counts.append(did_not_pass(sums.get(run), f"On {{}} {month} another run failed: ", (day, "the day of the run", name), name))
+        half_a_sentence(row, "another run broke off", name)
+        counts.append(Count(f"On {{}} {month} another run broke off before it asked for anything.", [(day, "the day of the run", name)]))
+    leaked = set()
+    if red := [run for run in stored if run not in runs + early]:
+        if len(red) > 1 or red[0] < max(runs):
+            raise Wrong("there are words for one red run only, the newest one")
+        its_counts, leaked = a_red_run(root, row, red[0], sums.get(red[0]), len(runs) + 1)
+        counts += [*its_counts, Count("The first {} had {} of {} checks", [passed, *checks])]
+    else:
+        # Only if they are from more than one day, the row has to name the days.
+        days = list(dict.fromkeys(the_day_in(run.name) for run in runs))
+        if len({month for _, month in days}) != 1:
+            raise Wrong("the runs are from two months, and there are no words for that")
+        on = [(day, "the days of the runs that passed", GOLDEN_3) for day, _ in days] if days[1:] else []
+        their_days = f", on {', '.join(['{}'] * (len(on) - 1))} and {{}} {days[0][1]}" if on else ""
+        counts.append(Count(f"It gets nothing: {{}} of {{}} checks in each of {{}} runs{their_days}.", [*checks, passed, *on]))
+    never = same(sum(card.state == page.NOT_SHOWN and card.attack not in leaked for card in its) for its in cards)
+    if never != "0" or "never worked" in row:
+        counts.append(Count("{} of the {} never worked", [(never, "attacks that work with no set of defences off", GOLDEN_3), attacks]))
     return counts
 
 
-def did_not_pass(log, begins, day, name):
-    """A failed check with every defence on does not say that the attack got something: no answer in time fails too."""
-    if not log:
-        return Count(f"{begins}it broke off without a result.", [day])
-    if not log.failed:
-        return Count(f"{begins}all {{}} checks were ok, but it ended with an error.", [day, (log.checks, "lines ok", name)])
-    defended = sum(not ok and ", all defences on: " in said for _, checks in log.parts for ok, said in checks)
-    return Count(f"{begins}{{}} of {{}} checks were ok, and {{}} that failed had every defence on.", [
-        day, (log.checks - log.failed, "lines ok", name), (log.checks, "lines ok or FAILED", name), (defended, "lines FAILED with all defences on", name),
-    ])
+def a_red_run(root, row, run, log, runs):
+    """(what the row says of it, the attacks that got something)"""
+    said, (day, month), name = text(run), the_day_in(run.name), from_root(root, run)
+    failed = re.findall(r"^FAILED  (.+)(?:\n {12}got \d+(, too late)?, with (.+))?$", said, re.M)
+    # The program says its checks at its end. So one that broke off says nothing of what came back.
+    leaks, late, others = [] if log else [("", "something else", "it broke off")], 0, 0
+    for what, too_late, row_of in failed if log else []:
+        attack = re.match(r"(\w+), (?:all defences on|without \[[\w, ]+\]): (works|gets nothing)$", what)
+        words = page.GOLDEN_ATTACKS[attack[1]] if attack else "both people on the same machine" if "machine" in what else "a page with the work of both people"
+        # In doubt it is a leak. An attack that should work without its defence, and did not, got nothing.
+        if row_of == "a row of its own person" and not attack:
+            others += 1  # their own work with something else that is wrong, such as its status
+        elif row_of == "a row of its own person" and attack[2] != "works" and attack[1] not in ("NoPass", "OldPass"):
+            leaks.append((attack[1], "something else", words))  # its page is open, and rows of others that we don't look for may be there too
+        elif not (attack and attack[2] == "works") and (row_of or "something else") != "no row":
+            leaks.append((attack[1] if attack else "", row_of if row_of in LEAKS else "something else", words))
+        elif too_late:
+            late += 1
+        else:
+            others += 1
+    ok = [(log.checks - log.failed, "lines ok", name), (log.checks, "lines ok or FAILED", name)] if log else []
+    its_day, all_runs = (day, "the day of the run", name), (runs, "runs that asked for data", GOLDEN_3)
+    if "gets nothing" in row or leaks and "got nothing" in row:
+        raise Wrong(f"{name} is red, so the row may not say that it {'gets' if 'gets nothing' in row else 'got'} nothing")
+    if leaks:
+        worst = next(kind for kind in LEAKS if kind in {kind for _, kind, _ in leaks})
+        whats = ", ".join(dict.fromkeys(words for _, _, words in leaks))
+        half_a_sentence(row, whats, name)
+        return [Count(f"{LEAKS[worst]}: {whats}, on {{}} {month}{', with {} of {} checks ok' if ok else ''}.", [
+            (1, "run in which data came back that should not, or that does not say", name), all_runs, its_day, *ok,
+        ])], {attack for attack, _, _ in leaks}
+    whats, numbers = [], []
+    for number, one, more, what in ((late, "{} answer came too late", "{} answers came too late", "FAILED lines with an answer too late"),
+                                    (others, "{} check failed", "{} checks failed", "other FAILED lines without data")):
+        if number:
+            whats.append(one if number == 1 else more)
+            numbers.append((number, what, name))
+    whats = " and ".join(whats) or "each check was ok but it ended with an error"
+    half_a_sentence(row, whats, name)
+    # If its number of runs is wrong, that is red below.
+    begins = re.search(rf"It got nothing in ({NUMBER}) runs; in the (\w+), ", row, re.I)
+    if begins and value(begins[1]) == runs and begins[2] != ORDINALS[runs]:
+        raise Wrong(f"the red run is the {ORDINALS[runs]}, and not the {begins[2]}")
+    return [Count("It got nothing in {} runs; in the ", [all_runs]), Count(f"{whats}, so that run is red ({{}} {month}, {{}} of {{}} checks ok).", [
+        *numbers, its_day, *ok,
+    ])], set()
 
 
 def attack_scenes(root):

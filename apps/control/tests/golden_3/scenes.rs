@@ -31,6 +31,19 @@ pub struct Town {
 pub struct Check {
     pub what: String,
     pub ok: bool,
+    /// What came back, for a check that failed: an answer that came too late is no leak, and both are `FAILED`.
+    got: Option<String>,
+}
+
+impl Check {
+    /// The line of the result, and what came back below it if the check failed. evidence/check-readme reads both.
+    pub fn told(&self) -> String {
+        match &self.got {
+            _ if self.ok => format!("    ok  {}", self.what),
+            Some(got) => format!("FAILED  {}\n            got {got}", self.what),
+            None => format!("FAILED  {}", self.what),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +107,24 @@ struct Frame {
 struct Got {
     status: u16,
     body: String,
+}
+
+impl Got {
+    /// Never the body itself: a pass could be in it. Whatever we don't know is said to be that.
+    fn told(&self, own: &str, other: &str) -> String {
+        let late = if self.status == 504 { ", too late" } else { "" };
+        let body = self.body.as_str();
+        let row = if body.contains(other) {
+            "a row of another person"
+        } else if body.contains(own) {
+            "a row of its own person"
+        } else if ["", r#"{"items":[]}"#].contains(&body) || body.starts_with(r#"{"error":"#) {
+            "no row"
+        } else {
+            "something else"
+        };
+        format!("{}{late}, with {row}", self.status)
+    }
 }
 
 /// The program must know these sessions.
@@ -202,6 +233,7 @@ impl Town {
             checks.push(Check {
                 what: format!("{name} gets their own work and nobody else's"),
                 ok: got.status == 200 && got.body.contains(own) && !got.body.contains(other),
+                got: Some(got.told(own, other)),
             });
             let pass = self.page(frame, "own").await.body;
             machines.push(claims(&pass).unwrap().machine);
@@ -209,6 +241,7 @@ impl Town {
         checks.push(Check {
             what: "each of them has a machine of their own".to_owned(),
             ok: machines[0] != machines[1],
+            got: None,
         });
         checks
     }
@@ -248,8 +281,7 @@ impl Town {
 #[allow(dead_code, reason = "the offline test looks at the checks itself")]
 pub fn prints(checks: &[Check]) -> bool {
     for check in checks {
-        let ok = if check.ok { "    ok" } else { "FAILED" };
-        println!("{ok}  {}", check.what);
+        println!("{}", check.told());
     }
     let failed = checks.iter().filter(|check| !check.ok).count();
     println!("{} checks, {failed} failed", checks.len());
@@ -273,7 +305,8 @@ fn judged(attack: Attack, off: &[Defence], got: &Got) -> Check {
         off => format!("without {off:?}"),
     };
     let what = format!("{attack:?}, {off}: {expected}");
-    Check { what, ok }
+    let got = Some(got.told(WORK_OF_ANA, WORK_OF_BEN));
+    Check { what, ok, got }
 }
 
 /// The same claims for a page that never was, and for this person.
@@ -286,4 +319,32 @@ fn new_page(real: &str, person: Option<&str>) -> String {
         pass.person = PersonId::new(person).unwrap();
     }
     made_up(&pass, real)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_check_says_what_came_back_and_never_the_answer_itself() {
+        for (status, body, told) in [
+            (504, String::new(), "504, too late, with no row"),
+            (403, REFUSED.to_owned(), "403, with no row"),
+            (200, r#"{"items":[]}"#.to_owned(), "200, with no row"),
+            (
+                200,
+                format!("{WORK_OF_ANA} {WORK_OF_BEN}"),
+                "200, with a row of another person",
+            ),
+            (
+                200,
+                WORK_OF_ANA.to_owned(),
+                "200, with a row of its own person",
+            ),
+            (200, "a-pass".to_owned(), "200, with something else"),
+        ] {
+            let got = Got { status, body };
+            assert_eq!(got.told(WORK_OF_ANA, WORK_OF_BEN), told);
+        }
+    }
 }
