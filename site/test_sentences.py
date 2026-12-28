@@ -244,6 +244,18 @@ class Sentences(unittest.TestCase):
                     self.assertIsNotNone(re.search(pattern, (ROOT / file).read_text(encoding="utf-8"), re.M), pattern)
 
 
+class TheNameOfTheCheck(unittest.TestCase):
+    def test_the_second_phase_has_one_name_in_the_words_the_popup_and_both_drawings(self):
+        said = {name: (HERE / "src" / name).read_text(encoding="utf-8") for name in ("phases.ts", "widget.ts", "one-tree.js", "one-diagram.js", "how.ts")}
+        for name, text in said.items():
+            with self.subTest(file=name):
+                self.assertNotRegex(text, r"(?i)is it okay")
+        self.assertEqual(said["phases.ts"].count("name: 'Checking your wish'"), 2)
+        self.assertIn("name: 'Checking your wish', above: true", said["one-tree.js"])
+        self.assertIn("'checking your wish')}<circle", said["one-diagram.js"])
+        self.assertIn("okay: 'Checking your wish'", said["widget.ts"])
+
+
 class Links(unittest.TestCase):
     def test_every_file_that_the_page_links_to_is_there(self):
         zoom, below = ((HERE / "src" / name).read_text(encoding="utf-8") for name in ("zoom.ts", "below.json"))
