@@ -1,5 +1,6 @@
 //! Plays checks of a package against its app with the stand-in of `guests/team-app/stub`, without our server:
-//! `play_package 127.0.0.1:8080 guests/team-app/package CHECK.json...`. Each file begins with fresh data.
+//! `play_package 127.0.0.1:8080 guests/team-app/package CHECK.json...`. Each file begins with fresh data. The small
+//! records of a wish are found if FAMILY says under which ID its change keeps them.
 // It is a tool for the owner of a package. It may end with a panic.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -13,7 +14,7 @@ use yours_checks::run::Runner;
 use yours_core::Answer;
 use yours_core::formats::check::Check;
 use yours_core::formats::class_app_v1::ExtraRef;
-use yours_core::ids::{MachineId, PersonId, TestWorldId};
+use yours_core::ids::{FamilyId, MachineId, PersonId, TestWorldId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::guest::{Method, Page, PageRequest};
 use yours_core::ports::live::StoreError;
@@ -93,10 +94,16 @@ impl Observations for StandIn {
     fn record<'a>(
         &'a self,
         _: &'a TestWorldId,
-        _: &'a PersonId,
-        _: &'a ExtraRef,
+        person: &'a PersonId,
+        extra: &'a ExtraRef,
     ) -> Answer<'a, Option<Value>, StoreError> {
-        panic!("the owner's checks have no records")
+        let path = format!("/__test/record?family={}&key={}", extra.family, extra.key);
+        let cookie = [("Cookie".to_owned(), self.cookie(person))];
+        let page = self.ask("GET", &path, &cookie, b"");
+        assert_eq!(page.status, 200);
+        let mut answer: Value = serde_json::from_slice(&page.body).unwrap();
+        let value = answer.as_object_mut().unwrap().remove("value");
+        Box::pin(async move { Ok(value) })
     }
 }
 
@@ -125,12 +132,14 @@ fn main() {
         database: MachineId::new("database").unwrap(),
         beside: None,
     };
+    let family = env::var("FAMILY").ok();
+    let family = family.map(|id| FamilyId::new(&id).unwrap());
     let mut all_passed = !files.is_empty();
     for file in files {
         assert_eq!(site.ask("POST", "/__test/reset", &[], b"").status, 200);
         site.cookies.lock().unwrap().clear();
         let check: Check = serde_json::from_str(&read(file)).unwrap();
-        let run = yours_testkit::run(runner.run(&check, None, &world)).unwrap();
+        let run = yours_testkit::run(runner.run(&check, family.as_ref(), &world)).unwrap();
         println!(
             "{file}: {}",
             if run.passed(&check) {

@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "gustav-brandt-olsen",
+      "steps": [
+        {
+          "open": "/people"
+        },
+        {
+          "expect_order": {
+            "in": {
+              "page": true
+            },
+            "texts": [
+              "Emeka Strand",
+              "Pavel Zorin",
+              "Linnea Croft",
+              "Joana Vidreiro",
+              "Kwame Ashdown",
+              "Agnes Thornbury",
+              "Beatrix Oduya",
+              "Callum Redfern",
+              "Freya Holmqvist",
+              "Gustav Brandt-Olsen",
+              "Idris Calloway",
+              "Mateo Rivas-Lund",
+              "Noor Hadid-Payne",
+              "Rosalind Okafor-Bly",
+              "Stellan Vogt",
+              "Teodor Quill",
+              "Greta Sommerfeld",
+              "Ravi Menonte",
+              "Zofia Klimt"
+            ]
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "page": true
+            },
+            "texts": [
+              "5 open, 1 late",
+              "4 open, 1 late",
+              "3 open, 0 late",
+              "2 open, 0 late",
+              "2 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "0 open, 0 late",
+              "0 open, 0 late",
+              "0 open, 0 late"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "as": "emeka-strand",
+      "steps": [
+        {
+          "open": "/task?id=72"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save state"
+            },
+            "fields": [
+              {
+                "label": "State",
+                "value": "Done"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        }
+      ]
+    },
+    {
+      "as": "gustav-brandt-olsen",
+      "steps": [
+        {
+          "open": "/people"
+        },
+        {
+          "expect_order": {
+            "in": {
+              "page": true
+            },
+            "texts": [
+              "Emeka Strand",
+              "Pavel Zorin",
+              "Linnea Croft",
+              "Joana Vidreiro",
+              "Kwame Ashdown",
+              "Agnes Thornbury",
+              "Beatrix Oduya",
+              "Callum Redfern",
+              "Freya Holmqvist",
+              "Gustav Brandt-Olsen",
+              "Idris Calloway",
+              "Mateo Rivas-Lund",
+              "Noor Hadid-Payne",
+              "Rosalind Okafor-Bly",
+              "Stellan Vogt",
+              "Teodor Quill",
+              "Greta Sommerfeld",
+              "Ravi Menonte",
+              "Zofia Klimt"
+            ]
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "page": true
+            },
+            "texts": [
+              "4 open, 0 late",
+              "4 open, 1 late",
+              "3 open, 0 late",
+              "2 open, 0 late",
+              "2 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "1 open, 0 late",
+              "0 open, 0 late",
+              "0 open, 0 late",
+              "0 open, 0 late"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

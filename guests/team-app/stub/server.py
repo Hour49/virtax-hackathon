@@ -199,6 +199,10 @@ class RouterHandler(Handler):
     def test_endpoint(self, path, person):
         if path == '/__test/state' and self.command == 'GET':
             self.reply(200, {'tables': {name: list(rows.values()) for name, rows in STATE.store.rows.items()}, 'trace': STATE.trace})
+        elif path == '/__test/record' and self.command == 'GET' and person:
+            asked = pairs(urlsplit(self.path).query)
+            place = asked['family'], person, asked['key']
+            self.reply(200, {'value': STATE.store.extras[place]} if place in STATE.store.extras else {})
         elif path == '/__test/reset' and self.command == 'POST':
             self.raw_body()
             STATE.store = new_store()

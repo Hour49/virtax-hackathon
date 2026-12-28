@@ -15,6 +15,9 @@ It has the answers to a second sentence too, for `whole-wish.sh update`: those o
 is an error then. When the update asks for it again, the answer is the same code with the new names of release 2. **We have changed those names, and
 no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
 git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
+
+And it has the answers to a sentence on the app of a package, from evidence/team-app-wishes. That code keeps small records under the ID that
+its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed.
 """
 import hashlib
 import json
@@ -27,6 +30,9 @@ EVIDENCE = Path(__file__).resolve().parents[4] / "evidence"
 STORED, DECIDED = EVIDENCE / "ten-wishes/run/wish-03", EVIDENCE / "ten-wishes/cards/run/wish-03-product"
 SECOND = "Show me one page with what my child still has to hand in."
 SECOND_RUN = EVIDENCE / "golden-1/results/golden-1-2026-12-24-183109"
+# On guests/team-app, by a guest, on 28 December 2026.
+PACKAGE_WISH = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
+PACKAGE_RUN, PACKAGE_ROLE, PACKAGE_FAMILY = EVIDENCE / "team-app-wishes/run/waiting-for", "guest", "'d4b1'"
 MODEL = "claude-opus-5-6"
 # The files crates/wishes/src/build/prompts/NAME.md of the run on 24 December 2026. After a change of a prompt, the AI
 # has to be asked again: don't put a new number here for an old answer.
@@ -34,6 +40,8 @@ PROMPTS = {
     "721be2ac1a5b7e896886af52ab971e121bac43e5142a9a7626ee5d39b36ae946": "wish-check-2",
     "523094d5b1713916a2d6585abab0f6075700aa05818a4cc6e46d4bd99e70394d": "wish-code-3",
     "3b811cb4488f7f9259300bb95f962070d25612049eb9396d78ef29ed2b32999b": "wish-cards-1",
+    "d1a39209d851d496e366a8a871af4cbda0d7726569cf33fb63adf8b4a373a559": "app-wish-check-1",
+    "6aca86d73e452794ddf7b2a1e4a7cd60bb873ba0a78f90e570ff0f6dabae87d3": "app-wish-code-1",
 }
 AGAIN = {"YOUR LAST ANSWER", "WHY IT CANNOT BE USED", "AN EARLIER CHANGE", "WHAT HAPPENED"}
 
@@ -72,6 +80,13 @@ def stored(sentence, prompt):
         [paid] = [line for line in lines if line.get("call") == first["call"] and "cost" in line]
         text = json.loads((SECOND_RUN / "answers" / f"{first['question']}.json").read_text(encoding="utf-8"))["text"]
         return "parent", text, paid["input_tokens"], paid["output_tokens"], paid["cost"]
+    if kind.startswith("app-"):
+        result = json.loads((PACKAGE_RUN / "result.json").read_text(encoding="utf-8"))
+        if sentence != result["words"]:
+            raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r}")
+        [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
+        text = (PACKAGE_RUN / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+        return PACKAGE_ROLE, text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
     result = json.loads((STORED / "result.json").read_text(encoding="utf-8"))
     if sentence != result["words"]:
         raise Unknown(f"{prompt}: THE WISH is {sentence!r}, and not {result['words']!r} or {SECOND!r}")
@@ -96,7 +111,7 @@ def answer(instructions, model, question, is_wrong=False, collides=False):
     role, text, read, written, price = stored(sentence, prompt)
     again = AGAIN & about.keys()
     # An update asks without the role: the earlier change shows for whom it is.
-    is_code = prompt.startswith("wish-code-")
+    is_code = prompt.startswith(("wish-code-", "app-wish-code-"))
     is_the_update = is_code and sentence == SECOND and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about
     if about.get("WHO ASKS", "").strip() != role and not is_the_update:
         raise Unknown(f"{prompt}: WHO ASKS is {about.get('WHO ASKS')!r}, and not {role!r}")
@@ -114,10 +129,17 @@ def answer(instructions, model, question, is_wrong=False, collides=False):
             if old not in text:
                 raise Unknown(f"{prompt}: the stored code has no {old}")
             text = text.replace(old, new)
+    link, wrong_link = (LINK, WRONG_LINK)
+    if sentence == PACKAGE_WISH and is_code:
+        family = about.get("FAMILY ID", "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", family) or PACKAGE_FAMILY not in text:
+            raise Unknown(f"{prompt}: the ID for the small records is {family!r}")
+        text = text.replace(PACKAGE_FAMILY, f"'{family}'")
+        link, wrong_link = "'menu' => 'What I wait for'", "'menu' => 'What I wait'"
     if is_wrong and is_code:
-        if text.count(LINK) != 1:
+        if text.count(link) != 1:
             raise Unknown(f"{prompt}: the stored code has no link to make wrong")
-        text = text.replace(LINK, WRONG_LINK)
+        text = text.replace(link, wrong_link)
     tokens = {"inputTokens": read, "outputTokens": written,
               "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}
     return prompt, {
