@@ -90,7 +90,7 @@ heard it. A second cut of the same day has the shot of the second app, and no lo
 yes to both and asked for six things, which the third cut has: the newest count of harmless changes, no empty moment
 where the view changes, the second app's page close, the switch enlarged with its steps lit one after the other, and the kill's command large enough
 for a phone. **The table below is the fourth cut,** made on the third after the orchestrator had looked at its frames: the name of the switch's lit step once and large, a line of origin that comes when the ground stands, the other half of "Against us" as large as the texts under its numbers, and the second app's new sentences. A speech recognition on our own computer wrote down the fourth cut's voice, and `demo/film/tools/heard.py` compared it with the script
-word by word and measured the silences in the cut's sound: `demo/film/README.md` has what it found. Still nobody has heard the film.
+word by word and measured the silences in the cut's sound: `demo/film/README.md` has what it found. Still nobody has heard the film. The orchestrator accepted the fourth cut as the final one on 28 December 2026, on two conditions that are open: a second agent reads every word against its source, and the owner hears it once. `demo/film/README.md` has the file's length and sha256.
 
 **What every shot has.** At the lower left its line of origin, which begins with one of three words: "recorded" (a take, or a real page), "replay" (a
 drawing that plays what a named run stored) or "drawing". At the lower right the name of its view. In a shot whose ground rises (`keep`, `snapshot`,

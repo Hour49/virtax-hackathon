@@ -19,6 +19,12 @@ numbers; and the second app's last sentence became three, which say what happene
 run failed by our mistake, then another wish passed. The shot's two pictures are still the ones from containers,
 and its line of origin says so. Nothing here is online.
 
+**The fourth cut is the final cut,** if two things that are still open change nothing: the orchestrator accepted
+it on 28 December 2026 on the conditions that a second agent reads every word against its source and that the owner
+hears it once. Its file is not in the repository: 178.0 s, 1920x1080, 24,239,136 bytes, sha256
+`ec23acde26afde88e9d7d5f03e507a6554d716d1cb704e4a49c18a3048be081b`, rendered from commit ed723811 with the voice
+files and takes named below.
+
 ## How it is put together
 
 **The voice is the clock.** [film.json](film.json) holds the scenes in their order and every spoken sentence with its
