@@ -410,3 +410,49 @@ fn an_error_page_that_can_be_our_silence_is_not_all_seen() {
         assert_eq!(look.pages.len(), 3, "{status}");
     }
 }
+
+fn months(menu: [&'static str; 2]) -> FakeApp {
+    FakeApp::new(move |asked| {
+        let address = asked.request.path.clone();
+        let (page, query) = address.split_once('?').unwrap_or((&address, "month=0"));
+        let month = query.split_once('=').unwrap().1.parse::<i32>().unwrap();
+        match page {
+            "/calendar" => links(&[&format!("/calendar?month={}", month + 1)]),
+            "/" => links(&menu),
+            "/project" => links(&["/calendar?month=1"]),
+            _ => links(&[]),
+        }
+    })
+}
+
+/// Another version can have another menu.
+#[test]
+fn the_order_of_the_menu_does_not_matter() {
+    let opened = |menu| {
+        let app = months(menu);
+        assert!(sees(&app).saw_all);
+        let mut opened = paths(&app);
+        opened.sort();
+        opened
+    };
+    assert_eq!(
+        opened(["/project", "/calendar"]),
+        opened(["/calendar", "/project"])
+    );
+}
+
+/// No link goes from one month to the next one there. The way over the day counts, too.
+#[test]
+fn a_day_that_links_to_the_next_month_has_an_end() {
+    let app = FakeApp::new(move |asked| {
+        let address = asked.request.path.clone();
+        let (page, query) = address.split_once('?').unwrap_or((&address, "month=0"));
+        let month = query.split_once('=').unwrap().1.parse::<i32>().unwrap();
+        match page {
+            "/calendar" => links(&[&format!("/day?of={month}")]),
+            "/day" => links(&[&format!("/calendar?month={}", month + 1)]),
+            _ => links(&["/calendar"]),
+        }
+    });
+    assert!(sees(&app).saw_all);
+}

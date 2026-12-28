@@ -318,3 +318,24 @@ fn a_failure_of_our_own_is_an_error() {
         }
     }
 }
+
+/// A month that the calendar names first, and another page later.
+#[test]
+fn a_version_with_another_menu_loses_nothing() {
+    let app = |menu: [&str; 2]| {
+        let months = (0..9).map(|month| {
+            let next = format!("/calendar?month={}", month + 1);
+            let keys: &[&str] = if month == 2 { &["b"] } else { &[] };
+            (format!("/calendar?month={month}"), page(keys, &[&next]))
+        });
+        let first = [
+            ("/".to_owned(), page(&["a"], &menu)),
+            ("/project".to_owned(), page(&[], &["/calendar?month=1"])),
+        ];
+        App::new(first.into_iter().chain(months))
+    };
+    let old = app(["/project", "/calendar?month=0"]);
+    let new = app(["/calendar?month=0", "/project"]);
+    let stage = Stage::new(&["a", "b"], &["a", "b"], old, new).named_endless("/calendar");
+    assert_eq!(verdict(&stage), Passed);
+}

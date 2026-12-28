@@ -2,7 +2,7 @@
 //! nearest first, each address once. It sends nothing but GET, so it saves nothing. A page that the owner calls endless is
 //! turned once, to the next month, say, and no further.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use yours_core::formats::Route;
 use yours_core::ids::{MachineId, PersonId};
 use yours_core::ports::guest::{self, DialError, Method, PageRequest};
@@ -15,6 +15,8 @@ use yours_steps::address::destination;
 pub const MOST_ADDRESSES: usize = 200;
 /// No visit begins later than this after the first one. A starting value.
 pub const MOST_SECONDS: u64 = 120;
+/// So many endless pages may stand on the way to an address, itself included: the first one, and the one after it.
+const MOST_ENDLESS: usize = 2;
 /// If the plain new app takes longer for one person, our server is too slow for a fair test. A starting value.
 pub const FAIR_SECONDS: u64 = MOST_SECONDS / 4;
 
@@ -88,11 +90,10 @@ async fn look(
     let begin = clock.now();
     let mut pages = Vec::new();
     let mut ahead = Ahead::new(endless);
-    ahead.add(Route::new("/").ok(), None);
+    ahead.starts_with(Route::new("/").ok());
     let mut errors = BTreeSet::new();
     let mut came_to_its_end = true;
-    while let Some(here) = ahead.next.pop_front() {
-        let address = here.address.clone();
+    while let Some(address) = ahead.next.pop_front() {
         let is_over = clock.now().since(begin) > MOST_SECONDS;
         if is_over || pages.len() == MOST_ADDRESSES {
             came_to_its_end = false;
@@ -104,11 +105,13 @@ async fn look(
                     errors.insert(address.clone());
                 }
                 let read = yours_pages::read(&seen.page.body);
-                if let Some(to) = redirects_to(&seen.page) {
-                    ahead.add(destination(&address, to), Some(&here));
+                let mut to = Vec::new();
+                if let Some(redirect) = redirects_to(&seen.page) {
+                    to.extend(destination(&address, redirect));
                 } else if let Ok(page) = &read {
-                    links(page).for_each(|to| ahead.add(destination(&address, to), Some(&here)));
+                    to.extend(links(page).filter_map(|link| destination(&address, link)));
                 }
+                ahead.add(&address, to);
                 match read {
                     Ok(page) => Shows::Page {
                         status: seen.page.status,
@@ -149,18 +152,15 @@ fn get(address: &Route) -> PageRequest {
     }
 }
 
-/// An address that is still to be opened.
-struct Next {
-    address: Route,
-    /// It is an endless page, and its link stood on the same page.
-    is_turned: bool,
-}
-
-/// The addresses that are still to be opened.
+/// Which addresses are to be opened. That depends on the links alone, and never on their order: another version can have
+/// another menu. So each address keeps the way to it with the fewest endless pages, also if that is found later.
 struct Ahead<'a> {
     endless: &'a BTreeSet<String>,
-    next: VecDeque<Next>,
-    known: BTreeSet<Route>,
+    next: VecDeque<Route>,
+    /// How many endless pages stand on that way, itself included.
+    known: BTreeMap<Route, usize>,
+    /// Of the pages that were opened.
+    links: BTreeMap<Route, Vec<Route>>,
 }
 
 impl<'a> Ahead<'a> {
@@ -168,25 +168,47 @@ impl<'a> Ahead<'a> {
         Self {
             endless,
             next: VecDeque::new(),
-            known: BTreeSet::new(),
+            known: BTreeMap::new(),
+            links: BTreeMap::new(),
         }
     }
 
-    /// `from`: the page with the link.
-    fn add(&mut self, address: Option<Route>, from: Option<&Next>) {
-        // One more than we open says that we don't see all of it. The rest only takes up memory.
-        let Some(address) = address.filter(|_| self.known.len() <= MOST_ADDRESSES) else {
-            return;
-        };
-        let its = page_of(&address);
-        let from = from.filter(|from| self.endless.contains(its) && page_of(&from.address) == its);
-        if from.is_some_and(|from| from.is_turned) {
-            return;
+    fn starts_with(&mut self, address: Option<Route>) {
+        if let Some(address) = address {
+            self.reach(&address, 0);
         }
-        let is_turned = from.is_some();
-        if self.known.insert(address.clone()) {
-            self.next.push_back(Next { address, is_turned });
+    }
+
+    /// `from` was opened, and these are its links.
+    fn add(&mut self, from: &Route, links: Vec<Route>) {
+        self.links.insert(from.clone(), links);
+        let mut changed = vec![from.clone()];
+        while let Some(from) = changed.pop() {
+            let before = self.known.get(&from).copied().unwrap_or_default();
+            for to in self.links.get(&from).cloned().unwrap_or_default() {
+                if self.reach(&to, before) {
+                    changed.push(to);
+                }
+            }
         }
+    }
+
+    /// `true`: this is a better way to a page that was opened before, so its links have one, too.
+    fn reach(&mut self, address: &Route, before: usize) -> bool {
+        let count = before + usize::from(self.endless.contains(page_of(address)));
+        let known = self.known.get(address).copied();
+        if count > MOST_ENDLESS || known.is_some_and(|known| known <= count) {
+            return false;
+        }
+        if known.is_none() {
+            // One more than we open says that we don't see all of it. The rest only takes up memory.
+            if self.known.len() > MOST_ADDRESSES {
+                return false;
+            }
+            self.next.push_back(address.clone());
+        }
+        self.known.insert(address.clone(), count);
+        self.links.contains_key(address)
     }
 }
 
