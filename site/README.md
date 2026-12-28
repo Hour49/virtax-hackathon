@@ -13,6 +13,8 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
 - A place on the time line is a line of the ledger. It is an order and never a time, because the runs' own files say that their times are not for publishing.
 - Each pulse is a page that a test program opened in the run. The clicks in the five worlds are drawn: the run kept no list of them.
 - The pages in the window and in the machines are the ones that the run kept (`src/pages`, `public/mini` by `minis.mjs`). In a plain test world it is the page of Toma, who has no wish, because the run kept no page of a test world.
+- `public/preview.png`, the picture beside a shared link, is the page itself at the end of the story, taken by `preview.mjs` after a build. Take it again when the first screen changes.
+- The second app: `public/tidewater-before.webp` and `tidewater-after.webp` are `evidence/team-app-wishes/pictures/busy-people-{before,after}.png`, made smaller with `convert -quality 80`.
 - **Every sentence has its source in `test_sentences.py`,** also those of the sections below. A new or changed sentence without one is a failed test.
 
 ## Tests
@@ -24,7 +26,7 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
     CH=... FF=... node check.mjs [OUT]                # dist/ alone
     FOLDER=... CH=... FF=... node check.mjs [OUT]     # the whole site, with the other pages
 
-The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1920, 1440, 1280, 1024, 390 and 360 pixels (it takes over 1.5 GB of memory), and looks for errors, blocked files, words that lie on each other, on the tree or leave the screen, a name that is covered on its strip, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
+The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1920, 1440, 1280, 1024, 768, 500, 390 and 360 pixels (it takes over 1.5 GB of memory), and looks for errors, blocked files, words that lie on each other, on the tree or leave the screen, a name that is covered on its strip, words, strips or tree under the app window, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `ONLY=390,360` walks only these widths. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
 
 It doesn't see words inside the drawing (SVG and canvas), and of the canvas it only knows whether something is drawn under a word. Look at those yourself.
 

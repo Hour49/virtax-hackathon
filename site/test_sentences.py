@@ -95,6 +95,9 @@ SENTENCES = {
     "An update moves everybody in twelve steps. Choose where our server dies. Before release 2 is live, it goes back. After that, it goes on.": [("crates/updates/src/switch/mod.rs", r"has the twelve steps in their order"), ("evidence/kill-switch/README.md", r"the next start has to go back\. Then .*\n.*the next start has to go forward")],
     "On virtax we killed it at two of them, in two runs, when the switch still had ten steps. The other places ran only on stand-ins. Do it with our real update code, on stand-ins": [("evidence/kill-switch/README.md", r"These are two runs, and two of the ten steps that a switch had then"), ("evidence/end-it/index.html", r"the engine, <code>crates/updates</code>, compiled for the browser without a change.*virtax, the database and the AI are the fakes"), ("crates/updates/tests/run/crash.rs", r"The program ends at every place")],
     "Nobody but our test programs has used it. These are our own numbers, and they are not good enough. Our newest update run on virtax failed: 1 of 755 pages was an error page.": [("README.md", r"Our scripts have used it on one Linux PC, no person yet"), ("README.md", r"The newest run failed too: all four wishes came along, but 1 of 755 pages was an error page")],
+    "An app comes to Wishtree as a package, with rules for who may see and change what. Tidewater is our second one: 60 invented people prepare a festival. One of them, Gustav, asks:": [("docs/KNOWN.md", r"A second app runs from a package"), ("docs/KNOWN.md", r"Whoever writes the package decides who sees what"), ("docs/KNOWN.md", r"The app is ours too, and its people are invented"), ("evidence/team-app-wishes/run/busy-people/result.json", r'"as": "gustav-')],
+    "On the People page, show me next to each person how many open tasks they have and how many of those are late, like “3 open, 1 late”. Whoever has the most open tasks comes first, and people with the same number go by name.": [("evidence/team-app-wishes/run/busy-people/result.json", r'"words": "On the People page, show me next to each person how many open tasks they have and how many of those are late, like \\"3 open, 1 late\\"\. Whoever has the most open tasks comes first, and people with the same number go by name\."')],
+    "A real AI wrote a test from these words, and then the change. It passed at the first try, and so did two other wishes. So far this app has run only in containers, not on virtax. All three wishes": [("evidence/team-app-wishes/README.md", r"came out, each at the first try:\*\* the AI wrote a check from the words, then the code"), ("docs/KNOWN.md", r"only in containers so far\*\*.*Nothing of it has run on\n +virtax")],
     "All the limits that we know": [("docs/KNOWN.md", r"\S")],
     "wishes survived our first update test. We wanted 9.": [("evidence/first-test-2/RESULT.md", r"^\*\*The target was 9 of 10, so we missed it"), ("site/index.html", r"<b>6 of 10</b><span class=\"units\" data-units=\"survived\">")],
     "harmless changes were stopped by mistake. A person is asked about 12 more.": [("evidence/faults/README.md", r"stops 7 of 20 harmless changes by mistake, and asks a person about 12 more"), ("site/index.html", r"<b>7 of 20</b><span class=\"units\" data-units=\"harmless\">")],
@@ -129,6 +132,13 @@ class Sentences(unittest.TestCase):
         self.assertEqual(sorted(set(page) - set(SENTENCES)), [], "without a source")
         self.assertEqual(sorted(set(SENTENCES) - set(page)), [], "not on the page any more")
 
+    def test_a_shared_link_says_what_the_page_says(self):
+        head = (HERE / "index.html").read_text(encoding="utf-8")
+        for name, same in (("og:description", r'name="description" content="([^"]+)"'), ("og:title", r"<title>([^<]+)</title>")):
+            self.assertEqual(re.search(rf'property="{name}" content="([^"]+)"', head).group(1), re.search(same, head).group(1))
+        picture = (HERE / "public/preview.png").read_bytes()
+        self.assertEqual((picture[:8], int.from_bytes(picture[16:20], "big"), int.from_bytes(picture[20:24], "big")), (b"\x89PNG\r\n\x1a\n", 1200, 630))
+
     def test_each_source_says_it(self):
         for sentence, sources in SENTENCES.items():
             for file, pattern in sources:
@@ -139,7 +149,7 @@ class Sentences(unittest.TestCase):
 class Links(unittest.TestCase):
     def test_every_file_that_the_page_links_to_is_there(self):
         zoom, below = ((HERE / "src" / name).read_text(encoding="utf-8") for name in ("zoom.ts", "below.json"))
-        files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt"}
+        files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt", *re.findall(r"/blob/main/([^\"#]+)", (HERE / "index.html").read_text(encoding="utf-8"))}
         self.assertGreater(len(files), 10)
         self.assertEqual([file for file in files if not (ROOT / file).is_file()], [])
 

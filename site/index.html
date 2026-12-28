@@ -6,12 +6,21 @@
 <title>Wishtree: ask for a change, and the app changes only for you</title>
 <meta name="description" content="One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.">
 <meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wishtree.bogdantruta.com/">
+<meta property="og:title" content="Wishtree: ask for a change, and the app changes only for you">
+<meta property="og:description" content="One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.">
+<meta property="og:image" content="https://wishtree.bogdantruta.com/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A drawing of a tree with four branches in four colours, one for each person’s wish. Under the ground each has a machine of its own, and all share one database.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
 <section class="screen" aria-label="How it works">
-<header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a href="#break">Break it</a><a href="#against">What doesn’t work</a><span class="code"><a href="https://github.com/Hour49/virtax-hackathon">Code</a><small>public on 2 January</small></span></nav></header>
+<header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a href="#break">Break it</a><a href="#any">Another app</a><a href="#against">What doesn’t work</a><span class="code"><a href="https://github.com/Hour49/virtax-hackathon">Code</a><small>public on 2 January</small></span></nav></header>
 <main class="stage" id="stage">
   <canvas id="ink" aria-hidden="true"></canvas>
   <figure class="app" id="app"><figcaption><span id="whose"></span><span id="whens" role="group" aria-label="Release" hidden><button type="button" value="before">Before</button><button type="button" value="after">After</button></span><button id="close" type="button" aria-label="Back to the story" hidden>×</button></figcaption><div class="glass" id="glass"></div></figure>
@@ -62,6 +71,21 @@
     <div class="field low"><canvas id="switching" aria-hidden="true"></canvas><input type="range" id="place" min="1" max="12" step="1" value="10" aria-label="The step at which our server dies"></div>
     <div class="said"><p class="words-of" id="kill-step"></p><p id="kill-said" aria-live="polite"></p></div>
   </div>
+</section>
+
+<section class="part light" id="any" aria-labelledby="any-title">
+  <div class="tell">
+    <h2 id="any-title">Another app, the same tree</h2>
+    <p>An app comes to Wishtree as a package, with rules for who may see and change what. Tidewater is our second one: 60 invented people prepare a festival. One of them, Gustav, asks:</p>
+    <p class="note">On the People page, show me next to each person how many open tasks they have and how many of those are late, like “3 open, 1 late”. Whoever has the most open tasks comes first, and people with the same number go by name.</p>
+    <button type="button" class="go" id="any-make">Make this wish</button>
+    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, and so did two other wishes. So far this app has run only in containers, not on virtax. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p>
+  </div>
+  <figure class="wipe" id="wipe">
+    <div><img src="/tidewater-before.webp" width="1440" height="900" loading="lazy" alt="The People page: 19 people by name, each with their job and team."><i><img src="/tidewater-after.webp" width="1440" height="900" loading="lazy" alt="The same page with the wish: under each job stands a line such as 5 open, 1 late, and whoever has the most open tasks comes first."></i></div>
+    <input type="range" id="any-at" min="0" max="100" step="1" value="0" aria-label="From the page before the wish to the page with it">
+    <figcaption><span>With the wish</span><span>Before</span></figcaption>
+  </figure>
 </section>
 
 <section class="part light" id="against" aria-labelledby="against-title">

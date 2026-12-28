@@ -35,7 +35,7 @@ const look = () => {
   const light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement) return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
   const found = []
-  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,nav small,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.switch span,.cue,.counts b,pre code')) {
+  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,nav small,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.switch span,.cue,.counts b,.wipe figcaption span,pre code')) {
     if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
     const r = e.getBoundingClientRect(); if (r.width < 2) continue
     const range = document.createRange(); range.selectNodeContents(e); const t = e.matches('button,.strip,#ground span') ? r : range.getBoundingClientRect(), c = rgb(getComputedStyle(e).color), a = light(c), b = light(behind(e, r))
@@ -80,7 +80,7 @@ async function walk(b, browser, [width, height]) {
       if (out && wrong.length > before) await p.screenshot({ path: `${out}/${where.replaceAll(' ', '-')}.png` })
     }
   }
-  await p.locator('.switch').click(); await p.locator('#kill-it').click(); await p.waitForTimeout(300)
+  await p.locator('.switch').click(); await p.locator('#kill-it').click(); await p.locator('#any-make').click(); await p.waitForTimeout(300); ok(await p.locator('.wipe img').evaluateAll((all) => all.every((i) => i.complete && i.naturalWidth === 1440)), `${at}: a picture of the other app is missing`)
   const s = await p.evaluate(look), parts = s.found.filter((f) => f.part), before = wrong.length; ok(parts.length > 25, `${at}: only ${parts.length} words below the first screen`); ok(s.wide <= s.W, `${at}: the page is ${s.wide} wide`)
   for (const f of parts) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} below: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= s.W + 1 || f.says.startsWith('git clone')), `${at} below: "${f.says}" leaves the screen`) }
   parts.forEach((a, n) => { for (const c of parts.slice(n + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} below: "${a.says}" lies on "${c.says}"`) })
@@ -99,6 +99,7 @@ async function keys(b, browser) {
   const said = () => p.locator('#attack-held').textContent(); await p.locator('#attack').focus(); await p.keyboard.press('ArrowRight'); ok((await p.locator('#attack').getAttribute('aria-valuetext')).startsWith('2 of 31'), `${browser} keys: the arrows don't choose an attack`)
   const held = await said(); await p.locator('#off').focus(); await p.keyboard.press('Space'); ok(await said() !== held, `${browser} keys: the switch changes nothing`)
   for (const [n, want] of [[10, 'goes back'], [11, 'goes on']]) { await p.locator('#place').fill(String(n)); await p.locator('#kill-it').focus(); await p.keyboard.press('Enter'); ok((await p.locator('#kill-said').textContent()).includes(want), `${browser} keys: killed at step ${n} it doesn't say "${want}"`) }
+  await p.locator('#any-at').focus(); await p.keyboard.press('End'); ok(await p.locator('#any-at').getAttribute('aria-valuetext') === 'with the wish', `${browser} keys: the page before and after can't be wiped`)
   await p.close()
 }
 async function motion(b, browser) {

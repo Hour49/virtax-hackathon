@@ -96,6 +96,20 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   tell()
 }
 
+/* Another app: the page before the wish, and the page with it wiped over it. */
+{
+  const at = el('any-at', HTMLInputElement), wipe = el('wipe', HTMLElement); let asked = 0
+  const show = (n: number): void => { at.value = String(n); wipe.style.setProperty('--at', `${n}%`); at.setAttribute('aria-valuetext', n < 5 ? 'before the wish' : n > 95 ? 'with the wish' : `${Math.round(n)} percent of the page with the wish`) }
+  at.addEventListener('input', () => { cancelAnimationFrame(asked); show(Number(at.value)) })
+  el('any-make', HTMLButtonElement).addEventListener('click', () => {
+    // On a phone the page stands under the words, perhaps out of sight.
+    wipe.scrollIntoView({ block: 'nearest' }); cancelAnimationFrame(asked); if (calm.matches) return show(100)
+    const began = performance.now(), step = (t: number): void => { const u = clamp((t - began) / 1400); show(100 * ease(u)); if (u < 1) asked = requestAnimationFrame(step) }
+    asked = requestAnimationFrame(step)
+  })
+  show(0)
+}
+
 /* The numbers against us: one mark for each thing that was counted. */
 {
   const { survived, harmless, right } = data.against, still = data.scenes.filter((s) => s.state === 'still-works').length
