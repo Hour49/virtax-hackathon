@@ -80,7 +80,7 @@ two_in_virtax() {
 
 # --- the seven moments
 nobody_has_asked() {
-    expect "rule 2: before the yes of $AUTHOR nobody is offered anything" yes "$(saw '[.others[$joins, ($others | split(" ")[])] | all(is_offered_nothing)] | if .[0] then "yes" else "no" end')"
+    expect "rule 2: before the yes of $AUTHOR nobody is offered anything" yes "$(saw '[.others[$joins, ($others | split(" ")[])] | is_offered_nothing] | if all then "yes" else "no" end')"
 }
 the_author_says_yes() {
     asked_until=$(questions)
@@ -125,7 +125,7 @@ they_try_it() {
 they_have_it_too() {
     local version epoch trial trial_epoch who
     rows_of_both=$(rows_now)
-    expect "rule 2: before their yes $JOINS reads whose wish it was, and that it can save and send in their name" yes "$(saw '.question | if .status == 200
+    expect "rule 2: before their yes $JOINS reads whose wish it was, and that it can save and send in their name" "yes and our bar says whose it is" "$(saw '.question | if .status == 200
         and (.text | contains("\($name) wished for:") and contains($words) and contains("From then on it can save and send in your name.")) then "yes" else .text end') and $(
         saw 'if .label == "\($name)'\''s change: \($words | if length > 60 then .[:60] + "…" else . end)" then "our bar says whose it is" else .label end')"
     for who in "$AUTHOR" "$JOINS"; do
@@ -146,7 +146,7 @@ they_have_it_too() {
 are_two() { # MACHINE MACHINE
     [ -n "$1" ] && [ -n "$2" ] || { echo "a machine is missing"; return; }
     jq -r --arg one "$1" --arg other "$2" '[.machines[] | select(.id == ($one, $other))] | if length == 2
-        and all([.network, .disk][]; . != null and . != "") and .[0].network != .[1].network and .[0].disk != .[1].disk then "yes" else map({id, network, disk}) | tojson end' "$work/ledger.json" || echo "nobody knows"
+        and all(.[] | .network, .disk; . != null and . != "") and .[0].network != .[1].network and .[0].disk != .[1].disk then "yes" else map({id, network, disk}) | tojson end' "$work/ledger.json" || echo "nobody knows"
 }
 sees_only_their_own() { # PERSON
     local other=$JOINS children='. as $all | .parents[] | select(.person == $who).children[] as $id | $all.people[] | select(.id == $id).name'

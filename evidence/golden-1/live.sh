@@ -24,12 +24,17 @@
 # is filmed from the empty page until she has opened the app after the update. Its results are called film-DATE-TIME. With WIDGET=yes she does it all in
 # the panel beside the app (spec 12), and without it on our pages.
 #
+# SHARED=yes is the run of the shared branch (spec 13): nobody says no. After the yes of parent-1 the owner reads the code of the change and opens it, parent-2 tries it
+# and keeps it, each in a machine of their own, a teacher and a pupil ask for it with a made-up request, and in the end the owner takes it back. What has to hold
+# is in then-shared.sh. The answers of the AI about "Is it okay?" and the test are the kept ones of the run in KEPT_ANSWERS, because those questions are the same to
+# the letter. The code and the cards are asked anew. Its results are called shared-branch-DATE-TIME, in evidence/shared-branch/results.
+#
 # APP=team-app is the same with the second app (guests/team-app), which `control` knows only from its package (spec 10). A guest of a team
 # makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
 # one. A colleague adds two tasks before each look, and only the one that was ticked may be on the page. Its results are called team-app-DATE-TIME,
 # in evidence/team-app-wishes/live.
 #
-# In the end of a run with neither of the two, the child who makes no wish sends the one in stopped.txt, and our AI has to stop it before
+# In the end of a run with none of these settings, the child who makes no wish sends the one in stopped.txt, and our AI has to stop it before
 # anything is built (spec 11). STOPPED='' leaves that out.
 #
 # KEEP is a folder for what the people saw and what the programs and the AI said. A run that fails keeps it without KEEP
@@ -42,6 +47,9 @@ UPDATE=${UPDATE:-}
 case $UPDATE in '' | yes) ;; *) echo "UPDATE is yes or not set" >&2; exit 2 ;; esac
 WISHER=${WISHER:-parent-1}
 case $WISHER$UPDATE in parent-1 | parent-1yes | teacher-1yes) ;; *) echo "WISHER is teacher-1 only with UPDATE=yes, and else not set" >&2; exit 2 ;; esac
+SHARED=${SHARED:-}
+case $SHARED in '' | yes) ;; *) echo "SHARED is yes or not set" >&2; exit 2 ;; esac
+[ -z "$SHARED" ] || [ "${APP:-class-app}$UPDATE" = class-app ] || { echo "SHARED is only for the class app, and without UPDATE" >&2; exit 2; }
 NAME=golden-1
 if [ "$WISHER" = teacher-1 ]; then
     NAME=film
@@ -56,7 +64,15 @@ APP=${APP:-class-app}
 AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
 RESULTS=evidence/golden-1/results
 PROMPTS='wish-okay wish-check wish-code wish-cards'
+ANEW=$PROMPTS # what the AI has to be asked in this run
 [ "$WISHER" != teacher-1 ] || { AUTHOR=teacher-1 REFUSER=''; }
+if [ -n "$SHARED" ]; then
+    NAME=shared-branch
+    REFUSER='' JOINS=parent-2 OTHER_ROLES='teacher-1 pupil-3' NO_VIRTAX=''
+    RESULTS=evidence/shared-branch/results
+    ANEW='wish-code wish-cards'
+fi
+KEPT_ANSWERS=$HERE/results/golden-1-2026-12-28-175758/answers # of the fifth run
 case $APP in
 class-app) ;;
 team-app)
@@ -66,6 +82,7 @@ team-app)
     AUTHOR=ravi-menonte REFUSER=greta-sommerfeld STAYS=linnea-croft HELPS=(COLLEAGUE=emeka-strand)
     RESULTS=evidence/team-app-wishes/live
     PROMPTS='wish-okay app-wish-check app-wish-code' # no cards for a package yet
+    ANEW=$PROMPTS
     package=guests/team-app
     ;;
 *) echo "APP is class-app or team-app" >&2; exit 2 ;;
@@ -75,11 +92,16 @@ FILM=${FILM:-} # "yes" films the tab in which the first wish is made. The pictur
 HANDED_IN=${HANDED_IN:-either} # "never" if the wish says that work which is handed in may not be on its page
 if [ "$NAME" = golden-1 ]; then STOPPED=${STOPPED-$(<"$HERE/stopped.txt")}; else STOPPED=''; fi
 CAP=3000000 # micro-dollars. The ledger of the AI lets no question begin that could pass it
-OWNER=teacher-2 # of the update. Has no browser here
+OWNER=teacher-2 # of the update, without a browser here. With SHARED they have one
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
 jq -e 'has("ai")' "$ROOT/apps/control/profiles/live.json" >/dev/null || die "this branch has no live profile with an AI yet"
+kept_answers=()
+if [ -n "$SHARED" ]; then
+    kept_answers=("$KEPT_ANSWERS"/{9a7c106a,daa34815}*.json) # "Is it okay?" and the test
+    for one in "${kept_answers[@]}"; do [ -s "$one" ] || die "this kept answer is missing: $one"; done
+fi
 RUN=golden1-$(random)
 [ "$APP" = class-app ] || NAMES=$ROOT/$package/package/names.json
 [ -z "${KEEP:-}" ] || [ -d "$KEEP" ] || die "KEEP is not a folder: $KEEP"
@@ -90,6 +112,7 @@ keep_output "$NAME"
 . "$HERE/helpers.sh"
 . "$HERE/behind.sh"
 . "$HERE/then-update.sh"
+. "$HERE/then-shared.sh"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 # The wishes get the name of the output, or nobody finds the two together.
@@ -116,7 +139,7 @@ keep() { # CODE
     [ "$1" != 0 ] || [ -n "${KEEP:-}" ] || return 0
     kept=${KEEP:-$(mktemp -d)}
     # The ledger itself too: it is there when control never got ready, and it has the operations that were taken back.
-    for one in "$work"/*.said "$work"/live.ledger* "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work/shots"; do
+    for one in "$work"/*.said "$work"/live.ledger* "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work"/shared-*.json "$work/shots"; do
         [ ! -e "$one" ] || cp -R "$one" "$kept"/ || return 1
     done
     say "what everybody said and saw is in $kept"
@@ -182,7 +205,12 @@ account=$(jq -er .oauthAccount.emailAddress "$of_account")
 export CONTROL_CLAUDE_ADDRESS=$account
 mkdir -m 700 "$work/ai" "$work/ai/scratch"
 echo '{"spent_before_micro_dollars":0}' >"$work/ai/spent.jsonl"
-jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" --argjson cap "$CAP" --arg owner "${UPDATE:+$OWNER}" 'if $owner == "" then . else .owners = [$owner] end | . + {ai: "claude",
+SPENT=$work/ai/spent.jsonl
+if [ -n "$SHARED" ]; then
+    mkdir -m 700 "$work/ai/answers"
+    cp "${kept_answers[@]}" "$work/ai/answers/"
+fi
+jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" --argjson cap "$CAP" --arg owner "$([ -z "$UPDATE$SHARED" ] || echo "$OWNER")" 'if $owner == "" then . else .owners = [$owner] end | . + {ai: "claude",
     ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1, ai_input_price: 4000000,
     ai_output_price: 20000000, ai_cap: $cap, ai_folder: $ai, claude_program: $program,
     claude_scratch: ($ai + "/scratch"), claude_config: $config}' "$work/live.json" >"$work/with-ai.json"
@@ -199,13 +227,14 @@ database=$(live_database)
 
 people_here='three people'
 [ -n "$REFUSER" ] || people_here='two people, and a pupil who hands in' # evidence/site/fill.py reads this line
+[ -z "$SHARED" ] || people_here='two parents, a teacher, a pupil and the owner'
 part "$people_here, and the wish \"$WORDS\""
 [ "$APP" != class-app ] || echo "            a task that the child has handed in may be on its page: $HANDED_IN"
 [ -z "$STOPPED" ] || echo "            $STAYS sends one in the end that our AI has to stop: \"$STOPPED\""
 [ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
 most_seconds=4500
 [ -z "$UPDATE" ] || most_seconds=$((most_seconds + LONGEST * 60))
-export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS${REFUSER:+ $REFUSER}" HANDED_IN UPDATE STOPPED WIDGET="${WIDGET:-}"
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS${REFUSER:+ $REFUSER}" HANDED_IN UPDATE STOPPED SHARED WIDGET="${WIDGET:-}"
 FILM=${FILM:+$work/shots/film} start_people "$most_seconds" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
@@ -214,7 +243,7 @@ echo "            the questions, in micro-dollars at list prices (nobody paid th
 sed 's/^/            /' "$work/ai/spent.jsonl"
 # The second wish has the same words, so an answer for it can be the kept one of the first. A question that the AI had no
 # time for is asked again, and the first one costs 0.
-for prompt in $PROMPTS; do
+for prompt in $ANEW; do
     expect "the AI was asked for the ${prompt##*wish-}, and an answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
         '[.[] | select(.prompt == $prompt).call] as $asked | [.[] | select(.cost > 0).call] as $paid
             | if $asked - $paid != $asked then "yes" else "asked \($asked), with a cost \($paid)" end' "$work/ai/spent.jsonl")"
@@ -228,6 +257,7 @@ red_then_green "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 the_owners_checks_ran "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 [ -z "$STOPPED" ] || nothing_was_built_for "$work/live.ledger" "$STAYS" "$work/ai/spent.jsonl"
 [ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
+[ -z "$SHARED" ] || shared_at_the_end "$work/live.ledger"
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
 ends
