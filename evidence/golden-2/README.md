@@ -6,7 +6,7 @@ One command, in the VM of [infra](../../infra/README.md), and nobody else may be
 AI=claude COMES="missed-deadlines put-away this-week handed-in" apps/control/tests/golden-2-live.sh
 ```
 
-`this-week` stands in `COMES` since release 2 names its renamed label (#144). That is what we expect, and no run has shown it yet: runs 8 to 16 ran without it.
+`this-week` stands in `COMES` since release 2 names its renamed label (#144). It came along in run 17, the first one with it, and that run is red for another reason. Runs 8 to 16 ran without it.
 
 The class app is updated from release 1 to release 2 while people use it. The plan, and what each check would show if something were broken, is in
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
@@ -14,7 +14,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 
 **Golden path 2 passed on virtax six times (runs 8, 10, 13, 14, 15 and 16); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
-Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not pass.
+Runs 9, 12 and 17 failed. Before run 8, seven runs without a planted mistake did not pass.
 
 **Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
 
@@ -26,6 +26,30 @@ Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not
 - **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
   the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
 
+## Run 17, red, 25 December 2026, 11:12 (`results/golden-2-2026-12-25-091235*`, commit 1484743b)
+
+**48 checks, 1 failed: one page of 755 was our "taking longer than usual" (503).** The script went on to its end by itself, and cleared everything up. Nothing was planted, and nothing was filmed.
+It is the first run in which release 2 names its renamed label (#144), and it counts as failed.
+
+- **The wishes: all four came along, `this-week` for the first time.** `handed-in` by git alone; `missed-deadlines` at the second try, `put-away` at the first and `this-week` at the second, each with one answer of the AI, and each
+  after the owner's yes to four pairs of pages.
+- **What was different for `this-week`:** the check of the version that its person got has the entry `"Deadline": "Due date and time"` (`.ledger`, `versions`), and that check passed, all its scenes. Git's version failed it first, in scene 1 with
+  a 502, as in runs 8, 10 and 11. The comparison said "looks different", so the yes was the owner's.
+- **What failed.** `parent-2` opened their page at 11:16:29, before the switch, while the wishes were tested, and got the 503 after 6,665 ms. A look at the database beside it took 5,875 ms. The ledger was quick, 10 ms at most, and `control`'s own threads
+  wrote no late line, but `control` paused too (below), and the doorman wrote twice that it took too long. One more page took 4.8 s soon after, and one 2.2 s. The tests noticed the slow database too and were done again later.
+- **Why the database was slow is not proven. Programs inside the VM and `control` outside of it paused in the same seconds, so this desktop, short of memory, probably held up both.** A look at the VM's memory runs inside it once a
+  second. It has a gap from 11:16:29.7 to 11:16:35.4 (5.7 s), just when the database was asked, and one of 3.3 s from 11:16:48.9, when the other slow look at the database (3,217 ms) was under way (`-memory.txt`, `-waits.txt`). In the 16
+  earlier runs with such a file, the longest gap is 2.4 s. `control`'s own look into the ledger, due every 0.2 s, paused for 2,953 ms from 11:16:32.3 and for 2,016 ms from 11:16:49.2 (`-reads.txt`; 449 ms at most otherwise). In the 8 seconds
+  from 11:16:28 on, at least one program on this desktop waited for memory for 6.9 s and for the disk for 7.0 s, and our look at the load, due every 2 seconds, came after 8 (`-load.txt`). In the four earlier runs with that file (13 to 16)
+  the longest such wait in one look is 0.5 s for memory and 1.1 s for the disk. Two things are open: the times inside the VM come from its own clock, which nobody has compared with the desktop's, and no file says which program took
+  the memory. (Tudor's agent found the gaps in the VM and vx-data those in `control`, both in the review of #473.)
+- **This is not the cause of run 12.** There a data request waited for our ledger. Here the ledger was quick.
+- **Saves:** 33 were answered with "saved", and each is in the database once. None was refused or given back, eleven came during the switch. No rule broken in 194 pages with messages, 1,931 times a finished save had to be on one, 290 of them
+  across the switch (`-history.txt`).
+- **The AI:** three questions, 0.53 dollars at list prices.
+- **The computer:** no heavy job of ours ran beside it, only light ones (scripts, a browser or one container), and other programs of the computer's owner.
+- **What it does not show:** what run 16 doesn't show either, but for the renamed label. And one run is one run: `this-week` came along once.
+
 ## Run 16, 25 December 2026, 09:25 (`results/golden-2-2026-12-25-072530*`, commit 961dfc8d)
 
 **48 checks, 0 failed.** The script ended by itself. Nothing was planted, and nothing was filmed: the film needs 12 GB of available memory, and there were 8.5. "Begin" and both yeses went through the owner's real pages, with
@@ -35,10 +59,10 @@ requests to them and not with a browser. It is the first run with what was built
   four pairs of pages. `this-week` stayed on its old version, which was tested with the new data as safe.
 - **Why `this-week` stays behind, each time.** Its own check has a teacher who sets a task and types into the field "Deadline". Release 2 calls that field "Due date and time", so the step can't be done, whatever the AI writes
   for the parent's page. The AI heard which step failed and that something was not found on `/new-assignment`. It did not hear which label, and gave the same text twice, as in runs 10 to 15. **So this is not the
-  AI's fault.** The check was right for release 1 and out of date for release 2, and the product couldn't take over a renamed label then. Now release 2 names the new label, and an update gives such a check the new text (#144). No run on virtax has shown yet whether the wish comes along with it. With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
+  AI's fault.** The check was right for release 1 and out of date for release 2, and the product couldn't take over a renamed label then. Now release 2 names the new label, and an update gives such a check the new text (#144). In run 17, which failed by an error page, the wish came along with it. With that same text the three scenes before this step passed: runs 8, 10 and 11 name the first
   step that failed, also if it was a 502 (but not if a page gave no answer at all), and for the AI's text it was this one. Git's version stopped earlier in those three runs, in the first scene, with a 502.
   A check plays all its scenes, also after one has failed. So the last scene, which looks at the finished page, ran too, but we store only the first failure and not what that scene said. It can't have passed: it looks
-  for the task that the failed step should have set. So nobody has shown that the page is right to the end.
+  for the task that the failed step should have set. So up to run 16 nobody had shown that the page is right to the end. In run 17 this check passed, with all its scenes.
 - **New, and on virtax for the first time in an update:**
   - *The live database stands still while the switch takes its point* (#381). The steps "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Eleven saves came during the switch, and none was refused or given back.
   - *The tests of a wish are split* (#374). Its own check and the owner's checks ran in the invented school of the new release, and only the owner's checks that read ran on the copy of the live data too.
