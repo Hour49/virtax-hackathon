@@ -362,7 +362,7 @@ mod tests {
             (200, list(&[]), "200, with no row"),
             (
                 200,
-                list(&[own.clone()]),
+                list(std::slice::from_ref(&own)),
                 "200, with a row of its own person",
             ),
             (
