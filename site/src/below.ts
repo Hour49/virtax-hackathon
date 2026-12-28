@@ -112,7 +112,7 @@ if (OKAY_IS_IN) {
   }, () => field.ask())
   const tell = (): void => {
     range.value = String(at + 1); range.setAttribute('aria-valuetext', `Step ${at + 1} of ${steps.length}: ${PLAIN[steps[at]!]!}`); say(step, `${at + 1}. ${PLAIN[steps[at]!]!}`)
-    const n = killed.indexOf(at), how = n >= 0 ? `On virtax ${n === 0 ? 'our script had stopped the server first' : 'our script held the database here'}. Each of the ${saves[n]} saves answered until then was there once.` : 'So it was in our tests with stand-ins.'
+    const n = killed.indexOf(at), how = n >= 0 ? `On virtax ${n === 0 ? 'our script had stopped the server first' : 'our script held the database here'}. We counted after the restart: each of ${saves[n]} answered saves was there once.` : 'So it was in our tests with stand-ins.'
     say(said, !dead ? ' ' : at > mark ? `It starts again and goes on. The new app is live. ${how}` : `${at === mark ? 'Killed just before the new app is live. ' : ''}It starts again and goes back. The old app is live, and everybody has the version that they had. ${how}`)
   }
   range.addEventListener('input', () => { at = Number(range.value) - 1; dead = false; tell(); field.run(0.01) })
