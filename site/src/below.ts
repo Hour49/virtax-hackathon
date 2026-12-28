@@ -73,7 +73,7 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   let at = mark, dead = false
   const field = new Field(el('switching', HTMLCanvasElement), () => {
     const { g, W, H, now } = field, wide = W > 600, r = wide ? 30 : 20, a = r + 8, b = W - r - 8, y = H * 0.5, c: Curve = [{ x: a, y }, { x: lerp(a, b, 0.3), y: y + H * 0.1 }, { x: lerp(a, b, 0.7), y: y - H * 0.1 }, { x: b, y }], u = (i: number): number => 0.11 + 0.78 * i / (steps.length - 1), forward = at > mark
-    const go = u(at), come = ease(now / 1.1), after = ease((now - 2) / 1.2), pulse = !dead ? go : now < 2 ? lerp(0.02, go, come) : lerp(go, forward ? 0.98 : 0.02, after), done = dead ? (now < 2 ? pulse : forward ? pulse : pulse) : go
+    const go = u(at), come = ease(now / 1.1), after = ease((now - 2) / 1.2), pulse = !dead ? go : now < 2 ? lerp(0.02, go, come) : lerp(go, forward ? 0.98 : 0.02, after), done = pulse
     g.fillStyle = BAND; limb(g, c, wide ? 13 : 9, wide ? 13 : 9, 1, 8); g.fillStyle = WHOSE.database; limb(g, c, wide ? 13 : 9, wide ? 13 : 9, 1, 8, Math.max(0.03, done))
     steps.forEach((s, i) => {
       const p = crooked(c, u(i), 1, 8), big = i === at, R = big ? (wide ? 12 : 9) : wide ? 7 : 5; g.fillStyle = i <= mark ? ON_EARTH : WHOSE.database; g.beginPath(); g.arc(p.x, p.y, R, 0, 7); g.fill(); g.fillStyle = DEEP; g.beginPath(); g.arc(p.x, p.y, R * 0.55, 0, 7); g.fill()
@@ -82,6 +82,7 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
     })
     const p = crooked(c, clamp(pulse, 0, 1), 1, 8), gone = dead && now > 1.1 && now < 2; g.fillStyle = gone ? FAILED : '#ffffff'; g.beginPath(); g.arc(p.x, p.y, wide ? 8 : 6, 0, 7); g.fill()
     if (gone || (dead && now >= 2)) { const q = crooked(c, go, 1, 8), z = wide ? 13 : 9; g.strokeStyle = FAILED; g.lineWidth = wide ? 5 : 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(q.x - z, q.y - z - 24); g.lineTo(q.x + z, q.y + z - 24); g.moveTo(q.x + z, q.y - z - 24); g.lineTo(q.x - z, q.y + z - 24); g.stroke() }
+    words(g, gone ? 'dead' : dead && now >= 2 ? 'started again' : 'our server', clamp(p.x, wide ? 60 : 48, W - (wide ? 60 : 48)), p.y - (wide ? 54 : 46), wide ? 16 : 14, gone ? FAILED : ON_EARTH, 'center')
     drum(g, a, y, r, ON_EARTH); drum(g, b, y, r, WHOSE.database); const size = wide ? 15 : 13; words(g, 'release 1', 2, y + r + 26, size, ON_EARTH); words(g, 'release 2', W - 2, y + r + 26, size, ON_EARTH, 'right')
     const k = crooked(c, (u(killed[0]!) + u(killed[1]!)) / 2, 1, 8); words(g, wide ? 'killed here on virtax' : 'on virtax', k.x, k.y + (wide ? 58 : 44), size, QUIET, 'center')
   }, () => field.ask())
