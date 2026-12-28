@@ -26,7 +26,7 @@ APP_FILES = ["Dockerfile", ".dockerignore"]
 APP_FOLDERS = ["config", "lib", "pages", "public"]
 IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
 # An app with a package has it in this folder.
-PACKAGES = ["guests/team-app"]
+PACKAGES = ["guests/team-app", "guests/team-app-v2"]
 # Who has read a rename, and when. A person writes it, and only into the manifest.
 REVIEW = ("reviewed_by", "reviewed_at")
 
@@ -113,7 +113,7 @@ def releases():
 
 
 def package(app):
-    """The releases of an app package. All of them have the one contract of the package."""
+    """The releases in one folder of an app package. All of them have its one contract. Release 2 has a folder of its own."""
     folder = f"{app}/package/releases"
     names = sorted(path.parent.name for path in (ROOT / folder).glob("*/release.json"))
     contract = {"contracts/contract.json": f"{app}/package/contract.json"}

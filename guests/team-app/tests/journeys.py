@@ -9,6 +9,11 @@ import re
 import unittest
 from urllib.parse import urlencode, urlsplit
 
+# The folder of another release, for ../../team-app-v2/test.
+APP = Path(os.environ.get('TEAM_APP', Path(__file__).resolve().parents[1]))
+IS_FIRST = json.loads((APP / 'package/contract.json').read_text())['contract'] == 1
+# Release 2 has another name for it.
+OWNER = 'assignee' if IS_FIRST else 'owner'
 HOST = urlsplit(os.environ['BASE_URL']).netloc
 
 
@@ -139,10 +144,10 @@ class JourneyTests(unittest.TestCase):
         evil = '<img src=x onerror=alert(1)> "quoted" \'one\' & <script>'
         emeka = Person('emeka-strand')
         emeka.open('/new-task?project=4')
-        emeka.send('/new-task?project=4', title=evil, details=evil, priority='high', assignee='', due='2027-01-09')
+        emeka.send('/new-task?project=4', title=evil, details=evil, priority='high', due='2027-01-09', **{OWNER: ''})
         self.assertEqual(emeka.target, '/board?project=4')
         task = tables()['tasks'][-1]
-        self.assertEqual((task['title'], task['details'], task['team'], task['assignee']), (evil, evil, 'site', None))
+        self.assertEqual((task['title'], task['details'], task['team'], task[OWNER]), (evil, evil, 'site', None))
         path = '/task?id=%d' % task['id']
         emeka.open(path)
         emeka.send(path, save='comment', text=evil)
@@ -155,7 +160,7 @@ class JourneyTests(unittest.TestCase):
     def test_a_wrong_form_keeps_what_was_typed(self):
         emeka = Person('emeka-strand')
         emeka.open('/new-task?project=4')
-        emeka.send('/new-task?project=4', title='', details='Keep <this>', priority='high', assignee='linnea-croft', due='2027-02-31')
+        emeka.send('/new-task?project=4', title='', details='Keep <this>', priority='high', due='2027-02-31', **{OWNER: 'linnea-croft'})
         self.assertEqual(emeka.status, 422)
         for text in ('Enter title.', 'Enter a real day, or none.', 'Keep &lt;this&gt;', '<option value="linnea-croft" selected>'):
             self.assertIn(text, emeka.page)
@@ -184,12 +189,14 @@ class JourneyTests(unittest.TestCase):
 
     def test_every_name_of_the_package_is_on_a_page(self):
         """Wishes and checks find things by these names, exactly."""
-        names = json.loads((Path(__file__).parents[1] / 'package/names.json').read_text())
+        names = json.loads((APP / 'package/names.json').read_text())
         found = {'links': set(), 'headings': set(), 'labels': set()}
         places = [('hana-novotna-reed', '/my-tasks'), ('linnea-croft', '/my-tasks'), ('chiara-bellweather', '/my-tasks')]
         for path in ('/', '/my-tasks', '/projects', '/board?project=4', '/task?id=22', '/calendar', '/activity', '/people', '/team?id=site',
                      '/new-task?project=4', '/new-project?team=site', '/new-date'):
             places.append(('gustav-brandt-olsen', path))
+        if not IS_FIRST:
+            places.append(('gustav-brandt-olsen', '/this-week'))
         for person, path in places:
             browser = Person(person)
             page = browser.open(path)
@@ -200,11 +207,32 @@ class JourneyTests(unittest.TestCase):
         for kind in names:
             self.assertEqual(set(names[kind]) - found[kind], set(), kind)
 
+    def test_this_week_is_new_in_release_2_and_has_what_the_persons_teams_do(self):
+        # The invented now is Monday, 28 December 2026.
+        emeka = Person('emeka-strand')
+        page = emeka.open('/this-week')
+        self.assertEqual(emeka.status, 404 if IS_FIRST else 200)
+        if IS_FIRST:
+            return
+        days = {day: part(page, 'week-2026-12-' + day) for day in ('28', '29', '30', '31')}
+        self.assertIn('Order the cable ramps', days['28'])
+        self.assertIn('Order two spare generators', days['29'])
+        self.assertIn('>You<', days['29'])
+        self.assertIn('Gustav Brandt-Olsen', days['30'])
+        self.assertIn('Walk around the harbour', days['31'])
+        for other in ('Poster goes to print', 'Finish the poster', 'Label every power box'):
+            self.assertNotIn(other, page)
+        after = emeka.open('/this-week?from=2027-01-04')
+        self.assertIn('Label every power box', part(after, 'week-2027-01-05'))
+        self.assertIn('Week of Mon 4 Jan', after)
+        # What is no day is this week.
+        self.assertIn('Order the cable ramps', emeka.open('/this-week?from=2027-02-31'))
+
     def test_a_failure_is_never_an_empty_page(self):
         for mode, status in (('failed', 502), ('refused', 403), ('malformed', 502)):
             emeka = Person('emeka-strand')
             connection = HTTPConnection(HOST, timeout=30)
-            connection.request('POST', '/__test/fault', json.dumps({'path': '/v1/tasks.list', 'mode': mode}), {'Cookie': emeka.cookie})
+            connection.request('POST', '/__test/fault', json.dumps({'path': ('/v1' if IS_FIRST else '/v2') + '/tasks.list', 'mode': mode}), {'Cookie': emeka.cookie})
             connection.getresponse().read()
             page = emeka.open('/projects')
             self.assertEqual(emeka.status, status, mode)
