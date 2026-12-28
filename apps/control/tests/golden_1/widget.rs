@@ -15,7 +15,7 @@ const WRONG: &str = "Write the date too.";
 
 /// An attribute of the piece. `None`: it hasn't got it.
 #[track_caller]
-fn said(page: &Page, name: &str) -> Option<String> {
+pub fn said(page: &Page, name: &str) -> Option<String> {
     let parsed = Html::parse_document(&page.html);
     let piece = Selector::parse("section.wish").unwrap();
     let all: Vec<_> = parsed.select(&piece).collect();
@@ -25,7 +25,7 @@ fn said(page: &Page, name: &str) -> Option<String> {
 }
 
 #[track_caller]
-fn state(page: &Page) -> String {
+pub fn state(page: &Page) -> String {
     said(page, "data-state").unwrap()
 }
 
@@ -126,5 +126,8 @@ async fn just_remove_it_leaves_the_app_as_it_was() {
     assert_eq!(state(&over), "over");
     assert_eq!(said(&over, "data-goes").as_deref(), Some("app"));
     assert_eq!(town.wish().await.state, WishState::Refused);
-    has_only_the_normal_app(&mut ben).await;
+    // Not `has_only_the_normal_app`: whoever has made a wish has another link in the bar.
+    let (ours, inside) = ben.opens_the_app().await;
+    is_the_normal_app(&inside);
+    assert!(ours.text().contains("The normal app"), "{}", ours.text());
 }
