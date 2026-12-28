@@ -9,6 +9,7 @@ mod frozen;
 mod look;
 #[cfg(test)]
 mod more_tests;
+mod okay;
 mod owner_checks;
 mod package;
 mod question;
@@ -20,6 +21,7 @@ mod tests;
 
 pub use cards::{Card, Cards, MOST_CARDS, NoCard};
 pub use frozen::FrozenCheck;
+pub use okay::NotOkay;
 pub use owner_checks::{Misses, OwnerChecks};
 pub use package::{Package, Somebody};
 pub use steps::LAST_TRY;
@@ -32,7 +34,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::sync::Arc;
-use steps::Asked;
+use steps::{Asked, Plan};
 use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::formats::change::{Change, FilePath};
@@ -102,8 +104,10 @@ pub enum Look {
         /// When the person sent it.
         since: Time,
         doing: Doing,
-        /// 1 for the first try. The test and the code have `LAST_TRY` tries each.
+        /// 1 for the first try. "Is it okay?", the test and the code have `LAST_TRY` tries each.
         try_number: u8,
+        /// `false`: a wish from before that question. Nobody has judged its words, so no page may say so.
+        asks_if_okay: bool,
     },
     Ended(End),
 }
@@ -113,6 +117,8 @@ pub enum Look {
 pub enum Doing {
     /// Nobody has begun with it.
     Nothing,
+    /// Before anything is built.
+    AsksIfOkay,
     /// Also while the test is tried on the app without the wish.
     WritesTest,
     WritesCode,
@@ -153,6 +159,8 @@ pub struct Checked {
     /// What the AI decided and the words left open.
     pub cards: Cards,
     pub owner_checks: OwnerChecks,
+    /// As in `Look::Working`.
+    pub asks_if_okay: bool,
     _made_here: (),
 }
 
@@ -168,6 +176,9 @@ pub struct NotNoticed {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 #[serde(rename_all = "snake_case")]
 pub enum No {
+    /// An AI judged the words, and it can be wrong. Nothing was built.
+    #[error("{why}")]
+    NotOkay { why: NotOkay },
     #[error("The app can do this now. Look at \"{look_at}\".")]
     Already { look_at: Label },
     #[error("A wish can only use what you may see in the app.")]
@@ -395,7 +406,8 @@ impl Builder {
     pub async fn start(&self, wish: NewWish) -> Result<End, NotYet> {
         let (new, steps) = self.plan(wish)?;
         let wish = new.id.clone();
-        steps::end(&wish, self.tools.ports.runner.start(new, &steps).await)
+        let ended = self.tools.ports.runner.start(new, &steps).await;
+        steps::end(&wish, Plan::Today, ended)
     }
 
     /// Every wish that was taken and has not ended, the oldest first. The program calls `go_on` for each of them:
@@ -411,16 +423,12 @@ impl Builder {
     /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
     pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
         let found = operation(&*self.tools.ports.ledger, wish).await?;
-        let (id, planned) = (found.id, found.steps.len());
+        let (id, plan) = (found.id, Plan::of(&found.steps));
         let asked = serde_json::from_value(found.input).map_err(|error| later(wish, error))?;
-        let mut steps = steps::plan(&self.tools, asked);
-        // A wish from before the last step, the one about cards, goes on without it. If another one is missing, the
-        // runner says so.
-        if planned + 1 == steps.len() {
-            steps.pop();
-        }
+        let steps = plan.steps(&self.tools, asked);
         let runner = &self.tools.ports.runner;
-        steps::end(&id, runner.resume(&id, &steps, Resume::Finish).await)
+        let ended = runner.resume(&id, &steps, Resume::Finish).await;
+        steps::end(&id, plan, ended)
     }
 
     /// The operation of a new wish, and its steps.

@@ -1,7 +1,7 @@
 //! How a wish stands, for its page. A page asks every ten seconds, also while somebody works on the wish.
 
 use super::code::{CODE, code_says};
-use super::runs::{CHECK, Setup, check_says, honest, wish};
+use super::runs::{CHECK, Setup, check_says, honest, okay_says, wish};
 use super::support::{NOTHING, app, settings};
 use super::trouble::{crash_in_a_world, soon};
 use crate::build::{Builder, Doing, End, Look, NewWish, No, NotYet, Ports};
@@ -41,8 +41,13 @@ fn working(doing: Doing, try_number: u8) -> Look {
         since: sent(),
         doing,
         try_number,
+        asks_if_okay: true,
     }
 }
+
+/// How a page calls the time before the test, until somebody says if the wish is okay. A text, so that this can be built
+/// before the program has it.
+const IS_IT_OKAY: &str = "AsksIfOkay";
 
 /// The first test is no test, and the first code fails the second one. The second code has two parts.
 fn long_story() -> Setup {
@@ -126,6 +131,7 @@ fn followed(setup: &Setup) -> (Result<End, NotYet>, Vec<(String, Look)>) {
 fn a_page_shows_what_is_done_with_the_wish() {
     let (end, seen) = followed(&long_story());
     let at_work = |when: &str| {
+        // `wish-okay` has a test of its own.
         let words = ["taken", "wish-check", "wish-code", "run "];
         words.iter().any(|word| when.starts_with(word))
     };
@@ -166,18 +172,45 @@ fn while_the_ai_says_what_it_decided_the_page_is_about_the_test() {
     assert_eq!(asked.next(), None);
 }
 
-/// How far a wish is: the test, the code, the end. In each of the first two, the number of the try.
-fn place(look: &Look) -> (u8, u8) {
+/// How far a wish is: is it okay, the test, the code, the end. In each of the first three, the number of the try.
+fn place(look: &Look) -> (&'static str, u8) {
     match look {
         Look::Working {
             doing, try_number, ..
-        } => match doing {
-            Doing::Nothing => (0, *try_number),
-            Doing::WritesTest => (1, *try_number),
-            Doing::WritesCode | Doing::RunsTest => (2, *try_number),
+        } => match format!("{doing:?}").as_str() {
+            "Nothing" => ("nothing", *try_number),
+            IS_IT_OKAY => ("okay", *try_number),
+            "WritesTest" => ("test", *try_number),
+            "WritesCode" | "RunsTest" => ("code", *try_number),
+            other => panic!("{other}"),
         },
-        Look::Ended(_) => (3, 1),
+        Look::Ended(_) => ("end", 1),
     }
+}
+
+/// The first two answers to "Is it okay?" are none.
+#[test]
+fn a_page_says_that_we_ask_if_the_wish_is_okay() {
+    let answers = vec![
+        okay_says(1, "Sorry."),
+        okay_says(2, "Sorry."),
+        okay_says(3, r#"{"answer":"okay"}"#),
+        check_says(1, r#"{"no":"scripts"}"#),
+    ];
+    let (end, seen) = followed(&Setup::new(app(), answers, honest));
+    assert_eq!(end, Ok(End::No(No::Scripts)));
+    let asked = seen.iter().filter(|(when, _)| when.starts_with("wish-"));
+    let asked: Vec<_> = asked
+        .map(|(when, look)| (when.as_str(), place(look)))
+        .collect();
+    let expected = [
+        ("wish-okay 1", ("okay", 1)),
+        ("wish-okay 2", ("okay", 2)),
+        ("wish-okay 3", ("okay", 3)),
+        // The tries of the test are its own.
+        ("wish-check 1", ("test", 1)),
+    ];
+    assert_eq!(asked, expected);
 }
 
 /// Also in the short moments between two steps. A try that isn't needed any more is a step too, and "try 3 of
@@ -185,25 +218,32 @@ fn place(look: &Look) -> (u8, u8) {
 #[test]
 fn a_page_never_goes_back_and_names_no_try_that_there_was_not() {
     let bad = |says: fn(u8, &str) -> Recording| [1, 2, 3].map(|number| says(number, "Sorry."));
+    let not_okay = Setup::new(app(), bad(okay_says).into(), honest);
     let no_test = Setup::new(app(), bad(check_says).into(), honest);
     let no_code = [&[check_says(1, CHECK)][..], &bad(code_says)].concat();
     let no_code = Setup::new(app(), no_code, honest);
-    let stories: [(Setup, &[(u8, u8)]); 3] = [
+    let (okay, test) = (("okay", 1), ("test", 1));
+    let stories: [(Setup, &[(&str, u8)]); 4] = [
         (
             long_story(),
-            &[(0, 1), (1, 1), (1, 2), (2, 1), (2, 2), (3, 1)],
+            &[okay, test, ("test", 2), ("code", 1), ("code", 2)],
         ),
-        (no_test, &[(0, 1), (1, 1), (1, 2), (1, 3), (3, 1)]),
-        (no_code, &[(0, 1), (1, 1), (2, 1), (2, 2), (2, 3), (3, 1)]),
+        (not_okay, &[okay, ("okay", 2), ("okay", 3)]),
+        (no_test, &[okay, test, ("test", 2), ("test", 3)]),
+        (
+            no_code,
+            &[okay, test, ("code", 1), ("code", 2), ("code", 3)],
+        ),
     ];
     for (setup, expected) in stories {
         let (_, seen) = followed(&setup);
         let mut places: Vec<_> = seen.iter().map(|(_, look)| place(look)).collect();
         places.dedup();
+        let expected = [&[("nothing", 1)], expected, &[("end", 1)]].concat();
         assert_eq!(places, expected, "{seen:#?}");
         // Reading the app takes a while, and then somebody has begun.
         let begun = seen.iter().find(|(when, _)| when == "app Started");
-        assert_eq!(begun.unwrap().1, working(Doing::WritesTest, 1));
+        assert_eq!(place(&begun.unwrap().1), okay);
     }
 }
 
@@ -216,7 +256,12 @@ fn an_open_page_changes_nothing() {
     for setup in [&alone, &watched] {
         assert_eq!(setup.fakes.left(), NOTHING);
     }
-    let bill = |setup: &Setup| (setup.questions(), setup.fakes.model.spent_micro_dollars());
+    let bill = |setup: &Setup| {
+        (
+            setup.all_questions(),
+            setup.fakes.model.spent_micro_dollars(),
+        )
+    };
     assert_eq!(bill(&watched), bill(&alone));
 
     // It writes nothing at all: these two failures wait for the next write.

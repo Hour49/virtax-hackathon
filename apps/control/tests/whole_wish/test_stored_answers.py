@@ -50,6 +50,20 @@ class StoredAnswers(unittest.TestCase):
             self.assertEqual((code, said), (0, f"{prompt}\n"))
             self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
 
+    def test_is_it_okay_has_an_answer_for_exactly_the_questions_of_the_run(self):
+        ask = HERE.parents[3] / "evidence/wish-okay/ask.py"
+        for number in range(31, 38):
+            shown = subprocess.run([sys.executable, ask, "--show", str(number)], capture_output=True, encoding="utf-8", check=True).stdout
+            code, printed, said = self.asks("wish-okay-1.md", shown)
+            self.assertEqual((code, said), (0, "wish-okay-1\n"))
+            self.assertEqual(json.loads(printed)["result"], '{"answer":"okay"}')
+            self.assertGreater(json.loads(printed)["total_cost_usd"], 0.01)
+            # Any other text in it gives it another mark.
+            other = re.sub("^=== .{16}", "=== 0123456789abcdef", shown, flags=re.M)
+            self.refuses("not the question that the AI got", "wish-okay-1.md", other)
+            self.refuses("nobody asked about", "wish-okay-1.md", re.sub(r"(WHO ASKS ===\n).+", r"\1nobody", shown))
+        self.refuses("nobody asked about", "wish-okay-1.md", question(wish="Frighten them."))
+
     def test_the_wrong_code_differs_only_in_its_link(self):
         for prompt, differs in (("wish-check-2.md", False), ("wish-code-3.md", True), ("wish-cards-1.md", False)):
             right, wrong = (json.loads(self.asks(prompt, question(), wrong=wrong)[1])["result"] for wrong in (False, True))
@@ -57,7 +71,7 @@ class StoredAnswers(unittest.TestCase):
             self.assertEqual(right, wrong.replace("'That week'", "'This week'"))
 
     def test_a_changed_prompt_gets_no_old_answer(self):
-        for prompt in ("wish-check-2.md", "wish-code-3.md", "wish-cards-1.md"):
+        for prompt in ("wish-okay-1.md", "wish-check-2.md", "wish-code-3.md", "wish-cards-1.md"):
             self.refuses("the instructions are none of those", prompt, question(), more=b" ")
 
     def test_another_wish_or_another_person_gets_none(self):

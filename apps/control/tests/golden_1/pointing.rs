@@ -175,14 +175,12 @@ async fn the_copy_is_as_closed_as_the_app() {
         ("base-uri", "'none'"),
         ("frame-ancestors", ours.as_str()),
         ("sandbox", "allow-same-origin"),
+        // A star or an address here, and an `@import` in the version's own style file would tell somebody of the pointing.
+        ("style-src", "'unsafe-inline'"),
     ] {
         assert_eq!(policy.get(name).map(String::as_str), Some(words), "{name}");
     }
-    // `style-src` is the only other thing that it may say.
-    assert!(
-        !policy.contains_key("script-src") && policy.len() <= 6,
-        "{policy:?}"
-    );
+    assert_eq!(policy.len(), 6, "{policy:?}");
 }
 
 #[tokio::test(start_paused = true)]

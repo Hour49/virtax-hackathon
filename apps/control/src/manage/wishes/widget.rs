@@ -1,0 +1,507 @@
+//! What stands in the panel of the wish widget (spec 12, "The piece"), as markup. No I/O.
+//!
+//! The states are those of `Now`, and the sentences are those of the pages on `manage` where they say the same. Text from
+//! outside becomes markup only in `words::parts`, or goes through `escape` right here.
+
+use super::forms::{Decision, Deed};
+use super::stands::{At, NotHere, Now, Page};
+use super::words::first::{apps, heading, in_line, judged, once_more};
+use super::words::parts::{
+    act, bright, card_lines, deed_field, hidden, in_a_field, press, quote, sentence, to_copy,
+    where_they_go,
+};
+use super::words::{Around, NUMBER, NotSent, Shows, VERSION, WORDS, says};
+use super::{USE, WISH};
+use crate::frame::{Says, TRIAL_NO, TRIAL_YES, escape};
+use yours_core::ids::VersionId;
+use yours_core::version::WishWords;
+use yours_wishes::accept::{Problem, Trying};
+use yours_wishes::build::OwnerChecks;
+
+/// Fields of the form of a "no".
+pub const BECAUSE: &str = "because";
+/// `AGAIN`, or anything else for "just remove it".
+pub const THEN: &str = "then";
+pub const AGAIN: &str = "again";
+
+const MAKE: &str = "Make a wish";
+const BUILDING: &str = "Building";
+const IS_IT_OKAY: &str = "Is it okay?";
+const READY: &str = "Ready: try it";
+const WHAT: &str = "What should be different?";
+pub const NO_AI: &str = "Wishes need an AI, and none is set up here. Everything else works.";
+pub const ONE_AT_A_TIME: &str =
+    "Another wish of yours is not done yet, so this one was not sent. Your words are still here.";
+pub const NO_ANSWER: &str = "Something went wrong on our side, and we don't know if your wish arrived. \
+                         Send it again: it counts only once.";
+const GO_ON: &str = "<p class=\"quiet\">It can take a while. You can close this and go on. The button at the side tells \
+                     you when it is ready.</p>";
+const YOURS: &str = "<p>Only your own app changed. You can go back at any time, here under \"Which app do you use?\".</p>";
+
+/// So many seconds later the script asks again. Starting value.
+const SECONDS: u8 = 10;
+
+/// One answer: the piece, and what the script has to know about it.
+pub struct Piece {
+    pub says: Says,
+    state: &'static str,
+    button: &'static str,
+    /// Our own words.
+    heading: &'static str,
+    /// Markup.
+    below: String,
+    /// It changes by itself.
+    changes: bool,
+    /// The app around the panel is another one now, so the script opens `app`.
+    goes: bool,
+    /// The button has a dot until somebody has read it.
+    is_news: bool,
+}
+
+impl Piece {
+    fn new(
+        state: &'static str,
+        button: &'static str,
+        heading: &'static str,
+        below: String,
+    ) -> Self {
+        Self {
+            says: Says::Fine,
+            state,
+            button,
+            heading,
+            below,
+            changes: false,
+            goes: false,
+            is_news: false,
+        }
+    }
+
+    fn changes(self) -> Self {
+        Self {
+            changes: true,
+            ..self
+        }
+    }
+
+    pub fn goes(self) -> Self {
+        Self { goes: true, ..self }
+    }
+
+    /// What became of a wish, and whether this browser has shown it before.
+    pub fn unless_read(self, was_read: bool) -> Self {
+        let tells = ["no", "old", "over"].contains(&self.state);
+        Self {
+            is_news: tells && !was_read,
+            ..self
+        }
+    }
+
+    fn says(self, says: Says) -> Self {
+        Self { says, ..self }
+    }
+
+    pub fn markup(&self) -> String {
+        let again = if self.changes {
+            format!(" data-again=\"{SECONDS}\"")
+        } else {
+            String::new()
+        };
+        let goes = if self.goes { " data-goes=\"app\"" } else { "" };
+        let news = if self.is_news { " data-news" } else { "" };
+        format!(
+            "<section class=\"wish\" data-state=\"{}\" data-button=\"{}\"{again}{goes}{news}>\
+             <h2 id=\"wish-title\" tabindex=\"-1\">{}</h2>{}</section>",
+            self.state, self.button, self.heading, self.below
+        )
+    }
+}
+
+fn problem(text: &str) -> String {
+    format!("<p class=\"problem\">{}</p>", escape(text))
+}
+
+/// Who reads the words. With a `note` of whoever runs this, only that one says it.
+fn who_reads(around: &Around<'_>) -> String {
+    let ours = match around.note {
+        Some(_) => "",
+        None => "An AI reads your words and builds it. ",
+    };
+    format!(
+        "<p class=\"quiet\">{ours}Only your own app changes. You try it first, and you can always go back.</p>{}",
+        where_they_go(around.note)
+    )
+}
+
+/// The form for a wish on `app`. `label` is only heard, because the heading says it.
+fn form(label: &'static str, typed: &str, around: &Around<'_>) -> String {
+    let number = around.number;
+    format!(
+        "<form method=\"post\" action=\"{WISH}\">{}{}{}<button class=\"main wide\">Send</button></form>{}",
+        deed_field(&Deed::Wish { number }, around),
+        hidden(NUMBER, number),
+        field(label, WORDS, typed),
+        who_reads(around),
+    )
+}
+
+fn field(label: &'static str, name: &'static str, typed: &str) -> String {
+    format!(
+        "<label class=\"hear\" for=\"wish-words\">{label}</label>\
+         <textarea id=\"wish-words\" name=\"{name}\" rows=\"3\" required dir=\"auto\" aria-describedby=\"ai\">{}</textarea>",
+        in_a_field(typed)
+    )
+}
+
+/// Why nobody can send a wish now, whatever they type.
+fn why_none(not_here: Option<NotHere>, around: &Around<'_>) -> Option<&'static str> {
+    if !around.has_ai {
+        return Some(NO_AI);
+    }
+    not_here.map(not_here_says)
+}
+
+pub fn not_here_says(why: NotHere) -> &'static str {
+    match why {
+        NotHere::AnothersWish => {
+            "Your app is made from the wish of somebody else, and we can't add to such an app yet."
+        }
+        NotHere::OldVersion => {
+            "Your version is from before the last update of the app. The next update tries again to bring it along. In the \
+             normal app you can make a wish now."
+        }
+    }
+}
+
+/// The form, or the reason why there is none. Then the words stand there to be copied.
+fn form_or_why(label: &'static str, typed: &str, page: &Page, around: &Around<'_>) -> String {
+    match why_none(page.not_here, around) {
+        None => form(label, typed, around),
+        Some(why) if typed.is_empty() => format!("<p>{why}</p>"),
+        Some(why) => format!("<p>{why}</p>{}", to_copy(typed)),
+    }
+}
+
+/// On `app`, everything that a page about a wish can show.
+/// `manage`: `Frame::manage_address`.
+pub fn on_app(shows: &Shows<'_>, manage: &str, around: &Around<'_>) -> Piece {
+    let write = |says, why: &str, below: String| {
+        Piece::new("write", MAKE, WHAT, problem(why) + &below).says(says)
+    };
+    match *shows {
+        Shows::First {
+            page, problem: why, ..
+        } => {
+            let mut piece = about(page, manage, around);
+            if let Some(why) = why {
+                piece.below.insert_str(0, &problem(&why.to_string()));
+            }
+            piece.says(says(why))
+        }
+        Shows::OnlyTheApp { page } => about(page, manage, around),
+        Shows::NotSent { typed, why } => {
+            let (says, why) = not_sent(why);
+            write(says, why, form(WHAT, typed, around))
+        }
+        Shows::OneAtATime { typed } => {
+            write(Says::NotPossible, ONE_AT_A_TIME, form(WHAT, typed, around))
+        }
+        Shows::NotHere { typed, why } => {
+            write(Says::NotPossible, not_here_says(why), to_copy(typed))
+        }
+        Shows::NoAi { typed } => write(Says::NotPossible, NO_AI, to_copy(typed)),
+        Shows::SignedOut { typed } | Shows::NoAnswer { typed } => {
+            write(Says::Failed, NO_ANSWER, to_copy(typed))
+        }
+        Shows::EndsTheWish {
+            wish,
+            is_tried,
+            words,
+            to,
+        } => {
+            let ends = Some(super::forms::Ends { wish, is_tried });
+            let too = if is_tried { GOES_AWAY } else { "" };
+            let deed = Deed::Use { to, ends };
+            let change = press(USE, &deed, to, "<button>Change my app</button>", around);
+            let below = format!(
+                "{}<p>It is made for the app that you use now. If you change your app, this wish ends. {too}</p>{}",
+                quote(words),
+                act(&[change, back("Leave it as it is")])
+            );
+            Piece::new("mine", MAKE, "This ends your wish", below).says(Says::NotPossible)
+        }
+        // The questions stand on `try`, and what can't be shown is no piece: the script keeps the one that it has.
+        Shows::Yes { .. } | Shows::No { .. } | Shows::CantShow => {
+            write(Says::Failed, "We can't show this right now.", String::new())
+        }
+    }
+}
+
+fn not_sent(why: NotSent) -> (Says, &'static str) {
+    match why {
+        NotSent::Empty => (Says::NotUnderstood, "Write your wish first."),
+        NotSent::TooLong => (Says::NotUnderstood, TOO_LONG),
+        NotSent::Unseen => (Says::NotUnderstood, UNSEEN),
+        NotSent::TooOld => (
+            Says::NotPossible,
+            "This page was too old, so your wish was not sent. Send it again.",
+        ),
+        NotSent::NoAnswer => (Says::Failed, NO_ANSWER),
+    }
+}
+
+pub const TOO_LONG: &str = "That is too long. A wish has at most 4,096 characters.";
+pub const UNSEEN: &str = "There were characters in your words that nobody can see. We took them out. Read your words and \
+                          send them again.";
+
+fn to_manage(text: &'static str, manage: &str) -> String {
+    format!("<a class=\"inline\" href=\"{}\">{text}</a>", escape(manage))
+}
+
+/// Back to how things stand, in the panel.
+fn back(text: &'static str) -> String {
+    format!("<a class=\"inline\" href=\"{WISH}\">{text}</a>")
+}
+
+fn about(page: &Page, manage: &str, around: &Around<'_>) -> Piece {
+    let mut piece = match &page.now {
+        Now::NoWish => write(WHAT, "", page, around),
+        Now::Again { words, card } => {
+            let typed = match card {
+                Some(card) => not_like_this(words.as_str(), card.as_str()),
+                None => words.as_str().to_owned(),
+            };
+            write(WHAT, &typed, page, around)
+        }
+        Now::InLine { words, before } => {
+            let below = quote(words) + &in_line(*before) + GO_ON;
+            Piece::new("line", BUILDING, "Your wish is in line", below).changes()
+        }
+        Now::Working {
+            words,
+            at,
+            asks_if_okay,
+            ..
+        } => {
+            let below = quote(words) + &steps(*at, *asks_if_okay) + GO_ON;
+            Piece::new("working", BUILDING, "We are on it", below).changes()
+        }
+        Now::Waits { words } => {
+            let below = quote(words)
+                + "<p>We can't go on with it right now. It is kept, and we try again by ourselves.</p>";
+            Piece::new("waits", BUILDING, "Your wish has to wait", below).changes()
+        }
+        Now::Ready { words, .. } => {
+            let below = format!(
+                "{}<p>It is your own app with the change. While you try it, nothing is sent to others. Your app stays as \
+                 it is until you say yes.</p>{}",
+                quote(words),
+                act(&[bright("Try it", around.trial)])
+            );
+            Piece::new("ready", READY, READY, below)
+        }
+        Now::Own { .. } | Now::Normal => {
+            Piece::new("mine", MAKE, WHAT, form_or_why(WHAT, "", page, around))
+        }
+        Now::Over { words } => {
+            let told = "<p>The trial changed nothing in your own app.</p>";
+            again("over", told, SAY_IT, words, page, around)
+        }
+        Now::NotBuilt { words, no } => {
+            let told = sentence(no) + judged(no);
+            again("no", &told, once_more(no), words, page, around)
+        }
+        Now::OutOfDate { words } => {
+            let told = sentence(&Problem::Changed);
+            again("old", &told, "Your wish", words, page, around)
+        }
+    };
+    // While a wish is open, a change of the app would end it, and nobody should do that by the way.
+    if !page.now.is_open() {
+        piece.below += &apps(&page.apps, Some(WISH), around);
+        if !page.earlier.is_empty() {
+            piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", manage));
+        }
+    }
+    piece
+}
+
+const SAY_IT: &str = "Say it another way";
+
+fn write(label: &'static str, typed: &str, page: &Page, around: &Around<'_>) -> Piece {
+    let below = form_or_why(label, typed, page, around);
+    Piece::new("write", MAKE, WHAT, below)
+}
+
+/// What became of a wish (`told` is markup), and the form with its words, so nobody has to type them twice.
+fn again(
+    state: &'static str,
+    told: &str,
+    label: &'static str,
+    words: &WishWords,
+    page: &Page,
+    around: &Around<'_>,
+) -> Piece {
+    let form = form_or_why(label, words.as_str(), page, around);
+    let below = format!("{told}<h2>{label}</h2>{form}");
+    Piece::new(state, MAKE, heading(page, around), below)
+}
+
+/// `asks_if_okay` is that of `Now::Working`: nothing here says that we looked at a wish if nobody did.
+fn steps(at: At, asks_if_okay: bool) -> String {
+    // Not "okay": a later step can still say no.
+    let was_asked = asks_if_okay.then_some((DONE, "We checked what your wish is for"));
+    let (okay, building) = match at {
+        At::AsksIfOkay => (Some((NOW, IS_IT_OKAY)), (LATER, BUILDING)),
+        At::WritesTest | At::WritesCode | At::RunsTest | At::GetsReady => {
+            (was_asked, (NOW, BUILDING))
+        }
+    };
+    let steps = okay.into_iter().chain([building, (LATER, READY)]);
+    let lines: String = steps
+        .map(|((kind, mark), step)| {
+            format!("<li{kind}><span aria-hidden=\"true\">{mark}</span>{step}</li>")
+        })
+        .collect();
+    format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
+}
+
+/// How a step looks: the class, and what stands in the circle in front of it.
+const DONE: (&str, &str) = ("", "✓");
+const NOW: (&str, &str) = (" class=\"now\" aria-current=\"step\"", "");
+const LATER: (&str, &str) = (" class=\"later\"", "");
+
+/// The new wish after a "no": the old words, and only what the person says about them.
+pub fn not_like_this(words: &str, because: &str) -> String {
+    format!("{words}\n\nNot like this: {because}")
+}
+
+/// The small strip on `try`, so that the change can be seen. **What a yes changes stands above the button,** because there is
+/// no second question.
+pub fn trying(
+    words: &WishWords,
+    it: &Trying,
+    why: Option<&Problem>,
+    manage: &str,
+    around: &Around<'_>,
+) -> Piece {
+    let why_not = why.map(|why| problem(&why.to_string()));
+    let update = match &it.owner_checks {
+        OwnerChecks::Fails { .. } => format!(
+            "<p>This will probably not come along with the next update. {}</p>",
+            to_manage("See why", manage)
+        ),
+        OwnerChecks::Passed | OwnerChecks::NotTried => String::new(),
+    };
+    let deed = Deed::Decide(Decision::Yes, &it.wish);
+    let keep = "<button class=\"main\">Keep it</button>";
+    let keep = press(TRIAL_YES, &deed, &it.wish, keep, around);
+    let no = format!("<a class=\"button\" href=\"{WISH}?no\">No</a>");
+    let (decided, cards) = match it.cards.len() {
+        0 => <(String, String)>::default(),
+        1 => (
+            ": the AI decided 1 thing".to_owned(),
+            card_lines(&it.cards, CARD_OF),
+        ),
+        more => (
+            format!(": the AI decided {more} things"),
+            card_lines(&it.cards, CARD_OF),
+        ),
+    };
+    let below = format!(
+        "{}<p>If you keep it: from then on it can save and send in your name.</p>{update}{}\
+         <details><summary>More{decided}</summary>{}{}</details>",
+        why_not.unwrap_or_default(),
+        act(&[no, keep]),
+        quote(words),
+        cards,
+    );
+    Piece::new("trying", "Keep it?", "You are trying it", below).says(says(why))
+}
+
+/// The address of "Not like this", without the number. Markup.
+const CARD_OF: &str = "/wish?no&amp;card";
+
+/// On `try`, and there is nothing to try any more.
+pub fn nothing_to_try(around: &Around<'_>) -> Piece {
+    let below = act(&[bright("Go to my app", around.app)]);
+    let heading = "You are not trying anything now";
+    Piece::new("over", MAKE, heading, below)
+}
+
+const GOES_AWAY: &str = "What you saved while you tried it goes away too.";
+
+/// "No, because ...". `why`: what was wrong with the answer before this one, which comes again.
+pub fn no_because(
+    wish: &VersionId,
+    typed: &str,
+    why: Option<(Says, &str)>,
+    around: &Around<'_>,
+) -> Piece {
+    let label = "What is wrong with it?";
+    let deed = deed_field(&Deed::Decide(Decision::No, wish), around);
+    let version = hidden(VERSION, wish.as_str());
+    let (says, why) = why.map_or((Says::Fine, String::new()), |(says, why)| {
+        (says, problem(why))
+    });
+    let build = if around.has_ai {
+        format!(
+            "{}<button class=\"main wide\" name=\"{THEN}\" value=\"{AGAIN}\">Send, and build it again</button>\
+             <p class=\"or\">or</p>",
+            field(label, BECAUSE, typed)
+        )
+    } else {
+        String::new()
+    };
+    let (from, reads) = if around.has_ai {
+        let from = " We build it again from your first words and these.";
+        (from, where_they_go(around.note))
+    } else {
+        ("", String::new())
+    };
+    let below = format!(
+        "{why}<form method=\"post\" action=\"{TRIAL_NO}\">{deed}{version}{build}\
+         <button class=\"wide\" name=\"{THEN}\" value=\"remove\" formnovalidate>Just remove it</button></form>\
+         <p class=\"quiet\">{GOES_AWAY} Your own app stays as it is.{from}</p>{reads}<p>{}</p>",
+        back("Try some more"),
+    );
+    Piece::new("why", "Keep it?", label, below).says(says)
+}
+
+/// The trial is over, and the new wish could not be written down. `try` takes no wish, so the whole text goes there as
+/// what it is: the second half of a "no". The same text counts once.
+pub fn whole(
+    wish: &VersionId,
+    typed: &str,
+    (says, why): (Says, &str),
+    around: &Around<'_>,
+) -> Piece {
+    let below = format!(
+        "{}<form method=\"post\" action=\"{TRIAL_NO}\">{}{}{}{}<button class=\"main wide\">Send</button></form>{}",
+        problem(why),
+        deed_field(&Deed::Decide(Decision::No, wish), around),
+        hidden(VERSION, wish.as_str()),
+        hidden(THEN, AGAIN),
+        field(WHAT, WORDS, typed),
+        who_reads(around),
+    );
+    Piece::new("write", MAKE, WHAT, below).says(says)
+}
+
+/// Right after "Keep it", and once more in their app.
+pub fn kept() -> Piece {
+    Piece::new("kept", MAKE, "It is yours now", YOURS.to_owned())
+}
+
+pub fn removed() -> Piece {
+    let below = "<p>Your app is as it was before.</p>".to_owned();
+    Piece::new("over", MAKE, "It is gone", below)
+}
+
+/// The new wish after a "no" is written down.
+pub fn sent_again(words: &WishWords) -> Piece {
+    Piece::new("line", BUILDING, "We are on it", quote(words) + GO_ON).changes()
+}
+
+pub const YES_BEFORE: &str = "You said yes to it before, so this was not sent.";
+pub const SAY_WHAT: &str = "Write first what is wrong with it.";

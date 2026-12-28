@@ -279,7 +279,7 @@ Ctrl-C ends it and removes everything but the image of the app.
 
 Somebody without virtax and without a key for an AI types a wish, sees it being made and tested, tries it, and says yes or no. The pages, the builder, the check runner and the trial are the real ones. **The AI is not there. Its answers were recorded.**
 
-**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. They were given for release 1 without any wish in it.
+**The three wishes** are those of `crates/wishes/src/build/tests/recorded`: real answers from 24 December 2026, to the letter. That each of them is okay ([spec 11](11-wish-okay.md)) the AI said on 28 December. They were given for release 1 without any wish in it.
 
 | Who may make it | The wish, word for word |
 |---|---|
@@ -299,7 +299,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
-- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 and 28 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then: "If you use a version, change to the normal app first.", because `control` says above this form that the wish is added to the app that they use now. Then the three, each with who may make it, and below two of them where to look, because their maker can open the app and find nothing new. For the pupil: `It shows in "Keep a field notebook" (class 7a) and in "Plan next week's walk" (class 7b). Short tasks stay as they are.` For the teacher: "In Toma's class nobody has missed two in a row, so that list is empty." At the end: "Any other wish comes back to you, and nobody works on it." Each wish has a line of its own, and so has what stands below it: in one block of text (tried in Chromium) nobody finds theirs.
 - **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons, and whoever uses a version hears that one whatever they typed, because the right words wouldn't help them:
 
 | Why | It says |
@@ -328,7 +328,7 @@ Nothing in them is copied or changed after they are made. Two things have to hol
 After the three windows:
 
 ```text
-Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+Then make a wish. No AI is asked: the answers were recorded on 24 and 28 December 2026.
   4  sign Toma out       choose Iona Mără    "Make a wish", and type: Show me one page with everything for this week.
 ```
 
@@ -751,7 +751,7 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
   While the newest normal run is one that passed and has a sentence of its own, the row also points to it, in these words only: "The newest run, counted apart, [passed too](#what-doesnt-work)." Otherwise the row may not speak of a newest run (28 December 2026). It may not say in other words either that the update passed once more, such as "a seventh time".
 - **No later run of golden path 3 or of the attacks on virtax can be left out either** (decided on 28 December 2026, before there was one). A run that left files behind without its own file is red, and so is one
   that the README of its folder has no link to.
-  - A run of golden path 3 that passed counts with the others, and the row names the days: "It gets nothing: 51 of 51 checks in each of three runs, on 24 and 29 December."
+  - A run of golden path 3 that passed counts with the others, and the row names the days: "It gets nothing: 51 of 51 checks in each of three runs, on 24 and 28 December."
   - **After a red one the row may not say "It gets nothing" any more.** The program says below each failed check what came back: its status, whether it was too late, and whether a row of another person, one of its own person, none, or
     something else was in it. Never the answer itself, because a pass could be in it. The row says by that, with a link at the words in brackets, and then "The first two had 51 of 51 checks.":
     - data of another person: "It got another person's data in one of three runs: [what it did](RUN.txt), on DAY, with N of M checks ok." The words for what it did are those of the page "Try to break it".

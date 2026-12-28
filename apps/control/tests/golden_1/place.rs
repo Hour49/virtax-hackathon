@@ -171,6 +171,9 @@ async fn the_list_is_of_the_page_that_is_open() {
     let (_, inside) = ben.opens_the_app().await;
     let messages = ben.browser.follows(&inside, "Messages").await;
     let there = ["Messages", "Work", "Send message"];
+    // A browser asks for the style right after the page, and that is no page that somebody opened.
+    let style = format!("http://{}/app.css", messages.host);
+    assert_eq!(ben.browser.opens(&style).await.status, 200);
     assert_eq!(names(&opens_the_list(&mut ben, &messages).await), there);
 
     // The answer to a form can't be asked for once more: that would send the form again.
@@ -223,7 +226,7 @@ async fn nobody_points_at_the_page_of_somebody_else() {
         let before = town.asked_for();
         for way in ["", "&list", "&point", "&pointed"] {
             let page = panel(&mut other, &inside, way).await;
-            assert_eq!(state(&page), "write", "{way}");
+            assert_eq!(state(&page), "stale", "{way}");
             assert!(!page.has_link(SHOWS) && names(&page).is_empty(), "{way}");
             assert_eq!(town.asked_for(), before, "{way}");
         }

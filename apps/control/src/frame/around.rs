@@ -4,7 +4,7 @@ use super::answers::Page;
 use super::back::remember;
 use super::html::escape;
 use super::news;
-use super::whose;
+use super::widget::{self, OLD};
 use super::wish_news::{self, Line};
 use super::{ALLOW_SCRIPTS, Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
@@ -53,7 +53,7 @@ impl Frame {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",
         };
-        let mut answer = self.around(request.headers(), &view, title, &bar, whose::STYLE);
+        let mut answer = self.around(request.headers(), &view, title, &bar);
         if show == Show::Current {
             news::was_said(&mut answer, person, &view);
         }
@@ -83,19 +83,20 @@ impl Frame {
         let look = self.where_to_look(&version.id).await;
         let (app, manage) = (self.origin("app"), self.origin("manage"));
         let bar = format!(
-            "<header class=\"bar trial\"><h1>You are trying a new version</h1><p>Your wish was:</p>\
+            "{}<header class=\"bar trial {OLD}\"><h1>You are trying a new version</h1><p>Your wish was:</p>\
              <blockquote tabindex=\"0\" aria-label=\"Your wish\">{}</blockquote>\
              <p>{look} Until you say yes, your own app stays as it is.</p>\
              <nav aria-label=\"Your decision\">\
              <a class=\"button main\" href=\"{}{TRIAL_YES}\">Yes, keep it</a>\
              <a class=\"button\" href=\"{}{TRIAL_NO}\">No, remove it</a>\
              <a href=\"/\">Open again</a><a href=\"{}/\">Decide later</a></nav></header>",
+            self.trial_bar(session, &version.words),
             escape(version.words.as_str()),
             escape(&manage),
             escape(&manage),
             escape(&app),
         );
-        Ok(self.around(headers, &view, "Try your new version", &bar, ""))
+        Ok(self.around(headers, &view, "Try your new version", &bar))
     }
 
     fn no_trial(&self) -> Box<Answer> {
@@ -110,18 +111,12 @@ impl Frame {
             title: "No new version",
             body,
             frames: None,
+            script: None,
         }))
     }
 
     /// The closed frame with the app, below our bar. The policy names its address, and those that "back" can bring this browser to.
-    fn around(
-        &self,
-        headers: &HeaderMap,
-        view: &View,
-        title: &str,
-        bar: &str,
-        style: &'static str,
-    ) -> Answer {
+    fn around(&self, headers: &HeaderMap, view: &View, title: &str, bar: &str) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
         let earlier = self.earlier(headers, view);
         let mut frames = vec![origin.clone()];
@@ -131,18 +126,20 @@ impl Frame {
             sandbox.push(ALLOW_SCRIPTS);
         }
         let body = format!(
-            "<div class=\"app\">{bar}<iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div>",
+            "<div class=\"app\">{bar}<iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div>{}",
             sandbox.join(" "),
             escape(&origin),
-            escape(view.enter.expose())
+            escape(view.enter.expose()),
+            self.widget(),
         );
         let page = Page {
             status: StatusCode::OK,
             title,
             body,
             frames: Some(&frames.join(" ")),
+            script: Some(widget::SCRIPT),
         };
-        let mut answer = self.page_with(&page, style);
+        let mut answer = self.page_with(&page, widget::STYLE);
         remember(&mut answer, view, &earlier);
         answer
     }

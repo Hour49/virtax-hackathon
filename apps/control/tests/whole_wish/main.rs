@@ -63,6 +63,11 @@ const DECIDED: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../evidence/ten-wishes/cards/run/wish-03-product/result.json"
 );
+/// The run that asked if the sentences of these tests are okay (spec 11).
+const OKAY: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../evidence/wish-okay/results/2026-12-28-163605.json"
+);
 /// The pages of a wish that somebody still works on.
 const NOT_YET: [&str; 2] = ["Your wish is in line", "We are working on your wish"];
 const READY: &str = "Your wish is ready to try";
@@ -169,12 +174,17 @@ fn stored(file: &str) -> serde_json::Value {
 }
 
 fn stored_prices() -> Vec<u64> {
-    let (built, decided) = (stored(STORED), stored(DECIDED));
-    [&built["questions"], &decided["question"]]
+    let (okay, built, decided) = (stored(OKAY), stored(STORED), stored(DECIDED));
+    let mut sentences = okay["answers"].as_array().unwrap().iter();
+    let okay = sentences.find(|one| one["words"] == WISH).unwrap();
+    // The list prices in micro-dollars for a token.
+    let tokens = |what: &str| okay["tries"][0][what].as_u64().unwrap();
+    let okay = 4 * tokens("input_tokens") + 20 * tokens("output_tokens");
+    let others = [&built["questions"], &decided["question"]]
         .into_iter()
         .flat_map(|questions| questions.as_array().unwrap())
-        .map(|one| one["list_price_micro_dollars"].as_u64().unwrap())
-        .collect()
+        .map(|one| one["list_price_micro_dollars"].as_u64().unwrap());
+    [okay].into_iter().chain(others).collect()
 }
 
 /// What the AI said that it decided about this very code.
@@ -263,7 +273,7 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
 
     let page = sends_the_wish(&mut author, WISH, &mut others).await;
     assert_eq!(page.heading(), READY, "{}", page.text());
-    let questions = ["wish-check-2", "wish-code-3", "wish-cards-1"];
+    let questions = ["wish-okay-1", "wish-check-2", "wish-code-3", "wish-cards-1"];
     assert_eq!(asked(&server), questions);
     assert_eq!(costs(&server), stored_prices());
     // Our check runner has played the steps of each one on this version, or it would not be there.
@@ -332,11 +342,11 @@ async fn fails_its_own_test(server: Arc<Server>, open: Arc<Open>) {
         "{text} {all:?}"
     );
     // The AI hears what its page did, and there is no stored answer to that.
-    assert_eq!(all[..2], ["wish-check-2", "wish-code-3"]);
+    assert_eq!(all[..3], ["wish-okay-1", "wish-check-2", "wish-code-3"]);
     let again = "REFUSED wish-code-3: only the first try has an answer.";
-    assert_eq!(all.len(), 4, "{all:?}");
-    assert!(all[2..].iter().all(|one| one.starts_with(again)), "{all:?}");
-    let happened = all[2].split_once("WHAT HAPPENED: ").unwrap().1;
+    assert_eq!(all.len(), 5, "{all:?}");
+    assert!(all[3..].iter().all(|one| one.starts_with(again)), "{all:?}");
+    let happened = all[3].split_once("WHAT HAPPENED: ").unwrap().1;
     assert!(happened.contains("\"reason\":"), "{happened}");
     let wish = the_wish(&open).await;
     assert_eq!((wish.state, &wish.build), (WishState::NotBuilt, &None));

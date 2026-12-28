@@ -44,6 +44,11 @@ pub fn check_says(try_number: u8, reply: &str) -> Recording {
     Recording::new("wish-check", reply).on_try(try_number)
 }
 
+/// The answer to "Is it okay?" (spec 11).
+pub fn okay_says(try_number: u8, reply: &str) -> Recording {
+    Recording::new("wish-okay", reply).on_try(try_number)
+}
+
 pub fn wish() -> NewWish {
     NewWish {
         version: version("notes"),
@@ -207,11 +212,15 @@ pub struct Setup {
 }
 
 impl Setup {
+    /// The wish is okay if no answer says something else about that.
     pub fn new(
         files: Vec<SourceFile>,
-        answers: Vec<Recording>,
+        mut answers: Vec<Recording>,
         judge: impl Fn(usize, &Run) -> Result<Fails, CheckError> + Send + Sync + 'static,
     ) -> Self {
+        if !answers.iter().any(|one| one.prompt == "wish-okay") {
+            answers.push(Recording::okay());
+        }
         let app = App::default();
         Self {
             health: app.health.clone(),
@@ -377,7 +386,14 @@ impl Setup {
         run(self.builder().go_on(&wish().version))
     }
 
+    /// Every question but the first one, "Is it okay?". The tests in `okay` are about that one.
     pub fn questions(&self) -> Vec<Question> {
+        let mut questions = self.all_questions();
+        questions.retain(|asked| asked.prompt != "wish-okay");
+        questions
+    }
+
+    pub fn all_questions(&self) -> Vec<Question> {
         self.fakes.model.asked()
     }
 

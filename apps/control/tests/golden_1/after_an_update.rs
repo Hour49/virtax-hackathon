@@ -78,6 +78,7 @@ pub fn renamed() -> FakeReleases {
 #[tokio::test(start_paused = true)]
 async fn a_wish_after_an_update_is_tested_with_the_labels_of_today() {
     let model = FakeModel::new(vec![
+        Recording::okay(),
         Recording::new("wish-check", &check(OLD)),
         Recording::new("wish-check", &check(NEW)).on_try(2),
         Recording::new("wish-code", CODE),
@@ -106,8 +107,14 @@ async fn a_wish_after_an_update_is_tested_with_the_labels_of_today() {
     let prompts: Vec<_> = asked.iter().map(|one| one.prompt.as_str()).collect();
     assert_eq!(
         prompts,
-        ["wish-check", "wish-check", "wish-code", "wish-cards"]
+        [
+            "wish-okay",
+            "wish-check",
+            "wish-check",
+            "wish-code",
+            "wish-cards"
+        ]
     );
     let why = format!("The app calls it \"{NEW}\" now.");
-    assert!(asked[1].input.contains(&why), "{}", asked[1].input);
+    assert!(asked[2].input.contains(&why), "{}", asked[2].input);
 }
