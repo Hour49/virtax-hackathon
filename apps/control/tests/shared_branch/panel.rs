@@ -75,6 +75,14 @@ async fn tries(town: &Town, ben: &Person) -> (Tab, Shown) {
     (tab, strip)
 }
 
+/// Not for whoever tries it. Where the change is, only the AI's test says.
+const FOR_THE_AUTHOR: [&str; 4] = [
+    "Your wish",
+    "Not like this",
+    "New on the first page",
+    "Look around",
+];
+
 #[test]
 fn the_whole_way_stays_in_the_panel() {
     play(async {
@@ -113,13 +121,7 @@ fn the_whole_way_stays_in_the_panel() {
         ] {
             assert!(text.contains(part), "{part} in {text}");
         }
-        // Where the change is, the AI's test says, and that is for its author.
-        for part in [
-            "Your wish",
-            "Not like this",
-            "New on the first page",
-            "Look around",
-        ] {
+        for part in FOR_THE_AUTHOR {
             assert!(!strip.html.contains(part), "{part} in {}", strip.html);
         }
         assert_eq!(*town.row(BEN).await.version(), AppVersion::Main);
