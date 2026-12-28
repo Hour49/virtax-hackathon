@@ -7,10 +7,9 @@ use crate::savers::now;
 use control::frame::StartSteps;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
-use control::shell::settings::{Real, Settings};
+use control::shell::settings::Settings;
 use control::shell::site::Public;
 use control::updates::{OwnersUpdate, Standing};
-use control::wiring::alone::Alone;
 use control::wiring::{Parts, connect};
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -91,15 +90,14 @@ fn appends(file: &Path) -> File {
 }
 
 /// Says why, which the panic of `serve` doesn't.
-fn or_end<T, E: Display>(result: Result<T, E>) -> T {
+pub fn or_end<T, E: Display>(result: Result<T, E>) -> T {
     result.unwrap_or_else(|why| {
         eprintln!("{why}");
         std::process::exit(1)
     })
 }
 
-/// `real`: of these settings.
-pub async fn serve(settings: &Settings, real: &Real, steps: PathBuf) {
+pub async fn serve(settings: &Settings, steps: PathBuf) {
     // As in the real program. The script keeps it as `desk.said`.
     or_end(log(LevelFilter::INFO, std::io::stderr).try_init());
     // What a panic says may contain a request or a key.
@@ -107,8 +105,6 @@ pub async fn serve(settings: &Settings, real: &Real, steps: PathBuf) {
         let place = panic.location().map(ToString::to_string);
         tracing::error!(place, "task panicked");
     }));
-    // Until the program ends: nobody else may have this ledger.
-    std::mem::forget(or_end(Alone::with(&real.ledger_file)));
     let public = or_end(TcpListener::bind(settings.public_address).await);
     let data = or_end(TcpListener::bind(settings.data_address).await);
     let port = settings.public_address.port();

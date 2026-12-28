@@ -33,6 +33,7 @@ mod stage;
 mod wishes;
 
 use control::shell::settings::{Outside, Settings};
+use control::wiring::alone::Alone;
 use owner::Presses;
 use std::path::Path;
 use std::time::Duration;
@@ -89,11 +90,13 @@ async fn main() {
             let Outside::Real(real) = &settings.outside else {
                 panic!("only the live profile")
             };
+            // Until the program ends: nobody else may have this ledger.
+            std::mem::forget(desk::or_end(Alone::with(&real.ledger_file)));
             if what == "wishes" {
                 let stage = stage::Stage::open(real).await;
                 wishes::put_in(&stage, Path::new(file)).await;
             } else {
-                desk::serve(&settings, real, file.into()).await;
+                desk::serve(&settings, file.into()).await;
             }
         }
         _ => panic!("start this with golden-2-live.sh"),

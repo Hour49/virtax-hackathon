@@ -3,6 +3,7 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+use control::wiring::alone::Alone;
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
@@ -451,6 +452,43 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
     let (third, _called) = runs(first_database);
     refused(control, &by_name, &ledger);
     drop(third);
+}
+
+/// The program of the live update takes the place of `control`, so the same holds for it. Its two ways to write into the
+/// ledger end at once, and say why.
+#[test]
+fn the_program_of_the_live_update_is_refused_while_another_one_has_the_ledger() {
+    // cargo builds the examples with the tests, but names them to nobody.
+    let ours = std::env::current_exe().unwrap();
+    let mut places = ours
+        .ancestors()
+        .map(|one| one.join("examples/golden-2-live"));
+    let live = places.find(|one| one.is_file());
+    let live = live.expect("build it first: cargo build -p control --example golden-2-live");
+    let silent = Silent::new();
+    let folder = own_folder();
+    let ledger = folder.path().join("ledger.sqlite");
+    let settings = silent.settings(&ledger).to_string();
+    let profile = profile(&folder, "live-update.json", &settings);
+    let _another = Alone::with(&ledger).unwrap();
+    for what in ["serves", "wishes"] {
+        let mut command = Command::new(&live);
+        command.env_clear().arg(&profile).arg(what);
+        command.arg(folder.path().join("file")).stdin(Stdio::null());
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut program = Program(with_secrets(command).spawn().unwrap());
+        // virtax never answers, so without the lock `serves` would stay there.
+        while program.0.try_wait().unwrap().is_none() {
+            assert!(silent.virtax.accept().is_err(), "{what} asked virtax");
+            std::thread::yield_now();
+        }
+        let mut error = String::new();
+        let mut output = program.0.stderr.take().unwrap();
+        output.read_to_string(&mut error).unwrap();
+        assert_eq!(program.0.wait().unwrap().code(), Some(1), "{what}: {error}");
+        let sentence = format!("the ledger {} is in use", ledger.display());
+        assert!(error.starts_with(&sentence), "{what}: {error}");
+    }
 }
 
 /// Its databases are from that program too. This one can't read the people in them, so each page would fail.
