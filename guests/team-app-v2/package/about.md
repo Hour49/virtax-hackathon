@@ -91,4 +91,5 @@ return ['menu' => 'My notes', 'roles' => ['admin', 'member', 'guest'], 'order' =
 - **Small records** of one person: `extra`, `saveExtra` and `deleteExtra`, as above.
 - **Forms:** `form_start()` makes the form and its hidden ID. `field()`, `choices()` and `hidden()` make fields. `field()` shows what was just typed, and never what was saved before.
 - **Showing:** `h()` around everything. `day($day, $space->now)` is "Thu 31 Dec", `when($time)` is "31 Dec 2026, 09:00 UTC". With `$requireLibrary('task-view');` at the top of the file there are `task_list($title, $tasks, $space)`, `task_row()`, `task_card()`, `task_title()`, `state_label()`, `priority_label()` and `due_label()`. `task_list()` makes a section with its heading, and nothing at all if there are no tasks.
+- **Motion:** short CSS transitions on hover are fine. Never `@view-transition`: the app stands in a frame, and some versions of Chrome end the tab there.
 - **Classes:** `section`, `rows` and `row`, `tiles` and `tile`, `panel`, `facts`, `muted`, `button`, `quiet`, `inline`, `columns`.
