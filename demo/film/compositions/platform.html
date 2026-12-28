@@ -4,7 +4,8 @@
      page before, and with the AI's code (evidence/team-app-wishes/pictures/busy-people-before.png and -after.png).
      The first window shows its whole page for a second and is then enlarged to the first person of the first column,
      Emeka Strand; the second window shows the same person in the page with the wish, where "5 open, 1 late" stands
-     under his name, at the same size. Nothing is drawn on either picture. The wish's words are ours, the people are invented, and it
+     under his name, at the same size; during the last sentence that page moves down its list by one person.
+     Nothing is drawn on either picture. The wish's words are ours, the people are invented, and it
      ran in containers, with fakes for virtax and the database: nobody said yes to this version, and nothing of this
      app has run on virtax (docs/KNOWN.md). -->
 <template>
@@ -104,6 +105,9 @@
       tl.set("#pf-after img", close(123), 0);
       tl.fromTo("#pf-after", { opacity: 0, x: -130 }, { opacity: 1, x: 0, duration: 0.75, ease: "power3.out" }, S.p2.at + 0.4);
       tl.fromTo("#pf-name-after", { opacity: 0 }, { opacity: 1, duration: 0.3 }, S.p2.at + 1.0);
+      // "In containers so far, not on virtax": the page with the wish moves down its list by one person (122 px of the
+      // page), so that the next people's lines are seen too. The page before stays where it is.
+      tl.to("#pf-after img", { y: -245 * CLOSE, duration: 2.6, ease: "power1.inOut" }, S.p3.at - 0.2);
       tl.set({}, {}, WT.length("platform"));
       window.__timelines["platform"] = tl;
     })();

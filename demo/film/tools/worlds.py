@@ -206,12 +206,12 @@ open(out, 'w').write(f'''<!-- "Behind it": the update of run 16 below the ground
       show(0);
       // "On forks of it, every wish meets the new release": the ledger runs, up to the step of these five worlds,
       // and the worlds come while it runs.
-      tl.fromTo("#wd-count", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.25 }}, 0.1);
-      tl.fromTo(clock, {{ step: 0 }}, {{ step: {AT}, duration: S.f1.end - 0.5, ease: "power1.inOut", onUpdate: () => show(Math.floor(clock.step)) }}, 0.15);
+      tl.fromTo("#wd-count", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.2 }}, 0.05);
+      tl.fromTo(clock, {{ step: 0 }}, {{ step: {AT}, duration: S.f1.end - 0.4, ease: "power1.inOut", onUpdate: () => show(Math.floor(clock.step)) }}, 0.05);
       // "The same day is played in five worlds."
       tl.fromTo(".wd-w", {{ opacity: 0, filter: "blur(6px)" }}, {{ opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.4, ease: "power2.out" }}, S.f2.at);
       [1, 2, 3, 4, 5].forEach((n, i) => {{
-        const at = S.f1.at + 0.1 + i * 0.22;
+        const at = 0.15 + i * 0.22;
         tl.to("#wd-rope-" + n, {{ strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }}, at);
         tl.fromTo("#wd-world-" + n, {{ opacity: 0, y: -40 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.4)" }}, at + 0.25);
         tl.fromTo("#wd-m-" + n, {{ opacity: 0, y: -40 }}, {{ opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.4)" }}, at + 0.25);
