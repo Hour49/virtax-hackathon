@@ -20,6 +20,9 @@ And it has the answers to three sentences on the app of a package, from evidence
 its question named. Each new wish gets another ID, so the one of the question that is asked now is put in its place, and nothing else is changed.
 For two of them it has the answer of the AI to an update too, from evidence/team-app-wishes/again: release 2 has renamed a field that their code uses. It is only
 for the stored code, and for the failure that the AI heard of. With a file `unanswered`, nobody can build them again.
+
+"Is it okay?" (spec 11) has an answer for each of these sentences, from the measured run of 28 December 2026 in evidence/wish-okay. It is only for the
+question that the AI got there, to the letter: the mark in it is made from all its parts.
 """
 import hashlib
 import json
@@ -39,10 +42,14 @@ PACKAGE_RUNS, PACKAGE_FAMILY = EVIDENCE / "team-app-wishes/run", "'d4b1'"
 PACKAGE_AGAIN = EVIDENCE / "team-app-wishes/again"
 # The role that each run of the AI was for.
 PACKAGE_ROLES = {"waiting-for": "guest", "busy-people": "admin", "paste-a-list": "member"}
+# The questions "Is it okay?" of 28 December 2026 about these sentences, and the marks that they had.
+OKAY = EVIDENCE / "wish-okay"
+OKAY_RUN = OKAY / "results/2026-12-28-163605.json"
 MODEL = "claude-opus-5-6"
 # The files crates/wishes/src/build/prompts/NAME.md of the run on 24 December 2026. After a change of a prompt, the AI
 # has to be asked again: don't put a new number here for an old answer.
 PROMPTS = {
+    "8d76fe65fb1b7bb830b82972febdf232e3aa844c33c907d1bcc8deb78bf3cc74": "wish-okay-1",
     "721be2ac1a5b7e896886af52ab971e121bac43e5142a9a7626ee5d39b36ae946": "wish-check-2",
     "523094d5b1713916a2d6585abab0f6075700aa05818a4cc6e46d4bd99e70394d": "wish-code-3",
     "3b811cb4488f7f9259300bb95f962070d25612049eb9396d78ef29ed2b32999b": "wish-cards-1",
@@ -108,6 +115,19 @@ def stored(sentence, prompt):
     return result["role"], text, asked["input_tokens"], asked["output_tokens"], asked["list_price_micro_dollars"]
 
 
+def is_it_okay(sentence, role, question):
+    """The stored answer to this very question, its tokens and its price."""
+    rows = json.loads(OKAY_RUN.read_text(encoding="utf-8"))["answers"]
+    row = next((row for row in rows if (row["words"], row["who"]) == (sentence, role) and not row["counts"]), None)
+    if not row:
+        raise Unknown(f"wish-okay-1: nobody asked about {sentence!r} from {role!r}")
+    marks = json.loads((OKAY / "marks.json").read_text(encoding="utf-8"))
+    if not question.startswith(f"=== {marks[str(row['number'])]} "):
+        raise Unknown("wish-okay-1: this is not the question that the AI got: another text about the app, or other parts")
+    [tried] = row["tries"]
+    return tried["text"], tried["input_tokens"], tried["output_tokens"], round(tried["dollars"] * 1e6)
+
+
 def built_again(sentence, prompt, about):
     """The answer to an update on the package, its tokens and its price. `None`: the AI was never asked for this one."""
     kind, _ = prompt.rsplit("-", 1)
@@ -141,6 +161,8 @@ def answer(instructions, model, question, is_wrong=False, collides=False, unansw
         raise Unknown(f"{prompt}: the stored answers are from {MODEL}, and not from {model}")
     about = parts(question)
     sentence = about.get("THE WISH", "").strip()
+    if prompt.startswith("wish-okay-"):
+        return prompt, printed(model, *is_it_okay(sentence, about.get("WHO ASKS", "").strip(), question))
     role, text, read, written, price = stored(sentence, prompt)
     again = AGAIN & about.keys()
     # An update asks without the role: the earlier change shows for whom it is.
@@ -178,9 +200,14 @@ def answer(instructions, model, question, is_wrong=False, collides=False, unansw
         if text.count(link) != 1:
             raise Unknown(f"{prompt}: the stored code has no link to make wrong")
         text = text.replace(link, wrong_link)
+    return prompt, printed(model, text, read, written, price)
+
+
+def printed(model, text, read, written, price):
+    """What `claude --output-format json` would print."""
     tokens = {"inputTokens": read, "outputTokens": written,
               "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}
-    return prompt, {
+    return {
         "type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "stop_reason": "end_turn",
         "api_error_status": None, "result": text,
         "total_cost_usd": price / 1e6, "modelUsage": {model: tokens},

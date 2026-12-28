@@ -43,6 +43,7 @@ fn taking_a_wish_only_writes_it_down() {
         since: wish.at,
         doing: Doing::Nothing,
         try_number: 1,
+        asks_if_okay: true,
     };
     assert_eq!(run(builder.look(&wish.version)), Ok(in_line));
     assert_eq!(run(builder.waiting()), Ok(vec![wish.version.clone()]));

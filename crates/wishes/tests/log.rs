@@ -39,6 +39,8 @@ use yours_testkit::system::FakeClock;
 use yours_testkit::updates::FakeReleases;
 use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Settings};
 
+/// The AI says that this is meant to do harm.
+const HARM: &str = "Frighten them all.";
 /// Stands in every error and in every answer of the AI here.
 const PLANTED: &str = "Dorian at 10.0.0.7";
 /// The reason that a fake gives when it fails.
@@ -139,7 +141,9 @@ fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&s
     });
     let codes = (1..).zip(codes);
     let codes = codes.map(|(number, code)| Recording::new("wish-code", code).on_try(number));
-    let mut answers = vec![Recording::new("wish-check", CHECK).on_try(1)];
+    let mut answers = vec![Recording::new("wish-okay", r#"{"answer":"harms"}"#).about(HARM)];
+    answers.push(Recording::okay());
+    answers.push(Recording::new("wish-check", CHECK).on_try(1));
     answers.extend(codes);
     answers.extend(cards.map(|cards| Recording::new("wish-cards", cards)));
     let model = Arc::new(FakeModel::new(answers));
@@ -193,12 +197,16 @@ fn judge(number: u8, broken: &Broken, without: u8, check: &Check) -> Result<Chec
 
 impl Setup {
     fn start(&self, id: &str) -> Result<End, NotYet> {
+        self.start_saying(id, PLANTED)
+    }
+
+    fn start_saying(&self, id: &str, words: &str) -> Result<End, NotYet> {
         run(self.builder.start(NewWish {
             version: version(id),
             family: family("f7c2"),
             author: person("teacher-1"),
             role: Role::Teacher,
-            words: Text::new(PLANTED).unwrap(),
+            words: Text::new(words).unwrap(),
             parent: AppVersion::Main,
             at: school_time(),
         }))
@@ -295,6 +303,19 @@ fn log_of(what: fn()) -> String {
     String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
 }
 
+/// Which reason it was, once, and never the words of the person (spec 11).
+#[test]
+fn the_log_says_why_a_wish_is_not_okay_and_not_what_it_said() {
+    let log = log_of(|| {
+        let end = setup(&[ONE], None).start_saying("not-okay", HARM);
+        assert!(matches!(end, Ok(End::No(_))), "{end:?}");
+    });
+    let lines = log.lines().filter(|line| line.contains("wish=not-okay"));
+    let lines = lines.filter(|line| line.to_lowercase().contains("harms"));
+    assert_eq!(lines.count(), 1, "{log}");
+    assert!(!log.contains(HARM), "{log}");
+}
+
 #[test]
 fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
     let log = log_of(all_that_can_go_wrong);
@@ -311,7 +332,7 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
     for parts in [
         [
             "wish=ai-refuses",
-            "step=\"check-1\"",
+            "step=\"okay-1\"",
             "AI: refused the question",
         ],
         [
@@ -340,7 +361,7 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         ],
         [
             "wish=step-unread",
-            "step=\"check-1\"",
+            "step=\"okay-1\"",
             "what the steps say can't be read",
         ],
         // From the page, which only looks.

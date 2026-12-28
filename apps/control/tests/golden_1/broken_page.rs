@@ -31,6 +31,7 @@ fn puts(text: &str) -> String {
 #[tokio::test(start_paused = true)]
 async fn a_version_that_breaks_the_page_is_not_offered() {
     let model = FakeModel::new(vec![
+        Recording::okay(),
         Recording::new("wish-check", &check()),
         Recording::new("wish-code", &puts(THROWS)),
         Recording::new("wish-code", &puts("<p>Welcome</p>")).on_try(2),
@@ -55,10 +56,16 @@ async fn a_version_that_breaks_the_page_is_not_offered() {
     let prompts: Vec<_> = asked.iter().map(|one| one.prompt.as_str()).collect();
     assert_eq!(
         prompts,
-        ["wish-check", "wish-code", "wish-code", "wish-cards"]
+        [
+            "wish-okay",
+            "wish-check",
+            "wish-code",
+            "wish-code",
+            "wish-cards"
+        ]
     );
     // The AI hears that the page broke, and not only that a text would still be there.
-    let again = &asked[2].input;
+    let again = &asked[3].input;
     for heard in ["expect_absent", "\"status\":502", "Page unavailable"] {
         assert!(again.contains(heard), "{heard}: {again}");
     }

@@ -75,6 +75,7 @@ fn states() -> Vec<(Now, bool)> {
         since: Some(school_time()),
         at: At::WritesTest,
         try_number: 1,
+        asks_if_okay: true,
     };
     let trying = Trying {
         wish: version("steps"),
@@ -245,6 +246,7 @@ fn the_pages_of_a_wish_in_an_app_package_speak_of_no_school() {
             since: None,
             at: At::RunsTest,
             try_number: 1,
+            asks_if_okay: true,
         };
         let waits = first(&tests, "Tick off steps.", None, None, &around).body;
         assert_eq!(waits.contains("in an invented school"), is_school);
