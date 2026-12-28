@@ -89,19 +89,20 @@ film only when the setting says the same: `okay`, for the phase "Checking your w
 **A test compares this table with the film** (`demo/film/tools/test_film.py`): the rows are the film's scenes in their order, and each spoken sentence and
 each line of origin stands here word for word.
 
-**State, 28 December 2026:** the sixth cut exists as scenes, voice and subtitles, and **it was rendered twice.** The second render (175.0 s) has **a take of Mira's wish** in its
-first shot: made in the panel beside the app, on virtax with the real AI, on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-185502.txt`).
-**Since that render the first shot has a second take of the same wish,** recorded later the same evening (`film-2026-12-28-203254.txt`), because the panel
-had got other words: in it the panel calls the second phase "Checking your wish", and the film's drawings now do too. The second render has the first take
-and, in panel and drawings, that phase's older name, "Is it okay?". **The film with the second take is not rendered yet, and no still of it was made.**
-The take is shown in three pieces, and the line of origin says what is left out. The second render's frames were looked at in a sheet, one every four
-seconds, and its first shot at two frames a second, by the agent that made it. A speech recognition on our own computer wrote down its sound, and
-`demo/film/tools/heard.py` compared that with the script word by word and measured the silences: `demo/film/README.md` has what it found. The first render
-was a draft of 177.6 s with four stills in the place of the take; the orchestrator looked at its sheet. Before it, all twelve shots were looked at in
-stills, the orchestrator asked for six changes, and a second agent (vx-read) read the new words against their sources: no spoken word had to change, two
-lines of origin did. Since the draft the switch no longer says that each answered save is there once (the kill says it one shot on) and its take ends
-3.2 s earlier; each column of "Against us" comes whole with its sentence; and the second app's two lists of phases no longer run into each other. Nobody
-has heard the voice. Open: the owner's look and hearing.
+**State, 28 December 2026:** the sixth cut exists as scenes, voice and subtitles, and **it was rendered three times.** The third render (174.9 s) has **the second take of Mira's
+wish** in its first shot: made in the panel beside the app, on virtax with the real AI, on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-203254.txt`).
+It was recorded later the same evening than the first take (`film-2026-12-28-185502.txt`, in the second render), because the panel had got other words:
+in it the panel calls the second phase "Checking your wish", and the film's drawings now do too. In the third render one more person stands on her branch
+and the voice says that others can use it too: sharing ran once on virtax that evening, with another person's wish, and the scene's line of origin says
+so. The take is shown in three pieces, and the line of origin says what is left out. The third render's frames were looked at in a sheet, one every four
+seconds, and at two frames a second in its first shot, in the scene with the shared branch and in the tree after the update, by the agent that made it.
+A speech recognition on our own computer wrote down its sound, and `demo/film/tools/heard.py` compared that with the script word by word and measured
+the silences: `demo/film/README.md` has what it found. The first render was a draft of 177.6 s with four stills in the place of the take; the
+orchestrator looked at its sheet, and at the second render's. Before the draft, all twelve shots were looked at in stills, the orchestrator asked for six
+changes, and a second agent (vx-read) read the new words against their sources: no spoken word had to change, two lines of origin did. Since the draft the
+switch no longer says that each answered save is there once (the kill says it one shot on) and its take ends 3.2 s earlier; each column of "Against us"
+comes whole with its sentence; and the second app's two lists of phases no longer run into each other. Nobody has heard the voice. Open: the owner's look
+and hearing.
 
 **What every shot has.** At the lower left its line of origin, which begins with one of three words: "recorded" (a take, or a real page), "replay" (a
 drawing that plays what a named run stored) or "drawing". At the lower right the name of its

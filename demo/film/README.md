@@ -6,15 +6,15 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". What is in the takes that it shows is in the same
 file, "What is in each take".
 
-**State, 28 December 2026: the sixth cut, rendered twice.** The second render has a take of Mira's wish in its
-first shot: made in the panel beside the app, on virtax with the real AI, on 28 December 2026. It is 175.0 seconds
-long. Its frames were looked at in a sheet, and a speech recognition wrote down its sound, which a script compared
-with the film's words (below). Nobody has heard it. **Since that render the first shot has a second take of the
-same wish,** recorded later the same evening, in which the panel has its newer words and calls the second phase
-"Checking your wish", as the film's drawings now do. The film with the second take is not rendered yet, and no
-still of it was made. The first render, a draft of 177.6 seconds, had four stills in the place of a take. Since the
-draft the switch no longer says that each answered save is there once, because the kill says it one shot on, and
-its take ends 3.2 s earlier; two pictures were mended. Nothing here is online.
+**State, 28 December 2026: the sixth cut, rendered three times.** The third render is 174.9 seconds long. Its first
+shot is a take of Mira's wish: made in the panel beside the app, on virtax with the real AI, on 28 December 2026.
+It is the second take of that evening; the second render had the first one, in which the panel had older words. In
+the third render one more person stands on her branch: sharing ran once on virtax that evening, with another
+person's wish, and the scene says so. Its frames were looked at in sheets, and a speech recognition wrote down its
+sound, which a script compared with the film's words (below). Nobody has heard it. The first render, a draft of
+177.6 seconds, had four stills in the place of a take. Since the draft the switch no longer says that each answered
+save is there once, because the kill says it one shot on, and its take ends 3.2 s earlier; two pictures were
+mended. Nothing here is online.
 
 **Why a sixth cut.** The fifth showed four people, three wishes and a run's 168 machines, and the owner found it
 hard to understand at a first glance. The sixth follows Mira, a teacher, and her one wish from the first second to
@@ -155,13 +155,28 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   small window shows the take after "Keep it" (the render says "the last picture of the first shot's take"
   there), and in the first shot, "left out: 72 s of waiting" (the render says "while the wish was built"; the
   last two of those seconds are the panel that says "Ready: try it").
-- **Since the second render** the first shot has the second take (`film-2026-12-28-203254`), the two pictures
-  in the small window are of that take, and the drawings call the second phase "Checking your wish". The second
-  render has the first take (`film-2026-12-28-185502`), whose panel calls that phase "Is it okay?", and the same
-  name in its drawings. The setting `shared` went on too, with a new sentence in the same voice ("Others can use
-  her branch too, each in a machine of their own."), and the tree is the website's newer one, with one person on
-  her branch. **Not rendered, and no still made:** the pieces' seconds are set from the run's stored
-  times of its pictures, and three of those pictures were looked at, not the scene.
+- **The third render,** with the second take (174.9 s, 1920x1080, 22,436,490 bytes, sha256
+  `112ae384f78208ade19b6ef7445266e99a284ecec6af6f4fad3763b6555ead33`; not in the repository). New in it: the first
+  shot's take (`film-2026-12-28-203254`) and the two pictures of it in the small window; the second phase's name,
+  "Checking your wish", in the drawings as in that take's panel (the second render has the first take,
+  `film-2026-12-28-185502`, and "Is it okay?" in both); and the setting `shared`, with a new sentence in the same
+  voice ("Others can use her branch too, each in a machine of their own.") and the website's newer tree, with one
+  person on her branch. It was looked at in a sheet of 44 frames, one every four seconds, and at two frames a
+  second in its first twelve seconds, in the scene with the shared branch and in the tree after the update. The
+  three pieces play as planned. After "Try it" and after "Keep it" the page is white for a moment, as in the first
+  take: that is the take's own page loading, and nothing is cut out or painted over. The take has one picture (17
+  ms) after "Try it" with the bar of our older page; it is not among the render's frames (the twelve frames round
+  it were looked at). The page in the first shot lists one pupil's four tasks, two of them with the one deadline of
+  24 December, and the window ends above the second one's date; in that run no pupil of the class handed in either
+  of the two, so the list's known fault (`docs/DEMO.md`, "Mira's list has a fault") does not show there.
+- **What was said in the third render.** The same recognition and script: 424 words in the script, 424 heard, and 7
+  places differ. Three are spellings: "wish tree", and "verdax" and "verdacks" for virtax. Four are words that it
+  did not write down right: "teach" for "teacher" and "nothing", as in the second render, and new here "own" for
+  "owner" in "The owner sees both pages" and "2" for "twenty" in "seven of twenty harmless changes". All four voice
+  files are the ones of the second render, and the files of "owner" and "twenty", written down alone by the same
+  recognition, have every word. The new sentence was heard word for word. A person still has to hear them.
+- **The pauses in the third render:** at least 0.45 s between each two sentences, except twice in the kill's take,
+  0.34 s and 0.37 s, as before. **Its loudness:** -19.3 LUFS, true peak -1.0 dBFS.
 - **What was said in the second render.** The same recognition and script: 422 words in the script, 422 heard,
   and 5 places differ. Three are spellings: "wish tree", and "verdax", "verdacks" and "vertax" for virtax. Two
   are words that it did not write down right: "teach" for "teacher" in the first sentence, and "nothing" in "A no
@@ -179,10 +194,12 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   0.45 s, except twice in the kill's take, where the sentences have fixed seconds: 0.34 s and 0.37 s. The tool's
   limit is 0.3 s.
 - **The loudness of the draft:** -19.3 LUFS, true peak -1.0 dBFS.
-- **Stills** of every scene were looked at, 98 in all: with the wish check on, of the three scenes that changed
-  after the draft, and 20 of the first shot and of the small window beside the tree, with the take.
-- **The length** with each setting, measured with the voice files: 174.9 s as set (both settings on), 166.9 s
-  with `okay` off, 175.0 s with `shared` as "next". `film.py place` refuses a film above 178 s; no test holds these numbers,
-  because the voice files are not in the repository.
+- **Stills** of every scene were looked at, 134 in all: with the wish check on, of the three scenes that changed
+  after the draft, 20 of the first shot and of the small window beside the tree with the first take, and 36 with
+  the second take: the first shot, the wish scene, the scene with the shared branch, the tree after the update and
+  the end card.
+- **The length** with each setting, measured with the voice files: 174.9 s as set (both settings on), 166.9 s with
+  `okay` off, 175.0 s with `shared` as "next". `film.py place` refuses a film above 178 s; no test holds these
+  numbers, because the voice files are not in the repository.
 - **Not checked:** how it sounds to a person (nobody listened), and the motion at full speed (frames were looked
   at, not the film).
