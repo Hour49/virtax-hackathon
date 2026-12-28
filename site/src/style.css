@@ -83,6 +83,7 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
 .strip::before { content: ""; position: absolute; top: 5px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--on-sky); }
 .strip b { display: block; font: 640 15px/1.2 Familjen, sans-serif; margin-top: 6px; }
 .strip em { display: none; font: 500 14px/1.15 Familjen, sans-serif; margin-top: 3px; }
+.strip.told { font-size: 17.5px; }
 .strip.told b { display: inline; }
 .strip.told span { display: block; margin-bottom: 5px; }
 .strip.told em { display: inline; margin-left: 5px; }
@@ -250,4 +251,4 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
   .app figcaption button { font-size: 13px; padding: 0 8px; height: 26px; }
   #origin { grid-column: auto; font-size: 12.5px; line-height: 1.25; align-self: center; }
 }
-@media (max-width: 379px) { h1 { font-size: 28px; } }
+@media (max-width: 379px) { h1 { font-size: 27px; } #see { font-size: 16px; } #see.lead { font-size: 16px; } }

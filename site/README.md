@@ -24,9 +24,9 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
     CH=... FF=... node check.mjs [OUT]                # dist/ alone
     FOLDER=... CH=... FF=... node check.mjs [OUT]     # the whole site, with the other pages
 
-The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1440, 1024, 390 and 360 pixels, and looks for errors, blocked files, words that lie on each other or leave the screen, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
+The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1920, 1440, 1280, 1024, 390 and 360 pixels (it takes over 1.5 GB of memory), and looks for errors, blocked files, words that lie on each other, on the tree or leave the screen, a name that is covered on its strip, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
 
-It doesn't see words inside the drawing (SVG and canvas). Look at those yourself.
+It doesn't see words inside the drawing (SVG and canvas), and of the canvas it only knows whether something is drawn under a word. Look at those yourself.
 
 ## Before it goes online, and on 2 January
 

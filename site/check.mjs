@@ -41,13 +41,22 @@ const look = () => {
     const range = document.createRange(); range.selectNodeContents(e); const t = e.matches('button,.strip,#ground span') ? r : range.getBoundingClientRect(), c = rgb(getComputedStyle(e).color), a = light(c), b = light(behind(e, r))
     found.push({ name: e.id || e.className || e.tagName, says: e.textContent.trim().slice(0, 40), x: t.left, y: t.top, r: t.right, b: t.bottom, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), size: parseFloat(getComputedStyle(e).fontSize), box: e.closest('#zoom,.time,.app')?.className ?? '', part: !!e.closest('.part') })
   }
-  return { W, wide: document.documentElement.scrollWidth, stage: stage.bottom, found }
+  // The tree is drawn on a canvas that is empty where the sky is. Whatever is drawn there under a word or a button lies on it.
+  const ink = document.querySelector('#ink'), scale = ink.width / stage.width, drawn = []
+  for (const e of document.querySelectorAll('#title,#see,#turn')) {
+    if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
+    const range = document.createRange(); range.selectNodeContents(e); const boxes = e.matches('button') ? [e.getBoundingClientRect()] : [...range.getClientRects()]
+    for (const r of boxes) { if (r.width < 2 || r.bottom > ground - 18) continue; const d = ink.getContext('2d').getImageData((r.left - stage.left) * scale, (r.top - stage.top) * scale, r.width * scale, r.height * scale).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; if (n > 12) drawn.push(e.textContent.trim().slice(0, 40)) }
+  }
+  // A strip may hang over another one, but whose it is has to be seen.
+  const covered = [...document.querySelectorAll('.strip')].filter((e) => !e.closest('[hidden]') && seen(e) > 0.9).filter((e) => { const r = e.querySelector('b').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return y < innerHeight && r.width > 2 && !e.contains(document.elementFromPoint(x, y)) }).map((e) => e.querySelector('b').textContent)
+  return { W, wide: document.documentElement.scrollWidth, stage: stage.bottom, found, drawn, covered }
 }
 /** Two of these may touch: a strip hangs over another strip or over the tab in the ground, and never over words or a button. */
 const free = (a, b) => a.box !== b.box || a.box === 'time' || (/strip/.test(a.name) && /strip/.test(b.name))
 const lap = (a, b) => Math.min(a.r, b.r) - Math.max(a.x, b.x) > 3 && Math.min(a.b, b.b) - Math.max(a.y, b.y) > 3
 
-const BEATS = 16, VIEWS = ['see', 'both', 'behind'], SIZES = [[1440, 900], [1024, 768], [390, 844], [360, 740]]
+const BEATS = 16, VIEWS = ['see', 'both', 'behind'], SIZES = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [390, 844], [360, 740]]
 async function walk(b, browser, [width, height]) {
   const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }), at = `${browser} ${width}`
   p.on('pageerror', (e) => ok(false, `${at}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') ok(false, `${at}: ${m.text().slice(0, 200)}`) })
@@ -59,7 +68,7 @@ async function walk(b, browser, [width, height]) {
       const i = Math.floor(n / 2), part = n % 2 ? 0.95 : 0.7
       await p.evaluate((i) => { window.dispatchEvent(new CustomEvent('go', { detail: i })) }, i + part); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
       const s = await p.evaluate(look), where = `${at} ${view} beat ${i + part}`, before = wrong.length; s.found = s.found.filter((f) => f.y < height && !f.part)
-      ok(s.wide <= s.W, `${where}: the page is ${s.wide} wide`)
+      ok(s.wide <= s.W, `${where}: the page is ${s.wide} wide`); ok(s.drawn.length === 0, `${where}: the tree lies on "${s.drawn[0]}"`); ok(s.covered.length === 0, `${where}: nobody can read ${s.covered.join(' and ')} on the strip`)
       for (const f of s.found) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${where}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && f.r <= s.W + 1, `${where}: "${f.says}" leaves the screen`); ok(f.size >= 12, `${where}: "${f.says}" is ${f.size} px`) }
       s.found.forEach((a, n) => { for (const c of s.found.slice(n + 1)) if (!free(a, c)) ok(!lap(a, c), `${where}: "${a.says}" lies on "${c.says}"`) })
       if (out && wrong.length > before) await p.screenshot({ path: `${out}/${where.replaceAll(' ', '-')}.png` })
