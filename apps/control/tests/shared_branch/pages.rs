@@ -125,7 +125,8 @@ impl Shared {
             let mut people = school.people.iter_mut();
             people.find(|one| one.id == person(name)).unwrap().role = role;
         };
-        self.town.stage().live.change_school(&World::Live, change);
+        let live = &self.town.stage().live;
+        live.change_school(&World::Live, change).unwrap();
     }
 }
 

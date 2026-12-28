@@ -16,7 +16,8 @@ use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Change, Ledger, LedgerError, change_version};
 use yours_core::ports::versions::LastFailure;
 use yours_core::sharing::{
-    FactoryPart, FactoryReport, NamedWish, Open, Outcome, OwnersNo, OwnersYes, SharedWish,
+    FactoryPart, FactoryReport, NamedWish, Open as OpenToOthers, Outcome, OwnersNo, OwnersYes,
+    SharedWish,
 };
 use yours_core::version::{
     Approval, Base, Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part,
@@ -680,16 +681,16 @@ async fn a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone(setup: Setup) 
 async fn who_may_use_a_wish_changes_alone_and_only_from_what_we_saw(setup: Setup) {
     let ledger = (setup.open)().await;
     let (mut wish, other) = (a_shared_wish("steps"), a_shared_wish("plan"));
-    let offered = Open {
+    let offered = OpenToOthers {
         offered: Some(at(1)),
-        ..Open::default()
+        ..OpenToOthers::default()
     };
     let nobody = ledger.change_open(&wish.family, None, &offered).await;
     assert_eq!(nobody, Err(LedgerError::Missing));
     ledger.add_shared_wish(&wish).await.unwrap();
     ledger.add_shared_wish(&other).await.unwrap();
 
-    let opened = Open {
+    let opened = OpenToOthers {
         approved: Some(OwnersYes {
             build: BuildHash(Hash::of(b"steps")),
             by: person("teacher-1"),
@@ -697,17 +698,17 @@ async fn who_may_use_a_wish_changes_alone_and_only_from_what_we_saw(setup: Setup
         }),
         ..offered.clone()
     };
-    let taken_back = Open {
+    let taken_back = OpenToOthers {
         taken_back: Some(OwnersNo {
             by: person("teacher-2"),
             at: at(3),
         }),
         ..opened.clone()
     };
-    let mut was = None;
+    let (mut was, never) = (None, OpenToOthers::default());
     for now in [&offered, &opened, &taken_back] {
-        let late = ledger.change_open(&wish.family, Some(&Open::default()), now);
-        assert_eq!(late.await, Err(LedgerError::Changed));
+        let late = ledger.change_open(&wish.family, Some(&never), now).await;
+        assert_eq!(late, Err(LedgerError::Changed));
         ledger.change_open(&wish.family, was, now).await.unwrap();
         // The same click again has read what isn't there any more.
         let again = ledger.change_open(&wish.family, was, now).await;

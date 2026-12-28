@@ -170,8 +170,8 @@ fn nobody_opens_their_own() {
     };
     let refused = |stage: &Stage, name: &str, why: NotOpened| {
         let before = open_of(stage);
-        let answer = owned_by(stage, name).open(&click(name, "steps"), &family("steps"));
-        assert_eq!(run(answer), Err(why.into()), "{name}");
+        let answer = run(owned_by(stage, name).open(&click(name, "steps"), &family("steps")));
+        assert_eq!(answer, Err(why.into()), "{name}");
         assert_eq!(open_of(stage), before);
     };
     let stage = offered();
@@ -187,8 +187,7 @@ fn nobody_opens_their_own() {
     };
     is_built_again(&stage);
     let again = |stage: &Stage, name: &str| {
-        let answer = owned_by(stage, name).open(&click(name, "again"), &family("steps"));
-        run(answer)
+        run(owned_by(stage, name).open(&click(name, "again"), &family("steps")))
     };
     assert_eq!(again(&stage, NICO), Err(NotOpened::OwnWish.into()));
     goes_home(&stage, NICO);

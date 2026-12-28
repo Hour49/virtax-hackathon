@@ -29,6 +29,8 @@ struct Case {
     updates: Vec<UpdateRecord>,
 }
 
+type Change = fn(&mut Case);
+
 impl Case {
     fn new() -> Self {
         let wish_of = |id: &str, author: &str| VersionRecord {
@@ -182,7 +184,7 @@ fn many(number: usize) -> BTreeSet<PersonId> {
 
 #[test]
 fn every_yes_that_is_missing_keeps_it_closed() {
-    let all: [(fn(&mut Case), Standing); 6] = [
+    let all: [(Change, Standing); 6] = [
         (|case| case.wish.open = None, Standing::NotOffered),
         (|case| case.open().offered = None, Standing::NotOffered),
         (|case| case.open().approved = None, Standing::Waiting),

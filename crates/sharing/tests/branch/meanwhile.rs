@@ -141,7 +141,8 @@ fn a_yes_does_not_bring_back_what_the_author_has_stopped() {
                 offered: None,
                 ..was.clone()
             };
-            let changed = there.ledger.change_open(&family("steps"), Some(&was), &now);
+            let steps = family("steps");
+            let changed = there.ledger.change_open(&steps, Some(&was), &now);
             run(changed).unwrap();
         };
         let paper = Arc::new(Paper::before(number, stops));

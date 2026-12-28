@@ -88,9 +88,8 @@ pub fn has_a_trial(stage: &Stage, name: &str) -> Epoch {
         until: now.plus(LONGEST_TRIAL),
         copies: None,
     };
-    let row = stage
-        .live
-        .change_access(&World::Live, &person(name), &change, now);
+    let who = person(name);
+    let row = stage.live.change_access(&World::Live, &who, &change, now);
     run(row).unwrap().stored_trial().unwrap().epoch
 }
 
@@ -99,7 +98,7 @@ pub fn gets_the_role(stage: &Stage, name: &str, role: Role) {
         let mut people = school.people.iter_mut();
         people.find(|one| one.id == person(name)).unwrap().role = role;
     };
-    stage.live.change_school(&World::Live, change);
+    stage.live.change_school(&World::Live, change).unwrap();
 }
 
 pub fn open_of(stage: &Stage) -> Open {
@@ -116,7 +115,8 @@ pub fn is_taken_back(stage: &Stage) {
         }),
         ..was.clone()
     };
-    let changed = stage.ledger.change_open(&family("steps"), Some(&was), &now);
+    let steps = family("steps");
+    let changed = stage.ledger.change_open(&steps, Some(&was), &now);
     run(changed).unwrap();
 }
 

@@ -2,7 +2,8 @@
 
 **Job:** let many people use one reviewed change in one VM, and let them build on top of it.
 **Code:** `crates/sharing`. **Needs:** 01 to 04. Update behaviour is in 05.
-**A smaller way comes first:** others use the same version, each in a machine of their own ([13](13-shared-branch.md)).
+
+**This is a plan for later, and it stays closed. For a shared branch, [spec 13](13-shared-branch.md) rules: there the branch is shared, the machine never.** Each person who joins has a machine of their own. Where this page says "one VM" or "shared machine", it means only the later plan.
 
 ## From private to shared
 

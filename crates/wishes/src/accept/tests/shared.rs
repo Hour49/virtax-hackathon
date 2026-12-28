@@ -64,7 +64,7 @@ fn gets_the_role(stage: &Stage, who: &PersonId, role: Role) {
         let mut people = school.people.iter_mut();
         people.find(|one| one.id == *who).unwrap().role = role;
     };
-    stage.live.change_school(&World::Live, change);
+    stage.live.change_school(&World::Live, change).unwrap();
 }
 
 fn has_joined(stage: &Stage, who: &PersonId) -> bool {
