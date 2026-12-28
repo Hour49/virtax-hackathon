@@ -19,7 +19,7 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 |---|---|
 | `film.json` | The scenes, the sentences (`sub` is shown, `say` is spoken when the voice needs another spelling), the moments of a recording that a sentence has to meet (`at`), and the few sounds |
 | `tools/film.py` | `speak` makes one WAV per sentence; `place` writes `assets/film.js`, `compositions/subs.html` and the marked part of `index.html`; `times` only prints. It refuses sentences that overlap, a subtitle above 17 signs a second, and a film above 178 s |
-| `tools/test_film.py` | 19 tests of that tool, with voices made in the test, of `film.json` itself (the voice says the subtitle's words, and the kill has its two approved sentences) and of the plan: its table has the film's scenes, sentences and lines of origin, word for word |
+| `tools/test_film.py` | 21 tests of that tool, with voices made in the test, of `film.json` itself (the voice says the subtitle's words, and the kill has its two approved sentences) and of the plan: its table has the film's scenes, sentences and lines of origin, word for word |
 | `index.html` | Colours and type in one place, then the scenes, the subtitles and the sound in their order (written by `place`) |
 | `assets/world.css`, `assets/world.js` | What every scene shares: sky, ground line, earth, strips, windows, machines, wood and leaves, the band of a run's machines |
 | `compositions/*.html` | One file per scene, in the order of `film.json`: `hook`, `wish`, `keep`, `release`, `snapshot`, `worlds`, `ends`, `switch`, `hostile`, `kill`, `mark`, `platform`, `against`, `end`. Each begins with what it shows and where that comes from |
@@ -75,7 +75,7 @@ when it is rendered.
 
 On 28 December 2026, on a desktop PC (16 cores, Debian 13):
 
-- `python3 demo/film/tools/test_film.py`: 19 tests passed. Three of them compare the plan in `docs/DEMO.md` with the film.
+- `python3 demo/film/tools/test_film.py`: 21 tests passed. Three of them compare the plan in `docs/DEMO.md` with the film, and two count the film's numbers from the raw files.
 - `check`: ok, no error. Its warnings that stay: the line of origin and the name of the view are 24 px, under the
   tool's floor of 28 px for a phone; the small line under the three numbers stands for less time than its 41 words
   need; one label is pale for a moment while it fades in.

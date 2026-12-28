@@ -1,8 +1,11 @@
 <!-- "Behind it": a version that asks for another person's data. A drawing of golden path 3, which ran on virtax on
      24 December 2026: 51 of 51 checks in each of two runs (evidence/golden-3/README.md and its results). The doorman
-     never asks a machine who it is: it asks virtax which machine the connection comes from, and checks the person's
-     signed pass (apps/doorman/src/whois.rs). Whose machine turns hostile here, and whose rows it wants, is our choice
-     for the picture. -->
+     never asks a machine who it is: it asks virtax which machine the connection comes from, and passes the request on
+     with that machine's name (apps/doorman/src/door.rs, whois.rs). Our server checks the person's signed pass against
+     that name, and refuses (crates/access/src/service.rs): the doorman checks no pass and refuses nothing. In this
+     drawing the second question and the refusal stand at the door with our server's name on them, because that is
+     where the request stops for the hostile machine: it never gets to the rows. Whose machine turns hostile here,
+     and whose rows it wants, is our choice for the picture. -->
 <template>
   <style>
     #root {
@@ -98,7 +101,7 @@
             <circle cx="960" cy="380" r="26" fill="#ff7a66" stroke="#1e2140" stroke-width="4" />
             <path d="M949 369 L971 391 M971 369 L949 391" stroke="#1e2140" stroke-width="7" />
           </g>
-          <text id="ho-refused-word" x="1010" y="372" font-size="30" font-weight="700" fill="#ff7a66">refused</text>
+          <text id="ho-refused-word" x="1044" y="372" font-size="30" font-weight="700" fill="#ff7a66">refused by our server</text>
           <circle id="ho-dot" r="12" fill="#f2b134" stroke="#ff7a66" stroke-width="5" />
         </svg>
         <div class="ho-m" style="left: 425px; background: var(--elia)">Élia</div>
@@ -108,7 +111,7 @@
         <div class="ho-m" style="left: 1345px; background: var(--cai)">Cai</div>
         <div id="ho-edge"></div>
         <div class="ho-q" id="ho-q-1" style="left: 400px">Which machine? <b id="ho-a-1">virtax says: Mira’s</b></div>
-        <div class="ho-q" id="ho-q-2" style="left: 1010px">Whose pass? <b id="ho-a-2">Mira’s, not Iona’s</b></div>
+        <div class="ho-q" id="ho-q-2" style="left: 1010px">Our server: whose pass? <b id="ho-a-2">Mira’s, not Iona’s</b></div>
         <div class="wt-say" id="ho-line"><span class="ho-a">Every version</span><br /><span class="ho-a">counts as hostile.</span></div>
       </div>
     </div>
@@ -145,11 +148,11 @@
       tl.fromTo("#ho-virtax", { scale: 1, svgOrigin: "1675 426" }, { scale: 1.07, duration: 0.14, yoyo: true, repeat: 1, immediateRender: false }, ASK + 0.8);
       tl.to("#ho-ask", { x: 1340, duration: 0.5, ease: "power1.inOut" }, ASK + 1.0);
       tl.set("#ho-ask", { opacity: 0 }, ASK + 1.5);
-      // "and checks the person's pass"
+      // "and our server checks the person's pass"
       const PASS = S.a2.at + 2.9;
       tl.fromTo("#ho-q-2", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.3, ease: "back.out(1.6)" }, PASS);
       tl.fromTo("#ho-a-2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, PASS + 0.7);
-      // Refused: the request ends at the door, and the line to the rows goes.
+      // Refused, by our server: the request gets no further than the door, and the line to the rows goes.
       tl.fromTo("#ho-refused", { opacity: 0, scale: 2, svgOrigin: "960 380" }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, PASS + 1.0);
       tl.set("#ho-dot", { opacity: 0 }, PASS + 1.0);
       tl.fromTo("#ho-refused-word", { opacity: 0 }, { opacity: 1, duration: 0.25 }, PASS + 1.2);

@@ -101,7 +101,7 @@
       "length": 12,
       "lines": [
         { "id": "a1", "sub": "We never count on anybody reading the AI’s code, | so every version counts as hostile.", "say": "We never count on anybody reading the A.I.'s code, so every version counts as hostile." },
-        { "id": "a2", "sub": "The doorman asks virtax which machine is calling, | and checks the person’s pass.", "say": "The doorman asks virtax which machine is calling, and checks the person's pass." }
+        { "id": "a2", "sub": "The doorman asks virtax which machine is calling, | and our server checks the person’s pass.", "say": "The doorman asks virtax which machine is calling, and our server checks the person's pass." }
       ]
     },
     {
@@ -149,7 +149,7 @@
       "length": 12.9,
       "lines": [
         { "id": "g1", "sub": "Against us: six of ten wishes survived our first update test, | and we wanted nine." },
-        { "id": "g2", "sub": "The comparison stopped eleven of twenty harmless changes by mistake." },
+        { "id": "g2", "sub": "The comparison stopped seven of twenty harmless changes by mistake." },
         { "id": "g3", "sub": "Two attacks still work." }
       ]
     },

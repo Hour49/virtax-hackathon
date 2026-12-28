@@ -1,8 +1,11 @@
 <!-- Three numbers against us, each with its file:
      6 of 10 wishes survived our first update test, and the target was 9 (evidence/first-test-2/RESULT.md; in
-     containers, not on virtax). In a test on 24 December 2026 the comparison stopped 11 of 20 harmless changes by
-     mistake and asked a person about 8 more (evidence/faults/results/2026-12-24-162200.json; containers, one run).
-     2 of the 31 attack scenes still work (evidence/attacks/README.md). Small, under them: one more person took
+     containers, not on virtax). In the newest test, on 25 December 2026, the comparison stopped 7 of 20 harmless
+     changes by mistake and asked a person about 12 more (evidence/faults/results/2026-12-25-084023.json; containers,
+     one run; the run of 24 December had 11 and 8). The repairs between the two have a price, which stands in the
+     small line: 18 of the 20 faulty versions are stopped, and no longer 19. 2 of the 31 attack scenes still work
+     (evidence/attacks/README.md). Each number is counted from its raw file by tools/test_film.py, with the functions
+     of evidence/check-readme, so a newer run turns that test red. Small, under them: one more person took
      22 MiB with a fork and 14 with a container (spikes/live/README.md; a stand-in app, virtax in a VM), and of ten
      wishes that were built, 3 were right in every line by one judge and 2 by the other (evidence/ten-wishes/README.md). -->
 <template>
@@ -103,12 +106,12 @@
           <div class="ag-file">evidence/first-test-2/RESULT.md</div>
         </div>
         <div class="ag-col" id="ag-2" style="left: 700px">
-          <div class="ag-n">11 <small>of 20</small></div>
+          <div class="ag-n">7 <small>of 20</small></div>
           <div class="ag-units">
-            <i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i>
+            <i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i><i></i>
           </div>
-          <div class="ag-what">harmless changes stopped by mistake. For 8 more, a person was asked.</div>
-          <div class="ag-file">evidence/faults/results/2026-12-24-162200.json</div>
+          <div class="ag-what">harmless changes stopped by mistake. For 12 more, a person was asked.</div>
+          <div class="ag-file">evidence/faults/results/2026-12-25-084023.json</div>
         </div>
         <div class="ag-col" id="ag-3" style="left: 1304px">
           <div class="ag-n">2 <small>of 31</small></div>
@@ -119,8 +122,9 @@
           <div class="ag-file">evidence/attacks/README.md</div>
         </div>
         <div id="ag-more">
-          Also: one more person took 22 MiB with a fork and 14 with a container (a stand-in app, virtax in a VM). Of ten wishes that
-          were built, 2 or 3 were right in every line, depending on the judge.
+          Also: the repairs for harmless changes had a price: 18 of 20 faulty versions are stopped, no longer 19. One more person took
+          22 MiB with a fork and 14 with a container (a stand-in app, virtax in a VM). Of ten wishes that were built, 2 or 3 were right in
+          every line, depending on the judge.
         </div>
       </div>
     </div>

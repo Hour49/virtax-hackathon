@@ -219,5 +219,78 @@ class ThePlan(unittest.TestCase):
                 self.assertEqual(['"' + line.strip() + '"' for line in shown], [row[4]])
 
 
+class TheNumbers(unittest.TestCase):
+    """Each number of "Against us", and of three lines of origin, counted from its raw file with the functions of
+    evidence/check-readme: the README, the website and the film count in one way, and a newer run turns this red."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.machinery
+        import importlib.util
+
+        cls.root = film.HERE.parents[1]
+        loader = importlib.machinery.SourceFileLoader("check_readme", str(cls.root / "evidence" / "check-readme"))
+        cls.counts = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_readme", loader))
+        loader.exec_module(cls.counts)
+        cls.film = film.read_film()
+
+    def counted(self, found, words):
+        """The numbers that check-readme counted for these words."""
+        return [number for number, *_ in next(count for count in found if count.words == words).numbers]
+
+    def scene(self, name):
+        return (film.HERE / "compositions" / (name + ".html")).read_text(encoding="utf-8").split("<template>", 1)[1]
+
+    def said(self, scene):
+        return " ".join(line["sub"].replace(" | ", " ") for line in next(s for s in self.film["scenes"] if s["id"] == scene)["lines"])
+
+    def test_against_us_has_the_newest_counts_and_their_files(self):
+        c, root = self.counts, self.root
+        moved = c.ten_moved(root)
+        survived, wishes, target = moved.survived[0], moved.wishes[0], moved.target[0]
+        faults = c.planted_faults(root, None)
+        stopped, harmless = self.counted(faults, "{} of {} harmless changes were stopped")
+        (asked,) = self.counted(faults, "a person is asked about {} more")
+        faulty_stopped, faulty = self.counted(faults, "only {} of {} faulty versions are stopped")
+        noticed, _ = self.counted(faults, "{} of {} faults noticed")
+        attacks = c.attack_scenes(root, None)
+        (scenes,), (held,), (unshown,), (work,) = (self.counted(attacks, words) for words in ("{} attack scenes", "{} stopped, and we show by what", "{} were stopped or not tried", "{} still work"))
+        fork, container = c.one_more_fork(root)[0], c.one_more_container(root)[0]
+        whole = sorted(number for number, *_ in c.ten_built(root).whole)
+        html = " ".join(re.sub(r"<[^>]+>", " ", self.scene("against").split("<script>")[0]).split())
+        for words in (
+            f"{survived} of {wishes} wishes survived our first update test. We wanted {target}. evidence/first-test-2/RESULT.md",
+            f"{stopped} of {harmless} harmless changes stopped by mistake. For {asked} more, a person was asked. {c.FAULTS}",
+            f"{work} of {scenes} attack scenes still work. {held} are stopped, {unshown} we can’t show. evidence/attacks/README.md",
+            f"{faulty_stopped} of {faulty} faulty versions are stopped, no longer {noticed}.",
+            f"took {fork} MiB with a fork and {container} with a container",
+            f"{whole[0]} or {whole[1]} were right in every line",
+        ):
+            with self.subTest(words):
+                self.assertIn(words, html)
+        # the squares under each number: red for against us, open for asked or not shown, full for the rest
+        units = [(group.count('class="no"'), group.count('class="open"'), group.count("<i></i>")) for group in re.findall(r'<div class="ag-units[^"]*">(.*?)</div>', self.scene("against"), re.S)]
+        self.assertEqual(units, [(wishes - survived, 0, survived), (stopped, asked, harmless - stopped - asked), (work, unshown, held)])
+        # and the voice
+        spelled = {2: "two", 6: "six", 7: "seven", 9: "nine", 10: "ten", 11: "eleven", 20: "twenty"}
+        said = self.said("against")
+        self.assertIn(f"{spelled[survived]} of {spelled[wishes]} wishes survived our first update test, and we wanted {spelled[target]}.", said)
+        self.assertIn(f"stopped {spelled[stopped]} of {spelled[harmless]} harmless changes by mistake.", said)
+        self.assertIn(f"{spelled[work].capitalize()} attacks still work.", said)
+
+    def test_the_lines_of_origin_have_the_counts_of_their_files(self):
+        c, root = self.counts, self.root
+        git = c.merges(root)
+        self.assertIn(f"git merged {git.without_conflict[0]} of the {git.wishes[0]} without a conflict; in {git.unavailable[0]} a page was unavailable", self.scene("release"))
+        hostile = c.a_hostile_version(root, None)
+        passed, checks = self.counted(hostile, "{} of {} checks")
+        (runs,) = self.counted(hostile, "each of {} runs")
+        self.assertEqual(runs, 2)
+        self.assertIn(f"{passed} of {checks} checks, in each of two runs", self.scene("hostile"))
+        run = (root / "evidence/golden-2/results/golden-2-2026-12-25-072530.txt").read_text(encoding="utf-8")
+        (waited,) = re.findall(r"a save during the copy waited (\d+) ms at most", run)
+        self.assertIn(f"a save waited {waited} ms at most", self.scene("snapshot"))
+
+
 if __name__ == "__main__":
     unittest.main()
