@@ -58,6 +58,13 @@ class Waiting(unittest.TestCase):
             self.assertAlmostEqual(parts[(1, "work")]["lock_taken"], part, places=3)
             self.assertEqual(waiting.verdict(parts), says)
 
+    def test_too_many_saves_without_a_press_say_nothing(self):
+        parts = {(1, "work"): {"lock_taken": 0.9, "ms": 10}}
+        self.assertEqual(waiting.says(parts, 100, 5), "verdict: the lock")
+        for saves, lost in ((100, 6), (954, 954), (0, 0)):
+            self.assertIn("says nothing", waiting.says(parts, saves, lost))
+            self.assertNotIn("verdict:", waiting.says(parts, saves, lost))
+
     def test_each_save_goes_to_its_own_press(self):
         presses = [press("ada", 20), press("ben", 20), press("ben", 20, at=2_000_000, round=2)]
         waiting.to_presses(presses, waiting.transactions(LOG))

@@ -12,9 +12,10 @@ cargo test -q --locked -p control --test whole_wish --no-run
 group=$(echo /sys/fs/cgroup/system.slice/docker-"$(docker info -f '{{.Name}}')"*.scope)
 [ -r "$group/cpu.stat" ] || { echo "no numbers for our Docker: $group" >&2; exit 1; }
 # LOCK.md: above a load of 4 it says nothing about a quiet computer. The trial (VX_WISH_SHORT) doesn't look at that.
-if [ -z "${VX_WISH_SHORT:-}" ]; then
-    for _ in $(seq 120); do
+if [ -z "${VX_WISH_SHORT+set}" ]; then
+    for i in $(seq 0 119); do
         read -r now _ </proc/loadavg
+        [ $((i % 12)) != 0 ] || echo "$(date +%T) waiting for a load under 4, it is $now"
         awk -v now="$now" 'BEGIN { exit !(now < 4) }' && break
         sleep 5
     done
@@ -25,10 +26,10 @@ evidence/team-app-many/load.py "$out/$name-load.jsonl" "$group" &
 load=$!
 trap 'kill "$load" 2>/dev/null || true' EXIT
 # The trial has no need of a quiet minute before it.
-sleep "$([ -n "${VX_WISH_SHORT:-}" ] && echo 3 || echo 60)"
+sleep "$([ -n "${VX_WISH_SHORT+set}" ] && echo 3 || echo 60)"
 code=0
 VX_WISH_RAW=$out/$name.jsonl VX_WISH_STATEMENTS=$log apps/control/tests/whole-wish.sh many || code=$?
-sleep "$([ -n "${VX_WISH_SHORT:-}" ] && echo 3 || echo 30)"
+sleep "$([ -n "${VX_WISH_SHORT+set}" ] && echo 3 || echo 30)"
 echo "the log of Postgres: $log"
 evidence/team-app-many/waiting.py "$out/$name.jsonl" "$log" "$out/$name-load.jsonl" --keep "$out/$name-waiting.jsonl"
 exit "$code"

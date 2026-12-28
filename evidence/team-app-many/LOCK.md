@@ -51,13 +51,17 @@ If it is the lock, a lock for each team could help, or saves that share one writ
 
 ## What came out: the run didn't take place
 
-**So we still don't know whether it is the lock.** On 28 December 2026 `measure quiet` waited from 14:43 to 14:53 for a load under 4, and then gave up, as planned:
+**So we still don't know whether it is the lock.** On 28 December 2026 `measure quiet` waited from 14:43 to 14:53 for a load under 4, and then gave up. This is all that it wrote:
 
     not run: after 10 minutes the load is still 4.12
 
-The work was that of other projects on the same computer, and it was falling: about 13 at 14:46, and 4.12 at the end. We didn't raise the limit after the fact, although it was missed by little.
+Other projects were working on the same computer, and tests of ours too. We didn't record who used how much. We didn't raise the limit after the fact, although it was missed by little.
 
-**The trial before it** ran at 14:42 with three versions, on the busy computer. Its files are `results/trial*.jsonl`. It showed two mistakes in `waiting.py`, both repaired before `measure quiet` began, each with a test: it took a shared lock of the gate, which has nearly the same name, for the lock of the saves, and it looked for the person of a save in the wrong statement. As said above, nothing about the lock is concluded from the trial.
+**Why it didn't run anyway.** The plan above says that the part of the time in which the lock was taken counts on a busy computer too. But when the computer was kept free for the run, the rule for it was not to start above a load of 4, and `measure` does the same. The two don't fit together: the question about the lock stayed open because of a limit that only the question about the busy computer needs.
+
+**The trial before it** ran at 14:42 with three versions and 47 people, on the busy computer: the load was 12 before it, and other programs used 4.9 threads while everybody saved. Its files are `results/trial*.jsonl`. `waiting.py` prints for it that the lock was taken 4 to 17 % of the time in the 15 moments, and "verdict: not the lock". **That doesn't count.** We had said so before we saw it: a trial is for the tools, and it had fewer people and fewer versions.
+
+It showed two mistakes in `waiting.py`, both repaired before `measure quiet` began, each with a test: it took a shared lock of the gate, which has nearly the same name, for the lock of the saves, and it looked for the person of a save in the wrong statement. With them, not one save fitted a press, and it gave a verdict all the same. Since the review it gives none if more than 5 % fit no press.
 
 It may get one more try, with the same command and the limits above. If the computer isn't quiet then either, the answer stays "not known":
 

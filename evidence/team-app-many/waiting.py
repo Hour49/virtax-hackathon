@@ -18,7 +18,7 @@ DURATION = re.compile(r"duration: ([\d.]+) ms  (statement|execute [^:]*): (.*)$"
 PERSON = re.compile(r"[Pp]arameters: \$1 = '([^']*)'")
 # crates/adapters/postgres/src/app/mod.rs, ONE_BY_ONE. The gate has a shared lock with nearly the same name.
 SAVES = "pg_advisory_xact_lock(hashtext('app'), hashtext('saves'))"
-# The first line of the statement that keeps the row of the person who saves (crates/adapters/postgres/src/access.rs).
+# The first line of the statement that keeps the row of the person who saves (crates/adapters/postgres/src/v1/access.rs).
 PERSONS_ROW = "SELECT person, version, epoch,"
 MOMENTS = {"comment, pressed twice": "comment", "move of the same task": "move"}
 SLACK = 3  # Milliseconds. Postgres logs whole ones, and two clocks are read.
@@ -112,6 +112,13 @@ def verdict(parts):
     return "partly the lock"
 
 
+def says(parts, saves, lost):
+    """The verdict, or that there is none (LOCK.md, "When the run says nothing")."""
+    if not saves or lost > 0.05 * saves:
+        return f"no verdict, because {lost} of {saves} saves with the lock fit no press: this run says nothing"
+    return f"verdict: {verdict(parts)}"
+
+
 def others(load, begin, end):
     """Threads that programs of other people used between these two, on average."""
     own = [line["others"] for line in load if begin <= line["at"] <= end and line["others"] is not None]
@@ -129,7 +136,8 @@ def main():
     presses = [line for line in read(ask.run) if "status" in line]
     done = transactions(Path(ask.log).read_text(encoding="utf-8", errors="replace").splitlines())
     parts, lost = look(presses, done)
-    print(f"{len(presses)} presses, {sum(one['got'] is not None for one in done)} saves with the lock, {lost} that fit no press")
+    saves = sum(one["got"] is not None for one in done)
+    print(f"{len(presses)} presses, {saves} saves with the lock, {lost} that fit no press")
     print("moment               lasted   the lock was taken")
     for (round_, what), part in parts.items():
         print(f"  round {round_}, {what:9} {part['ms']:6.0f} ms   {part['lock_taken']:4.0%}")
@@ -140,7 +148,7 @@ def main():
                  sum(one["commit"] for one in press["saves"])) for press in own]
         cells = [median(one[i] for one in sums) for i in range(4)] + [median(one[0] - one[1] - one[2] for one in sums)]
         print(f"  {kind:22} " + " ".join(f"{cell:8.1f} ms" for cell in cells))
-    print(f"verdict: {verdict(parts)}")
+    print(says(parts, saves, lost))
     if ask.load:
         load, begin = read(ask.load), min(press["at"] for press in presses)
         end = max(press["at"] + press["ms"] for press in presses)
