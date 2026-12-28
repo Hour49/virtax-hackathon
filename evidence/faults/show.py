@@ -90,4 +90,7 @@ def main(file, name=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        raise SystemExit("It needs a result file: python3 evidence/faults/show.py FILE [--steps LINE]\n"
+                         "run.sh names the one that it wrote. Ours are in evidence/faults/results.")
     main(sys.argv[1], *(sys.argv[3:4] if "--steps" in sys.argv else []))

@@ -1,16 +1,22 @@
 # Wishtree: apps that become yours
 
 An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
+Another app can come as [a package](docs/specs/10-app-packages.md). One has: with [one wish](evidence/team-app-wishes/README.md#on-virtax) on virtax, at the second try, and [its update](evidence/team-app-update/README.md) in containers only, after five runs that didn't pass.
 
-![Wishtree: a tree above the ground line, and below it the machines that run each person's version](docs/pictures/wishtree.svg)
+![A tree, and below the ground the machines that run each person's version](docs/pictures/wishtree.svg)
 
-*A drawing. Above the line is what a person sees: the app, with a wish on each coloured branch. Below it is what runs for them: our server,
-a virtual machine for each version, the doorman and the database. The people and their wishes are those of our update runs on virtax, where test programs played them.*
+*A drawing. The wishes are those of our update runs on virtax, where test programs played the people.*
 
-Ask for a change in plain words, and an AI writes your own version of the app. When the app is updated, virtax takes a snapshot of the running database machine,
+Ask for a change in plain words, and get your own version of the app. Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
+Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
+and its check runs on invented data.
+
+When the app is updated, virtax takes a snapshot of the running database machine,
 with its memory. Each version's pages and saves are compared on forks of it, and nobody lands on one that failed. In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
 [3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), and each of 32 confirmed saves was there once. That every version comes along is our goal
 and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+
+**What we use of virtax:** snapshots of a running machine with its memory, forks, a kernel and a closed network for each version, `WhoIs`, and sleep. [What for](#what-virtax-does-here).
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
@@ -22,24 +28,22 @@ and not yet what we measured: in our first test, with scripts and before our pro
 **Make a wish yourself,** without virtax or an AI key, on Linux with Docker, Rust and a C compiler:
 
 ```bash
+git clone https://github.com/Hour49/virtax-hackathon.git
+cd virtax-hackathon
 demo/start
 ```
 
-It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test after that is real: the check has to fail without the wish and pass with it.
+It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test is real: the check has to fail without the wish and pass with it.
 Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
-Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
-Mira tries it in a virtual machine of her own, and her yes changes her app only. After a release, every version is built again,
-and its check runs on invented data.
-
-**Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
+**Each person's AI-written version runs behind a kernel of its own and still starts warm.** The first copy of a version costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
-*A real update, drawn by our page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish a branch, each
+*A real update, drawn by our page from [what the server had stored](evidence/golden-2/tree/README.md). Each wish is a branch, each
 half circle a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
-A red cross is a failed try, the number in a box the try that passed, a blue leaf a machine that people can use.*
+A red cross is a failed try, the number in a box the try that passed, a blue leaf a machine in use.*
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
 and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, and the other two failed [by our own fault](evidence/golden-2/README.md):
@@ -68,13 +72,12 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
 
 ## Check us in five minutes
 
-1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history. It counts each number of the table,
-   and each result in digits outside of it, in the raw files.
-   Only the lines of Rust may be five percent off.
+1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history (a clone without `--depth`). It counts
+   each result in digits in the raw files. Only the lines of Rust may be five percent off.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (on Linux, with Rust, gcc, Docker, uv and jq).
    `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
 3. **Take one save out, and see if we notice.** In the last run that passed, pages had to show one of the 32 saves 1,614 times, 283 of them across the switch, and always did.
-   In bash, this hides one save from one page:
+   In bash, this hides one of them:
 
    ```bash
    run=evidence/golden-2/results/golden-2-2026-12-25-072530
@@ -85,11 +88,11 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
 
 None needs virtax. Of what ran there you have only the raw files.
 
-**What we expected, and where we were wrong.** Each guess was committed before its run:
+**What we expected.** Each guess was committed before its run:
 
 - [19 of 20 planted faults will be noticed](evidence/faults/EXPECTED-3.md) (five had run before): **wrong, it was 17.** Two that named other pupils slipped through.
 - [A rule about names stops these two, and no other answer changes](evidence/faults/EXPECTED-6.md): **right,** but it was made for these two.
-- [A better page for the owner has to meet three conditions, or we drop it](https://github.com/Hour49/virtax-hackathon/blob/12897f606fdf584c5feb4f3ae7284a776585bc3d/evidence/faults/EXPECTED-PAIRS.md): **it met one,** so [we dropped it](evidence/faults/README.md), though built.
+- [A better page for the owner has to meet three conditions, or we drop it](evidence/faults/EXPECTED-PAIRS.md): **it met one,** so [we dropped it](evidence/faults/README.md), though built.
 
 ## What was hard
 
@@ -97,78 +100,49 @@ None needs virtax. Of what ran there you have only the raw files.
 and in 3 of these 4 a page was unavailable (502): one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
 That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such merges](https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf) did not build or failed a test.
 
-**After an update every page may differ. Whose fault is that?** The same clicks run
-in [five worlds](crates/updates/src/compare/step.rs): the old app twice and once with the wish, the new app without and with it. Differences between the first two
-are noise. The release's own changes should not be blamed on the wish, but a new page is: two of the seven mistakes above.
+**After an update every page may differ. Whose fault is that?** The same clicks run in [five worlds](crates/updates/src/compare/step.rs): the old app twice and once with the wish, the new app without and with it. What differs between the first two
+is noise. The release's own changes should not be blamed on the wish, but a new page is: two of the seven mistakes above.
 
-![An update behind the app: the snapshot, five worlds, how each wish ended, the switch, and every machine of the run](docs/pictures/update.svg)
+![An update: the snapshot, five worlds, how each wish ended, the switch, and every machine](docs/pictures/update.svg)
 
-*A drawing of [the last update on virtax that passed](evidence/golden-2/results/golden-2-2026-12-25-072530.txt). The machines are read from its ledger by
-[the script that draws it](docs/pictures/README.md), and a test compares how the wishes ended with the run's own file. Test programs were the people and the owner. The kills at the mark are those of [other runs](evidence/kill-switch/README.md).*
+*A drawing of [the last update on virtax that passed](evidence/golden-2/results/golden-2-2026-12-25-072530.txt). Test programs were the people and the owner. The kills at the mark are from [other runs](evidence/kill-switch/README.md).*
 
-**None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
-compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
-or let [an AI rewrite a patch](https://github.com/with-fh/forkhub) for each release. We put them together for many people's versions of one live app,
-and found no other system that does.
+**None of these ideas is ours:** testing [four sides of a merge](https://arxiv.org/abs/2310.02395), [the old version run twice](https://github.com/twitter-archive/diffy),
+[database branches](https://mwhittaker.github.io/publications/diff_testing.pdf) to compare saves, updates tried on [a fork of the process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
+[an AI that rewrites patches](https://github.com/with-fh/forkhub). We put them together for many versions of one live app, and found no other system that does.
 
-**Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
-[only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs).
+**Everybody moves to the new release at one moment, or nobody does, even if our server dies midway:** [only the live database](crates/updates/src/switch/mod.rs)
+says whether the switch happened.
 
-**When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
-So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
+**If a wish can't be built again,** its person keeps the old version if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, else gets the normal app.
 
-**An address alone doesn't say who is calling: a new fork [can get a removed one's](spikes/live/README.md).** So we
-[ask virtax twice](apps/doorman/src/door.rs), before and after we read a request, and refuse if the answers differ.
+**An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection.
+[Every data request is checked](crates/access/src/service.rs) against a signed pass for one person, version and machine, and against what virtax says about the caller.
 
-**If a wish can't be built again, its person keeps the old version if that is safe, else gets the normal app.** An old version may damage the new data. So on a copy, we [play the owner's checks and look around as that person](crates/updates/src/old_version/mod.rs).
+![The doorman asks virtax which machine is calling, and our server lets only requests for one's own rows through](docs/pictures/request.svg)
 
-**An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection. For each page it gets a signed pass that names person, version and machine, and ends with the
-page. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
-
-![Who is calling: the doorman asks virtax which machine it is, and our server lets a request for one's own rows through and refuses one for another person's rows](docs/pictures/request.svg)
-
-*A drawing of what [the runs with a hostile version](evidence/golden-3/README.md) test. Whose machine asks for whose rows is our choice for the picture.*
-
-**If virtax doesn't answer in time, a machine may exist or not:** a [result of its own](crates/core/src/ports/platform.rs), `Unknown`, and we look for our labels before creating another.
+*A drawing of what [the runs with a hostile version](evidence/golden-3/README.md) test. Whose machine asks for whose rows is our choice.*
 
 ## What virtax does here
 
-A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from it.
+A *point* is a snapshot of a running machine with its memory and disk, a *fork* a new machine that goes on from it.
 In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point, so its machine stands still while that point is taken. Two updates on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
 
 | We need | We use | Code |
 |---|---|---|
-| To test an update on real data | A point of the running database machine, and forks of it | [`copy`](crates/updates/src/copy/mod.rs) |
-| To know who is asking | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
+| To test an update on real data | A point of the running database machine, and forks of it. virtax answers before the memory is taken: in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So we hold saves until it is ready | [`copy`](crates/updates/src/copy/mod.rs) |
+| To know who is asking | A host service that asks virtax `WhoIs` for the calling machine, before and after it reads a request, and refuses if the answers differ: a new fork [can get a removed one's address](spikes/live/README.md) | [`whois.rs`](apps/doorman/src/whois.rs), [`door.rs`](apps/doorman/src/door.rs) |
 | A version that starts warm | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) did, and each came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032 until the end | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 ## How it is built
 
-```text
- browser                                 the server
- -------            +------------------------------------------------------+
-                    |  control: router, data rules, machines, updates      |
- our page  ------>  |     |                                  ^       |     |
-   and in it,       |     | page + pass                      |       v     |
-   in a closed      |     v                                  |   [database]|
-   frame, the app   |  [main app] [Ana's fork] [Ben's fork]  |             |
-                    |     |            |            |        |             |
-                    |     +---- data request + pass -+--> doorman          |
-                    +------------------------------------------------------+
-        [ ] = a virtual machine of its own
-```
+[The parts in one picture](docs/ARCHITECTURE.md#the-idea-in-one-picture), [each part](docs/specs), [the plan](SPEC.md).
 
-- Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait, real and fake.
-  [A test](crates/layers/src/lib.rs) fails if a crate depends on something the [architecture](docs/ARCHITECTURE.md) doesn't allow.
+- virtax, the database, the AI and the clock each sit behind a trait, real and fake. [A test](crates/layers/src/lib.rs) watches who may depend on what.
 - For most traits [the same tests](crates/testkit/src/suite) run
   against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. Until 24 December a kinder fake hid that our server could not build any wish.
-- An attack has to work without its defence, or stopping it proves nothing.
-- The check for a wish is written before the change, as data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
-
-More: [each part](docs/specs), [the plan](SPEC.md).
 
 ## Try it on Linux
 
@@ -181,9 +155,9 @@ cargo run -p control --features offline -- apps/control/profiles/offline.json
 cargo test
 ```
 
-The first command runs our real update code with a fake app and fake machines: sign in as Mira Lumen,
-open "My wishes", then "Updates", type `offline-2` and press "Begin". On 25 December, both commands and `demo/start` ran
-in `ubuntu:24.04` containers with only git, curl and what is named here.
+The first command runs our real update code with fake machines and a fake app, an almost empty page: sign in as Mira Lumen,
+open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands and `demo/start` ran
+on 25 December in `ubuntu:24.04` containers with only git, curl and what is named here, and on 28 December in a fresh clone on a desktop that had the tools.
 
 **With Docker and Python 3:**
 
@@ -195,8 +169,8 @@ evidence/attacks/run.sh
 It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on Linux with KVM and about 11 GiB of free memory. Then
-`evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update
-(`AI=claude` lets the AI build wishes again), and `apps/control/tests/golden_3/live.sh` the hostile version.
+[`evidence/golden-1/live.sh`](evidence/golden-1/README.md#how-it-is-run) goes from a sentence to a yes (with `claude -p`, on your own plan), [`apps/control/tests/golden-2-live.sh`](evidence/golden-2/README.md) runs the whole update
+(`AI=claude` lets the AI build wishes again), and [`apps/control/tests/golden_3/live.sh`](evidence/golden-3/README.md) the hostile version. All need Docker, Rust, gcc and jq, too; the links say more.
 
 ## What doesn't work
 
@@ -213,13 +187,11 @@ More: [docs/KNOWN.md](docs/KNOWN.md).
 
 ## Written by AI agents
 
-Coding agents wrote most of the code, tests and texts. People set the goals and took the large decisions.
-**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
-([counted from git](evidence/check-readme)).
+Coding agents wrote most of the code, tests and texts. People set goals and took the large decisions.
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes.
 
 Our rule: an agent other than the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
-<!-- MISSING: read by whom -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
 ones in `docs/` were adapted from rules older than the event. No code was brought in.
 

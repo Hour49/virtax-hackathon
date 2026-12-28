@@ -262,7 +262,7 @@ The question counts towards the common spend cap. So it can use up the money for
 - Prompts are files with a version number. A prompt change needs a failing case first.
 - **What may have been paid uses up a try, and what cost nothing waits** (`ModelError` in `core` says which is which).
 
-There are two ways to the AI behind the port `Model`: Anthropic's API with a key, and the Claude Code command `claude -p` (user, 2026-12-24). The way is a setting (`Way`). Time limit, repeats, kept answers, ledger and cap are the same code for both.
+There are two ways to the AI behind the port `Model`: Anthropic's API with a key, and the Claude Code command `claude -p` (the owner's decision, 24 December 2026). The way is a setting (`Way`). Time limit, repeats, kept answers, ledger and cap are the same code for both.
 
 ### The way through `claude -p`
 
@@ -297,7 +297,7 @@ There are two ways to the AI behind the port `Model`: Anthropic's API with a key
 | `DISABLE_PROMPT_CACHING=1` | Writing to the cache costs up to twice the price of input |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` | No updates and no reports from inside a run |
 
-**The sign-in is the normal one of this computer** (user, 2026-12-24: "just use claude-p no token"). We only name its folder. Claude Code itself reads it, renews the sign-in there and writes notes of its own, as whenever somebody uses it. We never copy, move or change these files: a copy that renews the sign-in could sign the user out.
+**The sign-in is the normal one of this computer** (the owner's decision, 24 December 2026). We only name its folder. Claude Code itself reads it, renews the sign-in there and writes notes of its own, as whenever somebody uses it. We never copy, move or change these files: a copy that renews the sign-in could sign the user out.
 
 **So Claude Code writes the e-mail address of the account into every question,** whatever words we use, and a wish can ask for it. Nothing else of that folder gets in. We tried it with an invented folder that has settings, hooks, a language, an output style, CLAUDE.md, rules, memory, skills, agents and an MCP server: with our words the question had only the address, and without them all but the rule file showed up in the question or ran. With the real folder the question was the same one, except for the address.
 
