@@ -1,0 +1,99 @@
+<!-- The one tree beside the app, then the same place from below the ground. A drawing.
+     Above the ground: the app's window goes to the left and the tree stands at its right. The tree is the normal
+     app, and Mira's wish grows out of its trunk as a thin twig, towards the app (assets/one-tree.js, the website's
+     own drawing, places 0 to 1). Then the camera goes down by 690 px: below the ground line the one diagram stands
+     on virtax (assets/one-diagram.js, a wish, before its first step). The film adds three signs to it, each with its
+     word: a wall round the wish's own machine ("locked in"), a line under "virtax", and the outline of a second
+     machine behind the first ("a copy").
+     The window shows a stand-in until the take of the wish is recorded (see app.html): then it shows that take's
+     last picture. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #tw-window {
+      transform-origin: 0 0;
+    }
+    #tw-diagram,
+    #tw-over,
+    #tw-behind,
+    #tw-phases {
+      opacity: 0;
+    }
+    #tw-over text {
+      font-size: 21px;
+      font-weight: 700;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="twig" data-width="1920" data-height="1080">
+    <div class="wt-look">
+    <div id="tw-world" class="wt-world" data-layout-allow-overflow>
+      <div class="wt-ground"></div>
+      <svg id="tw-diagram" class="wt-diagram" viewBox="0 0 900 640" data-layout-allow-occlusion></svg>
+      <svg id="tw-over" class="wt-diagram over" viewBox="0 0 900 640" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path id="tw-copy" stroke="#b3b9da" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+        <text id="tw-copy-word" fill="#b3b9da">a copy</text>
+        <rect id="tw-wall" rx="20" stroke="#f2b134" stroke-width="5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+        <text id="tw-wall-word" fill="#f2b134">locked in</text>
+        <path id="tw-virtax" stroke="#eceffa" stroke-width="4" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+      </svg>
+      <div class="wt-app" id="tw-window"><img src="assets/takes/widget/1280-22-kept.png" alt="" /></div>
+      <svg id="tw-tree" class="wt-tree" viewBox="0 0 800 680"></svg>
+      <div id="tw-edge" class="wt-edge"></div>
+    </div>
+    </div>
+    <div class="wt-under"></div>
+    <div id="tw-phases" class="wt-phases column"></div>
+    <div class="wt-origin">drawing · in the window: a stand-in until the take is recorded</div>
+    <div id="tw-above" class="wt-view"><i></i>what you see</div>
+    <div id="tw-behind" class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("twig");
+      const tree = WT.draw(tl, document.getElementById("tw-tree"), WT.tree, 0);
+      document.getElementById("tw-diagram").innerHTML = WT.diagram("wish", 0);
+
+      // The film's own signs, placed by the diagram's own spots.
+      const at = ONE_DIAGRAM.spots("wish");
+      const m = at.machine;
+      const [l, t, r, b] = [m.x - m.w / 2, m.y - m.h / 2, m.x + m.w / 2, m.y + m.h / 2];
+      const wall = document.getElementById("tw-wall");
+      [["x", l - 9], ["y", t - 9], ["width", m.w + 18], ["height", m.h + 18]].forEach(([name, value]) => wall.setAttribute(name, value));
+      document.getElementById("tw-copy").setAttribute("d", `M${r + 9} ${t + 18}H${r + 12}A14 14 0 0 1 ${r + 26} ${t + 32}V${b + 6}A14 14 0 0 1 ${r + 12} ${b + 20}H${l + 20}V${b + 9}`);
+      gsap.set("#tw-wall-word", { attr: { x: r + 38, y: t + 30 } });
+      gsap.set("#tw-copy-word", { attr: { x: r + 38, y: b + 16 } });
+      document.getElementById("tw-virtax").setAttribute("d", `M${at.virtax.x} ${at.virtax.y + 9}h66`);
+
+      // The take's window becomes the small window at the left, and the tree comes beside it.
+      tl.fromTo("#tw-window", { x: 104, y: -260, scale: 1632 / 740 }, { x: 0, y: 0, scale: 1, duration: 0.9, ease: "power3.inOut" }, 0);
+      tl.fromTo("#tw-tree", { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.7, ease: "power2.out" }, 0.25);
+      // "Her wish grows out of it as a thin twig."
+      tree(0.62, S.t2.at, S.t2.end - S.t2.at);
+      tree(1, S.t3.at, 1.6);
+
+      // "So every version runs locked in": the camera goes below the ground.
+      const DOWN = S.t4.at - 0.5;
+      tl.to("#tw-diagram, #tw-over", { opacity: 1, duration: 0.3 }, DOWN);
+      // the diagram has its own ground line, and its first number stands on it
+      tl.to("#tw-edge", { opacity: 0, duration: 0.3 }, DOWN);
+      tl.to("#tw-world", { y: -690, duration: 1.5, ease: "power3.inOut" }, DOWN);
+      tl.to("#tw-above", { opacity: 0, duration: 0.2 }, DOWN + 0.6);
+      tl.to("#tw-behind", { opacity: 1, duration: 0.2 }, DOWN + 0.8);
+      tl.to("#tw-wall", { strokeDashoffset: 0, duration: 1.1, ease: "power2.inOut" }, S.t4.at + 1.4);
+      tl.fromTo("#tw-wall-word", { opacity: 0 }, { opacity: 1, duration: 0.25 }, S.t4.at + 2.2);
+      // "virtax runs whole virtual machines, and can copy one while it runs."
+      tl.to("#tw-virtax", { strokeDashoffset: 0, duration: 0.4, ease: "power2.out" }, S.t5.at + 0.1);
+      tl.to("#tw-copy", { strokeDashoffset: 0, duration: 0.8, ease: "power2.inOut" }, S.t5.at + 2.4);
+      tl.fromTo("#tw-copy-word", { opacity: 0 }, { opacity: 1, duration: 0.25 }, S.t5.at + 3.0);
+      // where we are from now on: the phases of a wish, none begun yet
+      WT.phases(tl, document.getElementById("tw-phases"), "wish", "twig");
+      tl.fromTo("#tw-phases", { opacity: 0 }, { opacity: 1, duration: 0.4 }, S.t5.at + 3.4);
+      tl.set({}, {}, WT.length("twig"));
+      window.__timelines["twig"] = tl;
+    })();
+  </script>
+</template>

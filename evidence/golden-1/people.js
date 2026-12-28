@@ -135,7 +135,8 @@ class Person {
 
   async comes() {
     this.isFilmed = Boolean(FILM) && this.name === YES;
-    this.context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...(this.isFilmed ? film.CONTEXT : {}) });
+    // They go the way without scripts: the pages on `manage`. The widget has its own test, evidence/browser/widget.js.
+    this.context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 }, ...(this.isFilmed ? film.CONTEXT : {}) });
     this.open = await this.tab();
     await goes(this.open, app);
     await this.open.locator(`form[action="/sign-in"] [value="${this.name}"]`).click();

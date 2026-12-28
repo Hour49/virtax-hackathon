@@ -4,6 +4,7 @@
 use super::answers::hidden;
 use super::html::escape;
 use super::who::sign_out_form;
+use super::widget::OLD;
 use super::{Frame, NORMAL_APP, SIGN_OUT};
 use crate::router::{Show, View};
 use yours_core::access::PersonAccess;
@@ -12,15 +13,15 @@ use yours_core::serves::AppVersion;
 use yours_core::text::turns_the_text;
 use yours_core::version::WishWords;
 
-/// Only for the pages with this bar. On a phone everything but the label and "Make a wish" is behind "More".
-/// The attribute `popover` opens and closes that without a script, also with Escape. A browser that doesn't
-/// know it shows everything.
-pub(super) const STYLE: &str = include_str!("whose.css");
-
 /// So many characters of a wish. More would push everything else out of the bar.
 const MOST: usize = 60;
 
 impl Frame {
+    /// On a phone everything but the label and "Make a wish" is behind "More". The attribute `popover` opens and closes
+    /// that without a script, also with Escape. A browser that doesn't know it shows everything.
+    ///
+    /// The links with `OLD` go away when the widget is there. An owner keeps "My wishes": it is their way to the map.
+    ///
     /// The label comes first, so a screen reader says it first too. `has_no_wish`: the ledger says that they have
     /// never made one. If we don't know it, it is `false`.
     pub(super) fn bar(
@@ -32,6 +33,8 @@ impl Frame {
         has_no_wish: bool,
     ) -> String {
         let link = |to: &str, text: &str| format!("<a href=\"{}\">{text}</a>", escape(to));
+        let old =
+            |to: &str, text: &str| format!("<a class=\"{OLD}\" href=\"{}\">{text}</a>", escape(to));
         let mut links = String::new();
         let version = access.map(PersonAccess::version);
         let has_version = version.is_some_and(|version| *version != AppVersion::Main);
@@ -49,16 +52,22 @@ impl Frame {
         };
         let now = self.outside.clock.now();
         if access.is_some_and(|access| access.trial_at(now).is_some()) {
-            links.push_str(&link(&self.try_address(), "Try your new version"));
+            links.push_str(&old(&self.try_address(), "Try your new version"));
         }
-        let wishes = format!("{}/", self.origin("manage"));
+        let wishes = self.manage_address();
         // Whoever has no wish and still uses a version uses the one of somebody else.
         let can_begin = self.settings.has_ai && has_no_wish && version == Some(&AppVersion::Main);
         let button = if can_begin {
             let to = escape(&wishes);
-            format!("<a class=\"button main\" href=\"{to}\">Make a wish</a>")
+            format!("<a class=\"button main {OLD}\" href=\"{to}\">Make a wish</a>")
         } else {
-            links.push_str(&link(&wishes, "My wishes"));
+            let is_owner = self.settings.owners.contains(&session.person);
+            let wishes = if is_owner {
+                link(&wishes, "My wishes")
+            } else {
+                old(&wishes, "My wishes")
+            };
+            links.push_str(&wishes);
             String::new()
         };
         links.push_str(&link(here, "Open again"));
