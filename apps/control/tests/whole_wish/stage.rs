@@ -103,17 +103,16 @@ impl Server {
             };
             fake.add_image(&ImageRef::new(image).unwrap(), Arc::new(app), files);
         };
-        let guest = match settings.package.as_slice() {
-            // guests/team-app/package
-            [package, ..] => {
-                let app = package.parent().unwrap().file_name().unwrap();
-                app.to_str().unwrap()
-            }
-            [] => "class-app",
-        };
-        add(setting("VX_WISH_APP"), app.clone(), guest);
+        // guests/team-app/package, and one for each next contract.
+        let guests = settings.package.iter().map(|package| {
+            let app = package.parent().unwrap().file_name().unwrap();
+            app.to_str().unwrap()
+        });
+        let guests: Vec<_> = guests.collect();
+        let guest = |place: usize, class_app| guests.get(place).copied().unwrap_or(class_app);
+        add(setting("VX_WISH_APP"), app.clone(), guest(0, "class-app"));
         if let Ok(next) = std::env::var("VX_WISH_NEXT_APP") {
-            add(next, app_of("release-2"), "class-app-v2");
+            add(next, app_of("release-2"), guest(1, "class-app-v2"));
         }
         let database = real(&settings).database_image.clone();
         // The database itself is in the container of the machine.

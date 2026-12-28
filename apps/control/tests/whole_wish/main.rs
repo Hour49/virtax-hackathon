@@ -16,6 +16,7 @@ mod line;
 mod many_people;
 mod person;
 mod second_app;
+mod second_update;
 mod stage;
 mod stands;
 #[path = "../whole_update/virtax.rs"]
@@ -447,6 +448,19 @@ async fn a_sentence_becomes_an_app_of_ones_own_in_the_second_app() {
 #[ignore = "needs the images of whole-wish.sh"]
 async fn a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_try() {
     on_the_stage(second_app::fails_its_own_test).await;
+}
+
+/// `whole-wish.sh package-update`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again() {
+    on_the_stage(second_update::builds_a_wish_again).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again() {
+    on_the_stage(second_update::keeps_an_old_version).await;
 }
 
 /// `whole-wish.sh many`.

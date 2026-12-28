@@ -14,6 +14,11 @@
 # the class app: people work in their teams, and then a wish goes from the sentence to the yes, with the
 # answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
 #
+# `whole-wish.sh package-update`: two people of the team app have a wish, and its owner begins release 2, which has contract 2
+# (guests/team-app-v2). One wish comes along. The other one reads a field that has another name there, and is built again
+# with the AI's stored answer to that. Then the same without that answer: its person stays on the old version, on the new
+# tables. Somebody saves all the time.
+#
 # `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, save at the same moments. Nothing may be lost,
 # there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save.
 #
@@ -24,7 +29,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | many]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | package-update | many]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -63,12 +68,13 @@ printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:
     docker build -q -t "$RUN-$first:postgres" - >/dev/null
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
-case $first in package | many) APP=guests/team-app ;; *) APP=guests/class-app ;; esac
+NEXT_APP=
+case $first in package | many) APP=guests/team-app ;; next) APP=guests/team-app NEXT_APP=guests/team-app-v2 ;; comes) APP=guests/class-app NEXT_APP=guests/class-app-v2 ;; *) APP=guests/class-app ;; esac
 docker build -q -t "$RUN-$first:plain" "$APP" >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
-if [ "$first" = comes ]; then
-    docker build -q -t "$RUN-$first:plain" guests/class-app-v2 >/dev/null
+if [ -n "$NEXT_APP" ]; then
+    docker build -q -t "$RUN-$first:plain" "$NEXT_APP" >/dev/null
     printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" | docker build -q -t "$RUN-$first:release-2" - >/dev/null
 fi
 for image in $(docker images --format '{{.Tag}}' "$RUN-$first"); do
@@ -80,9 +86,13 @@ named() { printf '%s@sha256:%s' "$1" "$(printf "$2%.0s" {1..64})"; } # NAME DIGI
 VX_WISH_APP=$(named "${APP#guests/}" a)
 mkdir "$work/releases"
 VX_WISH_NEXT_APP=$(named class-app b)
-if [ "$first" = comes ]; then export VX_WISH_NEXT_APP; else VX_WISH_NEXT_APP=; fi
-OF_PACKAGE=()
-[ "$APP" != guests/team-app ] || OF_PACKAGE=(--package "$APP")
+if [ -n "$NEXT_APP" ]; then export VX_WISH_NEXT_APP; else VX_WISH_NEXT_APP=; fi
+OF_PACKAGE=() PACKAGES='[]' OWNER=teacher-2
+if [ "$APP" = guests/team-app ]; then
+    OWNER=ilse-marrow
+    for one in "$APP" $NEXT_APP; do OF_PACKAGE+=(--package "$one"); done
+    PACKAGES=$(jq -nc --arg root "$ROOT" '[$ARGS.positional[] | "\($root)/\(.)/package"]' --args "$APP" $NEXT_APP)
+fi
 releases/make --to "$work/releases" "${OF_PACKAGE[@]}" --image "release-1=$VX_WISH_APP" ${VX_WISH_NEXT_APP:+--image "release-2=$VX_WISH_NEXT_APP"}
 export VX_WISH_APP
 export CONTROL_CLAUDE_ADDRESS=nobody@example.test
@@ -107,19 +117,20 @@ wish() { # CASE TEST
     mkdir "$its"
     mkdir -m 700 "$its/ai" "$its/ai/scratch" "$its/ai/config"
     echo '{"spent_before_micro_dollars":0}' >"$its/ai/spent.jsonl"
-    case $1 in wrong | unlike) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
+    case $1 in wrong | unlike) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; kept) touch "$its/ai/config/unanswered" ;; esac
     # The cap: `update` has no stored answer about the cards, and both of its wishes ask for one. A question that gets no answer counts with all
     # that was reserved for it, about 2 dollars. With a cap of 5, the update could not ask for the code any more, and would wait for ever.
     # `many` asks for 16 wishes, and each stored answer counts with its price. On a busy computer they take many minutes.
     local cap=10000000 at_once=1 longest=800
+    [ "$first" != next ] || cap=20000000 # as in `update`, and it asks again and again for a wish that has no answer
     [ "$first" != many ] || { cap=40000000; at_once=4; longest=2400; }
     jq --arg its "$its" --argjson cap "$cap" --argjson at_once "$at_once" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
-        --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" --arg package "${OF_PACKAGE[1]:+$ROOT/$APP/package}" \
+        --arg owner "${VX_WISH_NEXT_APP:+$OWNER}" --argjson package "$PACKAGES" \
         '.ledger_file = $its + "/ledger.sqlite" | .releases = $releases
         | .app_image = $app | .database_image = $database
         | if $owner == "" then . else .owners = [$owner] end
-        | if $package == "" then . else del(.school) | .package = $package end
+        | if $package == [] then . else del(.school) | .package = $package end
         | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: $at_once,
             ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: $cap, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
@@ -145,6 +156,11 @@ if [ "$first" = package ]; then
     wish package the_second_app_runs_from_its_package_through_the_live_wiring
     wish waiting-for a_sentence_becomes_an_app_of_ones_own_in_the_second_app
     wish unlike a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_try
+    exit
+fi
+if [ "$first" = next ]; then
+    wish next an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again
+    wish kept an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again
     exit
 fi
 if [ "$first" = many ]; then
