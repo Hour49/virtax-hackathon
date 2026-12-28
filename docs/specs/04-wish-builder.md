@@ -262,7 +262,7 @@ The question counts towards the common spend cap. So it can use up the money for
 - Prompts are files with a version number. A prompt change needs a failing case first.
 - **What may have been paid uses up a try, and what cost nothing waits** (`ModelError` in `core` says which is which).
 
-There are two ways to the AI behind the port `Model`: Anthropic's API with a key, and the Claude Code command `claude -p` (user, 2026-12-24). The way is a setting (`Way`). Time limit, repeats, kept answers, ledger and cap are the same code for both.
+There are two ways to the AI behind the port `Model`: Anthropic's API with a key, and the Claude Code command `claude -p` (the owner's decision, 24 December 2026). The way is a setting (`Way`). Time limit, repeats, kept answers, ledger and cap are the same code for both.
 
 ### The way through `claude -p`
 

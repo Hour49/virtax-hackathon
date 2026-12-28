@@ -1,7 +1,7 @@
 # Wishtree: apps that become yours
 
 An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
-Another app can come as [a package](docs/specs/10-app-packages.md). One has: with [one wish](evidence/team-app-wishes/README.md#on-virtax) on virtax, and [its update](evidence/team-app-update/README.md) in containers only.
+Another app can come as [a package](docs/specs/10-app-packages.md). One has: with [one wish](evidence/team-app-wishes/README.md#on-virtax) on virtax, at the second try, and [its update](evidence/team-app-update/README.md) in containers only, after five runs that didn't pass.
 
 ![A tree, and below the ground the machines that run each person's version](docs/pictures/wishtree.svg)
 
@@ -114,7 +114,7 @@ is noise. The release's own changes should not be blamed on the wish, but a new 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway:** [only the live database](crates/updates/src/switch/mod.rs)
 says whether the switch happened.
 
-**If a wish can't be built again,** its person keeps the old version if [a copy shows](crates/updates/src/old_version/mod.rs) that it is safe for the new data, else gets the normal app.
+**If a wish can't be built again,** its person keeps the old version if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, else gets the normal app.
 
 **An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection.
 [Every data request is checked](crates/access/src/service.rs) against a signed pass for one person, version and machine, and against what virtax says about the caller.
@@ -131,7 +131,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | We need | We use | Code |
 |---|---|---|
 | To test an update on real data | A point of the running database machine, and forks of it. virtax answers before the memory is taken: in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md). So we hold saves until it is ready | [`copy`](crates/updates/src/copy/mod.rs) |
-| To know who is asking | A host service that asks virtax `WhoIs` for the calling machine, before and after it reads a request, because a new fork [can get a removed one's address](spikes/live/README.md) | [`whois.rs`](apps/doorman/src/whois.rs), [`door.rs`](apps/doorman/src/door.rs) |
+| To know who is asking | A host service that asks virtax `WhoIs` for the calling machine, before and after it reads a request, and refuses if the answers differ: a new fork [can get a removed one's address](spikes/live/README.md) | [`whois.rs`](apps/doorman/src/whois.rs), [`door.rs`](apps/doorman/src/door.rs) |
 | A version that starts warm | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. [In one run](evidence/everybody-home/README.md) the machines of four people (test programs) did, and each came back to their wish and the last save. It saved little memory (365 MiB held awake, 322 asleep, 402 when all were back) and took storage: 3,264 MiB, then 4,032 until the end | [`policy`](crates/fleet/src/policy/mod.rs) |
@@ -157,8 +157,7 @@ cargo test
 
 The first command runs our real update code with fake machines and a fake app, an almost empty page: sign in as Mira Lumen,
 open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands and `demo/start` ran
-on 25 December in `ubuntu:24.04` containers with only git, curl and what is named here, and on 28 December in a fresh clone on an eight-core desktop that had the tools.
-Its first build of `cargo test` took two minutes (four jobs, no debug information).
+on 25 December in `ubuntu:24.04` containers with only git, curl and what is named here, and on 28 December in a fresh clone on a desktop that had the tools.
 
 **With Docker and Python 3:**
 
