@@ -30,7 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
-use yours_core::ids::{FormId, ReleaseId, RequestId};
+use yours_core::ids::{FormId, PersonId, ReleaseId, RequestId};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
