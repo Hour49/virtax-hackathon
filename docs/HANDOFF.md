@@ -24,12 +24,12 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 |---|---|
 | Golden path 1, a wish | Passed four times on virtax with a real AI: see below. Offline in every `cargo test`, and in two browsers. `evidence/golden-1/README.md` |
 | Golden path 2, an update | On virtax with a real AI: see below. `evidence/golden-2/README.md` |
-| Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of two runs. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
+| Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of three runs, on 24 and 28 December. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
 | Copy of the live system | **Passed on virtax** in its first stored run (28955c4a, 22:33): 35 checks, and each of 179 answered saves was there once. The first try of the copy was given up after 5.7 s, the second one worked. `evidence/copy-switch/README.md` |
 | Switch, way back, kills with -9 | **Passed on virtax** on 25 December: a test program killed in one run (4100bce4, 01:12), after two red ones, and the real `control` in two runs (06:37 and 07:18): see below |
 | The doorman: who is calling? | **Two stored runs on virtax,** at 28955c4a with the same script: red on 24 December, 22:26 (61 ok, 2 failed, load 86 to 121), green in its one repeat on 25 December, 02:41 (61 ok, 0 failed, load 16 to 22). An address that changes its machine during a request was tested once, in the second. What 4 of 20 requests got in the first is still not known. `evidence/doorman/README.md` |
 | Power cuts of a machine | 8 of 8 on virtax, one run: every answered save was there. **That is not the server's power:** see below. `evidence/power-cuts/` |
-| Attacks (#37) | 31 scenes, 15 of them on virtax: 26 are stopped and we show by what, 3 don't show what stops them, 2 still work. `evidence/attacks/README.md` |
+| Attacks (#37) | 31 scenes, 15 of them on virtax: 26 are stopped and we show by what, 3 don't show what stops them, 2 still work. The nine of `live.sh` ran again on 28 December, each as expected. `evidence/attacks/README.md` |
 | First tests 1 and 3 (G1, G2, G4) | Yes. In test 3 one wish survived the real Pixelfed update in a fork on virtax. Scripts did it, not our product. `spikes/live/README.md` |
 | First test 2 (G3) | **6 of 10 wishes survived** the move to release 2. The goal was 9. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
 | Ten wishes through our own builder | 9 of 10 came out. Two judges: 30 to 33 of 40 lines right, 2 or 3 of 10 wishes right in every line. Never say the first without the second |
@@ -82,7 +82,7 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 1. The doorman once more, at 28955c4a with the old script: done, it passed on 25 December, 02:41. 2. The two short checks of #317: done, both passed in the night to 25 December (#368). 3. The switch, once: done, it passed on 25 December, 01:12. 4. One fork that sleeps 12 times (#297). 5. A wish made in the product goes through an update (#328): done, it passed on 25 December, 02:52, in one run at 42a5c81f. The AI rebuilt the wish (`evidence/golden-1/README.md`).
 6. The power cuts, 26 December. 7. One more normal update run with batch 15 in it: done, it passed on 25 December, 01:21 (run 14, 4100bce4). 8. The filmed update: done, the run passed and the film is complete, 25 December, 06:18 (run 15, e158c5e6). Whether the film is used is decided after it was looked at. The reserves are Saturday, 26 December, about 14:00, and Sunday, 27 December, 10:00.
    Without a good film by Sunday, 16:00, the film uses the stored pages of run 10. A real kill of `control` on camera (#387) comes by Sunday, 18:00, else it is not in the opening.
-9. What the memory in the database's point buys (#327). 10. Golden path 3 and the live attacks again, 30 December. No day yet: #209, and two forks.
+9. What the memory in the database's point buys (#327). No day yet: #209, and two forks.
 - **After each update run somebody runs `evidence/history/check.py` by hand** and stores its output. The script does it itself only after the film (#344).
 - **Don't press Ctrl-C twice in a live script:** a second one shortly after the first ends it without cleaning up. The repair for all of them comes after the filmed run.
 - The update runs start only with a load under 40 (one minute). No second try after a red run before its cause is known. No live run starts on the ledger of an older program, and no script opens the ledger of a running `control`.
