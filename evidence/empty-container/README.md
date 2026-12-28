@@ -21,7 +21,7 @@ evidence/empty-container/run.sh      # needs Linux, Docker and git. About 15 min
 
 - It is one run on one computer. The times are not for comparing.
 - The clone came from a copy of this checkout and not from GitHub, because the repository was still private.
-- The update in the offline program was not clicked through in this container.
+- The update in the offline program was not clicked through in this container, and number 3 of the README's "Check us in five minutes" was not run.
 - The container has a Docker of its own inside and runs with `--privileged`. A usual computer has neither.
 - Before the attacks, `run.sh` also installs the system's libraries for the two browsers (`npx playwright-core install-deps`). It did not try without them.
 - Nothing here ran on virtax.

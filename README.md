@@ -33,7 +33,7 @@ cd virtax-hackathon
 demo/start
 ```
 
-It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test is real: the check has to fail without the wish and pass with it.
+It plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test is real: the check has to fail without the wish and pass with it.
 Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm.** The first copy of a version costs about as much memory
@@ -156,21 +156,21 @@ cargo test
 ```
 
 The first command runs our real update code with fake machines and a fake, almost empty app: sign in as Mira Lumen,
-open "My wishes", then "Updates", type `offline-2` and press "Begin". What needs no virtax ran
-on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([output](evidence/empty-container/README.md)). On 4 processors of a `Ryzen 7 9800X3D`, the first build of all tests took 3 minutes and 14 GiB of disk.
+open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands (no clicks), the attacks below and the first two checks above ran
+on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([output](evidence/empty-container/README.md)). After the downloads, on 4 processors of a `Ryzen 7 9800X3D`, the first build of all tests took 3 minutes and 14 GiB of disk.
 
 **With Docker and Python 3:**
 
 ```bash
-# the attacks that need no virtax. Needs Rust, gcc, jq, Node and the browsers of evidence/browser too
+# the attacks. Needs Rust, gcc, jq, Node and the browsers of evidence/browser too
 evidence/attacks/run.sh
 ```
 
 It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 
-**On real virtax:** [infra](infra/README.md) puts it into a VM on Linux with KVM and about 11 GiB of free memory. Then
+**On real virtax:** [infra](infra/README.md) puts it into a VM with KVM and about 11 GiB of free memory. Then
 [`evidence/golden-1/live.sh`](evidence/golden-1/README.md#how-it-is-run) goes from a sentence to a yes (with `claude -p`, on your own plan), [`apps/control/tests/golden-2-live.sh`](evidence/golden-2/README.md) runs the whole update
-(`AI=claude` lets the AI build wishes again), and [`apps/control/tests/golden_3/live.sh`](evidence/golden-3/README.md) the hostile version. All need Docker, Rust, gcc and jq, too.
+(`AI=claude` lets the AI build wishes again), and [`apps/control/tests/golden_3/live.sh`](evidence/golden-3/README.md) the hostile version. All need Docker, Rust, gcc and jq.
 
 ## What doesn't work
 

@@ -13,8 +13,9 @@ ROOT=$(cd "$HERE/../.." && pwd)
 NAME=empty-container-$$-$RANDOM
 IMAGE=ubuntu:24.04
 work=$(mktemp -d)
-clean() {
-    local code=$?
+clean() { # [CODE]: the exit code after a signal
+    local code=${1:-$?}
+    trap '' HUP INT TERM # once it cleans up, nothing stops it
     trap - EXIT
     docker rm -f -v "$NAME" >/dev/null 2>&1 || true
     rm -f "${work:?}/repository.bundle"
@@ -22,8 +23,9 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
+trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 commit=$(git -C "$ROOT" rev-parse HEAD)
 # Before the result file is there. The container gets the commit only.
