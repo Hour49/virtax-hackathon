@@ -129,6 +129,7 @@ fn split(address: &str, here: &str) -> (String, String) {
     (host.to_owned(), format!("/{path}"))
 }
 
+#[derive(Clone)]
 pub struct Person {
     address: SocketAddr,
     cookies: BTreeMap<String, BTreeMap<String, String>>,
