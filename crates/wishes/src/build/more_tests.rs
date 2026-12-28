@@ -209,6 +209,7 @@ fn with_worlds(
     let answers = answers.iter();
     let answers =
         answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
+    let answers = answers.chain([Recording::okay()]);
     let model = Arc::new(FakeModel::new(answers.collect()));
     let dialer = Arc::new(CutOff {
         platform: platform.clone(),
@@ -268,10 +269,10 @@ impl Setup {
         row.unwrap().unwrap().state
     }
 
-    /// The questions that built the wish, without the one about cards after them.
+    /// The questions that built the wish, without "Is it okay?" before them and the one about cards after them.
     fn asked(&self) -> Vec<Question> {
         let mut asked = self.model.asked();
-        asked.retain(|question| question.prompt != "wish-cards");
+        asked.retain(|question| !["wish-okay", "wish-cards"].contains(&question.prompt.as_str()));
         asked
     }
 
@@ -327,7 +328,7 @@ fn a_wish_that_waits_says_where_and_why() {
     // It takes minutes, so a program has to be able to give it to another thread.
     fn can_move(_: &impl Send) {}
     can_move(&start);
-    let why = "check-1: the service is busy".to_owned();
+    let why = "okay-1: the service is busy".to_owned();
     assert_eq!(run(start), Err(NotYet::Later { why }));
     assert_eq!(setup.state(), WishState::Asked);
 
@@ -336,7 +337,7 @@ fn a_wish_that_waits_says_where_and_why() {
     let other = StepState::Done(json!({ "app": 7 }));
     run(setup.ledger.set_step(&operation("notes"), 0, &other)).unwrap();
     let why = setup.go_on();
-    assert!(why.starts_with("check-1: app: "), "{why}");
+    assert!(why.starts_with("okay-1: app: "), "{why}");
     assert_eq!(setup.model.asked(), asked);
 }
 
@@ -546,7 +547,7 @@ fn a_check_that_types_into_a_list_of_the_app_is_written_again() {
     let end = run(setup.builder.start(wish()));
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
     assert_eq!(setup.state(), WishState::Building);
-    let input = &setup.model.asked()[1].input;
+    let input = &setup.asked()[1].input;
     let what = format!("WHY IT CANNOT BE USED ===\n{NOT_TYPED}\n");
     assert!(input.ends_with(&what), "{input}");
 }
@@ -658,7 +659,7 @@ fn a_change_whose_answer_nobody_would_see_uses_its_try() {
 
     let (end, setup) = not_shown_in(1..=3);
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
-    assert_eq!(setup.model.asked().len(), 1);
+    assert_eq!(setup.asked().len(), 1);
 }
 
 /// Nothing of the version has run before `/health`, so it is not at fault, however often that happens.
@@ -725,11 +726,15 @@ fn a_paid_question_without_an_answer_uses_up_its_try() {
                 setup.model.faults.next((), error.clone());
             }
         };
-        let [check, code] = [setup(), setup()];
-        gives_nothing(&check);
+        let [check, code] = [with_runs(&[], |_, check| without_the_wish(check)), setup()];
+        // The question about the test has no recorded answer, so this wish waits until then. It is okay already.
         let end = run(check.builder.start(wish()));
+        assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+        assert_eq!(check.asked().len(), 1, "{error}");
+        gives_nothing(&check);
+        let end = run(check.builder.go_on(&wish().version));
         assert_eq!(end, Ok(End::No(No::NoAnswer)), "{error}");
-        assert_eq!(check.model.asked().len(), 3, "{error}");
+        assert_eq!(check.asked().len(), 1 + 3, "{error}");
         let what = "WHY IT CANNOT BE USED ===\nThere was no answer.\n";
         assert!(check.last_input().ends_with(what), "{}", check.last_input());
 
@@ -804,7 +809,7 @@ fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
     let why = "Scene 1, step 2: more than one thing on the page fits.".to_owned();
     assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     // Until then, the writer of the code had its three tries.
-    assert_eq!(setup.model.asked().len(), 4);
+    assert_eq!(setup.asked().len(), 4);
     assert_eq!(setup.state(), WishState::NotBuilt);
 }
 

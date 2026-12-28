@@ -33,6 +33,8 @@ pub struct Porter {
     model: Arc<FakeModel>,
     /// Whoever waits has the words of their wish as a name.
     pub turns: Turns,
+    /// The same for "Is it okay?" alone. That question is in nobody's way until a test holds it here, and `came` doesn't have it.
+    pub okay: Turns,
     since: Instant,
     came: Mutex<Vec<Came>>,
     bad: Mutex<BTreeMap<String, Bad>>,
@@ -43,6 +45,7 @@ impl Porter {
         Self {
             model,
             turns: Turns::default(),
+            okay: Turns::default(),
             since: Instant::now(),
             came: Mutex::default(),
             bad: Mutex::default(),
@@ -87,6 +90,10 @@ impl Model for Porter {
                 return self.model.ask(question).await;
             }
             let wish = wish_of(question);
+            if question.prompt == "wish-okay" {
+                self.okay.turn(wish.as_str()).await;
+                return self.model.ask(question).await;
+            }
             self.came.lock().unwrap().push(Came {
                 wish: wish.clone(),
                 at: self.since.elapsed().as_secs(),

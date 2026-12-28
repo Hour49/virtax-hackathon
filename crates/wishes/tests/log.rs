@@ -139,7 +139,8 @@ fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&s
     });
     let codes = (1..).zip(codes);
     let codes = codes.map(|(number, code)| Recording::new("wish-code", code).on_try(number));
-    let mut answers = vec![Recording::new("wish-check", CHECK).on_try(1)];
+    let mut answers = vec![Recording::okay()];
+    answers.push(Recording::new("wish-check", CHECK).on_try(1));
     answers.extend(codes);
     answers.extend(cards.map(|cards| Recording::new("wish-cards", cards)));
     let model = Arc::new(FakeModel::new(answers));
@@ -311,7 +312,7 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
     for parts in [
         [
             "wish=ai-refuses",
-            "step=\"check-1\"",
+            "step=\"okay-1\"",
             "AI: refused the question",
         ],
         [
@@ -340,7 +341,7 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         ],
         [
             "wish=step-unread",
-            "step=\"check-1\"",
+            "step=\"okay-1\"",
             "what the steps say can't be read",
         ],
         // From the page, which only looks.

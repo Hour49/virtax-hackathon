@@ -551,7 +551,8 @@ fn left_after(so_far: usize, is_there: fn(&str) -> bool) -> Setup {
 #[test]
 fn a_wish_from_before_this_step_ends_without_cards() {
     for so_far in 0..=8 {
-        let setup = left_after(so_far, |name| name != "cards");
+        // The question if a wish is okay came after this one, so such a plan has neither.
+        let setup = left_after(so_far, |name| name != "cards" && !name.starts_with("okay-"));
         let made = checked(setup.go_on());
         assert_eq!(made.cards, Cards::default(), "{so_far}");
         assert_eq!(asked(&setup), [], "{so_far}");
@@ -562,7 +563,9 @@ fn a_wish_from_before_this_step_ends_without_cards() {
 /// Only the step about cards may be missing. A plan without another one is not ours to guess at.
 #[test]
 fn a_wish_with_another_plan_waits() {
-    let setup = left_after(3, |name| name != "cards" && name != "code-3");
+    let setup = left_after(3, |name| {
+        !["cards", "code-3"].contains(&name) && !name.starts_with("okay-")
+    });
     let end = setup.go_on();
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
     assert_eq!(setup.questions(), []);
