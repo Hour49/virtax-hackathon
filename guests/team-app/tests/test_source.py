@@ -60,6 +60,10 @@ class SourceTests(unittest.TestCase):
         self.assertLess(sum(p.stat().st_size for p in files), 150 * 1024)
         self.assertLess(max(len(p.read_text().splitlines()) for p in files), 1000)
 
+    def test_no_page_transition_that_ends_the_tab_in_a_frame(self):
+        # Chromium 159 crashes with it when the app is in a frame, and Wishtree shows every app in one: evidence/browser/team-app-framed.js.
+        self.assertNotIn('@view-transition', (APP / 'public/app.css').read_text())
+
     def test_server_settings(self):
         apache = (APP / 'config/apache.conf').read_text()
         for key in ('StartServers', 'MinSpareServers', 'MaxSpareServers', 'MaxRequestWorkers', 'ServerLimit'):
