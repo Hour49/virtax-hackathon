@@ -91,7 +91,8 @@ class ARunThatPassed(unittest.TestCase):
     def test_the_row_points_to_the_newest_run_in_these_words_only(self):
         right = the_readme(PASSED.format(NEW))
         for words in ("", " The newest run passed too.", " The newest run, counted apart, passed too.", NEWEST_APART * 2, NEWEST_APART.replace("counted apart", "the seventh"),
-                      NEWEST_APART.replace("#what-doesnt-work", RUNS), f"{NEWEST_APART[:-1]}, so seven times."):
+                      NEWEST_APART.replace("#what-doesnt-work", RUNS), f"{NEWEST_APART[:-1]}, so seven times.",
+                      f"{NEWEST_APART} It passed a seventh time.", f"{NEWEST_APART} That is one more pass."):
             with self.subTest(words):
                 code, said = asks(a_run(), replaced(right, (NEWEST_APART, words)))
                 self.assertEqual(code, 1, said)

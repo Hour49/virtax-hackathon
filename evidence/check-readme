@@ -279,6 +279,9 @@ def an_update(root, row):
     apart = max(runs.normal) in runs.since and not fill.IN_PIECES.search(text(max(runs.normal)))
     if (row.count(NEWEST_APART), len(re.findall("newest", row, re.I))) != (apart, apart):
         raise Wrong(f'the newest run {"passed and is counted apart, so the row has to say" if apart else "is none that passed and has a sentence of its own, so the row may not say"} "{NEWEST_APART}"')
+    # A pass more could also be said without a number: "it passed a seventh time".
+    if more := re.findall(r"\bpass\w*.{0,30}", re.sub(r"\bPassed [\w-]+ times\b|\bbetween the passes\b|\bdid not pass\b|\blast of these passes\b", "", row.replace(NEWEST_APART, "")), re.I):
+        raise Wrong(f'the row says once how often it passed, and here it says it again: "{more[0]}"')
     return [
         Count("Passed {}", [runs.that_passed()]),
         Count("always with the same {} wishes and release", [always_the_same(root, runs.passed, runs.since)]),
