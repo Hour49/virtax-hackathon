@@ -11,7 +11,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), OF: Record<'wish' |
 let state: 'wish' | 'update' = 'wish', i = 0, about: 'what' | 'why' | 'fails' = 'what', narrow = false
 const p = new Follow(1, draw, calm, 9)
 function draw(): void { svg.innerHTML = oneDiagram(state, p.value, { narrow, okay: OKAY_IS_IN }) }
-/** Where a phase is done, in the drawing. "Is it okay?" stands between two others, at 1.5. */
+/** Where a phase is done, in the drawing. "Checking your wish" stands between two others, at 1.5. */
 const place = (n: number): number => OKAY_IS_IN && state === 'wish' ? [1, 1.5, 2, 3, 4, 5][n]! : n + 1
 function tell(): void {
   const all = OF[state], part = all[i]!; say(title, `${i + 1}. ${part.name}`); say(text, part[about]); code.href = REPO + part.code
@@ -32,6 +32,7 @@ for (const r of document.querySelectorAll<HTMLInputElement>('#how input[name=sta
 for (const r of document.querySelectorAll<HTMLInputElement>('#how input[name=about]')) r.addEventListener('change', () => { about = r.value === 'why' ? 'why' : r.value === 'fails' ? 'fails' : 'what'; tell() })
 next.addEventListener('click', () => { if (i < OF[state].length - 1) go(i + 1); else switchTo(state === 'wish' ? 'update' : 'wish') })
 new ResizeObserver(() => { const small = svg.parentElement!.getBoundingClientRect().width < 620; if (small !== narrow || !svg.hasAttribute('viewBox')) { narrow = small; set(svg, { viewBox: `0 0 ${boxOf(small).join(' ')}` }) } draw() }).observe(svg.parentElement!)
+find('#see-update', HTMLAnchorElement).addEventListener('click', () => switchTo('update'))
 // A place in the picture, for the tests: "update 3"
 addEventListener('how', (e) => { const [which, n] = String((e as CustomEvent).detail).split(' '); switchTo(which === 'update' ? 'update' : 'wish'); go(Math.min(OF[state].length, Math.max(1, Number(n))) - 1); p.to(p.target, true) })
 switchTo('wish')

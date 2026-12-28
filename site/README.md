@@ -1,6 +1,6 @@
 # The website
 
-From top to bottom: one wish on one tree beside the app with its button (`#wish`), one diagram of how it works (`#how`), the walls with the 31 attacks (`#safe`), a second example that plays two stored runs on virtax machine by machine (`#run`), and what we have besides. No server is needed: it is a folder of files.
+From top to bottom, first for everybody: one wish on one tree beside the app with its button (`#wish`), what an update does to a version (`#update`), one diagram of how it works (`#how`), what the AI gets and who can see what (`#info`), the walls with the 31 attacks (`#safe`), a second app (`#any`) and what doesn't work (`#against`). Then for engineers (`#engineers`): two stored runs on virtax, machine by machine (`#run`), a kill of our server (`#kill`), and how to check us and run it (`#yours`). No server is needed: it is a folder of files.
 
     cd site && npm ci --ignore-scripts
     npm run build                     # types, then dist/

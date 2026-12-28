@@ -229,7 +229,7 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
   .switch { margin: 14px 0; }
   .counts li { grid-template-columns: 1fr; gap: 8px; padding: 16px 0; }
   pre { font-size: 13px; }
-  .more { display: none; }
+  .more:not(details) { display: none; }
   #above.tight { top: 52px; }
   #test-now { padding-right: 112px; }
   .pair { grid-template-columns: 480px 480px; }

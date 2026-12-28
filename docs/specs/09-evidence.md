@@ -540,8 +540,8 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
 one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
-"Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them." is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. `evidence/site/test_fill.py` looks for the two
-steps of the pause in the stored ledgers of these two runs (runs 16 and 17 of golden path 2). A third update has had it since, run 18 on 28 December; the sentence names its day, so it stays true. **No test notices when a kill run with the pause is stored:** then this sentence and the one before it go from all three.
+"Updates on virtax have had that pause since 25 December 2026, and nothing was killed in them." is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. `evidence/site/test_fill.py` looks for the two
+steps of the pause in the stored ledgers of these two runs (runs 16 and 17 of golden path 2). A third update has had it since, run 18 on 28 December. The sentence has no number, so a new update without a kill leaves it true. **No test notices when a kill run with the pause is stored:** then this sentence and the one before it go from all three.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
