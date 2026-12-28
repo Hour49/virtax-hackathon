@@ -2,6 +2,11 @@
 
 An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
+![Wishtree: a tree above the ground line, and below it the machines that run each person's version](docs/pictures/wishtree.svg)
+
+*A drawing. Above the line is what a person sees: the app, with a wish on each coloured branch. Below it is what runs for them: our server,
+a virtual machine for each version, the doorman and the database. The people and their wishes are those of our update runs on virtax, where test programs played them.*
+
 Ask for a change in plain words, and an AI writes your own version of the app. When the app is updated, virtax takes a snapshot of the running database machine,
 with its memory. Each version's pages and saves are compared on forks of it, and nobody lands on one that failed. In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
 [3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), and each of 32 confirmed saves was there once. That every version comes along is our goal
@@ -95,6 +100,11 @@ That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such me
 in [five worlds](crates/updates/src/compare/step.rs): the old app twice and once with the wish, the new app without and with it. Differences between the first two
 are noise. The release's own changes should not be blamed on the wish, but a new page is: two of the seven mistakes above.
 
+![An update behind the app: the snapshot, five worlds, how each wish ended, the switch, and every machine of the run](docs/pictures/update.svg)
+
+*A drawing. How the wishes ended and the row of machines are those of [the last update on virtax that passed](evidence/golden-2/results/golden-2-2026-12-25-072530.txt),
+read from its files by [the script that draws it](docs/pictures/README.md). Test programs were the people and the owner. The kills at the mark are those of [other runs](evidence/kill-switch/README.md).*
+
 **None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
 compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
 or let [an AI rewrite a patch](https://github.com/with-fh/forkhub) for each release. We put them together for many people's versions of one live app,
@@ -114,6 +124,10 @@ So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 
 **An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection. For each page it gets a signed pass that names person, version and machine, and ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
+
+![Who is calling: a request for one's own rows goes through the doorman, and one for another person's rows is refused](docs/pictures/request.svg)
+
+*A drawing of what [the runs with a hostile version](evidence/golden-3/README.md) test. Whose machine asks for whose rows is our choice for the picture.*
 
 **If virtax doesn't answer in time, a machine may exist or not:** a [result of its own](crates/core/src/ports/platform.rs), `Unknown`, and we look for our labels before creating another.
 
