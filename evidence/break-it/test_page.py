@@ -217,8 +217,9 @@ class Attacks(unittest.TestCase):
     def test_it_says_that_x10_works_in_a_machine_that_people_share(self):
         note = everything().page.one("data-note", "shared").text
         self.assertIn("X10", note)
-        # Nobody can share a version yet, so the page may not sound as if it were open.
-        self.assertIn("sharing will need a review first. It is not open yet.", note)
+        # A branch can be shared, and a machine never is (docs/specs/13-shared-branch.md).
+        self.assertIn("whoever uses another person's change gets a machine of their own.", note)
+        self.assertNotIn("not open yet", note)
         only_virtax = Made("--attacks", ON_VIRTAX)
         self.assertEqual(only_virtax.page.marked("data-note", "shared"), [])
 
