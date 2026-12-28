@@ -35,8 +35,8 @@ const look = () => {
   const light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement && x.id !== 'run') return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
   const found = []
-  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.part h3,.part .abouts span,.walls b,.switch span,.counts b,.wipe .tag,pre code')) {
-    if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
+  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.part h3,.part .abouts span,.walls b,.walls small,.more summary,.switch span,.counts b,.wipe .tag,pre code')) {
+    if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim() || (e.closest('details:not([open])') && !e.closest('summary'))) continue
     const r = e.getBoundingClientRect(); if (r.width < 2) continue
     const range = document.createRange(); range.selectNodeContents(e); const t = e.matches('button,.strip,#ground span') ? r : range.getBoundingClientRect(), c = rgb(getComputedStyle(e).color), a = light(c), b = light(behind(e, r))
     found.push({ name: e.id || e.className || e.tagName, says: e.textContent.trim().slice(0, 40), x: t.left, y: t.top, r: t.right, b: t.bottom, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), size: parseFloat(getComputedStyle(e).fontSize), box: e.closest('#zoom,.time,.app')?.className ?? '', part: !!e.closest('.part') })

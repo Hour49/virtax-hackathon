@@ -37,7 +37,7 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
 
 /* Safety: each attack is a root that grows towards what isn't theirs, and it runs against one of the walls. */
 {
-  const scenes = ATTACKS, GAP = 1.1, rows = WALLS.map((w) => find(`[data-wall=${w}]`, HTMLElement)), range = el('attack', HTMLInputElement), off = el('off', HTMLInputElement), said = el('attack-words', HTMLElement), held = el('attack-held', HTMLElement), file = el('attack-file', HTMLAnchorElement)
+  const scenes = ATTACKS, GAP = 1.1, rows = WALLS.map((w) => find(`[data-wall=${w}]`, HTMLDetailsElement)), range = el('attack', HTMLInputElement), off = el('off', HTMLInputElement), said = el('attack-words', HTMLElement), held = el('attack-held', HTMLElement), file = el('attack-file', HTMLAnchorElement)
   let at = 0, opened = 0, closing = false
   const passes = (i: number): boolean => scenes[i]!.state === 'still-works' || (off.checked && scenes[i]!.state === 'stopped')
   const field = new Field(el('attacks', HTMLCanvasElement), () => {
@@ -63,9 +63,15 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   const tell = (): void => {
     const s = scenes[at]!, open = passes(at); range.value = String(at + 1); range.setAttribute('aria-valuetext', `${at + 1} of ${scenes.length}: ${s.words}`); say(said, s.words); file.href = REPO + s.file
     say(held, `${s.state === 'still-works' ? `Still works. ${s.by}` : s.state === 'not-shown' ? `${s.by} So we can’t show what stops it.` : off.checked ? `It goes through when this is taken away: ${s.by}.` : `Stopped: ${s.by}.`} ${s.virtax ? 'On virtax.' : 'With a stand-in for virtax.'}`)
-    WALLS.forEach((w, k) => rows[k]!.classList.toggle('on', w === s.wall)); held.classList.toggle('bad', open); field.ask()
+    held.classList.toggle('bad', open); field.ask()
   }
-  const go = (i: number): void => { at = (i + scenes.length) % scenes.length; tell() }
+  const go = (i: number): void => { at = (i + scenes.length) % scenes.length; rows[WALLS.indexOf(scenes[at]!.wall)]!.open = true; tell() }
+  // Only one wall is open at a time (they share a name). Whoever opens one sees its first attack.
+  WALLS.forEach((w, k) => {
+    const n = scenes.filter((s) => s.wall === w && s.state === 'still-works').length, row = rows[k]!
+    if (n) { const still = document.createElement('small'); still.textContent = n === 1 ? '1 attack still works' : `${n} attacks still work`; row.querySelector('summary')!.append(still) }
+    row.addEventListener('toggle', () => { if (row.open && scenes[at]!.wall !== w) { at = scenes.findIndex((s) => s.wall === w); tell() } })
+  })
   range.addEventListener('input', () => go(Number(range.value) - 1)); el('attack-next', HTMLButtonElement).addEventListener('click', () => go(at + 1)); el('attack-back', HTMLButtonElement).addEventListener('click', () => go(at - 1))
   off.addEventListener('change', () => { opened = 1; closing = !off.checked; tell(); field.run(2.2) })
   tell()

@@ -97,7 +97,7 @@ function drawWords(l: Layout, m: Moment): void {
   if ((high || (!l.wide && !first && l.ground < l.H * 0.62)) && waits && into.value < 0.5) below.append(turn); else if (turn.parentElement !== above) above.append(turn)
   // On a phone in "Both" it stands on the ground line, because the room below is for the machines.
   below.classList.toggle('small', l.short && !high)
-  for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'Doorman'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: l.wide ? dark : 0 }) }
+  for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'The door'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: l.wide ? dark : 0 }) }
 }
 function drawDoors(l: Layout, m: Moment): void {
   const dark = clamp((l.H - l.ground - 200) / 120), live = l.wide || tests.target < 0.5, inUpdate = m.beat.run === 'update', five = m.beat.step === 'Compare' && m.beat.who !== 'cai' && m.beat.who !== undefined

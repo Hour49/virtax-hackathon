@@ -59,7 +59,7 @@
 <section class="part deeper safe" id="safe" aria-labelledby="safe-title">
   <div class="tell">
     <h2 id="safe-title">Nobody reads the code. So we lock it in.</h2>
-    <p>An AI writes each version. It can make mistakes, or be tricked by a text in the app. So bad code must not be able to reach anything.</p>
+    <p>The AI can make mistakes, or be tricked by a text in the app. So bad code must not be able to reach anything.</p>
     <p>We let a hostile version of the app try 31 attacks. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.</p>
     <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
     <p class="small">15 ran on virtax, 16 with a stand-in for it.</p>
@@ -69,10 +69,10 @@
     <div class="said"><p class="words-of" id="attack-words" aria-live="polite"></p><p id="attack-held"></p><p class="small"><button type="button" id="attack-back" aria-label="The attack before">Before</button><button type="button" id="attack-next" aria-label="The next attack">Next</button><a id="attack-file" href="#">The raw output</a></p></div>
   </div>
   <ol class="walls">
-    <li data-wall="room"><b>A locked room</b><p>Each version has a virtual machine of its own: no internet, no way to the database, no other version.</p></li>
-    <li data-wall="door"><b>One door</b><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out.</p></li>
-    <li data-wall="page"><b>Our page around the app</b><p>The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: it takes a teacher’s next click.</p></li>
-    <li><b>The test, and you</b><p>The test checks what your words say, and you try it before your yes.</p></li>
+    <li><details name="wall" data-wall="room" open><summary><b>A locked room</b></summary><p>Each version has a virtual machine of its own: no internet, no way to the database, no other version.</p></details></li>
+    <li><details name="wall" data-wall="door"><summary><b>One door</b></summary><p>Data comes only through our server. virtax says which machine asks, a signed pass says for whom, and only what this person may see comes out.</p></details></li>
+    <li><details name="wall" data-wall="page"><summary><b>Our page around the app</b></summary><p>The app is shown in a closed frame, so it can’t press our buttons. One attack here still works: it takes a teacher’s next click.</p></details></li>
+    <li><details name="wall"><summary><b>The test, and you</b></summary><p>The test checks what your words say, and you try it before your yes.</p></details></li>
   </ol>
 </section>
 
@@ -124,7 +124,8 @@
     <p>An app comes to Wishtree as a package, with rules for who may see and change what. Tidewater is our second one: 60 invented people prepare a festival. One of them, Gustav, asks:</p>
     <p class="note">On the People page, show me next to each person how many open tasks they have and how many of those are late, like “3 open, 1 late”. Whoever has the most open tasks comes first, and people with the same number go by name.</p>
     <button type="button" class="go" id="any-make">Make this wish</button>
-    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, in containers. On virtax another wish of this app passed at the second run, with test programs as the people. An update of this app has passed in containers only, after five runs that didn’t. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p>
+    <p class="small">A real AI wrote a test from these words, and then the change. It passed at the first try, in containers.</p>
+    <details class="more"><summary>How another wish and an update went</summary><p class="small">On virtax another wish of this app passed at the second run, with test programs as the people. An update of this app has passed in containers only, after five runs that didn’t. <a id="any-raw" href="https://github.com/Hour49/virtax-hackathon/blob/main/evidence/team-app-wishes/README.md">All three wishes</a></p></details>
   </div>
   <figure class="wipe" id="wipe">
     <div><img src="/tidewater-before.webp" width="1440" height="900" loading="lazy" alt="The People page: 19 people by name, each with their job and team."><i><img src="/tidewater-after.webp" width="1440" height="900" loading="lazy" alt="The same page with the wish: under each job stands a line such as 5 open, 1 late, and whoever has the most open tasks comes first."></i><b class="tag with">With the wish</b><b class="tag without">Before</b><u class="knob"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5 3 10l4.5 4.5M12.5 5.5 17 10l-4.5 4.5"/></svg></u></div>
