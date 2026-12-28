@@ -109,7 +109,7 @@ async function keys(b, browser) {
 }
 async function motion(b, browser) {
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), at = () => p.locator('#at').inputValue()
-  await p.clock.install({ time: 0 }); await p.clock.pauseAt(1000); await p.goto(url); const a = await at(); await p.clock.runFor(1900); ok(a === await at(), `${browser}: the story moves before two seconds`)
+  await p.clock.install({ time: 0 }); await p.clock.pauseAt(3_600_000); await p.goto(url); const a = await at(); await p.clock.runFor(1900); ok(a === await at(), `${browser}: the story moves before two seconds`)
   await p.clock.runFor(1500); ok(a !== await at(), `${browser}: the story doesn't begin by itself`)
   await p.mouse.click(700, 560); await p.clock.runFor(100); const c = await at(); await p.clock.runFor(700); ok(c === await at(), `${browser}: the story goes on after a touch`); ok(await p.locator('#play').getAttribute('aria-label') === 'Play', `${browser}: the button doesn't say that it stands`); await p.close()
   const q = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await q.goto(url); await q.waitForTimeout(300); const still = await q.screenshot(); await q.waitForTimeout(2600); ok(still.equals(await q.screenshot()), `${browser}: with reduced motion something moves`); await q.close()
