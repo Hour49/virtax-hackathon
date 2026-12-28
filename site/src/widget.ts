@@ -7,7 +7,7 @@ const press = (go: string, words: string, kind = ''): string => `<button type="b
 const panel = (title: string, body: string, kind = ''): string => `<section class="panel ${kind}" role="group" aria-labelledby="popup"><h2 id="popup" tabindex="-1">${title}</h2>${kind ? '' : `<button type="button" class="x" data-go="shut" aria-label="Close">${X}</button>`}${body}</section>`
 const tab = (words: string, sign = WAND, kind = ''): string => `<button type="button" class="tab ${kind}" data-go="open">${sign}<span>${words}</span></button>`
 const field = '<p class="field-of"><span id="typed"></span><i aria-hidden="true"></i></p>'
-const STEPS = [...(OKAY_IS_IN ? ['Is it okay?'] : []), 'Building', 'Ready: try it'], DONE: Record<string, string> = { 'Is it okay?': 'It is okay' }
+const STEPS = [...(OKAY_IS_IN ? ['Is it okay?'] : []), 'Building', 'Ready: try it'], DONE: Record<string, string> = { 'Is it okay?': 'We checked what your wish is for' }
 const steps = (now: string): string => { const at = STEPS.indexOf(now); return `<ol class="steps">${STEPS.map((x, i) => `<li class="${i < at ? '' : i === at ? 'now' : 'later'}">${i < at ? '<i aria-hidden="true">✓</i>' : i === at && i < STEPS.length - 1 ? '<span class="ring" aria-hidden="true"></span>' : '<i aria-hidden="true"></i>'}${i < at ? DONE[x] ?? x : x}</li>`).join('')}</ol>` }
 /** `place` is the name that somebody has pointed at. `quote` is the wish. Both are our own words, never a visitor's. */
 export function widget(state: Widget, quote: string, place: string): string {
