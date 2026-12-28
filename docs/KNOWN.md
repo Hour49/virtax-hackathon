@@ -366,7 +366,8 @@ State them plainly. The README and the video script are written from this file.
   person got the main app although their version worked. The school has no such page.
 - **An update needs memory for `control` itself, and nobody reserves it.** To compare the new app with itself, it keeps all pages of both worlds: at
   most 334 MiB with 61 MiB in each world, and 655 MiB if a page can be our own silence (one run on a desktop, `evidence/team-app-update/memory.sh`).
-  In our live runs `control` runs beside the server and not on it. On one computer with the machines, that much has to stay free. An app whose
+  In our live runs `control` runs beside the server and not on it. Nobody has measured it on a computer that has `control` and the
+  machines together: there, that much would have to be kept free. An app whose
   pages are over 64 MiB in one world, all its owner's journeys together, can't be updated: the update stops and the owner reads why.
 - **An old version that answers with an error on a page isn't unsafe for that alone.** The test sees it only if a text is missing because of it, if the
   router can't show the answer, or on a page without an end. Found by reading, not run.
