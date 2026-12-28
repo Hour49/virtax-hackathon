@@ -751,7 +751,7 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
   While the newest normal run is one that passed and has a sentence of its own, the row also points to it, in these words only: "The newest run, counted apart, [passed too](#what-doesnt-work)." Otherwise the row may not speak of a newest run (28 December 2026). It may not say in other words either that the update passed once more, such as "a seventh time".
 - **No later run of golden path 3 or of the attacks on virtax can be left out either** (decided on 28 December 2026, before there was one). A run that left files behind without its own file is red, and so is one
   that the README of its folder has no link to.
-  - A run of golden path 3 that passed counts with the others, and the row names the days: "It gets nothing: 51 of 51 checks in each of three runs, on 24 and 29 December."
+  - A run of golden path 3 that passed counts with the others, and the row names the days: "It gets nothing: 51 of 51 checks in each of three runs, on 24 and 28 December."
   - **After a red one the row may not say "It gets nothing" any more.** The program says below each failed check what came back: its status, whether it was too late, and whether a row of another person, one of its own person, none, or
     something else was in it. Never the answer itself, because a pass could be in it. The row says by that, with a link at the words in brackets, and then "The first two had 51 of 51 checks.":
     - data of another person: "It got another person's data in one of three runs: [what it did](RUN.txt), on DAY, with N of M checks ok." The words for what it did are those of the page "Try to break it".

@@ -335,9 +335,10 @@ fn not_built(words: &WishWords, no: &No, page: &Page, around: &Around<'_>) -> St
     } else {
         String::new()
     };
-    let judged = match no {
-        No::NotOkay { .. } => "<p>An AI judged your words, and it can be wrong.</p>",
-        _ => "",
+    let judged = if matches!(no, No::NotOkay { .. }) {
+        "<p>An AI judged your words, and it can be wrong.</p>"
+    } else {
+        ""
     };
     let told = sentence(no) + judged + &open;
     say_again(&told, once_more(no), words, page, around)
