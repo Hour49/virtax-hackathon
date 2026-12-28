@@ -578,7 +578,8 @@ class Writes(unittest.TestCase):
         self.assertRegex(run, r"(?m)^ended with: 0$")
         saves = [re.findall(rf"(?m)^    ok  after {way}: each of (\d+) answered saves is there once: ", run) for way in ("the pause", "going back", "going forward")]
         self.assertEqual([len(found) for found in saves], [1, 1, 1])
-        self.assertIn("Each answered save was there once: {}, {} and {}.".format(*(found[0] for found in saves)), page)
+        self.assertIn("Each save answered until then was there once: {} at the first kill, {} at the second, {} in all.".format(*(found[0] for found in saves)), page)
+        self.assertEqual([len(re.findall(rf"(?m)^    ok  after {way}: everybody has the version that they had: ", run)) for way in ("the pause", "going back", "going forward")], [1, 1, 0])
         self.assertEqual(run.count("THE SCRIPT STOPPED control FIRST (SIGSTOP)"), 1)
         self.assertEqual(run.count("THE SCRIPT HOLDS THE DATABASE at the step"), 2)
 

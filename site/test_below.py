@@ -86,6 +86,8 @@ class Below(unittest.TestCase):
         page = (below.HERE / "src/below.ts").read_text(encoding="utf-8")
         run = below.KILL.read_text(encoding="utf-8")
         self.assertIn("The old app is live, and everybody has the version that they had.", page)
+        # The run asks for everybody's version only after the first two kills. So the words after a kill past the mark don't speak of it.
+        self.assertNotIn("after going forward: everybody has the version", run)
         for way in ("the pause", "going back"):
             self.assertRegex(run, rf"(?m)^    ok  after {way}: the release, the gate and the columns: wanted and got 'release-1 ")
             self.assertRegex(run, rf"(?m)^    ok  after {way}: everybody has the version that they had: ")
