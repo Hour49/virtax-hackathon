@@ -18,11 +18,12 @@ pub mod system;
 pub mod tidying;
 
 use self::package::{AppPackage, Hosted, check_runner};
-use crate::frame::{self, Frame, Pages, StartSteps, TestPerson};
+use crate::frame::{self, Frame, Pages, Place, StartSteps, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
 use crate::manage::wishes::no_ai::NoAi;
+use crate::manage::wishes::panel::AroundTheApp;
 use crate::manage::wishes::work::{self, Settling, Wishing};
 use crate::manage::wishes::{self, Wishes};
 use crate::router::{self, Router};
@@ -123,7 +124,7 @@ pub struct Mounted {
     for_owner: ForOwner,
 }
 
-/// What the owner's pages work with. They open in `connect_updates`.
+/// What our pages work with. Those of the owner open in `connect_updates`.
 struct ForOwner {
     owners: Vec<PersonId>,
     frame: Arc<Frame>,
@@ -137,6 +138,15 @@ struct ForOwner {
 }
 
 impl ForOwner {
+    /// `app.<host>` or `try.<host>`, with the widget.
+    fn around_the_app(&self, place: Place) -> Arc<AroundTheApp> {
+        Arc::new(AroundTheApp {
+            frame: self.frame.clone(),
+            wishes: self.wishes.clone(),
+            place,
+        })
+    }
+
     fn site(&self, owners: Option<OwnersPages>) -> Arc<ManagePages> {
         Arc::new(ManagePages {
             frame: self.frame.clone(),
@@ -267,8 +277,8 @@ async fn mounted(
     Ok(Mounted {
         access,
         sites: Sites {
-            app: frame.clone(),
-            trial: frame,
+            app: for_owner.around_the_app(Place::App),
+            trial: for_owner.around_the_app(Place::Try),
             manage: for_owner.site(None),
             views: shown.clone(),
         },

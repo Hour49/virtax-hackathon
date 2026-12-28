@@ -1,7 +1,7 @@
 //! How the pages on `manage` and the app lead to each other (spec 03, "Pages on `manage`").
 
 use super::html::escape;
-use super::{Frame, SIGN_OUT};
+use super::{Frame, Place, SIGN_OUT};
 use crate::manage::map::MAP;
 use crate::manage::updates::UPDATES;
 use http::Request;
@@ -40,10 +40,15 @@ impl Frame {
         format!("{}/", self.origin("try"))
     }
 
+    /// `https://manage.<host>/`, in the same way.
+    pub fn manage_address(&self) -> String {
+        format!("{}/", self.origin("manage"))
+    }
+
     /// The first half of `is_deed`: this is a form, and it comes from a page on `manage`. It says nothing
     /// about the session or the deed, so it never allows a change. It is for showing somebody the text that
     /// they typed when `is_deed` refused: without it, another page could put words into ours.
     pub fn is_from_manage(&self, request: &Request<Vec<u8>>) -> bool {
-        self.is_form_from(request, "manage")
+        self.is_from(request, Place::Manage)
     }
 }

@@ -37,7 +37,9 @@ State them plainly. The README and the video script are written from this file.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
-- A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
+- A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame. It can also draw a false wish widget
+  there. A press in it does nothing on our server, but what somebody types there reaches the machine of that version. And it can ask its user to press the
+  real "Keep it": what a yes changes stands above that button, and nothing else stops it.
 - **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
   browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
   open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
