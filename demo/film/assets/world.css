@@ -1,0 +1,234 @@
+/* The picture that every scene shares: sky above the ground line, earth below it.
+   Above: the tree, the wishes on their strips, the real app. Below: our server, the machine of each version as a root
+   under its branch, the doorman, the database. Colours and type come from index.html (vx-look's tokens). */
+.wt-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sky);
+  font-family: var(--words);
+  color: var(--on-sky);
+}
+.wt-above,
+.wt-earth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+}
+.wt-earth {
+  background: var(--earth);
+  color: var(--on-earth);
+  overflow: hidden;
+  z-index: 5;
+  /* the cut edge of the ground */
+  border-top: 8px solid var(--earth-3);
+}
+.wt-earth svg,
+.wt-above svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.wt-earth svg text {
+  font-family: var(--words);
+}
+/* a wish, as its person wrote it */
+.wt-strip {
+  position: absolute;
+  top: 200px;
+  width: 340px;
+  padding: 14px 20px 16px;
+  font-family: var(--strip);
+  font-size: 31px;
+  line-height: 1.14;
+  color: var(--on-sky);
+  border-radius: 4px;
+  box-shadow: 0 6px 0 rgba(27, 35, 64, 0.16);
+}
+/* a browser window with a real page */
+.wt-win {
+  position: absolute;
+  top: 390px;
+  width: 392px;
+  height: 528px;
+  border: 3px solid var(--on-sky);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  z-index: 3;
+}
+.wt-win i {
+  display: block;
+  height: 12px;
+  border-bottom: 3px solid var(--on-sky);
+}
+.wt-win img {
+  display: block;
+  width: 386px;
+}
+/* an app's machine: a rounded square in the colour of whose it is, with its page in it */
+.wt-m {
+  position: absolute;
+  width: 216px;
+  height: 216px;
+  padding: 12px 12px 0;
+  border-radius: 34px;
+  z-index: 2;
+}
+.wt-m div {
+  height: 150px;
+  border-radius: 24px 24px 6px 6px;
+  overflow: hidden;
+  background: #fff;
+}
+.wt-m img {
+  display: block;
+  width: 192px;
+}
+.wt-m b {
+  display: block;
+  height: 54px;
+  line-height: 50px;
+  text-align: center;
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--on-sky);
+}
+/* the one line of words of a shot */
+.wt-line {
+  position: absolute;
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+.wt-line small {
+  display: block;
+  margin-top: 18px;
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--on-earth-quiet);
+}
+.wt-above .wt-line small {
+  color: var(--on-sky-quiet);
+}
+/* what is said, for those who watch without sound */
+.wt-sub {
+  position: absolute;
+  left: 160px;
+  right: 160px;
+  top: 962px;
+  text-align: center;
+  font-family: var(--words);
+  font-size: 42px;
+  font-weight: 500;
+  color: var(--on-earth);
+  z-index: 8;
+}
+/* where the picture comes from: recorded, replay with its run, or drawing */
+.wt-origin {
+  position: absolute;
+  left: 56px;
+  top: 1030px;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--on-earth-quiet);
+  z-index: 9;
+}
+/* "What you see" outside the opening: the ground lies low, and only the words stand in it */
+.wt-floor {
+  top: 940px;
+}
+/* "Behind it" after the opening: the ground line is near the top, and the room fills the picture */
+.wt-room {
+  top: 90px;
+}
+/* a recording: one large window in the sky, scaled as a whole. Nothing of ours is ever drawn on it */
+.wt-take {
+  position: absolute;
+  left: 144px;
+  top: 10px;
+  width: 1632px;
+  height: 918px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111;
+  box-shadow: 0 0 0 3px var(--on-sky);
+}
+.wt-take video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* which of the two views this is, at the lower right of every shot */
+.wt-view {
+  position: absolute;
+  right: 56px;
+  top: 1030px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--on-earth);
+  z-index: 9;
+}
+.wt-view i {
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  margin-right: 10px;
+  border-top: 4px solid var(--on-earth);
+  vertical-align: middle;
+}
+.wt-view.behind i {
+  border-top: 0;
+  border-bottom: 4px solid var(--on-earth);
+}
+/* inside the room, things are placed in the picture's own coordinates */
+.wt-in {
+  position: absolute;
+  left: 0;
+  top: -98px;
+  width: 1920px;
+  height: 1080px;
+}
+.wt-in svg text {
+  font-family: var(--words);
+}
+/* the line of a shot inside the room: smaller than the opening's */
+.wt-say {
+  position: absolute;
+  font-size: 66px;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: var(--on-earth);
+}
+.wt-say small {
+  display: block;
+  margin-top: 14px;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25;
+  color: var(--on-earth-quiet);
+}
+/* a small machine with its page: a fork that is made for a test */
+.wt-fork {
+  position: absolute;
+  width: 208px;
+  height: 148px;
+  padding: 8px;
+  border-radius: 22px;
+}
+.wt-fork div {
+  height: 132px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: #fff;
+}
+.wt-fork img {
+  display: block;
+  width: 192px;
+}

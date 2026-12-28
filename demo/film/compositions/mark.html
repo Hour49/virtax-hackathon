@@ -1,0 +1,144 @@
+<!-- "Behind it": the two kills of the kill run (evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), on the
+     row of the switch's ten steps. That run killed the real control twice with kill -9: once "before the mark, with
+     the database changed already", held at the step "switch" (afterwards: 'release-1 t 0 1', the update had gone
+     back), and once "after the mark, before the saves are let in", held at the step "let saves in" (afterwards:
+     'release-2 t 1 0'). The second kill is the one in the take before this shot. A drawing.
+     For its first 0.8 s the take's last frame (assets/pages/kill-last.jpg: second 139.45 of kill.mp4) still stands in
+     the sky, and the ground rises over it. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #mk-steps {
+      position: absolute;
+      left: 80px;
+      top: 500px;
+      width: 1760px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    #mk-steps i {
+      display: block;
+      height: 52px;
+      padding: 0 12px;
+      border-radius: 26px;
+      background: var(--earth-3);
+      font-style: normal;
+      line-height: 52px;
+      color: var(--on-earth);
+      white-space: nowrap;
+    }
+    #mk-mark {
+      display: block;
+      width: 6px;
+      height: 120px;
+      margin-top: -34px;
+      border-radius: 3px;
+      background: var(--on-earth);
+    }
+    #mk-line {
+      left: 96px;
+      top: 150px;
+    }
+    .mk-word {
+      position: absolute;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--on-earth);
+      white-space: nowrap;
+    }
+    .mk-word span {
+      display: block;
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--on-earth-quiet);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="mark" data-width="1920" data-height="1080">
+    <div class="wt-take" id="mk-was"><img src="assets/pages/kill-last.jpg" alt="" style="display: block; width: 100%" /></div>
+    <svg id="mk-sky" width="1920" height="100" viewBox="0 0 1920 100" fill="none">
+      <path class="wt-wood" data-w="74,70" data-fill="#1b2340" d="M960 -10 V100" />
+      <path class="wt-wood" data-w="66,62" data-fill="#f4f7f8" d="M960 -10 V100" />
+    </svg>
+    <div id="mk-earth" class="wt-earth wt-room">
+      <div class="wt-in">
+        <svg id="mk-under" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="0" y="98" width="1920" height="24" fill="#2a2e55" />
+          <path id="mk-back" stroke="#eceffa" stroke-width="6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+          <path id="mk-back-tip" fill="#eceffa" />
+          <path id="mk-on" stroke="#eceffa" stroke-width="6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" />
+          <path id="mk-on-tip" fill="#eceffa" />
+          <g id="mk-kill-a">
+            <circle r="26" fill="#ff7a66" stroke="#1e2140" stroke-width="4" />
+            <path d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="#1e2140" stroke-width="7" />
+          </g>
+          <g id="mk-kill-b">
+            <circle r="26" fill="#ff7a66" stroke="#1e2140" stroke-width="4" />
+            <path d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="#1e2140" stroke-width="7" />
+          </g>
+        </svg>
+        <div id="mk-steps">
+          <i>begin</i><i>hold pages</i><i>pause saves</i><i>write down open yeses</i><i>take the point</i><i>wait for the point</i><i>change the database</i><i id="mk-switch">switch</i><b id="mk-mark"></b><i id="mk-let">let saves in</i><i id="mk-last">let pages in and clear up</i>
+        </div>
+        <div class="mk-word" id="mk-word-mark">the mark</div>
+        <div class="mk-word" id="mk-word-a">went back<span>release 1 stayed live</span></div>
+        <div class="mk-word" id="mk-word-b">went forward<span>release 2 is live</span></div>
+        <div class="wt-say" id="mk-line"><span class="mk-a">Two kills.</span> <span class="mk-a">One mark.</span></div>
+      </div>
+    </div>
+    <div id="mk-origin" class="wt-origin">drawing · from the kill run’s output, 25 December 2026: release-1 after the first kill, release-2 after the second</div>
+    <div id="mk-view" class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      WT.grow("#mk-sky");
+      const row = document.getElementById("mk-steps");
+      const mid = (id) => {
+        const el = document.getElementById(id);
+        return row.offsetLeft + el.offsetLeft + el.offsetWidth / 2;
+      };
+      const first = row.offsetLeft + row.firstElementChild.offsetLeft + row.firstElementChild.offsetWidth / 2;
+      const a = mid("mk-switch");
+      const b = mid("mk-let");
+      const last = mid("mk-last");
+      const mark = mid("mk-mark");
+      // Killed at "switch", before the mark: an arc back to the beginning, above the row.
+      document.getElementById("mk-back").setAttribute("d", `M${a} 424 C ${a} 240 ${first} 240 ${first} 478`);
+      document.getElementById("mk-back-tip").setAttribute("d", `M${first - 16} 470 L${first + 16} 470 L${first} 498 Z`);
+      // Killed at "let saves in", after the mark: an arc on to the end, below the row.
+      document.getElementById("mk-on").setAttribute("d", `M${b} 610 C ${b} 740 ${last} 740 ${last} 574`);
+      document.getElementById("mk-on-tip").setAttribute("d", `M${last - 16} 582 L${last + 16} 582 L${last} 554 Z`);
+      gsap.set("#mk-word-mark", { left: mark - 56, top: 372 });
+      gsap.set("#mk-word-a", { left: (a + first) / 2 - 130, top: 296 });
+      gsap.set("#mk-word-b", { left: b - 360, top: 640 });
+
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("mark");
+      tl.fromTo("#mk-earth", { y: 850 }, { y: 0, duration: 0.8, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#mk-origin, #mk-view", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.8);
+      // the take goes under the ground, and the trunk comes back above it
+      tl.fromTo("#mk-sky", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.45);
+      tl.set("#mk-was", { visibility: "hidden" }, 0.8);
+      tl.fromTo(".mk-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.35, ease: "power2.out" }, 0.5);
+      const kill = (which, x, y, at) => {
+        tl.set(which, { x, y }, 0);
+        tl.fromTo(which, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, at);
+      };
+      // "Killed before the mark, it went back."
+      kill("#mk-kill-a", a, 452, S.m1.at + 0.25);
+      tl.to("#mk-back", { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" }, S.m1.at + 0.9);
+      tl.fromTo("#mk-back-tip, #mk-word-a", { opacity: 0 }, { opacity: 1, duration: 0.2 }, S.m1.at + 1.5);
+      // "After it, forward."
+      kill("#mk-kill-b", b, 584, S.m2.at + 0.1);
+      tl.to("#mk-on", { strokeDashoffset: 0, duration: 0.5, ease: "power2.inOut" }, S.m2.at + 0.45);
+      tl.fromTo("#mk-on-tip, #mk-word-b", { opacity: 0 }, { opacity: 1, duration: 0.2 }, S.m2.at + 0.9);
+      tl.set({}, {}, WT.length("mark"));
+      window.__timelines["mark"] = tl;
+    })();
+  </script>
+</template>

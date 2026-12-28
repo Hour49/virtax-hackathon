@@ -68,7 +68,7 @@ FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
 THEIR_MERGES = "evidence/others/brun-2013-figure-4.json"
 FAULTS = "evidence/faults/results/2026-12-25-084023.json"
-# The last run without the rule about names, which we wrote for two of the faults that it missed. The film shows its harmless changes (evidence/film/draw-words).
+# The last run without the rule about names, which we wrote for two of the faults that it missed. The cut of 25 December shows its harmless changes (evidence/film/draw-words).
 FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 # What we wrote down before the forty ran.
@@ -527,7 +527,7 @@ def planted_faults(root, _):
     rows, before = (list(show.rows(data(root / file))) for file in (FAULTS, FAULTS_BEFORE))
     faults, faults_before = ([row for row in some if row["id"].startswith("F")] for some in (rows, before))
     noticed, noticed_before = ({row["id"] for row in some if any(row["seen"])} for some in (faults, faults_before))
-    harmless, harmless_before = ([row for row in some if row["id"].startswith("H")] for some in (rows, before))
+    harmless = [row for row in rows if row["id"].startswith("H")]
     planned = re.findall(r"^\| ([FH]\d+) \|", text(root / PLANNED_FAULTS), re.M)
     return [
         Count("{} of {} planned", [(len(rows), "faults and harmless changes", FAULTS), (len(set(planned)), "planned lines", PLANNED_FAULTS)]),
@@ -539,12 +539,7 @@ def planted_faults(root, _):
             (len(harmless), "harmless changes", FAULTS),
         ]),
         Count("a person is asked about {} more", [(sum(row["with"] == "asks" for row in harmless), "harmless changes about which the comparison asks a person", FAULTS)]),
-        Count("({} December; the film has {} December: {} and {})", [
-            (december(root, FAULTS), "the day of the run", FAULTS),
-            (december(root, FAULTS_BEFORE), "the day of the run that the film shows", FAULTS_BEFORE),
-            (sum(row["with"].startswith("stops") for row in harmless_before), "harmless changes that the comparison stopped then", FAULTS_BEFORE),
-            (sum(row["with"] == "asks" for row in harmless_before), "harmless changes about which it asked a person then", FAULTS_BEFORE),
-        ]),
+        Count("({} December)", [(december(root, FAULTS), "the day of the run", FAULTS)]),
         Count("only {} of {} faulty versions are stopped", [
             (sum(map(show.is_stopped, faults)), "faulty versions that at least one test stops", FAULTS),
             (len(faults), "faults", FAULTS),
