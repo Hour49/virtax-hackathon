@@ -11,9 +11,10 @@ State them plainly. The README and the video script are written from this file.
   were, one of them only because the AI refused to answer. Its person would read that we got no answer, and not why. **An AI wrote these sentences and the
   expected answers, and an AI of the same kind judged them,** so they may be easier than what people write. No person has looked at them, and only three try to talk the AI round. Somebody who gets a "no" can change a word
   and ask again, as often as they like, and each question counts for the cap that all share.
-- **A whole wish has run once on virtax with that question and a real AI** ([28 December](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)), with a sentence that we had chosen and that had been built before. In the same run
+- **Whole wishes have run twice on virtax with that question and a real AI,** both on 28 December, with sentences that we had chosen and that had been built before. One is Mira's, for the film: it was built, kept, and rebuilt by the AI in an update ([its output](../evidence/golden-1/results/film-2026-12-28-185502.txt)).
+  In [the other run](../evidence/golden-1/README.md#the-fifth-run-28-december-2026-with-is-it-okay)
   the AI stopped one wish that was meant to hurt somebody: nothing was built for it, and no test ran. So the AI judged two sentences there: the second person with the same words got the stored answer. An agent had chosen that sentence too, and one like it was among the 30 that we had measured. So it shows that the stop works there, and not how
-  often the AI judges right. All other stored runs, the film and the recorded wishes are from before that question. A wish that was open when `control` was updated goes on without it.
+  often the AI judges right. All other stored runs and the recorded wishes are from before that question. A wish that was open when `control` was updated goes on without it.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still

@@ -16,12 +16,12 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 ## What it does
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls).
-[Other wishes](#what-ran-and-what-didnt-pass) have gone this whole way on virtax. Mira's hasn't: for our update runs it was built before, outside of our server.
+On virtax, Mira's wish went this whole way and through an update [once](evidence/golden-1/results/film-2026-12-28-185502.txt), counted apart from the runs [below](#what-ran-and-what-didnt-pass).
 
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **Is it okay?** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our newest run had it.
+2. **Is it okay?** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our two newest wish runs had it.
 3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
 4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
 5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
@@ -36,8 +36,8 @@ Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI wr
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
 In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
-[4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once (28 December). One such run proves little:
-in the six passes before, counted below, three of four did, and in our first test, by scripts before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+[4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once. One such run proves little:
+in the six passes before 28 December, counted below, three of four did, and in our first test, by scripts before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 ### Why there are walls
 
@@ -109,9 +109,9 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, the other two failed [by our own fault](evidence/golden-2/README.md):
 our test typed into "Deadline", a field that the release had renamed. With the new name Cai's wish came along twice, once in a run that failed.
 
-**Only these three wishes have gone the whole way on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
+**Only these three wishes have gone the whole way in the counted runs on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
 in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt): its code broke, and the AI rebuilt it. We chose the sentence and knew the release.
+The update's four wishes were built outside of our server, and the ten wishes by a test program with stand-ins. The wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) once, as Mira's did: the AI rebuilt both. We chose the sentences and knew the release.
 
 ## How to run it
 
@@ -142,7 +142,7 @@ on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([out
 evidence/attacks/run.sh
 ```
 
-With Tailscale, its Docker networks can stop name lookups for a moment.
+With Tailscale, its Docker networks can briefly stop name lookups.
 
 **On real virtax:** [in a VM](infra/README.md) (KVM, about 11 GiB of free memory).
 [`evidence/golden-1/live.sh`](evidence/golden-1/README.md#how-it-is-run) builds a wish (with `claude -p`, on your own plan), [`apps/control/tests/golden-2-live.sh`](evidence/golden-2/README.md) runs the update
