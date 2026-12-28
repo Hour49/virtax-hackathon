@@ -144,7 +144,7 @@
     <li><b>Kernel</b><p>Each version has a kernel of its own. Containers share one.</p></li>
     <li><b>Start</b><p>A version starts warm, as a copy of a running app. A container usually starts anew.</p></li>
     <li><b>Copy of the database</b><p>virtax copies the running database with its memory. With containers one usually takes a disk snapshot. That might do for our update tests, but we haven’t tried it.</p></li>
-    <li><b>Memory</b><p>We compared only this. The first copy costs about as much as a whole machine, and each further one 22 MiB. A container needs less, 14 MiB. Measured with a stand-in app, in three runs.</p></li>
+    <li><b>Memory</b><p>We compared only this. The first copy costs about as much as a whole machine, and each further one 22 MiB. A container needs less, 14 MiB. Measured with a stand-in app, in three runs, with virtax itself in a virtual machine.</p></li>
   </ul>
 </section>
 
