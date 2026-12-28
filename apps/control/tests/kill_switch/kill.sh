@@ -47,7 +47,6 @@ left() { echo $((($gives_up_at - $(ms)) / 1000)); }
 
 # Without an AI there may still be a question. The program looks at the pages and says yes, as in golden-2-live.sh.
 answers_questions() {
-    rm -f "$work/answers.stop"
     while [ ! -e "$work/answers.stop" ]; do
         "$program" owner-answers "$PUBLIC" "$OWNER" >>"$work/yes" 2>>"$work/owner.said" || true
         sleep 10
@@ -68,6 +67,8 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
     gives_up_at=$(($(ms) + LONGEST * 1000))
     begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
     expect "a test program presses \"Begin\" on the owner's page" "begun: 200 Updates · Wishtree" "$begins"
+    # Here and not in the background: there it could take away a stop that was set meanwhile, and would never end.
+    rm -f "$work/answers.stop"
     answers_questions &
     answers=$!
     soon "$(left)" is_copied

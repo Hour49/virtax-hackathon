@@ -109,6 +109,32 @@ begins_and_is_killed after "let saves in" "release-2 f 1 0"
 for one in before after; do echo "$one: $(python3 "$HERE/kill_switch/ledger.py" "$work/killed/$one/live.ledger" step)"; done""")
         self.assertIn("before: switch: started\nafter: let saves in: started\nfailed: 0\n", said)
 
+    # A run that ends at once sets the stop before the part in the background has done anything. The owner's stand-in ends that part, so that
+    # this test ends without the repair too.
+    def test_a_stop_that_was_there_first_counts(self):
+        said, calls = run("""program_() { does asks; exit 1; }
+touch "$work/answers.stop"
+answers_questions
+echo 'it ended'""")
+        self.assertIn("it ended\nfailed: 0\n", said)
+        self.assertEqual(calls, [])
+
+    def test_an_older_stop_does_not_keep_the_next_update_from_its_answers(self):
+        said, _ = run(f"""touch "$work/answers.stop"
+{BEFORE}
+[ -e "$work/answers.stop" ] || echo 'nothing stops it'""")
+        self.assertIn("nothing stops it\nfailed: 0\n", said)
+
+    # Nobody can write into the old file, so the new `control` never comes to it, however quick it is.
+    def test_the_ready_of_the_control_before_does_not_count(self):
+        said, calls = run("""stop_control
+chmod a-w "$work/control.out"
+start_control
+ready
+echo 'ready again'""", control=COUNTS)
+        self.assertIn("ready again\nfailed: 0\n", said)
+        self.assertEqual(calls, ["control starts", "control starts"], said)
+
     def test_a_kill_somewhere_else_is_red(self):
         for why, red, options in (("another row", "the columns of this step", {"ROW": "release-1 t 0 1"}),
                                   ("another step in the ledger", "the ledger was at this step", {"at": "change the database"}),
