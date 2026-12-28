@@ -3,7 +3,9 @@
 use crate::Answer;
 use crate::files::MadeOf;
 use crate::formats::check::{Check, SavedCheck};
-use crate::formats::release::{AppSource, ContractVersion, LabelRename, Migration, Rename};
+use crate::formats::release::{
+    AppSource, ContractVersion, LabelRename, Migration, RenamedOperation,
+};
 use crate::ids::{FamilyId, PersonId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::kept_pages::Differs;
@@ -37,8 +39,8 @@ pub struct NewRelease {
     pub contract: ContractVersion,
     /// Older contracts that old versions of the app may still use with its data.
     pub keeps: Vec<ContractVersion>,
-    /// What has another name than in the release before. A person has read each one.
-    pub renames: Vec<Rename>,
+    /// What has another name than in the release before. A person has read each one, or the contract of a package says it.
+    pub renames: Vec<RenamedOperation>,
     /// The labels that have another text than in the release before. A person has read each one.
     pub label_renames: Vec<LabelRename>,
 }

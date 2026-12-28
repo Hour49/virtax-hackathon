@@ -189,7 +189,12 @@ impl AppStore for Postgres {
         Box::pin(async move {
             let app = self.app()?;
             let tx = self.pool(from.world())?.write().await?;
-            let result = crate::app::save(&tx, app, from, step, contract, write, now).await;
+            let sent = crate::app::Sent {
+                step,
+                contract,
+                write,
+            };
+            let result = crate::app::save(&tx, app, from, sent, now).await;
             tx.finish(result).await
         })
     }

@@ -83,7 +83,7 @@ impl Disks for NoDiskGoes {
 
 fn real(ledger: &str) -> Real {
     Real {
-        package: None,
+        package: Vec::new(),
         ledger_file: PathBuf::from(setting("RECOVERY_FOLDER")).join(ledger),
         doorman_key: Secret::new(String::new()),
         database_password: Secret::new(String::new()),

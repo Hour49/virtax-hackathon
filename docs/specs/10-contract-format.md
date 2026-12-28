@@ -109,8 +109,23 @@ A contract is one JSON file, written by the app's owner. A release names it by i
 
 `{"version": 1, "now": "2026-12-23T12:00:00Z", "tables": {"people": [{"id": "person-1", "name": "..."}], "tasks": [{"id": 1, ...}]}}`. Every field is written out, optional ones as `null`. The rules on types, `ref` and `unique` hold for it too, and a row is in the same group as every row that it hangs on.
 
-**The live database keeps the hash of the `contract.json` that it was made for.** With another file, `control` doesn't start: the tables would not fit, or new rights would count without a word.
+**The live database keeps the hash of the `contract.json` whose tables it has.** If no folder of the package has this file any more, `control` doesn't start: the tables would not fit, or new rights would count without a word.
 
-## The next contract (second step, not begun)
+## The next contract
 
-Release 2 brings a whole new file with `"contract": 2`, and says only what a machine can't guess: `"owner": {"type": "ref", "to": "people", "optional": true, "was": "assignee"}` for a field with another name, `"was"` in an operation with another name, and `"fill": <value>` in a new field that isn't optional. The change of the database follows from the two files. Contract 1 keeps its names on the same rows, **with the rights of contract 2**. Taking a field away or changing a type is not possible.
+Release 2 brings a whole new file with a higher number in `contract`, in a folder of its own with its `names.json`, `about.md` and `releases/`. It has no `data.json`: the rows are those of the first contract, after the change. The setting `package` is then a list of folders, the oldest contract first.
+
+It says only what a machine can't guess: `"owner": {"type": "ref", "to": "people", "optional": true, "was": "assignee"}` is the field that was called `assignee`. Everything else follows from the two files:
+
+- **The tables.** The one migration of the release is its `contract.json`. Our program makes the SQL from the two contracts: columns get their new names, and new columns and tables are added. No value changes.
+- **Old versions go on in contract 1,** on the same rows, under their old names, and **with the rights of contract 2**. They get only the fields that they know. What they save leaves a new field empty (`null`).
+- **The same save again** gets the same answer, also if the change came in between.
+- **The comparison of an update** knows from `was` which fields are the same ones, so the release has no `operation_renames`.
+
+`control` doesn't start with a contract that doesn't follow the one before it:
+
+- Every table, field, read and save is still there, with the same types, the same `unique` and the same `scope`. A read shows at least what it showed and has all its filters. If it could not be cut before (`refuse`), it can't be cut now.
+- A new field in a table that was there is optional. A name from before has no other meaning.
+- A new field in `input` is only possible in an `insert`, and only if the field is new to the table. In an `update`, an old version would empty it without knowing.
+
+**Not possible yet:** another name for an operation or a table, and a value for a new field that isn't optional. Taking something away or changing a type is not planned.

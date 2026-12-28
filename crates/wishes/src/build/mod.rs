@@ -37,6 +37,7 @@ use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::formats::change::{Change, FilePath};
 use yours_core::formats::check::Check;
+use yours_core::formats::release::ContractVersion;
 use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId};
 use yours_core::operation::{
     NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
@@ -48,7 +49,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::Releases;
+use yours_core::ports::updates::{ReleaseError, Releases};
 use yours_core::ports::versions::Checks;
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
@@ -257,12 +258,50 @@ pub struct Builder {
 /// What every wish works with.
 struct Tools {
     ports: Ports,
-    /// What the AI hears about the app besides its files.
-    told: Told,
-    /// With the names of the first release. `Job::known` has those of the live one.
-    known: Known,
+    /// The app in its first contract. Who its people are is the same in each.
+    app: InContract,
+    /// In the next contracts of an app package.
+    later: Vec<InContract>,
     /// Those of the test worlds that the builder makes.
     databases: TestDatabases,
+}
+
+/// An app in one of its contracts.
+struct InContract {
+    /// `None`: the class app, which has all its contracts in one.
+    number: Option<ContractVersion>,
+    /// What the AI hears about the app besides its files.
+    told: Told,
+    /// With the names of the first release that has this contract. `Job::known` has those of the live one.
+    known: Known,
+}
+
+impl InContract {
+    fn of(package: Package) -> Result<Self, serde_json::Error> {
+        Ok(Self {
+            number: Some(package.number),
+            known: Known::of(&package)?,
+            told: Told::package(package),
+        })
+    }
+}
+
+impl Tools {
+    fn in_contract(&self, number: ContractVersion) -> &InContract {
+        let mut later = self.later.iter();
+        let found = later.find(|one| one.number == Some(number));
+        found.unwrap_or(&self.app)
+    }
+
+    /// The app as this release has it.
+    async fn in_release(&self, release: &ReleaseId) -> Result<&InContract, ReleaseError> {
+        // Then nobody has to read the release, which hashes the whole app.
+        if self.later.is_empty() {
+            return Ok(&self.app);
+        }
+        let release = self.ports.releases.release(release).await?;
+        Ok(self.in_contract(release.contract))
+    }
 }
 
 /// Why an answer cannot be used, for the AI's next try. Or why an app cannot, for the owner.
@@ -275,25 +314,32 @@ const KIND: &str = "build-wish";
 impl Builder {
     /// Reads the test school and the names of the app. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
-        Ok(Self::with(ports, settings, Told::school()?, Known::read()?))
+        let app = InContract {
+            number: None,
+            told: Told::school()?,
+            known: Known::read()?,
+        };
+        Ok(Self::with(ports, settings, app, Vec::new()))
     }
 
-    /// For the app of a package. It has no cards.
+    /// For the app of a package, with one more `Package` for each next contract. It has no cards.
     pub fn for_package(
         ports: Ports,
         settings: Settings,
         package: Package,
+        next: Vec<Package>,
     ) -> Result<Self, serde_json::Error> {
-        let known = Known::of(&package)?;
-        Ok(Self::with(ports, settings, Told::package(package), known))
+        let next = next.into_iter().map(InContract::of);
+        let next = next.collect::<Result<_, _>>()?;
+        Ok(Self::with(ports, settings, InContract::of(package)?, next))
     }
 
-    fn with(ports: Ports, settings: Settings, told: Told, known: Known) -> Self {
+    fn with(ports: Ports, settings: Settings, app: InContract, later: Vec<InContract>) -> Self {
         let tools = Tools {
             databases: TestDatabases::new(ports.connections.clone()),
             ports,
-            told,
-            known,
+            app,
+            later,
         };
         Self {
             tools: Arc::new(tools),

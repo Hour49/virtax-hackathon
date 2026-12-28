@@ -349,7 +349,10 @@ pub fn new_release() -> NewRelease {
         owner_checks: vec![],
         contract: example.data_contract.version,
         keeps: example.data_contract.keeps.as_slice().to_vec(),
-        renames: example.operation_renames.as_slice().to_vec(),
+        renames: Vec::from(example.operation_renames)
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         label_renames: vec![label_rename("Colour", "Shade")],
     }
 }

@@ -681,7 +681,7 @@ State them plainly. The README and the video script are written from this file.
 
 - **A second app runs from a package, but only in containers so far** ([spec 10](specs/10-app-packages.md)). Nothing of it has run on
   virtax. The app is ours too, and its people are invented.
-  - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
+  - It has not been updated yet. The next data contract of a package works in the stores, and a whole update has not run. Nobody can share a wish in it, and
     the page of a wish doesn't say what the AI decided.
   - Its saves run one after the other, for the whole app. How many a second that allows is not measured.
   - One `control` runs one app. Several apps are several installations.

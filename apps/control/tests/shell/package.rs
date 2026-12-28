@@ -56,14 +56,24 @@ async fn why_not(folder: &TempDir) -> String {
 #[test]
 fn both_profiles_can_name_a_package_and_none_means_the_class_app() {
     for profile in [OFFLINE, LIVE] {
-        assert_eq!(settings(profile, &[]).unwrap().package, None);
+        assert!(settings(profile, &[]).unwrap().package.is_empty());
         let read = settings(profile, &[("package", json!("/srv/team-app"))]).unwrap();
-        let folder = Some(PathBuf::from("/srv/team-app"));
-        assert_eq!(read.package, folder);
+        let folder = PathBuf::from("/srv/team-app");
+        assert_eq!(read.package, [folder.clone()]);
         if let Outside::Real(real) = read.outside {
-            assert_eq!(real.package, folder);
+            assert_eq!(real.package, [folder.clone()]);
         }
-        for wrong in [json!(""), json!(7), Value::Null] {
+        // With the next contract, in the order in which they came.
+        let two = json!(["/srv/team-app", "/srv/team-app-v2"]);
+        let read = settings(profile, &[("package", two)]).unwrap();
+        assert_eq!(read.package, [folder, "/srv/team-app-v2".into()]);
+        for wrong in [
+            json!(""),
+            json!(7),
+            Value::Null,
+            json!([]),
+            json!(["/srv/a", ""]),
+        ] {
             let error = settings(profile, &[("package", wrong)]).err().unwrap();
             let field = "package".to_owned();
             let problem = Problem::Wrong;
@@ -82,7 +92,10 @@ fn both_profiles_can_name_a_package_and_none_means_the_class_app() {
 #[tokio::test]
 async fn control_starts_with_a_package_and_its_people_can_sign_in() {
     let parts = starts(&team_app()).await.unwrap();
-    assert_eq!(parts.contract.as_ref().unwrap().name(), "team-app-v1");
+    assert_eq!(
+        parts.contracts.as_ref().unwrap().newest().name(),
+        "team-app-v1"
+    );
     let (app, host) = (&parts.sites.app, "app.localhost:8080");
     let page = ask(app, "GET /", host, "", "").await;
     for title in ["Admin", "Admin, member", "Guest", "Member"] {
@@ -164,6 +177,34 @@ async fn a_contract_or_data_that_do_not_fit_end_the_start_and_say_where() {
     );
 }
 
+fn team_app_2() -> PathBuf {
+    team_app().join("../../team-app-v2/package")
+}
+
+/// The people and the data come from the first folder, and the second one has what is new.
+#[tokio::test]
+async fn control_starts_with_two_contracts_and_answers_in_both() {
+    let folders = json!([team_app(), team_app_2()]);
+    let settings = settings(OFFLINE, &[("package", folders)]).unwrap();
+    let parts = connect(&settings, 8080, &StartSteps::of(true)).await;
+    let contracts = parts.unwrap().contracts.unwrap();
+    let names: Vec<_> = contracts.all().map(|one| one.name()).collect();
+    assert_eq!(names, ["team-app-v1", "team-app-v2"]);
+}
+
+#[test]
+fn a_contract_that_does_not_follow_the_one_before_it_ends_the_start_with_its_file() {
+    let why = |folders: &[PathBuf]| AppPackage::read_all(folders).unwrap_err().to_string();
+    let wrong = why(&[team_app(), team_app()]);
+    assert!(
+        wrong.contains("contract.json") && wrong.contains("number"),
+        "{wrong}"
+    );
+    // The oldest one has the data.
+    let wrong = why(&[team_app_2(), team_app()]);
+    assert!(wrong.contains("data.json"), "{wrong}");
+}
+
 /// The tables stay as they are when somebody changes the file, and the new rights would count without a word.
 #[tokio::test]
 async fn a_database_that_was_made_for_another_contract_ends_the_start() {
@@ -172,7 +213,7 @@ async fn a_database_that_was_made_for_another_contract_ends_the_start() {
     let release = release("release-1");
     live.add_app(
         World::Live,
-        package.contract.clone(),
+        package.contracts.clone(),
         &package.data,
         release,
     );
@@ -190,6 +231,10 @@ async fn a_database_that_was_made_for_another_contract_ends_the_start() {
         1,
     );
     fs::write(&file, guests_may).unwrap();
+    // With the next contract beside it, the old one still fits.
+    let both = AppPackage::read_all(&[team_app(), team_app_2()]).unwrap();
+    let both = Arc::new(both.unwrap());
+    assert_eq!(hosted(both).fits_its_database().await, Ok(()));
     let changed = Arc::new(AppPackage::read(folder.path()).unwrap());
     let error = hosted(changed).fits_its_database().await;
     assert_eq!(error, Err(WiringError::OtherContract));

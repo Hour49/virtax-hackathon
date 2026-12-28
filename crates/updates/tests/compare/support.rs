@@ -3,11 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::journey::JourneyId;
 pub use yours_core::formats::release::OperationKind::{self, Read, Write};
-use yours_core::formats::release::{ContractName, FieldName, OperationName, Rename};
+use yours_core::formats::release::{ContractName, FieldName, OperationName, RenamedOperation};
 use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::guest::Page;
 pub use yours_core::ports::versions::DataOperation;
-use yours_core::time::TextTime;
 pub use yours_updates::compare::*;
 
 /// A verdict without its place, for tables.
@@ -258,8 +257,8 @@ pub fn through(number: u8, name: &str, mut operation: DataOperation) -> DataOper
 }
 
 /// A line of the reviewed list that only gives an operation another name.
-pub fn rename(kind: OperationKind, from: (u8, &str), to: (u8, &str)) -> Rename {
-    Rename {
+pub fn rename(kind: OperationKind, from: (u8, &str), to: (u8, &str)) -> RenamedOperation {
+    RenamedOperation {
         from_contract: contract(from.0),
         to_contract: contract(to.0),
         from: OperationName::new(from.1).unwrap(),
@@ -267,13 +266,11 @@ pub fn rename(kind: OperationKind, from: (u8, &str), to: (u8, &str)) -> Rename {
         kind,
         renamed_fields: BTreeMap::new(),
         new_fields: BTreeMap::new(),
-        reviewed_by: PersonId::new("owner-1").unwrap(),
-        reviewed_at: TextTime::try_from("2026-12-23T12:00:00Z".to_owned()).unwrap(),
     }
 }
 
 /// The same line with fields: `old>new` for each renamed one, and the new ones as a JSON object.
-pub fn with_fields(mut line: Rename, renamed: &str, new: &str) -> Rename {
+pub fn with_fields(mut line: RenamedOperation, renamed: &str, new: &str) -> RenamedOperation {
     let pair = |pair: &str| {
         let (old, new) = pair.split_once('>').unwrap();
         (FieldName::new(old).unwrap(), FieldName::new(new).unwrap())

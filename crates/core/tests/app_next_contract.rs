@@ -337,3 +337,33 @@ fn the_data_of_the_package_fit_the_next_contract_after_the_step() {
     let again = Data::read(&data.text(), &club::contract_2());
     assert_eq!(again, Ok(data));
 }
+
+#[test]
+fn the_comparison_of_an_update_hears_of_every_name_that_changed() {
+    let both = club::contracts();
+    let [first, second] = [both.first().number, both.newest().number];
+    assert_eq!(both.renames_to(first), Ok(vec![]));
+    let renames = both.renames_to(second).unwrap().into_iter().map(|line| {
+        assert_eq!(
+            (&line.from_contract, &line.to_contract),
+            (&asked(1), &asked(2))
+        );
+        let changed = json!([line.kind, line.renamed_fields, line.new_fields]);
+        (line.from.to_string(), changed)
+    });
+    let renames: BTreeMap<String, Value> = renames.collect();
+    let judge = json!({"referee": "judge"});
+    let expected = BTreeMap::from([
+        ("games.list".to_owned(), json!(["read", judge, {}])),
+        (
+            "games.create".to_owned(),
+            json!(["write", judge, {"note": null}]),
+        ),
+        ("games.referee".to_owned(), json!(["write", judge, {}])),
+        (
+            "members.role".to_owned(),
+            json!(["write", {"role": "rank"}, {}]),
+        ),
+    ]);
+    assert_eq!(renames, expected);
+}

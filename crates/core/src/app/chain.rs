@@ -6,8 +6,11 @@ use super::check::BadContract;
 use super::contract::{Contract, Does, List, Scope, Table, TooLong, Word, Write};
 use super::data::Data;
 use super::{ID, PEOPLE, Row};
-use crate::formats::release::{ContractName, ContractVersion, OperationName};
+use crate::formats::release::{
+    ContractName, ContractVersion, FieldName, OperationKind, OperationName, RenamedOperation,
+};
 use crate::ids::Hash;
+use crate::text::Invalid;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -69,6 +72,10 @@ impl Contracts {
         self.all().find(|contract| contract.number == number)
     }
 
+    pub fn named(&self, name: &ContractName) -> Option<&Arc<Contract>> {
+        self.all().find(|contract| contract.name() == name.as_str())
+    }
+
     /// Where the contract with this hash stands.
     pub fn place(&self, hash: &Hash) -> Option<usize> {
         self.all().position(|contract| contract.hash() == *hash)
@@ -78,6 +85,66 @@ impl Contracts {
     pub fn steps(&self) -> impl Iterator<Item = Step<'_>> {
         let pairs = self.all().zip(&self.later);
         pairs.map(|(old, new)| Step { old, new })
+    }
+
+    /// The operations whose fields have other names in this contract than in an older one, or that have new ones: for the
+    /// comparison of an update. One that is the same in both is not there.
+    pub fn renames_to(&self, number: ContractVersion) -> Result<Vec<RenamedOperation>, Invalid> {
+        let Some(tables) = self.all().position(|contract| contract.number == number) else {
+            return Ok(Vec::new());
+        };
+        let mut renames = Vec::new();
+        for (asked, old) in self.all().enumerate().take(tables) {
+            let way = Way {
+                contracts: self,
+                asked,
+                tables,
+            };
+            let reads = old.reads.iter().map(|(name, list)| {
+                let fields = list.filters.iter().collect();
+                (name, OperationKind::Read, &list.from, fields)
+            });
+            let writes = old.writes.iter().map(|(name, write)| {
+                let fields: Vec<_> = write.input.iter().collect();
+                (name, OperationKind::Write, &write.table, fields)
+            });
+            for (name, kind, table, fields) in reads.chain(writes) {
+                let mut rename = RenamedOperation {
+                    from_contract: ContractName::new(old.name())?,
+                    to_contract: ContractName::new(format!("{}-v{}", old.app, u64::from(number)))?,
+                    from: name.clone(),
+                    to: name.clone(),
+                    kind,
+                    renamed_fields: BTreeMap::new(),
+                    new_fields: BTreeMap::new(),
+                };
+                // Each with its name on the way, from the old contract on.
+                let mut said: Vec<_> = fields.iter().map(|field| (Some(*field), *field)).collect();
+                for step in way.steps() {
+                    for (_, now) in &mut said {
+                        *now = step.name_now(table, now);
+                    }
+                    if kind == OperationKind::Write {
+                        said.extend(step.unsaid(name).into_iter().map(|field| (None, field)));
+                    }
+                }
+                for (before, now) in said {
+                    let now = FieldName::new(now.as_str())?;
+                    match before {
+                        Some(before) if before.as_str() == now.as_str() => {}
+                        Some(before) => {
+                            let before = FieldName::new(before.as_str())?;
+                            rename.renamed_fields.insert(before, now);
+                        }
+                        None => drop(rename.new_fields.insert(now, Value::Null)),
+                    }
+                }
+                if !(rename.renamed_fields.is_empty() && rename.new_fields.is_empty()) {
+                    renames.push(rename);
+                }
+            }
+        }
+        Ok(renames)
     }
 
     /// For a request of the contract `asked` on the tables of the contract at `tables`. `None`: the tables are older
@@ -93,11 +160,12 @@ impl Contracts {
     }
 }
 
-impl Way<'_> {
-    fn steps(&self) -> impl DoubleEndedIterator<Item = Step<'_>> {
+impl<'a> Way<'a> {
+    fn steps(&self) -> impl DoubleEndedIterator<Item = Step<'a>> + use<'a> {
         let steps: Vec<_> = self.contracts.steps().collect();
         let ours = steps.into_iter().enumerate();
-        let ours = ours.filter(|(place, _)| (self.asked..self.tables).contains(place));
+        let between = self.asked..self.tables;
+        let ours = ours.filter(|(place, _)| between.contains(place));
         ours.map(|(_, step)| step).collect::<Vec<_>>().into_iter()
     }
 

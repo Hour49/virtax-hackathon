@@ -7,23 +7,25 @@ use super::lists::{Item, Looks, Order, Reading, begins_right, same_difference, v
 use super::types::{Fault, Gap, Look};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName, Rename};
+use yours_core::formats::release::{
+    ContractName, FieldName, OperationKind, OperationName, RenamedOperation,
+};
 use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::versions::DataOperation;
 
 /// The reviewed list of a release.
 pub(super) struct Renames<'a> {
     /// By the contract and the name from before.
-    old: BTreeMap<(&'a ContractName, &'a OperationName), &'a Rename>,
+    old: BTreeMap<(&'a ContractName, &'a OperationName), &'a RenamedOperation>,
     /// The same lines, by the new contract and name.
-    new: BTreeMap<(&'a ContractName, &'a OperationName), &'a Rename>,
+    new: BTreeMap<(&'a ContractName, &'a OperationName), &'a RenamedOperation>,
 }
 
 impl<'a> Renames<'a> {
     /// `None`: the list gives two things one name, or one thing two. Some of that shows only in an operation
     /// that has both fields, so it needs all of them before anything is compared.
     pub fn new(
-        list: &'a [Rename],
+        list: &'a [RenamedOperation],
         operations: impl IntoIterator<Item = &'a DataOperation>,
     ) -> Option<Self> {
         let old = list
@@ -50,7 +52,7 @@ impl<'a> Renames<'a> {
 
     /// `None`: two of its fields would get one name.
     fn read(&self, operation: &'a DataOperation) -> Option<Operation<'a>> {
-        let line_in = |lines: &BTreeMap<_, &'a Rename>| {
+        let line_in = |lines: &BTreeMap<_, &'a RenamedOperation>| {
             let line = lines.get(&(&operation.contract, &operation.operation));
             line.copied().filter(|line| line.kind == operation.kind)
         };
@@ -90,7 +92,7 @@ impl<'a> Renames<'a> {
     }
 }
 
-fn has_clear_fields(line: &Rename) -> bool {
+fn has_clear_fields(line: &RenamedOperation) -> bool {
     let names = || line.renamed_fields.values().chain(line.new_fields.keys());
     names().collect::<BTreeSet<_>>().len() == names().count()
 }

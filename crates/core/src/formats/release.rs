@@ -169,6 +169,36 @@ pub struct Rename {
     pub reviewed_at: TextTime,
 }
 
+/// What a `Rename` says, for the comparison. In an app package the contract says it itself (`was`), and nobody writes it
+/// into the release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenamedOperation {
+    pub from_contract: ContractName,
+    pub to_contract: ContractName,
+    pub from: OperationName,
+    pub to: OperationName,
+    pub kind: OperationKind,
+    /// As in `Rename`, and so are the new fields.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub renamed_fields: BTreeMap<FieldName, FieldName>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub new_fields: BTreeMap<FieldName, Value>,
+}
+
+impl From<Rename> for RenamedOperation {
+    fn from(rename: Rename) -> Self {
+        Self {
+            from_contract: rename.from_contract,
+            to_contract: rename.to_contract,
+            from: rename.from,
+            to: rename.to,
+            kind: rename.kind,
+            renamed_fields: rename.renamed_fields,
+            new_fields: rename.new_fields,
+        }
+    }
+}
+
 /// A label that has another text than in the release before, such as the name of a field or the caption of a
 /// button. A person has read each one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

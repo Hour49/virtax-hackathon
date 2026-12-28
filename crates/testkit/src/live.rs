@@ -193,6 +193,8 @@ fn refused() -> StoreError {
     }
 }
 
+const NOT_THERE: DataError = DataError::Refused(Refusal::OperationNotAllowed);
+
 fn no_answer() -> StoreError {
     StoreError::Unknown {
         why: "a planned lost answer".to_owned(),
@@ -522,8 +524,7 @@ impl Database {
         let app = self.app()?;
         let admitted = self.admit(from, now).map_err(DataError::Refused)?;
         let way = app.way(contract).map_err(DataError::Refused)?;
-        let not_there = DataError::Refused(Refusal::OperationNotAllowed);
-        let answer = match &way.read(asked).ok_or(not_there)? {
+        let answer = match &way.read(asked).ok_or(NOT_THERE)? {
             AppRead::Me => app.me(from.person(), now),
             AppRead::List(asked) => app.list(from.person(), asked),
             AppRead::Extra(extra) => {
@@ -555,8 +556,7 @@ impl Database {
         let is_trial = admitted.is_trial();
         let person = from.person();
         let way = self.app()?.way(contract).map_err(DataError::Refused)?;
-        let not_there = DataError::Refused(Refusal::OperationNotAllowed);
-        let write = &way.write(sent).ok_or(not_there)?;
+        let write = &way.write(sent).ok_or(NOT_THERE)?;
         let facts = match write {
             AppWrite::Change(asked) => {
                 admitted.may_change_the_app().map_err(DataError::Refused)?;
@@ -602,7 +602,7 @@ impl Database {
                 Value::Null
             }
             (AppWrite::Change(_), _, _) => {
-                return Err(DataError::Refused(Refusal::OperationNotAllowed));
+                return Err(NOT_THERE);
             }
         };
         let way = self.app()?.way(contract).map_err(DataError::Refused)?;

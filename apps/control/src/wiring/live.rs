@@ -125,9 +125,11 @@ pub async fn start<P: Platform>(
     };
     let mut mounted = mount_app(ports, router, owners, random()?, hosted.clone()).await?;
     let (image, size) = (&real.database_image, live.fleet.settings().database);
-    let app = package.as_deref();
+    let app = package
+        .clone()
+        .map(|package| (package, releases.clone() as Arc<dyn Releases>));
     let schools = databases::test_worlds(app, &platform, &databases, image, size);
-    let contract = app.map(|package| package.contract.clone());
+    let contracts = package.as_ref().map(|package| package.contracts.clone());
     let parts = UpdateParts::new(&live, &platform, schools, database, &mounted, package);
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
@@ -153,7 +155,7 @@ pub async fn start<P: Platform>(
         owners_update: Some(owners_update),
         ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
-        contract,
+        contracts,
     })
 }
 
@@ -166,7 +168,7 @@ fn store(
     let Some(package) = package(real)? else {
         return Ok((Arc::new(store), None));
     };
-    let store = Arc::new(store.with_app(package.contract.clone()));
+    let store = Arc::new(store.with_app(package.contracts.clone()));
     let hosted = Hosted {
         package,
         store: store.clone(),
@@ -175,7 +177,7 @@ fn store(
 }
 
 fn package(real: &Real) -> Result<Option<Arc<AppPackage>>, WiringError> {
-    let package = real.package.as_deref().map(AppPackage::read).transpose()?;
+    let package = AppPackage::read_all(&real.package)?;
     Ok(package.map(Arc::new))
 }
 
@@ -425,12 +427,14 @@ pub async fn first_database<P: Platform>(
         password: real.database_password.clone(),
     };
     let size = machines::Settings::default().database;
+    let package = package(real)?;
+    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()).of(package.clone()));
     let parts = FirstParts {
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         schools: databases::live_school(
             school,
-            package(real)?.as_deref(),
+            package.map(|package| (package, releases as Arc<dyn Releases>)),
             &platform,
             &databases,
             &real.database_image,

@@ -14,7 +14,7 @@ fn run(check: &Check) -> Result<CheckRun, CheckError> {
     let site = Site::new()
         .page("/", r#"<a href="/boards">Boards</a>"#)
         .page("/boards", "<h1>Boards</h1><p>Harbour plan</p>");
-    let runner = Runner::of(NAMES, [person("member-1")], Arc::new(site)).unwrap();
+    let runner = Runner::of([NAMES], [person("member-1")], Arc::new(site)).unwrap();
     yours_testkit::run(runner.run(check, None, &world()))
 }
 
@@ -51,8 +51,27 @@ fn a_package_brings_its_own_names_and_people() {
 fn names_that_are_no_such_document_are_refused() {
     for names in ["", "{}", r#"{"links":["Boards"],"headings":[]}"#] {
         assert!(
-            Runner::of(names, [], Arc::new(Site::new())).is_err(),
+            Runner::of([names], [], Arc::new(Site::new())).is_err(),
             "{names}"
         );
     }
+}
+
+/// The check of a wish from before an update names what the app was called then, and a new one what it is called now.
+#[test]
+fn what_either_contract_calls_the_app_is_known() {
+    let runner = |names: Vec<&'static str>| {
+        let site = Site::new()
+            .page("/", r#"<a href="/boards">Boards</a>"#)
+            .page("/boards", "<h1>Boards</h1><p>Harbour plan</p>");
+        Runner::of(names, [person("member-1")], Arc::new(site)).unwrap()
+    };
+    let sees =
+        json!({"expect_text": {"target": {"heading": "Boards"}, "contains": "Harbour plan"}});
+    let check = check("member-1", sees);
+    let run = |names| yours_testkit::run(runner(names).run(&check, None, &world()));
+    let next = r#"{"links":["This week"],"headings":[],"labels":[]}"#;
+    assert!(run(vec![next]).is_err());
+    assert!(run(vec![NAMES, next]).is_ok());
+    assert!(run(vec![next, NAMES]).is_ok());
 }

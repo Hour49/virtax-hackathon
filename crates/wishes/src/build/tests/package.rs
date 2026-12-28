@@ -1,6 +1,7 @@
 //! A wish in the app of a package (spec 10): the AI hears about that app, and nothing of the class app.
 
 use super::code::CODE;
+use super::labels_of_today::plain_release;
 use super::runs::{CHECK, Setup, honest, wish};
 use super::support::{app, as_part, part, parts, settings};
 use crate::build::{Builder, Cards, End, No, Package, Somebody};
@@ -8,8 +9,10 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use yours_core::access::Role;
 use yours_core::app::{Contract, Data};
+use yours_core::formats::release::ContractVersion;
 use yours_core::operation::NoHook;
 use yours_core::ports::model::Question;
+use yours_core::ports::updates::NewRelease;
 use yours_testkit::build::person;
 use yours_testkit::model::Recording;
 use yours_testkit::{club, run};
@@ -23,6 +26,7 @@ fn package() -> Package {
         role,
     };
     Package {
+        number: ContractVersion::try_from(1).unwrap(),
         about: "A workspace for teams.".to_owned(),
         contract: r#"{"app":"team-app"}"#.to_owned(),
         data: r#"{"tables":{}}"#.to_owned(),
@@ -58,7 +62,7 @@ fn the_people_and_titles_come_from_the_folder() {
 /// How the wish ends, and every question that was asked.
 fn asked(setup: &Setup) -> (End, Vec<Question>) {
     let ports = setup.fakes.ports(setup.checks(), Arc::new(NoHook));
-    let builder = Builder::for_package(ports, settings(), package()).unwrap();
+    let builder = Builder::for_package(ports, settings(), package(), vec![]).unwrap();
     let end = run(builder.start(wish())).unwrap();
     (end, setup.fakes.model.asked())
 }
@@ -132,5 +136,35 @@ fn the_people_and_titles_of_the_package_stay_out_of_the_names() {
             !is_fine,
             "{heading}: {why}"
         );
+    }
+}
+
+/// After an update the app speaks its next contract, and the test data have its names.
+#[test]
+fn a_wish_hears_about_the_contract_of_the_live_release() {
+    let next = || Package {
+        number: ContractVersion::try_from(2).unwrap(),
+        about: "A workspace with owners.".to_owned(),
+        contract: r#"{"app":"team-app","contract":2}"#.to_owned(),
+        ..package()
+    };
+    for (contract, about) in [(1, package().about), (2, next().about)] {
+        let answers = vec![
+            Recording::new("app-wish-check", CHECK),
+            Recording::new("app-wish-code", CODE),
+        ];
+        let setup = Setup::new(app(), answers, honest);
+        setup.fakes.releases.add(NewRelease {
+            contract: ContractVersion::try_from(contract).unwrap(),
+            ..plain_release("release-1")
+        });
+        let ports = setup.fakes.ports(setup.checks(), Arc::new(NoHook));
+        let builder = Builder::for_package(ports, settings(), package(), vec![next()]).unwrap();
+        run(builder.start(wish())).unwrap();
+        let questions = setup.fakes.model.asked();
+        assert_eq!(questions.len(), 2);
+        for question in &questions {
+            assert_eq!(part(question, "ABOUT THE APP"), as_part(&about));
+        }
     }
 }

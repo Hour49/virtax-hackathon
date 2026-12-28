@@ -255,14 +255,19 @@ async fn list(tx: &Tx, app: &AppSql, person: &PersonId, asked: &Asked) -> Result
     Ok(list.answer(&kept, &others))
 }
 
+/// A save as the version sent it.
+pub(crate) struct Sent<'a> {
+    pub step: SaveStep,
+    pub contract: &'a ContractName,
+    pub write: &'a AppWrite,
+}
+
 /// The order of the steps is the one of `v1::saves`.
 pub(crate) async fn save(
     tx: &Tx,
     apps: &Apps,
     from: &Arrived,
-    step: SaveStep,
-    contract: &ContractName,
-    sent: &AppWrite,
+    sent: Sent<'_>,
     now: Time,
 ) -> Result<Saved, DataError> {
     if hold_gate(tx).await? == Gate::Closed {
@@ -276,8 +281,8 @@ pub(crate) async fn save(
         .admit(&access, &live, now)
         .map_err(DataError::Refused)?;
     let tables = apps.tables(tx).await?;
-    let (app, way) = (tables.app, tables.way(contract)?);
-    let write = &way.write(sent).ok_or(NOT_THERE)?;
+    let (app, way) = (tables.app, tables.way(sent.contract)?);
+    let write = &way.write(sent.write).ok_or(NOT_THERE)?;
     let facts = match write {
         AppWrite::Change(asked) => {
             admitted.may_change_the_app().map_err(DataError::Refused)?;
@@ -296,7 +301,7 @@ pub(crate) async fn save(
         }
     };
 
-    let name = Name::of_app(from, step, way.content(sent));
+    let name = Name::of_app(from, sent.step, way.content(sent.write));
     if let Claimed::Before(answer) = name.claim(tx).await? {
         return Ok(Saved::Before(answer));
     }
@@ -309,7 +314,7 @@ pub(crate) async fn save(
             small_record(tx, person, write, trial).await?
         }
     };
-    let answer = way.saved_answer(sent, answer);
+    let answer = way.saved_answer(sent.write, answer);
     name.store(tx, status, &answer, now).await?;
     name.forget_old(tx, now).await?;
     Ok(Saved::Now(answer))

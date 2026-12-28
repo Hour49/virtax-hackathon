@@ -103,13 +103,13 @@ impl Server {
             };
             fake.add_image(&ImageRef::new(image).unwrap(), Arc::new(app), files);
         };
-        let guest = match &settings.package {
+        let guest = match settings.package.as_slice() {
             // guests/team-app/package
-            Some(package) => {
+            [package, ..] => {
                 let app = package.parent().unwrap().file_name().unwrap();
                 app.to_str().unwrap()
             }
-            None => "class-app",
+            [] => "class-app",
         };
         add(setting("VX_WISH_APP"), app.clone(), guest);
         if let Ok(next) = std::env::var("VX_WISH_NEXT_APP") {
@@ -150,7 +150,7 @@ impl Server {
         let parts = parts.unwrap();
         let endpoint = || {
             DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone())
-                .with_app(parts.contract.clone())
+                .with_app(parts.contracts.clone())
         };
         self.line.answers_with(endpoint());
         let public = Entrance {

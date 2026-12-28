@@ -207,7 +207,7 @@ impl Stage {
         );
         let access = Arc::new(access.with_app(live.clone()));
         let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
-        let endpoint = endpoint.with_app(folder.contract.clone());
+        let endpoint = endpoint.with_app(Some(folder.contract.clone().into()));
         let image = format!("team-app@sha256:{}", "a".repeat(64));
         let reference = ImageRef::new(image).unwrap();
         let source = AppSource::Image { reference };
@@ -255,7 +255,7 @@ impl Stage {
         let log: Arc<dyn OperationLog> = self.ledger.clone();
         let package = self.folder.package.clone();
         let people = package.people.iter().map(|one| one.id.clone());
-        let checks = CheckRunner::of(&package.names, people, self.visits.clone());
+        let checks = CheckRunner::of([package.names.as_str()], people, self.visits.clone());
         let ports = Ports {
             model,
             checks: Arc::new(checks.unwrap()),
@@ -286,7 +286,7 @@ impl Stage {
             parent: AppVersion::Main,
             at: self.folder.data.now,
         };
-        let builder = Builder::for_package(ports, settings, package).unwrap();
+        let builder = Builder::for_package(ports, settings, package, vec![]).unwrap();
         let end = builder.start(wish).await;
         let steps = self.ledger.operation(&operation(WISH)).await.unwrap();
         let steps = steps.unwrap().steps.into_iter();

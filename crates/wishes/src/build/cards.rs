@@ -99,7 +99,8 @@ impl Job {
             vec![]
         });
         for (number, card) in (1..=MOST_CARDS).zip(proposed) {
-            let Some((says, check)) = by_the_rules(card, &self.tools.known, *role, records) else {
+            let Some((says, check)) = by_the_rules(card, &self.tools.app.known, *role, records)
+            else {
                 cards.missing.push(NoCard::Bad(number));
                 continue;
             };
@@ -143,7 +144,7 @@ impl Job {
         let known = self.known(app).await?;
         let about = AboutCards {
             files: &app.files,
-            told: &self.tools.told,
+            told: self.told(app).await?,
             known_names: known.names(),
             role: wish.role,
             words: &wish.words,

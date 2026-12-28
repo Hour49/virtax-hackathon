@@ -203,7 +203,7 @@ impl Job {
         };
         match end {
             StepRun::Failed(failure) if !can_be_our_silence(failure) => {
-                let role = self.tools.known.role(person);
+                let role = self.tools.app.known.role(person);
                 let role = role.ok_or_else(|| later("check: a person who is not in the school"))?;
                 let misses = Misses::of(step, failure);
                 Ok(Some(OwnerChecks::Fails { role, misses }))
