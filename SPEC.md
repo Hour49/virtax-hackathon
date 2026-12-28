@@ -8,7 +8,7 @@ You ask for a change in plain words and get your own version of the app. Changes
 
 This is the plan as we wrote it. Where something turned out otherwise, a sentence with its date stands beside it.
 
-**Status, 28 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Nineteen runs of that update are stored: six passed (runs 8, 10, 13, 14, 15 and 16), runs 9 and 12 between them failed, run 17 after them failed too, run 18 on 28 December passed and is counted apart from the six, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in four runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
+**Status, 28 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Nineteen runs of that update are stored: six passed (runs 8, 10, 13, 14, 15 and 16), runs 9 and 12 between them failed, run 17 after them failed too, run 18 on 28 December passed and is counted apart from the six, seven earlier runs did not pass, and two runs with planted mistakes stand apart, of which the second passed ([runs](evidence/golden-2/README.md)). Two sentences have gone the whole way to an app of somebody's own there, in four runs, with a real AI and with test programs in the place of the people ([runs](evidence/golden-1/README.md)), and one more with our second app, in the second of two runs ([both](evidence/team-app-wishes/README.md#on-virtax)). An update of that app has passed in containers only, after five runs that didn't ([runs](evidence/team-app-update/README.md)). Sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
 
 **How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
 
@@ -207,6 +207,8 @@ It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We
 4. If everything passes, the user is switched to it and told. If not, we try again from a new fork, at most three times (a starting value), so that a wish that cannot work does not cost money forever.
 5. If every try fails, the user stays where they are, the wish is kept, and the owner is told why. The next app update starts the tries again.
 
+**28 December:** the tries belong to the update and end with it. Between two updates nothing is rebuilt. Whoever was left behind gets another chance with the next release, or by making the wish again in the normal app.
+
 If the parent is a shared version that failed too, it is rebuilt first. Rebuilt shared code runs in private forks until the owner approves it again.
 
 **The switch itself.** We hold new requests, let running ones finish, take a point of the live database, run the database changes and switch. If the database changes fail, we return to that point before anyone continues, so nothing is lost. **One database transaction decides** whether the old or the new release is live. After it, we never go back to that point.
@@ -272,11 +274,15 @@ If either answer is missing, the request is refused. Otherwise it checks what th
 5. Smart forks with the simple rule
 6. The measurements
 
+**28 December:** the final measurements (6) are not there yet.
+
 **Then, on Pixelfed,** an open-source app in the style of Instagram: one wish and one real update, from v0.15.2 to v0.16.0-beta1. This is a real release of 17 December 2026 with 1,402 commits that we did not write. **If no wish works on it by 27 December, we show the class app only and say so.** One wish worked on 24 December, so Pixelfed stays in.
 
 **If there is time:** suggest matching wishes automatically, more Pixelfed wishes, forks used for one request and then deleted.
 
 **Not now:** sending only some pages to a fork, a marketplace, payments, native phone apps, support for any app, automatic approval of shared versions.
+
+**28 December:** an app can come as a package now, with an update tried in containers only ([spec 10](docs/specs/10-app-packages.md), [limits](docs/KNOWN.md)). We have tried it with one app, which is ours too.
 
 ## Which wishes we show
 
@@ -288,6 +294,8 @@ At least one simple and human, the others needing changes on the server, so that
 - **Pixelfed:** "Turn my profile into a shop window for my bakery, with pickup times."
 
 ## Demo (3 minutes)
+
+**28 December:** this was our first plan. The film became another one: [its plan](docs/DEMO.md#the-film-in-two-views).
 
 | Time | What we show |
 |---|---|
@@ -307,7 +315,7 @@ These are targets, not results.
 |---|---|---|
 | Wishes survive updates | 10 wishes through one hard update, compared with plain git merging | At least 9 of 10 |
 | Nobody sees a broken version | Plant faults on purpose: a lost wish, a broken page, an extra save, a leaked field | 0 shown. We publish faults caught and false alarms |
-| Data stays private | A hostile version tries another person's pass, a forged address, another fork, DNS, the internet and the browser | 0 succeed. Each one must succeed when its own defence is off |
+| Data stays private | A hostile version tries another person's pass, a forged address, another fork, DNS, the internet and the browser | 0 succeed. Each one must succeed when its own defence is off. (Two still work, see below) |
 | A crash does no harm | Stop the controller after every step of a switch | No save lost or doubled, nothing left behind |
 | It is affordable | Memory for 1, 5 and 10 active people: private forks, one shared VM, one container each | Published, also if containers win |
 | It is fast enough | Time to the first answer: new fork, woken fork, running fork. Length of the pause during a live copy | Published |
@@ -330,7 +338,7 @@ If a result is poor, we change the design before going further.
 - **Forks use too much memory.** Apps may change most of their memory after a few requests. Then we delete idle forks sooner and rely more on shared VMs, which only suit reviewed code.
 - **The AI rebuilds a wish wrongly and the checks miss it.** The user can go back. We publish what our checks missed.
 - **Two wishes conflict.** A combined version is a new version: it is built, checked and tried like any other.
-- **Pixelfed is too heavy or too tangled.** The 27 December cutoff decides.
+- **Pixelfed is too heavy or too tangled.** The 27 December cutoff decides. **Decided on 24 December:** it stays in.
 - **Too much for the time.** The build order above is also the order of importance.
 
 ## What we do not claim
