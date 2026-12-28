@@ -1,5 +1,8 @@
 # The film, new storyboard (28 December 2026)
 
+**This is the plan of the morning of 28 December, which the orchestrator accepted that day.** What the cut says now is in `film.json`, and its plan,
+scene by scene, is in `docs/DEMO.md`, "The film in two views": where they differ from this page, they are right.
+
 A plan, not a cut. It replaces the 178 seconds of `docs/DEMO.md` once the orchestrator says yes. Every rule of that plan about
 what may be said stays. What I saw in cut 13 as a stranger: nothing says what Wishtree is for 20 seconds after the title, the
 screen has up to 60 words at once, six of its shots are slides of text, and the two grey cards are the two shots that would

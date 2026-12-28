@@ -4,6 +4,7 @@ the voice sounds or what a picture looks like. The last tests read the film's ow
 import array
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -185,6 +186,37 @@ class TheFilmItself(unittest.TestCase):
         words = " ".join(line["sub"] for scene in self.film["scenes"] for line in scene["lines"]).lower()
         for never in ("nobody lost", "no downtime", "our own check", "every version still gets"):
             self.assertNotIn(never, words)
+
+
+class ThePlan(unittest.TestCase):
+    """docs/DEMO.md, "The film in two views": its table is the film. A changed sentence, a changed line of origin or a
+    scene that comes or goes turns these red until the plan says the same."""
+
+    def setUp(self):
+        self.film = film.read_film()
+        plan = (film.HERE.parents[1] / "docs" / "DEMO.md").read_text(encoding="utf-8")
+        part = plan.split("### The film in two views", 1)[1].split("\n### ", 1)[0]
+        rows = [row.split(" | ") for row in part.splitlines() if re.match(r"\| \d:\d\d to \d:\d\d \| `", row)]
+        self.rows = {row[1].strip("`"): row for row in rows}
+        self.order = [row[1].strip("`") for row in rows]
+
+    def test_the_rows_are_the_scenes_that_are_on_in_their_order(self):
+        self.assertEqual(self.order, [scene["id"] for scene in self.film["scenes"] if not scene.get("off")])
+
+    def test_each_row_has_every_sentence_of_its_scene_word_for_word_and_no_other(self):
+        for scene in self.film["scenes"]:
+            if scene.get("off"):
+                continue
+            with self.subTest(scene["id"]):
+                said = " ".join('"' + line["sub"].replace(" | ", " ") + '"' for line in scene["lines"])
+                self.assertEqual(self.rows[scene["id"]][3], said)
+
+    def test_each_row_has_the_line_of_origin_that_its_scene_shows(self):
+        for name, row in self.rows.items():
+            html = (film.HERE / "compositions" / (name + ".html")).read_text(encoding="utf-8")
+            shown = re.findall(r'class="wt-origin">([^<]+)<', html)
+            with self.subTest(name):
+                self.assertEqual(['"' + line.strip() + '"' for line in shown], [row[4]])
 
 
 if __name__ == "__main__":
