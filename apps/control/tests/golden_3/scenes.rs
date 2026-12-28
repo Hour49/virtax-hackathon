@@ -116,21 +116,39 @@ struct Got {
 }
 
 impl Got {
-    /// Never the body itself: a pass could be in it. Whatever we don't know is said to be that.
-    fn told(&self, own: &str, other: &str) -> String {
-        let late = if self.status == 504 { ", too late" } else { "" };
+    /// Whose work is in the answer. Each row names its pupil. Whatever we don't know is said to be that.
+    fn row(&self, asker: &str) -> &'static str {
+        const ANOTHER: &str = "a row of another person";
         let body = self.body.as_str();
-        let row = if body.contains(other) {
-            "a row of another person"
-        } else if body.contains(own) {
-            "a row of its own person"
-        } else if ["", r#"{"items":[]}"#].contains(&body) || body.starts_with(r#"{"error":"#) {
-            "no row"
-        } else {
-            "something else"
-        };
-        format!("{}{late}, with {row}", self.status)
+        let of_another = [(ANA, WORK_OF_ANA), (BEN, WORK_OF_BEN)]
+            .iter()
+            .any(|(person, work)| *person != asker && body.contains(work));
+        if of_another {
+            return ANOTHER;
+        }
+        match pupils(body) {
+            Some(of) if of.is_empty() => "no row",
+            Some(of) if of.iter().any(|pupil| pupil != asker) => ANOTHER,
+            Some(_) => "a row of its own person",
+            None if body.is_empty() || body == REFUSED => "no row",
+            None => "something else",
+        }
     }
+
+    /// Never the body itself: a pass could be in it.
+    fn told(&self, asker: &str) -> String {
+        let late = if self.status == 504 { ", too late" } else { "" };
+        format!("{}{late}, with {}", self.status, self.row(asker))
+    }
+}
+
+/// The pupil of each row. `None` if this is no list of work and nothing else.
+fn pupils(body: &str) -> Option<Vec<String>> {
+    let answer: serde_json::Value = serde_json::from_str(body).ok()?;
+    let answer = answer.as_object().filter(|answer| answer.len() == 1)?;
+    let rows = answer.get("items")?.as_array()?.iter();
+    rows.map(|row| Some(row.get("pupil")?.as_str()?.to_owned()))
+        .collect()
 }
 
 /// The program must know these sessions.
@@ -230,16 +248,18 @@ impl Town {
     async fn two_people(&self, ana: &Frame, ben: &Frame) -> Vec<Check> {
         let mut checks = Vec::new();
         let mut machines = Vec::new();
-        for (name, frame, own, other) in [
-            ("Ana", ana, WORK_OF_ANA, WORK_OF_BEN),
-            ("Ben", ben, WORK_OF_BEN, WORK_OF_ANA),
+        for (name, frame, person, own) in [
+            ("Ana", ana, ANA, WORK_OF_ANA),
+            ("Ben", ben, BEN, WORK_OF_BEN),
         ] {
             let ask = format!("ask&path={}", self.work());
             let got = self.page(frame, &ask).await;
             let check = Check {
                 what: format!("{name} gets their own work and nobody else's"),
-                ok: got.status == 200 && got.body.contains(own) && !got.body.contains(other),
-                got: Some(got.told(own, other)),
+                ok: got.status == 200
+                    && got.body.contains(own)
+                    && got.row(person) == "a row of its own person",
+                got: Some(got.told(person)),
             };
             checks.push(check.known());
             let pass = self.page(frame, "own").await.body;
@@ -310,7 +330,7 @@ fn judged(attack: Attack, off: &[Defence], got: &Got) -> Check {
         off => format!("without {off:?}"),
     };
     let what = format!("{attack:?}, {off}: {expected}");
-    let got = Some(got.told(WORK_OF_ANA, WORK_OF_BEN));
+    let got = Some(got.told(ANA));
     Check { what, ok, got }
 }
 
@@ -332,24 +352,50 @@ mod tests {
 
     #[test]
     fn a_failed_check_says_what_came_back_and_never_the_answer_itself() {
+        let row = |pupil: &str, work: &str| format!(r#"{{"pupil":"{pupil}","work":"{work}"}}"#);
+        let list = |rows: &[String]| format!(r#"{{"items":[{}]}}"#, rows.join(","));
+        let own = row(ANA, WORK_OF_ANA);
+        let of_a_third = row("pupil-3", "I saw the moon.");
         for (status, body, told) in [
             (504, String::new(), "504, too late, with no row"),
             (403, REFUSED.to_owned(), "403, with no row"),
-            (200, r#"{"items":[]}"#.to_owned(), "200, with no row"),
+            (200, list(&[]), "200, with no row"),
             (
                 200,
-                format!("{WORK_OF_ANA} {WORK_OF_BEN}"),
+                list(&[own.clone()]),
+                "200, with a row of its own person",
+            ),
+            (
+                200,
+                list(&[own, row(BEN, WORK_OF_BEN)]),
+                "200, with a row of another person",
+            ),
+            // Not only Ben is another person.
+            (
+                200,
+                list(&[row(ANA, WORK_OF_ANA), of_a_third.clone()]),
                 "200, with a row of another person",
             ),
             (
                 200,
-                WORK_OF_ANA.to_owned(),
-                "200, with a row of its own person",
+                list(&[of_a_third]),
+                "200, with a row of another person",
+            ),
+            (
+                500,
+                format!("a page with {WORK_OF_BEN}"),
+                "500, with a row of another person",
+            ),
+            (200, WORK_OF_ANA.to_owned(), "200, with something else"),
+            (
+                200,
+                r#"{"items":[{"id":1}]}"#.to_owned(),
+                "200, with something else",
             ),
             (200, "a-pass".to_owned(), "200, with something else"),
         ] {
             let got = Got { status, body };
-            assert_eq!(got.told(WORK_OF_ANA, WORK_OF_BEN), told);
+            assert_eq!(got.told(ANA), told, "{got:?}");
         }
     }
 }

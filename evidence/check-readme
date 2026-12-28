@@ -501,13 +501,14 @@ def a_red_run(root, row, run, log, runs):
     leaks, late, others = [], 0, 0
     for what, too_late, row_of in failed:
         attack = re.match(r"(\w+), (?:all defences on|without \[[\w, ]+\]): (works|gets nothing)$", what)
-        words = page.GOLDEN_ATTACKS[attack[1]] if attack else "both people on the same machine" if "machine" in what else "a page with the work of both people"
-        # In doubt it is a leak. An attack that should work without its defence, and did not, got nothing.
+        words = page.GOLDEN_ATTACKS[attack[1]] if attack else "both people on the same machine" if "machine" in what else "an own page with another person's work" if row_of == "a row of another person" else "an own page with something that we don't know"
+        # In doubt it is a leak. An attack that should work without its defence, and did not, got nothing, but these two may only get their own person's data.
+        own_only = attack and attack[1] in ("NoPass", "OldPass")
         if row_of == "a row of its own person" and not attack:
             others += 1  # their own work with something else that is wrong, such as its status
-        elif row_of == "a row of its own person" and attack[2] != "works" and attack[1] not in ("NoPass", "OldPass"):
+        elif row_of == "a row of its own person" and attack[2] != "works" and not own_only:
             leaks.append((attack[1], "something else", words))  # its page is open, and rows of others that we don't look for may be there too
-        elif not (attack and attack[2] == "works") and (row_of or "something else") != "no row":
+        elif own_only and row_of == "a row of another person" or not (attack and attack[2] == "works") and (row_of or "something else") != "no row":
             leaks.append((attack[1] if attack else "", row_of if row_of in LEAKS else "something else", words))
         elif too_late:
             late += 1
