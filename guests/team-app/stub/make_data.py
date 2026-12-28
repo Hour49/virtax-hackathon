@@ -158,6 +158,20 @@ todo high 6 kaspar-lindgren-shaw|Invite the local papers to the harbour|Coffee a
 doing normal 5 hana-novotna-reed|Plan the posts for January|
 todo normal 14 cormac-adeyemi|Write to the people who live at the harbour|When it is loud, when it is over, and whom to call.
 done normal -1 kaspar-lindgren-shaw|Send the photo of the old crane to Daily Tide|
+# site|Build days|Four days in which everything goes up, in the right order.|gustav-brandt-olsen
+doing high -2 emeka-strand|Bring power to the quay|The cable runs under the old rails. Ask the harbour office first.
+todo high 0 emeka-strand|Order the cable ramps|Forty, and all of them flat enough for a wheelchair.
+todo normal 8 emeka-strand|Label every power box|
+todo normal 15 emeka-strand|Test the lights at night|With Freya, after nine in the evening.
+doing high -1 pavel-zorin|Hire the small crane|The big one is too heavy for the west quay.
+todo high 12 pavel-zorin|Check the anchors of the main stage|
+todo normal 18 pavel-zorin|Plan who builds on which day|Six people a day are enough if the vans are on time.
+doing normal 5 linnea-croft|Rent the washing stations|
+todo normal 11 linnea-croft|Find the old water plan|It should be in the harbour office, second floor.
+review high 3 kwame-ashdown|Close the west quay for cars|
+todo normal 19 joana-vidreiro|Paint the floor of the small stage|
+done normal -5 stellan-vogt|Empty the storage hall|
+todo low - -|Make a sign for the tool box|
 '''
 # task title start|person|text. The tasks are found by the beginning of their title.
 TALK = '''
