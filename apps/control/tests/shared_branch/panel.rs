@@ -2,7 +2,7 @@
 //! owner reads the code on `manage`, as in `pages.rs`.
 
 use crate::browser::{APP, MANAGE, Shown, TRY, all};
-use crate::stage::{ANA, BEN, play};
+use crate::stage::{ANA, BEN, ZOE, play};
 use crate::town::{CLOCK, Person, STEPS, Town, with_check};
 use crate::widget_view::{Tab, is_stale, said, wishes};
 use control::frame::{FORM_ID, Place};
@@ -380,6 +380,54 @@ fn nobody_shows_a_place_while_they_try_the_change_of_somebody_else() {
         for path in ["/wish?list", "/wish?point", "/wish?pointed"] {
             let page = app.looks(&town, &ben, path).await;
             assert_eq!(said(&page, "data-state"), "ready", "{path}: {}", page.html);
+        }
+    });
+}
+
+/// **In the class app only** (rule 3). The program starts as the one of an app package, and all else would say yes: the change is
+/// open, the roles are right, and the forms are from before. The pages on `manage` are in `shell/package.rs`.
+#[test]
+fn in_an_app_package_the_panel_has_nothing_of_others() {
+    play(async {
+        let (town, ana, _) = opened().await;
+        let (ben, zoe) = (town.signs_in(BEN).await, town.signs_in(ZOE).await);
+        let mut forms = vec![];
+        for (who, action) in [(&ben, TRY_IT), (&ana, STOP)] {
+            let tab = Tab::new(&town, who, APP).await;
+            let page = tab.looks(&town, who, WISH).await;
+            assert!(has_form(&page, action), "{}", page.html);
+            forms.push((who, action, page));
+        }
+        // Zoe tries it already.
+        tries(&town, &zoe).await;
+
+        town.starts_with_a_package().await;
+        let before = town.rows().await;
+        for (who, action, page) in &forms {
+            let tab = Tab::new(&town, who, APP).await;
+            let now = tab.looks(&town, who, WISH).await;
+            assert!(has_form(&now, WISH), "{action}: {}", now.html);
+            for (place, name) in [("form", "action"), ("a", "href")] {
+                let all = now.all(&format!("section.wish {place}"), name);
+                let of_others = all.iter().find(|to| to.contains("/others"));
+                assert_eq!(of_others, None, "{action}");
+            }
+            let view = [("view", tab.view.as_str())];
+            let answer = tab.sends(&town, who, (page, action), &view).await;
+            assert_eq!(answer.status, 404, "{action}: {}", answer.html);
+        }
+        let tab = Tab::new(&town, &zoe, TRY).await;
+        let strip = tab.looks(&town, &zoe, WISH).await;
+        assert_ne!(said(&strip, "data-state"), "trying", "{}", strip.html);
+        assert_eq!(town.rows().await, before);
+
+        // The forms were right: in the class app they count.
+        town.starts_with(|_| {}).await;
+        for ((who, action, page), state) in forms.iter().zip(["ready", "mine"]) {
+            let tab = Tab::new(&town, who, APP).await;
+            let view = [("view", tab.view.as_str())];
+            let answer = tab.sends(&town, who, (page, action), &view).await;
+            assert_eq!(said(&answer, "data-state"), state, "{action}");
         }
     });
 }
