@@ -3,7 +3,7 @@
 
 use demo::cast::{ANA, MIRA, WORK_OF_ANA, WORK_OF_DORIAN};
 use demo::owner_checks::owner_checks;
-use demo::recorded::{FAMILY, Player, Recorded, recorded};
+use demo::recorded::{FAMILY, Player, Recorded, note, recorded};
 use demo::run::Run;
 use demo::school::school;
 use demo::versions::{VersionsError, finished};
@@ -17,7 +17,7 @@ use yours_core::ids::{BuildHash, Hash};
 use yours_core::ports::model::{Model, ModelError, Question};
 use yours_core::version::{BuiltOn, WishState};
 use yours_testkit::build::release;
-use yours_testkit::school::School;
+use yours_testkit::school::{Assignment, Class, School};
 
 const APP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/class-app");
 const WISHES: &str = include_str!("../../../evidence/plans/wishes.md");
@@ -147,6 +147,11 @@ fn the_school_can_be_shown_and_is_still_the_same_school() {
         let title = task.title.as_str();
         assert!(title.chars().count() <= 60, "{title}");
     }
+    // A longer text only goes on after the first one, because somebody may look for that.
+    for (ours, first) in ours.assignments.iter().zip(&first.assignments) {
+        let (ours, first) = (ours.instructions.as_str(), first.instructions.as_str());
+        assert!(ours.starts_with(first), "{ours}");
+    }
     for message in &ours.messages {
         let text = message.text.as_str();
         assert!(!text.contains('<'), "{text}");
@@ -230,8 +235,91 @@ fn the_recorded_wishes_are_the_real_ones() {
         let words = format!("> \"{}\"\n", wish.words);
         assert!(WISHES.contains(&words), "{words} is not in wishes.md");
         assert_eq!(wish.code.contains(FAMILY), role == Role::Pupil);
+        // Whoever forgets it gets the wish back, and that page says so.
+        assert!(wish.words.ends_with('.'), "{} has no full stop", wish.words);
     }
     assert_eq!(ours.len(), 3);
+}
+
+/// What the form says about this wish, in the line below it.
+fn below_the_wish_of(role: Role) -> String {
+    let wishes = recorded();
+    let wish = wishes.iter().find(|wish| wish.role == role).unwrap();
+    let said = note(&wishes);
+    let (_, rest) = said.split_once(&format!("{}\n", wish.words)).unwrap();
+    rest.lines().next().unwrap().to_owned()
+}
+
+/// The recorded version splits a text of three sentences or more (`$split` in `wish-2-code.txt`).
+fn is_long(task: &Assignment) -> bool {
+    task.instructions.as_str().matches('.').count() >= 3
+}
+
+/// The form offers this wish to every pupil. Whoever has no long task tries it and finds the app as it was.
+#[test]
+fn every_pupil_can_see_the_wish_that_the_form_offers_them() {
+    let school = school();
+    for class in &school.classes {
+        let mut tasks = school.assignments.iter();
+        let is_seen =
+            tasks.any(|task| task.class == class.id && task.deadline > school.now && is_long(task));
+        assert!(is_seen, "{}: no open task is long enough", class.name);
+    }
+}
+
+/// In all other tasks nothing has changed, so whoever opens one of those has to know where to look.
+#[test]
+fn the_form_names_every_task_that_shows_the_pupils_wish() {
+    let school = school();
+    let line = below_the_wish_of(Role::Pupil);
+    let tasks = school.assignments.iter();
+    let long: Vec<_> = tasks.filter(|one| is_long(one)).collect();
+    for task in &long {
+        let mut classes = school.classes.iter();
+        let class = classes.find(|class| class.id == task.class).unwrap();
+        let place = format!("\"{}\" (class {})", task.title.as_str(), class.name);
+        assert!(line.contains(&place), "{place} is not in {line:?}");
+        assert!(task.deadline > school.now, "{place} is over");
+    }
+    // Two for each name, so it names no other task.
+    assert_eq!(line.matches('"').count(), 2 * long.len(), "{line:?}");
+    assert!(line.contains("Short tasks stay as they are."), "{line:?}");
+}
+
+/// As the recorded version finds them (`wish-1-code.txt`): two deadlines, one right after the other. Late work is missed.
+fn has_missed_two(school: &School, class: &Class) -> bool {
+    let tasks = school.assignments.iter();
+    let mut over: Vec<_> = tasks
+        .filter(|task| task.class == class.id && task.deadline < school.now)
+        .collect();
+    over.sort_by_key(|task| (task.deadline, task.id));
+    class.pupils.iter().any(|pupil| {
+        let is_missed = |task: &&Assignment| {
+            let mut work = school.submissions.iter();
+            !work.any(|one| {
+                one.assignment == task.id
+                    && one.pupil == *pupil
+                    && one.submitted_at <= task.deadline
+            })
+        };
+        over.windows(2).any(|two| two.iter().all(is_missed))
+    })
+}
+
+/// An empty list looks like a wish that has failed, so the form says who gets one.
+#[test]
+fn the_form_names_every_teacher_who_gets_an_empty_list() {
+    let school = school();
+    let line = below_the_wish_of(Role::Teacher);
+    let people = school.people.iter();
+    for teacher in people.filter(|one| one.role == Role::Teacher) {
+        let mut classes = school.classes.iter();
+        let has_somebody = classes
+            .any(|class| class.teachers.contains(&teacher.id) && has_missed_two(&school, class));
+        let first = teacher.name.split(' ').next().unwrap();
+        assert_eq!(line.contains(first), !has_somebody, "{first}: {line:?}");
+    }
+    assert!(line.contains("that list is empty"), "{line:?}");
 }
 
 /// All of release 1, in its order, and not a word changed. The demo's own school has another text in one message, and a

@@ -2,7 +2,7 @@
 
 use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{
-    Answers, App, At, Became, Built, Choice, Earlier, Facts, Now, Unclear,
+    Answers, App, At, Became, Built, Choice, Earlier, Facts, NotHere, Now, Unclear,
 };
 use yours_core::access::PersonAccess;
 use yours_core::ids::OperationId;
@@ -615,6 +615,59 @@ fn an_old_version_is_a_choice_if_the_last_update_found_it_safe() {
     // If they could go to both, it is the newest.
     let shown = line(&[kept("one"), again("one-again", "one")], vec![was_safe()]);
     assert_eq!(shown, Some(app("one-again", "one", Possible)));
+}
+
+/// The builder refuses every wish for a version of an older release. So the page asks for none, also if that version is
+/// safe with the new data and they can go on with it.
+#[test]
+fn a_version_from_before_the_last_update_gets_no_wish() {
+    use OldVersionSafety::{Safe, Unsafe};
+    use UpdateState::{Done, Stopped, Switching};
+    let mut made = [
+        kept("one"),
+        again("one-again", "one"),
+        again("newest", "one"),
+        of_ben(kept("bens")),
+    ];
+    made[2].build.as_mut().unwrap().release = release("release-3");
+    let is_safe = |state| after(1, state, Some(("one", Safe)));
+    let old = Some(NotHere::OldVersion);
+    for (uses, updates, not_here) in [
+        ("one", vec![is_safe(Done)], old),
+        ("one", vec![after(1, Done, Some(("one", Unsafe)))], old),
+        // Nobody has tested it.
+        ("one", vec![an_update("release-2", Done, false)], old),
+        ("one", vec![is_safe(Done), after(2, Done, None)], old),
+        // It came along, but not to the release after that.
+        ("one-again", vec![is_safe(Done)], None),
+        ("one-again", vec![is_safe(Done), after(2, Done, None)], old),
+        // `release-2` is not the live one yet, or it never was.
+        ("one", vec![], None),
+        ("one", vec![is_safe(Switching)], None),
+        ("one", vec![is_safe(Stopped)], None),
+        (
+            "one-again",
+            vec![is_safe(Done), after(2, Stopped, None)],
+            None,
+        ),
+        // The live database has just switched to `release-3`, and the ledger doesn't know it yet.
+        (
+            "newest",
+            vec![is_safe(Done), after(2, Switching, None)],
+            None,
+        ),
+        ("main", vec![is_safe(Done)], None),
+        // An update that brings it along would not help.
+        ("bens", vec![is_safe(Done)], Some(NotHere::AnothersWish)),
+    ] {
+        let facts = Facts {
+            updates,
+            ..facts(uses, &made)
+        };
+        let page = facts.page_of_the_app();
+        assert_eq!(page.not_here, not_here, "{uses}: {:?}", facts.updates);
+        assert_eq!(facts.not_here(), not_here, "{uses}: {:?}", facts.updates);
+    }
 }
 
 #[test]

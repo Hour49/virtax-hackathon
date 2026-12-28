@@ -63,7 +63,7 @@ pub struct Ports {
     pub store: Arc<dyn LiveStore>,
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
-    /// The owner's checks of the live release are in it.
+    /// The owner's checks of the live release are in it, and the labels that it has renamed.
     pub releases: Arc<dyn Releases>,
     pub clock: Arc<dyn Clock>,
     /// The one of the whole program, or two could work on the same wish.
@@ -203,10 +203,9 @@ pub enum No {
     NoCode,
     #[error("The app was updated while we worked on your wish. Please ask again.")]
     Updated,
-    #[error(
-        "Your version still waits for the last update of the app. You can make a new wish when it is \
-         done."
-    )]
+    /// It was for a version from before the last update. Whoever asked can use another one by now, so the text says nothing
+    /// about theirs.
+    #[error("The app was updated before we could begin with your wish.")]
     WaitsForUpdate,
     /// `reason` is for the owner and the log. `why` is for neither: it can quote what the AI wrote.
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
@@ -257,6 +256,7 @@ struct Tools {
     ports: Ports,
     /// The test school as the AI gets it.
     school: String,
+    /// With the names of the first release. `Job::known` has those of the live one.
     known: Known,
     /// Those of the test worlds that the builder makes.
     databases: TestDatabases,
@@ -270,7 +270,7 @@ struct NotUsable(String);
 const KIND: &str = "build-wish";
 
 impl Builder {
-    /// Reads the test school and the names that the app keeps. Both are built in.
+    /// Reads the test school and the names of the app. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
         let tools = Tools {
             databases: TestDatabases::new(ports.connections.clone()),

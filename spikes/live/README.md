@@ -4,7 +4,7 @@ Throwaway code and its results, 24 December 2026. Everything ran on virtax 0.1.1
 
 **What may be published from this file** (rule of 24 December 2026):
 
-- **Times: no.** Other programs ran on the desktop too, and most runs did not record how busy it was. Two stay, because they say why our code waits: about 150 ms until a new fork answers (`docs/KNOWN.md`, spec 01) and 0.2 to 1.5 s until a point is ready (spec 05). Each stands with "seen in a nested VM, no measure of virtax's speed".
+- **Times: no.** Other programs ran on the desktop too, and most runs did not record how busy it was. Two stay, because they say why our code waits: about 150 ms until a new fork answers (`docs/KNOWN.md`, spec 01) and 0.2 to 2.1 s until a point is ready (spec 05). Each stands with "seen in a nested VM, no measure of virtax's speed".
 - **Counts and memory: yes,** if the text says "virtax 0.1.19, nested VM on a desktop, stand-in app" and how many runs there were.
 - **"Up to 127 ms, in one test":** only as proof that the call for a point returns before the memory is taken. Never as a speed.
 
@@ -22,7 +22,7 @@ Until the evening of that day this file said that nothing in it was for publishi
 | How many forks run at once? | **30 of 256 MiB, or 15 of 512 MiB,** each after 100 correct pages. No more were allowed |
 | And compared with a container? | **A container is cheaper:** 14 MiB for one more, against 22 for a fork |
 | Can a host service reach `control`, and the server a VM? | Yes, both, with the VM's outgoing traffic blocked |
-| Can Postgres be copied while people save? | Yes. 30 runs, 60 copies, no confirmed save lost. **The gate must stay closed until the point is *ready*** (0.2 to 1.5 s) |
+| Can Postgres be copied while people save? | Yes. 30 runs, 60 copies, no confirmed save lost. **The gate must stay closed until the point is *ready*** (0.2 to 2.1 s, counted with three later runs) |
 | Is a changed PHP file served without a restart? | Yes, on the first request, 10 of 10. It adds about 2 MiB |
 
 ## The numbers that we use elsewhere

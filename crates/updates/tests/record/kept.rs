@@ -1,5 +1,7 @@
 //! What the owner gets to look at, and what they hear about the rest.
 
+mod in_pieces;
+
 use crate::site::*;
 use serde_json::json;
 use std::collections::BTreeSet;

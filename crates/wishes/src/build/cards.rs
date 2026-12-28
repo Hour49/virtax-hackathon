@@ -8,7 +8,7 @@ use super::question::AboutCards;
 use super::steps::{Asked, Job, Stop, later};
 use super::{NewWish, No};
 use crate::change::apply;
-use crate::kind::{HasKind, Kind};
+use crate::kind::Kind;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,7 +20,6 @@ use yours_core::formats::check::{
     Scene, Step, Submit, Target,
 };
 use yours_core::formats::{FormatOne, Label};
-use yours_core::ports::model::ModelError;
 use yours_core::text::{Few, Text, is_never_seen};
 
 /// One line of the AI. Its steps passed on the version. Nobody checked that they fit the sentence.
@@ -139,21 +138,20 @@ impl Job {
         &self,
         app: &App,
         change: &Change,
-    ) -> Result<Result<Vec<Value>, NoCard>, ModelError> {
+    ) -> Result<Result<Vec<Value>, NoCard>, Stop> {
         let Asked { wish, settings } = &self.asked;
+        let known = self.known(app).await?;
         let about = AboutCards {
             files: &app.files,
             school: &self.tools.school,
+            known_names: known.names(),
             role: wish.role,
             words: &wish.words,
             change,
         };
-        let reply = self
-            .tools
-            .ports
-            .model
-            .ask(&about.question(settings))
-            .await?;
+        let question = about.question(settings);
+        let reply = self.tools.ports.model.ask(&question).await;
+        let reply = reply.map_err(later)?;
         let reply = serde_json::from_str(&reply.text).ok().and_then(object);
         let cards = reply.map(|Reply { cards }| cards);
         Ok(cards.ok_or(NoCard::BadAnswer))

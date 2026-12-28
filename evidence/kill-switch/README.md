@@ -5,7 +5,7 @@ again, and the second one comes after the mark, before the saves are let in: the
 
 **The script holds the database at both steps, so that the kill hits them, and it starts `control` again.** Neither happens by itself. The owner and the people are test programs, without a browser; in the run of the film, Cai's browser is on the screen too. There is no AI in it.
 
-The script is `apps/control/tests/kill-switch-live.sh`, which is not on this branch: it is in pull request #395. It needs the VM of [infra](../../infra/README.md), and nobody else may use it. Each run writes everything it says into
+The script is `apps/control/tests/kill-switch-live.sh`. It needs the VM of [infra](../../infra/README.md), and nobody else may use it. Each run writes everything it says into
 a file of its own in `results/`, also when it fails. **The times in the files are not for publishing.**
 
 ## 25 December 2026, 07:18, the run of the film (`results/kill-switch-2026-12-25-051828*`, commit ed47bf6f): passed

@@ -6,6 +6,7 @@
     clippy::indexing_slicing
 )]
 
+mod by_number;
 #[path = "../../../core/tests/files/calls.rs"]
 mod calls;
 mod crash;
@@ -37,6 +38,7 @@ mod speed;
 mod stage;
 mod stops;
 mod told;
+mod troubles;
 mod turnstile;
 mod twice;
 mod two;

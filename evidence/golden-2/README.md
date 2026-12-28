@@ -68,7 +68,7 @@ requests to them and not with a browser. It is the first run with what was built
 - **Saves:** 32 were answered with "saved", and each is in the database once.
 - **The kept pages of the five people** (`-shown/`), compared as text with those of run 15: only the times and the test messages differ. Nobody looked at them in a browser this time.
 - **The AI:** four questions, 0.76 dollars at list prices.
-- **The computer:** no other job of ours ran beside it. Other programs of the computer's owner did (`-load.txt`).
+- **The computer:** no other job of ours ran beside it (the head of the output names the light ones that were allowed). Other programs of the computer's owner did (`-load.txt`).
 - **What it does not show:**
   - A second copy for somebody who saves during the tests (#292). Nobody's small records changed meanwhile, so the update took one copy.
   - "I have read this" (`/updates/have-read`). No wish needed it, so the button was never on the page.
@@ -92,7 +92,7 @@ yeses on the owner's pages. In the runs before, a program sent requests to these
 - **Saves:** 31 were answered with "saved", and each is in the database once. None was refused or given back.
   `evidence/history/check.py` (commit 4e1cc52), by hand after the run: no rule broken in 162 pages with messages, 1,512 times a finished save had to be on one, 265 of them across the switch (`-history.txt`).
 - **The AI:** four questions, the same four as in runs 13 and 14, 0.74 dollars at list prices. For wishes 3 and 9 the answers are word for word those of both runs. The one for wish 1 is another text again.
-- **The computer:** the run waited 16 minutes for 12 GB of available memory and a load under 40. The load was 3 to 12 on 16 processors (`-load.txt`), so it was calmer than in runs 13 and 14. Apart from the film, no job of ours ran beside it.
+- **The computer:** the run waited 16 minutes for 12 GB of available memory and a load under 40. The load was 3 to 12 on 16 processors (`-load.txt`), so it was calmer than in runs 13 and 14. Apart from the film, no job of ours ran beside it (the head of the output names the light ones that were allowed).
 - **New against run 14:** nothing in the product. Between the two commits only tests and the scripts of the film changed.
 - **What it does not show:** it is one run more, with the same four wishes, whose ends we knew before. It is the third normal run in a row that passed with the repair for the error page of run 12, all three with the ledger on the other
   disk. So we still don't know which of the two helped.
@@ -135,7 +135,7 @@ went through the owner's real pages, with requests to them and not with a browse
 - **The wishes** ended as in runs 8 and 10: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe. Git alone moved 11. For wish 1 the version that git
   had moved did not pass the wish's own check, and the AI's one answer passed. Wish 9 git could not move, and the AI's one answer passed. For wish 3 git's version and two answers of the AI were stopped by the wish's own check, which still looked for a label that release 2 had renamed (see run 16). Git's version has a broken page of its own too (the table of run 14).
 - **Pages:** 590 looks of the five people, none was broken and none took over 2 s. The slowest took 1.3 s. One of the five and the four who save were each told once that the app is newer now.
-- **The ledger:** 2,965 commits, half of them in 2 ms or less, 1 in 100 more than 15 ms, the longest 46 ms. In run 12 single ones took 315 to 817 ms. Two things are different since then, the repair and the
+- **The ledger:** 2,965 commits, half of them in 2 ms or less, 1 in 100 more than 15 ms, the longest 46 ms. In run 12 the longest took 1,350 ms, and those around its error page 315 to 817. Two things are different since then, the repair and the
   disk that the ledger is on, so this run doesn't say which of them helped.
 - **Saves:** 31 were answered with "saved", and each is in the database once. None was refused or given back. The longest wait was 0.3 s during the switch and 0.2 s during the copy.
   `evidence/history/check.py` (commit 4e1cc52), by hand after the run: no rule broken in 159 pages with messages, 1,519 times a finished save had to be on one, 212 of them across the switch (`-history.txt`).
@@ -232,7 +232,7 @@ and nobody helped by hand.
 - **Pages:** 500 looks by five people, and none was broken. The slowest took 1.6 s. One person was told once that the app is newer now, 0.7 s after the switch.
 - **Saves:** 33 were answered with "saved", and each is in the database once. The longest wait during the switch was 0.3 s. None had to be given back in this run.
 - **Two first tries failed with a 502** (wishes 1 and 3). That was the merged code of the wishes: release 2 calls the field `deadline` now `due_at`, and their pages still ask for
-  `deadline`. The same step fails in the same way without virtax (`evidence/first-test-2/run/wish-01/move/result.json` and `wish-03`), and in each live run. The text of the page is empty
+  `deadline`. The same step fails in the same way without virtax (`evidence/first-test-2/run/wish-01/move/result.json` and `wish-03`), and in each live run, but for wish 3 in runs 12 to 16: there the output names a later step (see run 14). The text of the page is empty
   in our log because we don't keep it (`crates/updates/src/run/rounds.rs`, `without_page_text`).
 - **The AI:** four questions, 0.72 dollars at list prices.
 - **Commits into the ledger:** 2,570, middle 9 ms, 99% under 30 ms, longest 553 ms. Our looks in the same queue: middle 0.4 ms, longest 619 ms.
@@ -294,7 +294,7 @@ stayed on its old version, which was tested as safe. All 114 answered saves are 
 
 ## Run 6, 14:43 (`-124332*`)
 
-Stopped in the middle, about 8 minutes after "Begin", by a mistake of the script: its second look into the ledger file found it locked, and the script gave up.
+Stopped in the middle, between 9 and 10 minutes after "Begin", by a mistake of the script: its second look into the ledger file found it locked, and the script gave up.
 
 ## Runs 1 to 5
 

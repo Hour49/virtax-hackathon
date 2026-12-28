@@ -9,7 +9,7 @@ pub(super) struct Page<'a> {
     pub status: StatusCode,
     pub title: &'a str,
     pub body: String,
-    /// The only address that a frame in it may show. Several have spaces in between.
+    /// The only addresses that a frame in it may show, with spaces in between.
     pub frames: Option<&'a str>,
 }
 

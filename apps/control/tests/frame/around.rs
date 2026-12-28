@@ -1,14 +1,13 @@
 //! The outer page on `app.<host>`: one closed frame, and what stands around it.
 
-use crate::browser::{APP, NASTY, Ours, Shown, TRY, directives, text};
+use crate::browser::{APP, NASTY, Ours, Shown, TRY, header, split, text};
 use crate::stage::{ANA, HOST, Stage, play};
 use control::frame::{NORMAL_APP, SANDBOX, SIGN_OUT};
-use http::Request;
+use http::{Request, Response};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 
-/// The address in the only frame, after checking that it is closed. Its policy names this address and
-/// no other: without that, Firefox lets the app leave the frame's address (`evidence/browser`).
+/// The address in the only frame, after checking that it is closed. `Browser` has compared what the policy of the page names.
 pub fn closed_frame(page: &Shown) -> (String, String) {
     let sources = page.all("iframe", "src");
     assert_eq!(sources.len(), 1, "{}", page.html);
@@ -25,28 +24,40 @@ pub fn closed_frame(page: &Shown) -> (String, String) {
         let found = page.all(&format!("iframe[{attribute}]"), attribute);
         assert!(found.is_empty(), "{attribute}: {found:?}");
     }
-    let rest = sources[0].strip_prefix("https://").unwrap();
-    let (address, path) = rest.split_once('/').unwrap();
+    let (address, path) = split(&sources[0]);
     let label = address.strip_suffix(&format!(".{HOST}")).unwrap();
     assert!(!["app", "try", "manage"].contains(&label) && label.len() >= 16);
-    assert_eq!(
-        directives(&page.policy)["frame-src"],
-        format!("https://{address}")
-    );
-    (address.to_owned(), format!("/{path}"))
+    (address, path)
+}
+
+/// A frame that somebody has opened. From now on the browser has this address for it, and a cookie.
+pub struct Opened {
+    pub address: String,
+    cookie: String,
+}
+
+impl Opened {
+    pub async fn asks(&self, ours: &Ours, path: &str) -> Response<Vec<u8>> {
+        let request = Request::get(path).header("host", &self.address);
+        let request = request.header("cookie", &self.cookie);
+        ours.stage.ask(request.body(vec![]).unwrap()).await
+    }
+}
+
+/// Goes into the frame as a browser does.
+pub async fn enters(ours: &Ours, page: &Shown) -> Opened {
+    let (address, enter) = closed_frame(page);
+    let request = Request::get(enter).header("host", &address);
+    let answer = ours.stage.ask(request.body(vec![]).unwrap()).await;
+    assert_eq!(answer.status(), 303);
+    let cookie = header(&answer, "set-cookie");
+    let cookie = cookie.split(';').next().unwrap().to_owned();
+    Opened { address, cookie }
 }
 
 /// Goes into the frame as a browser does. The answer is what the app shows.
 pub async fn inside(ours: &Ours, page: &Shown) -> String {
-    let (address, enter) = closed_frame(page);
-    let get = |path: &str| Request::get(path).header("host", &address);
-    let router = &ours.stage.router;
-    let answer = router.answer(get(&enter).body(vec![]).unwrap()).await;
-    assert_eq!(answer.status(), 303);
-    let cookie = answer.headers()["set-cookie"].to_str().unwrap();
-    let cookie = cookie.split(';').next().unwrap();
-    let request = get("/").header("cookie", cookie).body(vec![]).unwrap();
-    let answer = router.answer(request).await;
+    let answer = enters(ours, page).await.asks(ours, "/").await;
     String::from_utf8(answer.into_body()).unwrap()
 }
 

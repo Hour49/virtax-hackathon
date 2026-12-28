@@ -128,7 +128,7 @@ pub struct Reason<Kind> {
     pub place: Option<String>,
 }
 
-/// What only a person can judge.
+/// What only a person can judge. If several are true, the last one of them here is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Look {
     /// The wish touches this part of the page, or this style file, and doesn't make the same difference as
@@ -136,6 +136,9 @@ pub enum Look {
     LooksDifferent,
     /// The old app differs from itself here, and it is not the form ID.
     Noise,
+    /// A list is read in pieces, and nobody knows if they are all of it. No page has to show that. Whoever looks at the two
+    /// pages sees the other two anyway, and hears of this one only by its name. So it counts most.
+    ReadInPieces,
 }
 
 /// Why the comparison could not be finished. If several are true, the last one of them here is named.

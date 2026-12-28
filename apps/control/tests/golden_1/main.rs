@@ -7,13 +7,18 @@
 //! databases, the ledger, the clock and the AI are fakes.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod after_an_update;
 mod app;
 mod author;
+mod broken_page;
 mod browser;
 #[allow(dead_code)]
 #[path = "../shell/stage.rs"]
 mod shell;
 mod town;
+mod trial_saves;
+
+mod visitors;
 
 use author::{SAVED_BY_THE_TEST, WISH};
 use browser::Page;

@@ -52,6 +52,13 @@ pub const YES_UNSEEN: &str = "Yes, also to what I have not seen";
 pub const SAID_YES_UNSEEN: &str = "The owner said yes, also to pages that could not be shown.";
 /// What they read there if the question is only about the check of the wish.
 pub const NO_PAGE: &str = "The comparison found no page that looks different.";
+/// At each pair with a step that reads a list in smaller pieces, because no page shows that.
+pub const IN_PIECES: &str = "The two pages can look the same. This version reads a list in smaller pieces now, so please look \
+                             if anything is missing.";
+/// At the top, after "it looks different": also if nobody knows which of the two it is.
+pub const OR_IN_PIECES: &str = ", or it reads a list in smaller pieces";
+/// Over the places of what could not be shown. If a list is read in smaller pieces there, that page can look the same.
+pub const WHAT_ELSE: &str = "What else is different";
 /// The field with the ID of the version that people use now.
 pub const VERSION: &str = "version";
 /// The field with the ID of the release.

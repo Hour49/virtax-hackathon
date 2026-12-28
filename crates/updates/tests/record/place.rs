@@ -83,7 +83,7 @@ fn what_each_verdict_means_for_the_version() {
         (verdict, failure.is_some())
     };
     assert_eq!(says(&whole(Verdict::Same)), (Said::Passed, false));
-    for kind in [Look::LooksDifferent, Look::Noise] {
+    for kind in [Look::LooksDifferent, Look::Noise, Look::ReadInPieces] {
         let person = Verdict::NeedsPerson(Reason {
             kind,
             step: at(1),

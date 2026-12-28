@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::Poll;
 use std::time::Duration;
 use tokio::sync::{Notify, oneshot};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use tracing::field::{debug, display};
 use tracing::info;
 use yours_core::Answer;
@@ -23,6 +23,10 @@ use yours_updates::run::{How, NotBegun, NotDone, Now, OwnerSays, Question, Updat
 pub const FIRST_PAUSE: Duration = Duration::from_secs(5);
 /// No pause is longer. (guess)
 pub const LONGEST_PAUSE: Duration = Duration::from_secs(5 * 60);
+/// The longest one while people wait at a closed door: as long as the router holds a page (`gate_time`). So whoever comes
+/// when everything works again waits about once, and a database that is away for hours is tried six times a minute at most.
+/// Each try may ask it twice.
+pub const LONGEST_WHILE_PEOPLE_WAIT: Duration = Duration::from_secs(10);
 /// How often it looks at the clock during a pause.
 pub const LOOK: Duration = Duration::from_secs(1);
 
@@ -34,6 +38,8 @@ pub trait Run: Send + Sync {
     fn go_on(&self) -> Pin<Box<dyn Future<Output = Now> + Send + '_>>;
     /// `Updates::is_pausing`.
     fn is_pausing(&self) -> bool;
+    /// `Updates::keeps_people_waiting`.
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError>;
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone>;
     fn go_without_the_owner(&self) -> Answer<'_, (), NotDone>;
     fn stop<'a>(&'a self, why: &'a str) -> Answer<'a, (), NotDone>;
@@ -63,6 +69,10 @@ impl Run for Connected {
 
     fn is_pausing(&self) -> bool {
         self.updates.is_pausing()
+    }
+
+    fn keeps_people_waiting(&self) -> Answer<'_, bool, LedgerError> {
+        Box::pin(self.updates.keeps_people_waiting())
     }
 
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
@@ -294,6 +304,13 @@ impl OwnersUpdate {
         id
     }
 
+    /// Do people wait until the next try? If the ledger gives no answer, nobody knows. Then it counts as a yes: a pause
+    /// that is too short costs one more try, and one that is too long keeps everybody out.
+    async fn people_wait(&self) -> bool {
+        let answer = timeout(LOOK, contain(self.run.keeps_people_waiting())).await;
+        !matches!(answer, Ok(Ok(Ok(false))))
+    }
+
     /// Until the owner or the end of the program wants something.
     async fn is_called(&self, ends: &mut Stop) {
         tokio::select! {
@@ -333,7 +350,7 @@ impl Work for OwnersUpdate {
         Box::pin(async move {
             lock(&self.stops).get_or_insert_default();
             let _nobody_after = NobodyAfter(&self.stops);
-            let mut next_pause = FIRST_PAUSE;
+            let mut pauses = Pauses::default();
             let mut unheard = None;
             let mut last_end = Standing::Nothing;
             // The last piece ended with a wait, of this update if the ledger said which.
@@ -348,7 +365,7 @@ impl Work for OwnersUpdate {
                     Err(why) => Some(Now::NotNow { why }),
                 };
                 let Some(now) = now else { continue };
-                let pause = std::mem::replace(&mut next_pause, FIRST_PAUSE);
+                let mut so_far = std::mem::take(&mut pauses);
                 let waited_before = waited.take();
                 match now {
                     Now::GoOn => {
@@ -358,7 +375,8 @@ impl Work for OwnersUpdate {
                         continue;
                     }
                     Now::NotNow { why } => {
-                        next_pause = (pause * 2).min(LONGEST_PAUSE);
+                        let pause = so_far.next(self.people_wait().await);
+                        pauses = so_far;
                         let on = On::NextTry(pause);
                         let pause = self.pause(&why, pause, &mut ends);
                         waited = Some(self.waits(on, pause).await);
@@ -381,6 +399,40 @@ impl Work for OwnersUpdate {
                 self.is_called(&mut ends).await;
             }
         })
+    }
+}
+
+/// The pauses between the tries of one piece.
+struct Pauses {
+    next: Duration,
+    /// After the last try, people waited.
+    people_waited: bool,
+}
+
+impl Default for Pauses {
+    fn default() -> Self {
+        Self {
+            next: FIRST_PAUSE,
+            people_waited: false,
+        }
+    }
+}
+
+impl Pauses {
+    /// Only the next try lets in whoever waits. So for them it begins anew, however long the update had waited before.
+    fn next(&mut self, people_wait: bool) -> Duration {
+        if people_wait && !self.people_waited {
+            self.next = FIRST_PAUSE;
+        }
+        self.people_waited = people_wait;
+        let longest = if people_wait {
+            LONGEST_WHILE_PEOPLE_WAIT
+        } else {
+            LONGEST_PAUSE
+        };
+        let pause = self.next.min(longest);
+        self.next = (pause * 2).min(longest);
+        pause
     }
 }
 

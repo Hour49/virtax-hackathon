@@ -555,12 +555,12 @@ fn only_random_addresses_are_answered() {
             let mut request = tab.page("/");
             request.headers_mut().insert("host", host.parse().unwrap());
             let answer = stage.ask(request).await;
-            assert_eq!(stage.ours(&answer), OurPage::Refused, "{host}");
+            assert_eq!(stage.ours(&answer), OurPage::NotOpen, "{host}");
         }
         let mut request = tab.page("/");
         request.headers_mut().remove("host");
         let answer = stage.ask(request).await;
-        assert_eq!(stage.ours(&answer), OurPage::Refused);
+        assert_eq!(stage.ours(&answer), OurPage::NotOpen);
         assert!(stage.watch.leases().is_empty());
     });
 }

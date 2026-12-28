@@ -94,8 +94,10 @@ pub fn kept(number: u8) -> SideBySide {
                 place: "journey check, step 1".to_owned(),
                 old: page("/messages?of=me", OLD),
                 new: page("/messages/new", NEW),
+                in_pieces: false,
             }],
             left_out: vec![],
+            in_pieces: false,
         },
     }
 }
