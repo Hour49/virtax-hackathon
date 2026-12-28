@@ -41,6 +41,7 @@ fn working(doing: Doing, try_number: u8) -> Look {
         since: sent(),
         doing,
         try_number,
+        asks_if_okay: true,
     }
 }
 

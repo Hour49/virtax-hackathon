@@ -900,6 +900,7 @@ fn working(at: At, try_number: u8) -> Now {
         since,
         at,
         try_number,
+        asks_if_okay: true,
     }
 }
 
@@ -1402,6 +1403,7 @@ fn times_are_told_in_whole_numbers() {
             since,
             at: At::WritesCode,
             try_number: 1,
+            asks_if_okay: true,
         };
         let expected = format!("You sent it {says}. It can take a while.");
         assert_eq!(line(now, "You sent it"), expected, "{seconds} s");
