@@ -402,7 +402,12 @@ const STORIES = {
     await piece(ben.tab, "trying").getByRole("button", { name: "Keep it" }).click();
     await ben.tab.waitForURL(app);
     await inTheApp(ben.tab).getByRole("link", { name: "Steps" }).waitFor();
-    assert.match(await ben.tab.locator("header .whose").textContent(), /'s change: /);
+    // As it is drawn, and not as it stands in the markup: nothing may come between the name and what belongs to it.
+    for (const width of [1280, 390, 360]) {
+      await ben.tab.setViewportSize({ width, height: 800 });
+      assert.match((await ben.tab.locator("header .whose").innerText()).replace(/\s+/g, " "), /\S's change: /, `the bar at ${width}`);
+      await ben.tab.screenshot({ path: new URL(`scratch/bar-theirs-${width}-${name}.png`, import.meta.url).pathname, clip: { x: 0, y: 0, width, height: 120 } });
+    }
 
     const open = await panel(ana.tab, "mine");
     await open.getByRole("button", { name: "Stop it" }).click();
