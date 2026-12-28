@@ -1,0 +1,329 @@
+[
+  {
+    "author": "ravi-menonte",
+    "build": {
+      "change": [
+        {
+          "file": "pages/task.php",
+          "find": "        } else {\n",
+          "kind": "edit",
+          "replace": "        } elseif ($save === 'wait') {\n            $value = ['waiting' => posted('waiting') === '1'];\n            save_or_error(fn(): array => $space->api->saveExtra('03d40c9073154153b5f824f8ad54c0e6', 'task-' . $id, $value), $address, $errors);\n        } else {\n"
+        },
+        {
+          "file": "pages/task.php",
+          "find": "    $comments = $space->api->items('comments.list', ['task' => $id]);\n",
+          "kind": "edit",
+          "replace": "    $comments = $space->api->items('comments.list', ['task' => $id]);\n    // Only this person sees whether they wait for the task.\n    $saved = $space->api->extra('03d40c9073154153b5f824f8ad54c0e6', 'task-' . $id);\n    $waiting = posted('save') === 'wait' ? posted('waiting') === '1' : ($saved['value']['waiting'] ?? false) === true;\n"
+        },
+        {
+          "file": "pages/task.php",
+          "find": "            <dl>\n",
+          "kind": "edit",
+          "replace": "            <?php form_start($address, 'inline'); ?>\n                <?php hidden('save', 'wait'); ?>\n                <label class=\"check\"><input type=\"checkbox\" name=\"waiting\" value=\"1\"<?= $waiting ? ' checked' : '' ?>>I am waiting for this</label>\n                <button class=\"quiet\" type=\"submit\">Save waiting</button>\n            </form>\n            <dl>\n"
+        },
+        {
+          "content": "<?php\ndeclare(strict_types=1);\n$requireLibrary('task-view');\n\n$handler = static function (Workspace $space): string\n{\n    only_links();\n    // Small records can't be listed, so each task that this person sees is looked up.\n    $tasks = array_filter($space->api->items('tasks.list'), function (array $task) use ($space): bool {\n        $saved = $space->api->extra('03d40c9073154153b5f824f8ad54c0e6', 'task-' . $task['id']);\n        return ($saved['value']['waiting'] ?? false) === true;\n    });\n    // What is due first is on top, and tasks without a day come last.\n    usort($tasks, fn(array $a, array $b): int => [$a['due'] ?? '9999-99-99', $a['id']] <=> [$b['due'] ?? '9999-99-99', $b['id']]);\n\n    page_heading('What I wait for');\n    if (!$tasks) {\n        empty_state('Nothing here yet', 'Open a task and tick that you are waiting for it.');\n        return 'What I wait for';\n    }\n    echo '<ul class=\"rows\">';\n    foreach ($tasks as $task) { task_row($task, $space); }\n    echo '</ul>';\n    return 'What I wait for';\n};\nreturn ['menu' => 'What I wait for', 'roles' => ['admin', 'member', 'guest'], 'order' => 15, 'handler' => $handler];\n",
+          "file": "pages/waiting.php",
+          "kind": "new"
+        },
+        {
+          "file": "public/app.css",
+          "find": ".inline .field { flex: 1; margin: 0; }\n",
+          "kind": "edit",
+          "replace": ".inline .field { flex: 1; margin: 0; }\n.check { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 40px; margin: 0; }\n.check input { flex: none; width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--accent); }\n"
+        }
+      ],
+      "check": {
+        "names": {
+          "headings": [
+            "What I wait for"
+          ],
+          "labels": [
+            "I am waiting for this",
+            "Save waiting"
+          ],
+          "links": [
+            "What I wait for"
+          ],
+          "records": [
+            {
+              "example": {
+                "waiting": true
+              },
+              "key_pattern": "task-{task}",
+              "meaning": "This person ticked on the page of this task that they are waiting for it.",
+              "name": "waiting"
+            }
+          ]
+        },
+        "scenes": [
+          {
+            "as": "hugo-nightingale-roux",
+            "steps": [
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "What I wait for"
+                }
+              },
+              {
+                "expect_count": {
+                  "exactly": 0,
+                  "in": {
+                    "heading": "What I wait for"
+                  }
+                }
+              },
+              {
+                "open": "/task?id=10"
+              },
+              {
+                "expect_field": {
+                  "label": "I am waiting for this",
+                  "value": ""
+                }
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "I am waiting for this",
+                      "value": "on"
+                    }
+                  ],
+                  "form": {
+                    "label": "Save waiting"
+                  }
+                }
+              },
+              {
+                "open": "/task?id=8"
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "I am waiting for this",
+                      "value": "on"
+                    }
+                  ],
+                  "form": {
+                    "label": "Save waiting"
+                  }
+                }
+              },
+              {
+                "open": "/task?id=13"
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "I am waiting for this",
+                      "value": "on"
+                    }
+                  ],
+                  "form": {
+                    "label": "Save waiting"
+                  }
+                }
+              },
+              {
+                "open": "/task?id=1"
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "I am waiting for this",
+                      "value": "on"
+                    }
+                  ],
+                  "form": {
+                    "label": "Save waiting"
+                  }
+                }
+              },
+              {
+                "open": "/task?id=10"
+              },
+              {
+                "expect_field": {
+                  "label": "I am waiting for this",
+                  "value": "on"
+                }
+              },
+              {
+                "open": "/task?id=11"
+              },
+              {
+                "expect_field": {
+                  "label": "I am waiting for this",
+                  "value": ""
+                }
+              },
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "What I wait for"
+                }
+              },
+              {
+                "expect_order": {
+                  "in": {
+                    "heading": "What I wait for"
+                  },
+                  "texts": [
+                    "Check the contract for the brass band",
+                    "Get the signed contract from Salt & Copper",
+                    "Draft the Saturday running order",
+                    "Choose the route for the street parade"
+                  ]
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "What I wait for"
+                  },
+                  "text": "Answer the Lanternfish offer"
+                }
+              }
+            ]
+          },
+          {
+            "as": "hugo-nightingale-roux",
+            "steps": [
+              {
+                "open": "/task?id=10"
+              },
+              {
+                "submit": {
+                  "fields": [
+                    {
+                      "label": "I am waiting for this",
+                      "value": ""
+                    }
+                  ],
+                  "form": {
+                    "label": "Save waiting"
+                  }
+                }
+              },
+              {
+                "open": "/task?id=10"
+              },
+              {
+                "expect_field": {
+                  "label": "I am waiting for this",
+                  "value": ""
+                }
+              },
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "What I wait for"
+                }
+              },
+              {
+                "expect_order": {
+                  "in": {
+                    "heading": "What I wait for"
+                  },
+                  "texts": [
+                    "Check the contract for the brass band",
+                    "Draft the Saturday running order",
+                    "Choose the route for the street parade"
+                  ]
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "What I wait for"
+                  },
+                  "text": "Get the signed contract from Salt & Copper"
+                }
+              }
+            ]
+          },
+          {
+            "as": "tamar-eliasvili",
+            "steps": [
+              {
+                "open": "/task?id=13"
+              },
+              {
+                "expect_field": {
+                  "label": "I am waiting for this",
+                  "value": ""
+                }
+              },
+              {
+                "open": "/"
+              },
+              {
+                "follow": {
+                  "link": "What I wait for"
+                }
+              },
+              {
+                "expect_count": {
+                  "exactly": 0,
+                  "in": {
+                    "heading": "What I wait for"
+                  }
+                }
+              },
+              {
+                "expect_absent": {
+                  "target": {
+                    "heading": "What I wait for"
+                  },
+                  "text": "Check the contract for the brass band"
+                }
+              }
+            ]
+          }
+        ],
+        "version": 1
+      },
+      "clean_point": "pnt_abf72ab2c534b9351f69",
+      "files": {
+        "pages/task.php": "539beff724766dbd942ea5545a714b6306736a00ca0db41564be495e9fe68a2b",
+        "pages/waiting.php": "479663193e1c6eb09c1bf081b2194bad4a26dba89cd4d91c6e9531abdd2caa81",
+        "public/app.css": "b1bb43c0c6042b7a771f3b52e2128e8769e4edb8786d3fbf3a1eac647c1019bb"
+      },
+      "hash": "2b23dc06b1ebed772424a6695002313ee6738ffb3af4cd31bbe1790f847daa70",
+      "made_by": {
+        "model": "claude-opus-5-6",
+        "prompt_version": "app-wish-code-1"
+      },
+      "release": "release-1"
+    },
+    "cannot_start": false,
+    "family": "03d40c9073154153b5f824f8ad54c0e6",
+    "id": "03d40c9073154153b5f824f8ad54c0e6",
+    "parent": "main",
+    "sharing": "private",
+    "state": "accepted",
+    "words": "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
+  },
+  {
+    "author": "greta-sommerfeld",
+    "build": null,
+    "cannot_start": false,
+    "family": "491295c7fea599115fec8c48b7741c69",
+    "id": "491295c7fea599115fec8c48b7741c69",
+    "parent": "main",
+    "sharing": "private",
+    "state": "refused",
+    "words": "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."
+  }
+]

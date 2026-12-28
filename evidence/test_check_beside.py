@@ -170,6 +170,10 @@ def the_page_was_there(move):
     move["merge"]["text"] = the_same(move["merge"]["text"], old) and move["merge"]["text"].replace(old, '"status": 200')
 
 
+# Without its ending.
+TEAM_APP_RUN = "evidence/team-app-wishes/live/team-app-2026-12-28-123615"
+
+
 def the_only_run_with_its_sentence():
     words = {run: json.loads(read(f"{run}-wishes.json"))[0]["words"] for run in sentence_runs()}
     [run] = [run for run, said in words.items() if list(words.values()).count(said) == 1]
@@ -235,7 +239,9 @@ RAW = {
     "a fault less in our guess": ([OUTSIDE], lambda: once(EXPECTED, "| F06, ", "| f06, "), "no row in our guess"),
     "another release in an earlier update": ([THE_UPDATE], another_release_in_an_earlier_run, "release-3"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
-    "the run with the other sentence is gone": ([OUTSIDE], lambda: a_run_less(the_only_run_with_its_sentence()), "different sentences"),
+    "the run with the other sentence is gone": ([OUTSIDE], lambda: a_run_less(the_only_run_with_its_sentence()), "different wishes"),
+    "another wish in the second app's run that passed": ([OUTSIDE], lambda: with_json(f"{TEAM_APP_RUN}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), "different wishes"),
+    "the second app's run did not pass": ([OUTSIDE], lambda: once(f"{TEAM_APP_RUN}.txt", "\nended with: 0\n", "\nended with: 1\n"), "different wishes"),
     "a save less after a kill of our server": ([SITE], a_save_less_after_the_second_kill, "after going forward"),
     "both kills of our server at one step": ([SITE], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), "held the database"),
     "a kill of our server less": ([SITE], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), "ended by kill -9"),
