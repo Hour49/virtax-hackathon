@@ -42,6 +42,8 @@ pub struct Settings {
     pub owners: Vec<PersonId>,
     /// What a new live database begins with. One that is there already keeps what it has.
     pub school: LiveSchool,
+    /// The folder of an app package (spec 10), also in `Real`. `None`: the class app.
+    pub package: Option<PathBuf>,
     pub outside: Outside,
 }
 
@@ -94,6 +96,8 @@ pub enum Outside {
 #[derive(Debug, Clone)]
 pub struct Real {
     pub ledger_file: PathBuf,
+    /// The same as in `Settings`.
+    pub package: Option<PathBuf>,
     pub doorman_key: Secret<String>,
     pub database_password: Secret<String>,
     /// Postgres, with nothing in it. The live database and the test schools begin with it.
@@ -190,6 +194,7 @@ impl Settings {
             },
             owners: owners(&fields)?,
             school: school(&fields)?,
+            package: package(&fields)?,
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
@@ -252,6 +257,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "work_restarts_within_seconds",
         "owners",
         "school",
+        "package",
     ];
     const LIVE: &[&str] = &[
         "ledger_file",
@@ -352,6 +358,18 @@ fn school(fields: &Map<String, Value>) -> Result<LiveSchool, SettingsError> {
     }
 }
 
+/// It may be missing: then the class app runs. A package brings its own data, so there is no school to choose.
+fn package(fields: &Map<String, Value>) -> Result<Option<PathBuf>, SettingsError> {
+    if !fields.contains_key("package") {
+        return Ok(None);
+    }
+    let folder = word(fields, "package")?;
+    if fields.contains_key("school") {
+        return Err(wrong("school"));
+    }
+    Ok(Some(folder.into()))
+}
+
 fn scheme(fields: &Map<String, Value>, only_here: bool) -> Result<Scheme, SettingsError> {
     match word(fields, "scheme")? {
         "https" => Ok(Scheme::Https),
@@ -417,6 +435,7 @@ fn real(
     let ledger_file = word(fields, "ledger_file")?;
     Ok(Real {
         ledger_file: ledger_file.into(),
+        package: package(fields)?,
         doorman_key: key(environment, DOORMAN_KEY, SHORTEST_KEY)?,
         database_password: key(environment, DATABASE_PASSWORD, SHORTEST_KEY)?,
         virtax: Virtax {

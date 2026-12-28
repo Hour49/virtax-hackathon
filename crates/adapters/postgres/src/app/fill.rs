@@ -1,13 +1,15 @@
 //! Fills an empty database with our own tables, and with the tables and rows of an app package.
 
 use super::AppSql;
+use crate::v1::Tunnels;
 use crate::v1::migrate::SCHEMA;
 use crate::v1::pool::{Pool, Tx, damaged, failed};
-use crate::v1::school::must_be_empty;
+use crate::v1::school::{in_machine, must_be_empty};
 use serde_json::Value;
 use std::sync::Arc;
+use std::time::Duration;
 use yours_core::app::{Contract, Data, PEOPLE};
-use yours_core::ids::ReleaseId;
+use yours_core::ids::{MachineId, ReleaseId};
 use yours_core::ports::live::StoreError;
 use yours_core::secret::Secret;
 
@@ -38,6 +40,20 @@ pub async fn fill(
     let filled = filled.await;
     pool.close().await;
     filled
+}
+
+/// The database in a new machine, as `v1::school::fill_machine` does it for the class app: with our password, both or
+/// nothing.
+pub async fn fill_machine(
+    tunnels: Arc<dyn Tunnels>,
+    machine: &MachineId,
+    release: &ReleaseId,
+    seed: &AppSeed,
+    starting: &Secret<String>,
+    limit: Duration,
+) -> Result<(), StoreError> {
+    let fill = async |tx: &Tx| tables_and_rows(tx, seed, release).await;
+    in_machine(tunnels, machine, starting, limit, fill).await
 }
 
 /// In one transaction, which the caller ends.

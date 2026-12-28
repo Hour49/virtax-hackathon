@@ -9,6 +9,7 @@ pub mod live;
 #[cfg(feature = "offline")]
 mod offline;
 pub mod offline_command;
+pub mod package;
 mod passes;
 pub mod recovering;
 pub mod releases;
@@ -16,7 +17,8 @@ pub mod school;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, StartSteps};
+use self::package::{AppPackage, Hosted, check_runner};
+use crate::frame::{self, Frame, Pages, StartSteps, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
@@ -35,7 +37,7 @@ use std::fmt::Display;
 use std::path::PathBuf;
 use std::sync::Arc;
 use yours_access::Access;
-use yours_checks::run::Runner as CheckRunner;
+use yours_core::app::Contract;
 use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::Runner;
 use yours_core::ports::connections::Connections;
@@ -192,7 +194,18 @@ pub async fn mount(
     owners: Vec<PersonId>,
     pass_key: [u8; 32],
 ) -> Result<Mounted, WiringError> {
-    mount_with(ports, router, owners, pass_key, None).await
+    mounted(ports, router, owners, pass_key, None, None).await
+}
+
+/// The same for the app of a package. `None`: the class app.
+pub async fn mount_app(
+    ports: Ports,
+    router: router::Settings,
+    owners: Vec<PersonId>,
+    pass_key: [u8; 32],
+    app: Option<Hosted>,
+) -> Result<Mounted, WiringError> {
+    mounted(ports, router, owners, pass_key, None, app).await
 }
 
 /// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
@@ -203,15 +216,27 @@ pub async fn mount_with(
     pass_key: [u8; 32],
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
-    let access = access(&ports, pass_key);
-    let school = school::invented().map_err(|why| WiringError::School(why.to_string()))?;
-    let mut pages = frame::Settings::new(&router.scheme, &router.host, school.people);
+    mounted(ports, router, owners, pass_key, sentence, None).await
+}
+
+async fn mounted(
+    ports: Ports,
+    router: router::Settings,
+    owners: Vec<PersonId>,
+    pass_key: [u8; 32],
+    sentence: Option<String>,
+    app: Option<Hosted>,
+) -> Result<Mounted, WiringError> {
+    let access = access(&ports, pass_key, app.as_ref());
+    let package = app.as_ref().map(|app| app.package.as_ref());
+    let (people, now) = invented(package)?;
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
     pages.owners.clone_from(&owners);
     pages.sentence = sentence;
     pages.has_ai = ports.ai.is_some();
-    let observations = visits_to_test_worlds(&ports, access.clone(), school.now);
+    let observations = visits_to_test_worlds(&ports, access.clone(), now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
-    let made = Made::new(&ports, observations.clone())?;
+    let made = Made::new(&ports, observations.clone(), package)?;
     made.write_down_yeses().await;
     let kept = ports.kept.clone();
     let shown_at = shown::Settings::new(&router.scheme, &router.host);
@@ -262,6 +287,15 @@ pub async fn mount_with(
     })
 }
 
+/// Whom a visitor can choose, and the time of the test worlds.
+fn invented(package: Option<&AppPackage>) -> Result<(Vec<TestPerson>, Time), WiringError> {
+    if let Some(package) = package {
+        return Ok((package.people(), package.now()));
+    }
+    let school = school::invented().map_err(|why| WiringError::School(why.to_string()))?;
+    Ok((school.people, school.now))
+}
+
 fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
     router::Outside {
         live: ports.live,
@@ -276,18 +310,22 @@ fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
     }
 }
 
-fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
-    Arc::new(Access::new(
+fn access(ports: &Ports, pass_key: [u8; 32], app: Option<&Hosted>) -> Arc<Access> {
+    let access = Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
         ports.ledger.clone(),
         ports.live.clone(),
         vec![],
-    ))
+    );
+    Arc::new(match app {
+        Some(app) => access.with_app(app.store.clone()),
+        None => access,
+    })
 }
 
 /// `access` is the one of the data endpoint, or every page would be refused. Every test world has the time of the
-/// invented school.
+/// invented data.
 fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>, fixed_time: Time) -> Arc<Visits> {
     let outside = visits::Outside {
         live: ports.live.clone(),
@@ -312,9 +350,12 @@ struct Made {
 }
 
 impl Made {
-    fn new(ports: &Ports, observations: Arc<dyn Observations>) -> Result<Self, WiringError> {
-        let checks = CheckRunner::new(observations);
-        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+    fn new(
+        ports: &Ports,
+        observations: Arc<dyn Observations>,
+        package: Option<&AppPackage>,
+    ) -> Result<Self, WiringError> {
+        let checks = check_runner(package, observations)?;
         let (model, settings, at_once): (Arc<dyn Model>, _, _) = match &ports.ai {
             Some(ai) => (ai.model.clone(), ai.settings.clone(), ai.at_once),
             None => {
@@ -339,7 +380,10 @@ impl Made {
             clock: ports.clock.clone(),
             runner: ports.runner.clone(),
         };
-        let builder = Builder::new(of_builder, settings);
+        let builder = match package {
+            Some(package) => Builder::for_package(of_builder, settings, package.for_questions()),
+            None => Builder::new(of_builder, settings),
+        };
         let builder = builder.map_err(|error| not_connected("the wish builder")(&error))?;
         let builder = Arc::new(builder);
         let of_trials = accept::Ports {
@@ -432,6 +476,8 @@ pub struct Parts {
     /// The program's own connection, only to read through it, so that nobody opens the file a second time.
     pub ledger: Arc<dyn Ledger>,
     pub doorman_key: Secret<String>,
+    /// What the data endpoint speaks. `None`: the class app.
+    pub contract: Option<Arc<Contract>>,
 }
 
 fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
@@ -475,6 +521,8 @@ pub enum WiringError {
     OfflineSeed,
     #[error("contracts/seed.json can't be read: {0}")]
     School(String),
+    #[error("the app package (setting `package`) can't be used: {}: {why}", file.display())]
+    Package { file: PathBuf, why: String },
     /// It was built without the feature `offline`.
     #[error("this program has no fakes in it, so it can't run the offline profile")]
     NoFakes,
@@ -493,7 +541,9 @@ pub async fn connect(
         #[cfg(feature = "offline")]
         Outside::Fakes => {
             let owners = settings.owners.clone();
-            offline::connect(visitors(settings, port), owners, settings.school).await
+            let package = settings.package.as_deref().map(AppPackage::read);
+            let package = package.transpose()?.map(Arc::new);
+            offline::connect(visitors(settings, port), owners, settings.school, package).await
         }
         Outside::Real(real) => {
             let owners = settings.owners.clone();

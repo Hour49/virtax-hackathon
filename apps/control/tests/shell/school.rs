@@ -31,7 +31,7 @@ async fn offline(school: Option<&str>) -> Parts {
     parts.unwrap()
 }
 
-fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
+pub fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
     let rest = text.split_once(before).unwrap_or_else(|| panic!("{text}"));
     rest.1
         .split_once(after)
@@ -40,7 +40,7 @@ fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
 }
 
 /// The page and the first cookie of an answer.
-async fn ask(site: &Arc<dyn Site>, line: &str, host: &str, cookie: &str, form: &str) -> String {
+pub async fn ask(site: &Arc<dyn Site>, line: &str, host: &str, cookie: &str, form: &str) -> String {
     let (method, path) = line.split_once(' ').unwrap();
     let request = Request::builder()
         .method(method)

@@ -11,12 +11,17 @@ if [ -n "${VX_PG_ADMIN:-}" ]; then exec "$program" "$@"; fi
 folder=$(mktemp -d "${TMPDIR:-/tmp}/vx-app-pg.XXXXXX")
 bin=$(uv run --quiet --no-project --python 3.12 --with pgserver==0.1.4 python -c \
     'import importlib.util as u, pathlib; print(pathlib.Path(u.find_spec("pgserver").origin).parent / "pginstall/bin")')
-stop() { # The server alone. The folder with its log stays.
+stop() { # [CODE]: the exit code after a signal. It ends the server alone. The folder with its log stays.
+    local code=${1:-$?}
+    trap '' HUP INT TERM # once it stops the server, nothing stops it
+    trap - EXIT
     "$bin/pg_ctl" -D "$folder/data" -m immediate -w stop >/dev/null 2>&1 || true
+    exit "$code"
 }
 trap stop EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'stop 130' INT
+trap 'stop 143' TERM
+trap 'stop 129' HUP
 "$bin/initdb" -D "$folder/data" -U postgres -A trust -E UTF8 --no-locale >"$folder/initdb.log"
 "$bin/pg_ctl" -D "$folder/data" -l "$folder/server.log" -w \
     -o "-k $folder -c listen_addresses='' -c max_connections=200" start >/dev/null

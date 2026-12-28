@@ -1,14 +1,14 @@
 //! The `offline` profile: every port is a fake. An update from `offline-1` to `offline-2` goes all the way.
 
 use super::live::{FOR_A_COPY, FOR_A_SWITCH, Limit};
-use super::{Mounted, Parts, Ports, WiringError, mount, not_connected, random};
+use super::package::{AppPackage, Hosted, check_runner};
+use super::{Mounted, Parts, Ports, WiringError, mount_app, random};
 use crate::router;
 use crate::shell::settings::LiveSchool;
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::fmt::Display;
 use std::sync::Arc;
-use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
 use yours_core::formats::change::FilePath;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -49,10 +49,18 @@ pub(super) async fn connect(
     router: router::Settings,
     owners: Vec<PersonId>,
     school: LiveSchool,
+    package: Option<Arc<AppPackage>>,
 ) -> Result<Parts, WiringError> {
-    let fakes = Fakes::new(school).await?;
+    let fakes = Fakes::new(school, package).await?;
     let releases = Arc::new(fakes.releases().await?);
-    let mut mounted = mount(fakes.ports(releases.clone()), router, owners, random()?).await?;
+    let mut mounted = mount_app(
+        fakes.ports(releases.clone()),
+        router,
+        owners,
+        random()?,
+        fakes.hosted(),
+    )
+    .await?;
     let updates = Arc::new(fakes.updates(&mounted, releases).await?);
     let owners_update = mounted.connect_updates(updates.clone(), fakes.platform.clone());
     Ok(Parts {
@@ -63,10 +71,12 @@ pub(super) async fn connect(
         owners_update: Some(owners_update),
         ledger: fakes.ledger.clone(),
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
+        contract: fakes.package.map(|package| package.contract.clone()),
     })
 }
 
 struct Fakes {
+    package: Option<Arc<AppPackage>>,
     live: Arc<FakeLive>,
     ledger: Arc<FakeLedger>,
     clock: Arc<FakeClock>,
@@ -82,14 +92,25 @@ struct Fakes {
 }
 
 impl Fakes {
-    async fn new(school: LiveSchool) -> Result<Self, WiringError> {
+    async fn new(
+        school: LiveSchool,
+        package: Option<Arc<AppPackage>>,
+    ) -> Result<Self, WiringError> {
         let release = ReleaseId::new(FIRST).map_err(wrong)?;
         let time = Time::from_seconds(1_798_027_200).map_err(wrong)?;
         let school = match school {
             LiveSchool::Test => School::invented(),
             LiveSchool::Demo => School::for_the_demo(),
         };
-        let live = Arc::new(FakeLive::new(school, release));
+        let live = Arc::new(FakeLive::new(school, release.clone()));
+        if let Some(package) = &package {
+            live.add_app(
+                World::Live,
+                package.contract.clone(),
+                &package.data,
+                release,
+            );
+        }
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(time));
         let platform = Arc::new(FakePlatform::default());
@@ -101,6 +122,7 @@ impl Fakes {
             .with_live(live.clone())
             .with_database(database.clone());
         Ok(Self {
+            package,
             fleet: Arc::new(fleet),
             connections: Arc::new(connections),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
@@ -111,6 +133,13 @@ impl Fakes {
             clock,
             platform,
             database,
+        })
+    }
+
+    fn hosted(&self) -> Option<Hosted> {
+        self.package.clone().map(|package| Hosted {
+            package,
+            store: self.live.clone(),
         })
     }
 
@@ -142,8 +171,15 @@ impl Fakes {
 
         let (app, title) = (self::app('1')?, "The offline app, release 2");
         self.add_app(&app, title)?;
-        let person = School::invented().people.into_iter().next();
-        let person = person.ok_or(WiringError::OfflineSeed)?.id;
+        let person = match &self.package {
+            Some(package) => package.data.people().map(|(id, _)| id).next(),
+            None => School::invented()
+                .people
+                .into_iter()
+                .next()
+                .map(|one| one.id),
+        };
+        let person = person.ok_or(WiringError::OfflineSeed)?;
         let check = json!({
             "version": 1,
             "names": { "links": [], "headings": [], "labels": [], "records": [] },
@@ -212,8 +248,7 @@ impl Fakes {
             limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause,
         });
-        let checks = CheckRunner::new(mounted.observations.clone());
-        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+        let checks = check_runner(self.package.as_deref(), mounted.observations.clone())?;
         let build = Rebuilder::new(rebuild::Ports {
             fleet: self.fleet.clone(),
             workspace: self.platform.clone(),
@@ -248,7 +283,7 @@ impl Fakes {
             machines: self.platform.clone(),
             networks: self.platform.clone(),
             disks: self.platform.clone(),
-            filler: Arc::new(Filled(self.database.clone())),
+            filler: Arc::new(Filled(self.database.clone(), self.package.clone())),
             image,
             size: SIZE,
         }))
@@ -256,7 +291,7 @@ impl Fakes {
 }
 
 /// Tells the fake database what is in the machine.
-struct Filled(Arc<FakeDatabase>);
+struct Filled(Arc<FakeDatabase>, Option<Arc<AppPackage>>);
 
 impl SchoolFiller for Filled {
     fn fill<'a>(
@@ -267,6 +302,10 @@ impl SchoolFiller for Filled {
         Box::pin(async move {
             // The second release changes no data here, so both have the same school.
             let school = FakeLive::new(School::invented(), release.clone());
+            if let Some(package) = &self.1 {
+                let (contract, release) = (package.contract.clone(), release.clone());
+                school.add_app(World::Live, contract, &package.data, release);
+            }
             let rows = school
                 .point(&World::Live)
                 .map_err(|error| StepError::Failed {

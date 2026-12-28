@@ -1,0 +1,161 @@
+//! `control` with an app package in place of the class app (spec 10), on the fakes.
+
+use crate::school::{ask, between};
+use control::frame::{FORM_ID, SIGN_IN, StartSteps, TestPerson};
+use control::shell::settings::{Outside, Problem, Settings, SettingsError};
+use control::wiring::package::AppPackage;
+use control::wiring::{Parts, WiringError, connect};
+use serde_json::{Map, Value, json};
+use std::fs;
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+use yours_core::access::Role;
+
+const OFFLINE: &str = include_str!("../../profiles/offline.json");
+const LIVE: &str = include_str!("../../profiles/live.json");
+const FILES: [&str; 4] = ["contract.json", "data.json", "names.json", "about.md"];
+
+fn team_app() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/team-app/package")
+}
+
+fn settings(profile: &str, more: &[(&str, Value)]) -> Result<Settings, SettingsError> {
+    let mut fields: Map<String, Value> = serde_json::from_str(profile).unwrap();
+    let more = more.iter().cloned();
+    fields.extend(more.map(|(field, value)| (field.to_owned(), value)));
+    let secret = |_: &str| Some("synthetic-secret-for-tests-0123456789".into());
+    Settings::read(&Value::Object(fields).to_string(), &secret)
+}
+
+async fn starts(folder: &Path) -> Result<Parts, WiringError> {
+    let settings = settings(OFFLINE, &[("package", json!(folder))]).unwrap();
+    connect(&settings, 8080, &StartSteps::of(true)).await
+}
+
+/// The package of the team app, for a test that breaks it.
+fn a_copy() -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    for file in FILES {
+        fs::copy(team_app().join(file), folder.path().join(file)).unwrap();
+    }
+    folder
+}
+
+async fn why_not(folder: &TempDir) -> String {
+    match starts(folder.path()).await {
+        Err(error @ WiringError::Package { .. }) => error.to_string(),
+        Err(other) => panic!("{other}"),
+        Ok(_) => panic!("it started"),
+    }
+}
+
+#[test]
+fn both_profiles_can_name_a_package_and_none_means_the_class_app() {
+    for profile in [OFFLINE, LIVE] {
+        assert_eq!(settings(profile, &[]).unwrap().package, None);
+        let read = settings(profile, &[("package", json!("/srv/team-app"))]).unwrap();
+        let folder = Some(PathBuf::from("/srv/team-app"));
+        assert_eq!(read.package, folder);
+        if let Outside::Real(real) = read.outside {
+            assert_eq!(real.package, folder);
+        }
+        for wrong in [json!(""), json!(7), Value::Null] {
+            let error = settings(profile, &[("package", wrong)]).err().unwrap();
+            let field = "package".to_owned();
+            let problem = Problem::Wrong;
+            assert_eq!(error, SettingsError::Field { field, problem });
+        }
+        // Two answers to what the database begins with.
+        let both = [
+            ("package", json!("/srv/team-app")),
+            ("school", json!("demo")),
+        ];
+        let error = settings(profile, &both).err().unwrap();
+        assert!(error.to_string().contains("school"), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn control_starts_with_a_package_and_its_people_can_sign_in() {
+    let parts = starts(&team_app()).await.unwrap();
+    assert_eq!(parts.contract.as_ref().unwrap().name(), "team-app-v1");
+    let (app, host) = (&parts.sites.app, "app.localhost:8080");
+    let page = ask(app, "GET /", host, "", "").await;
+    for title in ["Admin", "Admin, member", "Guest", "Member"] {
+        assert!(
+            page.contains(&format!("<legend>{title}</legend>")),
+            "{page}"
+        );
+    }
+    assert!(page.contains(">Ilse Marrow<"), "{page}");
+    let school = ["Pupils", "Teachers", "Parents", "school"];
+    assert!(school.iter().all(|word| !page.contains(word)), "{page}");
+
+    let browser = between(&page, "", ";");
+    let form = between(&page, &format!("name=\"{FORM_ID}\" value=\""), "\"");
+    let form = format!("{FORM_ID}={form}&person=ilse-marrow");
+    let signed_in = ask(app, &format!("POST {SIGN_IN}"), host, browser, &form).await;
+    let page = ask(app, "GET /", host, between(&signed_in, "", ";"), "").await;
+    assert!(
+        page.contains("You are <strong>Ilse Marrow</strong>"),
+        "{page}"
+    );
+
+    let door = ask(app, "GET /", "localhost:8080", "", "").await;
+    assert!(!door.contains("school"), "{door}");
+}
+
+#[test]
+fn a_person_has_all_their_roles_and_the_names_of_their_groups() {
+    let people = AppPackage::read(&team_app()).unwrap().people();
+    assert_eq!(people.len(), 60);
+    let known = |id: &str| -> &TestPerson {
+        let mut people = people.iter();
+        people.find(|one| one.id.as_str() == id).unwrap()
+    };
+    let words = |id: &str| match known(id).role {
+        Role::Of(words) => words.as_str(),
+        Role::Pupil | Role::Teacher | Role::Parent => panic!("a role of the class app"),
+    };
+    assert_eq!(words("teodor-quill"), "admin, member");
+    let both = "Programme (admin), Site and Stages (member)";
+    assert_eq!(known("teodor-quill").about.as_deref(), Some(both));
+    assert_eq!(known("nadia-fenwick").about.as_deref(), Some("Programme"));
+}
+
+/// Never a start with half an app, or with the class app instead.
+#[tokio::test]
+async fn a_package_that_lacks_a_file_ends_the_start_with_its_name() {
+    for file in FILES {
+        let folder = a_copy();
+        fs::remove_file(folder.path().join(file)).unwrap();
+        let why = why_not(&folder).await;
+        assert!(why.contains(file), "{file}: {why}");
+    }
+}
+
+#[tokio::test]
+async fn a_contract_or_data_that_do_not_fit_end_the_start_and_say_where() {
+    let folder = a_copy();
+    let file = folder.path().join("contract.json");
+    let mut contract: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let read = contract["reads"]["tasks.list"].as_object_mut().unwrap();
+    read.remove("who").unwrap();
+    fs::write(&file, contract.to_string()).unwrap();
+    let why = why_not(&folder).await;
+    assert!(
+        why.contains("contract.json") && why.contains("who"),
+        "{why}"
+    );
+
+    let folder = a_copy();
+    let file = folder.path().join("data.json");
+    let mut data: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    data["tables"]["tasks"][0]["project"] = json!(9999);
+    fs::write(&file, data.to_string()).unwrap();
+    let why = why_not(&folder).await;
+    assert!(
+        why.contains("data.json") && why.contains("project"),
+        "{why}"
+    );
+}

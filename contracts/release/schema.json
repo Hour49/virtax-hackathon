@@ -106,7 +106,9 @@
       "type": "object",
       "properties": {
         "name": {
-          "const": "class-app"
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z-]*$"
         },
         "version": {
           "type": "integer",
