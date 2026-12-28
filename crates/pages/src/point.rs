@@ -167,9 +167,7 @@ impl Pointed {
         copy.attributes(&self.attributes);
         copy.html += "><head><meta charset=\"utf-8\">\
                       <meta name=\"viewport\" content=\"width=device-width\"><title></title>";
-        // **What stands behind a `</style>` never went through our list.** Nothing else ends a style.
-        let fits = |style: &&&str| style.len() <= MAX_STYLE && !style.contains("</");
-        for style in styles.iter().filter(fits).take(MAX_STYLES) {
+        for style in styles.iter().filter(|one| takes(one)).take(MAX_STYLES) {
             copy.style(style);
         }
         copy.style(STYLE);
@@ -178,6 +176,13 @@ impl Pointed {
         copy.html += "</html>";
         copy.html
     }
+}
+
+/// Whether a copy has this style file in it. Nobody has to keep another one.
+///
+/// **What stands behind a `</style>` never went through our list.** Nothing else ends a style.
+pub fn takes(style: &str) -> bool {
+    style.len() <= MAX_STYLE && !style.contains("</")
 }
 
 fn names(nodes: &[Node], places: &mut Vec<String>) {
