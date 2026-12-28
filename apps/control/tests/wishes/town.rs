@@ -49,6 +49,8 @@ pub const LINES: &str = "Show my lines.";
 pub const DECIDED: [&str; 2] = ["Old lines aren't shown.", "The page has \"One\" on it."];
 /// The AI says that no wish can do this.
 pub const SCRIPTS: &str = "Blink all the time.";
+/// The AI says that this is meant to do harm.
+pub const HARM: &str = "Frighten them.";
 /// The AI says that the app can do this already.
 pub const ALREADY: &str = "Show me my messages.";
 /// It puts a new link on the first page, and its test follows it.
@@ -137,7 +139,12 @@ fn decided() -> Recording {
 
 fn answers() -> Vec<Recording> {
     let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
-    let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
+    let mut answers = vec![
+        Recording::new("wish-okay", r#"{"answer":"harms"}"#).about(HARM),
+        // Every other wish.
+        Recording::okay(),
+    ];
+    answers.extend(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
     answers.extend(page_and_test(LINES, "Lines", ""));
     answers.push(decided());

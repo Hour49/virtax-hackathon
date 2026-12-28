@@ -154,6 +154,7 @@ This page stays as it is. [Look again](/)"),
     ("the test is written", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | Your wish is okay
 - ● | We are writing a test for it
 - ○ | Then we build it
 - ○ | Then we test it in an invented school
@@ -164,6 +165,7 @@ You sent it 4 minutes ago. It can take a while.
     ("the test is written again", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | Your wish is okay
 - ● | We are writing the test again (try 2 of 3)
 - ○ | Then we build it
 - ○ | Then we test it in an invented school
@@ -174,6 +176,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it is built", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | Your wish is okay
 - ✓ | The test is written
 - ● | We are building it
 - ○ | Then we test it in an invented school
@@ -184,6 +187,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it is built again", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | Your wish is okay
 - ✓ | The test is written
 - ● | We are building it again (try 3 of 3)
 - ○ | Then we test it in an invented school
@@ -194,6 +198,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it is tested", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | Your wish is okay
 - ✓ | The test is written
 - ✓ | It is built
 - ● | We are testing it in an invented school
@@ -204,6 +209,7 @@ You sent it 4 minutes ago. It can take a while.
     ("it gets ready", Says::Fine, "
 # We are working on your wish
 > Tick off steps.
+- ✓ | Your wish is okay
 - ✓ | The test is written
 - ✓ | It is built
 - ✓ | It passed the test
