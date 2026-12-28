@@ -61,8 +61,8 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
 - **The first shot** is recorded: the tab of `teacher-1`, who is Mira Lumen, in one run on virtax with the real AI
   on 28 December 2026 (`evidence/golden-1/results/film-2026-12-28-185502.txt`). A test program types and clicks,
   and the run's script draws the pointer. The film shows three pieces of that take at its real speed: its seconds
-  0 to 5.6, 77.85 to 80.0 and 84.1 to 87.35. Between them it leaves out 72 s, in which the wish was built, and
-  4 s in which her new page stood still, and the line of origin says both. `compositions/app.html` lists what
+  0 to 5.6, 77.85 to 80.0 and 84.1 to 87.35. Between them it leaves out 72 s of waiting, nearly all of it while the wish was
+  built, and 4 s in which her new page stood still, and the line of origin says both. `compositions/app.html` lists what
   changes when another take is put there.
 - **The small window beside the tree** shows that take's picture after "Keep it", and in the last tree scene its
   picture after its own update, in which the wish was carried over. The update and the switch that the film
@@ -74,8 +74,8 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
   data. That line ends at the door and says "refused": it never reaches the database.
 - **The phase "Is it okay?"** has run on virtax in two runs, both of 28 December 2026: the run of the first
   shot's take, where its name stands in the panel while she waits, and one run before it
-  (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`). The wish's line of origin says that. The film's
-  other runs, of 24 and 25 December, are from before the check. Since that evening the phase is called
+  (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`). The wish's line of origin says that. The update,
+  the switch and the kill that the film shows, of 25 December, are from before the check. Since that evening the phase is called
   "Checking your wish"; the film keeps the name that its take shows.
 - **The update** is a replay of run 16 of 25 December 2026
   (`evidence/golden-2/results/golden-2-2026-12-25-072530.txt`), for the wish `missed-deadlines` of `teacher-1`, who
@@ -144,8 +144,10 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
   sheet of 44 frames, one every four seconds, and its first twelve seconds at two frames a second. The three
   pieces of the take play as planned. Twice in the first shot the page is white for a moment, after "Try it" and
   after "Keep it": that is the take's own page loading, and nothing is cut out or painted over. After this
-  render one line of origin was worded more exactly, in the two scenes whose small window shows the take after
-  "Keep it" (the render says "the last picture of the first shot's take" there); that is not rendered again.
+  render two lines of origin were worded more exactly, and that is not rendered again: in the two scenes whose
+  small window shows the take after "Keep it" (the render says "the last picture of the first shot's take"
+  there), and in the first shot, "left out: 72 s of waiting" (the render says "while the wish was built"; the
+  last two of those seconds are the panel that says "Ready: try it").
 - **What was said in the second render.** The same recognition and script: 422 words in the script, 422 heard,
   and 5 places differ. Three are spellings: "wish tree", and "verdax", "verdacks" and "vertax" for virtax. Two
   are words that it did not write down right: "teach" for "teacher" in the first sentence, and "nothing" in "A no
