@@ -34,7 +34,7 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 
 | File | What it is |
 |---|---|
-| `film.json` | The scenes, the sentences (`sub` is shown, `say` is spoken when the voice needs another spelling), the moments of a recording that a sentence has to meet (`at`), the phase that begins with a sentence (`phase`), the few sounds, and two settings (`with`): `okay`, for the phase "Checking your wish", and `shared`, which is "next" until others can use a branch. A sentence with `if` is in the film only when the setting says the same |
+| `film.json` | The scenes, the sentences (`sub` is shown, `say` is spoken when the voice needs another spelling), the moments of a recording that a sentence has to meet (`at`), the phase that begins with a sentence (`phase`), the few sounds, and two settings (`with`): `okay`, for the phase "Checking your wish", and `shared`, which is "real" since sharing ran once on virtax, on 28 December 2026 ("next" until then). A sentence with `if` is in the film only when the setting says the same |
 | `tools/film.py` | `speak` makes one WAV per sentence, also for those that a setting leaves out; `place` writes `assets/film.js`, `compositions/subs.html` and the marked part of `index.html`; `times` only prints. It refuses sentences that overlap or have less than 0.3 s between them (also from one scene to the next), a subtitle above 17 signs a second, and a film above 178 s |
 | `tools/heard.py` | `TRANSCRIPT.json CUT.wav`: compares what a speech recognition wrote down from a finished cut with the words that the voice was asked to say, word by word, and measures the silence between each two sentences in the cut's sound |
 | `tools/drawings.py` | `FOLDER`: copies the website's two drawings, `site/src/one-tree.js` and `one-diagram.js`, into `assets/` as plain scripts. It changes how they are loaded and nothing else: a drawing is changed in the website's file, never here |
@@ -79,6 +79,11 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
   (`evidence/golden-1/results/golden-1-2026-12-28-175758.txt`, and `film-2026-12-28-185502.txt`, the earlier take).
   The wish's line of origin says that. The update, the switch and the kill that the film shows, of 25 December, are
   from before the check.
+- **The person on her branch** is a drawing. Sharing ran once on virtax, on 28 December 2026, with another person's
+  wish, not with Mira's: one person with the same role joined, each had a virtual machine of their own, and all of
+  them were test programs, the owner included, whose page showed the code; nobody judged it. So the drawing has one
+  person, the sentence says "can", and the scene's line of origin says how it ran. The person goes when the update
+  comes: an update ends the owner's yes, and that is tested offline only.
 - **The update** is a replay of run 16 of 25 December 2026
   (`evidence/golden-2/results/golden-2-2026-12-25-072530.txt`), for the wish `missed-deadlines` of `teacher-1`, who
   is Mira Lumen: the first try failed its own test at a page that answered 502, the second was written again and
@@ -153,7 +158,9 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
 - **Since the second render** the first shot has the second take (`film-2026-12-28-203254`), the two pictures
   in the small window are of that take, and the drawings call the second phase "Checking your wish". The second
   render has the first take (`film-2026-12-28-185502`), whose panel calls that phase "Is it okay?", and the same
-  name in its drawings. **Not rendered, and no still made:** the pieces' seconds are set from the run's stored
+  name in its drawings. The setting `shared` went on too, with a new sentence in the same voice ("Others can use
+  her branch too, each in a machine of their own."), and the tree is the website's newer one, with one person on
+  her branch. **Not rendered, and no still made:** the pieces' seconds are set from the run's stored
   times of its pictures, and three of those pictures were looked at, not the scene.
 - **What was said in the second render.** The same recognition and script: 422 words in the script, 422 heard,
   and 5 places differ. Three are spellings: "wish tree", and "verdax", "verdacks" and "vertax" for virtax. Two
@@ -174,8 +181,8 @@ On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
 - **The loudness of the draft:** -19.3 LUFS, true peak -1.0 dBFS.
 - **Stills** of every scene were looked at, 98 in all: with the wish check on, of the three scenes that changed
   after the draft, and 20 of the first shot and of the small window beside the tree, with the take.
-- **The length** with each setting, measured with the voice files: 175.0 s as set (`okay` on), 167.0 s with it
-  off, 174.8 s with both settings on. `film.py place` refuses a film above 178 s; no test holds these numbers,
+- **The length** with each setting, measured with the voice files: 174.9 s as set (both settings on), 166.9 s
+  with `okay` off, 175.0 s with `shared` as "next". `film.py place` refuses a film above 178 s; no test holds these numbers,
   because the voice files are not in the repository.
 - **Not checked:** how it sounds to a person (nobody listened), and the motion at full speed (frames were looked
   at, not the film).

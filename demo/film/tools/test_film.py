@@ -309,7 +309,7 @@ class TheFilmItself(unittest.TestCase):
         every = film.read_film(every=True)
         own = {str(line.get("if")): line["sub"] for line in next(s for s in every["scenes"] if s["id"] == "own")["lines"]}
         self.assertIn("That is not open yet.", own["{'shared': 'next'}"])
-        self.assertIn("each with a machine of their own", own["{'shared': 'real'}"])
+        self.assertIn("each in a machine of their own", own["{'shared': 'real'}"])
 
 
 class ThePlan(unittest.TestCase):
