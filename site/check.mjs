@@ -109,12 +109,12 @@ async function motion(b, browser) {
   await p.mouse.click(700, 560); await p.clock.runFor(100); const c = await at(); await p.clock.runFor(700); ok(c === await at(), `${browser}: the story goes on after a touch`); ok(await p.locator('#play').getAttribute('aria-label') === 'Play', `${browser}: the button doesn't say that it stands`); await p.close()
   const q = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await q.goto(url); await q.waitForTimeout(300); const still = await q.screenshot(); await q.waitForTimeout(2600); ok(still.equals(await q.screenshot()), `${browser}: with reduced motion something moves`); await q.close()
   // While the first wish is written, the button isn't there yet. Nothing may move into its place.
-  await Promise.all([[1440, 900], [768, 1024], [500, 850], [390, 844]].map(async ([width, height]) => {
+  for (const [width, height] of [[1440, 900], [768, 1024], [500, 850], [390, 844]]) {
     const w = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} while it plays`; await w.goto(url); await w.evaluate(() => document.fonts.ready); await w.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 0 }))); await w.locator('#play').click(); const tops = new Set()
     for (let n = 0; n < 8; n++) { await w.waitForTimeout(250); const s = await w.evaluate(look); ok(s.hides.length === 0, `${at}: the window covers ${s.hides.join(' and ')}`); ok(s.drawn.length === 0, `${at}: the tree lies on "${s.drawn[0]}"`); tops.add(await w.evaluate(() => `${document.querySelector('#app').style.transform} ${document.querySelector('.strip:nth-child(2)').offsetHeight}`)) }
     ok(await w.locator('#at').inputValue() !== '0', `${at}: it doesn't play`); ok(tops.size === 1, `${at}: the window or the strip moves: ${[...tops].join(', ')}`)
     ok(await w.locator('.cue').isVisible(), `${at}: no way down is shown`); await w.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#break').scrollIntoView() }); await w.waitForTimeout(500); ok(!await w.locator('.cue').isVisible(), `${at}: the arrow stands once more above its own section`); await w.close()
-  }))
+  }
 }
 /** The other pages of the whole site: they start under these headers, look right, and do what they are for. */
 const OTHERS = {
@@ -144,9 +144,11 @@ async function links(b) {
   const p = await b.newPage(); await p.goto(url); const found = await p.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')))
   ok(found.includes('/end-it/') && found.includes('/past-us/'), 'the front page does not lead to the other two'); for (const to of found) ok((await p.request.get(new URL(to, url).href)).ok(), `the link to ${to} leads nowhere`); await p.close()
 }
+/** Runs all of them, and never more than four side by side: all at once, both browsers took over 4 GB and were killed. */
+const inTurn = async (jobs) => { const left = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { for (let job = left.shift(); job; job = left.shift()) await job() })) }
 const others = process.env.FOLDER ? Object.keys(OTHERS) : []
 const use = [['Chromium', chromium, process.env.CH]]; if (process.env.FF) use.push(['Firefox', firefox, process.env.FF])
-await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await Promise.all([...SIZES.map((s) => walk(b, name, s)), keys(b, name), motion(b, name), ...(others.length ? [links(b)] : [])]); for (const o of others) await Promise.all(SIZES.map((s) => other(b, name, o, s))); await b.close() }))
+await Promise.all(use.map(async ([name, kind, executablePath]) => { const b = await kind.launch({ executablePath }); await inTurn([() => motion(b, name), ...SIZES.map((s) => () => walk(b, name, s)), () => keys(b, name), ...(others.length ? [() => links(b)] : []), ...others.flatMap((o) => SIZES.map((s) => () => other(b, name, o, s)))]); await b.close() }))
 server.close()
 const lines = [...new Set(wrong)]; for (const l of lines) console.log('wrong:', l)
 console.log(`${checks} checks in ${use.map(([n]) => n).join(' and ')}, ${wrong.length} failed`); process.exit(wrong.length ? 1 : 0)
