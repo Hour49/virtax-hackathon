@@ -6,7 +6,7 @@ One command, in the VM of [infra](../../infra/README.md), and nobody else may be
 AI=claude COMES="missed-deadlines put-away this-week handed-in" apps/control/tests/golden-2-live.sh
 ```
 
-`this-week` stands in `COMES` since release 2 names its renamed label (#144). It came along in run 17, the first one with it, and that run is red for another reason. Runs 8 to 16 ran without it.
+`this-week` stands in `COMES` since release 2 names its renamed label (#144). It came along in run 17, the first one with it, which is red for another reason, and in run 18, which passed. Runs 8 to 16 ran without it.
 
 The class app is updated from release 1 to release 2 while people use it. The plan, and what each check would show if something were broken, is in
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
@@ -14,9 +14,9 @@ The times are of a nested VM on a busy desktop and not for publishing.
 
 **Golden path 2 passed on virtax six times (runs 8, 10, 13, 14, 15 and 16); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
-Runs 9, 12 and 17 failed. Before run 8, seven runs without a planted mistake did not pass.
+Runs 9, 12 and 17 failed. **Run 18 passed, on 28 December,** and is counted apart from the six, for the reason below. Before run 8, seven runs without a planted mistake did not pass.
 
-**What counts in the next normal run, written down on 28 December 2026, before it began.** It is the first one with the rule about lists that are read in smaller pieces (#472), with the new limits of the owner's part (#507) and
+**What counts in run 18, written down on 28 December 2026, before it began** (#511, commit 6c16927e, which is also the commit that ran)**.** It is the first one with the rule about lists that are read in smaller pieces (#472), with the new limits of the owner's part (#507) and
 with a test program that locks the ledger (#510).
 
 - It is started once. Whatever comes out is stored here with all its raw files, and gets a sentence in the main README. If it breaks off early, that is a red run too.
@@ -36,6 +36,29 @@ with a test program that locks the ledger (#510).
   new release (`-looks.txt`). Run 8 has no such file.
 - **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
   the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
+## Run 18, 28 December 2026, 17:08 (`results/golden-2-2026-12-28-150806*`, commit 6c16927e)
+
+**48 checks, 0 failed, and all four wishes came along.** It was started once, and the script ended by itself. Nothing was planted, and nothing was filmed. "Begin" and the three yeses went through the owner's real pages, with requests to them and
+not with a browser.
+
+- **The wishes** ended as in run 17. `handed-in` by git alone; `missed-deadlines` at the second try, `put-away` at the first and `this-week` at the second, each with one answer of the AI, and each after the owner's yes to four pairs of pages.
+  A test program gave these yeses, also for what was not shown. The old versions of these three were tested with the new data as safe.
+- **`this-week`** has the entry `"Deadline": "Due date and time"` in its check again (`.ledger`, `versions`), and that check passed. Git's version failed it first, in scene 1 with a 502, as before.
+- **The live database stood still while the switch took its point** (#381), as in runs 16 and 17: "stand still" and "go on" are done in the ledger (`.ledger`, `updates/switch`). Nothing went back, so this doesn't show that the pause was needed.
+- **No version may only have read a list in smaller pieces.** So this run has its sentence in the main README.
+- **Pages:** 565 looks of the five people. None was broken, and none took over 2 s.
+- **Saves:** 31 were answered with "saved", and each is in the database once. None was refused or given back, eleven came during the switch. No rule broken in 154 pages with messages, 1,493 times a finished save had to be on one, 276 of them
+  across the switch (`-history.txt`).
+- **The AI:** three questions, 0.53 dollars at list prices.
+- **The computer:** no build, no merge check, no browser and no container of ours ran beside it. One agent of ours ran 66 light Python tests, probably during the run: nobody wrote down when. This desktop also had containers of other
+  projects: a test run in a Docker of its own, with a Postgres and a Redis, which began before our run and was still there after it, and two more Postgres containers that had stood there for hours. The load was 3 to 11 on 16 processors
+  (`-load.txt`).
+- **What it does not show:**
+  - That the cause of run 17's error page is gone. The computer was calmer this time.
+  - Whether the new limits of the owner's part (#507) or the rule about lists in smaller pieces (#472) were needed. They were in it, and nothing in the output says so.
+  - Cai's page with something on it. The invented school has no schoolwork for his child in the week of 28 December, so the page that was kept of it says "No schoolwork this week". The tests of his version use a fixed day, 23 December.
+  - Other wishes. These are the same four, whose ends we knew before.
 
 ## Run 17, red, 25 December 2026, 11:12 (`results/golden-2-2026-12-25-091235*`, commit 1484743b)
 

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_check_beside import NEWEST, red
+from test_check_beside import AFTER_THEM, red
 from test_check_readme import NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, call, counts, check, failed, read, side_by_side, tree, update
 
 RESULTS = "evidence/golden-2/results"
@@ -35,7 +35,7 @@ def replaced(words, *pairs):
 
 def a_run(passed=True, more=""):
     """The new run's own file."""
-    said = read(f"{NEWEST}.txt")
+    said = read(f"{AFTER_THEM}.txt")
     if passed:
         [error] = re.findall(r"(?m)^FAILED  nobody saw a broken page.*\n", said)
         said = replaced(said, (error, "    ok  nobody saw a broken page: of those who look, and of those who save: wanted and got '0 0'\n"),
@@ -45,13 +45,12 @@ def a_run(passed=True, more=""):
 
 def the_readme(sentence, newest=True, doubt=""):
     """The README as it has to be after the run. `newest`: it passed, so the result at the top and the command are about it."""
-    words = replaced(README, ("The newest run failed too: all four", "The run after them failed too: all four"),
-                     ("and why is not proven.\n", f"and why is not proven. {sentence}\n"))
+    words = replaced(README, ("each of 31 confirmed saves was there once.\n", f"each of 31 confirmed saves was there once. {sentence}\n"))
     if newest:
-        old = "golden-2-2026-12-25-072530"
-        words = replaced(words, (f"[3 of 4 came along]({RESULTS}/{old}.txt), and each of 32 confirmed", f"[4 of 4 came along]({NEW}.txt), and each of 33 confirmed"),
-                         ("confirmed saves was there once. That every version", f"confirmed saves was there once{doubt}. That every version"),
-                         (f"run={RESULTS}/{old}\n", f"run={NEW}\n"), ("one of the 32 saves 1,614 times, 283 of them", "one of the 33 saves 1,931 times, 290 of them"))
+        old = "golden-2-2026-12-28-150806"
+        words = replaced(words, (f"[4 of 4 came along]({RESULTS}/{old}.txt), and each of 31 confirmed", f"[4 of 4 came along]({NEW}.txt), and each of 33 confirmed"),
+                         ("confirmed saves was there once. That is our goal", f"confirmed saves was there once{doubt}. That is our goal"),
+                         (f"run={RESULTS}/{old}\n", f"run={NEW}\n"), ("one of the 31 saves 1,493 times, 276 of them", "one of the 33 saves 1,931 times, 290 of them"))
     return words
 
 
@@ -65,7 +64,7 @@ def asks(run, readme, without=(), files=FILES, folders=FOLDERS, more=None):
         root = tree(folder, changes | {f"{RESULTS}/of-no-run": ""})
         for end in (*files, *folders):
             if end not in without:
-                (root / f"{NEW}{end}").symlink_to(ROOT / f"{NEWEST}{end}")
+                (root / f"{NEW}{end}").symlink_to(ROOT / f"{AFTER_THEM}{end}")
         return call("--root", str(root))
 
 
@@ -104,7 +103,7 @@ class ARunThatPassed(unittest.TestCase):
         self.assertIn("the result at the top links to", why(said))
 
     def test_a_link_without_the_sentence_or_the_other_way_round_is_red(self):
-        for sentence in (f"See [the run]({NEW}.txt).", PASSED.format(NEW).replace(f"]({NEW}.txt)", "]"), PASSED.format(NEWEST)):
+        for sentence in (f"See [the run]({NEW}.txt).", PASSED.format(NEW).replace(f"]({NEW}.txt)", "]"), PASSED.format(AFTER_THEM)):
             with self.subTest(sentence):
                 code, said = asks(a_run(), the_readme(sentence))
                 self.assertEqual(code, 1, said)
@@ -112,7 +111,7 @@ class ARunThatPassed(unittest.TestCase):
 
     def test_a_run_to_the_release_of_the_six_is_red(self):
         """The sentence says that the new label was named."""
-        [before], [now] = (re.findall(r"(?m)^commit: +([0-9a-f]{40})$", read(f"{name}.txt")) for name in (update(), NEWEST))
+        [before], [now] = (re.findall(r"(?m)^commit: +([0-9a-f]{40})$", read(f"{name}.txt")) for name in (update(), AFTER_THEM))
         code, said = asks(replaced(a_run(), (now, before)), the_readme(PASSED.format(NEW)))
         self.assertEqual(code, 1, said)
         self.assertIn("nothing but its new label named", failed(said)[0][1])

@@ -13,8 +13,8 @@ and its check runs on invented data.
 
 When the app is updated, virtax takes a snapshot of the running database machine,
 with its memory. Each version's pages and saves are compared on forks of it, and nobody lands on one that failed. In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
-[3 of 4 came along](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), and each of 32 confirmed saves was there once. That every version comes along is our goal
-and not yet what we measured: in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+[4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once. That is our goal,
+and one such run proves little: in the six passes before, three of four did, and in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 **What we use of virtax:** snapshots of a running machine with its memory, forks, a kernel and a closed network for each version, `WhoIs`, and sleep. [What for](#what-virtax-does-here).
 
@@ -47,14 +47,14 @@ A red cross is a failed try, the number in a box the try that passed, a blue lea
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
 and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, and the other two failed [by our own fault](evidence/golden-2/README.md):
-our check typed into "Deadline", a field that the release had renamed. With the new name his wish came along once, in a run that failed.
+our check typed into "Deadline", a field that the release had renamed. With the new name his wish came along twice, once in a run that failed.
 
 ## What ran, and what didn't pass
 
 | | Where it ran | Result |
 |---|---|---|
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax, the school app | **Passed in four of four runs with two sentences, last with [65 of 65 checks](evidence/golden-1/results/golden-1-2026-12-25-065015.txt)** ([with pictures](evidence/golden-1/README.md)). Two people asked for the same page each time: one kept it, one said no and stayed on the main app |
-| **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes, 7 before them and one after them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. Before the last run that passed, the wishes' checks ran on the copy of the live system, not on invented data |
+| **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes, 7 before them and one after them [did not pass](evidence/golden-2/README.md). Not counted: two runs with planted mistakes. Before the last of these passes, the wishes' checks ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
@@ -76,11 +76,11 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
    each result in digits in the raw files. Only the lines of Rust may be five percent off.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (on Linux, with Rust, gcc, Docker, uv and jq).
    `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
-3. **Take one save out, and see if we notice.** In the last run that passed, pages had to show one of the 32 saves 1,614 times, 283 of them across the switch, and always did.
+3. **Take one save out, and see if we notice.** In the last run that passed, pages had to show one of the 31 saves 1,493 times, 276 of them across the switch, and always did.
    In bash, this hides one of them:
 
    ```bash
-   run=evidence/golden-2/results/golden-2-2026-12-25-072530
+   run=evidence/golden-2/results/golden-2-2026-12-28-150806
    python3 evidence/history/check.py $run-saves.txt <(sed '$s/"save-teacher-1-1",//' $run-looks.txt)
    ```
 
@@ -105,7 +105,7 @@ is noise. The release's own changes should not be blamed on the wish, but a new 
 
 ![An update: the snapshot, five worlds, how each wish ended, the switch, and every machine](docs/pictures/update.svg)
 
-*A drawing of [the last update on virtax that passed](evidence/golden-2/results/golden-2-2026-12-25-072530.txt). Test programs were the people and the owner. The kills at the mark are from [other runs](evidence/kill-switch/README.md).*
+*A drawing of [an update on virtax, on 25 December](evidence/golden-2/results/golden-2-2026-12-25-072530.txt). Test programs were the people and the owner. The kills at the mark are from [other runs](evidence/kill-switch/README.md).*
 
 **None of these ideas is ours:** testing [four sides of a merge](https://arxiv.org/abs/2310.02395), [the old version run twice](https://github.com/twitter-archive/diffy),
 [database branches](https://mwhittaker.github.io/publications/diff_testing.pdf) to compare saves, updates tried on [a fork of the process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
@@ -126,7 +126,7 @@ says whether the switch happened.
 ## What virtax does here
 
 A *point* is a snapshot of a running machine with its memory and disk, a *fork* a new machine that goes on from it.
-In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point, so its machine stands still while that point is taken. Two updates on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
+In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point, so its machine stands still while that point is taken. Three updates on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
 
 | We need | We use | Code |
 |---|---|---|
@@ -175,7 +175,7 @@ It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 ## What doesn't work
 
 - No person has made a wish or an update on virtax yet, only test programs. We don't know how other wishes go.
-- The update failed [twice between the six passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. Four normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone. The newest run failed too: all four wishes came along, but 1 of 755 pages was an error page, and why is not proven.
+- The update failed [twice between the six passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. Four normal runs with the repair, and the ledger on another disk, have passed after it, which does not prove that the cause is gone. The run after them failed too: all four wishes came along, but 1 of 755 pages was an error page, and why is not proven. After release 2 had named its new label, the update passed on 28 December: [all 48 checks](evidence/golden-2/results/golden-2-2026-12-28-150806.txt) were ok, all 4 wishes came along, and each of 31 confirmed saves was there once.
 - A passed check shows that the app does what the AI understood, not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It needs a review first, because in a shared machine a hostile version can show one person's page to the next.

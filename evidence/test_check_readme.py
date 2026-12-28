@@ -460,11 +460,11 @@ def a_planted_run_that_passed():
 
 
 def did_not_pass(newest):
-    """The first or the newest stored run of the update without a planted mistake that did not pass, between the runs that passed."""
+    """The first or the newest stored run of the update without a planted mistake that did not pass, between the six that passed before release 2 named its new label."""
     runs = [(str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")) for path in sorted((ROOT / "evidence/golden-2/results").glob("golden-2-*.txt"))]
     runs = [(name, said) for name, said in runs if re.search(r"\nended with: \d+\n\Z", said) and (PLANTED not in said or NOT_PLANTED in said)]
     passed = [name for name, said in runs if said.endswith("\nended with: 0\n")]
-    found = [name for name, _ in runs if name not in passed and min(passed) < name < max(passed)]
+    found = [name for name, _ in runs if name not in passed and min(passed) < name < f"{update()}.txt"]
     if len(found) < 2:
         raise AssertionError(f"two such runs were wanted, and there are {found}: change this test")
     return found[-1 if newest else 0]

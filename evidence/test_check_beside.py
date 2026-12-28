@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_check_readme import (
-    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, with_json,
+    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -28,7 +28,7 @@ SLEEPS = "evidence/machines/tries/often-2026-12-25-5f44be55.json"
 EARLIER_UPDATE = "evidence/golden-2/results/golden-2-2026-12-24-163738.txt"
 EXPECTED = "evidence/faults/EXPECTED-3.md"
 # It did not pass, and came after all that did.
-NEWEST = "evidence/golden-2/results/golden-2-2026-12-25-091235"
+AFTER_THEM = "evidence/golden-2/results/golden-2-2026-12-25-091235"
 HOME = "evidence/everybody-home/results/everybody-home-2026-12-25-074245.txt"
 
 
@@ -83,14 +83,14 @@ def the_newest_run_showed_one_page_less():
     return {name: read(name).split("\n", 1)[1]}
 
 
-def the_newest_run_showed_no_error():
-    return once(f"{NEWEST}-pages.txt", " told-it-is-slow ", " page ")
+def the_run_after_them_showed_no_error():
+    return once(f"{AFTER_THEM}-pages.txt", " told-it-is-slow ", " page ")
 
 
-def the_newest_run_left_a_wish_behind():
+def the_run_after_them_left_a_wish_behind():
     """Nobody is on the new version of Cai's wish at the end."""
-    [line] = [line for line in read(f"{NEWEST}.txt").splitlines(keepends=True) if '"live" {"app":{"kind":"private"' in line and '"parent-2"' in line]
-    return once(f"{NEWEST}.txt", line, "")
+    [line] = [line for line in read(f"{AFTER_THEM}.txt").splitlines(keepends=True) if '"live" {"app":{"kind":"private"' in line and '"parent-2"' in line]
+    return once(f"{AFTER_THEM}.txt", line, "")
 
 
 def the_command():
@@ -135,8 +135,8 @@ def another_release_in_an_earlier_run():
     return once(EARLIER_UPDATE, line, json.dumps(row))
 
 
-def the_last_update_had_its_ledger_on_the_same_disk():
-    return once(str(last_update_that_passed()), "with the ledger, was in /data/", "with the ledger, was in /")
+def the_last_of_the_six_had_its_ledger_on_the_same_disk():
+    return once(f"{update()}.txt", "with the ledger, was in /data/", "with the ledger, was in /")
 
 
 def a_save_of_the_last_update_was_given_back():
@@ -226,9 +226,9 @@ RAW = {
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
     "a save less in the last update that passed": ([OUTSIDE], a_save_of_the_last_update_was_given_back, "none twice"),
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
-    "the newest run showed no error": ([OUTSIDE], the_newest_run_showed_no_error, "error pages of the newest run"),
-    "the newest run left a wish behind": ([OUTSIDE], the_newest_run_left_a_wish_behind, "3 of 4 wishes came along"),
-    "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
+    "the run after them showed no error": ([OUTSIDE], the_run_after_them_showed_no_error, "error pages of the run after them"),
+    "the run after them left a wish behind": ([OUTSIDE], the_run_after_them_left_a_wish_behind, "3 of 4 wishes came along"),
+    "the ledger was on the same disk": ([OUTSIDE], the_last_of_the_six_had_its_ledger_on_the_same_disk, "another disk"),
     "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),
     "one save is hidden from one page": ([OUTSIDE], one_save_is_hidden, "missing parent-1"),
     "two looks less": ([OUTSIDE], two_looks_less, "had to be on a page"),
@@ -420,11 +420,25 @@ def last_update_that_passed():
     return max(run for run in runs if said[run].endswith("\nended with: 0\n") and (PLANTED not in said[run] or NOT_PLANTED in said[run])).relative_to(ROOT)
 
 
+def before_the_newest_pass():
+    """The repository as it was when this page was online: without the run of 28 December, and with what the README said then. Since that run
+    fill.py writes no page any more, because its numbers are those of "the last run that passed"."""
+    results, new = "evidence/golden-2/results", "golden-2-2026-12-28-150806"
+    then = README
+    for old, was in ((f"[4 of 4 came along]({results}/{new}.txt), and each of 31 confirmed", f"[3 of 4 came along]({update()}.txt), and each of 32 confirmed"),
+                     (f"run={results}/{new}\n", f"run={update()}\n"), ("one of the 31 saves 1,493 times, 276 of them", "one of the 32 saves 1,614 times, 283 of them"),
+                     ("The run after them failed too: all four", "The newest run failed too: all four"),
+                     (f" After release 2 had named its new label, the update passed on 28 December: [all 48 checks]({results}/{new}.txt) were ok, "
+                      "all 4 wishes came along, and each of 31 confirmed saves was there once.", "")):
+        then = the_same(then, old) and then.replace(old, was)
+    return {"README.md": then} | {f"{results}/{path.name}": None for path in (ROOT / results).glob(f"{new}*")}
+
+
 def build(changes=None):
     """The front page as evidence/site/README.md says that it is made, by its own two programs."""
     with tempfile.TemporaryDirectory() as folder:
-        root = tree(Path(folder) / "tree", changes or {})
-        run, out = root / last_update_that_passed(), Path(folder) / "index.html"
+        root = tree(Path(folder) / "tree", before_the_newest_pass() | (changes or {}))
+        run, out = root / f"{update()}.txt", Path(folder) / "index.html"
         attacks = Path(folder) / "break-it.html"
         results = root / "evidence/attacks/results"
         subprocess.run([
@@ -449,8 +463,8 @@ def check_page(page, changes=None):
         file = Path(folder) / "index.html"
         if page is not None:
             file.write_text(page, encoding="utf-8")
-        root = ["--root", tree(Path(folder) / "tree", changes)] if changes else []
-        done = subprocess.run([COMMAND, *root, "--page", file], capture_output=True, text=True, timeout=60, cwd="/")
+        root = tree(Path(folder) / "tree", before_the_newest_pass() | (changes or {}))
+        done = subprocess.run([COMMAND, "--root", root, "--page", file], capture_output=True, text=True, timeout=60, cwd="/")
     if "Traceback" in done.stderr or done.returncode == 2:
         raise AssertionError(done.stderr)
     return done.returncode, done.stdout
@@ -463,6 +477,15 @@ class TheBuiltPage(unittest.TestCase):
         code, said = check_page(built())
         self.assertEqual((code, red(said, BUILT)), (0, []), said)
         self.assertGreater(len(lines(said, BUILT)), 40, said)
+
+    def test_since_a_newer_run_has_passed_it_is_red(self):
+        """It says that its numbers are those of the last run that passed."""
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "index.html"
+            file.write_text(built(), encoding="utf-8")
+            code, said = call("--page", str(file))
+        self.assertEqual((code, len(red(said, BUILT))), (1, 1), said)
+        self.assertIn("a newer run of the update passed", red(said, BUILT)[0][4])
 
     def test_without_a_page_there_is_no_such_part(self):
         self.assertNotIn(f"== {BUILT}", check()[1])
@@ -501,13 +524,16 @@ class TheBuiltPage(unittest.TestCase):
                 self.assertEqual((code, bool(red(said, BUILT))), (1, True), said)
 
     def test_it_reads_the_page_from_a_pipe(self):
-        done = subprocess.run([COMMAND, "--page", "-"], input=built(), capture_output=True, text=True, timeout=60, cwd="/")
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder, before_the_newest_pass())
+            done = subprocess.run([COMMAND, "--root", root, "--page", "-"], input=built(), capture_output=True, text=True, timeout=60, cwd="/")
         self.assertEqual((done.returncode, red(done.stdout, BUILT)), (0, []), done.stdout + done.stderr)
 
     def test_a_pipe_on_windows_is_read_as_utf_8_too(self):
         """Python reads a pipe there in the old encoding of the system. Then the quotation marks of the page are other signs."""
         with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(built().encode()), encoding="cp1252")):
-            code, said = call("--page", "-")
+            with tempfile.TemporaryDirectory() as folder:
+                code, said = call("--root", str(tree(folder, before_the_newest_pass())), "--page", "-")
         self.assertEqual((code, red(said, BUILT)), (0, []), said)
 
     def test_no_page_and_an_empty_one_are_red(self):
@@ -517,7 +543,7 @@ class TheBuiltPage(unittest.TestCase):
                 self.assertEqual((code, bool(red(said, BUILT))), (1, True), said)
 
     def test_a_run_that_can_not_be_read_is_red_and_says_why(self):
-        run = str(last_update_that_passed())
+        run = f"{update()}.txt"
         code, said = check_page(built(), {run: "["})
         self.assertEqual((code, bool(red(said, BUILT))), (1, True), said)
 

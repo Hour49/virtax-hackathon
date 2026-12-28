@@ -541,7 +541,7 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
 one, that the run does not show the pause which the switch has since then, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
 "Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them." is fixed text in `evidence/end-it/build`, `evidence/break-it/page` and `evidence/site/index.template.html`. `evidence/site/test_fill.py` looks for the two
-steps of the pause in the stored ledgers of these two runs (runs 16 and 17 of golden path 2). **No test notices when a kill run with the pause is stored:** then this sentence and the one before it go from all three.
+steps of the pause in the stored ledgers of these two runs (runs 16 and 17 of golden path 2). A third update has had it since, run 18 on 28 December; the sentence names its day, so it stays true. **No test notices when a kill run with the pause is stored:** then this sentence and the one before it go from all three.
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
@@ -745,7 +745,7 @@ evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.p
   - A run that passed, and in which a version may only have read a list in smaller pieces, has no such sentence. `evidence/golden-2/README.md` has to say then: "`results/RUN*`: It counts as a pass, and in the main README only the result at the top and the command that hides one save are about it: a version may only have read a list in smaller pieces."
     The result at the top says so too, right after "was there once": ", though [a version may only have read a list in smaller pieces](evidence/golden-2/README.md)". No other run may have these words there.
   - After any pass, the result at the top and the command that hides one save are about the new run, and "The newest run failed too" becomes "The run after them failed too". `check-readme` wants all of that.
-  - **What it doesn't notice, so somebody has to change it by hand:** after a pass two more sentences of the README are untrue. Cai's wish "came along once, in a run that failed", and "Four normal runs with the repair, and the ledger on another disk, have passed".
+  - **What it doesn't notice, so somebody has to change it by hand:** after a pass two more sentences of the README are untrue. Cai's wish "came along once, in a run that failed", and "Four normal runs with the repair, and the ledger on another disk, have passed". Run 18, on 28 December 2026, was that pass, and both were changed with it. "Three updates on virtax had this pause" is not noticed either.
 
   All its raw files have to be there; of one that broke off before the switch, its own file and the load. The row of the table goes on counting the six that passed before release 2 named its new label, and every one that failed.
 - **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
@@ -786,6 +786,7 @@ All other numbers of that page are filled in by `evidence/site/fill.py`. Its tit
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
 number that it has and the one that the runs have, also when it was right on the day when it was made. It is no part of the tests of the README, because a built page is not in the repository. It says
 nothing about the page that is online now.
+Since run 18 passed, on 28 December, `fill.py` writes no such page and `--page` is red for every one: that page's numbers were those of "the last run that passed", and it is not online any more. Its tests run on the repository as it was before that run.
 
 **The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust, about 126,000 of them tests
 and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
