@@ -2,10 +2,11 @@
 """Where the pages of a run with 60 people wait (LOCK.md, "Where the rest of a press goes"):
 
 evidence/team-app-many/pages.py RUN.jsonl POSTGRES.log --keep PAGES.jsonl   # reads the log, writes one line for each page
-evidence/team-app-many/pages.py PAGES.jsonl                                 # counts those lines again, without the log
+evidence/team-app-many/pages.py PAGES.jsonl [--saves WAITING.jsonl]        # counts those lines again, without the log
 
 A press is one or two pages: the save, and the page that comes after it. `control` looks at the person before it lets a
-page through to the app, and the first thing that a page asks for is who the person is. Between these two the page waits."""
+page through to the app, and the first thing that a page asks for is who the person is. Between these two the page waits.
+--saves is what waiting.py kept of the same run: it says how much of the time in which the pages ran they waited for the lock."""
 import argparse
 import json
 import re
@@ -114,11 +115,23 @@ def table(all_):
     return lines
 
 
+def in_the_lock(all_, presses):
+    """For each kind and app: how long its pages ran in all, and how much of that their saves waited for the lock."""
+    ran, waited = defaultdict(float), defaultdict(float)
+    for page in all_:
+        if page["last"] is not None:
+            ran[page["kind"], page["app"]] += page["last"] - page["first"]
+    for press in presses:
+        waited[press["kind"], press["app"]] += sum(save["waited"] for save in press["saves"])
+    return {of: (ran[of], waited[of]) for of in sorted(ran)}
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("run")
     ask.add_argument("log", nargs="?")
     ask.add_argument("--keep")
+    ask.add_argument("--saves")
     ask = ask.parse_args()
     all_ = [json.loads(line) for line in Path(ask.run).read_text(encoding="utf-8").splitlines()]
     if ask.log:
@@ -132,8 +145,12 @@ def main():
     for app in sorted({page["app"] for page in all_}):
         own = [page for page in all_ if page["app"] == app]
         most = most_at_once(own)
-        print(f"{app}: {len(own)} pages, {median(page['first'] - page['admitted'] for page in own):.0f} ms before one page; "
+        print(f"{app}: {len(own)} pages, {median(page['first'] - page['admitted'] for page in own):.0f} ms before one page, comments too; "
               f"at most {max(most.values())} ran at once in {len(most)} moments")
+    if ask.saves:
+        saves = [json.loads(line) for line in Path(ask.saves).read_text(encoding="utf-8").splitlines()]
+        for (kind, app), (ran, waited) in in_the_lock(all_, saves).items():
+            print(f"{kind}, {app}: its pages ran {ran:.0f} ms in all, and {waited:.0f} ms of that they waited for the lock ({waited / ran:.0%})")
 
 
 if __name__ == "__main__":

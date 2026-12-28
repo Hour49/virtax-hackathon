@@ -693,7 +693,9 @@ State them plainly. The README and the video script are written from this file.
     run in containers, with 60 invented people and up to 24 saves at the same moment, a save waited 3.4 ms for the others in the median and
     54.6 ms at most, and a new task took 0.26 s in all. None was lost or there twice ([evidence](../evidence/team-app-many/LOCK.md)). While saves
     were running, the lock was taken nearly all the time with comments and new tasks. In this run most of the 0.26 s was the wait for
-    one of the four PHP processes of the normal app, which 44 people used at the same moment. With more saves at once the waiting can be longer.
+    one of the four PHP processes of the normal app, which 44 people used at the same moment. A save that waits for the lock
+    keeps its process, so others wait behind it: of the time in which the normal app's pages with new tasks ran, a third was that. With more
+    saves at once the waiting can be longer.
   - One `control` runs one app. Several apps are several installations.
   - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
     from the shared data can't be built.

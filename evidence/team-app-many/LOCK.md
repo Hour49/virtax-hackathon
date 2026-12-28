@@ -191,13 +191,14 @@ A press is two pages: the save, and the page that comes after it. A move that is
 | Comment, normal app | 220, each twice at once | 492 ms | 458 ms | not known |
 | Tick, `waiting-for` | 40 | 44 ms | 12 ms | 24 ms |
 
-- **Its part:** 88 % of the time of a new task in the normal app was before its pages, 82 % of a move, and 92 % of a comment. Starting PHP and connecting to it is in that too. For those who tick, that and everything else took 12 ms for both pages: they have a container of their own.
+- **Its part:** 88 % of the time of a new task in the normal app was before its pages, 82 % of a move, and 92 % of a comment. Starting PHP and connecting to it is in that too. For those who tick, that and everything else took 12 ms for both pages: they have a container of their own. So of the 238 ms, about 226 are the queue.
 - **Why we say that it is this queue:** in the ten moments with tasks and moves, never more than 4 pages of the normal app ran at once. In the five moments with ticks, up to 8 pages of `waiting-for` ran at once, each in its own container, through the same `control` and the same database.
-- **It is concluded, and not seen.** Apache doesn't log who waits in front of it. A run with 8 processes would show it: the wait should be about half. We haven't done that.
+- **The lock is in this queue too.** A save that waits for the lock keeps its PHP process, and those behind it wait with it. With new tasks, the pages of the normal app ran 5.1 s in all, and 1.7 s of that, a third, they waited for the lock. With moves it was 5 %. So the 3 % of a press further up is only its own wait, and not what the lock costs those behind it.
+- **It is concluded, and not seen.** Apache doesn't log who waits in front of it. A run with 8 processes would show it: with moves the wait should be about half. With new tasks it can't get that short, because the lock was taken 63 to 66 % of the time, and more processes don't change that. We haven't done such a run.
 - **It isn't only the test.** The app's own settings say four processes (`guests/team-app/config/apache.conf`), and on virtax the normal app is one machine with them too. The times there are not measured.
 - **For `busy-people` and `paste-a-list` the wait has another reason too:** four versions share a container here and take turns, which is our test.
 - This doesn't say that more processes would help: a page may take 64 MiB, and the machine has 256.
 
-      evidence/team-app-many/pages.py evidence/team-app-many/results/together-pages.jsonl
+      evidence/team-app-many/pages.py evidence/team-app-many/results/together-pages.jsonl --saves evidence/team-app-many/results/together-waiting.jsonl
 
 `results/together-pages.jsonl` has one line for each page. `pages.py` made it from `together.jsonl` and the log of Postgres, which is too large to keep here (67 MB).

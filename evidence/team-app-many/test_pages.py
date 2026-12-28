@@ -64,6 +64,11 @@ class Pages(unittest.TestCase):
         ((_, _, people, ms, waits, runs, _),) = pages.table(of(twice, log))
         self.assertEqual((people, ms, waits, runs), (1, 30, 20, None))
 
+    def test_the_wait_for_the_lock_is_a_part_of_the_time_in_which_the_pages_of_this_app_ran(self):
+        press_of = lambda app, *waits: {"kind": "task", "app": app, "saves": [{"waited": wait} for wait in waits]}
+        found = pages.in_the_lock(of([press("ada", 82)], ADA), [press_of("normal", 1, 2), press_of("busy", 50), press_of("normal")])
+        self.assertEqual(found, {("task", "normal"): (12, 3)})
+
     def test_a_page_without_its_look_at_the_person_ends_the_count(self):
         with self.assertRaises(SystemExit):
             of([press("ada", 82)], ADA[len(asks(1, "ada", 5, 6)):])
