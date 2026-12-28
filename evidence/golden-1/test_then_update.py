@@ -100,6 +100,7 @@ class World:
         self.most = "9|185"
         self.things = None
         self.databases = "db-1"
+        self.wisher = "parent-1"
         self.standing = 'Over { update: UpdateId("u"), at: 1 }'
         its = {"label": f"Your version: {WORDS}", "seen": MARKS, "tried": MARKS, "open": True, "handed_in": False, "upcoming": state == "done" and now != OLD}
         plain = {"label": "The normal app", "seen": [], "tried": MARKS, "open": False, "handed_in": False, "upcoming": state == "done"}
@@ -109,6 +110,17 @@ class World:
     @property
     def built(self):
         return self.update["versions"][OLD]["tries"]["last"]["built"]
+
+    def of_the_teacher(self):
+        """The same world when she made the wish: nobody else but pupil-3 has a browser."""
+        def renamed(one):
+            return json.loads(json.dumps(one).replace("parent-1", "teacher-1"))
+        self.update, self.versions, self.machines = renamed(self.update), renamed(self.versions), renamed(self.machines)
+        self.rows_before = [f"{who} main -" for who in ("parent-1", "parent-2", "pupil-3", "teacher-2")]
+        self.rows = [self.rows[0].replace("parent-1", "teacher-1"), *self.rows_before]
+        self.saw = {"teacher-1": {**self.saw["parent-1"], "who": "teacher-1"}, "pupil-3": self.saw["pupil-3"]}
+        self.wisher = "teacher-1"
+        return self
 
     def says(self, way="the_end"):
         """(the case, the numbers of the rules that are red, everything that it said)."""
@@ -127,7 +139,7 @@ class World:
                 Path(work, name).write_text(text + "\n", encoding="utf-8")
             sources = "".join(f'. "{file}"\n' for file in (
                 ROOT / "infra/lib.sh", TESTS / "live-helpers.sh", TESTS / "saves-helpers.sh", HERE / "helpers.sh", HERE / "behind.sh", HERE / "then-update.sh"))
-            script = f'set -euo pipefail\nwork={work}\n{sources}{WAYS}{STUBS}'
+            script = f'set -euo pipefail\nwork={work} WISHER={self.wisher}\n{sources}{WAYS}{STUBS}'
             done = subprocess.run(["bash", "-c", script, "bash", WORDS, OLD, way], capture_output=True, text=True, timeout=60)
         said = done.stdout + done.stderr
         case = re.search(r"^== what became of the wish: (.*)$", said, re.M)
@@ -189,6 +201,21 @@ class Rules(unittest.TestCase):
     def test_each_way_to_end_is_named_and_breaks_no_rule(self):
         for wanted, world in RIGHT.items():
             self.gives(world(), set(), wanted)
+
+    def test_the_teachers_own_wish_ends_in_the_same_ways(self):
+        for wanted, right in RIGHT.items():
+            self.gives(right().of_the_teacher(), set(), wanted)
+            self.gives(right().of_the_teacher(), set(), wanted, "whole_half")
+
+    def test_rules_1_and_3_and_5_look_at_the_teacher_and_the_pupil(self):
+        for rule, who, change in ((1, "pupil-3", {"seen": MARKS}), (3, "teacher-1", {"open": False}), (3, "teacher-1", {"handed_in": True}),
+                                  (5, "teacher-1", {"bar": "The app was updated."}), (5, "pupil-3", {"bar": "The app was updated, and your version came along."})):
+            world = World().of_the_teacher()
+            world.saw[who].update(change)
+            self.only(rule, world, "by itself", who=who, change=change)
+        world = World().of_the_teacher()
+        world.rows[1] = f"parent-1 {NEW} -"
+        self.gives(world, {1}, at_least=True)
 
     def test_the_reason_in_our_bar_has_to_be_the_one_of_the_tests(self):
         for last, why in ((candidate(own="failed"), NOT_WORKING), ("not_usable", NOT_WORKING), ("running", NOT_SURE), (candidate("looks_different"), DIFFERENT),

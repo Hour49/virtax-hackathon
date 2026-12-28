@@ -64,5 +64,45 @@ class Film(unittest.TestCase):
             self.assertEqual(len(list(Path(folder).glob("*.jpg"))), len(times) - 1)
 
 
+def missing(times, trouble=None):
+    with tempfile.TemporaryDirectory() as folder:
+        Path(folder, "times").write_text(times)
+        if trouble is not None:
+            Path(folder, "trouble").write_text(trouble)
+        return film.missing(Path(folder))
+
+
+class Marks(unittest.TestCase):
+    MARKS = [f"mark {110 + number} {words}\n" for number, words in enumerate(film.MOMENTS)]
+
+    def test_a_mark_changes_no_picture_and_has_its_second_in_the_film(self):
+        times = "00001.jpg 100.0\nmark 100.5 Make a wish\n00002.jpg 101.0\nmark 102.25 the first letter\nend 103.0\n"
+        self.assertEqual(script(times), script("00001.jpg 100.0\n00002.jpg 101.0\nend 103.0\n"))
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "times").write_text(times)
+            self.assertEqual(film.seconds(Path(folder)), ["    0.50  Make a wish", "    2.25  the first letter"])
+
+    def test_a_mark_after_the_last_picture_is_no_end(self):
+        with self.assertRaisesRegex(SystemExit, "no end"):
+            script("00001.jpg 100.0\nmark 100.5 Make a wish\n")
+
+    def test_a_film_with_every_moment_misses_nothing(self):
+        between = ["mark 111.5 the page says: Your wish is in line\n"]
+        self.assertEqual(missing("".join(["00001.jpg 100.0\n", *self.MARKS[:2], *between, *self.MARKS[2:], "end 200.0\n"])), [])
+
+    def test_a_moment_that_is_gone_or_in_the_wrong_place_is_named(self):
+        for number, words in enumerate(film.MOMENTS):
+            without = [*self.MARKS[:number], *self.MARKS[number + 1:]]
+            # At the end it is in its place only if it is the last one.
+            for marks in (without, [*without, self.MARKS[number]])[:1 if number == len(self.MARKS) - 1 else 2]:
+                with self.subTest(words=words, marks=len(marks)):
+                    named = missing("".join(["00001.jpg 100.0\n", *marks, "end 200.0\n"]))
+                    after = words if marks is without else film.MOMENTS[number + 1]
+                    self.assertEqual(named, [f"no moment {after!r} after the one before it"])
+
+    def test_trouble_and_no_end_are_named_too(self):
+        self.assertEqual(missing("".join(["00001.jpg 100.0\n", *self.MARKS]), "no new picture in 3 seconds\n"), ["no new picture in 3 seconds", "it has no end"])
+
+
 if __name__ == "__main__":
     unittest.main()

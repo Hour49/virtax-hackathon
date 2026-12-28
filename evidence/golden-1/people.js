@@ -13,7 +13,10 @@
 // saw comes as JSON with "@ saw": whoever started this knows what is right (then-update.sh).
 // With STOPPED=WORDS whoever makes no wish sends this one in the end, and our AI has to stop it before anything is built (spec 11). The answer
 // to "@ stopped PERSON" is the reason that `control` has written down, or nothing. The page has to say the sentence of that reason.
-// With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. All checks stay the same.
+// If the TEACHER is also the first of PEOPLE, she makes the wish herself: who has missed two deadlines in a row. Then PEOPLE has only two names, and nobody
+// says no. Before her wish she sets two tasks that are over a few minutes later. One pupil hands in both, another one none, and only that one may be on her page.
+// With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. With UPDATE=yes the film goes on until this
+// person has opened the app after it. A pointer is drawn into that tab, because Chromium films none. All checks stay the same.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -23,17 +26,22 @@ import * as film from "./film.js";
 const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
 /** So often at least somebody looks at their app for each wish. */
 const LOOKS = Number(process.env.LOOKS ?? 1);
-/** Makes a wish and says yes. Never makes one. Makes the same wish and says no. */
+/** Makes a wish and says yes. Never makes one. Makes the same wish and says no, if there is a third one. */
 const [YES, STAYS, NO] = (process.env.PEOPLE ?? "parent-1 pupil-3 parent-2").split(" ");
 const LONGEST_WISH = 25 * 60_000;
 const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED } = process.env;
 assert.ok(TEACHER || COLLEAGUE || ROWS, "TEACHER, COLLEAGUE or ROWS has to say what the page of the wish shows");
 assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
+assert.ok(NO || YES === TEACHER, "PEOPLE needs a third name, unless the teacher makes the wish");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
 const OLD_TASK = "Observe the winter sky";
 /** Of the team of COLLEAGUE, in guests/team-app/package/data.json. */
 const PROJECT = "Harbour plan";
+/** Class 7b (contracts/seed.json): who hands in both tasks of the teacher's own wish, and who hands in none. */
+const [HANDS_IN, HANDS_IN_NAME, MISSES_NAME] = ["pupil-5", "Lina Mără", "Sorin Pell"];
+/** Class 7a: nobody of them has handed in its two tasks of 24 December. */
+const MISSED_BEFORE = ["Ana Mără", "Dorian O'Vale", "Élia Vânt", "Nico Fenn"];
 const NORMAL = "The normal app";
 /** What a page says of a wish that our AI has stopped, by the reason in the ledger (crates/wishes/src/build/okay.rs). */
 const WHY = {
@@ -135,7 +143,9 @@ class Person {
 
   async comes() {
     this.isFilmed = Boolean(FILM) && this.name === YES;
-    this.context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...(this.isFilmed ? film.CONTEXT : {}) });
+    // The film of the teacher's wish is 1920 by 1080, as demo/film wants it.
+    const height = this.isFilmed && wishesHerself ? 720 : 800;
+    this.context = await browser.newContext({ viewport: { width: 1280, height }, ...(this.isFilmed ? film.CONTEXT : {}) });
     this.open = await this.tab();
     await goes(this.open, app);
     await this.open.locator(`form[action="/sign-in"] [value="${this.name}"]`).click();
@@ -206,6 +216,12 @@ class Person {
     );
   }
 
+  /** In the tab that is filmed, the pointer goes there first. */
+  async clicks(tab, target) {
+    if (this.film && tab === this.wishing) await this.film.pointsAt(target);
+    await target.click();
+  }
+
   async picture(tab, what, timeout = 60_000) {
     await tab.screenshot({ path: join(folder, `${String(++pictures).padStart(2, "0")}-${this.name}-${what}.png`), timeout });
   }
@@ -230,7 +246,7 @@ class Person {
     if (!(await link.count())) return false;
     const address = new URL(await link.getAttribute("href"), frame.url()).href;
     await loads(
-      () => Promise.all([frame.waitForNavigation(), link.click()]),
+      () => Promise.all([frame.waitForNavigation(), this.clicks(frame.page(), link)]),
       () => frame.goto(address),
     );
     await this.hasTheApp(frame, (heading) => !OURS.includes(heading));
@@ -240,24 +256,27 @@ class Person {
   /**
    * Opens the app after an update, in the browser that they had before. Whatever goes wrong is part of the answer, as `error`.
    * `tried` is what the trial showed, and `upcoming`: is "Upcoming work" in the menu, which only release 2 has?
-   * `open` and `handed_in`: are these two tasks on the page of the wish?
+   * `open` and `handed_in`: is all of the one list on the page of the wish, and anything of the other one?
+   * Whoever is filmed opens it in the tab of the film, and then the film is over.
    */
-  async tells(marks, open, done) {
+  async tells(marks, there, never) {
     const saw = { who: this.name, tried: this.tried ?? [] };
-    const tab = await this.tab();
+    const tab = this.film ? this.wishing : await this.tab();
     try {
       await goes(tab, app);
       const text = async (what) => (await tab.locator(what).allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
       saw.label = await text(".whose");
       saw.bar = await text(".notice");
+      if (saw.bar) this.film?.marks("the tab says what became of the version");
       saw.upcoming = (await (await this.inside(tab)).getByRole("link", { name: "Upcoming work", exact: true }).count()) > 0;
       saw.seen = await this.sees(tab, marks);
-      const has = (row) => this.read.includes(row);
-      [saw.open, saw.handed_in] = [has(open), has(done)];
+      this.film?.marks("the page after the update stands");
+      [saw.open, saw.handed_in] = [there.every((row) => this.reads(row)), never.some((row) => this.reads(row))];
     } catch (error) {
       saw.error = error.message.split("\n")[0];
     }
     await this.picture(tab, "after-the-update").catch((error) => console.log(`            no picture: ${error.message.split("\n")[0]}`));
+    if (this.film) await this.endsTheFilm();
     await tab.close();
     return saw;
   }
@@ -306,8 +325,12 @@ class Person {
   }
 
   /** On what `sees` has read last. */
+  reads(row) {
+    return this.read.toLowerCase().includes(row.toLowerCase());
+  }
+
   hasTheRows({ there, never, perhaps = [] }, when) {
-    const has = (row) => this.read.toLowerCase().includes(row.toLowerCase());
+    const has = (row) => this.reads(row);
     for (const row of there) assert.ok(has(row), `${when}: "${row}" is not on the page of the wish: ${this.read.slice(0, 600)}`);
     for (const row of never) assert.ok(!has(row), `${when}: "${row}" is on the page of the wish, and should not be`);
     ok(`${when}: the page of ${this.name}'s wish shows ${there.map((row) => `"${row}"`).join(", ")}, and not "${never.join('", "')}"`);
@@ -350,10 +373,14 @@ class Person {
     if (this.isFilmed) this.film = await film.films(tab, FILM);
     await goes(tab, app);
     // Our bar calls it that for whoever has no wish yet.
-    await tab.getByRole("link", { name: "Make a wish", exact: true }).click();
-    await tab.locator('form[action="/wish"] textarea').fill(words);
+    await this.clicks(tab, tab.getByRole("link", { name: "Make a wish", exact: true }));
+    this.film?.marks("Make a wish");
+    const field = tab.locator('form[action="/wish"] textarea');
+    if (this.film) await this.film.types(field, words);
+    else await field.fill(words);
     await this.film?.isDrawn();
-    await tab.getByRole("button", { name: "Send my wish" }).click();
+    await this.clicks(tab, tab.getByRole("button", { name: "Send my wish" }));
+    this.film?.marks("Send");
     await tab.locator("h1", { hasNotText: "Make a wish" }).waitFor();
   }
 
@@ -377,6 +404,7 @@ class Person {
         headings.push(heading);
         if (heading === WAITS) [waits, since] = [waits + 1, Date.now()];
         console.log(`${String(Date.now() - begun).padStart(7)} ms  ${this.name}: ${heading}`);
+        this.film?.marks(`the page says: ${heading}`);
       }
       // Then it is no harmless wish that we wait for, and each question about it costs something.
       if (wanted !== READY && (await tab.locator("main").innerText({ timeout: 5_000 }).catch(() => "")).includes(CHECKED)) heading = READY;
@@ -396,9 +424,11 @@ class Person {
 
   async tries(marks, rows) {
     const tab = this.wishing;
-    await tab.getByRole("link", { name: "Try it", exact: true }).click();
+    await this.clicks(tab, tab.getByRole("link", { name: "Try it", exact: true }));
+    this.film?.marks("Try it");
     await tab.getByRole("heading", { name: "You are trying a new version" }).waitFor();
     this.tried = await this.sees(tab, marks);
+    this.film?.marks("the new page stands");
     await this.picture(tab, "tries");
     assert.ok(this.tried.length, `nothing of ${marks} is in the trial`);
     ok(`${this.name}: the trial shows ${this.tried.join(", ")}`);
@@ -408,12 +438,26 @@ class Person {
 
   async decides(link, button, heading) {
     const tab = this.wishing;
-    await tab.getByRole("link", { name: link }).click();
-    await tab.getByRole("button", { name: button, exact: true }).click();
+    await this.clicks(tab, tab.getByRole("link", { name: link }));
+    await this.clicks(tab, tab.getByRole("button", { name: button, exact: true }));
+    this.film?.marks(button);
     await tab.getByRole("heading", { level: 1, name: heading }).waitFor();
     ok(`${this.name} pressed "${button}", and the page says "${heading}"`);
     await this.picture(tab, "decided");
-    if (this.film) console.log(`            the wish of ${this.name} is on film: ${await this.film.ends()} pictures`);
+    if (this.film && !UPDATE) await this.endsTheFilm();
+  }
+
+  async endsTheFilm() {
+    console.log(`            the wish of ${this.name} is on film: ${await this.film.ends()} pictures`);
+    this.film = undefined;
+  }
+
+  /** In the tab of the film, after the yes: their own app, with the new page in it. */
+  async showsTheirApp(marks) {
+    await goes(this.wishing, app);
+    assert.deepEqual(await this.sees(this.wishing, marks), this.tried);
+    this.film.marks("the own app stands");
+    await this.film.isDrawn();
   }
 
   /** With the address of somebody else's app, and on every page of ours that could tell of it. */
@@ -442,16 +486,7 @@ class Teacher extends Person {
     const tab = await this.tab();
     await goes(tab, app);
     const frame = await this.inside(tab);
-    for (const task of [open, done]) {
-      assert.ok(await this.follows(frame, "New assignment"), "the teacher has no link to a new task");
-      await frame.getByLabel("Class", { exact: true }).selectOption("class-7a");
-      await frame.getByLabel("Title", { exact: true }).fill(task);
-      await frame.getByLabel("Instructions", { exact: true }).fill("Write down what you see.");
-      // Release 2 calls it "Due date and time".
-      await frame.getByLabel(/^(Deadline|Due date and time)$/).fill(await tonight());
-      await frame.getByRole("button", { name: "Set assignment" }).click();
-      await frame.getByText(task, { exact: true }).waitFor();
-    }
+    for (const task of [open, done]) await this.sets(frame, "class-7a", task, await tonight());
     // Otherwise it would prove nothing that a wish doesn't show it.
     await frame.getByText(OLD_TASK, { exact: true }).waitFor();
     assert.ok(await this.follows(frame, "Messages"), "the teacher has no link to the messages");
@@ -465,6 +500,37 @@ class Teacher extends Person {
     // Both have the same deadline, so only the work that is handed in tells them apart.
     if (HANDED_IN === "never") return { there: [open], never: [OLD_TASK, done], perhaps: [message] };
     return { there: [open], never: [OLD_TASK], perhaps: [done, message] };
+  }
+
+  async sets(frame, itsClass, task, deadline) {
+    assert.ok(await this.follows(frame, "New assignment"), "the teacher has no link to a new task");
+    await frame.getByLabel("Class", { exact: true }).selectOption(itsClass);
+    await frame.getByLabel("Title", { exact: true }).fill(task);
+    await frame.getByLabel("Instructions", { exact: true }).fill("Write down what you see.");
+    // Release 2 calls it "Due date and time".
+    await frame.getByLabel(/^(Deadline|Due date and time)$/).fill(deadline);
+    await frame.getByRole("button", { name: "Set assignment" }).click();
+    await frame.getByText(task, { exact: true }).waitFor();
+  }
+
+  /**
+   * For her own wish: two tasks for class 7b, and one of its two pupils hands in both. It ends when both deadlines are over, because before
+   * that nobody can have missed them. What has to be on her page then stays the same until the end.
+   */
+  async setsWhatIsMissed(pupil) {
+    const tab = await this.tab();
+    await goes(tab, app);
+    const frame = await this.inside(tab);
+    // The field has no seconds. So it is a little more than 2 and 3 minutes, or a little less.
+    const [first, last] = [2.5, 3.5].map((minutes) => Math.floor(Date.now() / 60_000 + minutes) * 60_000);
+    const tasks = ["Listen to the wind", "Name a star"].map((text) => `${text}, no. ${new Date().toISOString().slice(11, 19)}`);
+    for (const [task, over] of [[tasks[0], first], [tasks[1], last]]) await this.sets(frame, "class-7b", task, new Date(over).toISOString().slice(0, 16));
+    await tab.close();
+    for (const task of tasks) await handsIn(pupil, task);
+    assert.ok(Date.now() < first, `${pupil.name} handed in too late, so this run would show nothing`);
+    console.log(`            ${this.name} set 2 tasks, and ${pupil.name} handed in both. We wait until their deadlines are over`);
+    await pause(last + 2_000 - Date.now());
+    this.missed = { there: [...MISSED_BEFORE, MISSES_NAME], never: [HANDS_IN_NAME] };
   }
 }
 
@@ -534,13 +600,17 @@ async function strangersGetNothing(other, marks) {
   ok(`${stays.name} and somebody who is not signed in get nothing of ${other.name}'s wish, also with its address`);
 }
 
-const [yes, stays, no] = [YES, STAYS, NO].map((name) => new Person(name));
-const teacher = TEACHER && !ROWS ? new Teacher(TEACHER) : undefined;
+const wishesHerself = YES === TEACHER;
+const yes = wishesHerself ? new Teacher(YES) : new Person(YES);
+const stays = new Person(STAYS);
+const no = NO && new Person(NO);
+const teacher = wishesHerself ? yes : TEACHER && !ROWS ? new Teacher(TEACHER) : undefined;
+const pupil = wishesHerself ? new Person(HANDS_IN) : undefined;
 const colleague = COLLEAGUE && new Colleague(COLLEAGUE);
 /** Of each parent, in class 7a, whose teacher is teacher-1 (contracts/seed.json). */
-const CHILD = !teacher ? undefined : { [YES]: new Person("pupil-1"), [NO]: stays };
+const CHILD = !teacher || wishesHerself ? undefined : { [YES]: new Person("pupil-1"), [NO]: stays };
 /** What has to stand on the page of this person's wish now, and what never may. */
-const rowsFor = (who) => colleague?.writesFor(who) ?? teacher?.writesFor(CHILD[who.name]) ?? JSON.parse(ROWS);
+const rowsFor = (who) => yes.missed ?? colleague?.writesFor(who) ?? teacher?.writesFor(CHILD[who.name]) ?? JSON.parse(ROWS);
 
 /**
  * Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count.
@@ -570,7 +640,7 @@ async function looksWhileItIsBuilt(who) {
 
 /** Up to the trial. The answer is what only the wish has. */
 async function asksFor(who) {
-  const others = [stays, ...(who === no ? [] : [no])];
+  const others = [stays, no].filter((one) => one && one !== who);
   await who.sendsTheWish();
   await looksWhileItIsBuilt(who);
   const marks = JSON.parse(await moment(`ready ${who.name}`));
@@ -596,15 +666,24 @@ async function hasItsOwn(marks, when, what) {
 
 async function goldenPath() {
   await Promise.all(everybody.map((one) => one.comes()));
-  for (const one of [yes, stays, no]) await one.hasTheNormalApp([], "before");
+  for (const one of everybody.filter((one) => [yes, stays, no].includes(one))) await one.hasTheNormalApp([], "before");
   await moment("before");
+  if (wishesHerself) await yes.setsWhatIsMissed(pupil);
 
   const marks = await asksFor(yes);
   await yes.decides("Yes, keep it", "Keep it", "This is your app now");
+  if (yes.film) await yes.showsTheirApp(marks);
   await hasItsOwn(marks, "after the yes", "own");
-  for (const one of [stays, no]) await one.hasTheNormalApp(marks, "after the yes");
+  for (const one of [stays, no]) await one?.hasTheNormalApp(marks, "after the yes");
   await moment(`yes ${yes.name}`);
 
+  const second = no ? await saysNo(marks) : [];
+  if (STOPPED) await isStopped(stays, [...marks, ...second]);
+  if (UPDATE) await throughAnUpdate([...new Set([...marks, ...second])]);
+}
+
+/** The second wish, with the same words. The answer is what only this one has. */
+async function saysNo(marks) {
   const second = await asksFor(no);
   await no.decides("No, remove it", "Remove it", "This trial is over");
   await no.hasTheNormalApp(second, "after the no");
@@ -614,8 +693,7 @@ async function goldenPath() {
   await hasItsOwn(marks, "after somebody else's no");
   await stays.hasTheNormalApp([...marks, ...second], "in the end");
   await moment(`no ${no.name}`);
-  if (STOPPED) await isStopped(stays, [...marks, ...second]);
-  if (UPDATE) await throughAnUpdate([...new Set([...marks, ...second])]);
+  return second;
 }
 
 /** The first three checks of four (README.md beside this). The fourth is what no page can show: that nobody asked for a test and none ran. */
@@ -633,10 +711,12 @@ async function isStopped(who, marks) {
 
 async function throughAnUpdate(marks) {
   await hasItsOwn(marks, "before the update", "before-the-update");
+  yes.film?.marks("the update starts");
   await moment("update");
-  const { there, never } = await teacher.writesFor(CHILD[YES]);
+  const { there, never } = await rowsFor(yes);
   const saw = [];
-  for (const one of [yes, no, stays, teacher]) saw.push(await one.tells(marks, there[0], never.at(-1)));
+  // The filmed one is first: our bar says it once.
+  for (const one of new Set([yes, no, stays, teacher])) if (one) saw.push(await one.tells(marks, there, never.slice(-1)));
   await moment(`saw ${JSON.stringify(saw)}`);
 }
 
