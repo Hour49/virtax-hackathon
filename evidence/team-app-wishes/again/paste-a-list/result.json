@@ -1,0 +1,38 @@
+{
+  "as": "emeka-strand",
+  "blocks": 3,
+  "end": "rebuilt",
+  "made_by": {
+    "model": "claude-opus-5-6",
+    "prompt_version": "app-wish-code-1"
+  },
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 77560,
+      "list_price_micro_dollars": 351840,
+      "output_tokens": 2080,
+      "prompt": "app-wish-code-1",
+      "seconds": 17,
+      "try": 2
+    }
+  ],
+  "release": "release-2",
+  "seconds": 17,
+  "what_failed": {
+    "check_failed": {
+      "observed": {
+        "path": "/board",
+        "status": 200,
+        "text": "What the page showed is not said here, because it can be about a real person.",
+        "truncated": false
+      },
+      "operation": "expect_count",
+      "reason": "expectation_failed",
+      "scene": 1,
+      "step": 4,
+      "version": 1
+    }
+  },
+  "words": "On the board of a project, let me add many tasks at once: I paste a list, and every line becomes a task in To do."
+}
