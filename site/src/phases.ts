@@ -8,8 +8,8 @@ export const NAME = 'Mira', SENTENCE = 'Show me who has missed two deadlines in 
 export type Step = { id: 'ask' | 'okay' | 'test' | 'build' | 'try' | 'keep' | 'others' | 'update'; name: string; p: number; phase: boolean; says: string }
 // The words of the wish check: begin
 export const OKAY: { step: Step; part: Part; title: string; wall: string; text: string } = {
-  step: { id: 'okay', name: 'Is it okay?', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.' },
-  part: { name: 'Is it okay?', code: 'crates/wishes/src/build/okay.rs', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
+  step: { id: 'okay', name: 'Checking your wish', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.' },
+  part: { name: 'Checking your wish', code: 'crates/wishes/src/build/okay.rs', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
   title: 'Nobody reads the code. So we check the wish before, and lock in the code after.',
   wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged two sentences, both chosen by us, and stopped the harmful one.',
 }
@@ -24,8 +24,8 @@ export const STEPS: Step[] = [
   { id: 'others', name: 'Others use it', p: 6, phase: false, says: 'Not open yet: others use Mira’s branch, each with a machine of their own, from the same tested start.' },
   { id: 'update', name: 'An update', p: 7, phase: false, says: 'With an update, Mira’s wish comes along, written again and tested again.' },
 ]
-/** Where Mira's pages come from. Mira's version was made before the run, before "Is it okay?" was built, and not through the button. */
-export const MADE = 'A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Is it okay?” are newer: no wish has gone through the button on virtax yet.'
+/** Where Mira's pages come from. Mira's version was made before the run, before the wish check was built, and not through the button. */
+export const MADE = 'A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Checking your wish” are newer: no wish has gone through the button on virtax yet.'
 export const NOTHING_LEFT = 'Mira said no. The copy is gone, and Mira’s app is as it was.'
 
 export type Part = { name: string; what: string; why: string; fails: string; code: string }

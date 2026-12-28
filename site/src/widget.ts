@@ -7,7 +7,7 @@ const press = (go: string, words: string, kind = ''): string => `<button type="b
 const panel = (title: string, body: string, kind = ''): string => `<section class="panel ${kind}" role="group" aria-labelledby="popup"><h2 id="popup" tabindex="-1">${title}</h2>${kind ? '' : `<button type="button" class="x" data-go="shut" aria-label="Close">${X}</button>`}${body}</section>`
 const tab = (words: string, sign = WAND, kind = ''): string => `<button type="button" class="tab ${kind}" data-go="open">${sign}<span>${words}</span></button>`
 const field = '<p class="field-of"><span id="typed"></span><i aria-hidden="true"></i></p>'
-const STEPS = [...(OKAY_IS_IN ? ['Is it okay?'] : []), 'Building', 'Ready: try it'], DONE: Record<string, string> = { 'Is it okay?': 'We checked what your wish is for' }
+const STEPS = [...(OKAY_IS_IN ? ['Checking your wish'] : []), 'Building', 'Ready: try it'], DONE: Record<string, string> = { 'Checking your wish': 'We checked what your wish is for' }
 const steps = (now: string): string => { const at = STEPS.indexOf(now); return `<ol class="steps">${STEPS.map((x, i) => `<li class="${i < at ? '' : i === at ? 'now' : 'later'}">${i < at ? '<i aria-hidden="true">✓</i>' : i === at && i < STEPS.length - 1 ? '<span class="ring" aria-hidden="true"></span>' : '<i aria-hidden="true"></i>'}${i < at ? DONE[x] ?? x : x}</li>`).join('')}</ol>` }
 /** `place` is the name that somebody has pointed at. `quote` is the wish. Both are our own words, never a visitor's. */
 export function widget(state: Widget, quote: string, place: string): string {
@@ -18,7 +18,7 @@ export function widget(state: Widget, quote: string, place: string): string {
     case 'write': return panel('What should be different?', `${field}<div class="row">${press('send', 'Send', 'main')}${press('point', `${PIN}Show us the place`)}</div><p class="quiet">An AI reads your words and builds it. Only your own app changes. You try it first, and you can always go back.</p>`)
     case 'point': return `<div class="hint"><b>Click what you mean</b>${press('open', 'Stop')}</div>`
     case 'note': return panel('What should be different here?', `<p class="place">${place}</p>${field}<div class="row">${press('send', 'Send', 'main')}${press('point', 'Another place')}</div>`)
-    case 'okay': case 'building': case 'ready': return panel('We are on it', `<p class="quote">${quote}</p>${steps({ okay: 'Is it okay?', building: 'Building', ready: 'Ready: try it' }[state])}`)
+    case 'okay': case 'building': case 'ready': return panel('We are on it', `<p class="quote">${quote}</p>${steps({ okay: 'Checking your wish', building: 'Building', ready: 'Ready: try it' }[state])}`)
     case 'trying': return panel('You are trying it', `<p class="quiet">If you keep it: from then on it can save and send in your name.</p><div class="row apart">${press('no', 'No')}${press('keep', 'Keep it', 'main')}</div>`, 'strip')
     case 'removed': return panel('It is gone', `<p>Your app is as it was before.</p>${press('again', 'Make another wish')}`, 'strip')
   }
