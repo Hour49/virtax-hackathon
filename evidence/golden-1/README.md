@@ -25,7 +25,7 @@ keeps it, and in the end the owner takes it back. Then `parent-2` chooses the no
 
 The answers of the AI to "Is it okay?" and about the test are the kept ones of the run of 28 December (`results/golden-1-2026-12-28-175758`), because those questions are the same to the letter.
 The code and the cards are asked anew. The output says which answers were kept. So this is no further run of "Is it okay?", and not one more of the whole path from a sentence.
-All raw files go to `evidence/shared-branch/results/shared-branch-DATE-TIME`, beside the output, also when the run is red.
+All raw files go to `evidence/shared-branch/results/shared-branch-DATE-TIME`, beside the output, also when the run is red. The run looks for its own keys in them and is red if it finds one (`test_no_keys.py`).
 
 **Not run on virtax yet** (28 December 2026). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
 

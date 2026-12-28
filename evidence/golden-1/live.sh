@@ -131,6 +131,18 @@ of_the_account() { # PATH...
         [ "$lines" = 0 ] || echo "$file"
     done <<<"$files"
 }
+# The files with a key of this run in them, or with something that has the form of a pass, a session or the sign-in of the AI. The keys go to
+# `grep` through a file of their own and not as an argument, because everybody on this computer can read those. No answer is no "nothing", as above.
+with_a_key() { # PATH...
+    local name keys=''
+    for name in CONTROL_VIRTAX_KEY CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD; do
+        [ -z "${!name:-}" ] || keys+="${!name}"$'\n' # an empty one would be in every file
+    done
+    {
+        { LC_ALL=C grep -raFl -f <(printf '%s' "$keys") -- "$@" || [ $? = 1 ]; } &&
+            { LC_ALL=C grep -raEl -e 'v1\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{43}' -e '__Host-session=[^;,"[:space:]]{8,}' -e 'sk-ant-[A-Za-z0-9_-]{8,}' -- "$@" || [ $? = 1 ]; }
+    } | LC_ALL=C sort -u
+}
 raw_to() { # FOLDER
     local one
     # The ledger itself too: it is there when control never got ready, and it has the operations that were taken back.
@@ -172,6 +184,8 @@ clean() {
         found=$(of_the_account "$ROOT/$RESULTS" ${kept:+"$kept"}) || { say "the search for the account did not work"; code=1; }
         [ -z "$found" ] || { say "the name of the account is in these files, do not commit them: $found"; code=1; }
     fi
+    found=$(with_a_key "$ROOT/$RESULTS" ${kept:+"$kept"}) || { say "the search for keys did not work"; code=1; }
+    [ -z "$found" ] || { say "a key, a pass or a session is in these files, do not commit them: ${found//$'\n'/ }"; code=1; }
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
 }
