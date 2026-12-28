@@ -106,7 +106,7 @@ function gate() {
 }
 
 /** The browser says that a form was refused. That is so in these stories. */
-const isRefused = (text) => text.includes("409");
+const isRefused = (text, status = 409) => text.includes(String(status));
 
 const STORIES = {
   async "ask, try and keep, and nobody else has it"(browser, app, name) {
@@ -319,7 +319,8 @@ const STORIES = {
     // And the next look counts again.
     await why.getByRole("link", { name: "Try some more" }).click();
     await piece(tab, "trying").waitFor();
-    assert.deepEqual(wrong, []);
+    // Chromium writes each refused form to its console, and the blank reason is one, once.
+    assert.ok(wrong.length <= 1 && wrong.every((text) => isRefused(text, 400)), wrong.join("\n"));
     await context.close();
   },
 

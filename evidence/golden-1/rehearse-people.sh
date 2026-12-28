@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `apps/control/tests/whole-wish.sh package-people` builds everything and starts this: the people of live.sh with APP=team-app in
+# `apps/control/tests/whole-wish.sh people` or `package-people` builds everything and starts this: the people of live.sh, or of live.sh with APP=team-app, in
 # Chromium, and the look behind the pages. The program is the one of the live run, golden-1-live. With `stands` in place of `serve`
 # it has containers and a fake for virtax (golden_1/live/stands.rs), and the AI's answers are stored ones. So the scripts and the
 # program of the live run are tried here, and nothing is said about virtax and the doorman.
@@ -7,15 +7,27 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-[ $# = 2 ] || { echo "apps/control/tests/whole-wish.sh package-people starts this" >&2; exit 2; }
-its=$1 program=$2
+[ $# = 3 ] || { echo "apps/control/tests/whole-wish.sh people or package-people starts this" >&2; exit 2; }
+APP=$1 its=$2 program=$3
 . "$ROOT/infra/lib.sh"
 . "$ROOT/apps/control/tests/live-helpers.sh"
 . "$HERE/helpers.sh"
 . "$HERE/behind.sh"
 [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
-WORDS='Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top.'
-RUN=$VX_WISH_RUN AUTHOR=ravi-menonte REFUSER=greta-sommerfeld NAMES=$ROOT/guests/team-app/package/names.json
+RUN=$VX_WISH_RUN
+case $APP in
+class-app)
+    WORDS='Show me one page with everything for this week.'
+    AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
+    STOPPED=$(<"$HERE/stopped.txt")
+    ;;
+team-app)
+    WORDS='Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top.'
+    AUTHOR=ravi-menonte REFUSER=greta-sommerfeld STAYS=linnea-croft HELPS=(COLLEAGUE=emeka-strand)
+    STOPPED='' NAMES=$ROOT/guests/team-app/package/names.json
+    ;;
+*) echo "class-app or team-app" >&2; exit 2 ;;
+esac
 work=$its/people
 mkdir "$work" "$work/shots"
 
@@ -47,12 +59,16 @@ hears 300
 address=$(asks public)
 database=$(asks databases)
 
-part "three people of the second app, and a wish"
-COLLEAGUE=emeka-strand PEOPLE="$AUTHOR linnea-croft $REFUSER" start_people 700 "$address" "$WORDS" "Hello, " "$work/shots"
+part "three people of $APP, and a wish"
+[ -z "$STOPPED" ] || echo "            $STAYS sends one in the end that has to be stopped. The \"no\" is an answer that we wrote ourselves: \"$STOPPED\""
+export "${HELPS[@]}" PEOPLE="$AUTHOR $STAYS $REFUSER" STOPPED
+start_people 700 "$address" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 part "at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
 stop_control
 red_then_green "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
 the_owners_checks_ran "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
+[ -z "$STOPPED" ] || nothing_was_built_for "$its/ledger.sqlite" "$STAYS" "$its/ai/spent.jsonl"
+[ "$APP" != class-app ] || the_cards_came "$its/ledger.sqlite" "$AUTHOR" "$REFUSER"
 ends
