@@ -91,6 +91,7 @@ MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/tests/machines/idle.rs"
 SLEEPS = "evidence/machines/tries/often-*.json"
 HOME = "evidence/everybody-home/results/everybody-home-*[0-9].txt"
+EMPTY = "evidence/empty-container/results/*.txt"
 TEMPLATE = "evidence/site/index.template.html"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
 
@@ -1050,7 +1051,22 @@ def our_sleeps(root):
     ]
 
 
-OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps)
+def our_first_build(root):
+    """The newest walk through the README's commands in an empty container. One with a red step is no proof that they work there."""
+    run = files(root, EMPTY)[-1]
+    said, name = text(run), from_root(root, run)
+    if re.search(r"^\[exit (?!0,)", said, re.M) or not said.endswith("\nall steps are over\n"):
+        raise Wrong(f"{name} did not pass")
+    tests = said.partition("] $ cargo test ")[2]
+    took = re.search(r"^ *Finished `test` profile .* in (?:(\d+)m )?(\d+)s$", tests, re.M)
+    disk = re.search(r"^disk: target/ has (\d+) MiB$", tests, re.M)
+    if not took or not disk:
+        raise Wrong(f"{name} does not say how long the first build of the tests took and what it left on the disk")
+    return [Count("the first build of all tests took {} minutes and {} GiB of disk", [
+        (round((int(took[1] or 0) * 60 + int(took[2])) / 60), "minutes, rounded", name), (round(int(disk[1]) / 1024), "GiB in target/, rounded", name)])]
+
+
+OUTSIDE = (our_last_update, our_updates, our_runs_since, our_ways, our_tens, our_merges, their_merges, our_faults, our_history, our_guess, our_copies, our_memory, our_sleeps, our_first_build)
 
 
 def the_pages_memory(root):
