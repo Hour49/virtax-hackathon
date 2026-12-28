@@ -71,6 +71,15 @@ async function everySize(tab, picture, name, state = picture) {
   }
 }
 
+/** A page on `manage`: nothing makes it wider than the window. */
+async function everyPage(tab, page, name) {
+  for (const size of [...PHONES, WIDE]) {
+    await tab.setViewportSize(size);
+    assert.ok((await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${page} at ${size.width}: the page is too wide`);
+    await tab.screenshot({ path: new URL(`scratch/${page}-${size.width}-${name}.png`, import.meta.url).pathname, fullPage: true });
+  }
+}
+
 /** Sends the wish and waits, with the panel closed, until the button says that it is ready. */
 async function asks(tab) {
   await button(tab).click();
@@ -346,6 +355,65 @@ const STORIES = {
     assert.equal(await isSignedIn(tab), await isSignedIn(other));
     assert.deepEqual(wrong.filter((text) => !isRefused(text)), []);
     await context.close();
+  },
+
+  // Spec 13. "teacher-2" owns the app in this program. Only the question and the owner's page are not in the panel.
+  async "others use it too, each in an app of their own"(browser, app, name) {
+    const [ana, ben, owner] = await Promise.all(["pupil-1", "pupil-2", "teacher-2"].map((person) => signsIn(browser, app, person)));
+    const manage = app.replace("//app.", "//manage.");
+    await asksAndTries(ana.tab);
+    await piece(ana.tab, "trying").getByRole("button", { name: "Keep it" }).click();
+    await ana.tab.waitForURL(app);
+    const panel = async (tab, state) => {
+      await tab.goto(app);
+      await button(tab).click();
+      await piece(tab, state).waitFor();
+      return piece(tab, state);
+    };
+    const mine = await panel(ana.tab, "mine");
+    await everySize(ana.tab, "mine", `${name}-others`);
+    await mine.getByRole("link", { name: "Let others use it too" }).click();
+    await ana.tab.getByText("They will see your name and this sentence").waitFor();
+    await everyPage(ana.tab, "share", name);
+    await ana.tab.getByRole("button", { name: "Let others use it too" }).click();
+    await ana.tab.waitForURL(`${manage}others`);
+    await everyPage(ana.tab, "others", name);
+
+    await owner.tab.goto(`${manage}sharing`);
+    assert.ok((await owner.tab.locator("pre.code").count()) > 0, "no code above the button");
+    await everyPage(owner.tab, "sharing", name);
+    await owner.tab.getByRole("button", { name: "Open it" }).click();
+    await owner.tab.getByText("It is open to others.").waitFor();
+
+    const write = await panel(ben.tab, "write");
+    await write.getByText("made this:").waitFor();
+    const [author, sentence] = await write.locator(".apps li bdi").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left));
+    assert.equal(sentence, author, "the sentence doesn't stand below the name");
+    await everySize(ben.tab, "write", `${name}-others`);
+    await write.getByRole("button", { name: `Try it: ${WISH}` }).click();
+    await piece(ben.tab, "ready").getByRole("link", { name: "Try it" }).click();
+    await piece(ben.tab, "trying").getByText("It sees what you see here").waitFor();
+    await inTheApp(ben.tab).getByRole("link", { name: "Steps" }).waitFor();
+    await everySize(ben.tab, "trying", `${name}-others`);
+    await piece(ben.tab, "trying").getByRole("link", { name: "No", exact: true }).click();
+    await piece(ben.tab, "why").getByRole("button", { name: "Just remove it" }).waitFor();
+    await everySize(ben.tab, "why", `${name}-others`);
+    await piece(ben.tab, "why").getByRole("link", { name: "Try some more" }).click();
+    await piece(ben.tab, "trying").getByRole("button", { name: "Keep it" }).click();
+    await ben.tab.waitForURL(app);
+    await inTheApp(ben.tab).getByRole("link", { name: "Steps" }).waitFor();
+    // As it is drawn, and not as it stands in the markup: nothing may come between the name and what belongs to it.
+    for (const width of [1280, 390, 360]) {
+      await ben.tab.setViewportSize({ width, height: 800 });
+      assert.match((await ben.tab.locator("header .whose").innerText()).replace(/\s+/g, " "), /\S's change: /, `the bar at ${width}`);
+      await ben.tab.screenshot({ path: new URL(`scratch/bar-theirs-${width}-${name}.png`, import.meta.url).pathname, clip: { x: 0, y: 0, width, height: 120 } });
+    }
+
+    const open = await panel(ana.tab, "mine");
+    await open.getByRole("button", { name: "Stop it" }).click();
+    await open.getByRole("link", { name: "Let others use it too" }).waitFor();
+    assert.deepEqual([ana.wrong, ben.wrong, owner.wrong], [[], [], []]);
+    for (const { context } of [ana, ben, owner]) await context.close();
   },
 
   async "without motion the ring stands still"(browser, app) {

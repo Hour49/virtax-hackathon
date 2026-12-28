@@ -25,7 +25,7 @@ use yours_core::ids::{
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
-use yours_core::sharing::{FactoryReport, SharedWish};
+use yours_core::sharing::{FactoryReport, Open, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
@@ -216,14 +216,14 @@ impl SqliteLedger {
     fn change_shared_wish<'a>(
         &'a self,
         family: &FamilyId,
-        change: impl FnOnce(&mut SharedWish) + Send + 'static,
+        change: impl FnOnce(&mut SharedWish) -> Result<(), LedgerError> + Send + 'static,
     ) -> Answer<'a, (), LedgerError> {
         let family = family.clone();
         let key = family.as_str().to_owned();
         self.write(&SHARED_WISHES, key, move |on| {
             let found = SHARED_WISHES.get(on, family.as_str())?;
             let mut wish = found.ok_or(LedgerError::Missing)?;
-            change(&mut wish);
+            change(&mut wish)?;
             SHARED_WISHES.put(on, &SHARED_WISHES.cells(&wish)?)
         })
     }
@@ -367,7 +367,10 @@ impl Ledger for SqliteLedger {
         report: &'a FactoryReport,
     ) -> Answer<'a, (), LedgerError> {
         let report = report.clone();
-        self.change_shared_wish(family, move |wish| wish.factory = Some(report))
+        self.change_shared_wish(family, move |wish| {
+            wish.factory = Some(report);
+            Ok(())
+        })
     }
 
     fn add_joined<'a>(
@@ -378,6 +381,23 @@ impl Ledger for SqliteLedger {
         let person = person.clone();
         self.change_shared_wish(family, move |wish| {
             wish.joined.insert(person);
+            Ok(())
+        })
+    }
+
+    fn change_open<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        was: Option<&'a Open>,
+        now: &'a Open,
+    ) -> Answer<'a, (), LedgerError> {
+        let (was, now) = (was.cloned(), now.clone());
+        self.change_shared_wish(family, move |wish| {
+            if wish.open != was {
+                return Err(LedgerError::Changed);
+            }
+            wish.open = Some(now);
+            Ok(())
         })
     }
 

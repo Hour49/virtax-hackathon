@@ -234,6 +234,7 @@ impl Tools {
                 wishes: asked.named.clone(),
                 joined: BTreeSet::new(),
                 factory: None,
+                open: None,
             };
             ledger.add_shared_wish(&wish).await?;
         }

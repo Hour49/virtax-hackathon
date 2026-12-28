@@ -7,7 +7,7 @@ use crate::ids::{
 };
 use crate::machine::{MachineRecord, MachineState};
 use crate::operation::{Operation, OperationState, StepState};
-use crate::sharing::{FactoryReport, SharedWish};
+use crate::sharing::{FactoryReport, Open, SharedWish};
 use crate::time::Time;
 use crate::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
@@ -87,6 +87,13 @@ pub trait Ledger: OperationLog {
         &'a self,
         family: &'a FamilyId,
         person: &'a PersonId,
+    ) -> Answer<'a, (), LedgerError>;
+    /// Changes only `SharedWish::open`, and only if it is `was` now. Anything else is `Changed`, and nothing happens.
+    fn change_open<'a>(
+        &'a self,
+        family: &'a FamilyId,
+        was: Option<&'a Open>,
+        now: &'a Open,
     ) -> Answer<'a, (), LedgerError>;
 
     /// ONLY FOR TESTS that set up a row: it replaces whatever is there. The program says with

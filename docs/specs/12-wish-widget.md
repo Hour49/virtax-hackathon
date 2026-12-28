@@ -81,7 +81,7 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 
 ## Who may press
 
-**Each address takes only its own buttons:** `app` takes `POST /wish` and `/use`, `try` takes `/trial/yes` and `/trial/no`. All others are a 404 there. They follow the rules of `manage`: the session, the `Origin` of the page that they stand on, and the one-time ID for exactly this deed. `is_deed` gets the name of the address, so a form from `app` is not taken as one from `try` or `manage`. A `GET` changes nothing.
+**Each address takes only its own buttons:** `app` takes `POST /wish` and `/use`, and for the changes of others `/others/try` and `/others/stop` ([13](13-shared-branch.md)). `try` takes `/trial/yes` and `/trial/no`. All others are a 404 there. They follow the rules of `manage`: the session, the `Origin` of the page that they stand on, and the one-time ID for exactly this deed. `is_deed` gets the name of the address, so a form from `app` is not taken as one from `try` or `manage`. A `GET` changes nothing.
 
 **What an attacker would gain:** a yes to their version in somebody's name, a wish in somebody's name (it costs money and says what is built), a move to another app, or the words of somebody's wish. "Keep it" has no second question any more, so one false press is enough.
 

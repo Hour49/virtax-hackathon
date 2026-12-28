@@ -30,7 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
-use yours_core::ids::{FormId, ReleaseId, RequestId};
+use yours_core::ids::{FormId, PersonId, ReleaseId, RequestId};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
@@ -252,6 +252,8 @@ pub struct View {
     /// The wish in its author's own words, if this view shows a version. `None`: the main app, also in place
     /// of a version that cannot start.
     pub words: Option<WishWords>,
+    /// Whose wish that is, if it is somebody else's (spec 13).
+    pub made_by: Option<PersonId>,
     /// The live release, so that our page can tell if this browser saw another one before.
     pub release: ReleaseId,
     /// The address of the second frame, in which somebody can point at a place. `None` on `try`: the wish is made already.
