@@ -19,8 +19,9 @@ async fn a_sign_out_closes_the_copy() {
         .split_once("data-point=\"")
         .and_then(|(_, rest)| rest.split('"').next())
         .unwrap();
-    let copy = ben.browser.opens(&format!("{second}/_enter?code={code}"));
-    assert!(copy.await.text().contains(SECRET[0]));
+    let enter = format!("{second}/_enter?code={code}");
+    let copy = ben.browser.opens(&enter).await;
+    assert!(copy.text().contains(SECRET[0]), "{}", copy.text());
 
     ben.browser.presses(&ours, "Sign out", &[]).await;
     for path in ["/", "/place/0"] {
