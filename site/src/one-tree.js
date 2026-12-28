@@ -3,7 +3,7 @@
 // p is the place in the story, any number from 0 to 7, so that each frame of a movement can be drawn:
 //   0 the app · 1 Ask: a thin twig · 2 The test first · 3 Build · 4 Try · 5 Keep: a branch of its own · 6 others use the branch · 7 the app gets an update, and the branch grows along
 // `shared` is the setting of step 6: 'next' draws three others, dashed. 'real' draws one, solid, because in the one run on virtax one person joined. A box is a machine of their own, never one for all.
-// With the update of step 7 nobody else stands on the branch any more: an update ends the owner's yes.
+// With the update of step 7 nobody else is drawn on the branch, because no run on virtax shows an update of a shared one. In the app, whoever has joined comes along, and only new people wait for the owner's next yes.
 // `okay` is the setting of the phase "Checking your wish". With it that phase stands at p = 1.5 and is number 2, and the others move up by one.
 // `words: false` leaves out all words. places(p) says where they belong, for whoever sets them in letters of their own.
 export const BOX = [800, 680]
