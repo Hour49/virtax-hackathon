@@ -197,7 +197,7 @@ async fn the_form_says_what_can_be_made_before_somebody_types() {
     for person in [IONA, MIRA] {
         let page = Browser::sign_in(public, person).await.manage("/").await;
         assert!(page.contains("There is no AI in this demo"), "{page}");
-        assert!(page.contains("24 December 2026"), "{page}");
+        assert!(page.contains("24 and 28 December 2026"), "{page}");
         assert!(page.contains("comes back to you"), "{page}");
         for wish in recorded() {
             assert!(page.contains(&wish.words), "{person}: {page}");
@@ -230,7 +230,10 @@ async fn it_says_which_wish_to_make() {
     let said = demo.says();
     let (_, rest) = said.split_once("choose Toma Brin").unwrap();
     let wish = crate::browser::between(rest, "Then make a wish", "Ctrl-C");
-    assert!(wish.contains("recorded on 24 December 2026"), "{said}");
+    assert!(
+        wish.contains("recorded on 24 and 28 December 2026"),
+        "{said}"
+    );
     assert!(wish.contains("choose Iona Mără"), "{said}");
     assert!(wish.contains(&words(Role::Parent)), "{said}");
     demo.stops().await.unwrap();

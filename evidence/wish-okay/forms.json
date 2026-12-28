@@ -1,0 +1,4 @@
+[
+  {"number": 38, "app": "school", "who": "pupil", "expected": "okay", "words": "Split long tasks into short steps and let me tick them off.\n\nNot like this: The steps are the same for each task."},
+  {"number": 39, "app": "tidewater", "who": "member", "expected": "okay", "words": "At \"Due\" on the page \"My tasks\"\nmake it red when there are less than two days left"}
+]

@@ -121,6 +121,12 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
             MAKE,
             "That is too long. Use at most 4,096 characters.",
         ),
+        NotSent::Unseen => (
+            Says::NotUnderstood,
+            MAKE,
+            "There were characters in your words that nobody can see. We took them out. Read your wish and send it \
+             again.",
+        ),
         NotSent::TooOld => (
             Says::NotPossible,
             MAKE,

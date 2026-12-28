@@ -1,10 +1,19 @@
 # The website
 
-One story in two views: "What you see" is the app, "Behind it" is what runs at the same moment. It plays two stored runs on virtax. No server is needed: it is a folder of files.
+From top to bottom: one wish on one tree beside the app with its button (`#wish`), one diagram of how it works (`#how`), the walls with the 31 attacks (`#safe`), a second example that plays two stored runs on virtax machine by machine (`#run`), and what we have besides. No server is needed: it is a folder of files.
 
     cd site && npm ci --ignore-scripts
     npm run build                     # types, then dist/
     npx vite preview --port 4177      # look at it
+
+## The first screen and the diagram
+
+- `src/one-tree.js` and `src/one-diagram.js` draw both, for this page and for the film. Each is a pure function of the step and imports nothing. There is one version of each.
+- `src/walls.ts` has the attacks in plain words. The two that still work get nobody's data, so their lines end behind the wall, with what they do.
+- `src/phases.ts` has all words and the settings of what isn't merged: `SHARED` (others use a wish: `next` is dashed, `real` solid), `WIDGET_IS_IN` (the button in the app) and `OKAY_IS_IN` (the wish check, spec 11: then it is phase 2 everywhere, the first wall and in the headline of Safety; its words are ready, and `test_sentences.py` wants their sources from then on). The numbers of the phases are counted.
+- `src/widget.ts` is the button and popup of the app, with the app's own words and look. Change them there first.
+- Mira's page before and after the update are the ones that the update run kept. The normal app as Mira sees it is drawn by the school app itself: `normal.py`. `page.ts` scrolls Mira's page until the first name in the table is in sight, so that one sees the answer to the sentence.
+- `#step=try` in the address opens a step of the wish. `src/start.ts` fetches everything below the diagram after the first screen.
 
 ## Where everything comes from
 
@@ -13,7 +22,7 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
 - A place on the time line is a line of the ledger. It is an order and never a time, because the runs' own files say that their times are not for publishing.
 - Each pulse is a page that a test program opened in the run. The clicks in the five worlds are drawn: the run kept no list of them.
 - The pages in the window and in the machines are the ones that the run kept (`src/pages`, `public/mini` by `minis.mjs`). In a plain test world it is the page of Toma, who has no wish, because the run kept no page of a test world.
-- `public/preview.png`, the picture beside a shared link, is the page itself at the end of the story, taken by `preview.mjs` after a build. Take it again when the first screen changes.
+- `public/preview.png`, the picture beside a shared link, is the first screen after "Keep", taken by `preview.mjs` after a build. Take it again when the first screen changes.
 - The second app: `public/tidewater-before.webp` and `tidewater-after.webp` are `evidence/team-app-wishes/pictures/busy-people-{before,after}.png`, made smaller with `convert -quality 80`.
 - **Every sentence has its source in `test_sentences.py`,** also those of the sections below. A new or changed sentence without one is a failed test.
 
@@ -26,7 +35,7 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
     CH=... FF=... node check.mjs [OUT]                # dist/ alone
     FOLDER=... CH=... FF=... node check.mjs [OUT]     # the whole site, with the other pages
 
-The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1920, 1440, 1280, 1024, 768, 500, 390 and 360 pixels (it takes over 1.5 GB of memory), and looks for errors, blocked files, words that lie on each other, on the tree or leave the screen, a name that is covered on its strip, words, strips or tree under the app window, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `ONLY=390,360` walks only these widths. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
+The Python tests run in CI. `check.mjs` is by hand: it serves the folder with its own `_headers`, as Cloudflare Pages reads them, goes through all steps and views in Chromium and Firefox at 1920, 1440, 1280, 1024, 768, 500, 390 and 360 pixels (it takes over 1.5 GB of memory), and looks for errors, blocked files, words that lie on each other, on the tree or leave the screen, a name that is covered on its strip, words, strips or tree under the app window, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright, one or both. `ONLY=390,360` walks only these widths, and `PART=first,motion` only these parts (`first` is the first screen and the diagram, `walk` the stored run and the sections below, `others` the other pages). `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
 
 It doesn't see words inside the drawing (SVG and canvas), and of the canvas it only knows whether something is drawn under a word. Look at those yourself.
 
@@ -38,6 +47,6 @@ The repository is public from 2 January, so until then a visitor gets a 404 behi
 
 ## The film and the page
 
-They share the shapes and `src/tokens.json`. `#p=10.65&view=behind` in the address opens a moment, and `dispatchEvent(new CustomEvent('go', { detail: 10.65 }))` goes there.
+They share `src/one-tree.js`, `src/one-diagram.js` and `src/tokens.json`. `#p=10.65&view=behind` in the address opens a moment, and `dispatchEvent(new CustomEvent('go', { detail: 10.65 }))` goes there.
 
 `src/fonts/dots.py` made our Familjen Grotesk from the published one: the dots of i and j are a little higher, because on Linux "Behind it" read "BehInd It" at 15 and 16 pixels. It has no ligature for "fi", because "first" read "flrst".
