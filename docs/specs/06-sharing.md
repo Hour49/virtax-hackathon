@@ -182,6 +182,7 @@ Trying a version is no yes. An owner who approved may join later, and the approv
 - **A yes needs the approval too.** If it was taken back during the trial, the yes is refused and says why, and a no ends the trial.
 - **One trial at a time.** Own wishes and shared versions are tried through two parts of the program. So the database itself refuses a trial while one of another version runs, and the person hears that they have to answer that one first.
 - **The answer names the trial that the page showed,** so an old page can't answer a later trial. The first answer counts.
+- **Not yet so in the code:** Before `Joins` is connected, its yes has to look whether the trial with that epoch is of the version in the click, as `Openings::yes` does, with a test that is red without it.
 
 ### What happens to the small records
 
