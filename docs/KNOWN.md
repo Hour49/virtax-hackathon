@@ -537,7 +537,7 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
+- **On virtax, golden path 1 has run five times with the class app, and it passed each time** (with the second app twice, and the first of these failed: see "A second app" below; the film run with Mira's sentence is counted apart): 24, 25 and 28 December, with a real AI and two sentences, "Show me one page with
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in

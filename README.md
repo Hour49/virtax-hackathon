@@ -35,7 +35,7 @@ On virtax, Mira's wish went this whole way and through an update [once](evidence
 4. **Decide.** If pages look different, the app's owner says yes or no. Each person gets the new version, the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
-In the last run on virtax that passed, with test programs as the people and four wishes that had met this release before,
+In the last run with four wishes on virtax that passed, by test programs, with a release that they had met before,
 [4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once. One such run proves little:
 in the six passes before 28 December, counted below, three of four did, and in our first test, by scripts before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
