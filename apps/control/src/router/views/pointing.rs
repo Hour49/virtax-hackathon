@@ -9,7 +9,7 @@ use std::sync::Arc;
 use yours_core::ids::PersonId;
 use yours_core::secret::Secret;
 use yours_core::time::Time;
-use yours_pages::point::Pointed;
+use yours_pages::point::{Pointed, takes};
 
 /// So many seconds after "Show us the place" the copy is gone. Starting value.
 const LIFE: u64 = 10 * 60;
@@ -22,7 +22,15 @@ struct Copied {
     styles: Vec<String>,
 }
 
-/// One for each view. The next one takes its place, with another code and another cookie.
+impl Copied {
+    /// A version chooses how large its files are, so what no copy will have in it is gone at once.
+    fn new(page: Pointed, mut styles: Vec<String>) -> Self {
+        styles.retain(|style| takes(style));
+        Self { page, styles }
+    }
+}
+
+/// One for each person. The next one takes its place, with another code and another cookie.
 pub(super) struct Pointing {
     code: Option<Secret<String>>,
     code_until: Time,
@@ -89,16 +97,23 @@ impl Router {
         let (code, cookie) = (self.random(), self.random());
         let mut views = self.views();
         views.forget(now);
-        let record = views.records.get_mut(address)?;
+        let record = views.records.get(address)?;
         if !record.is_open_for(key, now) || record.second.is_none() {
             return None;
         }
+        // Nobody points in two tabs at once, and a copy can be large.
+        let person = record.grant.person.clone();
+        let theirs = views.records.values_mut();
+        for record in theirs.filter(|record| record.grant.person == person) {
+            record.pointing = None;
+        }
+        let record = views.records.get_mut(address)?;
         record.pointing = Some(Pointing {
             code: Some(code.clone()),
             code_until: now.plus(self.settings.code_life.as_secs()),
             cookie,
             until: now.plus(LIFE),
-            copied: Arc::new(Copied { page, styles }),
+            copied: Arc::new(Copied::new(page, styles)),
             chosen: None,
         });
         Some(code)
@@ -271,7 +286,21 @@ fn place(path: &str, count: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::place;
+    use super::{Copied, place};
+    use yours_pages::point::point;
+
+    /// A version that sends files of 5 MiB would fill our memory with what nobody ever sees. (Found by vx-read.)
+    #[test]
+    fn a_style_that_no_copy_has_in_it_is_not_kept() {
+        let page = point(b"<h1>Assignments</h1>", &["Assignments"])
+            .ok()
+            .unwrap();
+        let usual = "h1{color:red}".to_owned();
+        let too_large = " ".repeat(256 * 1024 + 1);
+        let hostile = "p{}</style><a href=\"/place/0\">x</a>".to_owned();
+        let copied = Copied::new(page, vec![too_large, usual.clone(), hostile]);
+        assert_eq!(copied.styles, [usual]);
+    }
 
     #[test]
     fn only_a_number_of_ours_is_a_place() {
