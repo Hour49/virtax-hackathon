@@ -1,7 +1,11 @@
 //! The wish widget around the app (spec 12): the button at the side, and the closed panel. What stands in the panel is an
 //! answer of `manage::wishes`, and `widget.js` puts it there.
 //!
+//! `point` is for the second frame, in which somebody points at a place.
+//!
 //! **The script is the same for everybody.** Whatever it needs to know stands in the markup, where every text is escaped.
+
+mod point;
 
 use super::answers::{hidden, protect, set_cookie};
 use super::hop::SIGNED_OUT;
@@ -47,9 +51,12 @@ impl Place {
 
 impl Frame {
     /// Closed and hidden. The script shows it as soon as it has an answer, so without one everything is as before.
-    pub(super) fn widget(&self) -> String {
+    /// `point` is the address of the second frame, which only our page on `app` has.
+    pub(super) fn widget(&self, point: Option<&str>) -> String {
+        let point = point.map(|point| format!(" data-point=\"{}\"", escape(point)));
+        let point = point.unwrap_or_default();
         format!(
-            "<div class=\"wish-side\" data-app=\"{}\" hidden>\
+            "<div class=\"wish-side\" data-app=\"{}\"{point} hidden>\
              <button type=\"button\" class=\"wish-button\" aria-haspopup=\"dialog\"><span></span></button>\
              <div class=\"wish-panel\" role=\"dialog\" aria-labelledby=\"wish-title\" hidden>\
              <button type=\"button\" class=\"wish-close\" aria-label=\"Close\">✕</button></div>\

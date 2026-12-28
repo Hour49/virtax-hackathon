@@ -158,6 +158,9 @@ impl Router {
         if headers::single(request.headers(), "sec-fetch-dest").ok() == Some("document") {
             return self.protect(self.outside_the_frame(&request), None);
         }
+        if let Some(answer) = self.second_frame(&request).await {
+            return answer;
+        }
         let Ok(auth) = self.authenticate(&request) else {
             return self.protect(self.our_page(self.at_the_door(&request)), None);
         };
@@ -363,6 +366,11 @@ impl Router {
         let Some(cookie) = self.use_code(&visit.grant, code) else {
             return self.our_page(OurPage::NotOpen);
         };
+        self.entered(&cookie)
+    }
+
+    /// The code was right, and from here on the cookie is.
+    pub(super) fn entered(&self, cookie: &Secret<String>) -> Response<Vec<u8>> {
         // Our outer page is another site than this address wherever browsers refuse cookies for the
         // parent domain, so `Strict` would drop it in our frame. What protects a save is its `Origin`.
         let value = format!(

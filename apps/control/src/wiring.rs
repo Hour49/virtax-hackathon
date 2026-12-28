@@ -240,19 +240,15 @@ async fn mounted(
     app: Option<Hosted>,
 ) -> Result<Mounted, WiringError> {
     let access = access(&ports, pass_key, app.as_ref());
-    let package = app.as_ref().map(|app| app.package.as_ref());
-    let (people, now) = invented(package)?;
+    let package = app.map(|app| app.package);
+    let (people, now) = invented(package.as_deref())?;
     let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
     pages.owners.clone_from(&owners);
     pages.sentence = sentence;
     pages.has_ai = ports.ai.is_some();
     let observations = visits_to_test_worlds(&ports, access.clone(), now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
-    let made = Made::new(
-        &ports,
-        observations.clone(),
-        app.as_ref().map(|app| app.package.clone()),
-    )?;
+    let made = Made::new(&ports, observations.clone(), package)?;
     made.write_down_yeses().await;
     let kept = ports.kept.clone();
     let shown_at = shown::Settings::new(&router.scheme, &router.host);
@@ -387,11 +383,7 @@ impl Made {
         observations: Arc<dyn Observations>,
         package: Option<Arc<AppPackage>>,
     ) -> Result<Self, WiringError> {
-        let names = Arc::new(NamesOfToday {
-            releases: ports.releases.clone(),
-            release: ports.release.clone(),
-            package: package.clone(),
-        });
+        let names = Arc::new(NamesOfToday::new(ports, package.clone()));
         let package = package.as_deref();
         let checks = check_runner(package, observations)?;
         let (model, settings, at_once): (Arc<dyn Model>, _, _) = match &ports.ai {

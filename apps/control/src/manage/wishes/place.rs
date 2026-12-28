@@ -1,19 +1,24 @@
 //! "Show us the place" (spec 12, part 2): somebody says which place in the app their wish is about, by a name that the app has for
 //! it. **What goes to the AI is a name of our own list and never a piece of the page.**
 
+use super::widget::POINTED;
 use super::{Asks, Wishes};
 use crate::frame::{Place, escape};
-use crate::router::NoPage;
+use crate::router::{NoPage, PointedAt};
 use http::Method;
 use std::collections::BTreeSet;
 use std::fmt::Write;
+use std::time::Duration;
 use yours_core::Answer;
 use yours_core::ports::updates::ReleaseError;
-use yours_pages::point::point;
+use yours_core::secret::Secret;
+use yours_pages::point::{Pointed, point};
 
 /// The fields of a wish with a place, and the same in the address of a link.
 pub const PLACE: &str = "place";
 pub const PAGE: &str = "page";
+/// The style files of the page may take so long together. The copy comes without those that take longer. Starting value.
+const STYLE_TIME: Duration = Duration::from_secs(5);
 
 /// What the app calls its links, headings and labels today.
 pub trait KnownNames: Send + Sync {
@@ -89,6 +94,12 @@ pub enum NoList {
 impl Wishes {
     /// Only on `app`: on `try` the wish is made already.
     pub(super) async fn spotted(&self, asks: &Asks<'_>) -> Spotted {
+        if asks.query(POINTED).is_some() {
+            return match self.parts.frame.pointed(asks.session, asks.view) {
+                Some(PointedAt::Place { place, page }) => Spotted::At(Spot { place, page }),
+                Some(PointedAt::Nothing) | None => Spotted::Nothing,
+            };
+        }
         let sent = |name| match *asks.request.method() {
             Method::POST => asks.sent(name),
             _ => asks.query(name).unwrap_or_default(),
@@ -111,8 +122,8 @@ impl Wishes {
         Spotted::At(Spot { place, page })
     }
 
-    /// The names on the page that is open in the frame, each once and in the order of the page.
-    pub(super) async fn places(&self, asks: &Asks<'_>) -> Result<Vec<Spot>, NoList> {
+    /// The page that is open in the frame, read with the names of today. It has at least one of them.
+    async fn page_with_places(&self, asks: &Asks<'_>) -> Result<Pointed, NoList> {
         let html = self.parts.frame.page_again(asks.session, asks.view).await;
         let html = html.map_err(|why| match why {
             NoPage::NotOpen => NoList::NotOpen,
@@ -124,6 +135,32 @@ impl Wishes {
         })?;
         let names: Vec<_> = names.iter().map(String::as_str).collect();
         let pointed = point(&html, &names).map_err(|_| NoList::Failed)?;
+        if pointed.places().is_empty() {
+            return Err(NoList::NoName);
+        }
+        Ok(pointed)
+    }
+
+    /// They want to click on the page that is open. The code opens the copy of it.
+    pub(super) async fn points(&self, asks: &Asks<'_>) -> Result<Secret<String>, NoList> {
+        let page = self.page_with_places(asks).await?;
+        let frame = &self.parts.frame;
+        let mut styles = vec![];
+        let all = async {
+            for path in page.styles() {
+                styles.extend(frame.style_again(asks.session, asks.view, path).await);
+            }
+        };
+        if tokio::time::timeout(STYLE_TIME, all).await.is_err() {
+            tracing::warn!("a page to point at comes without all of its style");
+        }
+        let code = frame.points(asks.session, asks.view, page, styles);
+        code.ok_or(NoList::Failed)
+    }
+
+    /// The names on the page that is open in the frame, each once and in the order of the page.
+    pub(super) async fn places(&self, asks: &Asks<'_>) -> Result<Vec<Spot>, NoList> {
+        let pointed = self.page_with_places(asks).await?;
         let mut spots: Vec<Spot> = vec![];
         for place in pointed.places() {
             if !spots.iter().any(|spot| spot.place == *place) {
@@ -132,9 +169,6 @@ impl Wishes {
                     page: pointed.page().map(str::to_owned),
                 });
             }
-        }
-        if spots.is_empty() {
-            return Err(NoList::NoName);
         }
         Ok(spots)
     }

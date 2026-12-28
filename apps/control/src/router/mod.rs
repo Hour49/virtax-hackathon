@@ -162,6 +162,8 @@ pub enum OurPage {
     NotInATrial { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
+    /// In the frame in which somebody points at a place: only the known names are places, and nothing else is there.
+    NoSuchPlace,
 }
 
 /// The fields of a save, in order and without our form ID. Every page of ours that stands in place of a
@@ -196,6 +198,7 @@ impl OurPage {
             | Self::AfterUpdate { .. }
             | Self::GivenBack { .. }
             | Self::NotInATrial { .. } => 409,
+            Self::NoSuchPlace => 404,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
             Self::NotOpen | Self::SignedOut { .. } => 403,
@@ -212,6 +215,7 @@ pub trait OurPages: Send + Sync {
 }
 
 pub use request::NoPage;
+pub use views::PointedAt;
 
 /// What our page wants to show in its frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -248,6 +252,8 @@ pub struct View {
     pub words: Option<WishWords>,
     /// The live release, so that our page can tell if this browser saw another one before.
     pub release: ReleaseId,
+    /// The address of the second frame, in which somebody can point at a place. `None` on `try`: the wish is made already.
+    pub point: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

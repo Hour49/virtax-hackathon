@@ -35,6 +35,11 @@ const TOO_MANY_SAVES: (&str, &str) = (
     "This version has saved too much today. Your last change was not saved.",
 );
 
+const NO_SUCH_PLACE: (&str, &str) = (
+    "There is no such place",
+    "We don't know a name for this place.",
+);
+
 /// True for a message, for a tick of an older wish, and for a form that also changes something of the new wish. So it
 /// doesn't say what was saved in the trial, or that what they sent goes out by itself after the yes. And it doesn't take
 /// the yes for granted: a hostile version can bring this page up in its own trial.
@@ -118,6 +123,7 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
         OurPage::TooManySaves { .. } => TOO_MANY_SAVES,
         OurPage::NotInATrial { .. } => NOT_IN_A_TRIAL,
         OurPage::GivenBack { why, .. } => given_back(*why),
+        OurPage::NoSuchPlace => NO_SUCH_PLACE,
     };
     (title, text.into())
 }
@@ -130,6 +136,7 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         | OurPage::TooSlow
         | OurPage::Moved
         | OurPage::SlowData { .. }
+        | OurPage::NoSuchPlace
         | OurPage::AfterUpdate { .. } => None,
         OurPage::SignedOut { typed }
         | OurPage::Starting { typed }
@@ -181,6 +188,7 @@ impl OurPages for Pages {
             | OurPage::SlowData { .. }
             | OurPage::TooManySaves { .. }
             | OurPage::NotInATrial { .. }
+            | OurPage::NoSuchPlace
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

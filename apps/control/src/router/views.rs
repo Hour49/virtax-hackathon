@@ -1,10 +1,14 @@
 //! Bounded, process-local views. A cookie authenticates exactly one immutable view binding.
 
+mod pointing;
+
 use super::forms::{Issued, RepeatedId};
 use super::headers;
 use super::routing::Binding;
 use super::{InFrame, Router, Show, View, ViewError};
 use http::{HeaderMap, Request};
+pub use pointing::PointedAt;
+use pointing::Pointing;
 use std::collections::BTreeMap;
 use std::sync::{MutexGuard, PoisonError};
 use yours_core::ids::{FormId, PersonId};
@@ -43,6 +47,9 @@ struct Record {
     was_asked_for: bool,
     /// The path of the page in the frame, if somebody opened it and it can be asked for again.
     page: Option<String>,
+    /// The address of the second frame of the same page of ours.
+    second: Option<String>,
+    pointing: Option<Pointing>,
 }
 
 impl Record {
@@ -80,6 +87,7 @@ impl Views {
     /// full all the same, the oldest views go, whoever has them: a new visitor is never locked out.
     fn insert(&mut self, mut record: Record, now: Time) -> Result<(), StoreError> {
         self.records.retain(|_, record| now < record.until);
+        self.forget(now);
         let address = record.grant.address.clone();
         self.make_room(&record.grant.person);
         if self.records.len() >= MAX_VIEWS
@@ -140,9 +148,8 @@ impl Router {
         let route = self.route(key, show).await?;
         let notice = self.notice(&route, show).await?;
         let release = route.binding.release.clone();
-        let random = || FormId::random(self.outside.ids.as_ref()).to_string();
-        let address = format!("{}.{}", random(), self.settings.host);
-        let code = Secret::new(random());
+        let address = self.random_address();
+        let code = self.random();
         let enter = Secret::new(format!("{ENTER}{}", code.expose()));
         let grant = Grant {
             address: address.clone(),
@@ -152,17 +159,20 @@ impl Router {
             binding: route.binding,
         };
         let now = self.outside.clock.now();
+        let second = (show != Show::Trial).then(|| self.random_address());
         let record = Record {
             number: 0,
             grant,
             until: route.session.until,
             code: Some(code),
             code_until: now.plus(self.settings.code_life.as_secs()),
-            cookie: Secret::new(random()),
+            cookie: self.random(),
             forms: Some(Issued::default()),
             has_loaded_again: false,
             was_asked_for: false,
             page: None,
+            second: second.clone(),
+            pointing: None,
         };
         self.views().insert(record, now)?;
         Ok(View {
@@ -172,7 +182,16 @@ impl Router {
             notice,
             words: route.words,
             release,
+            point: second,
         })
+    }
+
+    fn random(&self) -> Secret<String> {
+        Secret::new(FormId::random(self.outside.ids.as_ref()).to_string())
+    }
+
+    fn random_address(&self) -> String {
+        format!("{}.{}", self.random().expose(), self.settings.host)
     }
 
     /// `None`: this address is no open view of this session. After a restart we know none.
@@ -360,6 +379,8 @@ mod tests {
             has_loaded_again: false,
             was_asked_for: false,
             page: None,
+            second: None,
+            pointing: None,
         }
     }
 

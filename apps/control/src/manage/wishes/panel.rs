@@ -4,16 +4,17 @@
 use super::forms::{Decision, Taken, only_seen, plain_lines};
 use super::place::Spotted;
 use super::stands::Now;
-use super::widget::{self, AGAIN, BECAUSE, LIST, Piece, THEN, Ways};
+use super::widget::{self, AGAIN, BECAUSE, LIST, POINT, POINTED, Piece, THEN, Ways};
 use super::words::{Around, Shows, WORDS};
 use super::{Answer, Asks, THE_APP, USE, VIEW, WISH, Wishes, card_at};
 use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
-use crate::router::{InFrame, Show, field};
+use crate::router::{InFrame, PointedAt, Show, field};
 use crate::shell::site::{Answered, NoAnswer, Site};
 use http::request::Parts as Head;
 use http::{Method, Request, Response};
 use std::sync::Arc;
 use yours_core::ids::VersionId;
+use yours_core::secret::Secret;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Stands};
@@ -83,6 +84,12 @@ fn is(version: &AppVersion, wish: &VersionId) -> bool {
     matches!(version, AppVersion::Wish(one) if one == wish)
 }
 
+/// Everything else in the panel ends it. A form that is refused comes again as the note, and then they can still click another place.
+fn is_pointing(asks: &Asks<'_>) -> bool {
+    let is_form = asks.request.method() == Method::POST;
+    is_form || asks.query(POINT).is_some() || asks.query(POINTED).is_some()
+}
+
 fn ways_of<'a>(asks: &'a Asks<'_>, manage: &'a str) -> Ways<'a> {
     Ways {
         manage,
@@ -102,6 +109,9 @@ impl Wishes {
         let Some(frame) = self.beside(&asks) else {
             return self.stale(&asks, false);
         };
+        if asks.place == Place::App && !is_pointing(&asks) {
+            self.parts.frame.ends_pointing(asks.session, asks.view);
+        }
         asks.spotted = self.spotted(&asks).await;
         let asks = &asks;
         match (asks.request.method(), asks.request.uri().path()) {
@@ -111,6 +121,8 @@ impl Wishes {
             (&Method::POST, TRIAL_NO) => self.says_no(asks, &frame).await,
             _ if asks.place == Place::Try => self.trial_now(asks, &frame, None).await,
             _ if asks.query(LIST).is_some() => self.list(asks).await,
+            _ if asks.query(POINT).is_some() => self.point(asks).await,
+            _ if asks.query(POINTED).is_some() => self.pointed(asks).await,
             _ => self.wish_now(asks, None).await,
         }
     }
@@ -161,6 +173,7 @@ impl Wishes {
         if asks.place == Place::Manage {
             return self.parts.frame.manage_goes_to(to);
         }
+        self.parts.frame.ends_pointing(asks.session, asks.view);
         if to != THE_APP {
             return self.wish_now(asks, None).await;
         }
@@ -179,18 +192,50 @@ impl Wishes {
 
     /// "Choose from a list". Without one, the field is still there, and they can write what they mean.
     async fn list(&self, asks: &Asks<'_>) -> Answer {
-        // A wish that is open needs no place any more, and then nobody has to wait for the page.
-        let is_open = match self.stands(asks.person()).await {
-            Ok(page) => page.now.is_open(),
-            Err(unclear) => return self.cant_show(asks, unclear),
-        };
-        if is_open {
-            return self.wish_now(asks, None).await;
+        if let Some(answer) = self.needs_no_place(asks).await {
+            return answer;
         }
         match self.places(asks).await {
             Ok(spots) => self.piece(asks, "", |_| widget::list(&spots, asks.view)),
             Err(why) => self.wish_now(asks, Some(widget::no_list(why))).await,
         }
+    }
+
+    /// A wish that is open needs no place any more, and then nobody has to wait for the page.
+    async fn needs_no_place(&self, asks: &Asks<'_>) -> Option<Answer> {
+        match self.stands(asks.person()).await {
+            Ok(page) if page.now.is_open() => Some(self.wish_now(asks, None).await),
+            Ok(_) => None,
+            Err(unclear) => Some(self.cant_show(asks, unclear)),
+        }
+    }
+
+    /// "Show us the place": our script opens the second frame with the code in this answer.
+    async fn point(&self, asks: &Asks<'_>) -> Answer {
+        if let Some(answer) = self.needs_no_place(asks).await {
+            return answer;
+        }
+        match self.points(asks).await {
+            Ok(code) => self.points_now(asks, Some(code)),
+            Err(why) => self.wish_now(asks, Some(widget::no_list(why))).await,
+        }
+    }
+
+    /// The second frame has loaded something. If a place was clicked, `spotted` has found it, and the note is there.
+    async fn pointed(&self, asks: &Asks<'_>) -> Answer {
+        let frame = &self.parts.frame;
+        match frame.pointed(asks.session, asks.view) {
+            Some(PointedAt::Nothing) => match self.needs_no_place(asks).await {
+                Some(answer) => answer,
+                None => self.points_now(asks, None),
+            },
+            Some(PointedAt::Place { .. }) | None => self.wish_now(asks, None).await,
+        }
+    }
+
+    fn points_now(&self, asks: &Asks<'_>, code: Option<Secret<String>>) -> Answer {
+        let manage = self.parts.frame.manage_address();
+        self.piece(asks, "", |_| widget::point(code, ways_of(asks, &manage)))
     }
 
     /// `GET /wish` on `app`. `why`: what they asked for did not work.

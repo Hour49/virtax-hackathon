@@ -7,7 +7,8 @@
   // Without scripts nothing ever stands in it, so it is no status then.
   status.setAttribute("role", "status");
   // Each question names the frame that stands beside the panel. The address is from our page.
-  const view = new URL(document.querySelector("iframe").src).hostname.split(".")[0];
+  const app = document.querySelector("iframe");
+  const view = new URL(app.src).hostname.split(".")[0];
   const WISH = `/wish?view=${view}`;
   const LOST = "We don't know if it arrived. Press it again: it counts only once.";
   // Only the last question may change the panel, and nothing that was asked before it.
@@ -19,6 +20,8 @@
   let sight = 0;
   // What they have typed so far, for the next field: on the way to a place, no field is there for a while.
   let typedSoFar = "";
+  // The second frame, while they point at a place: a copy of their page in which the names are links of ours.
+  let copy = null;
 
   const piece = () => panel.querySelector("section.wish");
   const isBusy = () => panel.hasAttribute("aria-busy");
@@ -50,6 +53,24 @@
     if (keep && !panel.hidden && !document.hidden) sight = setTimeout(() => keep.removeAttribute("aria-disabled"), SIGHT);
   }
 
+  /** Each code opens one copy, and it stands there until the panel is about something else. */
+  function points({ state, code }) {
+    if (code || !["point", "note"].includes(state)) {
+      copy?.remove();
+      copy = null;
+    }
+    if (!code) return;
+    copy = document.createElement("iframe");
+    copy.className = "wish-copy";
+    copy.title = "A copy of this page. The names in it are links";
+    // No scripts, and no forms.
+    copy.setAttribute("sandbox", "allow-same-origin");
+    // It has loaded something, and more than that nobody hears here. Our server knows what it was.
+    copy.addEventListener("load", () => look(`${WISH}&pointed`));
+    copy.src = `${side.dataset.point}/_enter?code=${encodeURIComponent(code)}`;
+    app.after(copy);
+  }
+
   function show(next) {
     const before = piece();
     const { state, button: words } = next.dataset;
@@ -60,6 +81,7 @@
     if (before) before.replaceWith(next);
     else panel.append(next);
     side.hidden = false;
+    points(next.dataset);
     seesAnew();
     document.documentElement.classList.add("has-widget");
   }
@@ -97,13 +119,16 @@
     try {
       const { next } = await ask(path);
       if (mine !== turn || !next) return;
+      // Nothing was clicked yet.
+      if (next.dataset.state === "point" && !next.dataset.code) return;
       if (quietly && isTyped()) return;
       const hadFocus = panel.contains(document.activeElement);
       typedSoFar = panel.querySelector("textarea:not([readonly])")?.value ?? typedSoFar;
       if (quietly && piece()?.isEqualNode(next)) return;
       show(next);
       const field = panel.querySelector("textarea:not([readonly])");
-      if (!quietly && field && !field.value) field.value = typedSoFar;
+      // On `app`, words of before can stand there already, and what they have typed since is newer.
+      if (!quietly && field && typedSoFar && (side.dataset.point || !field.value)) field.value = typedSoFar;
       if (!quietly || (hadFocus && !panel.hidden)) focus();
       goes(next.dataset);
     } catch {
@@ -145,6 +170,8 @@
   close.addEventListener("click", () => {
     opens(false);
     button.focus();
+    // The copy would stand there and nobody would know why. It is "Stop", then.
+    if (copy) look(WISH);
   });
   side.addEventListener("keydown", (event) => event.key === "Escape" && !panel.hidden && close.click());
   panel.addEventListener("submit", (event) => {
@@ -156,6 +183,9 @@
     const to = event.target.closest("a")?.getAttribute("href");
     if (!to?.startsWith("/wish?")) return;
     event.preventDefault();
+    if (isBusy()) return;
+    // Whatever they want now, it isn't in this copy any more. And what it still loads must not come in between.
+    points({});
     look(to);
   });
   document.addEventListener("visibilitychange", () => {

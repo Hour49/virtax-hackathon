@@ -1,5 +1,6 @@
 //! Reads the owner's releases from a folder on our server (spec 05, "Where a release comes from").
 
+use super::Ports;
 use super::package::AppPackage;
 use crate::manage::wishes::place::KnownNames;
 use sha2::{Digest, Sha256};
@@ -417,9 +418,19 @@ fn our_labels(names: &str) -> Result<BTreeSet<Label>, ReleaseError> {
 /// What the app says today, for somebody who points at a place in it: the names of its links, headings and labels, with the
 /// renames of the live release.
 pub(super) struct NamesOfToday {
-    pub releases: Arc<dyn Releases>,
-    pub release: Arc<dyn ReleaseState>,
-    pub package: Option<Arc<AppPackage>>,
+    releases: Arc<dyn Releases>,
+    release: Arc<dyn ReleaseState>,
+    package: Option<Arc<AppPackage>>,
+}
+
+impl NamesOfToday {
+    pub fn new(ports: &Ports, package: Option<Arc<AppPackage>>) -> Self {
+        Self {
+            releases: ports.releases.clone(),
+            release: ports.release.clone(),
+            package,
+        }
+    }
 }
 
 impl KnownNames for NamesOfToday {

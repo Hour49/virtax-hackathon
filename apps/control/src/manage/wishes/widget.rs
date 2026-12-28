@@ -16,6 +16,7 @@ use super::words::{Around, CARD, NUMBER, NotSent, Shows, VERSION, WORDS, says};
 use super::{USE, VIEW, WISH};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES, escape};
 use yours_core::ids::VersionId;
+use yours_core::secret::Secret;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::OwnerChecks;
@@ -42,6 +43,9 @@ const YOURS: &str = "<p>Only your own app changed. You can go back at any time, 
 
 /// `/wish?list` has the names of the places on the page that is open.
 pub const LIST: &str = "list";
+/// `/wish?point` begins a pointing, and `/wish?pointed` asks what was clicked.
+pub const POINT: &str = "point";
+pub const POINTED: &str = "pointed";
 
 /// So many seconds later the script asks again. Starting value.
 const SECONDS: u8 = 10;
@@ -72,7 +76,7 @@ impl Ways<'_> {
         };
         if self.can_point {
             format!(
-                "<p><a class=\"inline\" href=\"{}&amp;{LIST}\">{text}</a></p>",
+                "<p><a class=\"inline\" href=\"{}&amp;{POINT}\">{text}</a></p>",
                 self.wish()
             )
         } else {
@@ -100,6 +104,8 @@ pub struct Piece {
     goes: Option<&'static str>,
     /// The button has a dot until somebody has read it.
     is_news: bool,
+    /// The script opens the second frame with it.
+    code: Option<Secret<String>>,
 }
 
 impl Piece {
@@ -118,6 +124,7 @@ impl Piece {
             changes: false,
             goes: None,
             is_news: false,
+            code: None,
         }
     }
 
@@ -172,8 +179,11 @@ impl Piece {
         let goes = self.goes.map(|to| format!(" data-goes=\"{to}\""));
         let goes = goes.unwrap_or_default();
         let news = if self.is_news { " data-news" } else { "" };
+        let code = self.code.as_ref();
+        let code = code.map(|code| format!(" data-code=\"{}\"", escape(code.expose())));
+        let code = code.unwrap_or_default();
         format!(
-            "<section class=\"wish\" data-state=\"{}\" data-button=\"{}\"{again}{goes}{news}>\
+            "<section class=\"wish\" data-state=\"{}\" data-button=\"{}\"{again}{goes}{news}{code}>\
              <h2 id=\"wish-title\" tabindex=\"-1\">{}</h2>{}</section>",
             self.state, self.button, self.heading, self.below
         )
@@ -222,6 +232,22 @@ fn form(label: &'static str, typed: &str, ways: Ways<'_>, around: &Around<'_>) -
 /// `write`, or `note` with a place.
 fn asks_for_words(ways: Ways<'_>) -> &'static str {
     if ways.spot.is_some() { "note" } else { "write" }
+}
+
+/// While they point at a place in the second frame. `code`: only the first answer has one, so the script opens that frame once.
+pub fn point(code: Option<Secret<String>>, ways: Ways<'_>) -> Piece {
+    let list = format!(
+        "<a class=\"inline\" href=\"{}&amp;{LIST}\">Choose from a list</a>",
+        ways.wish()
+    );
+    let below = format!(
+        "<p class=\"quiet\">The names that we know are underlined.</p>{}",
+        act(&[list, back("Stop", ways)])
+    );
+    Piece {
+        code,
+        ..Piece::new("point", MAKE, "Click what you mean", below)
+    }
 }
 
 /// Each name is a link, so a choice changes nothing yet.
@@ -414,21 +440,20 @@ fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
             Piece::new("ready", READY, READY, below)
         }
         Now::Own { .. } | Now::Normal => {
-            let state = ways.spot.map_or("mine", |_| "note");
             let below = form_or_why(WHAT, "", page, ways, around);
-            Piece::new(state, MAKE, WHAT, below)
+            Piece::new(ways.spot.map_or("mine", |_| "note"), MAKE, WHAT, below)
         }
         Now::Over { words } => {
             let told = "<p>The trial changed nothing in your own app.</p>";
-            again("over", told, SAY_IT, words, page, ways, around)
+            again(("over", SAY_IT), told, words, page, ways, around)
         }
         Now::NotBuilt { words, no } => {
             let told = sentence(no) + judged(no);
-            again("no", &told, once_more(no), words, page, ways, around)
+            again(("no", once_more(no)), &told, words, page, ways, around)
         }
         Now::OutOfDate { words } => {
             let told = sentence(&Problem::Changed);
-            again("old", &told, "Your wish", words, page, ways, around)
+            again(("old", "Your wish"), &told, words, page, ways, around)
         }
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
@@ -456,9 +481,8 @@ fn write(
 
 /// What became of a wish (`told` is markup), and the form with its words, so nobody has to type them twice.
 fn again(
-    state: &'static str,
+    (state, label): (&'static str, &'static str),
     told: &str,
-    label: &'static str,
     words: &WishWords,
     page: &Page,
     ways: Ways<'_>,
