@@ -37,7 +37,7 @@ class Below(unittest.TestCase):
         states = collections.Counter(scene["state"] for scene in scenes)
         self.assertEqual((states["stopped"], states["still-works"], states["not-shown"]), (26, 2, 3))
         self.assertEqual((sum(s["virtax"] for s in scenes), sum(not s["virtax"] for s in scenes)), (15, 16))
-        self.assertEqual((len(below.the_kill()["steps"]), below.the_kill()["then"]), (12, 10))
+        self.assertEqual(len(below.the_kill()["steps"]), 12)
         self.assertEqual(below.against(), {"survived": [6, 10], "harmless": [7, 12, 20], "right": [2, 3, 10]})
 
     def test_an_attack_that_went_through(self):
@@ -51,14 +51,34 @@ class Below(unittest.TestCase):
         with self.assertRaisesRegex(Missing, "has not passed"):
             below.the_kill()
 
-    def test_after_the_first_kill_it_did_not_go_back(self):
+    def test_the_newest_run_of_three_killed_todays_twelve_steps_at_three_places(self):
+        stored = sorted(path.name for path in below.KILL.parent.glob("kill-switch-*[0-9].txt"))
+        self.assertEqual((len(stored), stored[-1]), (3, below.KILL.name))
+        for name in stored:
+            self.assertRegex((below.KILL.parent / name).read_text(encoding="utf-8"), r"(?m)^ended with: 0$", name)
+        kill = below.the_kill()
+        self.assertEqual([kill["steps"][place] for place in kill["killed"]], ["stand still", "switch", "let saves in"])
+        self.assertEqual(kill["saves"], [93, 132, 204])
+
+    def test_a_kill_whose_step_the_run_does_not_say(self):
+        self.changed("KILL", "ok  the ledger was at this step: wanted and got 'switch: started'", "ok  something else")
+        with self.assertRaisesRegex(Missing, "2 kills with a step"):
+            below.the_kill()
+
+    def test_after_the_kill_in_the_pause_the_new_app_is_live(self):
+        self.changed("KILL", "after the pause: the release, the gate and the columns: wanted and got 'release-1 ", "after the pause: the release, the gate and the columns: wanted and got 'release-2 ")
+        with self.assertRaisesRegex(Missing, "the releases were"):
+            below.the_kill()
+
+    def test_after_the_kill_before_the_mark_it_did_not_go_back(self):
         self.changed("KILL", "after going back: the release, the gate and the columns: wanted and got 'release-1 ", "after going back: the release, the gate and the columns: wanted and got 'release-2 ")
         with self.assertRaisesRegex(Missing, "the releases were"):
             below.the_kill()
 
-    def test_a_killed_switch_with_a_step_that_today_has_not(self):
-        with mock.patch.object(below, "steps_then", return_value=["begin", "something else", "switch"]):
-            with self.assertRaisesRegex(Missing, "steps that today's has not"):
+    def test_a_killed_switch_with_other_steps_than_the_page_has(self):
+        steps = below.steps_then()
+        for then in (steps[:4] + steps[5:], [*steps, "something else"], steps[::-1]):
+            with mock.patch.object(below, "steps_then", return_value=then), self.assertRaisesRegex(Missing, "other steps than the one on the page"):
                 below.the_kill()
 
     def test_the_sentences_of_the_kill_say_what_the_run_says(self):
@@ -66,7 +86,9 @@ class Below(unittest.TestCase):
         page = (below.HERE / "src/below.ts").read_text(encoding="utf-8")
         run = below.KILL.read_text(encoding="utf-8")
         self.assertIn("The old app is live, and everybody has the version that they had.", page)
-        self.assertRegex(run, r"(?m)^    ok  after going back: the release, the gate and the columns: wanted and got 'release-1 ")
+        for way in ("the pause", "going back"):
+            self.assertRegex(run, rf"(?m)^    ok  after {way}: the release, the gate and the columns: wanted and got 'release-1 ")
+            self.assertRegex(run, rf"(?m)^    ok  after {way}: everybody has the version that they had: ")
         self.assertIn("goes on. The new app is live.", page)
         self.assertNotIn("Everybody has release", page)
 
