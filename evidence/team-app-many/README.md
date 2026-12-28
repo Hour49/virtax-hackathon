@@ -37,7 +37,7 @@ From the press to the page that comes after it, while 60 people press at once. T
 | 4 | 81160eb6 | 41.2, 18.4 | 1.2 s, 1.7 s | 0.7 s, 1.4 s | 0.8 s, 1.4 s | 0.7 s, 1.3 s | 0.3 s, 0.6 s |
 | 5 | 81160eb6 | 17.7, 34.3 | 4.2 s, 7.0 s | 2.1 s, 3.2 s | 2.1 s, 3.1 s | 2.0 s, 3.2 s | 1.0 s, 2.1 s |
 
-Each cell is the median and the longest. We don't know how much of that is the busy computer, and how much is waiting for the one lock that all saves of an app share. The run that was to answer it was given up, because the computer didn't get quiet: [LOCK.md](LOCK.md).
+Each cell is the median and the longest. **It is not the one lock that all saves of an app share.** We measured that in a seventh run, on a quiet computer, with a plan written before it: [LOCK.md](LOCK.md). It passed too. No save waited for the lock, and a new task still took 0.59 s in the median, the longest 0.81 s. So a busy computer isn't the whole reason either. The time goes into the work around the saves, and we don't know yet into which part.
 
 ## What is real here, and what isn't
 
@@ -55,6 +55,7 @@ Each cell is the median and the longest. We don't know how much of that is the b
 ## Do it again
 
     VX_WISH_RAW=FILE.jsonl apps/control/tests/whole-wish.sh many   # 5 to 8 minutes, needs Docker
-    evidence/team-app-many/count.py                                # counts the stored files again
+    evidence/team-app-many/count.py                                # counts the stored files of the six runs again
+    evidence/team-app-many/count.py evidence/team-app-many/results/evening.jsonl    # and those of the seventh
 
 `results/run-N.jsonl` has one line for each press: who, in which app, what it should save, the answer and the time. From run 4 on, one more line has the rows of the database. `results/run-N.txt` is the output of each run, also of the one that failed and the one that we stopped, with its commit, times and load on top. On dev1: Ryzen 7 9800X3D (8 cores, 16 threads), 30 GB, Debian 13, Docker. The commit of run 6 is 81160eb6, and those of the others are in the table of times.

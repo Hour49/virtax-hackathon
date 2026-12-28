@@ -76,3 +76,31 @@ It showed two mistakes in `waiting.py`, both repaired before `measure quiet` beg
 **We decided this after the trial had printed "not the lock".** The trial still doesn't count.
 
     evidence/team-app-many/measure evening   # needs Docker; waits up to 10 minutes, then takes about 8
+
+## What came out of the second try
+
+**It is not the lock, and it is not only the busy computer.** What makes 60 presses at once slow is the work around the saves, and we don't know which part of it.
+
+The run was on 28 December 2026. `measure evening` began to wait at 15:08, started at a load of 3.87, and everybody saved from 15:13:44 to 15:14:02. It passed: 1,160 presses, no save lost, none there twice. Its files are `results/evening*.jsonl`, and the program was that of acd4db42.
+
+| What the plan asks | Result |
+|---|---|
+| Saves with the lock that fit no press | 0 of 1,180 |
+| Part of the time in which the lock was taken | 4 to 20 %, under 40 % in all 15 moments: **not the lock** |
+| Load of the last minute before the start | 3.87, under the limit of 4 |
+| Other programs while everybody saved | 0.6 threads, under the limit of 4 |
+| A new task, median | 0.59 s, which is 0.35 s or more: **neither of the two** |
+
+| Median of a press | All | Waits for the lock | Has the lock | The rest |
+|---|---|---|---|---|
+| Comment, pressed twice | 1.12 s | 0 ms | 1 ms | 1.11 s |
+| List of 4 tasks | 0.77 s | 0 ms | 7 ms | 0.76 s |
+| Move of the same task | 0.28 s | 0 ms | 0 ms | 0.28 s |
+| Task | 0.59 s | 0 ms | 2 ms | 0.59 s |
+| Tick, which doesn't take the lock | 0.61 s | 0 ms | 0 ms | 0.61 s |
+
+The runs before took 0.7 to 2.1 s for a task, on a busier computer. So other work can make it longer, but on a quiet one it is still more than half a second. This is one run, so there is no spread.
+
+**What we looked at only afterwards,** because no wait at all seemed too good to be true, and which decides nothing: in the log of Postgres no save waited for the lock for even 0.1 ms, at most two saves were open at the same time, and our run used 1.6 of the 16 threads on average. So the presses already come to the database nearly one after the other, and the computer isn't full. That looks like a queue or a delay somewhere before the database. It can be in `control`, in the containers of the app, or in the test itself, which plays the 60 people in the same program as `control`. We haven't looked for it.
+
+**What follows for the lock:** nothing. A lock for each team would not make these saves faster.
