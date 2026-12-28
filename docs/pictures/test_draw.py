@@ -119,8 +119,9 @@ class TheRequest(unittest.TestCase):
     def test_the_hostile_version_got_nothing_in_as_many_runs_as_the_picture_says(self):
         says = re.search(r'<desc id="says">([^<]+)</desc>', draw.request().svg()).group(1)
         self.assertIn("51 of 51 checks, in each of two runs on 24 December 2026", says)
-        runs = sorted((ROOT / "evidence/golden-3/results").glob("golden-3-*.txt"))
-        self.assertEqual([path.name[:19] for path in runs], ["golden-3-2026-12-24"] * 2)
+        # The picture is about that day. A later run is told in the README (evidence/check-readme).
+        runs = sorted((ROOT / "evidence/golden-3/results").glob("golden-3-2026-12-24-*[0-9].txt"))
+        self.assertEqual(len(runs), 2)
         for path in runs:
             with self.subTest(path.name):
                 self.assertRegex(path.read_text(encoding="utf-8"), r"(?m)^51 checks, 0 failed$")
