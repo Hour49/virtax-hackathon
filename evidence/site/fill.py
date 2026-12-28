@@ -397,10 +397,10 @@ def wish_day(text):
 def wish_run(file, text):
     """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
     how many said no. Each is read from the run
-    or from the wishes that it stored beside it, and the two have to agree."""
+    or from the wishes that it stored beside it, and the two have to agree. The page has no words for one that was not built."""
     day = wish_day(text)
     try:
-        wishes = [(wish["words"], wish["author"], wish["state"]) for wish in json.loads(file.with_name(f"{file.stem}-wishes.json").read_text(encoding="utf-8"))]
+        wishes = [(wish["words"], wish["author"], wish["state"]) for wish in json.loads(file.with_name(f"{file.stem}-wishes.json").read_text(encoding="utf-8")) if wish["state"] != "not_built"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Missing(f"the wishes of the wish's run can't be read: {type(error).__name__}: {error}") from error
     sentences, people = {words for words, _, _ in wishes}, [author for _, author, _ in wishes]

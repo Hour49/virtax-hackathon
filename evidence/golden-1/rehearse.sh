@@ -22,9 +22,9 @@ starts() { # NAME, a browser or "filmed": the program and its people, in a folde
     trap ends EXIT
     start_program "$program" rehearse 127.0.0.1:0
     hears 60
-    # More looks than the router keeps views.
+    # More looks than the router keeps views. The "no" to the last wish is an answer that we wrote ourselves (golden_1/author.rs).
     # Of the page with the steps: nobody has saved one, and what the test of the wish saves stays in its own school.
-    ROWS='{"there": ["nothing yet"], "never": ["Written by the test"]}' FILM=$film LOOKS=40 start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "${1/filmed/chromium}"
+    ROWS='{"there": ["nothing yet"], "never": ["Written by the test"]}' FILM=$film LOOKS=40 STOPPED=${STOPPED-$(<"$HERE/stopped.txt")} start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "${1/filmed/chromium}"
 }
 ends() {
     local code=$?
@@ -57,6 +57,8 @@ in_one_browser() ( # NAME
         "@ tried "*) look; [ "$(own_test "${line##* }")" = "true true" ] || die "$1: the wish's own test said '$(own_test "${line##* }")'"
             echo "$1:     ok  the wish's own test ran twice with this change, and passed both times"
             echo >&"$to" ;;
+        "@ stopped "*) look; [ "$(of_wish "${line##* }" '"\(.state) \(.build)"')" = "not_built null" ] || die "$1: the ledger does not say that the wish was not built"
+            why_stopped "$(of_wish "${line##* }" .id)" >&"$to" ;;
         "@ "*) echo >&"$to" ;;
         esac
     done

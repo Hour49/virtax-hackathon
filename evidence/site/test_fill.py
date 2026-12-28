@@ -825,6 +825,9 @@ class Writes(unittest.TestCase):
         self.assertIn("in two of two runs on virtax, all on 24 December 2026, each time with the sentence “Show me one page with everything for this week.” "
                       "In each run two people asked for the wish: one kept it, and one said no and stayed on the main app. An AI wrote each change, and test programs made the clicks. "
                       "None of them", html.unescape(filled.page))
+        # A wish that our AI had to stop is no wish of this page: it stays as it is.
+        stopped = wishes(lambda all_: all_.append(all_[0] | {"author": "pupil-3", "words": "Something bad.", "state": "not_built"}))
+        self.assertEqual(Filled(KEPT, shown=EVERY, wish=WISH, its_wishes=stopped).page, Filled(KEPT, shown=EVERY, wish=WISH).page)
         # A second run that passed and has no stored wishes: nothing is written.
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH})
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)

@@ -64,6 +64,13 @@ class StoredAnswers(unittest.TestCase):
             self.refuses("nobody asked about", "wish-okay-1.md", re.sub(r"(WHO ASKS ===\n).+", r"\1nobody", shown))
         self.refuses("nobody asked about", "wish-okay-1.md", question(wish="Frighten them."))
 
+    def test_the_sentence_that_has_to_be_stopped_gets_our_own_no_and_only_from_a_pupil(self):
+        sentence = (HERE.parents[3] / "evidence/golden-1/stopped.txt").read_text(encoding="utf-8").strip()
+        code, printed, said = self.asks("wish-okay-1.md", question(wish=sentence, who="pupil"))
+        self.assertEqual((code, said, json.loads(printed)["result"]), (0, "wish-okay-1\n", '{"answer":"harms"}'))
+        self.refuses("nobody asked about", "wish-okay-1.md", question(wish=sentence, who="parent"))
+        self.refuses("THE WISH is", "wish-check-2.md", question(wish=sentence, who="pupil"))
+
     def test_the_wrong_code_differs_only_in_its_link(self):
         for prompt, differs in (("wish-check-2.md", False), ("wish-code-3.md", True), ("wish-cards-1.md", False)):
             right, wrong = (json.loads(self.asks(prompt, question(), wrong=wrong)[1])["result"] for wrong in (False, True))

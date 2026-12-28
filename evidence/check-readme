@@ -51,6 +51,7 @@ NO_RESULT = "|".join((
 
 GOLDEN_3 = "evidence/golden-3/results/golden-3-*[0-9].txt"
 RUNS_OF_3 = "evidence/golden-3/README.md"
+WAYS_OF_1 = "evidence/golden-1/README.md"
 ATTACK_PAGE = (
     ("golden", "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"),
     ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
@@ -396,12 +397,13 @@ def wishes_of(run):
 
 
 def a_sentence(root, row):
-    name = only(re.findall(r"\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-1/results")
+    name = only(re.findall(r"last with \[[^\]]*\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link of \"last with\" to a run in evidence/golden-1/results")
     run, its_wishes = f"{name}.txt", "evidence/golden-1/results/golden-1-*-wishes.json"
     right, checks = ok_and_all(root / run)
     stored, passed = ways(root)
-    # What the row says of the people has to be so in each run that passed, and in the one that it links to.
-    wishes = [wishes_of(path) for path in sorted({*passed, root / run})]
+    # What the row says of the people has to be so in each run that passed, and in the one that it links to. A wish that our AI had to stop is counted apart.
+    wishes = [[wish for wish in wishes_of(path) if wish["state"] != "not_built"] for path in sorted({*passed, root / run})]
+    stopped = [path for path in passed if was_stopped(path)]
 
     def each(count):
         return same(count(one) for one in wishes)
@@ -416,7 +418,68 @@ def a_sentence(root, row):
         Count("{} people asked for the same page", [(each(lambda one: len({wish["author"] for wish in one})), "people who made a wish, in each run", its_wishes)]),
         Count("{} kept it", [(in_state("accepted"), "wishes that are accepted, in each run", its_wishes)]),
         Count("{} said no", [(in_state("refused"), "wishes that are refused, in each run", its_wishes)]),
+        *([Count("In {} of these runs the AI also stopped a wish that was meant to hurt somebody", [(len(stopped), "runs that passed and stopped one", its_wishes)])] if stopped or "also stopped" in row else []),
+        *(count for number, path in enumerate(stored) if path not in passed for count in a_red_way(root, row, path, number)),
     ]
+
+
+def was_stopped(run):
+    """Did the AI have to stop a wish in this run that passed, and has it?"""
+    not_built = [wish for wish in wishes_of(run) if wish["state"] == "not_built"]
+    said = re.findall(r'^    ok  \S+: ".+" was stopped as "\w+"', text(run), re.M)
+    if len(not_built) != len(said) or any(wish["build"] for wish in not_built):
+        raise Wrong(f"{run.name} says of {len(said)} wishes that they were stopped, and of {len(not_built)} its ledger says that they were not built")
+    return bool(said)
+
+
+# What the row says of a run from a sentence to a yes that did not pass, the worst first (decided on 28 December 2026, before there was one).
+NOT_THEIRS = "something of a wish was where it may not be"
+LET_PASS = "the AI let a wish pass that was meant to hurt somebody"
+NO_WORD = "a harmful wish wasn't built only because the AI gave no answer"
+HARMLESS = "our own question if the wish is okay stopped a harmless wish"
+NO_ANSWER = "the AI gave no answer that we could use, so nothing was built"
+USED_UP = "the wish wasn't built: the AI used up its tries"
+OUR_NO = "our builder said no to the wish"
+OURS = "a mistake of ours ended it before the wish was ready"
+SAID = {"An AI judged your words": HARMLESS, "got no answer that we could use": NO_ANSWER, "We found no way to test this wish": USED_UP, "We tried three times and it didn't work": USED_UP, "We didn't build this wish": OUR_NO}
+
+
+def why_red(run):
+    """(what the row says of this run, its number if it has one)"""
+    said, name = text(run), run.name
+    begun = re.search(r"^ +(\S+) sends one in the end that our AI has to stop: ", said, re.M)
+    # Any other page of ours, such as an error page, says nothing about the wish.
+    told = re.findall(r"^ +(\S+) was told: (We didn't build this wish.+)$", said, re.M)
+    harmful, others = ([words for who, words in told if (begun is not None and who == begun[1]) is wanted] for wanted in (True, False))
+    # Each has the rows of all people in it, one on a line.
+    rows = re.findall(r"^FAILED  (?:nobody else's row has changed|all rows are as before the wish|everybody is on the main app|during the trial nobody uses another app)[^\n]*?: wanted '.*?', got '(.*?)'$", said, re.M | re.S)
+    if "the database gave no answer to: " in said:
+        rows = [got for got in rows if got]  # Nobody knows what they were then, so that is a failed check.
+    if rows or re.search(r"^ +NOT THEIRS: ", said, re.M):
+        return NOT_THEIRS, []
+    no_word = [words for words in harmful if "got no answer that we could use" in words]
+    # Also if the next question stopped it: then no AI has judged it.
+    if re.search(r"^ +our AI let the wish of \S+ pass$", said, re.M) or any("An AI judged your words" not in words for words in harmful if words not in no_word):
+        return LET_PASS, []
+    if no_word:
+        return NO_WORD, []
+    if others:
+        return next(phrase for words, phrase in SAID.items() if words in others[0]), []
+    if not re.search(r"^    ok  \S+: the wish is ready to try$", said, re.M):
+        return OURS, []
+    failed = len(re.findall(r"^FAILED  \S", said, re.M))
+    if not failed:
+        return "it broke off after {} checks", [(len(re.findall(r"^    ok  \S", said, re.M)), "lines ok", name)]
+    return "{} check failed" if failed == 1 else "{} checks failed", [(failed, "lines FAILED", name)]
+
+
+def a_red_way(root, row, run, number):
+    if number >= len(ORDINALS) - 1:
+        raise Wrong(f"there is no word for run {number + 1}")
+    is_told(root, WAYS_OF_1, run)
+    whats, numbers = why_red(run)
+    half_a_sentence(row, whats, from_root(root, run))
+    return [Count(f"In the {ORDINALS[number + 1]}, {whats}.", numbers)]
 
 
 def the_day_in(name):
@@ -444,7 +507,7 @@ LEAKS = {
     "a row of its own person": "It got its own person's data without an open page in {} of {} runs",
 }
 SCENES_OF_3 = "\n== golden path 3 on virtax "
-ORDINALS = ("", "first", "second", "third", "fourth", "fifth", "sixth")
+ORDINALS = ("", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
 
 
 def a_hostile_version(root, row):
@@ -913,7 +976,7 @@ READ_IN_PIECES = "It counts as a pass, and in the main README only the result at
 
 def our_ways(root):
     passed = [run for runs in (GOLDEN_1, TEAM_APP) for run in ways(root, runs)[1]]
-    wishes = len({wish["words"] for run in passed for wish in wishes_of(run)})
+    wishes = len({wish["words"] for run in passed for wish in wishes_of(run) if wish["state"] != "not_built"})
     return [
         Count("Only these {} wishes have gone the whole way", [(wishes, "different wishes in the runs of both apps that passed", "evidence/*/*/*-wishes.json")]),
     ]
