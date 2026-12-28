@@ -13,6 +13,7 @@
 // saw comes as JSON with "@ saw": whoever started this knows what is right (then-update.sh).
 // With STOPPED=WORDS whoever makes no wish sends this one in the end, and our AI has to stop it before anything is built (spec 11). The answer
 // to "@ stopped PERSON" is the reason that `control` has written down, or nothing. The page has to say the sentence of that reason.
+// With SHARED=yes nobody says no. After the yes parent-2 uses the same change too, once teacher-2 has read its code (shared.js), and then he takes it back.
 // If the TEACHER is also the first of PEOPLE, she makes the wish herself: who has missed two deadlines in a row. Then PEOPLE has only two names, and nobody
 // says no. Before her wish she sets two tasks that are over a few minutes later. One pupil hands in both, another one none, and only that one may be on her page.
 // With WIDGET=yes this teacher asks, tries and keeps in the small panel beside the app (spec 12), and in no page of ours on `manage`.
@@ -23,6 +24,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { BROWSERS } from "../browser/browsers.js";
 import * as film from "./film.js";
+import { othersUseItToo } from "./shared.js";
 
 const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
 /** So often at least somebody looks at their app for each wish. */
@@ -30,10 +32,11 @@ const LOOKS = Number(process.env.LOOKS ?? 1);
 /** Makes a wish and says yes. Never makes one. Makes the same wish and says no, if there is a third one. */
 const [YES, STAYS, NO] = (process.env.PEOPLE ?? "parent-1 pupil-3 parent-2").split(" ");
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED, WIDGET } = process.env;
+const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED, WIDGET, SHARED } = process.env;
 assert.ok(TEACHER || COLLEAGUE || ROWS, "TEACHER, COLLEAGUE or ROWS has to say what the page of the wish shows");
 assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
-assert.ok(NO || YES === TEACHER, "PEOPLE needs a third name, unless the teacher makes the wish");
+assert.ok(NO || SHARED || YES === TEACHER, "PEOPLE needs a third name, unless the teacher makes the wish or others use it too");
+assert.ok(!SHARED || (TEACHER === "teacher-1" && YES === "parent-1" && !NO && !UPDATE && !STOPPED), "SHARED is only for the wish of parent-1, and with nobody who says no");
 assert.ok(!WIDGET || YES === TEACHER, "WIDGET is only for a teacher who makes the wish");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
@@ -675,11 +678,13 @@ const wishesHerself = YES === TEACHER;
 const yes = wishesHerself ? new Teacher(YES) : new Person(YES);
 const stays = new Person(STAYS);
 const no = NO && new Person(NO);
+/** With SHARED: the other parent, and the owner. */
+const [joins, owner] = SHARED ? [new Person("parent-2"), new Person("teacher-2")] : [];
 const teacher = wishesHerself ? yes : TEACHER && !ROWS ? new Teacher(TEACHER) : undefined;
 const pupil = wishesHerself ? new Person(HANDS_IN) : undefined;
 const colleague = COLLEAGUE && new Colleague(COLLEAGUE);
 /** Of each parent, in class 7a, whose teacher is teacher-1 (contracts/seed.json). */
-const CHILD = !teacher || wishesHerself ? undefined : { [YES]: new Person("pupil-1"), [NO]: stays };
+const CHILD = !teacher || wishesHerself ? undefined : { [YES]: new Person("pupil-1"), [NO ?? joins?.name]: stays };
 /** What has to stand on the page of this person's wish now, and what never may. */
 const rowsFor = (who) => yes.missed ?? colleague?.writesFor(who) ?? teacher?.writesFor(CHILD[who.name]) ?? JSON.parse(ROWS);
 
@@ -748,6 +753,10 @@ async function goldenPath() {
   await hasItsOwn(marks, "after the yes", "own");
   for (const one of [stays, no]) await one?.hasTheNormalApp(marks, "after the yes");
   await moment(`yes ${yes.name}`);
+  if (SHARED) {
+    yes.words = WORDS;
+    await othersUseItToo({ author: yes, joins, owner, teacher, pupil: stays, marks, app, label: LABEL, labelled, goes, moment, ok, rowsFor });
+  }
 
   const second = no ? await saysNo(marks) : [];
   if (STOPPED) await isStopped(stays, [...marks, ...second]);
