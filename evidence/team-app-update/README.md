@@ -11,11 +11,32 @@ The app is [Tidewater](../../guests/team-app/README.md), and its [release 2](../
 | [1](run-1.txt), 28 December 2026 | `2373ef31` | **Red.** The update tried again and again, without an end | The new app is compared with itself first, and 400 steps were allowed. The days of this app's 60 people have 1,066. We ended the run by hand after 326 s |
 | [2](run-2.txt), 28 December 2026 | `c792c840` | **Red.** The update came to its end, and one person lost their version | `busy-people` was built again and passed. 40 tasks were saved meanwhile, and each was there once. `waiting-for` works on release 2, but to find what Ravi had saved, we wanted to have seen every page. A calendar has no last month, so the answer was "we don't know" three times, and Ravi got the main app |
 | [3](run-3.txt), 28 December 2026 | `d188b7fe` | **Red, at the owner's question.** All three wishes were through their tests | `paste-a-list` was new in this run, and it was built again too. The owner was asked about it and about `waiting-for`. This run had no answer written down, so it had to stop there and keep the pages for us. It failed to keep them: our test program copied files, and the pages are in a folder |
-| [4](run-4.txt), 28 December 2026 | `31679da5` | **Red, at the owner's question again.** The same as run 3 | No answer was written down yet, on purpose. This time the pages were kept, and we looked at them (below) |
+| [4](run-4.txt), 28 December 2026 | `31679da5` | **Red, at the owner's question again.** The same as run 3 | No answer was written down yet, on purpose. This time the pages were kept, and we looked at them (below). The log also calls the old versions of Ravi and Joana unsafe, without a reason |
+| [5](run-5.txt), 28 December 2026, only the case `kept` | `a715acdd` | **Red.** Gustav got the main app, and the run wanted him on his old version | The program says now why an old version is unsafe, and we changed nothing else, to hear the reason. The reasons are below |
 
 What stopped the first three was our fault, and not of the app or of the AI's code. What we changed is in [spec 05](../../docs/specs/05-update-tester.md): the limits of the owner's part, and pages that go on without an end.
 
 In run 2 the comparison of the new app with itself played 1,066 steps in 23 seconds, on a desktop that other programs kept busy, and the pages had 29,208,651 bytes in each of the two worlds.
+
+## Why the old versions were unsafe
+
+Run 5 says it for two of them:
+
+- **Ravi, `waiting-for`: our mistake.** `the owner's checks in the New app: AmbiguousTarget at check 2, scene 1, step 6`. To see if an old version works beside the new release, the owner's checks of both releases play in the same data, one after the other. In both releases they added a task "Paint the old crane", so the second one found two of them. Now release 2 has texts and tasks of its own there, as the class app has. No check asks for less than before.
+- **Gustav, `busy-people`: a limit of ours.** `the wish's checks in the Old app: ExpectationFailed at check 1, scene 1, step 3`. The check of his wish wants exactly "5 open, 1 late" for Emeka. That is right in the invented data, and in the live data Emeka had one more task. **A wish whose check wants exact numbers can count as unsafe although the app works, and then its person gets the main app.** We changed nothing for it.
+
+**After run 5 we gave the case `kept` other roles**, because with Gustav as the one who stays it could never pass. Joana has a wish there too now, and nobody builds hers again. The check of her wish counts tasks as well, but only in projects where nobody adds any while these runs go on. The roles don't change again: if her old version isn't safe in run 6, that is the result.
+
+## What we expect of run 6
+
+Written down before it began:
+
+| | Ravi, `waiting-for` | Gustav, `busy-people` | Joana, `paste-a-list` |
+|---|---|---|---|
+| `next`: the stored answers of the AI are there | Comes along, after the owner's yes | Built again at the second try, without a question | Built again at the second try, after the owner's yes |
+| `kept`: there is no answer | Comes along, after the owner's yes | The main app of release 2 | Stays on her old version, on the new tables |
+
+In both, everybody else has release 2, and every task that was saved during the update is there once.
 
 ## The owner's answers
 

@@ -124,10 +124,12 @@ It says only what a machine can't guess: `"owner": {"type": "ref", "to": "people
 
 **The release needs its facts file too** (`releases/<ID>.facts.json`, [spec 05](05-update-tester.md#what-the-owner-says-about-the-app)): the days of its people, the parts that all pages share, and the list of pages. An app with a page that links on without an end, such as a calendar, names it there as `endless_pages`. Otherwise nobody can say that every page was seen, and a wish that made it through its tests can still end as "we don't know".
 
+**The owner's checks of a new release need texts of their own.** An old version is tested with the checks of both releases in the same data. If both add a row with the same name, the second check finds two of them, and then no old version counts as safe.
+
 `control` doesn't start with a contract that doesn't follow the one before it:
 
 - Every table, field, read and save is still there, with the same types, the same `unique` and the same `scope`. A read shows at least what it showed and has all its filters. If it could not be cut before (`refuse`), it can't be cut now.
-- A new field in a table that was there is optional. A name from before has no other meaning.
+- A new field in a table that was there is optional. A name from before has no other meaning, and only one field has it in `was`.
 - A new field in `input` is only possible in an `insert`, and only if the field is new to the table. In an `update`, an old version would empty it without knowing.
 
-**Not possible yet:** another name for an operation or a table, and a value for a new field that isn't optional. Taking something away or changing a type is not planned.
+**Not possible yet:** a third release that keeps contract 2 and gives a label another name (its names are held against those of contract 1), another name for an operation or a table, and a value for a new field that isn't optional. Taking something away or changing a type is not planned.

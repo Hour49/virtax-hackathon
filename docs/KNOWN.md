@@ -126,7 +126,8 @@ State them plainly. The README and the video script are written from this file.
   everybody whose new version did not pass gets the main app until it does.
   Three of the ten wishes have a check of their own that counts or orders a whole page or list (4, 7 and 9, `evidence/ten-wishes/run/`). A new version isn't hit: its own check, those of the
   wishes below it and the owner's checks that type, count or follow a link by its text run in our invented school. This is read in the code
-  (`old_version/mod.rs` and `run/rounds.rs` in `crates/updates/src`) and not tried on virtax.
+  (`old_version/mod.rs` and `run/rounds.rs` in `crates/updates/src`) and not tried on virtax. In containers it happened to a wish on the second app:
+  its check wants exact numbers of open tasks, somebody had added one, and the old version counted as unsafe although it works.
 - **A school without our invented people can't be updated with the checks that we have.** The owner's checks and the comparison need these people.
 - **One short message, or 50 of them, no longer stops an update, but long ones still can.** The owner's checks that type or expect that something is not there run only in our
   invented school now. With messages, two ways stay for one person, and both take six days of the longest messages: see "One person can still stop an update for everybody
@@ -313,7 +314,8 @@ State them plainly. The README and the video script are written from this file.
   changes a no into a yes after the next try has begun, the yes comes too late: that build is removed already, and the page says so.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
-  the same assignment as the same pupil: that works only once.
+  the same assignment as the same pupil: that works only once. It happened to our second app: both releases added a task with the same
+  name, and then no old version was safe (`evidence/team-app-update`, run 4 and 5). So whoever writes a release gives its checks other texts.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.

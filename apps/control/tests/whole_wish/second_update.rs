@@ -1,7 +1,8 @@
 //! Golden path 2 on the team app: its owner begins release 2, whose contract calls the `assignee` of a task `owner`.
-//! One wish still works there and comes along. Another one reads the old name. With the stored answer of the AI to that it
-//! is built again, and so is a third one, which adds many tasks at once. Without an answer the person stays on the old version,
-//! which goes on in contract 1 on the new tables.
+//! One wish still works there and comes along. Two others use the old name. With the stored answers of the AI to that they
+//! are built again. Without an answer, the person whose old version is safe stays on it, and it goes on in contract 1 on the new
+//! tables. The other one gets the main app: the check of their wish counts everybody's tasks, so it fails as soon as somebody
+//! has added one.
 //! `whole-wish.sh package-update` starts both.
 
 use crate::person::{Page, Person, words_of};
@@ -29,7 +30,7 @@ const COUNTS: &str = "On the People page, show me next to each person how many o
                       with the same number go by name.";
 const ADMIN: &str = "gustav-brandt-olsen";
 /// The wish `paste-a-list`, by a member of the same team. Its code gives a new task no `assignee`, so release 2 needs
-/// another one, and the AI has given that too. Only in the update where the AI answers.
+/// another one, and the AI has given that too.
 const PASTES: &str = "On the board of a project, let me add many tasks at once: I paste a list, and every line becomes a \
                       task in To do.";
 const MEMBER: &str = "joana-vidreiro";
@@ -40,11 +41,12 @@ const LONGEST: Duration = Duration::from_secs(900);
 /// One person may make 50 tasks a day, and some come before and after.
 const MOST_SAVES: usize = 40;
 
-/// What becomes of `COUNTS`.
+/// What becomes of `COUNTS` and `PASTES`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ends {
     BuiltAgain,
-    OnTheOldVersion,
+    /// `PASTES` stays on its old version, and `COUNTS` ends on the main app.
+    NobodyBuildsAgain,
 }
 
 /// All tasks as contract 1 calls their fields. `whose`: the name of the column now.
@@ -320,25 +322,15 @@ async fn goes_on(open: &Open, crew: &mut Crew) -> Vec<String> {
     }
 }
 
-/// Also on the old version, which asks in contract 1, on tables that have contract 2 now.
-async fn the_numbers_go_on(
-    server: &Server,
-    admin: &mut Person,
-    other: &mut Person,
-    (ends, many): (Ends, u32),
-) {
-    let theirs = admin.opens_the_app().await;
-    let is_new = theirs.has_link(NEW_PAGE);
-    assert_eq!(is_new, ends == Ends::BuiltAgain, "{}", theirs.text());
-    assert_eq!(count_of(admin, &theirs, "Emeka Strand").await, many);
-    // Both contracts are about the same rows: what an old version saves is there for everybody.
-    adds_for_emeka(admin, "Take the lamps down").await;
+/// Also from an old version, which asks in contract 1: both contracts are about the same rows, so what it saves is there for
+/// everybody.
+async fn saves_for_everybody(server: &Server, member: &mut Person, other: &mut Person) {
+    adds_for_emeka(member, "Take the lamps down").await;
     let whose = server.sql("SELECT owner FROM app.tasks WHERE title = 'Take the lamps down'");
     assert_eq!(whose, ELSEWHERE);
     let home = other.opens_the_app().await;
     let board = other.opens(&home, "/board?project=4").await;
     assert!(board.has_link("Take the lamps down"), "{}", board.text());
-    assert_eq!(count_of(admin, &theirs, "Emeka Strand").await, many + 1);
 }
 
 /// What the ledger says about each wish, for whoever reads a red run.
@@ -356,43 +348,35 @@ pub async fn builds_a_wish_again(server: Arc<Server>, open: Arc<Open>) {
 }
 
 pub async fn keeps_an_old_version(server: Arc<Server>, open: Arc<Open>) {
-    carries_a_wish_over(&server, &open, Ends::OnTheOldVersion).await;
+    carries_a_wish_over(&server, &open, Ends::NobodyBuildsAgain).await;
 }
 
 /// Everybody of this run, and the versions that they had before the update.
 struct Crew {
     author: Person,
     admin: Person,
-    /// Only where the AI answers.
-    member: Option<Person>,
+    member: Person,
     emeka: Person,
     other: Person,
     before: BTreeMap<&'static str, VersionId>,
 }
 
 impl Crew {
-    async fn with_their_wishes(server: &Server, open: &Open, ends: Ends) -> Self {
+    async fn with_their_wishes(server: &Server, open: &Open) -> Self {
         let mut crew = Self {
             author: Person::signs_in(AUTHOR, open.address).await,
             admin: Person::signs_in(ADMIN, open.address).await,
-            member: match ends {
-                Ends::BuiltAgain => Some(Person::signs_in(MEMBER, open.address).await),
-                Ends::OnTheOldVersion => None,
-            },
+            member: Person::signs_in(MEMBER, open.address).await,
             emeka: Person::signs_in(ELSEWHERE, open.address).await,
             other: Person::signs_in(OTHERS[1], open.address).await,
             before: BTreeMap::new(),
         };
         makes_it_theirs(&mut crew.author, WISH).await;
         makes_it_theirs(&mut crew.admin, COUNTS).await;
-        let mut have_one = vec![AUTHOR, ADMIN];
-        if let Some(member) = &mut crew.member {
-            makes_it_theirs(member, PASTES).await;
-            let lines = ["Coil the ropes", "Paint the bollards", "Sweep the quay"];
-            pastes(server, member, "assignee", lines).await;
-            have_one.push(MEMBER);
-        }
-        for who in have_one {
+        makes_it_theirs(&mut crew.member, PASTES).await;
+        let lines = ["Coil the ropes", "Paint the bollards", "Sweep the quay"];
+        pastes(server, &mut crew.member, "assignee", lines).await;
+        for who in [AUTHOR, ADMIN, MEMBER] {
             crew.before.insert(who, version_of(open, who).await);
         }
         crew
@@ -411,10 +395,11 @@ impl Crew {
         let all = [
             &mut self.author,
             &mut self.admin,
+            &mut self.member,
             &mut self.emeka,
             &mut self.other,
         ];
-        for who in all.into_iter().chain(&mut self.member) {
+        for who in all {
             let home = who.opens_the_app().await;
             is_fine(&home);
             assert!(!home.has_link(NEW_PAGE), "{}", home.text());
@@ -436,25 +421,40 @@ impl Crew {
         is_fine(&self.author.follows(&theirs, NEW_PAGE).await);
         has_on_their_page(&mut self.author, &theirs, "Count the lamps").await;
         waits_for(&mut self.author, &theirs, &mut self.emeka, "Hang the lamps").await;
-        the_numbers_go_on(server, &mut self.admin, &mut self.other, (ends, many + 1)).await;
-        if let Some(member) = &mut self.member {
-            let theirs = member.opens_the_app().await;
-            is_fine(&member.follows(&theirs, NEW_PAGE).await);
-            let lines = ["Fold the flags", "Count the cones", "Lock the gate"];
-            pastes(server, member, "owner", lines).await;
+        saves_for_everybody(server, &mut self.member, &mut self.other).await;
+        let theirs = self.admin.opens_the_app().await;
+        assert!(theirs.has_link(NEW_PAGE), "{}", theirs.text());
+        match ends {
+            // The lamps to hang and to take down are new.
+            Ends::BuiltAgain => {
+                let now = count_of(&mut self.admin, &theirs, "Emeka Strand").await;
+                assert_eq!(now, many + 2);
+            }
+            Ends::NobodyBuildsAgain => {
+                let people = self.admin.follows(&theirs, "People").await;
+                is_fine(&people);
+                assert!(!people.text().contains(" open, "), "{}", people.text());
+            }
         }
+        let theirs = self.member.opens_the_app().await;
+        let is_new = theirs.has_link(NEW_PAGE);
+        assert_eq!(is_new, ends == Ends::BuiltAgain, "{}", theirs.text());
+        let lines = ["Fold the flags", "Count the cones", "Lock the gate"];
+        pastes(server, &mut self.member, "owner", lines).await;
     }
 
-    /// Everybody with a wish has a version, and nobody else. Only the admin can still have the one from before.
+    /// Everybody with a wish has a version, but for the admin whose wish nobody built again. Nobody else has one.
     fn have_their_versions(&self, server: &Server, ends: Ends) {
         let rows = not_on_the_main_app(server);
         let rows = rows.lines().map(|row| row.split(' ').collect::<Vec<_>>());
         let rows: BTreeMap<_, _> = rows.map(|row| (row[0], (row[1], row[2]))).collect();
-        assert!(rows.keys().eq(self.before.keys()), "{rows:?}");
+        let mut have_one = self.before.keys().copied().collect::<Vec<_>>();
+        have_one.retain(|who| *who != ADMIN || ends == Ends::BuiltAgain);
+        assert!(rows.keys().copied().eq(have_one), "{rows:?}");
         for (who, (version, trial)) in rows {
             assert_eq!(trial, "-", "{who}");
             let is_old = version == self.before[who].as_str();
-            let stays = who == ADMIN && ends == Ends::OnTheOldVersion;
+            let stays = who == MEMBER && ends == Ends::NobodyBuildsAgain;
             assert_eq!(is_old, stays, "{who}");
         }
     }
@@ -477,7 +477,7 @@ fn nothing_is_lost(server: &Server, before: &str, saved: &[String]) {
 }
 
 async fn carries_a_wish_over(server: &Server, open: &Open, ends: Ends) {
-    let mut crew = Crew::with_their_wishes(server, open, ends).await;
+    let mut crew = Crew::with_their_wishes(server, open).await;
     let many = crew.work_on_release_1().await;
     let rows = tasks(server, "assignee");
 
