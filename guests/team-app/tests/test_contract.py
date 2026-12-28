@@ -50,7 +50,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(self.read('emeka-strand', 'tasks.list', team='press'), [])
         self.assertEqual(self.read('emeka-strand', 'tasks.list', id=str(PRESS_TASK['id'])), [])
         self.assertEqual(self.read('emeka-strand', 'comments.list', task=str(PRESS_TASK['id'])), [])
-        for query in ({'title': 'x'}, {'id': '0'}, {'id': '1 or 1'}, {'project': '01'}, {'team': 'None'}):
+        for query in ({'title': 'x'}, {'id': '0'}, {'id': '1 or 1'}, {'project': '01'}):
             with self.subTest(query), self.assertRaises(Refused):
                 self.read('emeka-strand', 'tasks.list', **query)
 

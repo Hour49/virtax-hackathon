@@ -100,7 +100,7 @@ main > h1:has(~ .top-actions), main > .lead:has(~ .top-actions) { max-width: cal
 .column.doing > h2::before { background: var(--accent); }
 .column.review > h2::before { background: #b97900; }
 .column.done > h2::before { background: var(--good); }
-.count { color: var(--muted); font-size: 14px; }
+.count { position: relative; top: 2px; color: var(--muted); font-size: 14px; }
 .cards { display: grid; gap: 8px; }
 .card { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); transition: box-shadow var(--quick), transform var(--quick); }
 .card .facts { margin-top: 6px; }
