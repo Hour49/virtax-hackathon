@@ -16,7 +16,8 @@
 # `whole-wish.sh package-people` is the rehearsal of evidence/golden-1/live.sh with APP=team-app: the people of that run in Chromium, on the
 # second app, with the same stored answers. It needs `npm ci --ignore-scripts` in evidence/browser too.
 #
-# `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, save at the same moments. Nothing may be lost,
+# `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, press at the same moments, and
+# their pages go through to the app one after the other. Nothing may be lost,
 # there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save,
 # and VX_WISH_STATEMENTS one for how long each statement of Postgres took meanwhile. With VX_WISH_SHORT, only three have a version: to try the test itself.
 #

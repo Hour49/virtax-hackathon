@@ -1,5 +1,7 @@
 # Why does a save take seconds when 60 people press at once?
 
+**The answer, found after both tries: because our test lets their pages through to the app one after the other.** So nothing here says how the lock of the saves behaves when many save at the same time. How we got there, with the plan as it was, stands below. The explanation is at the end.
+
 **Written on 28 December 2026, before the run.** In four runs a save took 0.3 to 4.2 seconds in the median, by what was pressed. All saves of an app run one after the other: each takes one lock in Postgres and keeps it until it is written to the disk. The desktop was busy with other work in all four. Which of the two is it?
 
 ## What we know from the runs before
@@ -79,9 +81,9 @@ It showed two mistakes in `waiting.py`, both repaired before `measure quiet` beg
 
 ## What came out of the second try
 
-**It is not the lock, and it is not only the busy computer.** What makes 60 presses at once slow is the work around the saves, and we don't know which part of it.
+**By the limits of the plan the result is "not the lock", and "neither of the two". We don't use it, because the run could not have shown anything else:** see "Where the presses wait" below.
 
-The run was on 28 December 2026. `measure evening` began to wait at 15:08, started at a load of 3.87, and everybody saved from 15:13:44 to 15:14:02. It passed: 1,160 presses, no save lost, none there twice. Its files are `results/evening*.jsonl`, and the program was that of acd4db42.
+The run was on 28 December 2026. `measure evening` began to wait at 15:08, started at a load of 3.87, and everybody saved from 15:13:44 to 15:14:02. It passed: 1,160 presses, no save lost, none there twice. Its files are `results/evening*`, and the program was that of acd4db42.
 
 | What the plan asks | Result |
 |---|---|
@@ -99,8 +101,23 @@ The run was on 28 December 2026. `measure evening` began to wait at 15:08, start
 | Task | 0.59 s | 0 ms | 2 ms | 0.59 s |
 | Tick, which doesn't take the lock | 0.61 s | 0 ms | 0 ms | 0.61 s |
 
-The runs before took 0.7 to 2.1 s for a task, on a busier computer. So other work can make it longer, but on a quiet one it is still more than half a second. This is one run, so there is no spread.
+## Where the presses wait
 
-**What we looked at only afterwards,** because no wait at all seemed too good to be true, and which decides nothing: in the log of Postgres no save waited for the lock for even 0.1 ms, at most two saves were open at the same time, and our run used 1.6 of the 16 threads on average. So the presses already come to the database nearly one after the other, and the computer isn't full. That looks like a queue or a delay somewhere before the database. It can be in `control`, in the containers of the app, or in the test itself, which plays the 60 people in the same program as `control`. We haven't looked for it.
+No save waited for the lock for even 0.1 ms, although 60 people press at once. That looked wrong, so we read the log of Postgres and then the code of the test. **The place is in our test:** `apps/control/tests/release_checks/wire.rs` brings each page to the app's container. It has a lock of its own, `one`, with the comment "One page at a time, so we know whose app asks", and keeps it until the page is there. All containers of this test share it, also those of people with a version of their own.
 
-**What follows for the lock:** nothing. A lock for each team would not make these saves faster.
+The stored times fit that. In each of the 15 moments all pages together took as long as they take one after the other:
+
+| Moment | Pages | It lasted | For each page |
+|---|---|---|---|
+| Everybody comments, each pressed twice | 240 | 1.40 to 1.60 s | 5.8 to 6.7 ms |
+| Everybody does their own work | 120 | 0.72 to 0.81 s | 6.0 to 6.8 ms |
+| Everybody who works in a team moves the same task | 56 | 0.46 to 0.55 s | 8.2 to 9.9 ms |
+
+A press that is saved leads to a second page, so it counts as two. And no save overlapped another one in the log.
+
+**What follows:**
+
+- **Whether the lock would hold up many saves at the same time is not known.** The plan had a hole: it asked what the presses wait for, and not whether the test lets them come together. Two sentences of "What we know from the runs before" fall too. People with a container of their own waited as long as the others because of this queue, so that says nothing about the four PHP processes. And that 120 presses took twice as long as 60 fits this queue, and not just any.
+- **The six runs before are touched too.** 60 people pressed at the same moment, and their saves reached the app one after the other. The [README](README.md) says what that leaves.
+- `wire.rs` is a part of the test and not of the product. There the doorman finds out whose app asks. How the product behaves when many save at the same time, this test has not shown.
+- The test gets repaired, and then runs once more. Until then this question is open.

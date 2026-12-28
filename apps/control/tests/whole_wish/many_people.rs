@@ -1,5 +1,5 @@
-//! All 60 people of the team app at once, 16 of them in a version of their own: everybody saves at the same moment, again
-//! and again. Then it is counted in the database and on everybody's pages. Is a save lost or there twice? Does somebody
+//! All 60 people of the team app, 16 of them in a version of their own: everybody presses at the same moment, again and
+//! again, and `wire.rs` lets their pages through to the app one after the other. Then it is counted in the database and on everybody's pages. Is a save lost or there twice? Does somebody
 //! see a row of another team, or a tick of somebody else?
 //!
 //! `whole-wish.sh many` starts it. Each save is one line in the file `VX_WISH_RAW`. With `VX_WISH_STATEMENTS`, another
@@ -29,7 +29,7 @@ const OF_A_ROLE: usize = 4;
 /// So many wishes are built at the same time. The next ones are sent when there is room.
 const AT_ONCE: usize = 4;
 const LINES: usize = 4;
-/// Of each task on which everybody works at once, one after the other.
+/// Of each task on which everybody works in one round, one after the other.
 const STATES: [(&str, &str); 4] = [
     ("todo", "To do"),
     ("doing", "Doing"),
@@ -121,7 +121,7 @@ impl Festival {
         rows.filter(|row| text(row, "team") == team).collect()
     }
 
-    /// On this one the whole team works at once.
+    /// On this one the whole team works in the same round.
     fn hot(&self, team: &str) -> i64 {
         let tasks = self.tasks_of(team);
         let hot = tasks.iter().find(|row| text(row, "state") == "todo");
@@ -312,7 +312,7 @@ struct Together {
     ready: Barrier,
 }
 
-/// All saves of one person. In each round there are three moments at which everybody presses at once.
+/// All saves of one person. In each round there are three moments at which everybody presses. The app gets the pages one after the other.
 async fn saves(mut one: Somebody, all: Arc<Together>) -> (Somebody, Vec<Save>) {
     let mut done = Vec::new();
     for round in 0..ROUNDS {
