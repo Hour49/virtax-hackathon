@@ -14,6 +14,7 @@ RUN = "evidence/golden-2/results/golden-2-2026-12-25-072530"
 SAID, STEPS, UPDATE = f"{WISH}.txt", f"{RUN}-steps.txt", f"{RUN}.txt"
 MIRA, IONA, CAI, ELIA = "missed-deadlines", "put-away", "this-week", "handed-in"
 SPEC, BUILDER, DATA = "docs/specs/05-update-tester.md", "docs/specs/04-wish-builder.md", "docs/specs/02-data-service.md"
+OKAY, WIDGET = "docs/specs/11-wish-okay.md", "docs/specs/12-wish-widget.md"
 ONE_FAILED = r"this-week: try {}, .*last failure .*\"/new-assignment\""
 
 
@@ -97,7 +98,14 @@ SENTENCES = {
     "Not open yet: others use Mira’s branch, each with a machine of their own, from the same tested start.": [("README.md", r"Sharing a version is not open yet")],
     "With an update, Mira’s wish comes along, written again and tested again.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, ok(f"{MIRA}: did it come along: wanted and got 'yes'"))],
     "Mira said no. The copy is gone, and Mira’s app is as it was.": [(BUILDER, r"\*\*No:\*\* the trial, its fork and its small records are removed")],
-    "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run, outside of our server.": [("README.md", r"Mira's hasn't: for our update runs it was built before, outside of our server"), (UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Only test programs have made wishes or updates on virtax, no person yet")],
+    "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before that run, outside of our server and without “Is it okay?”. No wish has gone through this button on virtax yet, and “Show us the place” is planned.": [("README.md", r"Mira's hasn't: for our update runs it was built before, outside of our server"), (UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Only test programs have made wishes or updates on virtax, no person yet"), (OKAY, r"All of those wishes were made before this step"), (WIDGET, r"part 1 is built and has run offline only"), (WIDGET, r"Part 2 is a plan")],
+    # The wish check
+    "An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.": [(OKAY, r"say no to a wish that is meant to do harm, before anything is built for it"), (OKAY, r"the person always reads ours")],
+    "An AI looks at your words, before anything is built. It gets no code and no data of the app.": [(OKAY, r"\*\*no code, no names and no rows\*\*")],
+    "It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.": [("docs/KNOWN.md", r'"Is it okay\?" is the first wall and never the only one'), ("docs/KNOWN.md", r"it can be fooled: by a harmful wish in friendly words"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
+    "You read why, you can say it another way, and nothing is built.": [(OKAY, r'the form with their words and "Say it another way"'), (OKAY, r"\*\*Without an answer, nothing is built\.\*\*")],
+    "Nobody reads the code. So we check the wish before, and lock in the code after.": [(OKAY, r"so the closed machine, the one door to the data, the test and the person's yes stay as they are")],
+    "An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.": [(OKAY, r"It can be fooled, so it is the first wall and never the only one"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
     # The diagram (src/phases.ts)
     "virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.": [("README.md", r"a snapshot\]\(crates/updates/src/copy/mod\.rs\) of the running database with its memory\. A \*fork\* is a new machine that goes on from there")],
     "Our server takes the sentence. The app is not touched.": [(SAID, ok("parent-1 still uses the main app, and tries exactly their wish"))],
@@ -167,7 +175,7 @@ SENTENCES = {
 
 
 def phases_ts():
-    """src/phases.ts, without the words of the wish check as long as it isn't merged: they are ready, and nobody sees them."""
+    """src/phases.ts, without the words of the wish check when it is switched off: then nobody sees them."""
     text = (HERE / "src/phases.ts").read_text(encoding="utf-8")
     setting = re.search(r"export const OKAY_IS_IN: boolean = (true|false)$", text, re.M).group(1)
     without, n = re.subn(r"(?s)// The words of the wish check: begin\n.*?// The words of the wish check: end\n", "", text)
@@ -184,8 +192,8 @@ def on_the_page():
         for quote, words in re.findall(r"\b(?:see|behind|says): (['`])(.+?)\1(?=,\n| \}|, lit)", text):
             found.append(re.sub(r"\$\{.+?\}(?!\])", "{}", words) if quote == "`" else words)
     text = phases_ts()
-    phases = re.findall(r"\b(?:says|what|why|fails): '([^']+)'", text)
-    found += [*phases, *re.findall(r"export const NOTHING_LEFT = '([^']+)'", text), *re.findall(r"export const MADE = `([^$`]+)\$", text)]
+    phases = re.findall(r"\b(?:says|what|why|fails|title|text): '([^']+)'", text)
+    found += [*phases, *re.findall(r"export const NOTHING_LEFT = '([^']+)'", text), *re.findall(r"export const MADE = '([^']+)'", text)]
     text = (HERE / "index.html").read_text(encoding="utf-8")
     plain = [re.sub(r"<[^>]+>", "", inside).strip() for inside in re.findall(r"<(?:p|h1)\b[^>]*>(.*?)</(?:p|h1)>", text, re.S)]
     found += re.findall(r'<details class="more"><summary>(.*?)</summary>', text)
