@@ -9,7 +9,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
 | `apps/control/tests/whole-wish.sh people` | `control`'s own wiring, Postgres, the class app and Chromium. Containers stand in for virtax, and the AI's answers are stored ones. The "no" to the wish that has to be stopped is one that we wrote ourselves | By hand, some minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed. [The film run](#the-film-run-of-28-december), with a teacher and an update, is counted apart: one run, passed |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, three to four minutes. **Five runs, on 24, 25 and 28 December 2026, with two sentences. All five passed.** With `APP=team-app` it runs [the second app](../team-app-wishes/README.md#on-virtax): two runs on 28 December, the first one failed and the second one passed. The film run, with a teacher and an update, is counted apart: two runs on 28 December, [the first](#the-film-run-of-28-december) and [the second](#the-second-film-run-of-28-december), both passed |
 
 ## Somebody else uses the change (spec 13)
 
@@ -71,6 +71,23 @@ It counts neither with the five runs below nor with the update runs of [golden p
 - **What it doesn't show:** the owner's page, somebody who says no, or a wish that is stopped. Nobody opened the two cards about the AI's decisions.
 
 [The trial](results/film-2026-12-28-185502/shots/02-teacher-1-tries.png), [their own app](results/film-2026-12-28-185502/shots/04-teacher-1-own.png), [after the update](results/film-2026-12-28-185502/shots/06-teacher-1-after-the-update.png), and [the other kept files](results/film-2026-12-28-185502).
+
+### The second film run of 28 December
+
+**Run on virtax once more, and passed,** at commit `50d5b60a`, from 20:32:54 UTC, 460 seconds: 40 checks of the script and 16 in Chromium, 0 failed ([output](results/film-2026-12-28-203254.txt),
+[the wishes with their tests and code](results/film-2026-12-28-203254-wishes.json)). The sentence, the people and the way are those of the first film run. We ran it again because the panel had got other words since then, and the film should show those.
+Both runs count, and both apart from the others. The AI was asked everything anew: 5 questions, 0.65 dollars at list prices.
+
+- **It went as before.** The wish was ready at the first try, 70 seconds after "Send", and its page names the same five pupils, and not `pupil-5`. The update broke the code, because it read the field `deadline`, and the AI wrote it again in one try.
+  A page looked different, and the owner, a program, said yes to it. We knew that this would happen, and our guess in the output was right.
+- **No save was lost:** each of 16 answered saves was there once, and none waited longer than 190 ms. `pupil-3` had the normal app before, during and after, without a trace of the wish.
+- **The page is a new one, and has the old mistake:** with two tasks that have the same deadline it can leave a pupil out ([KNOWN.md](../../docs/KNOWN.md)). We read that in its code. It counts late work as missed too, and says so.
+- **[The film](results/film-2026-12-28-203254.mp4)** is the tab of `teacher-1`, 206 seconds, uncut, at its real times. A test program types and clicks, and our script draws the pointer. In its seconds: "Send" at 4.9, ready at 75.2, "Try it" at 77.7, "Keep it" at 84.0, the update begins at 89.4, and
+  the bar tells of it at 199.2. After "Try it" the bar of our older page stands there for one picture (17 ms), and after a click the place of the app is white for up to 0.4 seconds. [The times of all its pictures](results/film-2026-12-28-203254/film-times.txt) are stored, and the 4,584 pictures are not.
+  We looked at 16 pictures of the film, from the first letter to the page after the update.
+- **What it doesn't show:** the same as the first one. The panel says that the AI decided 3 things, and nobody opened them.
+
+[The trial](results/film-2026-12-28-203254/shots/02-teacher-1-tries.png), [their own app](results/film-2026-12-28-203254/shots/04-teacher-1-own.png), [after the update](results/film-2026-12-28-203254/shots/06-teacher-1-after-the-update.png), and [the other kept files](results/film-2026-12-28-203254).
 
 ### The run of 25 December
 

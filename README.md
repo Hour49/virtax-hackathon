@@ -16,12 +16,12 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 ## What it does
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls).
-On virtax, Mira's wish went this whole way and through an update [once](evidence/golden-1/results/film-2026-12-28-185502.txt), counted apart from [those below](#what-ran-and-what-didnt-pass).
+On virtax, Mira's wish went this whole way and through an update [twice](evidence/golden-1/README.md#the-second-film-run-of-28-december), counted apart from [those below](#what-ran-and-what-didnt-pass).
 
 ### A wish
 
 1. **Ask.** Mira writes one sentence.
-2. **Checking your wish.** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our two newest wish runs had it.
+2. **Checking your wish.** An AI reads it first and stops what looks meant to harm. It can be fooled, so it is never the only wall. We [measured it once](evidence/wish-okay/README.md), and only our newest wish runs had it.
 3. **The test first.** An AI turns it into [a test](crates/wishes/src/build/frozen.rs): what to click, and what has to appear. It has to fail on the app without the wish, or it proves nothing.
 4. **Build.** A second question to the AI [writes the change](crates/wishes/src/build/code.rs), tried in a virtual machine of its own on invented data. It isn't told what the test expects, or it could just print that. Three tries at most.
 5. **Try.** Mira gets a copy with real data. It can save only the wish's own small notes and ticks, so a no leaves nothing behind.
