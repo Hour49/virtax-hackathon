@@ -27,6 +27,7 @@ mod trial;
 mod watch;
 mod who_is_who;
 mod whose;
+mod widget;
 mod wish_news;
 mod words;
 

@@ -147,6 +147,7 @@ impl Starting {
                     list(&self.steps)
                 ),
                 frames: None,
+                script: None,
             },
         );
         for name in ["refresh", "retry-after"] {

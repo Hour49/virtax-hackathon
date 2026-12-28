@@ -158,7 +158,8 @@ class Person {
     this.isFilmed = Boolean(FILM) && this.name === YES;
     // The film of the teacher's wish is 1920 by 1080, as demo/film wants it.
     const height = this.isFilmed && wishesHerself ? 720 : 800;
-    this.context = await browser.newContext({ viewport: { width: 1280, height }, ...(this.isFilmed ? film.CONTEXT : {}) });
+    // They go the way without scripts: the pages on `manage`. Only the teacher with WIDGET=yes has the panel, and evidence/browser/widget.js is its own test.
+    this.context = await browser.newContext({ javaScriptEnabled: this.hasTheWidget, viewport: { width: 1280, height }, ...(this.isFilmed ? film.CONTEXT : {}) });
     this.open = await this.tab();
     await goes(this.open, app);
     await this.open.locator(`form[action="/sign-in"] [value="${this.name}"]`).click();
