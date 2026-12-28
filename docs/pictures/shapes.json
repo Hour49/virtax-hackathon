@@ -1,7 +1,7 @@
 {
  "about": "Written by shapes.mjs from site/src/one-tree.js and site/src/one-diagram.js: change those files, never this one. draw.py reads it. \"okay\" is the drawing with the phase \"Is it okay?\".",
  "from": {
-  "one-tree.js": "86a237a8e372d8ce06bfc88d020a46bd2cd69b1c7f1dffa1297008ec00efae1d",
+  "one-tree.js": "3ad065938186caea015dc33770c630a9457b6dd51c62ef76137f805c6731c80d",
   "one-diagram.js": "e200563320bdc83e421915f5ca53b246a6dd388fe1700625c52ae5f3e193cde5"
  },
  "tree": {
@@ -75,15 +75,15 @@
        "n": 2,
        "name": "Is it okay?",
        "above": true,
-       "x": 392.2,
-       "y": 469
+       "x": 397.3,
+       "y": 468.6
       },
       {
        "n": 3,
        "name": "The test first",
        "above": false,
-       "x": 337.8,
-       "y": 470
+       "x": 343.1,
+       "y": 470.8
       },
       {
        "n": 4,
@@ -188,15 +188,15 @@
        "n": 2,
        "name": "Is it okay?",
        "above": true,
-       "x": 392.2,
-       "y": 469
+       "x": 397.3,
+       "y": 468.6
       },
       {
        "n": 3,
        "name": "The test first",
        "above": false,
-       "x": 337.8,
-       "y": 470
+       "x": 343.1,
+       "y": 470.8
       },
       {
        "n": 4,
@@ -301,15 +301,15 @@
        "n": 2,
        "name": "Is it okay?",
        "above": true,
-       "x": 392.2,
-       "y": 469
+       "x": 397.3,
+       "y": 468.6
       },
       {
        "n": 3,
        "name": "The test first",
        "above": false,
-       "x": 337.8,
-       "y": 470
+       "x": 343.1,
+       "y": 470.8
       },
       {
        "n": 4,
@@ -414,15 +414,15 @@
        "n": 2,
        "name": "Is it okay?",
        "above": true,
-       "x": 392.2,
-       "y": 469
+       "x": 397.3,
+       "y": 468.6
       },
       {
        "n": 3,
        "name": "The test first",
        "above": false,
-       "x": 337.8,
-       "y": 470
+       "x": 343.1,
+       "y": 470.8
       },
       {
        "n": 4,
