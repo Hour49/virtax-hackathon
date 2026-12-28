@@ -98,7 +98,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
         Now::NoWish => {
             let first = Form {
                 label: WHAT,
-                example: around.role.map(example),
+                example: around.role.and_then(example),
                 ..Form::default()
             };
             form(&first, around) + SAFE
@@ -170,13 +170,14 @@ fn kept(apps: &[App]) -> &'static str {
     }
 }
 
-/// For the first wish.
-fn example(role: Role) -> &'static str {
-    match role {
+/// For the first wish. We don't know what somebody in an app package could want.
+fn example(role: Role) -> Option<&'static str> {
+    Some(match role {
         Role::Pupil => "Split long tasks into short steps and let me tick them off.",
         Role::Teacher => "Show me who has missed two deadlines in a row.",
         Role::Parent => "Show me one page with everything for this week.",
-    }
+        Role::Of(_) => return None,
+    })
 }
 
 /// What became of a wish (`told` is markup), and the form with its words, so that nobody has to type them twice.

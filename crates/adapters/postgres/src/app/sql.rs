@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use yours_core::access::Refusal;
 use yours_core::app::{
-    Asked, Contract, Does, Field, IdKind, Kind, List, Roles, Row, Source, Table, Word, Write,
+    Asked, Contract, Does, Field, IdKind, Kind, List, PEOPLE, Roles, Row, Source, Table, Word,
+    Write,
 };
 use yours_core::formats::release::OperationName;
 use yours_core::ids::PersonId;
@@ -32,6 +33,8 @@ pub struct OfTable {
     pub some: &'static str,
     /// The new row. Its answer is the id, or nothing if there is a row that it may not stand beside.
     pub insert: &'static str,
+    /// Every row.
+    pub all: &'static str,
     /// The rows of the package. Only for an empty database.
     pub fill: &'static str,
 }
@@ -89,6 +92,11 @@ impl AppSql {
     pub fn table(&self, table: &Word) -> Result<OfTable, StoreError> {
         let found = self.tables.get(table).copied();
         found.ok_or_else(|| super::damaged("a table is not in the contract"))
+    }
+
+    pub fn everybody(&self) -> Result<&'static str, StoreError> {
+        let people = Word::new(PEOPLE).map_err(super::damaged)?;
+        Ok(self.table(&people)?.all)
     }
 
     pub fn list(&self, asked: &Asked) -> Result<(&List, &'static str), DataError> {
@@ -189,6 +197,7 @@ impl OfTable {
             some: fixed(format!(
                 "SELECT to_jsonb(r) AS row FROM {table} r WHERE id = ANY ($1::text[]::{kind}[])"
             )),
+            all: fixed(format!("SELECT to_jsonb(r) AS row FROM {table} r")),
             insert: fixed(format!(
                 "INSERT INTO {table} ({fields})
                  SELECT {fields} FROM jsonb_populate_record(NULL::{table}, $1::jsonb)

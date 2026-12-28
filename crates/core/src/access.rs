@@ -9,14 +9,51 @@ use crate::machine::{MachineRecord, MachineState, Purpose};
 use crate::serves::{AppVersion, Serves, World};
 use crate::time::Time;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
-/// What somebody is in the school. It comes from the live database, never from a form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// What somebody is in the app. It comes from the live database, never from a form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Pupil,
     Teacher,
     Parent,
+    /// In an app package (spec 10).
+    #[serde(untagged, deserialize_with = "no_words")]
+    Of(RoleWords),
+}
+
+/// All that somebody is in the groups of an app package, in the order of the alphabet: `admin, guest`. Whoever is in no
+/// group is nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct RoleWords(&'static str);
+
+impl RoleWords {
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// Only the store knows such a role. A file can't bring one.
+fn no_words<'de, D: serde::Deserializer<'de>>(_: D) -> Result<RoleWords, D::Error> {
+    Err(serde::de::Error::custom("not a role of the class app"))
+}
+
+impl Role {
+    /// The words are those of one contract, so there are only a few such sets, and each is kept once.
+    pub fn of(words: &BTreeSet<String>) -> Self {
+        static KNOWN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let words = words.join(", ");
+        let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        let found = known.get(words.as_str()).copied();
+        Self::Of(RoleWords(found.unwrap_or_else(|| {
+            let words: &'static str = Box::leak(words.into_boxed_str());
+            known.insert(words);
+            words
+        })))
+    }
 }
 
 /// What one person uses now, and what they are trying. One row of the live database.

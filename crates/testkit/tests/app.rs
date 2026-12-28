@@ -19,7 +19,8 @@ fn setup() -> suite::app::Setup {
     suite::app::Setup {
         app: fake.clone(),
         live: fake.clone(),
-        state: fake,
+        state: fake.clone(),
+        names: fake,
         test_world,
     }
 }

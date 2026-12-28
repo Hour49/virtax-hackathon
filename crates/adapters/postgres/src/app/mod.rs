@@ -15,8 +15,8 @@ use crate::v1::release::{hold_gate, live_release};
 use crate::v1::repeats::{Claimed, Name};
 use serde_json::{Value, json};
 use sql::{as_text, parameters};
-use std::collections::{BTreeMap, BTreeSet};
-use yours_core::access::{Arrived, Refusal, Trial};
+use std::collections::BTreeMap;
+use yours_core::access::{Arrived, Refusal, Role, Trial};
 use yours_core::app::{
     AppRead, AppWrite, Asked, Facts, NotDone, PEOPLE, Plan, Roles, Row, Word, has_room,
 };
@@ -53,11 +53,11 @@ fn people() -> Result<Word, StoreError> {
 }
 
 /// What this person is. `None`: nobody has this ID.
-pub(crate) async fn roles_of(
+pub(crate) async fn role(
     tx: &Tx,
     app: &AppSql,
     person: &PersonId,
-) -> Result<Option<BTreeSet<String>>, StoreError> {
+) -> Result<Option<Role>, StoreError> {
     let person = person.as_str().to_owned();
     if some(tx, app, &people()?, &[person.clone().into()])
         .await?
@@ -66,7 +66,27 @@ pub(crate) async fn roles_of(
         return Ok(None);
     }
     let roles = roles(tx, app, std::slice::from_ref(&person)).await?;
-    Ok(Some(roles.words(&person)))
+    Ok(Some(Role::of(&roles.words(&person))))
+}
+
+/// Everybody in the app. An error says nothing about whom it is about.
+pub(crate) async fn names(tx: &Tx, app: &AppSql) -> Result<BTreeMap<PersonId, String>, StoreError> {
+    let people = rows(tx, app.everybody()?, &[]).await?;
+    if people.is_empty() {
+        return Err(damaged("there is nobody in the app"));
+    }
+    let text = |row: &Row, field: &str| {
+        let text = row.get(field).and_then(Value::as_str).map(str::to_owned);
+        text.ok_or_else(|| damaged("a person has no ID or no name"))
+    };
+    let names = people.iter().map(|row| {
+        let id = PersonId::new(text(row, "id")?);
+        Ok((
+            id.map_err(|_| damaged("a person has an ID that is none"))?,
+            text(row, "name")?,
+        ))
+    });
+    names.collect()
 }
 
 pub(crate) async fn read(

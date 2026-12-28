@@ -757,9 +757,11 @@ impl Names for FakeLive {
         Box::pin(async move {
             self.plain_read(LiveCall::Names, world, |database| {
                 let people = database.school.people.iter();
-                let names: BTreeMap<_, _> = people
-                    .map(|one| (one.id.clone(), one.name.clone()))
-                    .collect();
+                let people = people.map(|one| (one.id.clone(), one.name.clone()));
+                let names: BTreeMap<_, _> = match &database.app {
+                    Some(app) => app.names(),
+                    None => people.collect(),
+                };
                 if names.is_empty() {
                     let why = "there is nobody in the school".to_owned();
                     return Err(StoreError::Damaged { why });
@@ -794,18 +796,6 @@ impl AppStore for FakeLive {
         Box::pin(async move {
             self.transaction(Some(LiveCall::Save), from.world(), |database| {
                 database.save_app(from, step, write, now)
-            })
-        })
-    }
-
-    fn roles<'a>(
-        &'a self,
-        world: &'a World,
-        person: &'a PersonId,
-    ) -> Answer<'a, Option<BTreeSet<String>>, StoreError> {
-        Box::pin(async move {
-            self.plain_read(LiveCall::Role, world, |database| {
-                Ok(database.app()?.roles_of(person))
             })
         })
     }
@@ -902,7 +892,10 @@ impl LiveStore for FakeLive {
     ) -> Answer<'a, Option<Role>, StoreError> {
         Box::pin(async move {
             self.plain_read(LiveCall::Role, world, |database| {
-                Ok(database.school.role(person))
+                let Some(app) = &database.app else {
+                    return Ok(database.school.role(person));
+                };
+                Ok(app.roles_of(person).map(|words| Role::of(&words)))
             })
         })
     }

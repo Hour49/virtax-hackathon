@@ -136,6 +136,8 @@ async fn app_data(
                 Role::Pupil => (vec![who.to_owned()], None),
                 Role::Parent => (children, None),
                 Role::Teacher => (Vec::new(), Some(who)),
+                // Nobody in the class app has one.
+                Role::Of(_) => return Err(DataError::Refused(Refusal::AppRule)),
             };
             let one_more = most + 1;
             let params: [Param<'_>; 5] = [&pupils, &teacher, &assignment, &pupil, &one_more];

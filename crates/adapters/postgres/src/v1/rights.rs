@@ -91,7 +91,7 @@ async fn may_send(tx: &Tx, who: &str, role: Role, new: &NewMessage) -> Result<bo
             Ok(teaches(tx, who, about).await?
                 && (to == about || holds(tx, sql, &[&to, &about]).await?))
         }
-        Role::Parent => Ok(false),
+        Role::Parent | Role::Of(_) => Ok(false),
     }
 }
 

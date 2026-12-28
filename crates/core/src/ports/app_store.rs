@@ -1,15 +1,14 @@
 //! The data of an app package (spec 10). It is the same database as the one of `LiveStore`: the same gate, the same row
-//! for each person, the same small records and the same record of repeated saves.
+//! for each person, the same small records and the same record of repeated saves. `LiveStore::role` and `Names` know
+//! the people of the package.
 
-use super::live::{DataError, Saved, StoreError};
+use super::live::{DataError, Saved};
 use crate::Answer;
 use crate::access::Arrived;
 use crate::app::{AppRead, AppWrite};
-use crate::ids::{PersonId, SaveStep};
-use crate::serves::World;
+use crate::ids::SaveStep;
 use crate::time::Time;
 use serde_json::Value;
-use std::collections::BTreeSet;
 
 /// A store has one contract from its start on. An operation that isn't in it is refused with `OperationNotAllowed`.
 pub trait AppStore: Send + Sync {
@@ -32,11 +31,4 @@ pub trait AppStore: Send + Sync {
         write: &'a AppWrite,
         now: Time,
     ) -> Answer<'a, Saved, DataError>;
-
-    /// What this person is, over all their groups. `Ok(None)`: we don't know this person.
-    fn roles<'a>(
-        &'a self,
-        world: &'a World,
-        person: &'a PersonId,
-    ) -> Answer<'a, Option<BTreeSet<String>>, StoreError>;
 }

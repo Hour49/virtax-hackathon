@@ -3,7 +3,7 @@
 use crate::pages::{ActivePage, PageEnd, Pages, SaveUncertain};
 use crate::pass::{Key, authentic, sign};
 use crate::saves::Saves;
-use crate::watch::{Note, Watch, Watched, name_of};
+use crate::watch::{Note, Watch, Watched, name_in_app, name_of};
 use crate::{Error, Operation, Output};
 use std::fmt;
 use std::pin::Pin;
@@ -16,6 +16,7 @@ use yours_core::access::{Arrival, Arrived, Refusal, Wishes, check_arrival};
 use yours_core::formats::pass::Pass;
 use yours_core::ids::{FormId, MachineId, RequestId, VersionId};
 use yours_core::machine::MachineRecord;
+use yours_core::ports::app_store::AppStore;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::LiveStore;
 use yours_core::ports::system::Clock;
@@ -33,6 +34,8 @@ pub struct Access {
     clock: Arc<dyn Clock>,
     ledger: Arc<dyn Ledger>,
     live: Arc<dyn LiveStore>,
+    /// The same store, if it has an app package.
+    app: Option<Arc<dyn AppStore>>,
     pages: Pages,
     saves: Saves,
     most_running: usize,
@@ -58,10 +61,17 @@ impl Access {
             clock,
             ledger,
             live,
+            app: None,
             pages: Pages::new(pages),
             saves: Saves::default(),
             most_running: MOST_RUNNING,
         }
+    }
+
+    /// The data are those of an app package. Without it, each request for them is refused.
+    pub fn with_app(mut self, app: Arc<dyn AppStore>) -> Self {
+        self.app = Some(app);
+        self
     }
 
     /// The time by which it decides.
@@ -141,7 +151,8 @@ impl Access {
     ) -> Answer<'a, Output, Error> {
         let name = match operation {
             Operation::Read(read) | Operation::ReadV2(read) => name_of(read),
-            Operation::Save { .. } | Operation::SaveV2 { .. } => {
+            Operation::ReadApp { read, .. } => name_in_app(read),
+            Operation::Save { .. } | Operation::SaveV2 { .. } | Operation::SaveApp { .. } => {
                 return Box::pin(self.save(machine, pass, operation, time_is_up));
             }
         };
@@ -263,10 +274,10 @@ impl Access {
         let machine = self.ledger.machine(machine).await?;
         let now = self.clock.now();
         let form = match operation {
-            Operation::Read(_) | Operation::ReadV2(_) => None,
-            Operation::Save { form, step, .. } | Operation::SaveV2 { form, step, .. } => {
-                Some((form, *step))
-            }
+            Operation::Read(_) | Operation::ReadV2(_) | Operation::ReadApp { .. } => None,
+            Operation::Save { form, step, .. }
+            | Operation::SaveV2 { form, step, .. }
+            | Operation::SaveApp { form, step, .. } => Some((form, *step)),
         };
         let saves = form.is_some();
         let names = pass.map(|pass| &pass.request);
@@ -327,6 +338,11 @@ impl Access {
         })
     }
 
+    fn app(&self) -> Result<&dyn AppStore, Error> {
+        let app = self.app.as_deref();
+        app.ok_or(Error::Refused(Refusal::OperationNotAllowed))
+    }
+
     /// The store checks lines 5 to 7 itself.
     async fn act(
         &self,
@@ -351,6 +367,14 @@ impl Access {
                 let saved = self.live.save_v2(arrived, *step, write, now).await;
                 saved.map(Output::Saved).map_err(Error::from_save)
             }
+            Operation::ReadApp { read, .. } => {
+                let value = self.app()?.read_app(arrived, read, now).await;
+                value.map(Output::Read).map_err(Error::from_read)
+            }
+            Operation::SaveApp { step, write, .. } => {
+                let saved = self.app()?.save_app(arrived, *step, write, now).await;
+                saved.map(Output::Saved).map_err(Error::from_save)
+            }
         }
     }
 }
@@ -370,7 +394,7 @@ fn say_if_refused(
 /// One line for a read that was given up. The store knows more than `database`, and says it in the span.
 fn say_what_took_so_long(
     machine: &MachineId,
-    operation: &'static str,
+    operation: &str,
     began: Instant,
     store_asked: Option<&Instant>,
 ) {
