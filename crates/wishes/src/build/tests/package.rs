@@ -168,3 +168,22 @@ fn a_wish_hears_about_the_contract_of_the_live_release() {
         }
     }
 }
+
+/// The image of a first release can come from the settings, and nobody has written it down then. With the next contract
+/// beside the first one, a wish still has to find its words.
+#[test]
+fn a_wish_goes_on_if_nobody_has_written_the_first_release_down() {
+    let next = Package {
+        number: ContractVersion::try_from(2).unwrap(),
+        ..package()
+    };
+    let answers = vec![
+        Recording::new("app-wish-check", CHECK),
+        Recording::new("app-wish-code", CODE),
+    ];
+    let setup = Setup::new(app(), answers, honest);
+    let ports = setup.fakes.ports(setup.checks(), Arc::new(NoHook));
+    let builder = Builder::for_package(ports, settings(), package(), vec![next]).unwrap();
+    let end = run(builder.start(wish()));
+    assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+}

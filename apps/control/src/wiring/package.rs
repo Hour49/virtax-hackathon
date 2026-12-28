@@ -174,7 +174,7 @@ impl AppPackage {
         release: &ReleaseId,
         releases: &dyn Releases,
     ) -> Result<Vec<Migration>, ReleaseError> {
-        // The image of a first release can come from the settings, and nobody has written it down then.
+        // The image of a first release can come from the settings, and nobody has written it down then. It has the first contract.
         if self.contracts.steps().next().is_none() {
             return Ok(Vec::new());
         }
@@ -182,7 +182,10 @@ impl AppPackage {
         let mut changes = Vec::new();
         let mut next = Some(release.clone());
         while let Some(id) = next {
-            let release = releases.release(&id).await?;
+            let release = match releases.release(&id).await {
+                Err(ReleaseError::Missing) => break,
+                release => release?,
+            };
             if release.contract == first {
                 break;
             }

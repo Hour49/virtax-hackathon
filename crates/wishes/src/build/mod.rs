@@ -299,8 +299,12 @@ impl Tools {
         if self.later.is_empty() {
             return Ok(&self.app);
         }
-        let release = self.ports.releases.release(release).await?;
-        Ok(self.in_contract(release.contract))
+        match self.ports.releases.release(release).await {
+            Ok(release) => Ok(self.in_contract(release.contract)),
+            // As in `known`: nobody has written the first release down.
+            Err(ReleaseError::Missing) => Ok(&self.app),
+            Err(error) => Err(error),
+        }
     }
 }
 
