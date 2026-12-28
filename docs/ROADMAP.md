@@ -2,7 +2,7 @@
 
 From an empty repo to the submission, and on to everything in the spec. Dates are plans, not promises. Each step ends in something that runs.
 
-**This is the plan of 24 December 2026.** What came of each step stands in the last column of the first table, as of 28 December.
+**This is the plan of 24 December 2026.** What came of each step stands in the last column of the first table, as of 28 December. The days for making the repo public and for the first hand-in were changed on 28 December.
 
 **Fixed dates:** Pixelfed decision 27 December, submission 2 January 2027, 23:59 CET.
 
@@ -26,10 +26,10 @@ The risky questions come first. If private forks cost too much memory, we want t
 | **M1 One request** | Sun 27 Dec | Two people open the same address and get two different versions, from two forks on virtax, with their own data. **Golden path 3:** a hostile version gets nothing | W2-1 | Done, 24 Dec ([golden path 3](../evidence/golden-3/README.md)) |
 | **M2 A wish** | Mon 28 Dec | **Golden path 1:** from a sentence to an accepted version, others see the normal app | W2-12 | Done, 24 Dec ([golden path 1](../evidence/golden-1/README.md)) |
 | **M3 An update** | Wed 30 Dec | **Golden path 2:** the class app's second release: copy, rebuild, compare, switch. One version fails and its user is safe | W2-14, W2-11 | Done, 24 Dec: run 8 was the first that passed ([golden path 2](../evidence/golden-2/README.md)) |
-| **M4 Sharing** | Thu 31 Dec, noon | One version is approved and shared, one person builds on top. Smart forks use the simple rule | W3-1, W3-3 | Reduced on 28 December: others can use one person's change, each in a machine of their own ([spec 13](specs/13-shared-branch.md)). Offline only so far. No shared machine, and nobody builds on top |
+| **M4 Sharing** | Thu 31 Dec, noon | One version is approved and shared, one person builds on top. Smart forks use the simple rule | W3-1, W3-3 | Reduced on 28 December: others can use one person's change, each in a machine of their own ([spec 13](specs/13-shared-branch.md)). Offline only so far, its one run on virtax is planned for 29 December. No shared machine, and nobody builds on top |
 | **Freeze** | Thu 31 Dec, 20:00 | No new features after this | | |
-| **M5 Proof** | Fri 1 Jan | All measurements and attacks are run and stored. README and video are finished. The repo is checked and public | W2-2, W3-4 to W3-10 | The attacks and golden path 3 are run and stored. The final measurements are open |
-| **Submit** | Fri 1 Jan, evening | A first complete hand-in. We may hand in again until the deadline, and the last one counts | | |
+| **M5 Proof** | Fri 1 Jan | All measurements and attacks are run and stored. README and video are finished. The repo is checked | W2-2, W3-4 to W3-10 | The attacks and golden path 3 are run and stored. The final measurements are open |
+| **Submit** | Sat 2 Jan, morning | The repo becomes public, and right after it a first complete hand-in. We may hand in again until the deadline, and the last one counts | | |
 | **Reserve** | Sat 2 Jan | Only fixes. The last hand-in by 18:00 | | |
 
 ## Can this work in ten days?

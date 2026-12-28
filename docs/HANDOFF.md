@@ -28,8 +28,9 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 - No times or speeds in public: virtax runs in a VM on a busy desktop PC. No promise about a power cut of the server: a save that we answered can be lost then, and nobody has measured how many.
 - A new stored run changes the counts. Change README, KNOWN.md, the website and `evidence/check-readme` in one batch. The README has at most 3,120 words.
 - Live runs: one at a time, only when the orchestrator says so. After a red run there is no second try before its cause is known. No live run starts on the ledger of an older program.
+- No second Ctrl-C in a live script: not all of them ignore it while they clean up, and then machines stay behind. After an update run, `evidence/history/check.py` looks for saves that somebody saw missing. `golden-2-live.sh` asks it by itself, for any other update run do it by hand.
 - Only a person confirms a renamed label in `releases/*/release.json`, never an agent.
-- The AI for wishes is `claude -p`, for the owner's own wishes only. The prompt of the wish check stays as it is until after the event.
+- The AI for wishes is `claude -p`, for the owner's own wishes only. All of today's prompts stay as they are until after the event.
 - A shared version is the picked wish itself, each person has a machine of their own, and an update ends every approval. Nobody builds on somebody else's wish.
 - Our code is under Apache-2.0, all of `experiments/pixelfed` under AGPL-3.0-only.
 
@@ -40,7 +41,7 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 | 29 December, after the film take | The one run of the shared branch, at 50d5b60a, when the orchestrator says so. 30 December, 08:00 to 11:15, is only the reserve. Its result goes into the table above |
 | 31 December, noon | The final film. It needs the owner's yes. Then the page for it (#505) and the README's still with the link (#503, in place of "Missing: the video") |
 | 31 December, 20:00 | Freeze. After it only fixes |
-| 2 January, morning | The repository becomes public (#261, which takes this file out). "Public on 2 January" leaves the website, GitHub's description changes, and the first hand-in follows at once |
+| 2 January, morning | The repository becomes public (#261, which takes this file out and is not merged before that day). "Public on 2 January" leaves the website, GitHub's description changes, and the first hand-in follows at once |
 | 2 January, 23:59 CET | The end. The last hand-in counts |
 
 - **Only the owners can do it:** make the repository public, upload the film, fill in the form, and give the registered team name and an email address. They also confirm that AI agents wrote most of the code and that none was copied in.
