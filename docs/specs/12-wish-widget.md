@@ -115,7 +115,7 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 7. Every other address there is answered by our router too: "We don't know a name for this place."
 8. **Without a place, the words go to the AI to the letter as typed.** So stored answers stay valid. With one, the line stands in front of them and is part of the wish.
 
-**Which name.** The list is `names.json` (or the class app's `app-names.json`) with the renames of the live release.
+**Which name.** The list is `names.json` (or the class app's `app-names.json`) with the renames of the live release. For the class app, four more texts are names only here (`ONLY_TO_POINT_AT` in `wiring/releases.rs`), so that its Home has places. They are not in `app-names.json`, because that file is part of the questions to the AI.
 
 | What stands there | The name |
 |---|---|
