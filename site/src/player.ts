@@ -35,7 +35,7 @@ export class Player {
     this.playing = true; this.#last = performance.now(); cancelAnimationFrame(this.#frame)
     const tick = (now: number): void => {
       if (!this.playing) return
-      const before = momentAt(this.p), slow = this.auto && before.beat.turn && before.t > 0.8 ? 0.3 : 1, dt = Math.min(0.05, (now - this.#last) / 1000) * slow
+      const before = momentAt(this.p), slow = this.auto && before.beat.turn && before.t > 0.8 ? 0.3 : 1, dt = Math.max(0, Math.min(0.05, (now - this.#last) / 1000)) * slow
       this.#last = now
       let p = this.p + dt / before.beat.seconds
       const stop = this.auto ? Infinity : before.index + (before.beat.turn && this.#passed < before.index ? 0.9 : 1)
