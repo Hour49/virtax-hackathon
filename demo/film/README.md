@@ -13,6 +13,7 @@ second is the same picture in every render. The cut of 25 December is still made
 | `assets/world.css`, `assets/world.js` | The picture that every scene shares: sky, ground line, earth, strips, windows, machines, wood and leaves |
 | `compositions/hook.html` | 0:00 to 0:15: four windows, then the ground line goes up and their machines come out |
 | `compositions/worlds.html` | One moment of the update: step 115 of run 16, with the five worlds of a comparison |
+| `tools/worlds.py` | `STORY.json HOOK.html OUT.html`: writes `compositions/worlds.html` for one step of the ledger, and refuses if the step is not the five worlds of Mira's second try |
 | `assets/pages/run16/` | Ten pictures of pages that run 16 stored |
 | `assets/fonts/` | Familjen Grotesk, Patrick Hand and JetBrains Mono, each with its licence (OFL 1.1) |
 
@@ -24,7 +25,8 @@ second is the same picture in every render. The cut of 25 December is still made
   for that one person. The people in that run are test programs.
 - **The numbers in `worlds.html`** (168 machines, 86 made and 16 running at step 115, and which five worlds those
   are) are read from that run's ledger, through the `story.json` that the website's branch makes from it. They were
-  typed into the scene by a script on 28 December. A reader of our own with a test comes with the full cut.
+  written into the scene by `tools/worlds.py` on 28 December. The verdict under the five worlds ("looks different", and the
+  owner was asked) is that run's. Which step differed in which world is not drawn: the run stored no such line for the old app twice.
 - **Colours and type** are the website's (`site/src/tokens.json` in its branch). Colour says whose a thing is, shape
   says what it is: a rounded square is an app's machine, a cylinder a database, an outline alone a snapshot.
 - **Everything below the ground line is a drawing,** and every scene says so in its lower left corner.
@@ -43,4 +45,4 @@ The tool reports its use to its maker unless `HYPERFRAMES_NO_TELEMETRY=1` is set
 when it is rendered.
 
 Checked on 28 December 2026 on a desktop PC: `check` says ok with no error and one warning (a long file), and the
-three stills were looked at.
+stills were looked at: eight across the opening, twelve through the rise of the ground, and one of the update.

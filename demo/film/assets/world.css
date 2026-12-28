@@ -22,6 +22,8 @@
   color: var(--on-earth);
   overflow: hidden;
   z-index: 5;
+  /* the cut edge of the ground */
+  border-top: 8px solid var(--earth-3);
 }
 .wt-earth svg,
 .wt-above svg {
@@ -93,15 +95,6 @@
   font-size: 25px;
   font-weight: 700;
   color: var(--on-sky);
-}
-/* a snapshot: an outline alone */
-.wt-pt {
-  position: absolute;
-  width: 216px;
-  height: 216px;
-  border: 4px dashed;
-  border-radius: 34px;
-  z-index: 1;
 }
 /* the one line of words of a shot */
 .wt-line {

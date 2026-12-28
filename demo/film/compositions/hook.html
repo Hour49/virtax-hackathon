@@ -1,6 +1,7 @@
 <!-- 0:00 to 0:15. "What you see": four windows with the pages that run 16 stored. Then the ground line goes up,
-     and "Behind it" shows the machines under them. The pictures are made by evidence/site/pictures.sh from
-     evidence/golden-2/results/golden-2-2026-12-25-072530-shown/. What is below the ground line is a drawing. -->
+     the windows sink into it up to their heads, and "Behind it" shows the machine under each of them. The pictures
+     are made by evidence/site/pictures.sh from evidence/golden-2/results/golden-2-2026-12-25-072530-shown/.
+     What is below the ground line is a drawing. -->
 <template>
   <style>
     #root {
@@ -11,18 +12,16 @@
       left: 1446px;
       top: 104px;
     }
-    #hk-line-behind {
+    #hk-line-behind,
+    #hk-title {
       left: 1404px;
       top: 138px;
     }
-    #hk-forks {
-      position: absolute;
-      left: 430px;
-      top: 196px;
-      width: 200px;
-      font-size: 24px;
-      line-height: 1.2;
-      color: var(--on-earth-quiet);
+    #hk-on {
+      margin-top: 6px;
+    }
+    .hk-m {
+      top: 120px;
     }
   </style>
   <div id="root" class="wt-scene" data-composition-id="hook" data-width="1920" data-height="1080">
@@ -83,72 +82,79 @@
 
     <div id="hk-earth" class="wt-earth">
       <svg id="hk-under" width="1920" height="830" viewBox="0 0 1920 830" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <defs>
-          <clipPath id="hk-grow"><rect id="hk-grow-r" x="0" y="0" width="1920" height="0" /></clipPath>
-        </defs>
-        <!-- our server lies right under the ground line -->
-        <g id="hk-server">
-          <rect x="0" y="0" width="1920" height="62" fill="#2a2e55" />
-          <text x="56" y="42" font-size="30" font-weight="700" fill="#eceffa">our server</text>
-          <text x="1864" y="42" font-size="26" fill="#b3b9da" text-anchor="end">sends each person to their own version</text>
-        </g>
-        <g id="hk-doorman">
-          <rect x="120" y="436" width="1680" height="50" rx="10" fill="#383d6b" />
-          <rect x="924" y="430" width="72" height="62" fill="#1e2140" />
-          <path d="M924 436 V486 M996 436 V486" stroke="#eceffa" stroke-width="4" />
-          <text x="150" y="471" font-size="28" font-weight="700" fill="#eceffa">the doorman</text>
-          <text x="1770" y="471" font-size="26" fill="#b3b9da" text-anchor="end">one door to the data</text>
+        <g id="hk-deep">
+          <g id="hk-doorman">
+            <rect x="120" y="436" width="1680" height="50" rx="10" fill="#383d6b" />
+            <rect x="924" y="430" width="72" height="62" fill="#1e2140" />
+            <path d="M924 436 V486 M996 436 V486" stroke="#eceffa" stroke-width="4" />
+            <text x="150" y="471" font-size="28" font-weight="700" fill="#eceffa">the doorman</text>
+            <text x="1770" y="471" font-size="26" fill="#b3b9da" text-anchor="end">one door to the data</text>
+          </g>
+          <path class="wt-wood" id="hk-thin-door" data-w="20,16" data-fill="#6fb1f7" d="M960 436 C 956 468 964 496 960 532" />
+          <g id="hk-db">
+            <path d="M800 548 V648 A160 30 0 0 0 1120 648 V548 Z" fill="#6fb1f7" />
+            <ellipse cx="960" cy="548" rx="160" ry="30" fill="#6fb1f7" stroke="#1e2140" stroke-width="4" />
+            <text x="960" y="630" font-size="30" font-weight="700" fill="#1b2340" text-anchor="middle">the database</text>
+          </g>
         </g>
         <!-- the tree goes on below: a root to the machine of each version, and thin ones to the one door -->
-        <g clip-path="url(#hk-grow)">
-          <path class="wt-wood" data-w="16,7" data-fill="#5cc8a8" d="M944 20 C 900 130 430 30 288 124" />
-          <path class="wt-wood" data-w="16,7" data-fill="#f2b134" d="M950 30 C 930 100 770 56 728 124" />
-          <path class="wt-wood" data-w="16,7" data-fill="#a394f2" d="M970 30 C 990 100 1150 56 1192 124" />
-          <path class="wt-wood" data-w="64,24" data-fill="#f4f7f8" d="M960 0 C 956 44 964 86 960 126" />
-          <path class="wt-wood" data-w="9,5" data-fill="#5cc8a8" d="M288 330 C 296 440 780 350 944 438" />
-          <path class="wt-wood" data-w="9,5" data-fill="#f2b134" d="M728 330 C 734 396 910 376 952 438" />
-          <path class="wt-wood" data-w="9,5" data-fill="#a394f2" d="M1192 330 C 1186 396 1010 376 968 438" />
-          <path class="wt-wood" data-w="14,9" data-fill="#f4f7f8" d="M960 330 C 958 366 962 402 960 438" />
-          <path class="wt-wood" data-w="20,16" data-fill="#6fb1f7" d="M960 436 C 956 468 964 496 960 532" />
-        </g>
-        <g id="hk-db">
-          <path d="M800 548 V648 A160 30 0 0 0 1120 648 V548 Z" fill="#6fb1f7" />
-          <ellipse cx="960" cy="548" rx="160" ry="30" fill="#6fb1f7" stroke="#1e2140" stroke-width="4" />
-          <text x="960" y="630" font-size="30" font-weight="700" fill="#1b2340" text-anchor="middle">the database</text>
+        <path class="wt-wood" data-grows="hk-root-elia" data-w="16,7" data-fill="#5cc8a8" d="M944 20 C 900 130 430 30 288 124" />
+        <path class="wt-wood" data-grows="hk-root-mira" data-w="16,7" data-fill="#f2b134" d="M950 30 C 930 100 770 56 728 124" />
+        <path class="wt-wood" data-grows="hk-root-cai" data-w="16,7" data-fill="#a394f2" d="M970 30 C 990 100 1150 56 1192 124" />
+        <path class="wt-wood" data-grows="hk-root-all" data-w="64,24" data-fill="#f4f7f8" d="M960 0 C 956 44 964 86 960 126" />
+        <path class="wt-wood" id="hk-thin-elia" data-grows="hk-low-elia" data-w="9,5" data-fill="#5cc8a8" d="M288 330 C 296 440 780 350 944 438" />
+        <path class="wt-wood" id="hk-thin-mira" data-grows="hk-low-mira" data-w="9,5" data-fill="#f2b134" d="M728 330 C 734 396 910 376 952 438" />
+        <path class="wt-wood" id="hk-thin-cai" data-grows="hk-low-cai" data-w="9,5" data-fill="#a394f2" d="M1192 330 C 1186 396 1010 376 968 438" />
+        <path class="wt-wood" id="hk-thin-all" data-grows="hk-low-all" data-w="14,9" data-fill="#f4f7f8" d="M960 330 C 958 366 962 402 960 438" />
+        <!-- what a person saves goes down its root, through the one door -->
+        <g fill="#eceffa" stroke="#1e2140" stroke-width="3">
+          <circle id="hk-pulse-elia" r="9" />
+          <circle id="hk-pulse-mira" r="9" />
+          <circle id="hk-pulse-all" r="9" />
+          <circle id="hk-pulse-cai" r="9" />
         </g>
       </svg>
 
-      <div class="wt-pt" id="hk-pt-elia" style="left: 196px; top: 136px; border-color: var(--elia)"></div>
-      <div class="wt-pt" id="hk-pt-mira" style="left: 636px; top: 136px; border-color: var(--mira)"></div>
-      <div class="wt-pt" id="hk-pt-all" style="left: 868px; top: 136px; border-color: var(--everyone)"></div>
-      <div class="wt-pt" id="hk-pt-cai" style="left: 1100px; top: 136px; border-color: var(--cai)"></div>
-      <div class="wt-m" id="hk-m-elia" style="left: 180px; top: 120px; background: var(--elia)">
+      <div class="wt-m hk-m" id="hk-m-elia" style="left: 180px; background: var(--elia)">
         <div><img src="assets/pages/run16/pupil-3-before.png" alt="" /></div>
         <b>Élia’s version</b>
       </div>
-      <div class="wt-m" id="hk-m-mira" style="left: 620px; top: 120px; background: var(--mira)">
+      <div class="wt-m hk-m" id="hk-m-mira" style="left: 620px; background: var(--mira)">
         <div><img src="assets/pages/run16/teacher-1-before.png" alt="" /></div>
         <b>Mira’s version</b>
       </div>
-      <div class="wt-m" id="hk-m-all" style="left: 852px; top: 120px; background: var(--everyone)">
+      <div class="wt-m hk-m" id="hk-m-all" style="left: 852px; background: var(--everyone)">
         <div><img src="assets/pages/run16/teacher-2-before.png" alt="" /></div>
         <b>the app for all</b>
       </div>
-      <div class="wt-m" id="hk-m-cai" style="left: 1084px; top: 120px; background: var(--cai)">
+      <div class="wt-m hk-m" id="hk-m-cai" style="left: 1084px; background: var(--cai)">
         <div><img src="assets/pages/run16/parent-2-before.png" alt="" /></div>
         <b>Cai’s version</b>
       </div>
 
-      <div id="hk-forks">each one is a fork of a snapshot</div>
+      <!-- our server lies right under the ground line: the machines come out from under it, and the trunk goes through -->
+      <svg id="hk-server" width="1920" height="62" viewBox="0 0 1920 62" style="z-index: 3">
+        <path d="M0 0 H918 V62 H0 Z M1002 0 H1920 V62 H1002 Z" fill="#2a2e55" />
+        <text x="56" y="42" font-size="30" font-weight="700" fill="#eceffa">our server</text>
+        <text x="1864" y="42" font-size="26" fill="#b3b9da" text-anchor="end">sends each person to their own version</text>
+      </svg>
 
       <div class="wt-line" id="hk-line-behind">
         <span class="hk-v">Behind it</span>
         <small class="hk-v">the same second, opened up</small>
       </div>
+      <div class="wt-line" id="hk-title">
+        <span id="hk-name">Wishtree</span>
+        <small class="hk-t">apps that become yours</small>
+        <small class="hk-t" id="hk-on">built on virtax</small>
+      </div>
     </div>
 
     <div class="wt-sub" id="hk-sub-1">One school app, one address, four people.</div>
-    <div class="wt-sub" id="hk-sub-2">Behind each is a virtual machine of its own.</div>
+    <div class="wt-sub" id="hk-sub-2">Three of them have a version of their own, and each began as one sentence.</div>
+    <div class="wt-sub" id="hk-sub-3">Behind each is a virtual machine of its own.</div>
+    <div class="wt-sub" id="hk-sub-4">All their data goes through one door.</div>
+    <div class="wt-sub" id="hk-sub-5">This is Wishtree, built on virtax.</div>
     <div class="wt-origin">replay · run 16, 25 December 2026 · four of its five people, all test programs · below the line: a drawing</div>
   </div>
   <script>
@@ -156,66 +162,106 @@
       WT.grow("#hk-tree, #hk-under");
 
       const tl = gsap.timeline({ paused: true });
-      const RISE = 5.0; // the ground line goes up
-      const UP = -680; // from 930 to 250
-      const move = { duration: 1.1, ease: "power2.inOut" };
+      // What is said, and when (seconds of this scene; they are set once more when the voice is recorded).
+      const SAID = [0, 3.4, 7.8, 10.8, 13.1, 15];
+      const STRIPS = 3.5; // "... a version of their own"
+      const RISE = 6.9; // the ground begins to move, a moment before "Behind each ..."
+      const TITLE = 12.8;
+      const GROUND = 930; // where the line is in "What you see"
+      const UP = -680; // and how far it goes: to 250
 
-      // What you see: the strips come down, one for each wish.
-      [
-        ["elia", -2.2],
-        ["mira", 1.6],
-        ["cai", -1.4],
-      ].forEach(([who, turn], i) => {
+      for (let i = 0; i < 5; i++) {
+        const sub = "#hk-sub-" + (i + 1);
+        tl.fromTo(sub, { opacity: 0 }, { opacity: 1, duration: 0.15 }, SAID[i] + (i ? 0 : 0.001));
+        if (i < 4) tl.to(sub, { opacity: 0, duration: 0.15 }, SAID[i + 1] - 0.15);
+      }
+
+      // What you see: its name, then a strip for each wish.
+      tl.fromTo(
+        ".hk-w",
+        { opacity: 0, filter: "blur(6px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.2, stagger: 0.28, ease: "power2.out" },
+        0.5,
+      );
+      const turns = { elia: -2.2, mira: 1.6, cai: -1.4 };
+      Object.entries(turns).forEach(([who, turn], i) => {
         tl.fromTo(
           "#hk-strip-" + who,
           { y: -70, opacity: 0, rotation: turn - 9, transformOrigin: "50% 0%" },
           { y: 0, opacity: 1, rotation: turn, duration: 0.7, ease: "back.out(1.5)" },
-          0.5 + i * 0.5,
+          STRIPS + i * 0.55,
         );
       });
-      tl.fromTo(
-        ".hk-w",
-        { opacity: 0, filter: "blur(6px)" },
-        { opacity: 1, filter: "blur(0px)", duration: 0.2, stagger: 0.3, ease: "power2.out" },
-        2.1,
-      );
-      tl.fromTo("#hk-sub-1", { opacity: 1 }, { opacity: 0, duration: 0.2 }, RISE - 0.1);
 
-      // Behind it: the ground line goes up, and the windows sink into it up to their heads.
-      tl.fromTo("#hk-earth", { y: 930 }, { y: 930 + UP, ...move }, RISE);
-      tl.fromTo("#hk-above", { y: 0 }, { y: UP, ...move }, RISE);
+      // The ground goes up, as something heavy does: it gives way a little, moves, goes too far and comes to rest.
+      const heavy = (what, from, by) => {
+        tl.fromTo(what, { y: from }, { y: from + 12, duration: 0.3, ease: "power2.out" }, RISE);
+        tl.to(what, { y: from + by - 14, duration: 1.15, ease: "power3.inOut" }, RISE + 0.3);
+        tl.to(what, { y: from + by, duration: 0.45, ease: "power2.inOut" }, RISE + 1.45);
+      };
+      heavy("#hk-earth", GROUND, UP);
+      heavy("#hk-above", 0, UP);
+      // What hangs on the tree stays behind for a moment.
+      Object.entries(turns).forEach(([who, turn]) => {
+        tl.to("#hk-strip-" + who, { rotation: turn + 7, duration: 0.5, ease: "power2.inOut" }, RISE + 0.25);
+      });
+      // The windows are slower than the ground, so they sink into it up to their heads.
+      ["elia", "mira", "cai", "toma"].forEach((who, i) => {
+        const win = "#hk-win-" + who;
+        tl.fromTo(win, { y: 0 }, { y: 12, duration: 0.3, ease: "power2.out" }, RISE);
+        tl.to(win, { y: -340 + 10, duration: 1.2, ease: "power2.inOut" }, RISE + 0.3 + i * 0.03);
+        tl.to(win, { y: -340, duration: 0.4, ease: "power2.out" }, RISE + 1.5 + i * 0.03);
+      });
+      tl.fromTo("#hk-server", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, RISE + 0.3);
+      // The doorman and the database were there all the time: they come into the picture with the ground, and wait.
+      tl.fromTo("#hk-deep", { opacity: 0.3 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, SAID[3] - 0.5);
+
+      // Under each window its machine comes out, at the tip of its root. The window gives a little when it goes.
+      const OUT = RISE + 1.25;
       [
-        ["elia", 141 - 92],
-        ["mira", 581 - 532],
-        ["cai", 1045 - 996],
-        ["toma", 1485 - 1436],
-      ].forEach(([who, dx]) => {
-        tl.fromTo(
-          "#hk-win-" + who,
-          { x: 0, y: 0, scale: 1, transformOrigin: "0% 0%" },
-          { x: dx, y: 44 - 390, scale: 0.75, ...move },
-          RISE,
-        );
+        ["elia", "elia"],
+        ["mira", "mira"],
+        ["all", null],
+        ["cai", "cai"],
+      ].forEach(([who, win], i) => {
+        const at = OUT + i * 0.22;
+        tl.to("#hk-root-" + who, { strokeDashoffset: 0, duration: 0.75, ease: "power2.out" }, at);
+        tl.fromTo("#hk-m-" + who, { y: -345 }, { y: 0, duration: 0.85, ease: "back.out(1.25)" }, at + 0.08);
+        if (win) {
+          tl.to("#hk-win-" + win, { y: -340 + 9, duration: 0.12, ease: "power2.out" }, at + 0.08);
+          tl.to("#hk-win-" + win, { y: -340, duration: 0.5, ease: "elastic.out(1, 0.5)" }, at + 0.2);
+        }
       });
-
-      tl.fromTo("#hk-server", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, RISE + 0.2);
-      tl.fromTo("#hk-forks", { opacity: 0 }, { opacity: 1, duration: 0.3 }, RISE + 2.6);
-      // Under each window its machine comes out, and the roots grow down to the one door.
-      const T = RISE + 0.7;
-      tl.fromTo("#hk-grow-r", { attr: { height: 0 } }, { attr: { height: 760 }, duration: 2.2, ease: "power1.inOut" }, T);
-      ["elia", "mira", "all", "cai"].forEach((who, i) => {
-        tl.fromTo("#hk-m-" + who, { y: -340 }, { y: 0, duration: 0.8, ease: "expo.out" }, T + 0.1 + i * 0.16);
-        tl.fromTo("#hk-pt-" + who, { opacity: 0, x: -16, y: -16 }, { opacity: 0.8, x: 0, y: 0, duration: 0.5, ease: "power3.out" }, T + 0.9 + i * 0.16);
-      });
-      tl.fromTo("#hk-doorman", { opacity: 0, scaleX: 0.7, svgOrigin: "960 460" }, { opacity: 1, scaleX: 1, duration: 0.5, ease: "expo.out" }, T + 1.3);
-      tl.fromTo("#hk-db", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, T + 1.9);
       tl.fromTo(
         ".hk-v",
         { opacity: 0, filter: "blur(6px)" },
         { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.35, ease: "power2.out" },
-        T + 0.6,
+        OUT + 0.9,
       );
-      tl.fromTo("#hk-sub-2", { opacity: 0 }, { opacity: 1, duration: 0.2 }, RISE + 0.6);
+
+      // "All their data goes through one door": the thin roots grow, and a save from each machine goes down.
+      const door = WT.along(document.getElementById("hk-thin-door"), 10);
+      ["mira", "all", "cai", "elia"].forEach((who, i) => {
+        tl.to("#hk-low-" + who, { strokeDashoffset: 0, duration: 0.6, ease: "power2.out" }, SAID[3] - 0.5 + i * 0.08);
+        const way = WT.along(document.getElementById("hk-thin-" + who), 24).concat(door);
+        const dot = "#hk-pulse-" + who;
+        const at = SAID[3] + 0.25 + i * 0.42;
+        tl.set(dot, { opacity: 0, x: way[0].x, y: way[0].y }, 0);
+        tl.set(dot, { opacity: 1 }, at);
+        tl.to(dot, { keyframes: way.slice(1).map((p) => ({ x: p.x, y: p.y })), duration: 0.9, ease: "power1.in" }, at);
+        tl.set(dot, { opacity: 0 }, at + 0.9);
+        tl.fromTo(
+          "#hk-db",
+          { scale: 1, svgOrigin: "960 600" },
+          { scale: 1.03, duration: 0.09, yoyo: true, repeat: 1, ease: "power1.out", immediateRender: false },
+          at + 0.88,
+        );
+      });
+
+      // The name, where the view's name stood.
+      tl.to(".hk-v", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, TITLE - 0.3);
+      tl.fromTo("#hk-name", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power2.out" }, TITLE);
+      tl.fromTo(".hk-t", { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.5, ease: "power2.out" }, TITLE + 0.5);
 
       window.__timelines["hook"] = tl;
     })();
