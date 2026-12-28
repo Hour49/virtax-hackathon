@@ -1,6 +1,6 @@
 # Tidewater, a workspace for teams
 
-The second app for Wishtree, bigger than the class app and about something else: 60 invented people in four teams prepare a festival at a harbour. Five of them are in two teams. There are 12 projects, 71 tasks on boards, comments, a calendar and a list of what happened.
+The second app for Wishtree, bigger than the class app and about something else: 60 invented people in four teams prepare a festival at a harbour. Five of them are in two teams. There are 13 projects, 84 tasks on boards, comments, a calendar and a list of what happened.
 
 **State, 28 December 2026.** The app runs with its own stand-in for the data service. It does not run on Wishtree yet: that needs the generic data service of [spec 10](../../docs/specs/10-contract-format.md), which is being built.
 
