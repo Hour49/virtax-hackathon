@@ -87,8 +87,8 @@ async function walk(b, browser, [width, height]) {
   for (const f of parts) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} below: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= s.W + 1 || f.says.startsWith('git clone')), `${at} below: "${f.says}" leaves the screen`) }
   parts.forEach((a, n) => { for (const c of parts.slice(n + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} below: "${a.says}" lies on "${c.says}"`) })
   for (const one of await p.evaluate(missed, '.part button,.part a,.part summary,.part .switch')) ok(false, `${at} below: a mouse doesn't reach "${one}"`)
-  // One wall is open at a time, and whoever opens one sees its first attack.
-  for (const [n, want] of [[2, '12 of 31'], [3, '28 of 31'], [4, '28 of 31'], [1, '1 of 31']]) {
+  // One wall is open at a time, and whoever opens one sees its first attack. The first wall and the last one have none, so the attack stays.
+  for (const [n, want] of [[3, '12 of 31'], [4, '28 of 31'], [5, '28 of 31'], [1, '28 of 31'], [2, '1 of 31']]) {
     await p.locator(`.walls li:nth-child(${n}) summary`).click(); await p.waitForTimeout(60); const w = await p.evaluate(look), open = await p.locator('.walls details[open]').count(), now = await p.locator('#attack').getAttribute('aria-valuetext'); ok(open === 1, `${at} below: ${open} walls are open`); ok(now.startsWith(want), `${at} below: wall ${n} shows ${now}`)
     const row = w.found.filter((f) => f.part); for (const f of row) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} wall ${n}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= w.W + 1 || f.says.startsWith('git clone')), `${at} wall ${n}: "${f.says}" leaves the screen`) }
     row.forEach((a, i) => { for (const c of row.slice(i + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} wall ${n}: "${a.says}" lies on "${c.says}"`) })
