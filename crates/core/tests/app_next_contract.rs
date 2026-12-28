@@ -63,6 +63,13 @@ fn contract_2_of_the_club_follows_contract_1_and_not_the_other_way() {
 #[test]
 fn nothing_that_an_old_version_asks_for_is_gone() {
     does_not_follow(&[("/app", json!("other"))], "another app");
+    let without_the_diary = [
+        ("/reads/diary.list", Value::Null),
+        ("/writes/diary.create", Value::Null),
+        ("/writes/diary.change", Value::Null),
+        ("/tables/diary", Value::Null),
+    ];
+    does_not_follow(&without_the_diary, "diary: this table is gone");
     does_not_follow(
         &[("/reads/diary.list", Value::Null)],
         "diary.list: this read is gone",
@@ -192,6 +199,18 @@ fn the_roles_are_as_before() {
         &[("/tables/memberships/fields/rank", more)],
         "memberships.rank: it has another type",
     );
+}
+
+/// Who is in which group would come from other rows, and an old version's people would have lost their roles.
+#[test]
+fn the_table_with_the_roles_stays() {
+    let seats = json!({"id": "number", "unique": [["club", "who"]], "fields": {
+        "club": {"type": "ref", "to": "clubs"},
+        "who": {"type": "ref", "to": "people"},
+        "rank": {"type": "one_of", "values": ["head", "player", "fan"]}
+    }});
+    let changes = [("/tables/seats", seats), ("/scope/table", json!("seats"))];
+    does_not_follow(&changes, "scope: it is not as before");
 }
 
 fn object(value: Value) -> serde_json::Map<String, Value> {
