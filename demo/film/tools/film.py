@@ -2,8 +2,9 @@
 """The film's clock is its voice. This reads film.json and
 
   speak   makes assets/voice/ID.wav for every sentence whose words changed (Kokoro, on this computer)
-  place   reads how long each sentence is, and writes assets/film.js (the times that the scenes use),
-          compositions/subs.html (the subtitles) and the marked part of index.html (scenes and voice)
+  place   reads how long each sentence is, and writes assets/film.js (the times that the scenes use, when each
+          phase begins, and the film's settings), compositions/subs.html (the subtitles) and the marked part of
+          index.html (scenes and voice)
   times   prints what place would write, and changes nothing
 
 place and times refuse a film in which two sentences overlap or have less than the pause between them (also
@@ -32,14 +33,22 @@ class Refused(Exception):
     pass
 
 
-def read_film(path=None):
+def read_film(path=None, every=False):
+    """film.json. A sentence with "if" is in the film only when the film's settings ("with") say the same; `every`
+    gives all of them, for the voice, so that a setting can change without a new voice."""
     film = json.loads((path or HERE / "film.json").read_text(encoding="utf-8"))
+    settings = film.get("with", {})
     seen = set()
     for scene in film["scenes"]:
         for line in scene["lines"]:
             if line["id"] in seen:
                 raise Refused(f"two sentences are called {line['id']}")
             seen.add(line["id"])
+            for name in line.get("if", {}):
+                if name not in settings:
+                    raise Refused(f"{line['id']}: the film has no setting {name}")
+        if not every:
+            scene["lines"] = [line for line in scene["lines"] if all(settings[k] == v for k, v in line.get("if", {}).items())]
     return film
 
 
@@ -150,7 +159,11 @@ def place(film):
         length = scene.get("length", math.ceil(needed * 10) / 10)
         if at > length:
             raise Refused(f"{scene['id']}: its last sentence ends at {at:.2f}, the scene at {length}")
-        scenes.append({"id": scene["id"], "start": round(start, 3), "length": length, "said": said, "sounds": sounds})
+        # A phase begins with its sentence: from then on its name is lit on the screen.
+        phases = [[line["phase"], heard_at[line["id"]]["at"]] for line in scene["lines"] if "phase" in line]
+        scenes.append(
+            {"id": scene["id"], "start": round(start, 3), "length": length, "said": said, "sounds": sounds, "phases": phases}
+        )
         start += length
     total = round(start, 3)
     if total > film["longest"]:
@@ -170,7 +183,7 @@ def place(film):
                 sub["at"] = round(shown, 3)
                 shown += (off - line["at"]) * len(sub["text"]) / signs
                 sub["off"] = round(shown, 3)
-    return {"length": total, "scenes": scenes}
+    return {"length": total, "with": film.get("with", {}), "scenes": scenes}
 
 
 def table(placed):
@@ -191,12 +204,13 @@ def film_js(placed):
             "start": s["start"],
             "length": s["length"],
             "said": {l["id"]: {"at": l["at"], "end": l["end"]} for l in s["said"]},
+            "phases": s["phases"],
         }
         for s in placed["scenes"]
     }
     return (
-        "// Written by tools/film.py place from film.json and the voice: when each scene and each sentence begins.\n"
-        "window.FILM = " + json.dumps({"length": placed["length"], "scenes": scenes}, indent=2) + ";\n"
+        "// Written by tools/film.py place from film.json and the voice: when each scene, sentence and phase begins.\n"
+        "window.FILM = " + json.dumps({"length": placed["length"], "with": placed["with"], "scenes": scenes}, indent=2) + ";\n"
     )
 
 
@@ -301,7 +315,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        film = read_film()
+        film = read_film(every=argv[1] == "speak")
         if argv[1] == "speak":
             speak(film)
             return 0
