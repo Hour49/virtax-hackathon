@@ -3,7 +3,7 @@
 **Job:** run an app that isn't the class app, without a change in our program for it.
 **Code:** `crates/core/src/app`, `crates/adapters/postgres/src/app`, `crates/testkit/src/app.rs`. **Needs:** 02, 03, 04. **The format:** [10-contract-format.md](10-contract-format.md).
 
-**State, 28 December 2026: a second app runs from its package, in containers.** `control` starts with the folder of `guests/team-app`, people work in their teams, and a wish has gone from the sentence to the yes, with stored answers of the real AI (`apps/control/tests/whole-wish.sh package`). virtax was a fake there. **Not run yet:** a package on virtax. **Not built:** an update of its app, sharing a wish in it, and the cards about what the AI decided. An update is the next step (contract 2). If it doesn't pass in containers by 30 December at 20:00, it stays a plan.
+**State, 28 December 2026: a second app runs from its package, in containers and on virtax.** `control` starts with the folder of `guests/team-app`, people work in their teams, and a wish has gone from the sentence to the yes, with stored answers of the real AI (`apps/control/tests/whole-wish.sh package`). virtax was a fake there. On virtax it had two runs with the real AI. The first one failed by a mistake of ours, and in the second one a wish went from the sentence to the yes ([both runs](../../evidence/team-app-wishes/README.md#on-virtax)). **Not built:** an update of its app, sharing a wish in it, and the cards about what the AI decided. An update is the next step (contract 2). If it doesn't pass in containers by 30 December at 20:00, it stays a plan.
 
 ## What a package is
 
@@ -91,6 +91,6 @@ Only on Postgres, with two connections: a role that is taken away while a save r
 - [x] Every rule in the table has its test, and each was seen red with the rule off (28 December).
 - [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update still do.
 - [x] A wish on it goes from the sentence to the yes in containers (28 December).
-- [ ] The same on virtax.
+- [x] The same on virtax (28 December, the second of two runs. The first one failed by a mistake of ours). One wish, one yes and one no.
 - [ ] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored.
 - [x] The class app passes as before: `whole-wish.sh`, `whole-update.sh` and `run-postgres.sh` (28 December).
