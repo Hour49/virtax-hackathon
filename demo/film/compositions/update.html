@@ -1,0 +1,120 @@
+<!-- "Behind it": the app gets an update, and Mira's wish goes through the update's phases in the one diagram
+     (assets/one-diagram.js, state "an update", steps 1 to 4; the fifth, the switch, is the next shot).
+     A replay, drawn: what the diagram shows is what run 16 stored for her wish, missed-deadlines
+     (evidence/golden-2/results/golden-2-2026-12-25-072530.txt): how "rebuilt", try 1 failed its own check at a page
+     that answered 502, try 2 passed; comparison "looks_different"; owner {"by":"teacher-2","is_fine":true}. The
+     two pages in "Decide" are that run's stored pictures of her page /missed-deadlines, before the update and with
+     it (assets/pages/run16/teacher-1-before.png and -after.png). Of each the film shows two strips, 1.5 times: its
+     menu, and the line of the first deadline. A ring stands round what differs: the menu has a new entry,
+     "Upcoming work", and "Deadline:" is "Due date and time:". Nothing else is drawn on them. The run's owner was
+     asked "Is the new page fine?" with 4 pairs of pages; the film shows one.
+     Her version in that run was built earlier, outside of our server, from the same sentence, and the line of
+     origin says so: it is not the wish that the film's first shot shows being made. All people are test programs. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #up-pages {
+      position: absolute;
+      left: 250px;
+      top: 384px;
+      width: 848px;
+      height: 556px;
+      border-radius: 16px;
+      background: var(--earth);
+      box-shadow: 0 0 0 3px var(--earth-3);
+      z-index: 6;
+      opacity: 0;
+    }
+    #up-pages b {
+      position: absolute;
+      left: 34px;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--on-earth);
+    }
+    /* a strip of a stored page, 1.5 times: the page is 520 wide, the strip 780 */
+    #up-pages .up-strip {
+      position: absolute;
+      left: 34px;
+      width: 780px;
+      overflow: hidden;
+      background: #fff;
+    }
+    #up-pages .up-strip img {
+      position: absolute;
+      left: 0;
+      width: 780px;
+    }
+    /* what differs, in the update's colour */
+    #up-pages .up-strip i {
+      position: absolute;
+      border: 5px solid var(--database);
+      border-radius: 12px;
+    }
+    #up-yes {
+      opacity: 0;
+      font-size: 21px;
+      font-weight: 700;
+      fill: #1b2340;
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="update" data-width="1920" data-height="1080">
+    <div class="wt-world down" data-layout-allow-overflow>
+      <div class="wt-ground"></div>
+      <svg id="up-diagram" class="wt-diagram" viewBox="0 0 900 640" data-layout-allow-occlusion></svg>
+      <svg id="up-over" class="wt-diagram over" viewBox="0 0 900 640" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <text id="up-yes">says yes</text>
+      </svg>
+      <svg id="up-tree" class="wt-tree" viewBox="0 0 800 680"></svg>
+    </div>
+    <div id="up-pages" data-layout-allow-overlap>
+      <b style="top: 14px">her page before the update</b>
+      <div class="up-strip" style="top: 56px; height: 132px; border-radius: 8px 8px 0 0"><img src="assets/pages/run16/teacher-1-before.png" alt="" style="top: -135px" /></div>
+      <div class="up-strip" style="top: 192px; height: 66px; border-radius: 0 0 8px 8px">
+        <img src="assets/pages/run16/teacher-1-before.png" alt="" style="top: -885px" /><i style="left: 44px; top: 4px; width: 112px; height: 44px"></i>
+      </div>
+      <b style="top: 280px">and with it</b>
+      <div class="up-strip" style="top: 322px; height: 132px; border-radius: 8px 8px 0 0">
+        <img src="assets/pages/run16/teacher-1-after.png" alt="" style="top: -135px" /><i style="left: 293px; top: 17px; width: 172px; height: 48px"></i>
+      </div>
+      <div class="up-strip" style="top: 458px; height: 66px; border-radius: 0 0 8px 8px">
+        <img src="assets/pages/run16/teacher-1-after.png" alt="" style="top: -885px" /><i style="left: 44px; top: 4px; width: 208px; height: 44px"></i>
+      </div>
+    </div>
+    <div id="up-phases" class="wt-phases column"></div>
+    <div class="wt-origin two">replay, drawn · update run 16 of 25 December 2026 · Mira’s version in it was built earlier, outside of our server, from the same sentence · the people are test programs</div>
+    <div class="wt-view behind"><i></i>behind it</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("update");
+      // of the tree only the foot of its trunk is seen
+      document.getElementById("up-tree").innerHTML = WT.tree(1);
+      const step = WT.draw(tl, document.getElementById("up-diagram"), (p) => WT.diagram("update", p), 0);
+      WT.phases(tl, document.getElementById("up-phases"), "update", "update");
+      const you = ONE_DIAGRAM.spots("update").you;
+      // behind the words "the owner", which the diagram writes beside the person in this phase
+      gsap.set("#up-yes", { attr: { x: you.x + 150, y: you.y + 34 } });
+
+      // Copy: a snapshot of the running database.
+      step(1, S.u1.at + 0.2, 1.8);
+      // Move: her wish on the new app. Put together it fails its own test, written again it passes.
+      step(1.3, S.u2.at, 1.2);
+      step(1.6, S.u3.at + 1.0, 0.8);
+      step(2, S.u4.at + 0.2, 1.0);
+      // Compare: four machines, the same clicks in all.
+      step(3, S.u5.at, 2.2);
+      // Decide: her page looks different, and the owner sees both.
+      step(3.5, S.u6.at, 1.0);
+      tl.fromTo("#up-pages", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, S.u6.at + 0.3);
+      step(4, S.u7.at, 1.2);
+      tl.fromTo("#up-yes", { opacity: 0 }, { opacity: 1, duration: 0.25 }, S.u7.end - 0.5);
+      tl.set({}, {}, WT.length("update"));
+      window.__timelines["update"] = tl;
+    })();
+  </script>
+</template>

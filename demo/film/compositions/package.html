@@ -1,0 +1,78 @@
+<!-- "What you see": a second app, in one picture. Tidewater (guests/team-app) runs from a package, a folder with its
+     data contract. The picture is its People page with a wish that the real AI built on 28 December 2026, at the
+     first try ("busy-people": evidence/team-app-wishes/pictures/busy-people-after.png): under each name stands how
+     many tasks are open and how many are late. Nothing is drawn on it, and it is enlarged 1.56 times, so that the window shows its upper left part. That run was in containers, with fakes for
+     virtax and the database. On virtax one wish of this app has gone through, "waiting-for", in its second run
+     there (evidence/team-app-wishes/README.md, "On virtax"); an update of it has passed in containers only, after
+     five runs that didn't pass (docs/KNOWN.md, "A second app"). The line of origin says all of that, because the
+     spoken sentence, "through the same phases", says less.
+     Beside the picture stand the phases of a wish and of an update, as a list and not lit. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    #pk-window {
+      position: absolute;
+      left: 56px;
+      top: 36px;
+      width: 1296px;
+      height: 810px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 0 0 3px var(--on-sky);
+    }
+    /* the page is 1440 wide: enlarged 1.56 times, the window shows its menu and two of its three columns */
+    #pk-window img {
+      display: block;
+      width: 2248px;
+    }
+    #pk-name {
+      position: absolute;
+      left: 56px;
+      top: 866px;
+      font-size: 34px;
+      font-weight: 700;
+      color: var(--on-sky);
+    }
+    #pk-name small {
+      font-size: 30px;
+      font-weight: 500;
+      color: var(--on-sky-quiet);
+    }
+    .pk-list.wt-phases.column {
+      left: 1420px;
+      gap: 10px;
+      font-size: 34px;
+      color: var(--on-sky);
+    }
+    .pk-list.wt-phases.column b {
+      color: var(--on-sky-quiet);
+    }
+  </style>
+  <div id="root" class="wt-scene" data-composition-id="package" data-width="1920" data-height="1080">
+    <div id="pk-window"><img src="assets/pages/tidewater/people-after.png" alt="" /></div>
+    <div id="pk-name">Tidewater <small>· another app, with a wish that the AI built</small></div>
+    <div id="pk-wish" class="pk-list wt-phases column" style="top: 70px"></div>
+    <div id="pk-update" class="pk-list wt-phases column" style="top: 460px"></div>
+    <div class="wt-earth wt-floor"></div>
+    <div class="wt-origin two">recorded page, enlarged, in containers with a fake virtax · Tidewater, our second app, 28 December 2026 · on virtax one wish went through · its update in containers only, after five runs that didn’t pass</div>
+    <div class="wt-view"><i></i>what you see</div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const S = WT.said("package");
+      WT.phases(tl, document.getElementById("pk-wish"), "wish", "package");
+      WT.phases(tl, document.getElementById("pk-update"), "update", "package");
+      // the same phases: both lists are read, none is on
+      tl.set(".pk-list span", { opacity: 0.85 }, 0);
+      tl.fromTo("#pk-window, #pk-name", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.05);
+      tl.fromTo(".pk-list", { opacity: 0 }, { opacity: 1, duration: 0.35, stagger: 0.5, ease: "power2.out" }, S.p1.at + 1.6);
+      tl.set({}, {}, WT.length("package"));
+      window.__timelines["package"] = tl;
+    })();
+  </script>
+</template>

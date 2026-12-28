@@ -148,6 +148,36 @@ class Placing(unittest.TestCase):
         with self.assertRaisesRegex(film.Refused, "two sentences are called a"):
             film.read_film(path)
 
+    def test_a_sentence_with_a_condition_is_in_the_film_only_when_the_setting_says_the_same(self):
+        path = self.folder / "film.json"
+        lines = [
+            {"id": "a", "sub": "Always."},
+            {"id": "b", "if": {"okay": True}, "sub": "Only when the wish is checked."},
+            {"id": "c", "if": {"shared": "next"}, "sub": "Not yet."},
+            {"id": "d", "if": {"shared": "real"}, "sub": "Now."},
+        ]
+        for settings, there in (({"okay": False, "shared": "next"}, ["a", "c"]), ({"okay": True, "shared": "real"}, ["a", "b", "d"])):
+            path.write_text(json.dumps(self.film([{"id": "one", "lines": lines}], **{"with": settings})))
+            self.assertEqual([line["id"] for line in film.read_film(path)["scenes"][0]["lines"]], there)
+        # the voice is made for every sentence, so that a setting can change without a new voice
+        self.assertEqual([line["id"] for line in film.read_film(path, every=True)["scenes"][0]["lines"]], ["a", "b", "c", "d"])
+
+    def test_a_condition_on_a_setting_that_the_film_does_not_have_is_refused(self):
+        path = self.folder / "film.json"
+        lines = [{"id": "b", "if": {"okey": True}, "sub": "A slip of the pen."}]
+        path.write_text(json.dumps(self.film([{"id": "one", "lines": lines}], **{"with": {"okay": True}})))
+        with self.assertRaisesRegex(film.Refused, "b: the film has no setting okey"):
+            film.read_film(path)
+
+    def test_a_phase_begins_with_its_sentence_and_the_scenes_get_that_second_and_the_settings(self):
+        lines = self.lines(2.0, 1.0, 1.0)
+        lines[0]["phase"], lines[2]["phase"] = "Ask", "Build"
+        placed = film.place(self.film([{"id": "one", "lines": lines}], **{"with": {"okay": False}}))
+        self.assertEqual(placed["scenes"][0]["phases"], [["Ask", 0.4], ["Build", 4.4]])
+        written = json.loads(film.film_js(placed).split("window.FILM = ", 1)[1].rstrip(";\n"))
+        self.assertEqual(written["scenes"]["one"]["phases"], [["Ask", 0.4], ["Build", 4.4]])
+        self.assertEqual(written["with"], {"okay": False})
+
     def test_what_is_written_names_every_scene_sentence_and_subtitle(self):
         lines = self.lines(2.0)
         lines[0]["sub"] = "Élia’s <own> words."
@@ -252,9 +282,34 @@ class TheFilmItself(unittest.TestCase):
         self.assertGreater(kill["lines"][2]["at"], 7.4)
 
     def test_no_word_that_the_film_may_not_say(self):
-        words = " ".join(line["sub"] for scene in self.film["scenes"] for line in scene["lines"]).lower()
-        for never in ("nobody lost", "no downtime", "our own check", "every version still gets"):
+        # also in the sentences that a setting leaves out today
+        every = film.read_film(every=True)
+        words = " ".join(line["sub"] for scene in every["scenes"] for line in scene["lines"]).lower()
+        for never in (
+            "nobody lost", "no downtime", "our own check", "every version still gets",
+            "shared machine",  # each person on a shared branch has a machine of their own
+            "in a moment",  # we publish no speed of virtax
+            "seeing the test", "sees the test",  # the AI gets the names that the test uses; it isn't told what the test expects
+            "in every case",  # her list can leave a pupil out (docs/KNOWN.md)
+        ):  # fmt: skip
             self.assertNotIn(never, words)
+        self.assertNotRegex(words, r"\bhis\b")
+
+    def test_the_phases_are_the_ones_of_the_one_explanation_in_their_order(self):
+        every = film.read_film(every=True)
+        named = lambda scene: [line["phase"] for line in next(s for s in every["scenes"] if s["id"] == scene)["lines"] if "phase" in line]
+        self.assertEqual(named("wish"), ["Ask", "Is it okay?", "The test first", "Build", "Try", "Keep"])
+        self.assertEqual(named("update") + named("switch"), ["Copy", "Move", "Compare", "Decide", "Switch"])
+        # "Is it okay?" is not said as existing before it is: it comes and goes with its setting
+        okay = next(line for scene in every["scenes"] for line in scene["lines"] if line.get("phase") == "Is it okay?")
+        self.assertEqual(okay["if"], {"okay": True})
+        self.assertNotIn("Is it okay?", [line.get("phase") for scene in self.film["scenes"] for line in scene["lines"]] if not self.film["with"]["okay"] else [])
+
+    def test_the_shared_branch_is_next_until_its_setting_says_real(self):
+        every = film.read_film(every=True)
+        own = {str(line.get("if")): line["sub"] for line in next(s for s in every["scenes"] if s["id"] == "own")["lines"]}
+        self.assertIn("That is not open yet.", own["{'shared': 'next'}"])
+        self.assertIn("each with a machine of their own", own["{'shared': 'real'}"])
 
 
 class ThePlan(unittest.TestCase):
@@ -283,7 +338,8 @@ class ThePlan(unittest.TestCase):
     def test_each_row_has_the_line_of_origin_that_its_scene_shows(self):
         for name, row in self.rows.items():
             html = (film.HERE / "compositions" / (name + ".html")).read_text(encoding="utf-8")
-            shown = re.findall(r'class="wt-origin">([^<]+)<', html)
+            # a line of origin that needs two lines has the class "two" as well
+            shown = re.findall(r'class="wt-origin(?: two)?">([^<]+)<', html)
             with self.subTest(name):
                 self.assertEqual(['"' + line.strip() + '"' for line in shown], [row[4]])
 
@@ -335,7 +391,7 @@ class TheNumbers(unittest.TestCase):
         for words in (
             f"{survived} of {wishes} wishes survived our first update test. We wanted {target}. evidence/first-test-2/RESULT.md",
             f"{stopped} of {harmless} harmless changes stopped by mistake. For {asked} more, a person is asked. {c.FAULTS}",
-            f"{work} of {scenes} attack scenes still work. {held} are stopped, for {unshown} we can’t show by what. evidence/attacks/README.md",
+            f"{work} of {scenes} attack scenes still work. {held} are stopped. {unshown} were stopped or not tried, and we can’t show by what. evidence/attacks/README.md",
             f"{faulty_stopped} of {faulty} faulty versions are stopped, no longer {noticed}.",
             f"took {fork} MiB with a fork and {container} with a container",
             f"{whole[0]} or {whole[1]} were right in every line",

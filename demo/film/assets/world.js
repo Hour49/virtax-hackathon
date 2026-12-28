@@ -154,5 +154,66 @@ window.WT = (() => {
   const said = (scene) => window.FILM.scenes[scene].said;
   const length = (scene) => window.FILM.scenes[scene].length;
 
-  return { colours, grow, along, band, said, length };
+  // The phases, with the names of the one explanation (.agents/reports/the-phases.md). "Is it okay?" is one of them
+  // only when the film's setting says that the wish itself is checked.
+  const parts = () => ({
+    wish: ["A wish", ["Ask", ...(window.FILM.with.okay ? ["Is it okay?"] : []), "The test first", "Build", "Try", "Keep"]],
+    update: ["An update", ["Copy", "Move", "Compare", "Decide", "Switch"]],
+  });
+
+  // The row that says where we are: the part's name, then its phases with their numbers, the one that is on now lit.
+  // `row` is an empty element with the class wt-phases, `part` is "wish" or "update", and the seconds come from the
+  // sentences that begin a phase in this scene (assets/film.js). A phase before the scene's first one is done. In a
+  // scene without such a sentence, `standing` is the phase that is on from its first frame to its last, and without
+  // it none has begun yet.
+  const phases = (tl, row, part, scene, standing) => {
+    const [title, names] = parts()[part];
+    const on = window.FILM.scenes[scene].phases;
+    const first = names.indexOf(on.length ? on[0][0] : standing);
+    row.innerHTML =
+      `<b>${title}</b>` +
+      names
+        .map((name, i) => {
+          const lit = !on.length && i === first;
+          return `<span style="opacity: ${lit ? 1 : i < first ? 0.7 : 0.38}"><i${lit ? ' style="transform: none"' : ""}></i>${i + 1} ${name}</span>`;
+        })
+        .join("");
+    const spans = [...row.querySelectorAll("span")];
+    on.forEach(([name, at], k) => {
+      const span = spans[names.indexOf(name)];
+      const from = Math.max(at - 0.15, 0.001);
+      tl.to(span, { opacity: 1, duration: 0.25, ease: "power2.out" }, from);
+      tl.fromTo(span.querySelector("i"), { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power2.out" }, from);
+      if (on[k + 1]) {
+        tl.to(span, { opacity: 0.7, duration: 0.25, ease: "power2.in" }, on[k + 1][1] - 0.4);
+        tl.to(span.querySelector("i"), { opacity: 0, duration: 0.25, ease: "power2.in" }, on[k + 1][1] - 0.4);
+      }
+    });
+  };
+
+  // A drawing that is a function of one number (the one tree, the one diagram): `into` is an <svg> or a <g>, and
+  // `picture(p)` gives its inside. It returns to(p, at, duration): the number moves on the timeline, and every frame
+  // draws the picture of the number that it has then, whichever way the film is wound.
+  const draw = (tl, into, picture, from = 0) => {
+    const now = { p: from };
+    let shown = null;
+    const show = () => {
+      if (now.p === shown) return;
+      shown = now.p;
+      into.innerHTML = picture(now.p);
+    };
+    const before = tl.eventCallback("onUpdate");
+    tl.eventCallback("onUpdate", () => {
+      if (before) before();
+      show();
+    });
+    show();
+    return (p, at, duration, ease = "power1.inOut") => tl.to(now, { p, duration, ease }, at);
+  };
+
+  // The one tree and the one diagram as the film shows them: with the film's two settings, and about Mira.
+  const tree = (p) => window.ONE_TREE.oneTree(p, { shared: window.FILM.with.shared, okay: window.FILM.with.okay, name: "Mira" });
+  const diagram = (state, p) => window.ONE_DIAGRAM.oneDiagram(state, p, { okay: window.FILM.with.okay, name: "Mira" });
+
+  return { colours, grow, along, band, said, length, parts, phases, draw, tree, diagram };
 })();
