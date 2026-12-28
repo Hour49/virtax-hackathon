@@ -1,0 +1,45 @@
+ok  chromium: the text of a heading and of a link keeps its colour: ["rgb(1, 2, 3)","rgb(4, 5, 6)"]
+ok  chromium: it begins at its top: 0
+ok  chromium: a click on #heading a: [0,"At \"Assignments\""]
+ok  chromium: the ring is around it and can be seen: [true,true]
+ok  chromium: a click on #link a: [1,"At \"Messages\""]
+ok  chromium: the ring is around it and can be seen: [true,true]
+ok  chromium: a click on #column a: [3,"At \"Work\""]
+ok  chromium: the ring is around it and can be seen: [true,true]
+ok  chromium: a click on #deadline a: [2,"At \"Deadline\""]
+ok  chromium: the ring is around it and can be seen: [true,true]
+ok  chromium: a click on a title, a message or another link does nothing: [12,5]
+ok  chromium: what was typed in the app is still there: "not sent yet"
+ok  chromium: somebody can point again without a new page: 1
+ok  chromium: a code works once: [0,"We don't know a name for this place."]
+ok  chromium: Tab and Enter choose the second name: 1
+ok  chromium: another address in this frame, frame-src with our two: false
+ok  chromium: another address in this frame, frame-src *: true
+ok  chromium: a script of theirs, if it came along, chooses a place: null
+ok  chromium: a refresh of theirs, if it came along, chooses a place: null
+ok  chromium: the same script without the policy and the sandbox chooses a place: 3
+ok  chromium: the same refresh without the policy and the sandbox chooses a place: 3
+chromium 159.0.8154.6
+ok  firefox: the text of a heading and of a link keeps its colour: ["rgb(1, 2, 3)","rgb(4, 5, 6)"]
+ok  firefox: it begins at its top: 0
+ok  firefox: a click on #heading a: [0,"At \"Assignments\""]
+ok  firefox: the ring is around it and can be seen: [true,true]
+ok  firefox: a click on #link a: [1,"At \"Messages\""]
+ok  firefox: the ring is around it and can be seen: [true,true]
+ok  firefox: a click on #column a: [3,"At \"Work\""]
+ok  firefox: the ring is around it and can be seen: [true,true]
+ok  firefox: a click on #deadline a: [2,"At \"Deadline\""]
+ok  firefox: the ring is around it and can be seen: [true,true]
+ok  firefox: a click on a title, a message or another link does nothing: [12,5]
+ok  firefox: what was typed in the app is still there: "not sent yet"
+ok  firefox: somebody can point again without a new page: 1
+ok  firefox: a code works once: [0,"We don't know a name for this place."]
+ok  firefox: Tab and Enter choose the second name: 1
+ok  firefox: another address in this frame, frame-src with our two: false
+ok  firefox: another address in this frame, frame-src *: true
+ok  firefox: a script of theirs, if it came along, chooses a place: null
+ok  firefox: a refresh of theirs, if it came along, chooses a place: null
+ok  firefox: the same script without the policy and the sandbox chooses a place: 3
+ok  firefox: the same refresh without the policy and the sandbox chooses a place: 3
+firefox 159.0
+42 of 42 rows as expected
