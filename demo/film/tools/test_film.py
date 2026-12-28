@@ -379,7 +379,7 @@ class TheNumbers(unittest.TestCase):
         (asked,) = self.counted(faults, "a person is asked about {} more")
         faulty_stopped, faulty = self.counted(faults, "only {} of {} faulty versions are stopped")
         noticed, _ = self.counted(faults, "{} of {} faults noticed")
-        attacks = c.attack_scenes(root, None)
+        attacks = c.attack_scenes(root)
         (scenes,), (held,), (unshown,), (work,) = (self.counted(attacks, words) for words in ("{} attack scenes", "{} stopped, and we show by what", "{} were stopped or not tried", "{} still work"))
         fork, container = c.one_more_fork(root)[0], c.one_more_container(root)[0]
         built = c.ten_built(root)

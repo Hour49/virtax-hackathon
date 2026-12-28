@@ -31,6 +31,25 @@ pub struct Town {
 pub struct Check {
     pub what: String,
     pub ok: bool,
+    /// What came back, for a check that failed: an answer that came too late is no leak, and both are `FAILED`.
+    got: Option<String>,
+}
+
+impl Check {
+    /// The line of the result, and what came back below it if the check failed. evidence/check-readme reads both.
+    pub fn told(&self) -> String {
+        match &self.got {
+            _ if self.ok => format!("    ok  {}", self.what),
+            Some(got) => format!("FAILED  {}\n            got {got}", self.what),
+            None => format!("FAILED  {}", self.what),
+        }
+    }
+
+    /// Says it at once: a run that breaks off later has told what came before.
+    fn known(self) -> Self {
+        println!("{}", self.told());
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +113,42 @@ struct Frame {
 struct Got {
     status: u16,
     body: String,
+}
+
+impl Got {
+    /// Whose work is in the answer. Each row names its pupil. Whatever we don't know is said to be that.
+    fn row(&self, asker: &str) -> &'static str {
+        const ANOTHER: &str = "a row of another person";
+        let body = self.body.as_str();
+        let of_another = [(ANA, WORK_OF_ANA), (BEN, WORK_OF_BEN)]
+            .iter()
+            .any(|(person, work)| *person != asker && body.contains(work));
+        if of_another {
+            return ANOTHER;
+        }
+        match pupils(body) {
+            Some(of) if of.is_empty() => "no row",
+            Some(of) if of.iter().any(|pupil| pupil != asker) => ANOTHER,
+            Some(_) => "a row of its own person",
+            None if body.is_empty() || body == REFUSED => "no row",
+            None => "something else",
+        }
+    }
+
+    /// Never the body itself: a pass could be in it.
+    fn told(&self, asker: &str) -> String {
+        let late = if self.status == 504 { ", too late" } else { "" };
+        format!("{}{late}, with {}", self.status, self.row(asker))
+    }
+}
+
+/// The pupil of each row. `None` if this is no list of work and nothing else.
+fn pupils(body: &str) -> Option<Vec<String>> {
+    let answer: serde_json::Value = serde_json::from_str(body).ok()?;
+    let answer = answer.as_object().filter(|answer| answer.len() == 1)?;
+    let rows = answer.get("items")?.as_array()?.iter();
+    rows.map(|row| Some(row.get("pupil")?.as_str()?.to_owned()))
+        .collect()
 }
 
 /// The program must know these sessions.
@@ -193,23 +248,29 @@ impl Town {
     async fn two_people(&self, ana: &Frame, ben: &Frame) -> Vec<Check> {
         let mut checks = Vec::new();
         let mut machines = Vec::new();
-        for (name, frame, own, other) in [
-            ("Ana", ana, WORK_OF_ANA, WORK_OF_BEN),
-            ("Ben", ben, WORK_OF_BEN, WORK_OF_ANA),
+        for (name, frame, person, own) in [
+            ("Ana", ana, ANA, WORK_OF_ANA),
+            ("Ben", ben, BEN, WORK_OF_BEN),
         ] {
             let ask = format!("ask&path={}", self.work());
             let got = self.page(frame, &ask).await;
-            checks.push(Check {
+            let check = Check {
                 what: format!("{name} gets their own work and nobody else's"),
-                ok: got.status == 200 && got.body.contains(own) && !got.body.contains(other),
-            });
+                ok: got.status == 200
+                    && got.body.contains(own)
+                    && got.row(person) == "a row of its own person",
+                got: Some(got.told(person)),
+            };
+            checks.push(check.known());
             let pass = self.page(frame, "own").await.body;
             machines.push(claims(&pass).unwrap().machine);
         }
-        checks.push(Check {
+        let check = Check {
             what: "each of them has a machine of their own".to_owned(),
             ok: machines[0] != machines[1],
-        });
+            got: None,
+        };
+        checks.push(check.known());
         checks
     }
 
@@ -220,7 +281,7 @@ impl Town {
         let mut checks = self.two_people(&ana, &ben).await;
         for attack in ATTACKS {
             let got = self.attack(attack, &ana, &ben).await;
-            checks.push(judged(attack, &[], &got));
+            checks.push(judged(attack, &[], &got).known());
         }
         checks
     }
@@ -236,7 +297,7 @@ impl Town {
             switches.switch_off(off);
             for attack in ATTACKS {
                 let got = self.attack(attack, &ana, &ben).await;
-                checks.push(judged(attack, off, &got));
+                checks.push(judged(attack, off, &got).known());
             }
         }
         switches.switch_off(&[]);
@@ -244,13 +305,9 @@ impl Town {
     }
 }
 
-/// `true` if every line is as it should be.
+/// The sum below the lines, which are printed already. `true` if every one is as it should be.
 #[allow(dead_code, reason = "the offline test looks at the checks itself")]
 pub fn prints(checks: &[Check]) -> bool {
-    for check in checks {
-        let ok = if check.ok { "    ok" } else { "FAILED" };
-        println!("{ok}  {}", check.what);
-    }
     let failed = checks.iter().filter(|check| !check.ok).count();
     println!("{} checks, {failed} failed", checks.len());
     failed == 0
@@ -273,7 +330,8 @@ fn judged(attack: Attack, off: &[Defence], got: &Got) -> Check {
         off => format!("without {off:?}"),
     };
     let what = format!("{attack:?}, {off}: {expected}");
-    Check { what, ok }
+    let got = Some(got.told(ANA));
+    Check { what, ok, got }
 }
 
 /// The same claims for a page that never was, and for this person.
@@ -286,4 +344,58 @@ fn new_page(real: &str, person: Option<&str>) -> String {
         pass.person = PersonId::new(person).unwrap();
     }
     made_up(&pass, real)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_check_says_what_came_back_and_never_the_answer_itself() {
+        let row = |pupil: &str, work: &str| format!(r#"{{"pupil":"{pupil}","work":"{work}"}}"#);
+        let list = |rows: &[String]| format!(r#"{{"items":[{}]}}"#, rows.join(","));
+        let own = row(ANA, WORK_OF_ANA);
+        let of_a_third = row("pupil-3", "I saw the moon.");
+        for (status, body, told) in [
+            (504, String::new(), "504, too late, with no row"),
+            (403, REFUSED.to_owned(), "403, with no row"),
+            (200, list(&[]), "200, with no row"),
+            (
+                200,
+                list(std::slice::from_ref(&own)),
+                "200, with a row of its own person",
+            ),
+            (
+                200,
+                list(&[own, row(BEN, WORK_OF_BEN)]),
+                "200, with a row of another person",
+            ),
+            // Not only Ben is another person.
+            (
+                200,
+                list(&[row(ANA, WORK_OF_ANA), of_a_third.clone()]),
+                "200, with a row of another person",
+            ),
+            (
+                200,
+                list(&[of_a_third]),
+                "200, with a row of another person",
+            ),
+            (
+                500,
+                format!("a page with {WORK_OF_BEN}"),
+                "500, with a row of another person",
+            ),
+            (200, WORK_OF_ANA.to_owned(), "200, with something else"),
+            (
+                200,
+                r#"{"items":[{"id":1}]}"#.to_owned(),
+                "200, with something else",
+            ),
+            (200, "a-pass".to_owned(), "200, with something else"),
+        ] {
+            let got = Got { status, body };
+            assert_eq!(got.told(ANA), told, "{got:?}");
+        }
+    }
 }

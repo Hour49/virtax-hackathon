@@ -16,7 +16,7 @@ with its memory. Each version's pages and saves are compared on forks of it, and
 [4 of 4 came along](evidence/golden-2/results/golden-2-2026-12-28-150806.txt), and each of 31 confirmed saves was there once. One such run proves little:
 in the six passes before, three of four did, and in our first test, with scripts and before our product existed, [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
-**What we use of virtax:** snapshots of a running machine with its memory, forks, a kernel and a closed network for each version, `WhoIs`, and sleep. [What for](#what-virtax-does-here).
+**What we use of virtax:** snapshots of a running machine, forks, a kernel and a closed network for each version, `WhoIs`, and sleep. [What for](#what-virtax-does-here).
 
 <!-- MISSING: [![...](STILL)](LINK) -->
 *Missing: the video.*
@@ -33,7 +33,7 @@ cd virtax-hackathon
 demo/start
 ```
 
-It says what to open, and plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test is real: the check has to fail without the wish and pass with it.
+It plays what an AI answered to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December. The test is real: the check has to fail without the wish and pass with it.
 Any other wish comes back at once, with the reason. Containers stand in for virtax, and our program's memory for the database, so this shows the product and [nothing about isolation, memory or speed](docs/KNOWN.md). Our scripts have used it on one Linux PC, no person yet.
 
 **Each person's AI-written version runs behind a kernel of its own and still starts warm.** The first copy of a version costs about as much memory
@@ -41,7 +41,7 @@ as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md)
 
 ![A tree with four branches, explained below](evidence/golden-2/tree/tree.svg)
 
-*A real update, drawn by our page from [what the server had stored](evidence/golden-2/tree/README.md). Each wish is a branch, each
+*A real update, drawn from [what the server had stored](evidence/golden-2/tree/README.md). Each wish is a branch, each
 half circle a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
 A red cross is a failed try, a blue leaf a machine in use.*
 
@@ -57,7 +57,7 @@ our check typed into "Deadline", a field that the release had renamed. With the 
 | **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release, last with [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt): 3 of 4 wishes came along, and each of 32 confirmed saves was there once.** Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Two runs between the passes, 7 before them and one after them [did not pass](evidence/golden-2/README.md). The newest run, counted apart, [passed too](#what-doesnt-work). Not counted: two runs with planted mistakes. Before the last of these passes, the wishes' checks ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **Our own server, killed twice in its switch,** with test programs as the people and no AI | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).** Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again |
-| **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
+| **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of three runs, on 24 and 28 December.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
@@ -72,10 +72,10 @@ Once, the wish about the child also [met an update](evidence/golden-1/results/wi
 
 ## Check us in five minutes
 
-1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history (a clone without `--depth`). It counts
+1. **Recount it.** `evidence/check-readme` needs only Python `3.10+`, git and the whole history (no `--depth`). It counts
    each result in digits in the raw files. Only the lines of Rust may be five percent off.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (on Linux, with Rust, gcc, Docker, uv and jq).
-   `python3 evidence/faults/show.py` with the file that it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts [one fault and one harmless change](evidence/plans/faults.md) in front of our tests (Linux, with Rust, gcc, Docker, uv and jq).
+   `python3 evidence/faults/show.py` with the file it names shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty.
 3. **Take one save out, and see if we notice.** In the last run that passed, pages had to show one of the 31 saves 1,493 times, 276 of them across the switch, and always did.
    This hides one (bash):
 
@@ -151,26 +151,26 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 ```bash
 # our server on fakes. Then open http://app.localhost:8080
 cargo run -p control --features offline -- apps/control/profiles/offline.json
-# the tests without Docker. They need Python 3 too
+# the tests without Docker. They need Python 3
 cargo test
 ```
 
-The first command runs our real update code with fake machines and a fake app, an almost empty page: sign in as Mira Lumen,
-open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands and `demo/start` ran
-on 25 December in `ubuntu:24.04` containers with only git, curl and what is named here, and on 28 December in a fresh clone on a desktop that had the tools.
+The first command runs our real update code with fake machines and a fake, almost empty app: sign in as Mira Lumen,
+open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands (no clicks), the attacks below and the first two checks above ran
+on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([output](evidence/empty-container/README.md)). After the downloads, on 4 processors of a `Ryzen 7 9800X3D`, the first build of all tests took 3 minutes and 14 GiB of disk.
 
 **With Docker and Python 3:**
 
 ```bash
-# the attacks that need no virtax. Needs Rust, gcc, jq, Node and the browsers of evidence/browser too
+# the attacks. Needs Rust, gcc, jq, Node and the browsers of evidence/browser too
 evidence/attacks/run.sh
 ```
 
 It makes Docker networks: with Tailscale, name lookups can stop for a moment.
 
-**On real virtax:** [infra](infra/README.md) puts it into a VM on Linux with KVM and about 11 GiB of free memory. Then
+**On real virtax:** [infra](infra/README.md) puts it into a VM with KVM and about 11 GiB of free memory. Then
 [`evidence/golden-1/live.sh`](evidence/golden-1/README.md#how-it-is-run) goes from a sentence to a yes (with `claude -p`, on your own plan), [`apps/control/tests/golden-2-live.sh`](evidence/golden-2/README.md) runs the whole update
-(`AI=claude` lets the AI build wishes again), and [`apps/control/tests/golden_3/live.sh`](evidence/golden-3/README.md) the hostile version. All need Docker, Rust, gcc and jq, too.
+(`AI=claude` lets the AI build wishes again), and [`apps/control/tests/golden_3/live.sh`](evidence/golden-3/README.md) the hostile version. All need Docker, Rust, gcc and jq.
 
 ## What doesn't work
 

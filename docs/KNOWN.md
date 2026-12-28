@@ -491,8 +491,8 @@ State them plainly. The README and the video script are written from this file.
 - Making a disk from the Pixelfed image took 58 to 146 seconds (three times, busy desktop, not for publishing). It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
-- Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December: 51 of 51 checks in each run of a
-  test program made from the parts of `control`, and all six attacks also got nothing at the real `control` with its database
+- Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December, and once more on 28 December: 51 of 51 checks in each of three runs of a
+  test program made from the parts of `control`. On 24 December all six attacks also got nothing at the real `control` with its database
   in a machine. `control` ran outside the VM, and the attacks came through a plain client and not a browser. The runs with a
   defence off always use the test program, because `control` has no switches. A test program also put the hostile versions
   in, while `control` was stopped. One of the six attacks never works, also with every switch off, so we can't show what stops it.
@@ -628,9 +628,9 @@ State them plainly. The README and the video script are written from this file.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
   offline. The other buttons there have the same two defences and a test each. There is no "approve" button yet.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
-  runs on virtax. In the last three runs we could also show that the size of a fork is why: without that defence both attacks worked
+  runs on virtax. In the last four runs we could also show that the size of a fork is why: without that defence both attacks worked
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
-  before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
+  before those four runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
   person. Sessions that have run out count too, and are deleted only when newer ones push them out.
