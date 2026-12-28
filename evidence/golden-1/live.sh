@@ -64,13 +64,12 @@ APP=${APP:-class-app}
 AUTHOR=parent-1 REFUSER=parent-2 STAYS=pupil-3 HELPS=(TEACHER=teacher-1)
 RESULTS=evidence/golden-1/results
 PROMPTS='wish-okay wish-check wish-code wish-cards'
-ANEW=$PROMPTS # what the AI has to be asked in this run
 [ "$WISHER" != teacher-1 ] || { AUTHOR=teacher-1 REFUSER=''; }
 if [ -n "$SHARED" ]; then
     NAME=shared-branch
     REFUSER='' JOINS=parent-2 OTHER_ROLES='teacher-1 pupil-3' NO_VIRTAX=''
     RESULTS=evidence/shared-branch/results
-    ANEW='wish-code wish-cards'
+    ANEW='wish-code wish-cards' # the other two answers are kept ones
 fi
 KEPT_ANSWERS=$HERE/results/golden-1-2026-12-28-175758/answers # of the fifth run
 case $APP in
@@ -82,7 +81,6 @@ team-app)
     AUTHOR=ravi-menonte REFUSER=greta-sommerfeld STAYS=linnea-croft HELPS=(COLLEAGUE=emeka-strand)
     RESULTS=evidence/team-app-wishes/live
     PROMPTS='wish-okay app-wish-check app-wish-code' # no cards for a package yet
-    ANEW=$PROMPTS
     package=guests/team-app
     ;;
 *) echo "APP is class-app or team-app" >&2; exit 2 ;;
@@ -243,7 +241,7 @@ echo "            the questions, in micro-dollars at list prices (nobody paid th
 sed 's/^/            /' "$work/ai/spent.jsonl"
 # The second wish has the same words, so an answer for it can be the kept one of the first. A question that the AI had no
 # time for is asked again, and the first one costs 0.
-for prompt in $ANEW; do
+for prompt in ${ANEW:-$PROMPTS}; do
     expect "the AI was asked for the ${prompt##*wish-}, and an answer has a cost" yes "$(jq -rs --arg prompt "$prompt" \
         '[.[] | select(.prompt == $prompt).call] as $asked | [.[] | select(.cost > 0).call] as $paid
             | if $asked - $paid != $asked then "yes" else "asked \($asked), with a cost \($paid)" end' "$work/ai/spent.jsonl")"
@@ -257,7 +255,7 @@ red_then_green "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 the_owners_checks_ran "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
 [ -z "$STOPPED" ] || nothing_was_built_for "$work/live.ledger" "$STAYS" "$work/ai/spent.jsonl"
 [ "$APP" != class-app ] || the_cards_came "$work/live.ledger" "$AUTHOR" ${REFUSER:+"$REFUSER"}
-[ -z "$SHARED" ] || shared_at_the_end "$work/live.ledger"
+[ -z "${SHARED:-}" ] || shared_at_the_end "$work/live.ledger"
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
 ends
