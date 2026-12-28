@@ -1,6 +1,6 @@
 import { BEATS, LAST, NAMES, PEOPLE, STEPS, alive, clamp, doneOf, ease, indexOf, lerp, momentAt, testNow, update, wish, type Moment, type Who, type Whose } from './story'
 import { Follow, Player } from './player'
-import { layoutOf, type Layout, type Place, type Rect } from './layout'
+import { CROWN, layoutOf, type Layout, type Place, type Rect } from './layout'
 import { drawTree, growth } from './tree'
 import { drawRoots, isPerson } from './roots'
 import { Room } from './room'
@@ -27,11 +27,11 @@ world.append(serverName, doorName, dataName, room.g); worldOver.append(room.over
 
 const HOW: Record<string, string> = { carried_over: 'came along by itself', rebuilt: 'written again', 'kept the old one': 'keeps the old one' }
 const strips = Object.fromEntries(PEOPLE.map((who) => {
-  const b = document.createElement('button'), words = document.createElement('span'), name = document.createElement('b'), how = document.createElement('em'); b.type = 'button'; b.className = 'strip'; b.style.setProperty('--whose', WHOSE[who]); name.textContent = NAMES[who]; how.textContent = HOW[update.people[who].how] ?? ''; b.append(words, name, how); people.append(b)
+  const b = document.createElement('button'), words = document.createElement('span'), rest = document.createElement('i'), name = document.createElement('b'), how = document.createElement('em'); b.type = 'button'; b.className = 'strip'; b.style.setProperty('--whose', WHOSE[who]); name.textContent = NAMES[who]; how.textContent = HOW[update.people[who].how] ?? ''; b.append(words, rest, name, how); people.append(b)
   b.addEventListener('click', () => { chosen = chosen === who ? null : who; when = null; touch() })
   b.addEventListener('pointerenter', () => { lit = who; touch() }); b.addEventListener('pointerleave', () => { lit = null; touch() })
-  return [who, { b, words, how }]
-})) as Record<Who, { b: HTMLButtonElement; words: HTMLElement; how: HTMLElement }>
+  return [who, { b, words, rest, how }]
+})) as Record<Who, { b: HTMLButtonElement; words: HTMLElement; rest: HTMLElement; how: HTMLElement }>
 const doors = Object.fromEntries((Object.keys(PARTS) as Zone[]).map((z) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'into'; b.innerHTML = '<span>Look into it</span>'; const short = document.createElement('i'); short.textContent = PARTS[z].title; b.append(short); b.classList.toggle('named', z === 'server' || z === 'doorman'); b.setAttribute('aria-label', `Look into it: ${PARTS[z].title}`); b.addEventListener('click', () => enter(z)); stage.append(b); return [z, b] })) as Record<Zone, HTMLButtonElement>
 
 const looking = (m: Moment): Who | null => chosen ?? m.beat.who ?? null
@@ -41,9 +41,9 @@ function windowAt(l: Layout, m: Moment): Rect {
   const large = fore.value, head = l.wide ? 38 : 30
   if (l.wide) {
     const both = clamp(view.value * 2), from = l.trunk + l.outer + lerp(l.paper / 2, 44, both) + 26, right = l.W - l.pad, small = Math.min(right - from, lerp(500, 660, both)), big = right - (l.pad + l.outer * 2 + l.paper + 30), w = Math.max(0, lerp(small, big, large)), top = lerp(84, 66, both * (1 - large))
-    const h = Math.max(0, Math.min(w / 1.6, l.ground - top - head - lerp(26, 52, both))), y = lerp(lerp(clamp((l.ground - h - head) / 2 - 10, 80, 999), top, both), 84, large); return { x: right - w - (1 - large) * Math.max(0, (right - from - small) / 2), y, w, h: h + head }
+    const h = Math.max(0, Math.min(w / 1.6, l.ground - top - head - 52)), y = lerp(lerp(clamp((l.ground - h - head) / 2 - 10, 80, 999), top, both), 84, large); return { x: right - w - (1 - large) * Math.max(0, (right - from - small) / 2), y, w, h: h + head }
   }
-  const top = above.offsetTop + above.offsetHeight + 12, h = Math.max(0, Math.min(l.ground - top - (view.value < 0.4 ? l.tall * 0.86 : 16) - head, (l.W - 32) / 1.45)), w = Math.min(l.W - 32, Math.max(h * 1.6, l.W - 32)); void m
+  const top = above.offsetTop + above.offsetHeight + 12, h = Math.max(0, Math.min(l.ground - top - (view.value < 0.4 ? l.tall * CROWN + 6 : 16) - head, (l.W - 32) / 1.45)), w = Math.min(l.W - 32, Math.max(h * 1.6, l.W - 32)); void m
   return { x: (l.W - w) / 2, y: top, w, h: h + head }
 }
 function drawWindow(l: Layout, m: Moment, r: Rect): void {
@@ -70,12 +70,13 @@ function drawWindow(l: Layout, m: Moment, r: Rect): void {
 function drawStrips(l: Layout, m: Moment, hung: ReturnType<typeof drawTree>['hung'], seen: number): void {
   const inWish = m.beat.run === 'wish', small = l.ground < l.H * 0.62 || !l.wide || (m.index > 0 && l.ground < 560), focus = m.beat.id === 'asks' ? chosen ?? 'mira' : looking(m)
   for (const who of PEOPLE) {
-    const { b, words, how } = strips[who], up = growth(m, who).up, there = inWish ? who === 'iona' : hung[who].grown > 0.75, sentence = inWish && who === 'iona' ? wish.sentence : update.people[who].sentence
+    const { b, words, rest, how } = strips[who], up = growth(m, who).up, there = inWish ? who === 'iona' : hung[who].grown > 0.75, sentence = inWish && who === 'iona' ? wish.sentence : update.people[who].sentence
     // The first wish is written beside the button. Then it is pinned to the trunk, and in the end it hangs from the branch that has grown for it.
     const start = inWish ? 1 - ease((m.p - indexOf('red')) * 5) : 0, pinned = inWish ? 1 - ease(doneOf(m, 'keep') * 1.5) : 0
     const written = m.index === 0 ? clamp(m.t * 1.35) : 1, open = !small || start > 0.3
     const width = start > 0.3 ? Math.min(l.wide ? 250 : small && l.ground < l.H * 0.62 ? 300 : 210, l.textW) : open ? (small ? 150 : l.paper) : l.wide ? 86 : 62; b.style.width = `${width}px`; b.classList.toggle('folded', !open); b.classList.toggle('large', start > 0.3 && !small); const asks = m.beat.id === 'asks', asked_ = asks && update.people[who].asked_the_owner, told = asks || (!inWish && doneOf(m, 'switch') > 0.5); b.classList.toggle('told', told); b.classList.toggle('short', told && who !== focus); say(how, asks ? (asked_ ? 'looks different' : '') : HOW[update.people[who].how] ?? '')
-    say(words, sentence.slice(0, Math.ceil(sentence.length * written)) || ' ')
+    // What isn't written yet has its room already, so that nothing under the strip moves while somebody writes.
+    const till = Math.ceil(sentence.length * written); say(words, sentence.slice(0, till)); say(rest, sentence.slice(till))
     const tipAt = hung[who].at, hang = { x: tipAt.x, y: tipAt.y + hung[who].line }, nail = { x: l.trunk + 2, y: l.ground - l.tall * 0.4 }, desk = { x: l.pad + width / 2 + 3, y: above.offsetTop + see.offsetTop + see.offsetHeight + (small ? 12 : 24) }
     let x = lerp(hang.x, nail.x, pinned), y = lerp(hang.y, nail.y, pinned); x = lerp(x, desk.x, start); y = lerp(y, desk.y, start)
     const tilt = { mira: -2.4, iona: 1.7, cai: -1.7, elia: 2.3 }[who] + Math.sin(up * Math.PI * 3) * 7 * (1 - up); b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%) rotate(${tilt.toFixed(2)}deg)`
@@ -86,12 +87,15 @@ function drawStrips(l: Layout, m: Moment, hung: ReturnType<typeof drawTree>['hun
 function drawWords(l: Layout, m: Moment): void {
   const first = m.index === 0, waits = !!m.beat.turn && (player.auto ? m.t > 0.55 : !player.playing && (m.t > 0.88 || first)), high = l.ground < (l.wide ? 210 : 170)
   title.hidden = !first || l.ground < l.H * 0.6; above.classList.toggle('tight', l.ground < l.H * 0.62); above.classList.toggle('low', l.wide && l.ground < 560 && !first); below.classList.toggle('tight', l.wide && l.H - l.ground < 420); say(see, m.beat.see); say(behind, m.beat.behind); see.classList.toggle('lead', first)
-  turn.hidden = !waits; if (m.beat.turn) say(turn, m.beat.turn); turn.style.marginTop = first && turn.parentElement === above ? `${strips.iona.b.offsetHeight + (l.ground < l.H * 0.62 ? (l.wide ? 24 : 16) : l.wide ? 52 : 24)}px` : ''; turn.classList.toggle('soon', player.auto && player.playing)
+  // The first button keeps its room while it can't be seen, or the window below would move up under the strip.
+  turn.hidden = !waits && !(first && turn.parentElement === above); turn.classList.toggle('later', !waits); if (m.beat.turn) say(turn, m.beat.turn); turn.style.marginTop = first && turn.parentElement === above ? `${strips.iona.b.offsetHeight + (l.ground < l.H * 0.62 ? (l.wide ? 24 : 16) : l.wide ? 52 : 24)}px` : ''; turn.classList.toggle('soon', player.auto && player.playing)
   const alone = !l.wide && m.beat.focus === 'tests', now = testNow(m); say(testSays, now); testSays.hidden = !alone || now === ''
   above.style.opacity = String((high ? 0 : 1) * (1 - into.value)); above.style.visibility = high || into.value > 0.98 ? 'hidden' : 'visible'
   const dark = clamp((l.H - l.ground - 90) / 120); below.style.opacity = String(dark * (1 - into.value)); below.style.visibility = dark > 0.02 && into.value < 0.98 ? 'visible' : 'hidden'; below.style.transform = `translateY(${l.server + (l.wide ? l.band + 18 : -76)}px)`
   // Behind it, the button of the visitor's turn stands under the lower sentence.
   if ((high || (!l.wide && !first && l.ground < l.H * 0.62)) && waits && into.value < 0.5) below.append(turn); else if (turn.parentElement !== above) above.append(turn)
+  // On a phone in "Both" it stands on the ground line, because the room below is for the machines.
+  below.classList.toggle('small', l.short && !high)
   for (const [e, y, words] of [[serverName, l.server, 'Our server'], [doorName, l.door, 'Doorman'], [dataName, l.data - 2, 'The data']] as const) { say(e, words); set(e, { x: l.pad, y: e === dataName ? y + 6 : y + l.band / 2 + 5.5, opacity: l.wide ? dark : 0 }) }
 }
 function drawDoors(l: Layout, m: Moment): void {
@@ -145,11 +149,11 @@ function paint(): void {
   const sky = l.wide ? clamp((l.ground - 130) / 110) : clamp((l.ground - 120) / 90); const tree = sky > 0.01 ? drawTree(g, l, m, clock, pointer, person, sky) : null
   drawRoots(g, l, m, roots, tree?.trunkW ?? 20, seen, person, clock, tests.value)
   const t = `translate(${(W / 2 - camera.x * k).toFixed(2)} ${(H / 2 - camera.y * k).toFixed(2)}) scale(${k.toFixed(4)})`; set(world, { transform: t }); set(worldOver, { transform: t })
-  // On a small phone in "Both" the strips would hang into the earth. The machines below have the same names.
-  if (tree) drawStrips(l, m, tree.hung, (l.wide ? sky : clamp((l.ground - 215) / 25)) * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
+  // On a phone in "Both" the strips would hang into the earth. The machines below have the same names.
+  if (tree) drawStrips(l, m, tree.hung, (l.wide ? sky : clamp((l.ground - (l.short ? l.H * 0.42 : 215)) / 25)) * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
   drawDoors(l, m)
   svg.classList.toggle('stepping', !!step); for (const [i, name] of (['store', 'snapshot', 'live'] as const).entries()) svg.classList.toggle(`lit-${name}`, step?.lit === name && i >= 0)
-  zoomBox.style.opacity = String(clamp(into.value * 2 - 1)); ground.style.transform = `translateY(${l.ground}px)`; ground.style.visibility = into.value > 0.5 ? 'hidden' : 'visible'; const leads = view.target < 0.25 ? 'Look behind it' : view.target > 0.75 ? 'Back to what you see' : 'All of it'; say(ground.firstElementChild!, leads); ground.setAttribute('aria-label', leads); ground.classList.toggle('bare', !l.wide && view.target === 0.5)
+  zoomBox.style.opacity = String(clamp(into.value * 2 - 1)); ground.style.transform = `translateY(${l.ground}px)`; ground.style.visibility = into.value > 0.5 ? 'hidden' : 'visible'; const leads = view.target < 0.25 ? 'Look behind it' : view.target > 0.75 ? 'Back to what you see' : 'All of it'; say(ground.firstElementChild!, leads); ground.setAttribute('aria-label', leads); ground.classList.toggle('bare', !l.wide && (view.target === 0.5 || (view.target === 0 && m.beat.run === 'update')))
   document.body.classList.toggle('deep', into.value > 0.4)
   close.hidden = chosen === null
   at.value = String(toLine(m.p)); at.setAttribute('aria-valuetext', `${m.beat.step}. ${m.beat.see}`); steps.querySelectorAll('li').forEach((li, i) => { if (STEPS[i] === m.beat.step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current') })
@@ -188,7 +192,7 @@ ground.addEventListener('pointerdown', (e) => {
 ground.addEventListener('click', () => { if (dragged) { dragged = false; return } toView(view.target > 0.75 ? 0 : view.target > 0.25 ? 1 : 0.5) })
 stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const r = stage.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top } } }); stage.addEventListener('pointerleave', () => { pointer = null })
 new ResizeObserver(() => { const r = stage.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; ink.width = Math.round(W * d); ink.height = Math.round(H * d); paint() }).observe(stage)
-new IntersectionObserver(([e]) => { resting = !!e?.isIntersecting; if (!resting && player.playing) player.pause(); touch() }).observe(stage); document.addEventListener('visibilitychange', touch); calm.addEventListener('change', touch)
+new IntersectionObserver(([e]) => { resting = !!e?.isIntersecting; document.body.classList.toggle('further', !resting); if (!resting && player.playing) player.pause(); touch() }).observe(stage); document.addEventListener('visibilitychange', touch); calm.addEventListener('change', touch)
 void document.fonts.ready.then(touch); player.on(touch)
 // The film and the tests go to a place in the story with this.
 addEventListener('go', (e) => { const p = Number((e as CustomEvent).detail); if (Number.isFinite(p)) { player.pause(); player.seek(p) } })

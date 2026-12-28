@@ -50,13 +50,19 @@ const look = () => {
   }
   // A strip may hang over another one, but whose it is has to be seen. The handle of the curtain covers nothing: one sees through it.
   const covered = [...document.querySelectorAll('.strip')].filter((e) => !e.closest('[hidden]') && seen(e) > 0.9).filter((e) => { const r = e.querySelector('b').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return y < innerHeight && r.width > 2 && !e.contains(document.elementsFromPoint(x, y).find((o) => o.id !== 'ground')) }).map((e) => e.querySelector('b').textContent)
-  return { W, wide: document.documentElement.scrollWidth, stage: stage.bottom, found, drawn, covered }
+  // The window hides whatever is under it: no word, no strip, and not the crown of the tree.
+  const app = document.querySelector('#app'), w = app.getBoundingClientRect(), hides = []
+  if (seen(app) > 0.5) {
+    for (const f of found) if (f.box !== 'app' && !f.part && Math.min(f.r, w.right) - Math.max(f.x, w.left) > 1 && Math.min(f.b, w.bottom) - Math.max(f.y, w.top) > 1) hides.push(f.says)
+    const d = ink.getContext('2d').getImageData((w.left - stage.left) * scale, (w.top - stage.top) * scale, w.width * scale, w.height * scale).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; if (n > 0.005 * d.length / 4) hides.push(`the tree (${Math.round(400 * n / d.length)} % of the window)`)
+  }
+  return { W, wide: document.documentElement.scrollWidth, stage: stage.bottom, found, drawn, covered, hides }
 }
 /** Two of these may touch: a strip hangs over another strip or over the tab in the ground, and never over words or a button. */
 const free = (a, b) => a.box !== b.box || a.box === 'time' || (/strip/.test(a.name) && /strip/.test(b.name))
 const lap = (a, b) => Math.min(a.r, b.r) - Math.max(a.x, b.x) > 3 && Math.min(a.b, b.b) - Math.max(a.y, b.y) > 3
 
-const BEATS = 16, VIEWS = ['see', 'both', 'behind'], SIZES = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [390, 844], [360, 740]]
+const BEATS = 16, VIEWS = ['see', 'both', 'behind'], SIZES = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [768, 1024], [500, 850], [390, 844], [360, 740]].filter(([w]) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(w)))
 async function walk(b, browser, [width, height]) {
   const p = await b.newPage({ viewport: { width, height }, reducedMotion: 'reduce' }), at = `${browser} ${width}`
   p.on('pageerror', (e) => ok(false, `${at}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') ok(false, `${at}: ${m.text().slice(0, 200)}`) })
@@ -68,7 +74,7 @@ async function walk(b, browser, [width, height]) {
       const i = Math.floor(n / 2), part = n % 2 ? 0.95 : 0.7
       await p.evaluate((i) => { window.dispatchEvent(new CustomEvent('go', { detail: i })) }, i + part); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
       const s = await p.evaluate(look), where = `${at} ${view} beat ${i + part}`, before = wrong.length; s.found = s.found.filter((f) => f.y < height && !f.part)
-      ok(s.wide <= s.W, `${where}: the page is ${s.wide} wide`); ok(s.drawn.length === 0, `${where}: the tree lies on "${s.drawn[0]}"`); ok(s.covered.length === 0, `${where}: nobody can read ${s.covered.join(' and ')} on the strip`)
+      ok(s.wide <= s.W, `${where}: the page is ${s.wide} wide`); ok(s.drawn.length === 0, `${where}: the tree lies on "${s.drawn[0]}"`); ok(s.covered.length === 0, `${where}: nobody can read ${s.covered.join(' and ')} on the strip`); ok(s.hides.length === 0, `${where}: the window covers ${s.hides.join(' and ')}`)
       for (const f of s.found) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${where}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && f.r <= s.W + 1, `${where}: "${f.says}" leaves the screen`); ok(f.size >= 12, `${where}: "${f.says}" is ${f.size} px`) }
       s.found.forEach((a, n) => { for (const c of s.found.slice(n + 1)) if (!free(a, c)) ok(!lap(a, c), `${where}: "${a.says}" lies on "${c.says}"`) })
       if (out && wrong.length > before) await p.screenshot({ path: `${out}/${where.replaceAll(' ', '-')}.png` })
@@ -97,10 +103,17 @@ async function keys(b, browser) {
 }
 async function motion(b, browser) {
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), at = () => p.locator('#at').inputValue()
-  await p.goto(url); await p.waitForTimeout(600); const a = await at(); await p.waitForTimeout(600); ok(a === await at(), `${browser}: the story moves before two seconds`)
-  await p.waitForFunction((a) => document.querySelector('#at').value !== a, a, { timeout: 8000 }).catch(() => ok(false, `${browser}: the story doesn't begin by itself`))
-  await p.mouse.click(700, 560); await p.waitForTimeout(120); const c = await at(); await p.waitForTimeout(700); ok(c === await at(), `${browser}: the story goes on after a touch`); ok(await p.locator('#play').getAttribute('aria-label') === 'Play', `${browser}: the button doesn't say that it stands`); await p.close()
+  await p.clock.install({ time: 0 }); await p.clock.pauseAt(1000); await p.goto(url); const a = await at(); await p.clock.runFor(1900); ok(a === await at(), `${browser}: the story moves before two seconds`)
+  await p.clock.runFor(1500); ok(a !== await at(), `${browser}: the story doesn't begin by itself`)
+  await p.mouse.click(700, 560); await p.clock.runFor(100); const c = await at(); await p.clock.runFor(700); ok(c === await at(), `${browser}: the story goes on after a touch`); ok(await p.locator('#play').getAttribute('aria-label') === 'Play', `${browser}: the button doesn't say that it stands`); await p.close()
   const q = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await q.goto(url); await q.waitForTimeout(300); const still = await q.screenshot(); await q.waitForTimeout(2600); ok(still.equals(await q.screenshot()), `${browser}: with reduced motion something moves`); await q.close()
+  // While the first wish is written, the button isn't there yet. Nothing may move into its place.
+  await Promise.all([[1440, 900], [768, 1024], [500, 850], [390, 844]].map(async ([width, height]) => {
+    const w = await b.newPage({ viewport: { width, height } }), at = `${browser} ${width} while it plays`; await w.goto(url); await w.evaluate(() => document.fonts.ready); await w.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 0 }))); await w.locator('#play').click(); const tops = new Set()
+    for (let n = 0; n < 8; n++) { await w.waitForTimeout(250); const s = await w.evaluate(look); ok(s.hides.length === 0, `${at}: the window covers ${s.hides.join(' and ')}`); ok(s.drawn.length === 0, `${at}: the tree lies on "${s.drawn[0]}"`); tops.add(await w.evaluate(() => `${document.querySelector('#app').style.transform} ${document.querySelector('.strip:nth-child(2)').offsetHeight}`)) }
+    ok(await w.locator('#at').inputValue() !== '0', `${at}: it doesn't play`); ok(tops.size === 1, `${at}: the window or the strip moves: ${[...tops].join(', ')}`)
+    ok(await w.locator('.cue').isVisible(), `${at}: no way down is shown`); await w.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#break').scrollIntoView() }); await w.waitForTimeout(500); ok(!await w.locator('.cue').isVisible(), `${at}: the arrow stands once more above its own section`); await w.close()
+  }))
 }
 /** The other pages of the whole site: they start under these headers, look right, and do what they are for. */
 const OTHERS = {
