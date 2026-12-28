@@ -9,6 +9,7 @@
 .wish-panel{position:fixed;z-index:6;right:1rem;bottom:1rem;width:21.5rem}
 .wish-close{position:absolute;z-index:1;top:.4rem;right:.4rem;width:2.75rem;justify-content:center;padding:0;border:0;background:none;color:var(--quiet)}
 .wish-panel[aria-busy] button{cursor:progress}
+section.wish button[aria-disabled]{opacity:.6;cursor:default}
 section.wish{max-height:calc(100dvh - 6rem);overflow:auto;padding:1rem 1.1rem 1.1rem;border:1px solid var(--line);border-radius:.9rem;background:Canvas;box-shadow:0 .6rem 2rem rgb(0 0 0/.22)}
 section.wish>:last-child{margin-bottom:0}
 section.wish h2{margin:1rem 0 .4rem;font-size:1rem}
