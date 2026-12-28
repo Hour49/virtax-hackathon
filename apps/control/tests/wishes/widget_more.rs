@@ -247,3 +247,23 @@ fn the_panel_says_when_we_look_at_the_words_and_who_judged_them() {
         }
     });
 }
+
+/// Another version is tried by now, and our script would open the page anew for that. Then the words would be gone.
+#[test]
+fn what_somebody_typed_on_an_old_page_is_still_there() {
+    play(async {
+        let (town, ben) = wished(STEPS).await;
+        let old = looks(&town, &ben, TRY, "/wish?no").await;
+        sends(&town, &ben, (TRY, &old), NO, &[("then", "remove")]).await;
+        let page = looks(&town, &ben, APP, WISH).await;
+        sends(&town, &ben, (APP, &page), WISH, &[(WORDS, CLOCK)]).await;
+        town.builds().await;
+        let before = town.rows().await;
+        let again = [("because", "Bigger, please."), ("then", "again")];
+        let page = sends(&town, &ben, (TRY, &old), NO, &again).await;
+        assert_eq!(said(&page, "data-state"), "stale", "{}", page.text());
+        assert_eq!(said(&page, "data-goes"), "");
+        assert_eq!(typed(&page), "Bigger, please.");
+        assert_eq!(town.rows().await, before);
+    });
+}
