@@ -92,6 +92,8 @@ export function momentAt(p: number): Moment {
   // The last tenth of a beat is quiet, so that its sentence can be read with the finished picture.
   return { p: q, index, beat, t, op: lerp(beat.ops[0], beat.ops[1] + 0.99, clamp(t / 0.9)) }
 }
+/** The place in the story where a line of the ledger has just been done. */
+export function placeOf(id: string, op: number): number { const i = BEATS.findIndex((b) => b.id === id), b = BEATS[i]; if (!b || op < b.ops[0] || op > b.ops[1]) throw new Error(`line ${op} is not in ${id}`); return i + (op + 0.96 - b.ops[0]) / (b.ops[1] + 0.99 - b.ops[0]) * 0.9 }
 export const indexOf = (id: string): number => BEATS.findIndex((b) => b.id === id)
 /** How far a beat is: 0 before it, 1 after it. */
 export const doneOf = (m: Moment, id: string): number => clamp(m.p - indexOf(id))

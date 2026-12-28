@@ -120,6 +120,7 @@ def the_wish():
     return {"run": WISH.name, **head(text, WISH.name), "who": colour, "sentence": kept["words"],
             "check_steps": int(runs[0][0]), "without": red, "link": kept["build"]["check"]["names"]["links"][0],
             "files": [change["file"] for change in kept["build"]["change"]], "cards": cards,
+            "views": sum(map(int, one(text, rf"^\s+ok  while it is built: \S+ has the normal app, (\d+) times in the tab that is still open, and in (\d+) new ones\n    ok  {kept['author']} ", "who looked meanwhile"))),
             "checks": int(one(text, r"^(\d+) checks, 0 failed, \d+ s$", "the checks of the script")),
             "places": {"asked": build, "without": worlds[:2], "with": worlds[2:4], "tried": trial, "end": after},
             "lines": [[op["at"], op["kind"].split("/")[-1], len(op["made"]) or len(op["removed"])] for op in listed
@@ -157,6 +158,34 @@ def tests_of(worlds, apps, published, five, live):
             raise Missing(f"the world of line {at} is for no test that this script knows: {sides}")
         named.append([at, name])
     return named
+
+
+def views_of(listed, begin, switch, versions, author, record):
+    """Each page that a person of the page opened in the run, as [place, who, the release it was of]. The files say when, and our ledger
+    only in which order, so both are tied together where a version's try begins, and a view stands between these places by its time."""
+    files = {name: Path(f"{UPDATE}{name}").read_text(encoding="utf-8") for name in (".txt", "-owner.txt", "-steps.txt", "-pages.txt")}
+    pressed = int(one(files["-owner.txt"], r"^(\d+) \S+ POST /updates/begin: ", "when the update began"))
+    steps = [(int(line.split(" ", 2)[0]), line.split(" ", 2)[1], json.loads(line.split(" ", 2)[2])) for line in files["-steps.txt"].splitlines()]
+    asks = int(one(files[".txt"], r"^ *(\d+) ms  Migrated asks-the-owner ", "when the owner was asked"))
+    unanswered = [at for at, _, row in steps if not ((row["tries"]["last"].get("built") or {}).get("owner") if isinstance(row["tries"]["last"], dict) else None)]
+    answered = min(at for at, _, row in steps if isinstance(row["tries"]["last"], dict) and (row["tries"]["last"].get("built") or {}).get("owner"))
+    ready = pressed + asks - max(at for at in unanswered if at < answered)
+    ties = [(pressed, begin)]
+    for old in record["versions"]:
+        starts = [at for at, name, row in steps if name == old and row["tries"]["last"] == "running"]
+        builds = [op["at"] for op in listed if op["kind"] == "fleet/publish" and op["version"] in versions and author[op["version"]] == author[old] and op["at"] > begin]
+        ties += [(ready + at, max(op["at"] for op in listed if op["at"] <= build and op["kind"] == "fleet/remove" and op["version"] is not None))
+                 for at, build in zip(starts, builds, strict=True)]
+    views = [(int(a), who, what) for a, _, who, _, what in (line.split(" ") for line in files["-pages.txt"].splitlines() if " page " in line)]
+    first_new = min(at for at, _, what in views if what.startswith("new-"))
+    ties = sorted([*ties, (first_new, switch + 1), (max(at for at, _, _ in views) + 1, listed[-1]["at"] + 0.99), (min(at for at, _, _ in views), begin - 2)])
+    if [place for _, place in ties] != sorted(place for _, place in ties):
+        raise Missing("the times of the run and the order of the ledger don't agree")
+    placed = []
+    for at, who, what in views:
+        a, b = next((a, b) for a, b in zip(ties, ties[1:]) if a[0] <= at < b[0])
+        placed.append([round(a[1] + (b[1] - a[1]) * (at - a[0]) / (b[0] - a[0]), 2), WHO.get(who, "everyone"), 2 if what.startswith("new-") else 1])
+    return placed
 
 
 def the_update():
@@ -220,10 +249,14 @@ def the_update():
             "published": begins, "five": five.get(author[old], [])}
     if set(people) != set(WHO.values()):
         raise Missing("the update isn't about the four people of the page")
+    views = views_of(listed, copy["at"] - 1, switch["at"], versions, author, record)
+    forks = [op for op in worlds if point_of(copy) in op["points"]]
     saves = one(text, r"^\s+ok  at the end: each of (\d+) answered saves is there once: wanted and got '0'$", "the saves")
     return {"run": UPDATE.name, **head(text, UPDATE.name), "people": people, "saves": int(saves),
             "checks": int(one(text, r"^(\d+) checks, 0 failed, \d+ s$", "the checks")),
-            "looks": sum(int(n) for n in re.findall(r": (\d+)", one(text, r"^\s+in the whole run: (page .*)$", "the pages that were seen").split(", told")[0])),
+            "views": views, "worlds": len(worlds), "worlds_of_the_live_data": len(forks),
+            "saves_in_the_copy": int(one(text, r"^\s+a save during the copy waited \d+ ms at most, saved (\d+), given back 0, refused 0, unknown 0$", "the saves during the copy")),
+            "saves_in_the_switch": int(one(text, r"^\s+a save during the switch waited \d+ ms at most, saved (\d+), given back 0, refused 0, unknown 0$", "the saves during the switch")),
             "places": {"begin": copy["at"] - 1, "copy": copy["at"], "new_app": [op["at"] for op in worlds[:4]], "switch": switch["at"],
                        "end": listed[-1]["at"]},
             "tests": tests, "copy_steps": [s["name"] for s in copy["steps"]], "switch_steps": [s["name"] for s in switch["steps"]],
