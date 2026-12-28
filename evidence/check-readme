@@ -68,7 +68,7 @@ FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
 THEIR_MERGES = "evidence/others/brun-2013-figure-4.json"
 FAULTS = "evidence/faults/results/2026-12-25-084023.json"
-# The last run without the rule about names, which we wrote for two of the faults that it missed. The cut of 25 December shows its harmless changes (evidence/film/draw-words).
+# The last run without the rule about names, which we wrote for two of the faults that it missed. The cut of 25 December showed its harmless changes.
 FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 # What we wrote down before the forty ran.

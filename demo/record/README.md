@@ -1,6 +1,6 @@
 # The recording stage
 
-Tools for recording the film of `docs/DEMO.md` ("Shots, 178 seconds"). Not part of the product and not of the public page.
+Tools for recording the film of `docs/DEMO.md` ("What is in each take" and "Rules for the recording"). Not part of the product and not of the public page.
 
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
 Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
@@ -193,7 +193,7 @@ the page at https://wishtree.bogdantruta.com/break-it (sha256 `25fb7b76cde62494`
 - **Before it, one take with pauses between the moves** (a script that is not here, load 32 to 39): 29.6 s, 584
   pictures where 592 fit. The 7 turns took about 1.8 s and the 17 turns 4.45 s where 1.05 and 2.55 were planned, so every
   later move was late by that much. That is why each move has its own moment now.
-- The films are not in the repository. The second take is the one for the film (`docs/DEMO.md`, row 2:02).
+- The films are not in the repository. The second take is the one that the cut of 25 December 2026 showed at 2:02. The film in two views does not show it (`docs/DEMO.md`, "What left the film").
 
 `python3 demo/record/test_break_it_take.py` ran 150 times in a row without a failure, and each of nine rules, taken
 out of the script, made a test red: the script ends the moves when it ends; the moves end by themselves when the
