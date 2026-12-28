@@ -25,7 +25,7 @@ export const STEPS: Step[] = [
   { id: 'update', name: 'An update', p: 7, phase: false, says: 'With an update, Mira’s wish comes along, written again and tested again.' },
 ]
 /** Where Mira's pages come from. Mira's version was made before the run, before "Is it okay?" was built, and not through the button. */
-export const MADE = 'A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Is it okay?” are newer: no wish has gone through the button on virtax yet. “Show us the place” is planned.'
+export const MADE = 'A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Is it okay?” are newer: no wish has gone through the button on virtax yet.'
 export const NOTHING_LEFT = 'Mira said no. The copy is gone, and Mira’s app is as it was.'
 
 export type Part = { name: string; what: string; why: string; fails: string; code: string }
