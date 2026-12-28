@@ -50,7 +50,7 @@ line 0 2.4 top The update. Toma is the owner and has the fourth window. A script
 shot 1:21.4 1:43 update-switch
 take takes/run.9O1n77/takes/update.mp4 297 top=96
 line 0 11 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|These wishes had met this release before, and ended the same way. Élia's was chosen so that one comes along.
-line 11 21.6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|Our check stopped all three tries of Cai's wish: it types into “Deadline”, a field that the release renamed.
+line 11 21.6 top The update. Toma is the owner and has the fourth window. A script moves the pointer and presses the buttons.|Our check stopped all three tries of Cai's wish: it typed into “Deadline”, a field that the release renamed.
 # The planted mistake at its own place, with the words of its row (docs/DEMO.md, 1:43): the windows read "+ WISH" here.
 # The line for the shot (195 signs, with the day of its numbers) stands in a box at the upper right until the tree, and the line about Diffy at the
 # upper left from the five copies on. Neither is ever in the strip: this shot's subtitles are there. The last three
