@@ -132,7 +132,7 @@ struct ForOwner {
     owners: Vec<PersonId>,
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
-    shared: Arc<SharedPages>,
+    openings: Arc<Openings>,
     live: Arc<dyn LiveStore>,
     ledger: Arc<dyn Ledger>,
     release: Arc<dyn ReleaseState>,
@@ -155,7 +155,11 @@ impl ForOwner {
         Arc::new(ManagePages {
             frame: self.frame.clone(),
             wishes: self.wishes.clone(),
-            shared: self.shared.clone(),
+            shared: SharedPages {
+                frame: self.frame.clone(),
+                openings: self.openings.clone(),
+                wishes: self.wishes.clone(),
+            },
             owners,
         })
     }
@@ -246,10 +250,8 @@ async fn mounted(
     let access = access(&ports, pass_key, app.as_ref());
     let package = app.as_ref().map(|app| app.package.as_ref());
     let (people, now) = invented(package)?;
-    let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
-    pages.owners.clone_from(&owners);
-    pages.sentence = sentence;
-    pages.has_ai = ports.ai.is_some();
+    let mut pages = of_the_frame(&router, people, &owners);
+    (pages.sentence, pages.has_ai) = (sentence, ports.ai.is_some());
     let observations = visits_to_test_worlds(&ports, access.clone(), now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone(), package)?;
@@ -268,22 +270,11 @@ async fn mounted(
         ids: outside.ids,
     };
     let frame = Arc::new(Frame::new(outside.clone(), pages));
-    let of_openings = joins::Ports {
-        store: outside.live.clone(),
-        release: release.clone(),
-        ledger: outside.ledger.clone(),
-        clock: outside.clock.clone(),
-    };
-    let openings = Arc::new(Openings::new(of_openings, owners.clone()));
-    let wishes = Arc::new(made.pages(frame.clone(), &outside, openings.clone()));
+    let openings = openings(&outside, release.clone(), owners.clone());
     let for_owner = ForOwner {
         owners,
-        shared: Arc::new(SharedPages {
-            frame: frame.clone(),
-            openings,
-            wishes: wishes.clone(),
-        }),
-        wishes,
+        wishes: Arc::new(made.pages(frame.clone(), &outside, openings.clone())),
+        openings,
         frame: frame.clone(),
         live: outside.live,
         ledger: outside.ledger,
@@ -314,6 +305,31 @@ async fn mounted(
         trials: made.trials,
         for_owner,
     })
+}
+
+fn of_the_frame(
+    router: &router::Settings,
+    people: Vec<TestPerson>,
+    owners: &[PersonId],
+) -> frame::Settings {
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, people);
+    pages.owners = owners.to_vec();
+    pages
+}
+
+/// Others use a change that one person has kept (spec 13).
+fn openings(
+    outside: &frame::Outside,
+    release: Arc<dyn ReleaseState>,
+    owners: Vec<PersonId>,
+) -> Arc<Openings> {
+    let ports = joins::Ports {
+        store: outside.live.clone(),
+        release,
+        ledger: outside.ledger.clone(),
+        clock: outside.clock.clone(),
+    };
+    Arc::new(Openings::new(ports, owners))
 }
 
 /// Whom a visitor can choose, and the time of the test worlds.
@@ -629,7 +645,7 @@ fn random() -> Result<[u8; 32], WiringError> {
 struct ManagePages {
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
-    shared: Arc<SharedPages>,
+    shared: SharedPages,
     owners: Option<OwnersPages>,
 }
 

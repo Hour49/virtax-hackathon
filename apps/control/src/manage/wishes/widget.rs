@@ -350,16 +350,32 @@ fn about(page: &Page, ways: Ways<'_>, places: &Places, around: &Around<'_>) -> P
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
     if !page.now.is_open() {
-        if ["write", "mine"].contains(&piece.state) {
-            piece.below += &places.others;
-        }
-        let again = ways.wish() + "&amp;";
-        piece.below += &apps(&page.apps, Some(&again), &places.share, around);
-        if !page.earlier.is_empty() {
-            piece.below += &format!("<p>{}</p>", to_manage("Earlier wishes", ways));
-        }
+        piece.below += &below_the_form(piece.state, page, ways, places, around);
     }
     piece
+}
+
+fn below_the_form(
+    state: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    places: &Places,
+    around: &Around<'_>,
+) -> String {
+    // Somebody who reads why their own wish came to nothing gets no other one offered.
+    let others = if ["write", "mine"].contains(&state) {
+        places.others.as_str()
+    } else {
+        ""
+    };
+    let again = ways.wish() + "&amp;";
+    let apps = apps(&page.apps, Some(&again), &places.share, around);
+    let earlier = if page.earlier.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}</p>", to_manage("Earlier wishes", ways))
+    };
+    format!("{others}{apps}{earlier}")
 }
 
 const SAY_IT: &str = "Say it another way";

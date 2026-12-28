@@ -2,10 +2,10 @@
 //! **The decisions are those of `Openings`,** as on `manage`.
 
 use super::super::stands::{Page, Unclear};
-use super::super::widget::{self, Piece, others};
+use super::super::widget::{self, others};
 use super::super::{Answer, Asks, Wishes};
 use super::{is, ways_of};
-use crate::frame::{Place, Says};
+use crate::frame::Says;
 use crate::manage::shared::slots::Line;
 use crate::manage::shared::{Deed, EPOCH, OWN_IS_OPEN, VERSION, refusal};
 use crate::router::InFrame;

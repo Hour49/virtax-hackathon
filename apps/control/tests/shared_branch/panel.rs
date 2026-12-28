@@ -3,7 +3,7 @@
 
 use crate::browser::{APP, MANAGE, Shown, TRY, all};
 use crate::stage::{ANA, BEN, play};
-use crate::town::{CLOCK, Person, STEPS, Town, fields};
+use crate::town::{CLOCK, Person, STEPS, Town};
 use crate::widget_view::{Tab, is_stale, said, wishes};
 use control::frame::{FORM_ID, Place};
 use control::manage::shared::{
