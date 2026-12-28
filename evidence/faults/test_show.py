@@ -1,4 +1,6 @@
 """Tests the counting of show.py on made-up results: python3 evidence/faults/test_show.py"""
+import subprocess
+import sys
 import unittest
 
 import show
@@ -45,6 +47,12 @@ class Counting(unittest.TestCase):
         said = show.table({"lines": [line("W01"), line("H01"), line("H02", steps=ASKS, overall="asks"), line("H03", overall="failed"), line("F01")]})
         self.assertIn("with journeys: sees 0 of 1 faults. Stops 1 of 3 harmless changes, asks about 1.", said)
         self.assertIn("No detector sees: F01.", said)
+
+    def test_without_a_file_it_says_what_it_needs(self):
+        ran = subprocess.run([sys.executable, show.__file__], capture_output=True, text=True)
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("evidence/faults/show.py FILE", ran.stderr)
+        self.assertNotIn("Traceback", ran.stderr)
 
 
 if __name__ == "__main__":
