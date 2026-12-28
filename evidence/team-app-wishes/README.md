@@ -25,7 +25,11 @@ Six questions of about 78,000 tokens, $2.23 at list price together. It ran on a 
 ## What went wrong
 
 - **The first run stopped** after its first answer with "No route to host" to the app's container. The Docker of our test computer had been stopped by mistake at that moment, by a script of ours. The answer was stored, so the second run used it and asked only for the code: its result shows 0 seconds and no cost for the check. The ledger has the real cost, but the seconds of that answer were not kept.
-- **`paste-a-list` takes up to 200 lines, but one person can add only 50 tasks in 24 hours.** The data service refuses the 51st, and the page then shows an error and the lines that are left. The AI couldn't know the limit, because we had told it nowhere. Now `about.md` says it, and the AI was not asked again. So these answers are to the text before that sentence.
+- **`paste-a-list` takes up to 200 lines, but one person can add only 50 tasks in 24 hours.** The data service refuses the 51st, and the page then shows an error and the lines that are left. The AI couldn't know the limit, because we had told it nowhere. Now `about.md` says it, and the AI was not asked again. So these answers are to the text before that sentence, and before the one that forbids `@view-transition`.
+
+## The same code on release 2
+
+`on-release-2` has the checks of the owner and of each wish, played on [release 2](../../guests/team-app-v2/README.md) with this code in it, on 28 December 2026 with the app's stand-in. `waiting-for` still works, and the other two don't. The paths in these files are shortened, and nothing else is changed.
 
 ## Do it again
 

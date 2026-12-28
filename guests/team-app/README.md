@@ -2,7 +2,7 @@
 
 The second app for Wishtree, bigger than the class app and about something else: 60 invented people in four teams prepare a festival at a harbour. Five of them are in two teams. There are 13 projects, 84 tasks on boards, comments, a calendar and a list of what happened.
 
-**State, 28 December 2026.** The app runs with its own stand-in for the data service. It does not run on Wishtree yet: that needs the generic data service of [spec 10](../../docs/specs/10-contract-format.md), which is being built.
+**State, 28 December 2026.** The app runs on Wishtree from its package ([spec 10](../../docs/specs/10-contract-format.md)), with the real data service and Postgres, but only in containers: nothing of it has run on virtax. It can't be updated there yet. By itself it runs with its own stand-in for the data service.
 
 PHP on the server, HTML and CSS. No framework, scripts, database, sessions or clock.
 

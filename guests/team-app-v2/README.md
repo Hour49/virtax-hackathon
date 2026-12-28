@@ -19,7 +19,9 @@ The code that the AI wrote for three wishes on release 1 ([`evidence/team-app-wi
 | `busy-people` | 1 of 4 failed: the page People is an error | failed |
 | `paste-a-list` | passed | **failed:** the page looks right, and no task is saved |
 
-So an update can carry the first one over, and has to have the other two built again. Only the third one's own check notices that it is broken. We chose the field with that in mind.
+So an update can carry the first one over, and has to have the other two built again. For the third one, only its own check notices it: the owner's four pass. We chose the field with that in mind.
+
+The raw output is in [`on-release-2`](../../evidence/team-app-wishes/on-release-2). It is from a second time with the same result, by the reviewer of this change, with the stand-in and the app in containers.
 
 ## What is where
 
