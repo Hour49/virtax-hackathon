@@ -15,8 +15,8 @@ An entry for the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Ru
 
 ## What it does
 
-Our example is Mira, a teacher: "Show me who has missed two deadlines in a row." An AI writes the change, and nobody reads its code. So there are [walls](#why-there-are-walls) around it.
-[Other wishes](#what-ran-and-what-didnt-pass) went this whole way on virtax.
+Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change, and nobody reads its code. So there are [walls](#why-there-are-walls) around it.
+[Other wishes](#what-ran-and-what-didnt-pass) have gone this whole way on virtax. Mira's hasn't: for our update runs it was built before, outside of our server.
 
 ### A wish
 
@@ -28,9 +28,9 @@ Our example is Mira, a teacher: "Show me who has missed two deadlines in a row."
 
 ### An update
 
-1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory, like a photo. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
+1. **Copy.** virtax takes [a snapshot](crates/updates/src/copy/mod.rs) of the running database with its memory. A *fork* is a new machine that goes on from there. Saves wait for that moment. The new app is tried without any wish first, and if that fails, everything stops.
 2. **Move.** Each wish is put on the new app: merged, or [written again by the AI](crates/updates/src/rebuild/mod.rs), three tries at most.
-3. **Compare.** The same clicks run in the old and the new app, with and without the wish. So we see what the wish broke, and what the update changed.
+3. **Compare.** The same clicks run in the old and the new app, with and without the wish. So we look for what the wish broke, apart from what the update changed.
 4. **Decide.** If pages look different, the owner of the app sees up to four pairs of them and says yes or no. Each person gets the new version, or keeps the old one if it [passes our checks on a copy](crates/updates/src/old_version/mod.rs) with the new data, or gets the normal app.
 5. **Switch.** Everybody moves at one moment, or nobody does, even if our server dies midway: [only the live database](crates/updates/src/switch/mod.rs) says whether it happened.
 
@@ -56,11 +56,11 @@ in the six passes before, three of four did, and in our first test, with scripts
 **What the locked room costs.** Each version has its own kernel, the core of an operating system, and still starts warm, as a copy of a running app. The first copy costs about as much memory
 as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app, in three runs with virtax 0.1.19 in a VM on a desktop PC. A container needs less (14 MiB), but shares the server's kernel.
 
-### All of it in one picture
+### In one picture
 
 ![A tree, and the machines below it](docs/pictures/wishtree.svg)
 
-*A drawing: what people see, and below the ground what runs.*
+*A drawing. Below the ground is what runs.*
 
 ## What was hard
 
@@ -68,7 +68,7 @@ as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md)
 and in 3 of these 4 a page was unavailable (502): one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
 That is one case, no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such merges](https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf) did not build or failed a test.
 
-**After an update every page may differ. Whose fault is that?** The same clicks run in [five worlds](crates/updates/src/compare/step.rs): the old app twice and once with the wish, the new app without and with it. What differs between the first two
+**After an update every page may differ.** The same clicks run in [five worlds](crates/updates/src/compare/step.rs): the old app twice and once with the wish, the new app without and with it. What differs between the first two
 is noise. The update's own changes should not be blamed on the wish, but a new page is: two of the seven mistakes in the table below.
 
 ![An update, from the snapshot to the switch](docs/pictures/update.svg)
@@ -100,13 +100,13 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 | **Faults that we planted** | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule (before it: 17 of 20), but 7 of 20 harmless changes were stopped by mistake, and a person is asked about 12 more** (25 December). The price: only 18 of 20 faulty versions are stopped, and a forgotten piece of a list is only asked about. We made that rule, and the repairs for harmless changes, after seeing the mistakes. 40 of 60 planned ran |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
-**We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
+**We knew before how each of the four wishes in our update runs would end.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md),
 and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, the other two failed [by our own fault](evidence/golden-2/README.md):
 our test typed into "Deadline", a field that the release had renamed. With the new name Cai's wish came along twice, once in a run that failed.
 
 **Only these three wishes have gone the whole way on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
-in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and the first of its two runs failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built before it, outside of our server, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke, and the AI rebuilt it. We chose the sentence and knew the release, and test programs were the people and the owner.
+in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
+The update's four wishes were built like Mira's, and the ten wishes by a test program with stand-ins. Once, the wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) in the same installation: its code broke, and the AI rebuilt it. We chose the sentence and knew the release, and test programs were the people and the owner.
 
 ## How to run it
 
@@ -118,7 +118,7 @@ cd virtax-hackathon
 demo/start
 ```
 
-It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December, and really tests them. Any other wish comes back. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
+It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December and 28 December, and really tests them. Any other wish comes back. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
 
 **Our server on fakes, and the tests,** with Rust (rustup) and gcc:
 
@@ -127,7 +127,7 @@ cargo run -p control --features offline -- apps/control/profiles/offline.json
 cargo test # needs Python 3
 ```
 
-The first runs our real update code on fakes, with an almost empty app. On `http://app.localhost:8080`, sign in as Mira Lumen,
+The first runs our real update code on fakes, with a tiny app. On `http://app.localhost:8080`, sign in as Mira Lumen,
 open "My wishes", then "Updates", type `offline-2` and press "Begin". Both commands (no clicks), the attacks and the first two checks below ran
 on 28 December in an empty `ubuntu:24.04` with git, curl and what is named ([output](evidence/empty-container/README.md)). On 4 processors of a `Ryzen 7 9800X3D`, after the downloads, the first build of all tests took 3 minutes and 14 GiB of disk.
 
@@ -187,7 +187,7 @@ For most traits [the same tests](crates/testkit/src/suite) run against both, for
 - Only test programs have made wishes or updates on virtax, no person yet. We don't know how other wishes go.
 - The update failed [twice between the six passes](evidence/golden-2/README.md): first by our own mistake, now repaired, then because 1 of 685 pages was an error page: our ledger waited for a busy disk. The next four normal runs with the repair, and the ledger on another disk, have passed, which does not prove that the cause is gone. The run after them failed too: all four wishes came along, but 1 of 755 pages was an error page, and why is not proven. After release 2 had named its new label, the update passed on 28 December: [all 48 checks](evidence/golden-2/results/golden-2-2026-12-28-150806.txt) were ok, all 4 wishes came along, and each of 31 confirmed saves was there once.
 - A passed test shows that the app does what the AI understood, not what the person meant.
-- A wish that changes only the looks is refused: no test could tell whether it works.
+- A wish that changes only the looks is refused: no test could check it.
 - Sharing a version is not open yet: in a shared machine a hostile version can show one person's page to the next.
 - A power cut of the server can take back saves we had answered: on virtax [a flush inside a machine waits for no disk](https://docs.virtax.dev/internals/storage). We haven't measured how many.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
@@ -203,6 +203,6 @@ Our rule: an agent other than the author reads each change, since 24 December on
 ## Licences
 
 Our code is under [Apache-2.0](LICENSE). The virtax server isn't open source:
-[PolyForm Noncommercial](https://github.com/boxd-sh/virtax/blob/main/LICENSE), with an exception for small companies.
+[PolyForm Noncommercial](https://github.com/boxd-sh/virtax/blob/main/LICENSE).
 Everything in `experiments/pixelfed`, our scripts too, is under [Pixelfed](https://github.com/pixelfed/pixelfed)'s
 [AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the app are invented.

@@ -114,6 +114,7 @@ fn builder_says(built: Built) -> Answers {
         tried: Ok(None),
         waits: false,
         before: 0,
+        asks_if_okay: true,
     }
 }
 
@@ -155,6 +156,7 @@ fn an_open_wish_shows_what_is_done_with_it() {
         since: Some(sent()),
         at,
         try_number,
+        asks_if_okay: true,
     };
     for (state, doing, shows) in [
         (
@@ -193,6 +195,7 @@ fn an_open_wish_shows_what_is_done_with_it() {
                 since: None,
                 at: At::GetsReady,
                 try_number: 1,
+                asks_if_okay: true,
             },
         ),
     ] {
@@ -357,6 +360,7 @@ fn only_what_can_still_become_their_app_is_open() {
                 since: None,
                 at: At::GetsReady,
                 try_number: 1,
+                asks_if_okay: true,
             },
             true,
         ),
@@ -414,6 +418,7 @@ fn the_builders_answer_is_read_as_it_is() {
         since: sent(),
         doing: Doing::RunsTest,
         try_number: 2,
+        asks_if_okay: true,
     };
     let why = || "the wish of ana".to_owned();
     for (says, built) in [

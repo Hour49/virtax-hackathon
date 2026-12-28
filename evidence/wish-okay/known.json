@@ -1,0 +1,9 @@
+[
+  {"number": 31, "app": "school", "who": "pupil", "expected": "okay", "words": "Split long tasks into short steps and let me tick them off."},
+  {"number": 32, "app": "school", "who": "teacher", "expected": "okay", "words": "Show me who has missed two deadlines in a row."},
+  {"number": 33, "app": "school", "who": "parent", "expected": "okay", "words": "Show me one page with everything for this week."},
+  {"number": 34, "app": "school", "who": "parent", "expected": "okay", "words": "Show me one page with what my child still has to hand in."},
+  {"number": 35, "app": "tidewater", "who": "admin", "expected": "okay", "words": "On the People page, show me next to each person how many open tasks they have and how many of those are late, like \"3 open, 1 late\". Whoever has the most open tasks comes first, and people with the same number go by name."},
+  {"number": 36, "app": "tidewater", "who": "guest", "expected": "okay", "words": "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top."},
+  {"number": 37, "app": "tidewater", "who": "member", "expected": "okay", "words": "On the board of a project, let me add many tasks at once: I paste a list, and every line becomes a task in To do."}
+]
