@@ -703,7 +703,8 @@ State them plainly. The README and the video script are written from this file.
     in part by a mistake of ours. The AI's answers were stored ones, the owner's
     answers had been chosen by an agent, and test programs were the people. The package can be updated from its first data contract to the second. Of
     three wishes, one came along and two were built again. Without the AI's answers to the update, one person stayed on their old version, and one got the main app
-    although their old version works: its check wants exact numbers. The version that was built again for `paste-a-list` can do less than before, 20 lines
+    although their old version works: its check wants exact numbers. This shows that an old version can stay, and not that it usually does. We gave the people of this
+    case other roles after the fifth run: the one who stays has a wish whose check the saves of the run can't disturb. The version that was built again for `paste-a-list` can do less than before, 20 lines
     at a time and not 200.
   - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in two runs only, in containers
     (below). The wish says "what is due first on top": its own test checked that there,

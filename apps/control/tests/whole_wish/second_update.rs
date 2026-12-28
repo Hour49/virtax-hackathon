@@ -328,6 +328,12 @@ async fn saves_for_everybody(server: &Server, member: &mut Person, other: &mut P
     adds_for_emeka(member, "Take the lamps down").await;
     let whose = server.sql("SELECT owner FROM app.tasks WHERE title = 'Take the lamps down'");
     assert_eq!(whose, ELSEWHERE);
+    // And an old version reads the new column under the old name.
+    let home = member.opens_the_app().await;
+    let board = member.opens(&home, "/board?project=4").await;
+    let task = member.follows(&board, "Take the lamps down").await;
+    let says = task.texts("option[selected]");
+    assert!(says.iter().any(|one| one == "Emeka Strand"), "{says:?}");
     let home = other.opens_the_app().await;
     let board = other.opens(&home, "/board?project=4").await;
     assert!(board.has_link("Take the lamps down"), "{}", board.text());
