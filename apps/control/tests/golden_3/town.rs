@@ -38,7 +38,7 @@ pub async fn open(
         ..
     } = mount(ports, settings, vec![], pass_key).await.unwrap();
     let switches = Arc::new(Switches {
-        inner: DataEndpoint::new(doorman_key, access.clone()),
+        inner: DataEndpoint::new(doorman_key, access.clone(), None),
         access,
         key: Secret::new(pass_key),
         live,

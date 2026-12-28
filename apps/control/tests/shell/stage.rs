@@ -216,6 +216,7 @@ pub async fn classroom_with(
     let endpoint = Arc::new(DataEndpoint::new(
         Secret::new(DOORMAN.into()),
         access.clone(),
+        None,
     ));
     Classroom {
         live,

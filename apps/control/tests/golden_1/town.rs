@@ -231,7 +231,7 @@ fn starts(mounted: Mounted, public_door: Box<dyn Door>, data_door: Box<dyn Door>
         },
         Entrance {
             door: data_door,
-            site: Arc::new(DataEndpoint::new(key, access)),
+            site: Arc::new(DataEndpoint::new(key, access, None)),
         },
         work,
         LIMITS,

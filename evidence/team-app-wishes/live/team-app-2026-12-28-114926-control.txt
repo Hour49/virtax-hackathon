@@ -1,0 +1,13 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=0
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=17
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=17
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=17

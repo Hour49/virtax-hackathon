@@ -167,7 +167,7 @@ async fn together() -> Together {
         },
         Entrance {
             door: data_door,
-            site: Arc::new(DataEndpoint::new(Secret::new(DOORMAN.into()), access)),
+            site: Arc::new(DataEndpoint::new(Secret::new(DOORMAN.into()), access, None)),
         },
         work,
         LIMITS,

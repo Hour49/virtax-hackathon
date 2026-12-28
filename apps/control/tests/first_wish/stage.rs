@@ -205,7 +205,7 @@ impl Stage {
             live.clone(),
             vec![],
         ));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         let host = std::env::var("CLASS_APP_HOST").unwrap();
         let container = Container {
             name: std::env::var("CLASS_APP_NAME").unwrap(),
