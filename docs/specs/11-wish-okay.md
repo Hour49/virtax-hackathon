@@ -16,7 +16,7 @@
 - **THE WISHES BEFORE.** The words of the wishes that this one is built on, the oldest first, or no such part. Without them "the same for the parents" can't be understood. Only the new wish is judged, in their light.
 - **THE WISH.**
 
-**The answer is one of seven words** in `{"answer":"..."}`, with no other field. So the AI has no place for a text of its own, and the person always reads ours:
+**The answer is one of seven words** in `{"answer":"..."}`, with no other field. Anything else is no answer. So the AI has no place for a text of its own, and the person always reads ours:
 
 | Answer | When | The person reads |
 |---|---|---|
@@ -39,7 +39,7 @@ Below each of them stands "An AI judged your words, and it can be wrong.", and t
 5. **The same question gets the kept answer,** also a wrong "no", and costs nothing. One changed word is a new question, so somebody can go on until one passes.
 6. **The ledger keeps the answer** as the result of the step (`Done::Okay` or `No::NotOkay` with the reason). The log hears the reason and never the words. The owner isn't told.
 7. **The waiting page** begins with "We are checking if your wish is okay" (`Doing::AsksIfOkay`), then "Your wish is okay", and before the test stands "Then we write a test for it".
-8. **Cost:** an estimate, about 1 cent at list price for a wish that costs about 30 to 50 (some 2,000 tokens in, 15 out). The run below measures it. It is one more question to wait for.
+8. **Cost:** an estimate, about 1 cent at list price for a wish of the class app that costs about 30 to 50 (some 2,000 tokens in, 15 out). The run below measures it. It is one more question to wait for.
 
 ## What it can't do
 
