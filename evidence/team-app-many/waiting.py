@@ -21,6 +21,8 @@ SAVES = "pg_advisory_xact_lock(hashtext('app'), hashtext('saves'))"
 # The first line of the statement that keeps the row of the person who saves (crates/adapters/postgres/src/v1/access.rs).
 PERSONS_ROW = "SELECT person, version, epoch,"
 MOMENTS = {"comment, pressed twice": "comment", "move of the same task": "move"}
+# LOCK.md, "The third try": more than the four PHP processes of one container can have open.
+TOGETHER = 5
 SLACK = 3  # Milliseconds. Postgres logs whole ones, and two clocks are read.
 
 
@@ -84,6 +86,24 @@ def taken(spans, begin, end):
     return covered / (end - begin)
 
 
+def most_at_once(spans):
+    """How many of them were open at the same time at most."""
+    now = most = 0
+    for _, step in sorted([(first, 1) for first, _ in spans] + [(last, -1) for _, last in spans]):
+        now += step
+        most = max(most, now)
+    return most
+
+
+def pairs(presses):
+    """Of how many double presses both saves were open at the same time, and how many double presses there are."""
+    all_ = defaultdict(list)
+    for press in presses:
+        if press["kind"] == "comment, pressed twice":
+            all_[(press["round"], press["person"])] += [(one["begin"], one["end"]) for one in press["saves"]]
+    return sum(most_at_once(spans) > 1 for spans in all_.values()), len(all_)
+
+
 def moments(presses):
     """All presses at the same moment, by round and what was pressed."""
     all_ = defaultdict(list)
@@ -98,7 +118,8 @@ def look(presses, done):
     parts = {}
     for name, own in sorted(moments(presses).items()):
         begin, end = min(press["at"] for press in own), max(press["at"] + press["ms"] for press in own)
-        parts[name] = {"lock_taken": taken(held, begin, end), "ms": end - begin}
+        spans = [(one["begin"], one["end"]) for one in done if one["got"] is not None and begin <= one["end"] and one["begin"] <= end]
+        parts[name] = {"lock_taken": taken(held, begin, end), "ms": end - begin, "open": most_at_once(spans)}
     return parts, lost
 
 
@@ -124,6 +145,9 @@ def says(parts, saves, lost):
     """The verdict, or that there is none (LOCK.md, "When the run says nothing")."""
     if not saves or lost > 0.05 * saves:
         return f"no verdict, because {lost} of {saves} saves with the lock fit no press: this run says nothing"
+    met = sum(part["open"] >= TOGETHER for part in parts.values())
+    if met < 0.8 * len(parts):
+        return f"no verdict, because only {met} of {len(parts)} moments had {TOGETHER} saves with the lock open at once: this run says nothing"
     return f"verdict: {verdict(parts)}"
 
 
@@ -165,9 +189,9 @@ def main():
     parts, lost = look(presses, done)
     saves = sum(one["got"] is not None for one in done)
     print(f"{len(presses)} presses, {saves} saves with the lock, {lost} that fit no press")
-    print("moment               lasted   the lock was taken")
+    print("moment               lasted   the lock was taken   saves with the lock open at once")
     for (round_, what), part in parts.items():
-        print(f"  round {round_}, {what:9} {part['ms']:6.0f} ms   {part['lock_taken']:4.0%}")
+        print(f"  round {round_}, {what:9} {part['ms']:6.0f} ms   {part['lock_taken']:4.0%}   {part['open']:18}")
     print("median of a press:      all    waits for the lock   has the lock   of that the commit   the rest")
     for kind in sorted({press["kind"] for press in presses}):
         own = [press for press in presses if press["kind"] == kind]
@@ -176,6 +200,8 @@ def main():
         cells = [median(one[i] for one in sums) for i in range(4)] + [median(one[0] - one[1] - one[2] for one in sums)]
         print(f"  {kind:22} " + " ".join(f"{cell:8.1f} ms" for cell in cells))
     print(waited(presses))
+    both, all_ = pairs(presses)
+    print(f"both saves of a double press were open at once: {both} of {all_}")
     print(says(parts, saves, lost))
     if ask.load:
         load, begin = read(ask.load), min(press["at"] for press in presses)

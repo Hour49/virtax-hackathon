@@ -65,11 +65,30 @@ class Waiting(unittest.TestCase):
         self.assertEqual(waiting.waited([{"saves": []}]), "no save with the lock")
 
     def test_too_many_saves_without_a_press_say_nothing(self):
-        parts = {(1, "work"): {"lock_taken": 0.9, "ms": 10}}
+        parts = {(1, "work"): {"lock_taken": 0.9, "ms": 10, "open": 5}}
         self.assertEqual(waiting.says(parts, 100, 5), "verdict: the lock")
         for saves, lost in ((100, 6), (954, 954), (0, 0)):
             self.assertIn("says nothing", waiting.says(parts, saves, lost))
             self.assertNotIn("verdict:", waiting.says(parts, saves, lost))
+
+    def test_a_run_whose_saves_did_not_meet_says_nothing(self):
+        def run(*most):
+            return {(number, "work"): {"lock_taken": 0.1, "ms": 10, "open": one} for number, one in enumerate(most)}
+        self.assertEqual(waiting.says(run(*[5] * 12, 4, 4, 1), 100, 0), "verdict: not the lock")
+        self.assertEqual(waiting.says(run(*[5] * 11, 4, 4, 4, 4), 100, 0),
+                         "no verdict, because only 11 of 15 moments had 5 saves with the lock open at once: this run says nothing")
+
+    def test_how_many_saves_were_open_at_once(self):
+        # One that begins when another one ends is not together with it.
+        self.assertEqual(waiting.most_at_once([(0, 10), (2, 5), (4, 6), (6, 9), (10, 12)]), 3)
+        self.assertEqual(waiting.most_at_once([]), 0)
+        parts, _ = waiting.look([press("ada", 30), press("ben", 30)], waiting.transactions(LOG))
+        self.assertEqual(parts[(1, "work")]["open"], 2)
+
+    def test_of_how_many_double_presses_both_saves_were_open_at_once(self):
+        def pair(person, one, other):
+            return [press(person, 30, "comment, pressed twice") | {"saves": [{"begin": begin, "end": end}]} for begin, end in (one, other)]
+        self.assertEqual(waiting.pairs(pair("ada", (0, 5), (4, 9)) + pair("ben", (0, 5), (5, 9))), (1, 2))
 
     def test_each_save_goes_to_its_own_press(self):
         presses = [press("ada", 20), press("ben", 20), press("ben", 20, at=2_000_000, round=2)]

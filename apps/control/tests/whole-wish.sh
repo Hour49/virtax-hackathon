@@ -17,7 +17,7 @@
 # second app, with the same stored answers. It needs `npm ci --ignore-scripts` in evidence/browser too.
 #
 # `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, press at the same moments.
-# At least four saves have to be open at the same time. Nothing may be lost,
+# At least five saves have to be open at the same time. Nothing may be lost,
 # there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save,
 # and VX_WISH_STATEMENTS one for how long each statement of Postgres took meanwhile. With VX_WISH_SHORT, only three have a version: to try the test itself.
 #

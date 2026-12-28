@@ -30,9 +30,9 @@ const OF_A_ROLE: usize = 4;
 const AT_ONCE: usize = 4;
 const LINES: usize = 4;
 /// At some moment at least so many saves have to be open together, or this is no test of many saves at the same time.
-/// The container of the normal app alone can have four, one for each of its PHP processes. Written down before the first
-/// run that counted them.
-const OPEN_TOGETHER: usize = 4;
+/// One container alone can have four, one for each of its PHP processes. So with five, at least two containers save at
+/// the same time. It was four before run 8 of `evidence/team-app-many`, which had 24.
+const OPEN_TOGETHER: usize = 5;
 /// Of each task on which everybody works in one round, one after the other.
 const STATES: [(&str, &str); 4] = [
     ("todo", "To do"),

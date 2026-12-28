@@ -128,11 +128,14 @@ A press that is saved leads to a second page, so it counts as two. And no save o
 
 - **It answers one question only: is it the lock?** The limits are the ones from the start: the lock is taken at least 80 % of the time in at least 12 of the 15 moments, or under 40 % in at least 12, or else "partly". Again it says nothing if more than 5 % of the saves fit no press.
 - **The question about the busy computer falls away.** Its limit of 0.35 s came from the times of the runs before, and those were mostly our queue.
-- **The run counts only if at least 4 saves were open at the same time at some moment.** The test fails otherwise. We chose this number before any run had counted it.
+- **It says nothing if the saves didn't meet.** A moment counts if at least 5 saves *with the lock* were open at once, from their BEGIN to the end of the transaction, by the log of Postgres. That is more than one container can have, and ticks don't count. With fewer than 12 such moments of 15 there is no verdict. That can also happen because the database is quick and the saves are over before they meet. Then we say "nothing" too.
+- **What still keeps presses apart:** each container has 4 PHP processes, as in the product, so of the 44 people in the normal app at most 4 have a page running and the others wait in front of PHP. There are 11 containers: the normal app, one for the four versions of `busy-people`, one for the four of `paste-a-list`, whose versions take turns there, and eight for `waiting-for`, whose files differ. So at most 44 pages run at once. And there are 16 connections to Postgres.
+- **So "not the lock" would mean: not at this width.** It would not mean that the lock never holds up more saves than these, and it would not say what the presses wait for instead.
+- We also say of how many of the 300 double presses both saves were open at once.
 - We also say how long a save waited for the lock, in the median and at most, whatever the verdict is.
 - It waits up to 10 minutes for a load under 4, and then starts also above it. The load is told beside the result.
 - It is one run, and it counts whatever comes out.
 
-**What we knew when we wrote this:** a run without the measuring had passed with the repaired test, with 24 saves open at once and 0.24 s for a new task in the median ([README](README.md), run 8). It doesn't say how long saves waited for the lock.
+**What we knew when we wrote this:** a run without the measuring had passed with the repaired test, with 24 saves open at once and 0.24 s for a new task in the median ([README](README.md), run 8). It doesn't say how long saves waited for the lock. With the rule for saves that meet, the second try would have had no verdict: `waiting.py` finds 0 such moments of 15 in it. The two points about saves that meet and about what keeps presses apart came from the review, at 15:36, still before the run. So the number 5 was chosen after run 8 had shown 24. Before that, this list had asked for 4 saves of any kind at one moment only, which one container alone can have.
 
     evidence/team-app-many/measure together

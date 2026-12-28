@@ -25,7 +25,7 @@
 
 On the same day we repaired the test, so that the pages of the app run together. **The first run after that passed.** It began at 15:25 and took 138 s, 120 s of them from the first wish to 16 versions. That is no time of the product, in none of the runs: virtax is a fake here and the answers of the AI are stored, and before run 8 our queue was in it too.
 
-- **24 saves were open at the same time** at most, counted from the app's question to our answer. Under 4 the test fails. We had written that number down before.
+- **24 saves were open at the same time** at most, counted from the app's question to our answer. The test failed under 4, a number that we had written down before. Since then it fails under 5, because one container alone can have 4.
 - Again 1,160 presses, 680 rows in the database, no save lost, none there twice, and nothing of another team on 2,996 pages. All 240 people who moved a task that somebody else had just moved were told so, and none of these moves was saved.
 - A comment was pressed twice at the same moment 300 times, and each is there once.
 
@@ -66,7 +66,7 @@ Each cell is the median and the longest. **That is mostly the queue in our test,
 
 - "A move that was refused is never saved" stands on runs 4, 5 and 8 only. The raw files of runs 1 and 3 don't have the rows of the database, and the check of that time would not have noticed it. That no save was lost or there twice in those two is what the test itself found, and nobody can count it again.
 - Five saves of one person are few. It is a test of many people, and not of a long day.
-- That a comment pressed twice at the same time is there once stands on run 8 only.
+- That a comment pressed twice at the same time is there once stands on run 8 only. Of how many of its 300 double presses both saves really met isn't counted there.
 - How many saves a second are possible was not measured, and neither was how saves wait for each other. In the product, all saves of an app take one lock.
 
 ## Do it again
