@@ -4,7 +4,7 @@
 //! which goes on in contract 1 on the new tables.
 //! `whole-wish.sh package-update` starts both.
 
-use crate::person::{Page, Person};
+use crate::person::{Page, Person, words_of};
 use crate::second_app::{
     AUTHOR, ELSEWHERE, OTHERS, PAGE, WISH, adds_for_emeka, has_on_their_page, is_fine, waits_for,
 };
@@ -12,12 +12,14 @@ use crate::stage::{Open, Server};
 use crate::{READY, asked, not_on_the_main_app, sends_the_wish};
 use control::updates::Standing;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use tokio::time::sleep;
+use yours_core::formats::Route;
 use yours_core::ids::VersionId;
+use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair, SideBySide};
 use yours_testkit::build::{person, release};
 use yours_updates::run::{How, OwnerSays, Question};
 
@@ -102,18 +104,122 @@ async fn count_of(admin: &mut Person, app: &Page, name: &str) -> u32 {
     open.rsplit(' ').next().unwrap().parse().unwrap()
 }
 
-/// The owner's answers, each written down with its reason in `evidence/team-app-update/README.md` before the run that gives
-/// it, by somebody who has looked at both pages.
-const ANSWERS: [(&str, bool); 0] = [];
+/// What the owner says about somebody's version, and what they saw when they said it.
+struct Answer {
+    whose: &'static str,
+    is_fine: bool,
+    /// All that differs in the words of the two pages: what the new one says, and what stood there before.
+    differs: &'static [(&'static str, &'static str)],
+    /// Nobody saw these, and the owner knows it.
+    left_out: &'static [&'static str],
+}
+
+/// An agent chose them after it had looked at the pages of run 4, and wrote them down with their reasons in
+/// `evidence/team-app-update/README.md` before the run that gives them.
+const ANSWERS: [Answer; 2] = [
+    Answer {
+        whose: AUTHOR,
+        is_fine: true,
+        differs: &[NEW_IN_THE_MENU],
+        // Release 1 has no such page.
+        left_out: &[
+            "journey day-of-hugo-nightingale-roux, step 10, on /this-week",
+            "journey day-of-ravi-menonte, step 10, on /this-week",
+            "journey day-of-tamar-eliasvili, step 10, on /this-week",
+        ],
+    },
+    // This version can do less than before: 20 lines at a time, not 200.
+    Answer {
+        whose: MEMBER,
+        is_fine: true,
+        differs: &[
+            NEW_IN_THE_MENU,
+            ("Paste a list of at most 20 lines.", "Paste a list."),
+        ],
+        left_out: &[
+            "journey day-of-joana-vidreiro, step 10, on /board",
+            "journey day-of-nadia-fenwick, step 3, on /board",
+            "journey day-of-nadia-fenwick, step 10, on /board",
+        ],
+    },
+];
+const NEW_IN_THE_MENU: (&str, &str) = ("Home This week ", "Home ");
+
+impl Answer {
+    /// `Err`: these are other pages than those that the answer is about, so it doesn't count.
+    fn is_about(&self, shown: &Differs) -> Result<(), String> {
+        if shown.left_out != self.left_out {
+            return Err(format!("left out: {:?}", shown.left_out));
+        }
+        for PagePair {
+            place, old, new, ..
+        } in &shown.pairs
+        {
+            let (old, mut new) = (words_of(&old.html), words_of(&new.html));
+            for (now, before) in self.differs {
+                if !new.contains(now) {
+                    return Err(format!("{place}: no \"{now}\" in {new}"));
+                }
+                new = new.replacen(now, before, 1);
+            }
+            if new != old {
+                return Err(format!("{place}:\n{old}\n\nand now\n\n{new}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn kept_pages() -> PathBuf {
+    let profile = env::var_os("VX_WISH_PROFILE").unwrap();
+    Path::new(&profile).with_file_name("ledger.sqlite.pages")
+}
 
 /// The two pages of each question go into the folder that VX_WISH_PAGES names.
 fn keeps_the_pages() {
-    let Some(folder) = env::var_os("VX_WISH_PAGES") else {
-        return;
+    if let Some(folder) = env::var_os("VX_WISH_PAGES") {
+        copies(&kept_pages(), Path::new(&folder));
+    }
+}
+
+fn pages_of(version: &VersionId) -> Differs {
+    let updates = fs::read_dir(kept_pages()).unwrap();
+    let files = updates.map(|update| update.unwrap().path().join(format!("{version}.json")));
+    let file = files.into_iter().find(|file| file.exists()).unwrap();
+    let shown: SideBySide = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+    shown.differs
+}
+
+#[test]
+fn an_answer_is_only_about_the_pages_that_somebody_saw() {
+    let page = |words: &str| KeptPage {
+        address: Route::new("/waiting").unwrap(),
+        html: format!("<p>{words}</p>"),
+        styles: BTreeMap::new(),
     };
-    let profile = env::var_os("VX_WISH_PROFILE").unwrap();
-    let pages = Path::new(&profile).with_file_name("ledger.sqlite.pages");
-    copies(&pages, Path::new(&folder));
+    let [answer, _] = ANSWERS;
+    let shown = |old, new, left_out: &[&str]| Differs {
+        pairs: vec![PagePair {
+            place: "journey check, step 10".to_owned(),
+            old: page(old),
+            new: page(new),
+            in_pieces: false,
+        }],
+        left_out: left_out.iter().map(|&one| one.to_owned()).collect(),
+        in_pieces: false,
+    };
+    let (old, new) = ("Home Projects", "Home This week Projects");
+    assert_eq!(answer.is_about(&shown(old, new, answer.left_out)), Ok(()));
+    for (new, left_out) in [
+        (old, answer.left_out),
+        ("Home This week Project", answer.left_out),
+        (new, &answer.left_out[1..]),
+    ] {
+        assert!(
+            answer.is_about(&shown(old, new, left_out)).is_err(),
+            "{new}"
+        );
+    }
 }
 
 /// With all folders in it.
@@ -150,10 +256,21 @@ async fn says_what_is_written_down(open: &Open, crew: &Crew, question: &Question
     let mut all = crew.before.iter();
     let whose = all.find(|(_, version)| **version == question.version);
     let (whose, _) = whose.unwrap_or_else(|| panic!("nobody has it: {question:?}"));
-    let answer = ANSWERS.iter().find(|(who, _)| who == whose);
-    let Some((_, is_fine)) = answer else {
-        says_what_became_of_them(open).await;
-        panic!("no answer is written down for the version of {whose}: {question:?}");
+    let answer = ANSWERS.iter().find(|answer| answer.whose == *whose);
+    let counts = answer
+        .ok_or_else(|| "no answer is written down".to_owned())
+        .and_then(|answer| {
+            let is_about = answer.is_about(&pages_of(&question.version));
+            is_about.map(|()| answer)
+        });
+    let Answer {
+        is_fine, left_out, ..
+    } = match counts {
+        Ok(answer) => answer,
+        Err(why) => {
+            says_what_became_of_them(open).await;
+            panic!("the owner has no answer about the version of {whose}: {why}");
+        }
     };
     println!("the owner is asked about the version of {whose}, and says {is_fine}");
     let says = OwnerSays {
@@ -161,7 +278,8 @@ async fn says_what_is_written_down(open: &Open, crew: &Crew, question: &Question
         build: question.build.clone(),
         by: person(OWNER),
         is_fine: *is_fine,
-        also_unseen: false,
+        // As on the page: where something was left out, there is no other yes.
+        also_unseen: *is_fine && !left_out.is_empty(),
     };
     open.update
         .as_ref()

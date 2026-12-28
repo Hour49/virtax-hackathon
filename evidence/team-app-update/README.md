@@ -11,10 +11,22 @@ The app is [Tidewater](../../guests/team-app/README.md), and its [release 2](../
 | [1](run-1.txt), 28 December 2026 | `2373ef31` | **Red.** The update tried again and again, without an end | The new app is compared with itself first, and 400 steps were allowed. The days of this app's 60 people have 1,066. We ended the run by hand after 326 s |
 | [2](run-2.txt), 28 December 2026 | `c792c840` | **Red.** The update came to its end, and one person lost their version | `busy-people` was built again and passed. 40 tasks were saved meanwhile, and each was there once. `waiting-for` works on release 2, but to find what Ravi had saved, we wanted to have seen every page. A calendar has no last month, so the answer was "we don't know" three times, and Ravi got the main app |
 | [3](run-3.txt), 28 December 2026 | `d188b7fe` | **Red, at the owner's question.** All three wishes were through their tests | `paste-a-list` was new in this run, and it was built again too. The owner was asked about it and about `waiting-for`. This run had no answer written down, so it had to stop there and keep the pages for us. It failed to keep them: our test program copied files, and the pages are in a folder |
+| [4](run-4.txt), 28 December 2026 | `31679da5` | **Red, at the owner's question again.** The same as run 3 | No answer was written down yet, on purpose. This time the pages were kept, and we looked at them (below) |
 
-All three were faults of ours, and not of the app or of the AI's code. What we changed is in [spec 05](../../docs/specs/05-update-tester.md): the limits of the owner's part, and pages that go on without an end.
+What stopped the first three was our fault, and not of the app or of the AI's code. What we changed is in [spec 05](../../docs/specs/05-update-tester.md): the limits of the owner's part, and pages that go on without an end.
 
 In run 2 the comparison of the new app with itself played 1,066 steps in 23 seconds, on a desktop that other programs kept busy, and the pages had 29,208,651 bytes in each of the two worlds.
+
+## The owner's answers
+
+A version whose pages look different goes live only after the app's owner has said yes. In these runs nobody is there to look. An agent looked at the pages that run 4 kept, chose the answers, and wrote them down here before the run that gives them. In the run, a test program gives them. They only count for these pages: it compares the words of each pair with what was seen, and stops if anything else differs.
+
+| Whose version | What differs | Answer | Why |
+|---|---|---|---|
+| Ravi, `waiting-for` | "This week" is new in the menu | Yes | Everybody gets this entry with release 2. The page "What I wait for" has the same tasks in the same order |
+| Joana, `paste-a-list` | The same, and the hint says "Paste a list of at most 20 lines." where it said "Paste a list." | Yes | **This version can do less than before: 20 lines at a time, not 200.** But one person can add only 50 tasks in 24 hours, so a longer list stopped half way. Now the page says its limit before anybody pastes. By its code, it refuses a list that is too long as a whole, says how many lines there are, and keeps the text |
+
+For each of them three places had no room beside the four pairs, and nobody saw them. So the yes is the one that says "also what I did not see". For Ravi they are on the page "This week", which release 1 doesn't have. For Joana they are later steps on the same board.
 
 ## Memory
 

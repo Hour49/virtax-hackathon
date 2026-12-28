@@ -27,10 +27,15 @@ fn text_of(element: ElementRef<'_>) -> String {
     words.join(" ")
 }
 
+/// The whole page as a person reads it.
+pub fn words_of(html: &str) -> String {
+    let page = Html::parse_document(html);
+    page.select(&select("body")).map(text_of).collect()
+}
+
 impl Page {
-    /// The whole page as a person reads it.
     pub fn text(&self) -> String {
-        self.texts("body").concat()
+        words_of(&self.html)
     }
 
     pub fn texts(&self, what: &str) -> Vec<String> {

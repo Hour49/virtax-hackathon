@@ -19,7 +19,8 @@
 # `whole-wish.sh package-update`: three people of the team app have a wish, and its owner begins release 2, which has contract 2
 # (guests/team-app-v2). One wish comes along. The other two don't fit the new contract, which has another name for one field, and
 # are built again with the AI's stored answers to that. Then the same with two of the people and without those answers: one of
-# them stays on the old version, on the new tables. Somebody saves all the time.
+# them stays on the old version, on the new tables. Somebody saves all the time. With VX_WISH_ONLY=next or kept, only one of the
+# two, so that both can run at the same moment. VX_WISH_PAGES names a folder for the pages that the owner is asked about.
 #
 # `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, press at the same moments, and
 # their pages go through to the app one after the other. Nothing may be lost,
@@ -178,8 +179,9 @@ if [ "$first" = package ]; then
     exit
 fi
 if [ "$first" = next ]; then
-    wish next an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again
-    wish kept an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again
+    case ${VX_WISH_ONLY:-both} in both | next | kept) ;; *) echo "VX_WISH_ONLY is next or kept" >&2; exit 2 ;; esac
+    [ "${VX_WISH_ONLY:-}" = kept ] || wish next an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again
+    [ "${VX_WISH_ONLY:-}" = next ] || wish kept an_update_of_the_second_app_keeps_an_old_version_that_nobody_could_build_again
     exit
 fi
 if [ "$first" = many ]; then
