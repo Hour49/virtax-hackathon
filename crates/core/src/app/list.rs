@@ -29,6 +29,23 @@ impl Reach {
 pub struct TooManyRows;
 
 impl List {
+    /// The fields that give a right, in the order of `reach`.
+    pub fn rights(&self) -> Vec<&Word> {
+        let mut fields = Vec::new();
+        for right in &self.who {
+            match right {
+                Right::Group {
+                    group: Source::Row(field),
+                    ..
+                } => fields.push(field),
+                // The check of the contract has refused it.
+                Right::Group { .. } => {}
+                Right::Person(all) => fields.extend(all),
+            }
+        }
+        fields
+    }
+
     /// Everything that this person sees. A row without any of these is as if it weren't there.
     pub fn reach(&self, person: &PersonId, roles: &Roles) -> Vec<Reach> {
         let mut all = Vec::new();

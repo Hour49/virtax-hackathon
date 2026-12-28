@@ -2,6 +2,7 @@
 //! README.md says how to use them.
 
 pub mod answers;
+mod app;
 pub mod build;
 pub mod club;
 pub mod connections;

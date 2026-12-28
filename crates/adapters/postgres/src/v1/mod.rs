@@ -3,21 +3,21 @@
 //!
 //! Each call is one transaction. What happens inside is in the module of its subject.
 
-mod access;
+pub(crate) mod access;
 mod accounts;
-mod extras;
+pub(crate) mod extras;
 mod me;
-mod migrate;
+pub(crate) mod migrate;
 #[cfg(test)]
 mod places_tests;
 pub(crate) mod pool;
 #[cfg(test)]
 mod read_slow;
 mod reads;
-mod release;
-mod repeats;
+pub(crate) mod release;
+pub(crate) mod repeats;
 mod rights;
-mod saves;
+pub(crate) mod saves;
 pub mod school;
 #[cfg(test)]
 mod school_tests;
@@ -29,19 +29,22 @@ mod worlds;
 
 pub use worlds::{Login, Tunnel, Tunnels};
 
-use crate::v2::{Asked, Contract};
+use crate::app::AppSql;
+use crate::v2::{Asked, Contract as ClassAppContract};
 use pool::Pool;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 use worlds::Worlds;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess, Role};
+use yours_core::app::{AppRead, AppWrite, Contract};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{ExtraKey, FamilyId, JobId, MachineId, PersonId, SaveStep};
+use yours_core::ports::app_store::AppStore;
 use yours_core::ports::connections::Connections;
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, Names, ReleaseState,
@@ -60,6 +63,8 @@ pub struct Postgres {
     /// Without it, every world keeps the database that it had at the start.
     tunnels: Option<Arc<dyn Tunnels>>,
     pause_limit: Duration,
+    /// Without it, the store has the class app.
+    app: Option<Arc<AppSql>>,
 }
 
 /// One transaction: commit if the step went well, undo it if not.
@@ -110,6 +115,7 @@ impl Postgres {
             worlds: Worlds::fixed(worlds),
             tunnels: None,
             pause_limit: PAUSE_LIMIT,
+            app: None,
         })
     }
 
@@ -119,7 +125,19 @@ impl Postgres {
             worlds: Worlds::default(),
             tunnels: Some(tunnels),
             pause_limit: PAUSE_LIMIT,
+            app: None,
         }
+    }
+
+    /// The databases have the tables of this app package, and not those of the class app.
+    pub fn with_app(mut self, contract: Arc<Contract>) -> Self {
+        self.app = Some(Arc::new(AppSql::new(contract)));
+        self
+    }
+
+    fn app(&self) -> Result<&AppSql, StoreError> {
+        let app = self.app.as_deref();
+        app.ok_or_else(|| pool::failed("the app", "this store has the class app"))
     }
 
     fn pool(&self, world: &World) -> Result<Arc<Pool>, StoreError> {
@@ -133,6 +151,52 @@ impl Names for Postgres {
     }
 }
 
+impl AppStore for Postgres {
+    fn read_app<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a AppRead,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async move {
+            let app = self.app()?;
+            let tx = self.pool(from.world())?.read().await?;
+            let result = crate::app::read(&tx, app, from, read, now).await;
+            tx.undo().await;
+            result
+        })
+    }
+
+    fn save_app<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a AppWrite,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async move {
+            let app = self.app()?;
+            let tx = self.pool(from.world())?.write().await?;
+            let result = crate::app::save(&tx, app, from, step, write, now).await;
+            tx.finish(result).await
+        })
+    }
+
+    fn roles<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+    ) -> Answer<'a, Option<BTreeSet<String>>, StoreError> {
+        Box::pin(async move {
+            let app = self.app()?;
+            let tx = self.pool(world)?.read().await?;
+            let result = crate::app::roles_of(&tx, app, person).await;
+            tx.undo().await;
+            result
+        })
+    }
+}
+
 impl LiveStore for Postgres {
     fn read<'a>(
         &'a self,
@@ -143,7 +207,7 @@ impl LiveStore for Postgres {
         read!(self.pool(from.world()), read, |tx| reads::read(
             &tx,
             from,
-            Contract::V1,
+            ClassAppContract::V1,
             read,
             now
         ))
@@ -174,7 +238,7 @@ impl LiveStore for Postgres {
         read!(self.pool(from.world()), read, |tx| reads::read(
             &tx,
             from,
-            Contract::V2,
+            ClassAppContract::V2,
             read,
             now
         ))

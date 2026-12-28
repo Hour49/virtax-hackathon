@@ -152,14 +152,19 @@ async fn fill_empty(
     tx.finish(filled).await
 }
 
-async fn school(tx: &Tx, seed: Seed) -> Result<(), StoreError> {
-    let seed: Value = serde_json::from_str(seed.text()).map_err(damaged)?;
+pub(crate) async fn must_be_empty(tx: &Tx) -> Result<(), StoreError> {
     let row = tx.row("look for tables", HAS_SOMETHING, &[]).await?;
     let row = row.ok_or_else(|| failed("look for tables", "no answer"))?;
     if get(&row, "something")? {
         let why = "the database is not empty. Nothing was changed";
         return Err(failed("the school", why));
     }
+    Ok(())
+}
+
+async fn school(tx: &Tx, seed: Seed) -> Result<(), StoreError> {
+    let seed: Value = serde_json::from_str(seed.text()).map_err(damaged)?;
+    must_be_empty(tx).await?;
     tx.batch("the tables", SCHEMA).await?;
     for table in TABLES {
         tx.run("the school", table, &[&seed]).await?;

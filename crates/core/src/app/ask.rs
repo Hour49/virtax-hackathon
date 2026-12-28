@@ -5,7 +5,7 @@ use super::field::{IdKind, Kind};
 use super::{ID, Row};
 use crate::formats::class_app_v1::{ExtraRef, ExtraValue};
 use crate::formats::release::OperationName;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 /// An unknown operation, filter or field, or a value of another type. Which one, only our tests learn.
@@ -43,6 +43,27 @@ pub enum AppWrite {
     Change(Asked),
     PutExtra(ExtraRef, ExtraValue),
     DeleteExtra(ExtraRef),
+}
+
+impl AppWrite {
+    /// The four parts of `contracts/save` that say what is saved. The same save sent twice has the same.
+    pub fn content(&self, contract: &Contract) -> Value {
+        let (operation, parameters, body) = match self {
+            Self::Change(asked) => (asked.operation.as_str(), json!({}), json!(asked.values)),
+            Self::PutExtra(extra, value) => (
+                "extras.put",
+                json!(extra),
+                json!({ "value": value.as_json() }),
+            ),
+            Self::DeleteExtra(extra) => ("extras.delete", json!(extra), Value::Null),
+        };
+        json!({
+            "contract": contract.name(),
+            "operation": operation,
+            "parameters": parameters,
+            "body": body,
+        })
+    }
 }
 
 impl Contract {

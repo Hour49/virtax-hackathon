@@ -1,0 +1,204 @@
+//! The rows of an app package in memory. What is allowed and what changes comes from the same code as in the real store
+//! (`yours_core::app`). How rows are found, filtered and kept is written a second time here, without SQL.
+
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use yours_core::access::Refusal;
+use yours_core::app::{
+    Asked, Contract, Data, Facts, NotDone, PEOPLE, Plan, Roles, Row, Word, has_room,
+};
+use yours_core::formats::class_app_v1::SENDER_SECONDS;
+use yours_core::ids::PersonId;
+use yours_core::ports::live::DataError;
+use yours_core::time::{TextTime, Time};
+
+const REFUSED: DataError = DataError::Refused(Refusal::AppRule);
+
+#[derive(Debug, Clone)]
+pub struct AppRows {
+    contract: Arc<Contract>,
+    tables: BTreeMap<Word, Vec<Row>>,
+}
+
+fn id(row: &Row) -> Option<&Value> {
+    row.get("id")
+}
+
+/// Numbers by their size and words by their letters. One table never has both.
+fn place(row: &Row) -> (u64, String) {
+    let number = id(row).and_then(Value::as_u64).unwrap_or_default();
+    let word = id(row).and_then(Value::as_str).unwrap_or_default();
+    (number, word.to_owned())
+}
+
+impl AppRows {
+    pub fn new(contract: Arc<Contract>, data: &Data) -> Self {
+        let tables = contract.tables.keys();
+        let tables = tables.map(|table| (table.clone(), data.rows(table.as_str()).to_vec()));
+        Self {
+            tables: tables.collect(),
+            contract,
+        }
+    }
+
+    fn rows(&self, table: &str) -> &[Row] {
+        let mut tables = self.tables.iter();
+        let found = tables.find(|(name, _)| name.as_str() == table);
+        found.map_or(&[], |(_, rows)| rows)
+    }
+
+    fn row(&self, table: &str, wanted: &Value) -> Option<&Row> {
+        let mut rows = self.rows(table).iter();
+        rows.find(|row| id(row) == Some(wanted))
+    }
+
+    fn roles(&self) -> Roles {
+        let scope = &self.contract.scope;
+        Roles::of(scope, self.rows(scope.table.as_str()))
+    }
+
+    pub fn roles_of(&self, person: &PersonId) -> Option<BTreeSet<String>> {
+        self.row(PEOPLE, &person.as_str().into())?;
+        Some(self.roles().words(person.as_str()))
+    }
+
+    pub fn me(&self, person: &PersonId, now: Time) -> Result<Value, Refusal> {
+        let own = self.row(PEOPLE, &person.as_str().into());
+        let own = own.ok_or(Refusal::AppRule)?;
+        let groups = self.contract.groups().ok_or(Refusal::AppRule)?;
+        let groups = self.rows(groups.as_str());
+        Ok(self.contract.me(own, groups, &self.roles(), now))
+    }
+
+    pub fn list(&self, person: &PersonId, asked: &Asked) -> Result<Value, Refusal> {
+        let list = self.contract.list(asked);
+        let list = list.ok_or(Refusal::OperationNotAllowed)?;
+        let reach = list.reach(person, &self.roles());
+        let fits = |row: &&Row| {
+            let mut wanted = asked.values().iter();
+            wanted.all(|(field, value)| row.get(field) == Some(value))
+        };
+        let rows = self.rows(list.from.as_str()).iter();
+        let seen = rows.filter(|row| reach.iter().any(|reach| reach.has(row)));
+        let mut seen: Vec<Row> = seen.filter(fits).cloned().collect();
+        seen.sort_by_key(|row| std::cmp::Reverse(place(row)));
+        let kept = list.cut(&self.contract, seen);
+        let kept = kept.map_err(|_| Refusal::AppRule)?;
+        let others = list.looks_up(&self.contract, &kept).into_iter();
+        let others = others.map(|(field, table, _)| (field, self.rows(table.as_str()).to_vec()));
+        Ok(list.answer(&kept, &others.collect()))
+    }
+
+    pub fn allowed(&self, person: &PersonId, asked: &Asked, now: Time) -> Result<Facts, Refusal> {
+        let write = self.contract.write(asked);
+        let write = write.ok_or(Refusal::OperationNotAllowed)?;
+        let needs = self.contract.needs(write, asked, person);
+        let row = needs.row.as_ref();
+        let refs = needs.refs.iter().filter_map(|(field, table, id)| {
+            let row = self.row(table.as_str(), id)?;
+            Some((field.clone(), row.clone()))
+        });
+        let facts = Facts {
+            row: row.and_then(|(table, id)| self.row(table.as_str(), id).cloned()),
+            refs: refs.collect(),
+            roles: self.roles(),
+        };
+        if needs.are_met(&facts) && write.is_allowed(asked, &facts, person, now) {
+            Ok(facts)
+        } else {
+            Err(Refusal::AppRule)
+        }
+    }
+
+    /// Whoever calls it throws everything away if it fails.
+    pub fn change(
+        &mut self,
+        person: &PersonId,
+        asked: &Asked,
+        facts: &Facts,
+        now: Time,
+    ) -> Result<Value, DataError> {
+        let contract = self.contract.clone();
+        let write = contract.write(asked).ok_or(REFUSED)?;
+        let plan = write.plan(&contract, asked, facts, person, now);
+        let plan = plan.map_err(|not_done| match not_done {
+            NotDone::AgainstTheRules => REFUSED,
+            NotDone::Changed => DataError::Changed,
+        })?;
+        let row = match plan {
+            Plan::Insert {
+                table,
+                row,
+                made_by,
+                made_at,
+                size,
+            } => {
+                let before = self.made_lately(person, (&table, &made_by, &made_at), now);
+                if !has_room(before, size) {
+                    return Err(REFUSED);
+                }
+                self.insert(&table, row)?
+            }
+            Plan::Update {
+                table,
+                id: its,
+                fields,
+            } => {
+                let rows = self.tables.get_mut(&table).ok_or(REFUSED)?;
+                let row = rows.iter_mut().find(|row| id(row) == Some(&its));
+                let row = row.ok_or(REFUSED)?;
+                row.extend(fields);
+                row.clone()
+            }
+        };
+        if let Some((table, also)) = write.also(asked, facts, &row, person, now) {
+            self.insert(table, also)?;
+        }
+        Ok(Value::Object(row))
+    }
+
+    fn insert(&mut self, table: &Word, mut row: Row) -> Result<Row, DataError> {
+        let unique = &self.contract.table(table).ok_or(REFUSED)?.unique;
+        let rows = self.tables.entry(table.clone()).or_default();
+        let is_the_same = |other: &Row| {
+            let mut unique = unique.iter();
+            unique.any(|fields| {
+                let mut fields = fields.iter().map(Word::as_str);
+                fields.all(|field| other.get(field) == row.get(field))
+            })
+        };
+        if rows.iter().any(is_the_same) {
+            return Err(REFUSED);
+        }
+        let last = rows
+            .iter()
+            .map(|row| place(row).0)
+            .max()
+            .unwrap_or_default();
+        row.insert("id".to_owned(), (last + 1).into());
+        rows.push(row.clone());
+        Ok(row)
+    }
+
+    fn made_lately(
+        &self,
+        person: &PersonId,
+        (table, by, at): (&Word, &Word, &Word),
+        now: Time,
+    ) -> (usize, usize) {
+        let is_lately = |row: &&Row| {
+            let at = row.get(at.as_str()).and_then(Value::as_str);
+            let at = at.and_then(|at| TextTime::try_from(at.to_owned()).ok());
+            at.is_some_and(|at| at.0 <= now && now.since(at.0) < SENDER_SECONDS)
+        };
+        let rows = self.rows(table.as_str()).iter();
+        let theirs = rows.filter(|row| row.get(by.as_str()) == Some(&person.as_str().into()));
+        let theirs = theirs.filter(is_lately);
+        let sizes = theirs.map(|row| {
+            let fields = row.keys().map(String::as_str);
+            self.contract.size(table, fields, row)
+        });
+        sizes.fold((0, 0), |(rows, text), size| (rows + 1, text + size))
+    }
+}

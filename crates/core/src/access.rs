@@ -386,6 +386,14 @@ impl Admitted<'_> {
         }
     }
 
+    /// As `may_write`, for a save that changes the rows of an app package.
+    pub fn may_change_the_app(&self) -> Result<(), Refusal> {
+        if self.is_trial {
+            return Err(Refusal::TrialMayNotSave);
+        }
+        Ok(())
+    }
+
     /// Line 6 of the decision, for a save. A trial saves only the small records of its own wish, so
     /// that a "no" can be undone completely.
     pub fn may_write(&self, write: &Write) -> Result<(), Refusal> {
@@ -398,11 +406,7 @@ impl Admitted<'_> {
                 Ok(())
             }
             Write::CreateAssignment(_) | Write::CreateSubmission(_) | Write::CreateMessage(_) => {
-                if self.is_trial {
-                    Err(Refusal::TrialMayNotSave)
-                } else {
-                    Ok(())
-                }
+                self.may_change_the_app()
             }
         }
     }
