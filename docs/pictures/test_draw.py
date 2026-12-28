@@ -1,13 +1,12 @@
 """Tests the README's pictures: `python3 docs/pictures/test_draw.py`. It needs only Python.
 
-It says that the stored pictures are what draw.py draws from the stored run, that what they say about that run is in
-the run's own files, and that GitHub can show them. It says nothing about how they look: somebody has to look."""
-import json
+It says that the stored pictures are what draw.py draws, that their steps have the names of the README's lists, that
+what request.svg says about its runs is in the runs' own files, and that GitHub can show them. It says nothing about
+how they look: somebody has to look. Whether shapes.json is still what the website's drawings give is not tested
+here, because it needs node: `node docs/pictures/shapes.mjs --check`."""
 import pathlib
 import re
-import shutil
 import sys
-import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -38,9 +37,10 @@ class ThePictures(unittest.TestCase):
                 self.assertRegex(svg, r'<title id="title">[^<]{20,}</title>')
                 says = re.search(r'<desc id="says">([^<]+)</desc>', svg).group(1)
                 self.assertGreater(len(says.split()), 40)
-                # every letter that is used is there once
+                self.assertNotRegex(says, r"[{}]")  # a number that was meant to be filled in
+                # every letter that is used is there once, and so is the tree
                 used = set(re.findall(r'<use href="#([^"]+)"', svg))
-                self.assertEqual(sorted(used), sorted(re.findall(r'<path id="([^"]+)"', svg)))
+                self.assertEqual(sorted(used), sorted(re.findall(r'<(?:path|g) id="([^"]+)"', svg)))
 
     def test_a_text_without_letters_is_named(self):
         sheet = draw.Sheet(10, 10, "a title", "words")
@@ -50,69 +50,90 @@ class ThePictures(unittest.TestCase):
         self.assertIn("letters.py", str(refused.exception))
 
 
-class TheUpdate(unittest.TestCase):
-    """What the update's picture says about its run, against the run's own files."""
+def listed_in_the_readme(heading):
+    """The names of the numbered steps under a heading of the README, in their order."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    part = readme.split(f"\n### {heading}\n")[1].split("\n#")[0]
+    return re.findall(r"(?m)^\d+\. \*\*([^*]+?)\.?\*\*", part)
 
-    def setUp(self):
-        self.output = (ROOT / (draw.RUN + ".txt")).read_text(encoding="utf-8")
-        self.says = re.search(r'<desc id="says">([^<]+)</desc>', draw.update().svg()).group(1)
 
-    def test_the_run_passed_on_virtax_on_the_day_that_the_picture_names(self):
-        self.assertIn("date:     2026-12-25T", self.output)
-        self.assertRegex(self.output, r"(?m)^virtax:   vx \d")
-        self.assertRegex(self.output, r"(?m)^\d+ checks, 0 failed")
-        self.assertIn("all checks passed", self.output)
-        self.assertIn("25 December 2026", self.says)
+class TheSteps(unittest.TestCase):
+    """The pictures name the steps as the README's lists do, with the same numbers."""
 
-    def test_each_wish_ended_as_the_picture_says(self):
-        row = next(json.loads(line) for line in self.output.splitlines() if line.startswith('{"id":') and '"versions"' in line)
-        for whose, wish, failed, came, _, words in draw.ENDS:
-            last = row["versions"][wish]["tries"]["last"]["built"]
-            with self.subTest(wish):
-                # a try that did not pass comes before the one that did, and a wish that stayed behind passed none
-                self.assertEqual(row["versions"][wish]["tries"]["number"], failed + 1 if came else failed)
-                self.assertEqual(last["found"].get("comparison") in ("passed", "looks_different"), came)
-                if "merged" in words:
-                    self.assertEqual((last["how"], last["owner"]), ("carried_over", None))
-                elif "written again" in words:
-                    self.assertEqual((last["how"], last["owner"]["is_fine"]), ("rebuilt", True))
-                else:
-                    self.assertIn("old version", words)
-                    self.assertEqual(row["versions"][wish]["old_version"]["safety"], "safe")
-                # whose wish it is: the ledger's author of that version
-                self.assertIn(f"ok  {wish}: did it come along: wanted and got '{'yes' if came else 'no'}'", self.output)
-        self.assertEqual(sorted(wish for _, wish, *_ in draw.ENDS), sorted(row["versions"]))
+    def test_the_steps_of_both_pictures_are_those_of_the_readme(self):
+        self.assertEqual(len(listed_in_the_readme("A wish")), 6 if draw.OKAY else 5)
+        self.assertEqual([name for _, name, _ in draw.steps("wish", draw.OKAY)], listed_in_the_readme("A wish"))
+        self.assertEqual([name for _, name, _ in draw.steps("update")], listed_in_the_readme("An update"))
+        for file, heading in (("wishtree.svg", "A wish"), ("update.svg", "An update")):
+            sheet = draw.PICTURES[file]()
+            for number, name in enumerate(listed_in_the_readme(heading), 1):
+                with self.subTest(file=file, step=name):
+                    # the name stands in the picture, and its number with it in the words for a screen reader
+                    self.assertIn(name, sheet.texts)
+                    self.assertIn(f"{number} {name}", sheet.says)
 
-    def test_the_band_is_every_machine_of_the_ledger_and_the_ledger_is_not_touched(self):
-        ledger = ROOT / (draw.RUN + ".ledger")
-        before = ledger.read_bytes()
-        found = draw.machines_of(ROOT)
-        self.assertEqual(ledger.read_bytes(), before)
-        self.assertEqual(sorted(path.name for path in ledger.parent.glob(ledger.name + "*")), [ledger.name])
-        made, running = len(found), sum(1 for *_, runs in found if runs)
-        self.assertGreater(made, 100)
-        self.assertIn(f"{made} were made, {made - running} removed again, and {running} still ran at the end", self.says)
-        # what the run's output says was left at its end: the machines of the ledger
-        self.assertIn(f"machines, disks, networks, points: {running} ", self.output.split("== what people see")[1])
-        svg = draw.update().svg()
-        marks = len(re.findall(r'stroke-width="2"/>', svg))
-        self.assertEqual(marks - 3, made)  # and three in the key
-        # each person's colour is on a machine of theirs that still runs
-        self.assertEqual({whose for kind, whose, runs in found if runs}, {"database", "everyone", "mira", "iona", "cai", "elia"})
+    def test_the_numbers_on_the_twig_are_those_of_the_list(self):
+        for okay in (False, True):
+            listed = {name: number for number, name, _ in draw.steps("wish", okay)}
+            phases = draw.shapes()["tree"]["stages"]["4"]["places_okay" if okay else "places"]["phases"]
+            with self.subTest(okay=okay):
+                self.assertEqual({phase["name"]: phase["n"] for phase in phases}, {name: number for name, number in listed.items() if name not in ("Ask", "Keep")})
+                texts = draw.wishtree(okay=okay).texts
+                self.assertIn(" · ".join(f"{phase['n']} {phase['name']}" for phase in phases[:2]), " ".join(texts))
 
-    def test_a_ledger_with_one_machine_less_gives_another_picture(self):
-        import sqlite3
+    def test_is_it_okay_is_in_the_picture_only_with_its_setting(self):
+        self.assertIs(draw.OKAY, False)  # until the README's list has the step: then this line and the setting change together
+        off, on = draw.wishtree(okay=False), draw.wishtree(okay=True)
+        self.assertEqual(draw.wishtree().svg(), off.svg())
+        self.assertNotIn("okay", (off.says + " ".join(off.texts)).lower())
+        for said in ("Is it okay?", "is it okay?"):  # in the list, and at our server in the diagram
+            self.assertIn(said, on.texts)
+        self.assertIn("2 Is it okay?, 3 The test first, 4 Build, 5 Try, 6 Keep", on.says)
+        self.assertIn("1 Ask, 2 The test first, 3 Build, 4 Try, 5 Keep", off.says)
+        self.assertIn("step 5, Keep", off.says)
+        self.assertIn("step 6, Keep", on.says)
+        # with the question, nothing is copied at Ask: the copy is named one panel later
+        self.assertIn("1 Ask · a thin twig: a copy (a fork)", off.texts)
+        self.assertIn("1 Ask · a thin twig", on.texts)
+        self.assertIn("4 Build · 5 Try · on a copy (a fork)", on.texts)
+        # letters.json has the letters of both, so the setting alone can be changed
+        self.assertIn("6 Keep · a branch of its own", on.texts)
 
-        with tempfile.TemporaryDirectory(prefix="pictures-") as folder:
-            copy = pathlib.Path(folder) / (draw.RUN + ".ledger")
-            copy.parent.mkdir(parents=True)
-            shutil.copyfile(ROOT / (draw.RUN + ".ledger"), copy)
-            ledger = sqlite3.connect(copy)
-            ledger.execute("delete from machines where place = (select max(place) from machines)")
-            ledger.commit()
-            ledger.close()
-            self.assertEqual(len(draw.machines_of(pathlib.Path(folder))), len(draw.machines_of(ROOT)) - 1)
-            self.assertNotEqual(draw.update(pathlib.Path(folder)).svg(), draw.update().svg())
+
+class TheDrawings(unittest.TestCase):
+    """The tree and the diagrams are the website's, with their own words."""
+
+    def test_the_words_of_the_websites_diagram_are_in_the_picture_as_outlines(self):
+        drawn = draw.shapes()
+        for name, markup in (("wishtree.svg", drawn["diagram"]["wish"]["plain"]), ("update.svg", drawn["diagram"]["update"])):
+            words = re.findall(r"<text [^>]*>([^<]*)</text>", markup)
+            sheet = draw.PICTURES[name]()
+            with self.subTest(name):
+                self.assertGreater(len(words), 10)
+                self.assertEqual([word for word in words if word not in sheet.texts], [])
+        self.assertIn("old + wish", draw.update().texts)  # the update is drawn at Compare
+        self.assertRegex(draw.update().says, r"3 Compare.*Compare is the step that the drawing shows")
+
+    def test_shapes_json_says_which_two_files_it_was_made_from(self):
+        made = draw.shapes()["from"]
+        self.assertEqual(sorted(made), ["one-diagram.js", "one-tree.js"])
+        for name, sha in made.items():
+            self.assertTrue((ROOT / "site/src" / name).is_file())
+            self.assertRegex(sha, r"^[0-9a-f]{64}$")
+
+    def test_a_text_that_cannot_become_outlines_is_refused(self):
+        sheet = draw.Sheet(10, 10, "a title", "words")
+        for markup in ('<text x="1" y="2" font-size="9" font-weight="700" fill="#000" transform="rotate(9)">Ask</text>', '<text x="1" y="2"><tspan>Ask</tspan></text>'):
+            with self.subTest(markup), self.assertRaises(SystemExit) as refused:
+                draw.lettered(sheet, markup)
+            self.assertIn("outlines", str(refused.exception))
+
+    def test_a_diagram_with_other_grounds_is_refused(self):
+        drawn = draw.shapes()
+        sheet = draw.Sheet(10, 10, "a title", "words")
+        with self.assertRaises(SystemExit) as refused:
+            draw.diagram(sheet, drawn, drawn["diagram"]["update"].replace('fill="#dce8ee"', 'fill="#ffffff"', 1), 0, 0)
+        self.assertIn("diagram()", str(refused.exception))
 
 
 class TheRequest(unittest.TestCase):

@@ -2,29 +2,43 @@
 
 Three drawings in the look of the film and the website: above the ground line is what people see, below it what runs.
 Colour says whose a thing is (the colours of `site/src/tokens.json`), shape says what it is: a rounded square is an
-app's machine, a cylinder a database, an outline alone a snapshot. Red is what was stopped: a try that did not pass,
-a kill, a refused request. In the row of machines a diamond is a workspace: the machine in which a wish's code change
-is applied (`docs/specs/04-wish-builder.md`).
+app's machine, a cylinder a database, an outline alone a snapshot. Red is what was stopped: a refused request. A strip
+of paper is a wish, as its person wrote it.
 
-| File | What it shows | What in it is counted, and from where |
+| File | What it shows | Where it comes from |
 |---|---|---|
-| `wishtree.svg` | The tree with a wish on three of its branches, and under the ground line our server, a machine for each version, the doorman and the database | Nothing. The people and the wishes' sentences are those of our update runs on virtax, where test programs played them |
-| `update.svg` | An update behind the app: the snapshot, the five worlds, how each wish ended, the switch and its mark, and every machine of one run as a mark | How each of the four wishes ended, and the machines: run 16 on virtax, of 25 December, the last of the six that passed before release 2 named its new label, `evidence/golden-2/results/golden-2-2026-12-25-072530.txt` and its `.ledger`. `draw.py` reads the machines from the ledger each time. The two kills at the mark are those of other runs (`evidence/kill-switch/`) |
+| `wishtree.svg` | One wish of Mira on the tree, in four stages from left to right: a thin twig (Ask), the twig with the numbers of the test, the build and the try, a branch of its own (Keep), and dashed what comes next, others who use it. Under the ground line the diagram of a wish, with the same numbers on its ways and the list of the steps | The tree and the diagram are the website's own drawings, `site/src/one-tree.js` and `one-diagram.js`. The steps have the names of the README's list "A wish". Nothing is counted |
+| `update.svg` | The diagram of an update, drawn at step 3, Compare, with the list of the steps 1 Copy to 5 Switch | The website's `one-diagram.js`, and the names of the README's list "An update". Nothing is counted. Of the five worlds that are compared it shows four: the old app runs twice |
 | `request.svg` | One request for data on its way through our server, a version's machine, the doorman and our server again, which checks the pass, and one from the same machine for another person's rows, which our server refuses | The two runs of the hostile version: `evidence/golden-3/results/golden-3-*.txt` |
 
-All three are drawings, and each says so. The pages inside the machines and the browser are drawn, not real pages.
-Whose machine asks for whose rows in `request.svg` is our choice for the picture.
+All three are drawings, and each says so. The pages inside the machines and the
+browser are drawn, not real pages. Mira's wish has not gone this whole way on virtax (the README says which wishes
+have), and "others use it" is not open: it is drawn dashed. Whose machine asks for whose rows in `request.svg` is our
+choice for the picture.
 
 ```bash
 python3 docs/pictures/draw.py             # draws the three files again
 python3 docs/pictures/draw.py --check     # says which stored file differs, and changes nothing
 python3 docs/pictures/test_draw.py
+node docs/pictures/shapes.mjs --check     # says whether shapes.json is still what the website's two drawings give
 ```
 
-`draw.py` needs only Python. The test says that the stored files are what it draws, that what `update.svg` and
-`request.svg` say is in the runs' own files, and that a picture loads nothing from outside. Nobody but the agent that
-drew them has looked at them yet: on 28 December 2026, in a Chromium without a window, at 1200 and at 830 pixels, on
-GitHub's light and dark page colours. How GitHub itself shows them was not seen: the repository is private.
+`draw.py` needs only Python. It reads the tree and the diagrams from `shapes.json`, which `shapes.mjs` writes with
+node from the website's two files, without changing a line of them: the tree without its words, which `draw.py` sets
+larger at the places that the drawing names, and the diagrams with their own words, which `draw.py` turns into
+outlines. After one of the two files has changed: `node docs/pictures/shapes.mjs`, then `letters.py` (below) if a word
+changed, then `draw.py`. No test fails when the website's drawing changes and these pictures stay behind: the check
+above says it.
+
+**The phase "Is it okay?"** is one setting, `OKAY` in `draw.py`, and it is off: the README's list of a wish has five
+steps, and the pictures use its names. With it on, the tree, the diagram and the list get the step as number 2 and
+the others move up. The test holds the setting to the README's list.
+
+The test says that the stored files are what `draw.py` draws, that the steps in both pictures have the names and
+numbers of the README's lists, that what `request.svg` says is in the runs' own files, and that a picture loads
+nothing from outside. Nobody but the agent that drew them has looked at them yet: on 28 December 2026, in a Chromium
+without a window, at 1200 and at 800 pixels, on GitHub's light and dark page colours. How GitHub itself shows them was
+not seen: the repository is private.
 
 **One picture for a light and a dark page.** The look has two grounds, a light sky and a dark earth, and each picture
 has both, so it is the same file for both themes.
