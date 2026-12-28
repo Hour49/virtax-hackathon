@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BOX, layers, places } from '../../site/src/one-tree.js'
-import { boxOf, oneDiagram } from '../../site/src/one-diagram.js'
+import { boxOf, oneDiagram, spots } from '../../site/src/one-diagram.js'
 
 const here = dirname(fileURLToPath(import.meta.url)), source = join(here, '../../site/src')
 const sha = (file) => createHash('sha256').update(readFileSync(join(source, file))).digest('hex')
@@ -38,7 +38,9 @@ const made = {
   diagram: {
     box: boxOf(false),
     wish: { plain: oneDiagram('wish', 5, { name: NAME }), okay: oneDiagram('wish', 5, { name: NAME, okay: true }) },
-    update: oneDiagram('update', 3, { name: NAME }),
+    // In a picture that stands still the person of an update is the owner, who decides at step 4.
+    update: oneDiagram('update', 3, { name: NAME, owner: true }),
+    app: round(spots('wish').app),
   },
 }
 const text = JSON.stringify(made, null, 1) + '\n', path = join(here, 'shapes.json')

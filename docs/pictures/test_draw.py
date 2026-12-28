@@ -42,6 +42,13 @@ class ThePictures(unittest.TestCase):
                 used = set(re.findall(r'<use href="#([^"]+)"', svg))
                 self.assertEqual(sorted(used), sorted(re.findall(r'<(?:path|g) id="([^"]+)"', svg)))
 
+    def test_no_picture_calls_a_person_she_or_he(self):
+        # The README and the website go without pronouns for the people of the story.
+        for name, make in draw.PICTURES.items():
+            sheet = make()
+            with self.subTest(name):
+                self.assertNotRegex(sheet.says + " " + " ".join(sheet.texts), r"(?i)\b(she|her|hers|he|his|him)\b")
+
     def test_a_text_without_letters_is_named(self):
         sheet = draw.Sheet(10, 10, "a title", "words")
         with self.assertRaises(SystemExit) as refused:
@@ -82,9 +89,9 @@ class TheSteps(unittest.TestCase):
                 self.assertIn(" · ".join(f"{phase['n']} {phase['name']}" for phase in phases[:2]), " ".join(texts))
 
     def test_is_it_okay_is_in_the_picture_only_with_its_setting(self):
-        self.assertIs(draw.OKAY, False)  # until the README's list has the step: then this line and the setting change together
+        self.assertIs(draw.OKAY, True)  # as long as the README's list has the step: this line and the setting change together
         off, on = draw.wishtree(okay=False), draw.wishtree(okay=True)
-        self.assertEqual(draw.wishtree().svg(), off.svg())
+        self.assertEqual(draw.wishtree().svg(), on.svg())
         self.assertNotIn("okay", (off.says + " ".join(off.texts)).lower())
         for said in ("Is it okay?", "is it okay?"):  # in the list, and at our server in the diagram
             self.assertIn(said, on.texts)
@@ -112,6 +119,10 @@ class TheDrawings(unittest.TestCase):
                 self.assertGreater(len(words), 10)
                 self.assertEqual([word for word in words if word not in sheet.texts], [])
         self.assertIn("old + wish", draw.update().texts)  # the update is drawn at Compare
+        # the person of an update is the owner, who decides at step 4: Mira's name stands at the app alone
+        self.assertIn("the owner", draw.update().texts)
+        self.assertNotIn("Mira", draw.update().texts)
+        self.assertIn("Mira’s app", draw.update().texts)
         self.assertRegex(draw.update().says, r"3 Compare.*Compare is the step that the drawing shows")
 
     def test_shapes_json_says_which_two_files_it_was_made_from(self):

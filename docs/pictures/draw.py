@@ -169,8 +169,9 @@ def view(sheet, right, y, name, ink, above):
 
 # The website's two drawings (shapes.json, written by shapes.mjs from site/src/one-tree.js and one-diagram.js).
 
-# The phase "Is it okay?" in the pictures. Off: the README's list of a wish has five steps, and the pictures use its names.
-OKAY = False
+# The phase "Is it okay?" in the pictures. On: the README's list of a wish has it as its second step, and the pictures
+# use that list's names and numbers.
+OKAY = True
 
 TEXT = re.compile(r"<text ([^>]*)>([^<]*)</text>")
 # The website sets Familjen Grotesk at many weights. letters.py knows a font "wNNN" as that weight.
@@ -293,16 +294,17 @@ def wishtree(okay=None):
         f"app that everybody uses. First, Mira’s wish is a thin twig: step 1, Ask{'' if okay else copied}. Second, the twig "
         f"carries the numbers of the next steps, {', '.join(on_the_twig)}{copied if okay else ''}: it is tested, and tried. Third, "
         f"step {number['Keep']}, Keep: Mira’s version is a branch of its own, full of leaves. Fourth, drawn dashed because it is not open yet: next, others "
-        f"use it, a shared branch. Below the trees stand Mira and her app, and beside it her wish on a strip of paper: “{' '.join(WISH)}” "
+        f"use it, a shared branch. Below the trees stand Mira and Mira’s app, and beside the app the wish on a strip of paper, with a thin line to the "
+        f"button where it is typed: “{' '.join(WISH)}” "
         "Below the ground line, what runs behind it, on virtax: our server; the test, which fails without the wish and passes with it; the wish’s own machine; the door; and the database. "
         f"Numbers on the ways say where each step happens: {said}. Ask goes from Mira’s app to our server"
         + (", where an AI is asked whether the wish is okay" if okay else "")
         + ". The test first goes from our server to the test. Build goes from our server to the wish’s own machine. Try goes from "
-        "that machine up to Mira’s app, and down through the door to the database. Keep is between Mira and her app.",
+        "that machine up to Mira’s app, and down through the door to the database. Keep is between Mira and the app.",
     )
     sky_and_earth(sheet, ground)
     title = sheet.words(28, 38, "A wish", 30, tight=-0.02)
-    sheet.words(28 + title + 16, 38, "Mira asks for a change, and the app changes only for her", 18.5, font="w5", fill=ON_SKY_QUIET)
+    sheet.words(28 + title + 16, 38, "Mira asks for a change, and the app changes only for Mira", 18.5, font="w5", fill=ON_SKY_QUIET)
     begins = view(sheet, 1172, 38, "what you see", ON_SKY, above=True)
     sheet.words(begins - 20, 38, "a drawing", 16.5, font="w5", fill=ON_SKY_QUIET, anchor="end")
 
@@ -343,7 +345,10 @@ def wishtree(okay=None):
             sheet.words(left, line + 53 + row * 21, words, 16.5, font="w5", fill=ON_SKY_QUIET)
 
     diagram(sheet, drawn, drawn["diagram"]["wish"]["okay" if okay else "plain"], 22, down)
-    # what Mira wrote into her app, beside it
+    # What Mira wrote, beside the app, with a thin line to the blue button at the app's side, where it is typed. The
+    # button stands at 0.47 of the app's height in the website's diagram.
+    app = drawn["diagram"]["app"]
+    sheet.add(f'<path d="M{n(22 + app["x"] + app["w"] / 2 + 3)} {n(down + app["y"] + app["h"] * (0.47 - 0.5))}L800 {n(down + 76)}" stroke="{ON_SKY}" stroke-width="2" stroke-linecap="round"/>')
     strip(sheet, 912, down + 32, "mira", WISH, 1.6, width=238, size=21)
     view(sheet, 1172, ground + 40, "behind it", ON_EARTH, above=False)
     listed(sheet, 900, ground + 112, "wish", len(all_of), WHOSE["mira"], okay)
@@ -363,13 +368,13 @@ def update():
         height,
         "An update, behind Mira’s app: copy, move, compare, decide, switch",
         "A drawing of what runs behind Mira’s app when the app that everybody uses gets a new release, on virtax. Above the ground "
-        "line: Mira and her app. Below it: our server; the test; four machines where the wish’s own machine stood, the old app, the "
+        "line: the owner of the app, and Mira’s app. Below it: our server; the test; four machines where the wish’s own machine stood, the old app, the "
         "new app, the old app with the wish and the new app with the wish; the door; the database, and beside it its snapshot, a "
         f"dashed outline. Numbers on the ways say where each step happens: {said}. Copy goes from the database to its snapshot, a "
         "photo of it. Move goes from our server to the wish’s machine: the wish is put on the new app. Compare is the step that the "
         "drawing shows: the same clicks in all machines. Of the five worlds that are compared it shows four: the old app runs twice, "
-        "and what differs between those two is noise. Decide goes from the test up through our server to a person: if pages look "
-        "different, the owner of the app says yes or no. Switch goes from the machine up to Mira’s app: everybody moves at one "
+        "and what differs between those two is noise. Decide goes from the test up through our server to the owner: if pages look "
+        "different, the owner says yes or no. Switch goes from the machine up to Mira’s app: everybody moves at one "
         "moment, or nobody.",
     )
     sky_and_earth(sheet, ground)
@@ -398,7 +403,7 @@ def request():
         "short pass for each page. Below it the machine of Mira’s version: AI-written code that nobody reviews, with no key, no "
         "internet and no database connection. Each data request goes to the doorman, which asks virtax which machine is calling and "
         "passes that on. Our server checks the pass against that machine, and it alone talks to the database, which holds each "
-        "person’s rows. Mira’s rows, asked for with her pass, come through. The same machine asks for Iona’s rows, and our server "
+        "person’s rows. Mira’s rows, asked for with Mira’s pass, come through. The same machine asks for Iona’s rows, and our server "
         "refuses. On virtax, a hostile version asked in six ways and got nothing: "
         "51 of 51 checks, in each of two runs on 24 December 2026.",
     )
@@ -450,13 +455,13 @@ def request():
     sheet.add(f'<rect x="80" y="{band}" width="1040" height="34" rx="8" fill="{EARTH_2}"/>')
     sheet.words(100, band + 24, "our server", 19, fill=ON_EARTH)
     sheet.words(1100, band + 23, "checks the pass against that machine, and refuses the rows of others", 16, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    # her own rows: through the door and our server, to the database
+    # Mira's own rows: through the door and our server, to the database
     way = [(404, top + 124), (398, top + 160), (420, door - 40), (416, band + 80)]
     sheet.add(wood(way, 7, 5, amber))
     x, y = curve(way, 100)[30]
     sheet.add(f'<circle cx="{n(x)}" cy="{n(y)}" r="5.5" fill="{ON_EARTH}" stroke="{EARTH}" stroke-width="2.5"/>')
     sheet.words(376, top + 172, "Mira’s rows,", 17, fill=ON_EARTH, anchor="end")
-    sheet.words(376, top + 194, "with her pass", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
+    sheet.words(376, top + 194, "with Mira’s pass", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
     # somebody else's rows: the doorman passes it on too, and our server refuses it
     sheet.add(
         wood([(446, top + 124), (470, top + 176), (438, door - 44), (436, door + 20)], 7, 5, FAILED),

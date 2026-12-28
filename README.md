@@ -59,7 +59,7 @@ as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md)
 
 ### In one picture
 
-![A tree, and the machines below it](docs/pictures/wishtree.svg)
+![One wish on the tree, and the machines below it](docs/pictures/wishtree.svg)
 
 *Below the ground is what runs.*
 
@@ -74,7 +74,7 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 ![An update, from the snapshot to the switch](docs/pictures/update.svg)
 
-*A drawing of [an update on virtax, 25 December](evidence/golden-2/results/golden-2-2026-12-25-072530.txt). The kills at the mark are from [other runs](evidence/kill-switch/README.md).*
+*A drawing. The old app really runs twice, to see what changes by itself.*
 
 ## What is new
 
