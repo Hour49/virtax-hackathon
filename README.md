@@ -82,10 +82,10 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 ## What is new
 
-**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes. No code was brought in.
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes. No code was copied in; we use public libraries.
 
 - **We built** the server that makes and tests wishes, the door to the data, the updates, and two small apps.
-- **Not ours:** virtax, Postgres, the AI (Claude) and Pixelfed. The agents' rules ([CLAUDE.md](CLAUDE.md)) and the first files in `docs/` were adapted from rules older than the event.
+- **Not ours:** virtax, Postgres, the AI (Claude) and Pixelfed. The agents' rules ([CLAUDE.md](CLAUDE.md)) and the first files in `docs/` were adapted from older ones.
 - **The ideas aren't ours either:** testing [four sides of a merge](https://arxiv.org/abs/2310.02395), [the old version run twice](https://github.com/twitter-archive/diffy),
   [database branches](https://mwhittaker.github.io/publications/diff_testing.pdf) to compare saves, updates tried on [a fork of the process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
   [an AI that rewrites patches](https://github.com/with-fh/forkhub). We put them together for many versions of one live app.
@@ -174,7 +174,7 @@ Of what ran on virtax you have only the raw files.
 
 ## What virtax does here
 
-A *point* is a snapshot. In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). A switch that goes back uses a point of the live database, so that machine stands still while it is taken. Three updates on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
+A *point* is a snapshot. In our 0.1.19, a point's disk can be older than its memory ([known](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). A switch that goes back uses a point of the live database, so that machine stands still while it is taken. One update on virtax went back with this pause, but no hard stop of that machine followed, which would show lost writes.
 
 - **To test an update on real data:** [a point of the running database, and forks of it](crates/updates/src/copy/mod.rs). virtax answers before the memory is taken: in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 - **To know who is asking:** [our doorman](apps/doorman/src/door.rs) asks virtax `WhoIs` for the calling machine, before and after it reads a request, and refuses if the answers differ: a new fork [can get a removed one's address](spikes/live/README.md).
