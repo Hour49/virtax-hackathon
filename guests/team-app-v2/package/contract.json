@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "app": "team-app",
+  "contract": 2,
+  "scope": {"table": "members", "person": "person", "group": "team", "role": "role"},
+  "me": {"person": ["name", "title"], "group": ["name", "purpose"]},
+  "tables": {
+    "people": {"id": "word", "fields": {
+      "name": {"type": "text", "min": 1, "max": 80},
+      "title": {"type": "text", "min": 1, "max": 80}
+    }},
+    "teams": {"id": "word", "fields": {
+      "name": {"type": "text", "min": 1, "max": 80},
+      "purpose": {"type": "text", "min": 1, "max": 400}
+    }},
+    "members": {"id": "number", "unique": [["team", "person"]], "fields": {
+      "team": {"type": "ref", "to": "teams"},
+      "person": {"type": "ref", "to": "people"},
+      "role": {"type": "one_of", "values": ["admin", "member", "guest"]}
+    }},
+    "projects": {"id": "number", "fields": {
+      "team": {"type": "ref", "to": "teams"},
+      "name": {"type": "text", "min": 1, "max": 120},
+      "summary": {"type": "text", "min": 1, "max": 2000},
+      "created_by": {"type": "ref", "to": "people"},
+      "created_at": {"type": "time"}
+    }},
+    "tasks": {"id": "number", "fields": {
+      "team": {"type": "ref", "to": "teams"},
+      "project": {"type": "ref", "to": "projects"},
+      "title": {"type": "text", "min": 1, "max": 200},
+      "details": {"type": "text", "min": 0, "max": 8000},
+      "state": {"type": "one_of", "values": ["todo", "doing", "review", "done"]},
+      "priority": {"type": "one_of", "values": ["low", "normal", "high"]},
+      "owner": {"type": "ref", "to": "people", "optional": true, "was": "assignee"},
+      "due": {"type": "day", "optional": true},
+      "created_by": {"type": "ref", "to": "people"},
+      "created_at": {"type": "time"},
+      "changed_by": {"type": "ref", "to": "people"},
+      "changed_at": {"type": "time"}
+    }},
+    "comments": {"id": "number", "fields": {
+      "team": {"type": "ref", "to": "teams"},
+      "task": {"type": "ref", "to": "tasks"},
+      "author": {"type": "ref", "to": "people"},
+      "text": {"type": "text", "min": 1, "max": 4000},
+      "created_at": {"type": "time"}
+    }},
+    "dates": {"id": "number", "fields": {
+      "team": {"type": "ref", "to": "teams"},
+      "title": {"type": "text", "min": 1, "max": 200},
+      "day": {"type": "day"},
+      "kind": {"type": "one_of", "values": ["meeting", "release", "holiday", "other"]},
+      "created_by": {"type": "ref", "to": "people"},
+      "created_at": {"type": "time"}
+    }},
+    "activity": {"id": "number", "fields": {
+      "team": {"type": "ref", "to": "teams"},
+      "task": {"type": "ref", "to": "tasks"},
+      "person": {"type": "ref", "to": "people"},
+      "what": {"type": "one_of", "values": ["created", "moved", "assigned", "commented"]},
+      "to": {"type": "one_of", "values": ["todo", "doing", "review", "done"], "optional": true},
+      "at": {"type": "time"}
+    }}
+  },
+  "reads": {
+    "people.list": {"from": "members", "show": ["team", "person", "role"], "with": {"person": ["name", "title"]},
+      "who": {"group": "row.team", "roles": ["admin", "member", "guest"]},
+      "filters": ["team"], "order": ["id"], "too_long": "refuse"},
+    "projects.list": {"from": "projects", "show": ["team", "name", "summary", "created_by", "created_at"],
+      "who": {"group": "row.team", "roles": ["admin", "member", "guest"]},
+      "filters": ["id", "team"], "order": ["team", "id"], "too_long": "refuse"},
+    "tasks.list": {"from": "tasks",
+      "show": ["team", "project", "title", "details", "state", "priority", "owner", "due", "created_by", "created_at", "changed_by", "changed_at"],
+      "who": {"group": "row.team", "roles": ["admin", "member", "guest"]},
+      "filters": ["id", "team", "project", "owner"], "order": ["due", "id"], "too_long": "newest"},
+    "comments.list": {"from": "comments", "show": ["team", "task", "author", "text", "created_at"],
+      "who": {"group": "row.team", "roles": ["admin", "member", "guest"]},
+      "filters": ["task"], "order": ["created_at", "id"], "too_long": "newest"},
+    "dates.list": {"from": "dates", "show": ["team", "title", "day", "kind", "created_by", "created_at"],
+      "who": {"group": "row.team", "roles": ["admin", "member", "guest"]},
+      "filters": ["team"], "order": ["day", "id"], "too_long": "newest"},
+    "activity.list": {"from": "activity", "show": ["team", "task", "person", "what", "to", "at"],
+      "who": {"group": "row.team", "roles": ["admin", "member", "guest"]},
+      "filters": ["team", "task"], "order": ["at", "id"], "too_long": "newest", "newest_rows": 200}
+  },
+  "writes": {
+    "projects.create": {"insert": "projects", "input": ["team", "name", "summary"],
+      "who": {"group": "input.team", "roles": ["admin"]},
+      "set": {"created_by": "person", "created_at": "now"}},
+    "tasks.create": {"insert": "tasks", "input": ["project", "title", "details", "priority", "owner", "due"],
+      "who": {"group": "input.project.team", "roles": ["admin", "member"]},
+      "must": [{"member": "input.owner", "of": "input.project.team", "roles": ["admin", "member"]}],
+      "set": {"team": "input.project.team", "state": {"is": "todo"}, "created_by": "person", "created_at": "now", "changed_by": "person", "changed_at": "now"},
+      "also": {"insert": "activity", "set": {"team": "row.team", "task": "row.id", "person": "person", "what": {"is": "created"}, "to": {"is": null}, "at": "now"}}},
+    "tasks.move": {"update": "tasks", "input": ["state"], "saw": "state",
+      "who": {"group": "row.team", "roles": ["admin", "member"]},
+      "set": {"changed_by": "person", "changed_at": "now"},
+      "also": {"insert": "activity", "set": {"team": "row.team", "task": "row.id", "person": "person", "what": {"is": "moved"}, "to": "input.state", "at": "now"}}},
+    "tasks.assign": {"update": "tasks", "input": ["owner"], "saw": "owner",
+      "who": {"group": "row.team", "roles": ["admin", "member"]},
+      "must": [{"member": "input.owner", "of": "row.team", "roles": ["admin", "member"]}],
+      "set": {"changed_by": "person", "changed_at": "now"},
+      "also": {"insert": "activity", "set": {"team": "row.team", "task": "row.id", "person": "person", "what": {"is": "assigned"}, "to": {"is": null}, "at": "now"}}},
+    "comments.create": {"insert": "comments", "input": ["task", "text"],
+      "who": {"group": "input.task.team", "roles": ["admin", "member", "guest"]},
+      "set": {"team": "input.task.team", "author": "person", "created_at": "now"},
+      "also": {"insert": "activity", "set": {"team": "row.team", "task": "row.task", "person": "person", "what": {"is": "commented"}, "to": {"is": null}, "at": "now"}}},
+    "dates.create": {"insert": "dates", "input": ["team", "title", "day", "kind"],
+      "who": {"group": "input.team", "roles": ["admin", "member"]},
+      "set": {"created_by": "person", "created_at": "now"}},
+    "members.role": {"update": "members", "input": ["role"], "saw": "role",
+      "who": {"group": "row.team", "roles": ["admin"]},
+      "must": [{"not_me": "row.person"}],
+      "set": {}}
+  }
+}

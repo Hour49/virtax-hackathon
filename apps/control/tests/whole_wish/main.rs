@@ -11,6 +11,7 @@
 mod apps;
 #[path = "../whole_update/docker.rs"]
 mod docker;
+mod many_people;
 mod person;
 mod second_app;
 mod stage;
@@ -442,6 +443,13 @@ async fn a_sentence_becomes_an_app_of_ones_own_in_the_second_app() {
 #[ignore = "needs the images of whole-wish.sh"]
 async fn a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_try() {
     on_the_stage(second_app::fails_its_own_test).await;
+}
+
+/// `whole-wish.sh many`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn sixty_people_in_many_versions_save_at_once() {
+    on_the_stage(many_people::save_at_once).await;
 }
 
 async fn on_the_stage<F>(path: impl FnOnce(Arc<Server>, Arc<Open>) -> F)

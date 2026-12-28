@@ -13,8 +13,9 @@ pub const MANIFESTS: [&str; 2] = [
     "releases/release-1/release.json",
     "releases/release-2/release.json",
 ];
-const PARTS: [&str; 6] = [
+const PARTS: [&str; 7] = [
     "guests/team-app",
+    "guests/team-app-v2",
     "releases",
     "guests/class-app",
     "guests/class-app-v2",

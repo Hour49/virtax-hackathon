@@ -15,6 +15,10 @@
 # answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
 # `whole-wish.sh package-people` is the rehearsal of evidence/golden-1/live.sh with APP=team-app: the people of that run in Chromium, on the
 # second app, with the same stored answers. It needs `npm ci --ignore-scripts` in evidence/browser too.
+#
+# `whole-wish.sh many`: all 60 people of the team app, 16 of them in a version of their own, save at the same moments. Nothing may be lost,
+# there twice, or seen by another team. VX_WISH_RAW names a file for its raw output, one line for each save.
+#
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
 set -euo pipefail
@@ -22,7 +26,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; *) echo "usage: $0 [update | package | package-people]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1many) CASES=many ;; *) echo "usage: $0 [update | package | package-people | many]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -62,7 +66,7 @@ printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN-$first:
 # For a copy, which gets the data of a point.
 printf 'FROM %s\nRUN rm -r "$PGDATA"\n' "$RUN-$first:postgres" | docker build -q -t "$RUN-$first:postgres-empty" - >/dev/null
 APP=guests/class-app
-case $first in package | people) APP=guests/team-app ;; esac
+case $first in package | people | many) APP=guests/team-app ;; esac
 docker build -q -t "$RUN-$first:plain" "$APP" >/dev/null
 printf 'FROM %s\nENV APP_DATA_URL=http://data:9000\n' "$RUN-$first:plain" |
     docker build -q -t "$RUN-$first:release-1" - >/dev/null
@@ -109,15 +113,18 @@ wish() { # CASE TEST. For `update` and `package-people` no test: the program of 
     case $1 in wrong | unlike) touch "$its/ai/config/wrong" ;; stays) touch "$its/ai/config/collides" ;; esac
     # The cap: `update` has no stored answer about the cards, and both of its wishes ask for one. A question that gets no answer counts with all
     # that was reserved for it, about 2 dollars. With a cap of 5, the update could not ask for the code any more, and would wait for ever.
-    jq --arg its "$its" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
+    # `many` asks for 16 wishes, and each stored answer counts with its price. On a busy computer they take many minutes.
+    local cap=10000000 at_once=1 longest=800
+    [ "$first" != many ] || { cap=40000000; at_once=4; longest=2400; }
+    jq --arg its "$its" --argjson cap "$cap" --argjson at_once "$at_once" --arg releases "$work/releases" --arg app "$VX_WISH_APP" \
         --arg database "$(named postgres c)" --arg program "$ROOT/apps/control/tests/whole_wish/stored_answers.py" \
         --arg owner "${VX_WISH_NEXT_APP:+teacher-2}" --arg package "${OF_PACKAGE[1]:+$ROOT/$APP/package}" \
         '.ledger_file = $its + "/ledger.sqlite" | .releases = $releases
         | .app_image = $app | .database_image = $database
         | if $owner == "" then . else .owners = [$owner] end
         | if $package == "" then . else del(.school) | .package = $package end
-        | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1,
-            ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: 10000000, ai_folder: ($its + "/ai"),
+        | . + {ai: "claude", ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: $at_once,
+            ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: $cap, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
     case $first in comes | people) # for the program of the live run: the system chooses its two ports
@@ -129,7 +136,7 @@ wish() { # CASE TEST. For `update` and `package-people` no test: the program of 
     elif [ "$first" = people ]; then
         "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$live_program" &
     else
-        CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 800 "$test_program" --ignored --nocapture --exact "$2" &
+        CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 "$longest" "$test_program" --ignored --nocapture --exact "$2" &
     fi
     program=$!
     wait "$program" || code=$?
@@ -156,6 +163,11 @@ if [ "$first" = package ]; then
     wish package the_second_app_runs_from_its_package_through_the_live_wiring
     wish waiting-for a_sentence_becomes_an_app_of_ones_own_in_the_second_app
     wish unlike a_change_of_the_second_app_that_fails_its_own_test_is_never_ready_to_try
+    exit
+fi
+if [ "$first" = many ]; then
+    export VX_WISH_RAW=${VX_WISH_RAW:-$work/raw.jsonl}
+    wish many sixty_people_in_many_versions_save_at_once
     exit
 fi
 wish right a_sentence_becomes_an_app_of_ones_own_through_the_live_wiring
