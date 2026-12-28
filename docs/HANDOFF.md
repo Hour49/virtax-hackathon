@@ -40,7 +40,8 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 - **24 December, 19:49 (c2b4b6ba)** and **20:50 (8839683c),** and **25 December, 08:50 (92d357f6),** with "Show me one page with everything for this week.", **24 December, 20:31 (6fb7fe28)** with "Show me one page with what my child still has to hand in."
   Two people asked for the same page each time: one kept it, the other said no and stayed on the main app. In the second run the script made new tasks: the open one was on the page, the one just handed in was not. The fourth run is the first one with the AI's cards on the page and with the owner's checks before the yes, which passed. Never say that their warning was seen on virtax, or that somebody pressed "Not like this".
 - **The film of the third run is in the repo (#340):** `evidence/golden-1/results/golden-1-2026-12-24-185024.mp4`, beside it the 19 seconds for the video, and `cut.sh`, which cuts them.
-- **Always say with them:** four runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
+- **The second app, Tidewater, had two runs on 28 December:** the first one failed by a mistake of ours, the second one (c0902e48) passed with one wish, `evidence/team-app-wishes/README.md`.
+- **Always say with them:** four runs, two sentences (the class app only), test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
 ### Golden path 2 on virtax: seventeen runs

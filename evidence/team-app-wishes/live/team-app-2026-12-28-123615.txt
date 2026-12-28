@@ -1,0 +1,460 @@
+command:  evidence/golden-1/live.sh 
+commit:   c0902e48ad8d1a46dcc82b74836b7b906fdd43f0
+date:     2026-12-28T12:36:15Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 3.59 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places. A CI job of another project of this computer's owner ran too, with tests, browsers and at times a container of its own; connections of this computer at the start: 596, load 3.59 6.72 12.96
+
+            load of this computer, at the start: 3.59 6.72 12.96 (1, 5 and 15 minutes), 16 processors
+            the app: team-app
+== build, the images, the doorman, and the first start of control (after 0 s)
+  21882 ms  control is ready
+== three people, and the wish "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top." (after 53 s)
+    ok  before: ravi-menonte has the normal app, in a new tab and in the one that is still open
+    ok  before: linnea-croft has the normal app, in a new tab and in the one that is still open
+    ok  before: greta-sommerfeld has the normal app, in a new tab and in the one that is still open
+    ok  everybody is on the main app, and nobody tries anything: wanted and got '0'
+            machines, disks, networks, points: 2 2 2 2
+      2 ms  ravi-menonte: We are working on your wish
+ 110780 ms  ravi-menonte: Your wish is ready to try
+    ok  ravi-menonte: the wish is ready to try
+    ok  while it is built: linnea-croft has the normal app, 49 times in the tab that is still open, and in 6 new ones
+    ok  ravi-menonte still uses the main app, and tries exactly their wish: wanted and got 'main 03d40c9073154153b5f824f8ad54c0e6'
+    ok  nobody else's row has changed: wanted and got 'agnes-thornbury main -
+aiko-brenner main -
+alistair-penhallow main -
+amara-oyelle main -
+anselm-dupree main -
+beatrix-oduya main -
+benoit-achterberg main -
+bram-osterley main -
+callum-redfern main -
+chiara-bellweather main -
+clara-weissmann-diaz main -
+cormac-adeyemi main -
+delphine-moreau-finch main -
+dimitri-halvard main -
+elias-winterbourne main -
+emeka-strand main -
+finn-garrowby main -
+florin-aldea-hart main -
+freya-holmqvist main -
+greta-sommerfeld main -
+gustav-brandt-olsen main -
+hana-novotna-reed main -
+hugo-nightingale-roux main -
+idris-calloway main -
+ilse-marrow main -
+ingrid-salvatore main -
+joana-vidreiro main -
+jonah-whitlock main -
+kaspar-lindgren-shaw main -
+kwame-ashdown main -
+leila-farrow main -
+linnea-croft main -
+lucian-petrescu-vale main -
+marek-dovrin main -
+maren-solberg main -
+mateo-rivas-lund main -
+miriam-castellane main -
+nadia-fenwick main -
+noor-hadid-payne main -
+obi-ramsgate main -
+odette-marchetti main -
+oskar-lindqvale main -
+pavel-zorin main -
+petra-longfield main -
+priya-sandoval main -
+rosalind-okafor-bly main -
+rukmini-hale main -
+samir-delacroix main -
+saoirse-kettle main -
+stellan-vogt main -
+suri-valdane main -
+tamar-eliasvili main -
+teodor-quill main -
+theo-blackwater main -
+tomasz-birch main -
+vera-lockridge main -
+wren-abernoth main -
+yuki-tamsin main -
+zofia-klimt main -'
+            only the wish has: ["What I wait for"]
+    ok  when it is ready: linnea-croft has the normal app, in a new tab and in the one that is still open
+    ok  when it is ready: greta-sommerfeld has the normal app, in a new tab and in the one that is still open
+            ravi-menonte presses "Save waiting" on "Count the life belts, no. 1, 12:39:03"
+    ok  ravi-menonte: the trial shows What I wait for
+    ok  during the trial: the page of ravi-menonte's wish shows "Count the life belts, no. 1, 12:39:03", and not "Paint the bollards, no. 1, 12:39:03"
+    ok  during the trial: ravi-menonte has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: linnea-croft has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: greta-sommerfeld has the normal app, in a new tab and in the one that is still open
+    ok  linnea-croft and somebody who is not signed in get nothing of ravi-menonte's wish, also with its address
+    ok  ravi-menonte tries the files that passed the test (pages/task.php, pages/waiting.php, public/app.css): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'agnes-thornbury main
+aiko-brenner main
+alistair-penhallow main
+amara-oyelle main
+anselm-dupree main
+beatrix-oduya main
+benoit-achterberg main
+bram-osterley main
+callum-redfern main
+chiara-bellweather main
+clara-weissmann-diaz main
+cormac-adeyemi main
+delphine-moreau-finch main
+dimitri-halvard main
+elias-winterbourne main
+emeka-strand main
+finn-garrowby main
+florin-aldea-hart main
+freya-holmqvist main
+greta-sommerfeld main
+gustav-brandt-olsen main
+hana-novotna-reed main
+hugo-nightingale-roux main
+idris-calloway main
+ilse-marrow main
+ingrid-salvatore main
+joana-vidreiro main
+jonah-whitlock main
+kaspar-lindgren-shaw main
+kwame-ashdown main
+leila-farrow main
+linnea-croft main
+lucian-petrescu-vale main
+marek-dovrin main
+maren-solberg main
+mateo-rivas-lund main
+miriam-castellane main
+nadia-fenwick main
+noor-hadid-payne main
+obi-ramsgate main
+odette-marchetti main
+oskar-lindqvale main
+pavel-zorin main
+petra-longfield main
+priya-sandoval main
+ravi-menonte main
+rosalind-okafor-bly main
+rukmini-hale main
+samir-delacroix main
+saoirse-kettle main
+stellan-vogt main
+suri-valdane main
+tamar-eliasvili main
+teodor-quill main
+theo-blackwater main
+tomasz-birch main
+vera-lockridge main
+wren-abernoth main
+yuki-tamsin main
+zofia-klimt main'
+    ok  ravi-menonte pressed "Keep it", and the page says "This is your app now"
+            ravi-menonte presses "Save waiting" on "Count the life belts, no. 2, 12:39:09"
+    ok  after the yes: ravi-menonte has their version, with all that was in the trial, and our bar says so
+    ok  after the yes: the page of ravi-menonte's wish shows "Count the life belts, no. 2, 12:39:09", and not "Paint the bollards, no. 2, 12:39:09"
+    ok  after the yes: linnea-croft has the normal app, in a new tab and in the one that is still open
+    ok  after the yes: greta-sommerfeld has the normal app, in a new tab and in the one that is still open
+    ok  ravi-menonte uses the version that they tried, and tries nothing: wanted and got '03d40c9073154153b5f824f8ad54c0e6 -'
+    ok  nothing was built again: the same build and the same clean point: wanted and got '03d40c9073154153b5f824f8ad54c0e6 2b23dc06b1ebed772424a6695002313ee6738ffb3af4cd31bbe1790f847daa70 pnt_abf72ab2c534b9351f69'
+    ok  the ledger says accepted: wanted and got 'accepted'
+    ok  all 24 files in the machine of their app are those of the trial, to the byte: wanted and got 'yes'
+    ok  nobody else's row has changed: wanted and got 'agnes-thornbury main -
+aiko-brenner main -
+alistair-penhallow main -
+amara-oyelle main -
+anselm-dupree main -
+beatrix-oduya main -
+benoit-achterberg main -
+bram-osterley main -
+callum-redfern main -
+chiara-bellweather main -
+clara-weissmann-diaz main -
+cormac-adeyemi main -
+delphine-moreau-finch main -
+dimitri-halvard main -
+elias-winterbourne main -
+emeka-strand main -
+finn-garrowby main -
+florin-aldea-hart main -
+freya-holmqvist main -
+greta-sommerfeld main -
+gustav-brandt-olsen main -
+hana-novotna-reed main -
+hugo-nightingale-roux main -
+idris-calloway main -
+ilse-marrow main -
+ingrid-salvatore main -
+joana-vidreiro main -
+jonah-whitlock main -
+kaspar-lindgren-shaw main -
+kwame-ashdown main -
+leila-farrow main -
+linnea-croft main -
+lucian-petrescu-vale main -
+marek-dovrin main -
+maren-solberg main -
+mateo-rivas-lund main -
+miriam-castellane main -
+nadia-fenwick main -
+noor-hadid-payne main -
+obi-ramsgate main -
+odette-marchetti main -
+oskar-lindqvale main -
+pavel-zorin main -
+petra-longfield main -
+priya-sandoval main -
+rosalind-okafor-bly main -
+rukmini-hale main -
+samir-delacroix main -
+saoirse-kettle main -
+stellan-vogt main -
+suri-valdane main -
+tamar-eliasvili main -
+teodor-quill main -
+theo-blackwater main -
+tomasz-birch main -
+vera-lockridge main -
+wren-abernoth main -
+yuki-tamsin main -
+zofia-klimt main -'
+      2 ms  greta-sommerfeld: We are working on your wish
+  80590 ms  greta-sommerfeld: Your wish is ready to try
+    ok  greta-sommerfeld: the wish is ready to try
+    ok  while it is built: linnea-croft has the normal app, 36 times in the tab that is still open, and in 5 new ones
+    ok  greta-sommerfeld still uses the main app, and tries exactly their wish: wanted and got 'main 491295c7fea599115fec8c48b7741c69'
+    ok  nobody else's row has changed: wanted and got 'agnes-thornbury main -
+aiko-brenner main -
+alistair-penhallow main -
+amara-oyelle main -
+anselm-dupree main -
+beatrix-oduya main -
+benoit-achterberg main -
+bram-osterley main -
+callum-redfern main -
+chiara-bellweather main -
+clara-weissmann-diaz main -
+cormac-adeyemi main -
+delphine-moreau-finch main -
+dimitri-halvard main -
+elias-winterbourne main -
+emeka-strand main -
+finn-garrowby main -
+florin-aldea-hart main -
+freya-holmqvist main -
+gustav-brandt-olsen main -
+hana-novotna-reed main -
+hugo-nightingale-roux main -
+idris-calloway main -
+ilse-marrow main -
+ingrid-salvatore main -
+joana-vidreiro main -
+jonah-whitlock main -
+kaspar-lindgren-shaw main -
+kwame-ashdown main -
+leila-farrow main -
+linnea-croft main -
+lucian-petrescu-vale main -
+marek-dovrin main -
+maren-solberg main -
+mateo-rivas-lund main -
+miriam-castellane main -
+nadia-fenwick main -
+noor-hadid-payne main -
+obi-ramsgate main -
+odette-marchetti main -
+oskar-lindqvale main -
+pavel-zorin main -
+petra-longfield main -
+priya-sandoval main -
+ravi-menonte 03d40c9073154153b5f824f8ad54c0e6 -
+rosalind-okafor-bly main -
+rukmini-hale main -
+samir-delacroix main -
+saoirse-kettle main -
+stellan-vogt main -
+suri-valdane main -
+tamar-eliasvili main -
+teodor-quill main -
+theo-blackwater main -
+tomasz-birch main -
+vera-lockridge main -
+wren-abernoth main -
+yuki-tamsin main -
+zofia-klimt main -'
+            only the wish has: ["What I wait for"]
+    ok  when it is ready: linnea-croft has the normal app, in a new tab and in the one that is still open
+            greta-sommerfeld presses "Save waiting" on "Count the life belts, no. 3, 12:40:38"
+    ok  greta-sommerfeld: the trial shows What I wait for
+    ok  during the trial: the page of greta-sommerfeld's wish shows "Count the life belts, no. 3, 12:40:38", and not "Paint the bollards, no. 3, 12:40:38", "Count the life belts, no. 1, 12:39:03", "Count the life belts, no. 2, 12:39:09"
+    ok  during the trial: greta-sommerfeld has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: linnea-croft has the normal app, in a new tab and in the one that is still open
+    ok  linnea-croft and somebody who is not signed in get nothing of greta-sommerfeld's wish, also with its address
+    ok  greta-sommerfeld tries the files that passed the test (pages/task.php, pages/waiting.php, public/app.css): wanted and got 'yes'
+    ok  the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'
+    ok  the AI wrote it: wanted and got 'claude-opus-5-6'
+    ok  during the trial nobody uses another app than before: wanted and got 'agnes-thornbury main
+aiko-brenner main
+alistair-penhallow main
+amara-oyelle main
+anselm-dupree main
+beatrix-oduya main
+benoit-achterberg main
+bram-osterley main
+callum-redfern main
+chiara-bellweather main
+clara-weissmann-diaz main
+cormac-adeyemi main
+delphine-moreau-finch main
+dimitri-halvard main
+elias-winterbourne main
+emeka-strand main
+finn-garrowby main
+florin-aldea-hart main
+freya-holmqvist main
+greta-sommerfeld main
+gustav-brandt-olsen main
+hana-novotna-reed main
+hugo-nightingale-roux main
+idris-calloway main
+ilse-marrow main
+ingrid-salvatore main
+joana-vidreiro main
+jonah-whitlock main
+kaspar-lindgren-shaw main
+kwame-ashdown main
+leila-farrow main
+linnea-croft main
+lucian-petrescu-vale main
+marek-dovrin main
+maren-solberg main
+mateo-rivas-lund main
+miriam-castellane main
+nadia-fenwick main
+noor-hadid-payne main
+obi-ramsgate main
+odette-marchetti main
+oskar-lindqvale main
+pavel-zorin main
+petra-longfield main
+priya-sandoval main
+ravi-menonte 03d40c9073154153b5f824f8ad54c0e6
+rosalind-okafor-bly main
+rukmini-hale main
+samir-delacroix main
+saoirse-kettle main
+stellan-vogt main
+suri-valdane main
+tamar-eliasvili main
+teodor-quill main
+theo-blackwater main
+tomasz-birch main
+vera-lockridge main
+wren-abernoth main
+yuki-tamsin main
+zofia-klimt main'
+    ok  greta-sommerfeld pressed "Remove it", and the page says "This trial is over"
+    ok  after the no: greta-sommerfeld has the normal app, in a new tab and in the one that is still open
+    ok  greta-sommerfeld: there is no trial any more
+            ravi-menonte presses "Save waiting" on "Count the life belts, no. 4, 12:40:44"
+    ok  after somebody else's no: ravi-menonte has their version, with all that was in the trial, and our bar says so
+    ok  after somebody else's no: the page of ravi-menonte's wish shows "Count the life belts, no. 4, 12:40:44", and not "Paint the bollards, no. 4, 12:40:44", "Count the life belts, no. 3, 12:40:38"
+    ok  in the end: linnea-croft has the normal app, in a new tab and in the one that is still open
+    ok  all rows are as before the wish: wanted and got 'agnes-thornbury main -
+aiko-brenner main -
+alistair-penhallow main -
+amara-oyelle main -
+anselm-dupree main -
+beatrix-oduya main -
+benoit-achterberg main -
+bram-osterley main -
+callum-redfern main -
+chiara-bellweather main -
+clara-weissmann-diaz main -
+cormac-adeyemi main -
+delphine-moreau-finch main -
+dimitri-halvard main -
+elias-winterbourne main -
+emeka-strand main -
+finn-garrowby main -
+florin-aldea-hart main -
+freya-holmqvist main -
+greta-sommerfeld main -
+gustav-brandt-olsen main -
+hana-novotna-reed main -
+hugo-nightingale-roux main -
+idris-calloway main -
+ilse-marrow main -
+ingrid-salvatore main -
+joana-vidreiro main -
+jonah-whitlock main -
+kaspar-lindgren-shaw main -
+kwame-ashdown main -
+leila-farrow main -
+linnea-croft main -
+lucian-petrescu-vale main -
+marek-dovrin main -
+maren-solberg main -
+mateo-rivas-lund main -
+miriam-castellane main -
+nadia-fenwick main -
+noor-hadid-payne main -
+obi-ramsgate main -
+odette-marchetti main -
+oskar-lindqvale main -
+pavel-zorin main -
+petra-longfield main -
+priya-sandoval main -
+ravi-menonte 03d40c9073154153b5f824f8ad54c0e6 -
+rosalind-okafor-bly main -
+rukmini-hale main -
+samir-delacroix main -
+saoirse-kettle main -
+stellan-vogt main -
+suri-valdane main -
+tamar-eliasvili main -
+teodor-quill main -
+theo-blackwater main -
+tomasz-birch main -
+vera-lockridge main -
+wren-abernoth main -
+yuki-tamsin main -
+zofia-klimt main -'
+    ok  the ledger says refused, and the wish has no build: wanted and got 'refused null'
+    ok  no machine of the wish is left: wanted and got '0'
+            "The app is starting" was in a frame 0 times
+32 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to: wanted and got '0'
+== the AI, and what is kept (after 274 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":2998096,"question":"29de9f377d83cf9e994f5bc52e58001ae2b9eba8108d392e7b0bc4683b3eabcc","prompt":"app-wish-check","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":382976,"input_tokens":79584,"output_tokens":3232,"request_id":null}
+            {"call":2,"reserved":2957512,"question":"14bdce18f42af696bdb5d0efec9edfbbfb642cb6bb79965b650651a108677001","prompt":"app-wish-code","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":379372,"input_tokens":77538,"output_tokens":3461,"request_id":null}
+            {"call":3,"reserved":2957512,"question":"d9eceadd190d1f0317f5f1004847dbf146388c05cf67a79d03323916c0ee16f9","prompt":"app-wish-code","prompt_version":1,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":3,"cost":378480,"input_tokens":77625,"output_tokens":3399,"request_id":null}
+    ok  the AI was asked for the check, and an answer has a cost: wanted and got 'yes'
+    ok  the AI was asked for the code, and an answer has a cost: wanted and got 'yes'
+     12 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+            the own test of ravi-menonte's wish, without the change: red, and there was no link "What I wait for". With it: true true
+    ok  the own test of ravi-menonte's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the own test of greta-sommerfeld's wish, without the change: red, and there was no link "What I wait for". With it: true true
+    ok  the own test of greta-sommerfeld's wish was red without the change, and green twice with it: wanted and got 'red, true true'
+            the owner's checks on ravi-menonte's wish, before the yes: all passed
+    ok  the owner's checks ran on ravi-menonte's wish before the yes, and have a clear answer: wanted and got 'yes'
+            the owner's checks on greta-sommerfeld's wish, before the yes: all passed
+    ok  the owner's checks ran on greta-sommerfeld's wish before the yes, and have a clear answer: wanted and got 'yes'
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+30 checks, 0 failed, 275 s
+what everybody said and saw is in /data/virtax/scratch/vx-data/live/rest/team-app-2
+            load of this computer, in the end: 17.10 11.49 13.15 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0
