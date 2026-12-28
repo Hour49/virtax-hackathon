@@ -185,11 +185,15 @@ class JourneyTests(unittest.TestCase):
     def test_every_name_of_the_package_is_on_a_page(self):
         """Wishes and checks find things by these names, exactly."""
         names = json.loads((Path(__file__).parents[1] / 'package/names.json').read_text())
-        found, gustav = {'links': set(), 'headings': set(), 'labels': set()}, Person('gustav-brandt-olsen')
+        found = {'links': set(), 'headings': set(), 'labels': set()}
+        places = [('hana-novotna-reed', '/my-tasks'), ('linnea-croft', '/my-tasks'), ('chiara-bellweather', '/my-tasks')]
         for path in ('/', '/my-tasks', '/projects', '/board?project=4', '/task?id=22', '/calendar', '/activity', '/people', '/team?id=site',
                      '/new-task?project=4', '/new-project?team=site', '/new-date'):
-            page = gustav.open(path)
-            self.assertEqual(gustav.status, 200, path)
+            places.append(('gustav-brandt-olsen', path))
+        for person, path in places:
+            browser = Person(person)
+            page = browser.open(path)
+            self.assertEqual(browser.status, 200, path)
             for kind, tags in (('links', 'a'), ('headings', 'h[1-6]'), ('labels', 'label|button')):
                 for _, text in re.findall(r'<(' + tags + r')\b[^>]*>(.*?)</\1>', page, re.S):
                     found[kind].add(' '.join(unescape(re.sub(r'<[^>]+>', '', text)).split()))
