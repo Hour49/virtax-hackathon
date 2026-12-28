@@ -1,7 +1,7 @@
 //! **Nobody keeps what they have not tried** (spec 12, "A panel belongs to its page"). What stands in the panel fits the page
 //! around it: this person in this session, and on `try` the version that the frame shows.
 
-use crate::browser::{APP, Shown, TRY, header, split};
+use crate::browser::{APP, Shown, TRY, header};
 use crate::stage::{ANA, BEN, play};
 use crate::town::{CLOCK, Person, STEPS, Town, fields, in_view, shown, typed};
 use control::manage::wishes::words::WORDS;
@@ -226,79 +226,50 @@ fn a_change_that_could_not_start_is_not_kept() {
     });
 }
 
-/// What our page on `try` has in its frame, as a browser loads it.
-struct InTheFrame {
-    tab: Tab,
-    address: String,
-    cookie: String,
-}
-
-impl InTheFrame {
-    async fn new(town: &Town, who: &Person) -> Self {
-        let page = shown(answer(town, who.browser.get(TRY, "/")).await);
-        let (address, path) = split(&page.all("iframe", "src").remove(0));
-        let view = address.split('.').next().unwrap().to_owned();
-        let mut frame = Self {
-            tab: Tab { host: TRY, view },
-            address,
-            cookie: String::new(),
-        };
-        let enters = frame.loads(town, &path).await;
-        assert_eq!(enters.status(), 303);
-        let cookie = header(&enters, "set-cookie");
-        cookie
-            .split(';')
-            .next()
-            .unwrap()
-            .clone_into(&mut frame.cookie);
-        frame
-    }
-
-    async fn loads(&self, town: &Town, path: &str) -> Response<Vec<u8>> {
-        let request = Request::get(path)
-            .header("host", &self.address)
-            .header("cookie", &self.cookie)
-            .header("sec-fetch-dest", "iframe");
-        let site = town.program(|program| program.sites.views.clone());
-        site.answer(request.body(vec![]).unwrap()).await
-    }
-}
-
-/// Nothing is kept, and the panel says why. It doesn't open the page anew: that could go on for ever.
+/// The strip is there, and nothing in it keeps anything. No `data-goes`, or the page would open itself for ever.
 #[track_caller]
-fn has_not_been_seen(page: &Shown, at: &str) {
-    assert_eq!(page.status, 409, "{at}: {}", page.text());
+fn has_no_button(page: &Shown, at: &str) {
     assert_eq!(said(page, "data-state"), "trying", "{at}");
     assert_eq!(said(page, "data-goes"), "", "{at}");
-    let text = page.text();
-    assert!(
-        text.contains("You can't keep what you haven't seen."),
-        "{at}: {text}"
-    );
+    let yes = page.all(&format!("form[action=\"{YES}\"]"), "action");
+    assert!(yes.is_empty(), "{at}: {}", page.html);
 }
 
-/// The frame was meant to show the change, and shows our own page, because its machine isn't there. As soon as the change is
-/// there, the same button counts. (Found by vx-read.)
+/// Our page is there before the machine is, or in its place. Then nobody has seen the change. The form is the right one, from a
+/// tab that shows it. As soon as the change is there, this page has the button too. (Found by vx-read.)
 #[test]
-fn a_change_whose_machine_did_not_start_is_not_kept() {
+fn a_change_that_nobody_has_seen_yet_is_not_kept() {
     play(async {
-        for fault in [FleetFault::StillStarting, FleetFault::CannotStart] {
+        let faults = [FleetFault::StillStarting, FleetFault::CannotStart];
+        for fault in [None, Some(faults[0]), Some(faults[1])] {
             let at = format!("{fault:?}");
             let town = Town::new().await;
             let ben = town.signs_in(BEN).await;
             let wish = wishes(&town, &ben, STEPS).await;
-            let frame = InTheFrame::new(&town, &ben).await;
-            let strip = frame.tab.looks(&town, &ben, WISH).await;
-            town.stage().fleet.faults.next(FleetCall::Lease, fault);
-            assert_ne!(frame.loads(&town, "/").await.status(), 200, "{at}");
-            assert_eq!(town.stage().fleet.faults.left(), 0, "{at}");
+            let seen = Tab::new(&town, &ben, TRY).await;
+            let strip = seen.looks(&town, &ben, WISH).await;
+            let frame = town.opens_a_frame(&ben, TRY).await.unwrap();
+            let view = frame.view.clone();
+            let tab = Tab { host: TRY, view };
+            if let Some(fault) = fault {
+                town.stage().fleet.faults.next(FleetCall::Lease, fault);
+                assert_ne!(frame.loads(&town, "/").await.status(), 200, "{at}");
+                assert_eq!(town.stage().fleet.faults.left(), 0, "{at}");
+            }
+            let page = tab.looks(&town, &ben, WISH).await;
+            has_no_button(&page, &at);
+            let says = "You can keep it as soon as you see it here.";
+            assert!(page.text().contains(says), "{at}: {}", page.text());
             let before = town.rows().await;
-            let page = frame.tab.sends(&town, &ben, (&strip, YES), &[]).await;
-            has_not_been_seen(&page, &at);
+            let view = [(VIEW, tab.view.as_str())];
+            let page = tab.sends(&town, &ben, (&strip, YES), &view).await;
+            assert_eq!(page.status, 409, "{at}: {}", page.text());
+            is_stale(&page, &at);
             assert_eq!(town.rows().await, before, "{at}");
 
             assert_eq!(frame.loads(&town, "/").await.status(), 200, "{at}");
-            let page = frame.tab.sends(&town, &ben, (&strip, YES), &[]).await;
+            let strip = tab.looks(&town, &ben, WISH).await;
+            let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
             assert_eq!(said(&page, "data-state"), "kept", "{at}");
             let now = town.row(BEN).await;
             assert_eq!(*now.version(), AppVersion::Wish(wish), "{at}");
@@ -306,23 +277,24 @@ fn a_change_whose_machine_did_not_start_is_not_kept() {
     });
 }
 
-/// The page is from before the ledger said it. (Found by vx-read: the yes was a 200, and the version was theirs.)
+/// The page is from before the ledger said it, and its frame has shown the change. (Found by vx-read: the yes was a 200, and the
+/// version was theirs.)
 #[test]
 fn a_change_that_cannot_start_any_more_is_not_kept_by_an_open_page() {
     play(async {
         let town = Town::new().await;
         let ben = town.signs_in(BEN).await;
         let wish = wishes(&town, &ben, STEPS).await;
-        let frame = InTheFrame::new(&town, &ben).await;
-        assert_eq!(frame.loads(&town, "/").await.status(), 200);
-        let strip = frame.tab.looks(&town, &ben, WISH).await;
+        let tab = Tab::new(&town, &ben, TRY).await;
+        let strip = tab.looks(&town, &ben, WISH).await;
         let stage = town.stage();
         stage
             .change_version(wish.as_str(), |row| row.cannot_start = true)
             .await;
         let before = town.rows().await;
-        let page = frame.tab.sends(&town, &ben, (&strip, YES), &[]).await;
-        has_not_been_seen(&page, "a yes");
+        let page = tab.sends(&town, &ben, (&strip, YES), &[]).await;
+        assert_eq!(page.status, 409, "{}", page.text());
+        is_stale(&page, "a yes");
         assert_eq!(town.rows().await, before);
     });
 }
