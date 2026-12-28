@@ -24,11 +24,11 @@ const look = () => {
   const light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement) return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
   const found = []
-  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin')) {
+  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,nav small,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.switch span,.cue,.counts b,pre code')) {
     if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
     const r = e.getBoundingClientRect(); if (r.width < 2) continue
     const range = document.createRange(); range.selectNodeContents(e); const t = e.matches('button,.strip,#ground span') ? r : range.getBoundingClientRect(), c = rgb(getComputedStyle(e).color), a = light(c), b = light(behind(e, r))
-    found.push({ name: e.id || e.className || e.tagName, says: e.textContent.trim().slice(0, 40), x: t.left, y: t.top, r: t.right, b: t.bottom, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), size: parseFloat(getComputedStyle(e).fontSize), box: e.closest('#zoom,.time,.app')?.className ?? '' })
+    found.push({ name: e.id || e.className || e.tagName, says: e.textContent.trim().slice(0, 40), x: t.left, y: t.top, r: t.right, b: t.bottom, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), size: parseFloat(getComputedStyle(e).fontSize), box: e.closest('#zoom,.time,.app')?.className ?? '', part: !!e.closest('.part') })
   }
   return { W, wide: document.documentElement.scrollWidth, stage: stage.bottom, found }
 }
@@ -43,15 +43,22 @@ async function walk(b, browser, [width, height]) {
   await p.goto(url)
   for (const view of VIEWS) {
     await p.locator(`.views label:has(input[value=${view}])`).click()
-    for (let i = 0; i < BEATS; i++) {
-      await p.evaluate((i) => { window.dispatchEvent(new CustomEvent('go', { detail: i + 0.8 })) }, i); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
-      const s = await p.evaluate(look), where = `${at} ${view} beat ${i}`, before = wrong.length
+    for (let n = 0; n < BEATS * 2; n++) {
+      // Each step twice: while it runs, and at its end, when the visitor's button is there.
+      const i = Math.floor(n / 2), part = n % 2 ? 0.95 : 0.7
+      await p.evaluate((i) => { window.dispatchEvent(new CustomEvent('go', { detail: i })) }, i + part); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      const s = await p.evaluate(look), where = `${at} ${view} beat ${i + part}`, before = wrong.length; s.found = s.found.filter((f) => f.y < height && !f.part)
       ok(s.wide <= s.W, `${where}: the page is ${s.wide} wide`)
       for (const f of s.found) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${where}: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && f.r <= s.W + 1, `${where}: "${f.says}" leaves the screen`); ok(f.size >= 12, `${where}: "${f.says}" is ${f.size} px`) }
       s.found.forEach((a, n) => { for (const c of s.found.slice(n + 1)) if (!free(a, c)) ok(!lap(a, c), `${where}: "${a.says}" lies on "${c.says}"`) })
       if (out && wrong.length > before) await p.screenshot({ path: `${out}/${where.replaceAll(' ', '-')}.png` })
     }
   }
+  await p.locator('.switch').click(); await p.locator('#kill-it').click(); await p.waitForTimeout(300)
+  const s = await p.evaluate(look), parts = s.found.filter((f) => f.part), before = wrong.length; ok(parts.length > 25, `${at}: only ${parts.length} words below the first screen`); ok(s.wide <= s.W, `${at}: the page is ${s.wide} wide`)
+  for (const f of parts) { ok(f.contrast >= (f.size >= 24 ? 3 : 4.5), `${at} below: "${f.says}" has a contrast of ${f.contrast.toFixed(1)}`); ok(f.x >= -1 && (f.r <= s.W + 1 || f.says.startsWith('git clone')), `${at} below: "${f.says}" leaves the screen`) }
+  parts.forEach((a, n) => { for (const c of parts.slice(n + 1)) if (!(a.x <= c.x && a.r >= c.r && a.y <= c.y && a.b >= c.b)) ok(!lap(a, c), `${at} below: "${a.says}" lies on "${c.says}"`) })
+  if (out && wrong.length > before) await p.screenshot({ path: `${out}/${at.replaceAll(' ', '-')}-below.png`, fullPage: true })
   await p.close()
 }
 async function keys(b, browser) {
@@ -63,6 +70,9 @@ async function keys(b, browser) {
   await p.locator('input[value=see]').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); ok(await p.locator('input[value=behind]').isChecked(), `${browser} keys: the arrows don't change the view`)
   await p.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 9.85 }))); await p.locator('.into[aria-label*="Five"]').waitFor(); await p.locator('.into[aria-label*="Five"]').focus(); await p.keyboard.press('Enter'); ok(await p.locator('#zoom').isVisible(), `${browser} keys: a closer look doesn't open`)
   await p.keyboard.press('Enter'); ok((await p.locator('#zoom-dots').getAttribute('aria-label'))?.startsWith('Step 2'), `${browser} keys: Enter doesn't go one step on`); await p.keyboard.press('Escape'); await p.waitForTimeout(100); ok(await p.locator('#zoom').isHidden(), `${browser} keys: Escape doesn't lead out`); ok(await p.evaluate(() => document.activeElement?.matches('.into')), `${browser} keys: the focus is lost after the closer look`)
+  const said = () => p.locator('#attack-held').textContent(); await p.locator('#attack').focus(); await p.keyboard.press('ArrowRight'); ok((await p.locator('#attack').getAttribute('aria-valuetext')).startsWith('2 of 31'), `${browser} keys: the arrows don't choose an attack`)
+  const held = await said(); await p.locator('#off').focus(); await p.keyboard.press('Space'); ok(await said() !== held, `${browser} keys: the switch changes nothing`)
+  for (const [n, want] of [[10, 'goes back'], [11, 'goes on']]) { await p.locator('#place').fill(String(n)); await p.locator('#kill-it').focus(); await p.keyboard.press('Enter'); ok((await p.locator('#kill-said').textContent()).includes(want), `${browser} keys: killed at step ${n} it doesn't say "${want}"`) }
   await p.close()
 }
 async function motion(b, browser) {

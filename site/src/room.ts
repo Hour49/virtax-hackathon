@@ -110,7 +110,7 @@ export class Room {
   #app(key: string, q: Machine, x: number, y: number, w: number, picture: string, here: number, show: number, name: string, state: string, colour: string, a: Alive, l: Layout, of: number, differs: number[][]): void {
     const t = this.#tile(key, q, () => this.#words(q, of, key.startsWith('wish') ? 'wish' : 'update')), h = w * (w > 74 ? 1.02 : 1.08), k = ease(a.in), sink = ease(a.out), p = this.#place(l, q.n, of)
     // A machine that is removed sinks to its place in the trace.
-    const cx = lerp(x, p.x + p.w / 2, sink), cy = lerp(y, p.y + p.h / 2, sink * sink), scale = lerp(0.35, 1, k) * lerp(1, p.w / w, sink)
+    const cx = lerp(x, p.x + p.w / 2, sink), cy = lerp(y, p.y + p.h / 2, sink * sink), scale = lerp(0.35, 1, k) * lerp(1, p.w / Math.max(w, p.w), sink)
     set(t.g, { transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${scale.toFixed(3)})`, opacity: k * show * (1 - sink * 0.3), visibility: 'visible' })
     // A rounded square in the colour of whose it is, with its page in it and its name under the page.
     const box = { x: -w / 2, y: -h / 2, width: w, height: h }, files = picture === 'files', wrong = picture === 'wrong', edge = w * 0.055, pw = w - edge * 2, ph = pw * 0.75, talks = w > 57, page = { x: -pw / 2, y: -h / 2 + edge, width: pw, height: talks ? ph : h - edge * 2 }

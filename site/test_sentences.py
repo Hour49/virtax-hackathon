@@ -36,7 +36,7 @@ SENTENCES = {
     "Iona keeps it. From now on this is Iona’s app, and nobody else’s has changed.": [(SAID, ok('parent-1 pressed "Keep it", and the page says "This is your app now"'))],
     "Nothing is built again: what Iona keeps is what Iona tried.": [("site/test_sentences.py", "class TheTrial")],
     # The update (golden path 2)
-    "Now four people, each with a wish of their own. Then the app itself gets a new release.": [(UPDATE, r"^== four people have a version, and one has none")],
+    "A second run: four people, each with a wish of their own, and Iona’s is another one here. Then the app itself gets a new release.": [(UPDATE, r"^== four people have a version, and one has none"), (UPDATE, ok("the parent puts a message away with their version"))],
     "Each version runs in a machine of its own. All of them share one live database.": [(UPDATE, r"^ +memory, before the update: 6 machines"), (UPDATE, ok("there is one database: no test world is left: wanted and got '1'"))],
     "People go on working. No save is refused.": [(UPDATE, ok("nobody who saved during the copy was refused: wanted and got '0'")), (UPDATE, ok("no save was refused in the whole run: wanted and got '0'"))],
     "Saves wait for a moment while virtax takes a snapshot of the running database, with its memory.": [(UPDATE, r"^ +a save during the copy waited \d+ ms at most"), ("crates/updates/src/copy/mod.rs", r"A copy begins with the memory of the live database")],
@@ -53,7 +53,7 @@ SENTENCES = {
     "Iona’s wish no longer fits, so the AI writes it again. Its test passes, and here too the pages look different: a second question for the owner.": [
         (STEPS, rf'^\d+ {IONA} \{{"tries":\{{"parent":null,"number":1,.*"how":"rebuilt"'), (UPDATE, rf'{IONA}: try 1, \{{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"\}}')],
     "Cai goes on with the old app.": [(UPDATE, ok("parent-2 still sees their old version"))],
-    "Cai’s wish fails three times. Our own test looks for a label that the release has renamed.": [
+    "Cai’s wish fails three times. The wish’s own test looks for a label that the release has renamed.": [
         (UPDATE, ONE_FAILED.format(2)), (UPDATE, ONE_FAILED.format(3)), (UPDATE, rf'{CAI}: try 3, \{{"own_check":"failed"\}}'), ("docs/KNOWN.md", r"looked for a label that the release had renamed")],
     "Everybody still has the old app.": [(UPDATE, ok("teacher-1 still sees their old version"))],
     "What if a wish can’t come along? The old versions of Cai, Mira and Iona are tried beside the new data, in four worlds each. All three are safe.": [
@@ -65,14 +65,14 @@ SENTENCES = {
     # Closer looks
     "Somebody opens the app. Our server knows who it is, and looks up which version is theirs.": [("docs/specs/03-router.md", r"look up the version again, get a lease on a machine, and sign the pass")],
     "The page is asked for in that version’s machine, with a signed pass for this person, this version and this one page.": [("docs/specs/02-data-service.md", r"The router signs it when it \*\*forwards\*\* a page request"), ("docs/specs/02-data-service.md", r"\| person, version, epoch \|")],
-    "The machine has no key, no way to the internet and no way to the data, except to ask us with that pass.": [("docs/ARCHITECTURE.md", r"It has no route to the database, to the internet or to other VMs"), ("CLAUDE.md", r"No secrets inside a version's VM")],
+    "The machine has no key, no way to the internet and no way to the data, except to ask us with that pass.": [("docs/ARCHITECTURE.md", r"It has no route to the database, to the internet or to other VMs"), ("evidence/copy-switch/README.md", r"(?i)A test world reaches nothing")],
     "When the page is done, the pass ends. A pass that is kept for later is worth nothing.": [("docs/specs/01-fleet.md", r"its pass ends with the page request")],
-    "A version’s machine wants data. The code in it was written by an AI and read by nobody, so what it says of itself counts for nothing.": [("CLAUDE.md", r"The guest is hostile: it runs AI-written code\. What it reports is a claim")],
+    "A version’s machine wants data. The code in it was written by an AI and read by nobody, so what it says of itself counts for nothing.": [(SAID, ok("the AI wrote it: wanted and got 'claude-opus-5-6'")), ("docs/specs/02-data-service.md", r"The only VM that may use it")],
     "The doorman asks virtax which machine has this address.": [("apps/doorman/src/door.rs", r"who is it, read the whole request,")],
     "It reads the whole request, and asks virtax again. A new machine can get the address of a removed one.": [("apps/doorman/src/door.rs", r"(?s)read the whole request,\n//! who is it now"), ("apps/doorman/src/door.rs", r"because addresses are used again")],
     "Only if both answers are the same does it pass the request on, with the name of the machine.": [("apps/doorman/src/door.rs", r"who is it now, pass it on")],
     "Our server compares that name with the pass. On virtax a hostile version tried six ways to another person’s data, and got nothing.": [("evidence/golden-3/README.md", r"It tries six ways to get data that isn't theirs\. All six have to\nfail")],
-    "People go on saving. For a moment our server holds the saves back: {} waited in this run, and none was refused.": [(UPDATE, ok("nobody who saved during the copy was refused: wanted and got '0'"))],
+    "People go on saving. For a moment our server holds the saves back. In this run {} were answered meanwhile, and none was refused.": [(UPDATE, ok("nobody who saved during the copy was refused: wanted and got '0'"))],
     "virtax takes a point of the running database: its disk, its memory, its open connections and locks.": [("spikes/live/README.md", r"They stay, and they hold their locks")],
     "The answer comes before the memory is taken. In one test, saves sent up to 127 ms later were in the copies. So we let nobody save until the point is ready.": [("spikes/live/README.md", r"Saves sent \*\*up to 127 ms\*\* after the call returned are in the copies"), (SPEC, r"The capture call returns before the memory is taken")],
     "Then everything goes on. {} of the {} test worlds in this run began as a fork of this one point.": [("site/story.py", "worlds_of_the_live_data")],
@@ -84,8 +84,28 @@ SENTENCES = {
     "Pages and saves are held. The live database stands still, and virtax takes a point of it. That is the way back.": [("crates/updates/src/switch/steps.rs", r'(?s)"hold pages".*"pause saves".*"stand still".*TAKE_THE_POINT'), ("crates/updates/src/switch/mod.rs", r"Until the switch, everything can be taken back")],
     "The data are changed to the new release while everybody waits.": [("crates/updates/src/switch/steps.rs", r'(?s)"hold pages".*"change the database".*"let saves in"')],
     "One transaction in the live database says which release is live and who has which version. It counts for everybody at once.": [("crates/updates/src/switch/mod.rs", r"one transaction in the\n//! live database")],
-    "Saves and pages are let in again: {} saves waited in this run, and none was refused.": [(UPDATE, r"^ +a save during the switch waited \d+ ms at most, saved \d+, given back 0, refused 0, unknown 0$")],
+    "Saves and pages are let in again. In this run {} saves were answered meanwhile, and none was refused.": [(UPDATE, r"^ +a save during the switch waited \d+ ms at most, saved \d+, given back 0, refused 0, unknown 0$")],
     "If our server dies in the middle, only the live database can say whether the switch has happened. Then it goes on, or back.": [("crates/updates/src/switch/mod.rs", r"so that a crash at any moment leaves something to go on")],
+    # index.html: the head, and the sections below the first screen
+    "One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.": [(SPEC, r"\*\*What the people see\.\*\*"), (UPDATE, ok("nobody saw a broken page"))],
+    "Ask for a change, and the app changes only for you.": [(SAID, ok("nobody else's row has changed"))],
+    "Each bar is the machines that ran, in the order of our ledger. Each pulse is a page that was opened, about where it belongs.": [("site/story.py", r"a view stands between these places by its time")],
+    "31 attacks by a hostile version of the app. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.": [("site/test_below.py", "26, 2, 3"), ("README.md", r"\*\*31 attack scenes,\*\*.*26 stopped, and we show by what")],
+    "15 ran on virtax, 16 with a stand-in for it.": [("site/test_below.py", "15, 16"), ("README.md", r"15 on virtax, 16 without it")],
+    "An update moves everybody in twelve steps. Choose where our server dies. Before release 2 is live, it goes back. After that, it goes on.": [("crates/updates/src/switch/mod.rs", r"has the twelve steps in their order"), ("evidence/kill-switch/README.md", r"the next start has to go back\. Then .*\n.*the next start has to go forward")],
+    "We did it twice on virtax. The other places ran only on stand-ins. Do it with the real code": [("evidence/kill-switch/README.md", r"The real `control`, killed twice in its own switch, on virtax"), ("crates/updates/tests/run/crash.rs", r"The program ends at every place")],
+    "Nobody but our test programs has used it. These are our own numbers, and they are not good enough.": [("README.md", r"Our scripts have used it on one Linux PC, no person yet")],
+    "All the limits that we know": [("docs/KNOWN.md", r"\S")],
+    "wishes survived our first update test. We wanted 9.": [("evidence/first-test-2/RESULT.md", r"^\*\*The target was 9 of 10, so we missed it"), ("site/index.html", r"<b>6 of 10</b><span class=\"units\" data-units=\"survived\">")],
+    "harmless changes were stopped by mistake. A person is asked about 12 more.": [("evidence/faults/README.md", r"stops 7 of 20 harmless changes by mistake, and asks a person about 12 more"), ("site/index.html", r"<b>7 of 20</b><span class=\"units\" data-units=\"harmless\">")],
+    "wishes from our own builder were right in every line. Two judges counted.": [("evidence/ten-wishes/README.md", r"Two judges: .* and 2 or 3 of 10 wishes in\nevery line"), ("site/index.html", r"<b>2 or 3 of 10</b><span class=\"units\" data-units=\"right\">")],
+    "attacks still work.": [("site/test_below.py", "26, 2, 3"), ("site/index.html", r"<b>2 of 31</b><span class=\"units\" data-units=\"attacks\">")],
+    "Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python and git.": [("README.md", r"`evidence/check-readme` needs only Python `3\.10\+`, git and the whole history")],
+    "This plants one fault and one harmless change, and you see what our tests notice.": [("README.md", r"`evidence/faults/run\.sh F01 H03` puts \[one fault and one harmless change\]")],
+    "Or try to get a mistake past us, in your browser": [("evidence/past-us/index.html", "Try to get a mistake past us")],
+    "Make a wish on your own computer. You need Linux, Docker and Rust, and no key.": [("README.md", r"without virtax or an AI key, on Linux with Docker, Rust and a C compiler")],
+    "Containers stand in for virtax, and an AI’s stored answers to three wishes for the AI.": [("README.md", r"plays what an AI answered to \[three wishes\]")],
+    "The code and the README": [("README.md", r"\S")],
 }
 
 
@@ -96,6 +116,9 @@ def on_the_page():
         text = (HERE / "src" / name).read_text(encoding="utf-8")
         for quote, words in re.findall(r"\b(?:see|behind|says): (['`])(.+?)\1(?=,\n| \}|, lit)", text):
             found.append(re.sub(r"\$\{.+?\}(?!\])", "{}", words) if quote == "`" else words)
+    text = (HERE / "index.html").read_text(encoding="utf-8")
+    plain = [re.sub(r"<[^>]+>", "", inside).strip() for inside in re.findall(r"<(?:p|h1)\b[^>]*>(.*?)</(?:p|h1)>", text, re.S)]
+    found += [*re.findall(r'<meta name="description" content="([^"]+)"', text), *(words for words in plain if words and words not in ("BeforeNextThe raw output", "The codeThe raw outputBack out"))]
     return found
 
 
@@ -111,6 +134,18 @@ class Sentences(unittest.TestCase):
             for file, pattern in sources:
                 with self.subTest(sentence=sentence, file=file):
                     self.assertIsNotNone(re.search(pattern, (ROOT / file).read_text(encoding="utf-8"), re.M), pattern)
+
+
+class Links(unittest.TestCase):
+    def test_every_file_that_the_page_links_to_is_there(self):
+        zoom, below = ((HERE / "src" / name).read_text(encoding="utf-8") for name in ("zoom.ts", "below.json"))
+        files = {*re.findall(r"(?:code|raw): '([^']+)'", zoom), *re.findall(r'"file":"([^"]+)"', below), f"{RUN}.txt"}
+        self.assertGreater(len(files), 10)
+        self.assertEqual([file for file in files if not (ROOT / file).is_file()], [])
+
+    def test_the_repository_is_ours(self):
+        text = "".join(path.read_text(encoding="utf-8") for path in (HERE / "index.html", HERE / "src/main.ts", HERE / "src/below.ts"))
+        self.assertEqual(set(re.findall(r"github\.com/([\w-]+/[\w-]+)", text)), {"Hour49/virtax-hackathon"})
 
 
 class FromTheLedger(unittest.TestCase):

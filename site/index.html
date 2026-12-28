@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wishtree: ask for a change, and the app changes only for you</title>
-<meta name="description" content="One app, and a version of it for everybody who asks for one. Every version still gets the updates. See how it works, from the front and from behind.">
+<meta name="description" content="One app, and a version of it for everybody who asks for one. Each version is tried on every update before anybody gets it.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
 <section class="screen" aria-label="How it works">
-<header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a href="https://github.com/Bogzx/virtax-hackathon">Code</a></nav></header>
+<header class="bar"><a class="name" href="/">Wishtree</a><nav aria-label="Page"><a href="#break">Break it</a><a href="#against">What doesn’t work</a><span class="code"><a href="https://github.com/Hour49/virtax-hackathon">Code</a><small>public on 2 January</small></span></nav></header>
 <main class="stage" id="stage">
   <canvas id="ink" aria-hidden="true"></canvas>
   <figure class="app" id="app"><figcaption><span id="whose"></span><span id="whens" role="group" aria-label="Release" hidden><button type="button" value="before">Before</button><button type="button" value="after">After</button></span><button id="close" type="button" aria-label="Back to the story" hidden>×</button></figcaption><div class="glass" id="glass"></div></figure>
@@ -33,8 +33,69 @@
   <fieldset class="views"><legend>View</legend>
     <label><input type="radio" name="view" value="see" checked><span>What you see</span></label><label><input type="radio" name="view" value="both"><span>Both</span></label><label><input type="radio" name="view" value="behind"><span>Behind it</span></label>
   </fieldset>
-  <p id="origin"><span id="origin-run"></span> <span class="more">Each pulse is a page that was opened, each bar the machines that ran, in the order of our ledger.</span></p>
+  <p id="origin"><span id="origin-run"></span> <span class="more">Each bar is the machines that ran, in the order of our ledger. Each pulse is a page that was opened, about where it belongs.</span></p>
 </footer>
+</section>
+
+<section class="part" id="break" aria-labelledby="break-title">
+  <a class="cue" href="#break" aria-label="Further down: try to break it">Try to break it <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7.5 6 6 6-6"/></svg></a>
+  <div class="tell">
+    <h2 id="break-title">Try to break it</h2>
+    <p>31 attacks by a hostile version of the app. 26 are stopped, and we can show by what. 2 still work. For 3 we can’t show what stops them.</p>
+    <label class="switch"><input type="checkbox" id="off"><span>Take away what stops each one</span></label>
+    <p class="small">15 ran on virtax, 16 with a stand-in for it.</p>
+  </div>
+  <div class="play">
+    <div class="field"><canvas id="attacks" aria-hidden="true"></canvas><input type="range" id="attack" min="1" max="31" step="1" value="1" aria-label="Attack"></div>
+    <div class="said"><p class="words-of" id="attack-words" aria-live="polite"></p><p id="attack-held"></p><p class="small"><button type="button" id="attack-back" aria-label="The attack before">Before</button><button type="button" id="attack-next" aria-label="The next attack">Next</button><a id="attack-file" href="#">The raw output</a></p></div>
+  </div>
+</section>
+
+<section class="part deeper" id="kill" aria-labelledby="kill-title">
+  <div class="tell">
+    <h2 id="kill-title">Kill our server in the middle</h2>
+    <p>An update moves everybody in twelve steps. Choose where our server dies. Before release 2 is live, it goes back. After that, it goes on.</p>
+    <button type="button" class="go" id="kill-it">Kill it here</button>
+    <p class="small">We did it twice on virtax. The other places ran only on stand-ins. <a href="/end-it/">Do it with the real code</a></p>
+  </div>
+  <div class="play">
+    <div class="field low"><canvas id="switching" aria-hidden="true"></canvas><input type="range" id="place" min="1" max="12" step="1" value="10" aria-label="The step at which our server dies"></div>
+    <div class="said"><p class="words-of" id="kill-step"></p><p id="kill-said" aria-live="polite"></p></div>
+  </div>
+</section>
+
+<section class="part light" id="against" aria-labelledby="against-title">
+  <div class="tell">
+    <h2 id="against-title">What doesn’t work yet</h2>
+    <p>Nobody but our test programs has used it. These are our own numbers, and they are not good enough.</p>
+    <p><a href="https://github.com/Hour49/virtax-hackathon/blob/main/docs/KNOWN.md">All the limits that we know</a></p>
+  </div>
+  <ul class="counts" id="counts">
+    <li><b>6 of 10</b><span class="units" data-units="survived"></span><p>wishes survived our first update test. We wanted 9.</p></li>
+    <li><b>7 of 20</b><span class="units" data-units="harmless"></span><p>harmless changes were stopped by mistake. A person is asked about 12 more.</p></li>
+    <li><b>2 or 3 of 10</b><span class="units" data-units="right"></span><p>wishes from our own builder were right in every line. Two judges counted.</p></li>
+    <li><b>2 of 31</b><span class="units" data-units="attacks"></span><p>attacks still work.</p></li>
+  </ul>
+</section>
+
+<section class="part light last" id="yours" aria-labelledby="check-title">
+  <div class="half">
+    <h2 id="check-title">Check us</h2>
+    <p>Every number here has its raw file, also the runs that failed. This counts the numbers of our README again. It needs Python and git.</p>
+    <pre><code>evidence/check-readme</code></pre>
+    <p>This plants one fault and one harmless change, and you see what our tests notice.</p>
+    <pre><code>evidence/faults/run.sh F01 H03</code></pre>
+    <p><a href="/past-us/">Or try to get a mistake past us, in your browser</a></p>
+  </div>
+  <div class="half">
+    <h2>Run it yourself</h2>
+    <p>Make a wish on your own computer. You need Linux, Docker and Rust, and no key.</p>
+    <pre><code>git clone https://github.com/Hour49/virtax-hackathon
+cd virtax-hackathon
+demo/start</code></pre>
+    <p>Containers stand in for virtax, and an AI’s stored answers to three wishes for the AI.</p>
+    <p><a href="https://github.com/Hour49/virtax-hackathon">The code and the README</a></p>
+  </div>
 </section>
 <script type="module" src="/src/main.ts"></script>
 </body>

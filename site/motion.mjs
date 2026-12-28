@@ -6,11 +6,11 @@ const b = await chromium.launch({ executablePath: process.env.CH }), size = { wi
 const wait = (p, ms) => p.waitForTimeout(ms), view = (p, n) => p.locator('.views label').nth(n).click()
 if (what === 'film') {
   const c = await b.newContext({ viewport: size, recordVideo: { dir: out, size } }), p = await c.newPage(); p.on('pageerror', (e) => console.log('ERROR', e.message))
-  await p.goto(url); await wait(p, 3600); await p.mouse.move(520, 300, { steps: 20 }); await p.mouse.move(760, 330, { steps: 30 }); await p.click('#turn'); await wait(p, 1500); await view(p, 1); await wait(p, 5000); await view(p, 2)
+  await p.goto(url); await wait(p, 1500); await p.mouse.move(520, 300, { steps: 20 }); await p.mouse.move(760, 330, { steps: 30 }); await p.click('#turn'); await wait(p, 1500); await view(p, 1); await wait(p, 5000); await view(p, 2)
   await p.waitForFunction(() => !document.querySelector('#turn').hidden, null, { timeout: 40000 }); await view(p, 0); await wait(p, 1800); await p.click('#turn'); await wait(p, 5200); await view(p, 1)
   await p.waitForFunction(() => !document.querySelector('#turn').hidden, null, { timeout: 40000 }); await wait(p, 900); await view(p, 2); await wait(p, 900); await p.click('#turn'); await wait(p, 22000)
   await p.locator('.into[aria-label*="Five"]').click(); for (let i = 0; i < 4; i++) { await wait(p, 1700); await p.click('#zoom-next') } await wait(p, 1500); await p.click('#zoom-out'); await wait(p, 900)
-  await p.locator('#at').evaluate((e) => { e.value = '0.93'; e.dispatchEvent(new Event('input')) }); await p.click('#play'); await wait(p, 4200); await view(p, 0); await wait(p, 2600)
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 14.02 }))); await view(p, 0); await p.click('#play'); await p.waitForFunction(() => !document.querySelector('#turn').hidden, null, { timeout: 20000 }); await wait(p, 1800); await p.click('#turn'); await wait(p, 9000); await p.locator('#whens button').first().click(); await wait(p, 1600); await p.locator('#whens button').last().click(); await wait(p, 1500)
   const v = p.video(); await c.close(); await v.saveAs(`${out}/film.webm`)
 } else {
   const p = await b.newPage({ viewport: size }); p.on('pageerror', (e) => console.log('ERROR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('console', m.text()))

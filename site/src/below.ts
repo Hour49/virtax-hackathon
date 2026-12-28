@@ -1,0 +1,106 @@
+import data from './below.json'
+import { clamp, ease, lerp } from './story'
+import { crooked, limb, type Curve } from './draw'
+import { BAND, DEEP, EARTH, FAILED, ON_EARTH, QUIET, WHOSE } from './colours'
+import { find, say } from './dom'
+
+const REPO = 'https://github.com/Hour49/virtax-hackathon/blob/main/'
+const el = <T extends Element>(id: string, kind: { new (): T }): T => find(`#${id}`, kind)
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+/** A canvas that is drawn while it is in view and something in it moves. `now` goes up in seconds from the last beginning. */
+class Field {
+  readonly g: CanvasRenderingContext2D; W = 0; H = 0; now = 0; seen = false
+  #last = 0; #asked = 0; #until = 0
+  constructor(private readonly at: HTMLCanvasElement, private readonly draw: () => void, private readonly first: () => void) {
+    this.g = at.getContext('2d')!
+    new ResizeObserver(() => { const r = at.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); this.W = r.width; this.H = r.height; at.width = Math.round(r.width * d); at.height = Math.round(r.height * d); this.ask() }).observe(at)
+    new IntersectionObserver(([e]) => { if (e?.isIntersecting && !this.seen) { this.seen = true; this.first() } }, { threshold: 0.35 }).observe(at)
+  }
+  /** Begins anew and goes on for so many seconds. With reduced motion it shows the end at once. */
+  run(seconds: number): void { this.now = calm.matches ? seconds : 0; this.#until = seconds; this.#last = performance.now(); this.ask() }
+  ask(): void { if (!this.#asked) this.#asked = requestAnimationFrame((t) => this.#frame(t)) }
+  #frame(t: number): void {
+    this.#asked = 0; if (this.now < this.#until) this.now = Math.min(this.#until, this.now + Math.min(0.05, (t - this.#last) / 1000)); this.#last = t
+    const d = Math.min(2, devicePixelRatio || 1); this.g.setTransform(d, 0, 0, d, 0, 0); this.g.clearRect(0, 0, this.W, this.H); if (this.W) this.draw()
+    if (this.now < this.#until) this.ask()
+  }
+}
+function band(g: CanvasRenderingContext2D, W: number, y: number, h: number): void {
+  g.fillStyle = BAND; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = i / 40 * W, d = Math.sin(i * 0.7 + 2) * 2.2 + Math.sin(i * 1.9) * 1.3; if (i) g.lineTo(x, y + d); else g.moveTo(x, y + d) } for (let i = 40; i >= 0; i--) g.lineTo(i / 40 * W, y + h + Math.sin(i * 0.9 + 2) * 2.4); g.fill()
+}
+function drum(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
+  g.fillStyle = fill; g.beginPath(); g.ellipse(x, y - r * 0.68, r, r * 0.34, 0, Math.PI, 0); g.lineTo(x + r, y + r * 0.68); g.ellipse(x, y + r * 0.68, r, r * 0.34, 0, 0, Math.PI); g.closePath(); g.fill(); g.strokeStyle = EARTH; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y - r * 0.68, r, r * 0.34, 0, 0, Math.PI); g.stroke()
+}
+const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, align: CanvasTextAlign = 'left'): void => { g.font = `600 ${size}px Familjen, sans-serif`; g.fillStyle = fill; g.textAlign = align; g.fillText(text, x, y) }
+
+/* Try to break it: each attack is a root that grows towards another person's data. */
+{
+  const scenes = data.scenes, range = el('attack', HTMLInputElement), off = el('off', HTMLInputElement), said = el('attack-words', HTMLElement), held = el('attack-held', HTMLElement), file = el('attack-file', HTMLAnchorElement)
+  let at = 0, opened = 0, closing = false
+  const passes = (i: number): boolean => scenes[i]!.state === 'still-works' || (off.checked && scenes[i]!.state === 'stopped')
+  const field = new Field(el('attacks', HTMLCanvasElement), () => {
+    const { g, W, H, now } = field, edge = W > 600 ? 26 : 10, wall = H * 0.5, thick = W > 600 ? 34 : 26, step = (W - edge * 2) / scenes.length, r = W > 600 ? 26 : 20, data_ = { x: W / 2, y: H - r * 1.1 - 6 }
+    band(g, W, wall, thick)
+    const order = scenes.map((_, i) => i).filter((i) => i !== at); order.push(at)
+    for (const i of order) {
+      const s = scenes[i]!, x = edge + step * (i + 0.5), on = i === at, late = (i * 7 % 31) / 31 * 0.7, down = opened ? 1 : ease((now - late) / 0.9), broken = passes(i), was = opened && s.state === 'stopped', start = was ? late * 0.8 : late + 0.85
+      const beyond = broken ? (closing || (opened && s.state === 'still-works') ? 1 : ease((now - start) / 0.9)) : was && closing ? 1 - ease((now - late * 0.6) / 0.5) : 0, tint = beyond > 0.02 ? FAILED : on ? ON_EARTH : '#8d96c2', w = on ? (W > 600 ? 7 : 5) : W > 600 ? 3.6 : 2.4
+      const c: Curve = [{ x: x + Math.sin(i * 2.3) * step * 0.7, y: -4 }, { x: x - 6, y: wall * 0.35 }, { x: x + 5, y: wall * 0.7 }, { x, y: wall - 2 }]
+      g.globalAlpha = on ? 1 : 0.78; g.fillStyle = tint
+      if (s.state === 'not-shown') { g.strokeStyle = tint; g.lineWidth = w * 0.7; g.lineCap = 'round'; g.setLineDash([1, w * 1.7]); g.beginPath(); for (let n = 0; n <= 20; n++) { const p = crooked(c, n / 20 * down, i, 5); if (n) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y) } g.stroke(); g.setLineDash([]) } else limb(g, c, w * 1.3, w, i, 5, down)
+      if (beyond > 0.02) limb(g, [{ x, y: wall - 3 }, { x, y: lerp(wall, data_.y, 0.55) }, { x: lerp(x, data_.x, 0.55), y: lerp(wall, data_.y, 0.8) }, { x: data_.x + (x < data_.x ? -r : r) * 0.8, y: data_.y - r * 0.3 }], w, w * 0.55, i + 3, 6, beyond)
+      // The defence of this attack: a bar in the wall, which goes away when it is taken away.
+      if (s.state !== 'still-works') { g.globalAlpha = (1 - beyond) * clamp(down * 2 - 1) * (on ? 1 : 0.8); g.fillStyle = s.state === 'not-shown' ? QUIET : ON_EARTH; g.fillRect(x - step * 0.34, wall + 2, step * 0.68, on ? 6 : 4) }
+    }
+    g.globalAlpha = 1; drum(g, data_.x, data_.y, r, WHOSE.database); words(g, 'another person’s data', data_.x + r + 12, data_.y + 6, W > 600 ? 15 : 14, ON_EARTH)
+  }, () => field.run(2.6))
+  const tell = (): void => {
+    const s = scenes[at]!, open = passes(at); range.value = String(at + 1); range.setAttribute('aria-valuetext', `${at + 1} of ${scenes.length}: ${s.words}`); say(said, s.words); file.href = REPO + s.file
+    say(held, `${off.checked && s.state === 'stopped' ? `${s.without}.` : `${s.held}.`} ${s.virtax ? 'On virtax.' : s.held.startsWith('Not tried') ? '' : 'With a stand-in for virtax.'}`.trim()); held.classList.toggle('bad', open); field.ask()
+  }
+  const go = (i: number): void => { at = (i + scenes.length) % scenes.length; tell() }
+  range.addEventListener('input', () => go(Number(range.value) - 1)); el('attack-next', HTMLButtonElement).addEventListener('click', () => go(at + 1)); el('attack-back', HTMLButtonElement).addEventListener('click', () => go(at - 1))
+  off.addEventListener('change', () => { opened = 1; closing = !off.checked; tell(); field.run(2.2) })
+  tell()
+}
+
+/* The switch: twelve steps on one root, from the old release to the new one. */
+{
+  const { steps, mark, killed, saves } = data.kill, range = el('place', HTMLInputElement), step = el('kill-step', HTMLElement), said = el('kill-said', HTMLElement)
+  const PLAIN: Record<string, string> = { begin: 'It begins', 'hold pages': 'Pages are held', 'pause saves': 'Saves are held', 'write down open yeses': 'Open answers are written down', 'stand still': 'The database stands still', 'take the point': 'virtax takes a snapshot', 'wait for the point': 'The snapshot is ready', 'go on': 'The database goes on', 'change the database': 'The data get their new form', switch: 'Release 2 becomes live', 'let saves in': 'Saves are let in', 'let pages in and clear up': 'Pages are let in' }
+  for (const s of steps) if (!PLAIN[s]) throw new Error(`the step ${s} has no words`)
+  let at = mark, dead = false
+  const field = new Field(el('switching', HTMLCanvasElement), () => {
+    const { g, W, H, now } = field, wide = W > 600, r = wide ? 30 : 20, a = r + 8, b = W - r - 8, y = H * 0.5, c: Curve = [{ x: a, y }, { x: lerp(a, b, 0.3), y: y + H * 0.1 }, { x: lerp(a, b, 0.7), y: y - H * 0.1 }, { x: b, y }], u = (i: number): number => 0.11 + 0.78 * i / (steps.length - 1), forward = at > mark
+    const go = u(at), come = ease(now / 1.1), after = ease((now - 2) / 1.2), pulse = !dead ? go : now < 2 ? lerp(0.02, go, come) : lerp(go, forward ? 0.98 : 0.02, after), done = dead ? (now < 2 ? pulse : forward ? pulse : pulse) : go
+    g.fillStyle = BAND; limb(g, c, wide ? 13 : 9, wide ? 13 : 9, 1, 8); g.fillStyle = WHOSE.database; limb(g, c, wide ? 13 : 9, wide ? 13 : 9, 1, 8, Math.max(0.03, done))
+    steps.forEach((s, i) => {
+      const p = crooked(c, u(i), 1, 8), big = i === at, R = big ? (wide ? 12 : 9) : wide ? 7 : 5; g.fillStyle = i <= mark ? ON_EARTH : WHOSE.database; g.beginPath(); g.arc(p.x, p.y, R, 0, 7); g.fill(); g.fillStyle = DEEP; g.beginPath(); g.arc(p.x, p.y, R * 0.55, 0, 7); g.fill()
+      if (killed.includes(i)) { g.fillStyle = ON_EARTH; g.fillRect(p.x - 1, p.y + R + 6, 2, wide ? 16 : 10) }
+      void s
+    })
+    const p = crooked(c, clamp(pulse, 0, 1), 1, 8), gone = dead && now > 1.1 && now < 2; g.fillStyle = gone ? FAILED : '#ffffff'; g.beginPath(); g.arc(p.x, p.y, wide ? 8 : 6, 0, 7); g.fill()
+    if (gone || (dead && now >= 2)) { const q = crooked(c, go, 1, 8), z = wide ? 13 : 9; g.strokeStyle = FAILED; g.lineWidth = wide ? 5 : 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(q.x - z, q.y - z - 24); g.lineTo(q.x + z, q.y + z - 24); g.moveTo(q.x + z, q.y - z - 24); g.lineTo(q.x - z, q.y + z - 24); g.stroke() }
+    drum(g, a, y, r, ON_EARTH); drum(g, b, y, r, WHOSE.database); const size = wide ? 15 : 13; words(g, 'release 1', 2, y + r + 26, size, ON_EARTH); words(g, 'release 2', W - 2, y + r + 26, size, ON_EARTH, 'right')
+    const k = crooked(c, (u(killed[0]!) + u(killed[1]!)) / 2, 1, 8); words(g, wide ? 'killed here on virtax' : 'on virtax', k.x, k.y + (wide ? 58 : 44), size, QUIET, 'center')
+  }, () => field.ask())
+  const tell = (): void => {
+    range.value = String(at + 1); range.setAttribute('aria-valuetext', `Step ${at + 1} of ${steps.length}: ${PLAIN[steps[at]!]!}`); say(step, `${at + 1}. ${PLAIN[steps[at]!]!}`)
+    const n = killed.indexOf(at), how = n >= 0 ? `On virtax: each of ${saves[n]} answered saves was there once.` : 'So it was in our tests with stand-ins.'
+    say(said, !dead ? ' ' : at > mark ? `It starts again and goes on. Everybody has release 2. ${how}` : `It starts again and goes back. Everybody has release 1, as before. ${how}`)
+  }
+  range.addEventListener('input', () => { at = Number(range.value) - 1; dead = false; tell(); field.run(0.01) })
+  el('kill-it', HTMLButtonElement).addEventListener('click', () => { dead = true; field.run(3.3); tell() })
+  tell()
+}
+
+/* The numbers against us: one mark for each thing that was counted. */
+{
+  const { survived, harmless, right } = data.against, still = data.scenes.filter((s) => s.state === 'still-works').length
+  const UNITS: Record<string, [string, number][]> = {
+    survived: [['good', survived[0]!], ['bad', survived[1]! - survived[0]!]], harmless: [['bad', harmless[0]!], ['asked', harmless[1]!], ['good', harmless[2]! - harmless[0]! - harmless[1]!]],
+    right: [['good', right[0]!], ['asked', right[1]! - right[0]!], ['bad', right[2]! - right[1]!]], attacks: [['bad', still], ['good', data.scenes.length - still]],
+  }
+  for (const e of document.querySelectorAll<HTMLElement>('[data-units]')) for (const [how, n] of UNITS[e.dataset.units!]!) for (let i = 0; i < n; i++) { const u = document.createElement('i'); u.className = how; e.append(u) }
+}

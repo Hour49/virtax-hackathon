@@ -9,20 +9,26 @@ One story in two views: "What you see" is the app, "Behind it" is what runs at t
 ## Where everything comes from
 
 - `story.py` makes `src/story.json` from the ledgers and outputs of two runs: `golden-1-2026-12-25-065015` (one wish, from the sentence to "Keep it") and `golden-2-2026-12-25-072530` (the update). `story.py --check` says whether the file is still what they give.
+- `below.py` makes `src/below.json`, the attacks, the kill and the numbers against us, from the stored results. The attacks are read by `evidence/break-it/page`.
 - A place on the time line is a line of the ledger. It is an order and never a time, because the runs' own files say that their times are not for publishing.
 - Each pulse is a page that a test program opened in the run. The clicks in the five worlds are drawn: the run kept no list of them.
 - The pages in the window and in the machines are the ones that the run kept (`src/pages`, `public/mini` by `minis.mjs`). In a plain test world it is the page of Toma, who has no wish, because the run kept no page of a test world.
-- **Every sentence of the first screen has its source in `test_sentences.py`.** A new or changed sentence without one is a failed test.
+- **Every sentence has its source in `test_sentences.py`,** also those of the sections below. A new or changed sentence without one is a failed test.
 
 ## Tests
 
     python3 site/test_story.py        # story.py on changed copies of the runs: each rule refuses
-    python3 site/test_sentences.py    # each sentence against its file
+    python3 site/test_below.py        # below.py, and the numbers in its sentences
+    python3 site/test_sentences.py    # each sentence against its file, and each link to a file
     CH=... FF=... node check.mjs [OUT]
 
-Both Python tests run in CI. `check.mjs` is by hand: it serves `dist/` with the headers of `public/_headers`, goes through all steps and views in Chromium and Firefox at 1440, 1024, 390 and 360 pixels, and looks for errors, blocked files, words that lie on each other or leave the screen, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` takes pictures.
+The Python tests run in CI. `check.mjs` is by hand: it serves `dist/` with the headers of `public/_headers`, goes through all steps and views in Chromium and Firefox at 1440, 1024, 390 and 360 pixels, and looks for errors, blocked files, words that lie on each other or leave the screen, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` and `parts.mjs` take pictures.
 
 It doesn't see words inside the drawing (SVG and canvas). Look at those yourself.
+
+## Before it goes online, and on 2 January
+
+The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so once, beside "Code" (`<small>` in `index.html`). Take that out on 2 January. Links to `/end-it/` and `/past-us/` need those two pages in the same folder.
 
 ## The film and the page
 
