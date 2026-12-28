@@ -102,8 +102,8 @@ are noise. The release's own changes should not be blamed on the wish, but a new
 
 ![An update behind the app: the snapshot, five worlds, how each wish ended, the switch, and every machine of the run](docs/pictures/update.svg)
 
-*A drawing. How the wishes ended and the row of machines are those of [the last update on virtax that passed](evidence/golden-2/results/golden-2-2026-12-25-072530.txt),
-read from its files by [the script that draws it](docs/pictures/README.md). Test programs were the people and the owner. The kills at the mark are those of [other runs](evidence/kill-switch/README.md).*
+*A drawing of [the last update on virtax that passed](evidence/golden-2/results/golden-2-2026-12-25-072530.txt). The machines are read from its ledger by
+[the script that draws it](docs/pictures/README.md), and a test compares how the wishes ended with the run's own file. Test programs were the people and the owner. The kills at the mark are those of [other runs](evidence/kill-switch/README.md).*
 
 **None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
 compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
@@ -125,7 +125,7 @@ So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 **An AI writes each version's code and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no database connection. For each page it gets a signed pass that names person, version and machine, and ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
 
-![Who is calling: a request for one's own rows goes through the doorman, and one for another person's rows is refused](docs/pictures/request.svg)
+![Who is calling: the doorman asks virtax which machine it is, and our server lets a request for one's own rows through and refuses one for another person's rows](docs/pictures/request.svg)
 
 *A drawing of what [the runs with a hostile version](evidence/golden-3/README.md) test. Whose machine asks for whose rows is our choice for the picture.*
 

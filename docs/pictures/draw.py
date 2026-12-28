@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Draws the README's pictures again, in the look of the film and the website:
 
-    docs/pictures/draw.py            writes the SVG files beside this script
-    docs/pictures/draw.py --check    says which stored file is not what it would write, and changes nothing
+    python3 docs/pictures/draw.py            writes the SVG files beside this script
+    python3 docs/pictures/draw.py --check    says which stored file is not what it would write, and changes nothing
 
 It needs only Python. The letters come from letters.json (letters.py writes it, and says why they are outlines). The
 numbers of the update's picture are counted here from the ledger of that run, never typed in.
 
 One look: above the ground line is what people see, below it what runs. Colour says whose a thing is, shape says what
-it is: a rounded square is an app's machine, a cylinder a database, an outline alone a snapshot. Red is only "did not
-pass". The colours are those of site/src/tokens.json."""
+it is: a rounded square is an app's machine, a cylinder a database, an outline alone a snapshot. Red is what was
+stopped: a try that did not pass, a kill, a refused request. The colours are those of site/src/tokens.json."""
 import json
 import math
 import pathlib
@@ -387,12 +387,12 @@ def update(root=None):
         "first two is noise. 3, Each wish gets its end: Élia’s came along, merged, and nobody asked the AI. Mira’s failed once, was "
         "written again by the AI, and the owner said yes. Iona’s was written again by the AI, and the owner said yes. Cai’s failed "
         "three times, and he keeps his old version, tested with the new data. 4, The switch: everybody moves at one moment, or "
-        f"nobody. Killed before the mark, it goes back to release 1; killed after it, forward to release 2. Below, every machine of "
+        f"nobody. Killed before the mark, it goes back to release 1; killed after it, forward to release 2: both kills were made in other runs. Below, every machine of "
         f"this run as one mark: {made} were made, {made - running} removed again, and {running} still ran at the end.",
     )
     grounds(sheet, ground)
     sheet.words(40, 52, "Release 2", 38, tight=-0.025)
-    sheet.words(42, 80, "the app itself changes, and every wish has to come along", 19, font="w5", fill=ON_SKY_QUIET)
+    sheet.words(42, 80, "the app itself changes, and every wish should come along", 19, font="w5", fill=ON_SKY_QUIET)
     view(sheet, 1160, 46, "behind it", ON_SKY, above=False)
     sheet.words(1160, 78, "a drawing · one update run on virtax, 25 December 2026 · all people are test programs", 15.5, font="w5", fill=ON_SKY_QUIET, anchor="end")
 
@@ -449,6 +449,7 @@ def update(root=None):
     sheet.words(930, 496, "the mark", 16, fill=ON_EARTH, anchor="middle")
     sheet.words(820, 474, "killed before it: back", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
     sheet.words(1040, 612, "killed after it: forward", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="middle")
+    sheet.words(1148, 474, "the two kills: in other runs", 15.5, font="w5", fill=ON_EARTH_QUIET, anchor="end")
     sheet.words(712, 566, "release 1", 15, fill=ON_EARTH)
     sheet.words(1148, 520, "release 2", 15, fill=ON_EARTH, anchor="end")
 
@@ -483,7 +484,7 @@ def mark(x, y, kind, colour, runs):
 
 
 def request():
-    width, height, ground = 1200, 660, 150
+    width, height, ground = 1200, 700, 150
     sheet = Sheet(
         width,
         height,
@@ -491,8 +492,9 @@ def request():
         "A drawing. Above the ground line, Mira’s browser. At the ground line our server, which knows who is signed in and signs a "
         "short pass for each page. Below it the machine of Mira’s version: AI-written code that nobody reviews, with no key, no "
         "internet and no database connection. Each data request goes to the doorman, which asks virtax which machine is calling and "
-        "checks the pass. Mira’s rows, asked for with her pass, go through the one door to the database, which holds each person’s "
-        "rows. The same machine asks for Iona’s rows and is refused. On virtax, a hostile version asked in six ways and got nothing: "
+        "passes that on. Our server checks the pass against that machine, and it alone talks to the database, which holds each "
+        "person’s rows. Mira’s rows, asked for with her pass, come through. The same machine asks for Iona’s rows, and our server "
+        "refuses. On virtax, a hostile version asked in six ways and got nothing: "
         "51 of 51 checks, in each of two runs on 24 December 2026.",
     )
     sheet.add(
@@ -518,6 +520,7 @@ def request():
 
     amber = WHOSE["mira"]
     top, door = 262, 480
+    band = door + 62  # our server again: it is the one that decides, and the only one that talks to the database
     sheet.add(wood([(420, ground + 44), (416, ground + 70), (424, top - 30), (420, top + 4)], 10, 6, amber))
     # the pass that goes with the page
     sheet.add(f'<rect x="440" y="{ground + 58}" width="62" height="26" rx="13" fill="{EARTH}" stroke="{amber}" stroke-width="2.4"/>')
@@ -527,37 +530,38 @@ def request():
     sheet.words(520, top + 72, "no key, no internet, no database connection", 17, font="w5", fill=ON_EARTH_QUIET)
     sheet.words(520, top + 98, "so every version counts as hostile", 17, font="w5", fill=ON_EARTH_QUIET)
 
-    # the doorman, and the one door in it
+    # the doorman, the one door in it, and virtax, which it asks
     sheet.add(
-        f'<rect x="80" y="{door}" width="1040" height="34" rx="8" fill="{EARTH_3}"/>',
-        f'<rect x="398" y="{door - 3}" width="44" height="40" fill="{EARTH}"/>',
-        f'<path d="M398 {door}V{door + 34}M442 {door}V{door + 34}" stroke="{ON_EARTH}" stroke-width="3"/>',
+        f'<rect x="80" y="{door}" width="800" height="34" rx="8" fill="{EARTH_3}"/>',
+        f'<rect x="398" y="{door - 3}" width="52" height="40" fill="{EARTH}"/>',
+        f'<path d="M398 {door}V{door + 34}M450 {door}V{door + 34}" stroke="{ON_EARTH}" stroke-width="3"/>',
+        f'<path d="M880 {door + 17}H930" stroke="{ON_EARTH_QUIET}" stroke-width="2.4" stroke-dasharray="5 6"/>',
+        f'<rect x="930" y="{door - 6}" width="190" height="46" rx="14" fill="none" stroke="{ON_EARTH_QUIET}" stroke-width="2.4"/>',
     )
     sheet.words(100, door + 24, "the doorman", 19, fill=ON_EARTH)
-    sheet.words(1100, door + 23, "asks virtax which machine is calling, and checks the pass", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    # her own rows: through the door
-    way = [(404, top + 124), (398, top + 160), (424, door - 40), (420, door + 86)]
+    sheet.words(862, door + 23, "asks virtax which machine is calling, and passes that on", 16, font="w5", fill=ON_EARTH_QUIET, anchor="end")
+    sheet.words(1025, door + 24, "virtax", 20, fill=ON_EARTH, anchor="middle")
+    # our server checks the pass against that machine, and refuses the rows of others
+    sheet.add(f'<rect x="80" y="{band}" width="1040" height="34" rx="8" fill="{EARTH_2}"/>')
+    sheet.words(100, band + 24, "our server", 19, fill=ON_EARTH)
+    sheet.words(1100, band + 23, "checks the pass against that machine, and refuses the rows of others", 16, font="w5", fill=ON_EARTH_QUIET, anchor="end")
+    # her own rows: through the door and our server, to the database
+    way = [(404, top + 124), (398, top + 160), (420, door - 40), (416, band + 80)]
     sheet.add(wood(way, 7, 5, amber))
-    x, y = curve(way, 100)[34]
+    x, y = curve(way, 100)[30]
     sheet.add(f'<circle cx="{n(x)}" cy="{n(y)}" r="5.5" fill="{ON_EARTH}" stroke="{EARTH}" stroke-width="2.5"/>')
     sheet.words(376, top + 172, "Mira’s rows,", 17, fill=ON_EARTH, anchor="end")
     sheet.words(376, top + 194, "with her pass", 17, font="w5", fill=ON_EARTH_QUIET, anchor="end")
-    # somebody else's rows: it ends at the door
+    # somebody else's rows: the doorman passes it on too, and our server refuses it
     sheet.add(
-        wood([(446, top + 124), (462, top + 190), (620, top + 150), (648, door - 2)], 7, 4, FAILED),
-        f'<circle cx="648" cy="{door + 1}" r="13" fill="{FAILED}"/><path d="M642 {door - 5}l12 12m0-12l-12 12" stroke="{EARTH}" stroke-width="3" stroke-linecap="round"/>',
+        wood([(446, top + 124), (470, top + 176), (438, door - 44), (436, door + 20)], 7, 5, FAILED),
+        wood([(436, door + 20), (436, door + 40), (446, band - 12), (446, band + 17)], 5, 4, FAILED),
+        f'<circle cx="446" cy="{band + 17}" r="13" fill="{FAILED}"/><path d="M440 {band + 11}l12 12m0-12l-12 12" stroke="{EARTH}" stroke-width="3" stroke-linecap="round"/>',
     )
-    sheet.words(676, door - 44, "the same machine asks for Iona’s rows", 17, fill=ON_EARTH)
-    sheet.words(676, door - 20, "refused", 19, fill=FAILED)
-    database(sheet, 420, door + 92, 96, 46, "each person’s rows")
-    sheet.add(
-        f'<path d="M930 {door + 34}V{door + 86}" stroke="{ON_EARTH_QUIET}" stroke-width="2.4" stroke-dasharray="5 6"/>',
-        f'<rect x="760" y="{door + 86}" width="360" height="66" rx="14" fill="none" stroke="{ON_EARTH_QUIET}" stroke-width="2.4"/>',
-    )
-    sheet.words(782, door + 114, "virtax", 20, fill=ON_EARTH)
-    sheet.words(782, door + 138, "knows which machine a connection comes from", 15, font="w5", fill=ON_EARTH_QUIET)
+    sheet.words(500, door - 22, "the same machine asks for Iona’s rows", 17, fill=ON_EARTH)
+    sheet.words(470, band + 24, "refused", 19, fill=FAILED)
+    database(sheet, 416, band + 78, 96, 46, "each person’s rows")
     return sheet
-
 
 PICTURES = {"wishtree.svg": wishtree, "update.svg": update, "request.svg": request}
 
