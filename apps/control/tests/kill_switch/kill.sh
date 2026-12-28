@@ -5,10 +5,13 @@
 # The switch is too short to hit by hand. That is why the script holds the live
 # database: a trigger (before.sql, after.sql) makes one statement of `control` wait for a lock that the script has. The
 # script sees it wait, kills, and lets go. `control` itself is unchanged and knows nothing of it.
+#
+# While the machine of the database stands still, no SQL runs in it, so nothing can be held there. That kill has its own way:
+# the script hears from virtax that the machine stands still, stops `control` first (SIGSTOP), looks, and only then kills it.
 LONGEST=${LONGEST:-900} # seconds from "Begin" to the kill, all waits together. test_savers_last.py: people save for longer
 LOCK=8800001            # as in the two .sql files
 FOLDER=$(dirname "${BASH_SOURCE[0]}")
-holder='' answers=''
+holder='' answers='' events='' watcher=''
 . "$FOLDER/film.sh"
 
 row() { sql "$1" "SELECT concat_ws(' ', (SELECT release FROM release), (SELECT open FROM gate),
@@ -59,11 +62,9 @@ stop_answers() {
     answers=''
 }
 
-# Afterwards `live` is the database at the kill, and nobody has started `control` again.
-begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
-    local begins at ended code=0 over_before gives_up_at
-    over_before=$(times_over)
-    live=$(live_database)
+# For both kinds of kill. `over_before` and `gives_up_at` are the caller's.
+begins() {
+    local begins
     gives_up_at=$(($(ms) + LONGEST * 1000))
     begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
     expect "a test program presses \"Begin\" on the owner's page" "begun: 200 Updates · Wishtree" "$begins"
@@ -71,6 +72,26 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
     rm -f "$work/answers.stop"
     answers_questions &
     answers=$!
+}
+is_killed() {
+    local code=0
+    expect "what the script kills is the program control" "$bin/control" "$(readlink "/proc/$control/exe")"
+    kills_control
+    wait "$control" 2>/dev/null || code=$?
+    control=''
+    expect "control ended by kill -9" 137 "$code"
+}
+keeps_the_ledger() { # NAME: one folder for each kill
+    mkdir "$work/killed/$1"
+    cp "$work"/live.ledger* "$work/killed/$1/"
+}
+
+# Afterwards `live` is the database at the kill, and nobody has started `control` again.
+begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
+    local at ended over_before gives_up_at
+    over_before=$(times_over)
+    live=$(live_database)
+    begins
     soon "$(left)" is_copied
     holds "$1" "$live"
     soon "$(left)" is_held "$live"
@@ -80,18 +101,70 @@ begins_and_is_killed() { # before|after "THE STEP" "THE ROW AT THE KILL"
     touch "$work/saves.quick"
     sleep 1
     expect "at the kill, the database has the release, the gate and the columns of this step" "$3" "$(row "$live")"
-    expect "what the script kills is the program control" "$bin/control" "$(readlink "/proc/$control/exe")"
-    kills_control
-    wait "$control" 2>/dev/null || code=$?
-    control=''
-    expect "control ended by kill -9" 137 "$code"
+    is_killed
     # A statement ends after 10 seconds. If this one had, control would have gone on to something else before the kill.
     expect "its statement still waited after the kill" 1 "$(of_the_lock "$live" 'NOT granted')"
     echo "            the database was held for $((ended - at)) ms, until the kill was over"
-    mkdir "$work/killed/$1" # one folder for each kill
-    cp "$work"/live.ledger* "$work/killed/$1/"
+    keeps_the_ledger "$1"
     expect "the ledger was at this step" "$2: started" "$(python3 "$FOLDER/ledger.py" "$work/killed/$1/live.ledger" step)"
     lets_go "$live"
+}
+
+# A kill that came too late says nothing about `control`, so it is not a check that failed, and it is never one that passed.
+not_hit() { die "NOT HIT, so this run says nothing about a kill while the database stands still: $*"; }
+phase() { vx machine get "$1" --json | jq -er '.phase + " " + .wanted'; } # MACHINE: where it is, and where virtax wants it
+is_stopped() {
+    [ ! -e "$work/stopped" ] || return 0
+    kill -0 "$control" 2>/dev/null || die "control has ended by itself: $(tail -3 "$work/control.said")"
+    kill -0 "$watcher" 2>/dev/null || die "nobody hears virtax's events any more: $(tail -n 3 "$work"/events.*)"
+    ! is_over "$over_before" || not_hit "the update is over, and nobody heard that the machine stood still"
+    return 1
+}
+listens() { # MACHINE
+    mkfifo "$work/events"
+    vx cluster events --json >"$work/events" 2>"$work/events.said" &
+    events=$!
+    python3 "$FOLDER/stops_at_the_pause.py" "$control" "$1" "$work/events.json" "$work/stopped" <"$work/events" &
+    watcher=$!
+}
+stops_listening() {
+    kill "$events" 2>/dev/null || true
+    wait "$events" 2>/dev/null || true
+    wait "$watcher" || die "the program that hears the events failed"
+    events='' watcher=''
+}
+# As begins_and_is_killed, for the steps in which the database stands still.
+begins_and_is_killed_in_the_pause() {
+    local ended over_before gives_up_at now step
+    over_before=$(times_over)
+    live=$(live_database)
+    [ "$(wc -w <<<"$live")" = 1 ] || die "there is not one live database: $live"
+    # From before "Begin", so that nothing can be missed.
+    listens "$live"
+    begins
+    soon "$(left)" is_stopped
+    echo "            THE SCRIPT STOPPED control FIRST (SIGSTOP), when virtax said that the machine of the database stands still"
+    # As at the other kills. Their saves come as far as our stopped program, and get no answer.
+    touch "$work/saves.quick"
+    sleep 1
+    now=$(phase "$live") || die "virtax does not say where the machine of the database is"
+    [ "$now" = "paused paused" ] || not_hit "one second after the stop the machine was \"$now\" (where it is, and where it is wanted)"
+    is_killed
+    keeps_the_ledger pause
+    step=$(python3 "$FOLDER/ledger.py" "$work/killed/pause/live.ledger" step)
+    case "$step" in
+    "stand still: "* | "take the point: "* | "wait for the point: "*) echo "            the ledger was at \"$step\"" ;;
+    *) not_hit "the ledger was at \"$step\"" ;;
+    esac
+    expect "after the kill the machine of the database still stands still" "paused paused" "$(phase "$live")"
+}
+# After the next start. virtax's own events say how long the machine stood still, and that it went on once.
+went_on() {
+    stops_listening
+    expect "the machine of the database stood still once, and went on" "paused running" \
+        "$(jq -rs --arg id "$live" '[.[] | select(.what == "machine-phase" and .machine == $id) | .to] | join(" ")' "$work/events.json")"
+    echo "            it stood still for $(jq -rs --arg id "$live" 'def ms: (.time[:19] + "Z" | fromdate) * 1000 + (.time[20:23] | tonumber);
+        [.[] | select(.what == "machine-phase" and .machine == $id) | ms] | if length == 2 then .[1] - .[0] else "?" end' "$work/events.json") ms, by virtax's clock"
 }
 
 # Nothing restarts `control` by itself, and no picture and no text may say so.
