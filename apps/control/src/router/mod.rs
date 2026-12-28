@@ -236,6 +236,8 @@ pub struct InFrame {
     pub version: AppVersion,
     /// What answers. It is the normal app if that version can't start.
     pub displayed: AppVersion,
+    /// The app itself has shown a page there. Until its machine is there, the frame has a page of ours.
+    pub has_shown: bool,
 }
 
 /// A new view: one session, person, version and epoch on a random address of its own.

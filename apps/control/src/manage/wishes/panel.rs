@@ -4,7 +4,7 @@
 use super::forms::{Decision, Taken, only_seen, plain_lines};
 use super::place::Spotted;
 use super::stands::Now;
-use super::widget::{self, AGAIN, BECAUSE, LIST, POINT, POINTED, Piece, THEN, Ways};
+use super::widget::{self, AGAIN, BECAUSE, Keep, LIST, POINT, POINTED, Piece, THEN, Ways};
 use super::words::{Around, Shows, WORDS};
 use super::{Answer, Asks, THE_APP, USE, VIEW, WISH, Wishes, card_at};
 use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
@@ -294,7 +294,11 @@ impl Wishes {
         if !is(&frame.version, &trying.wish) {
             return self.stale(asks, true);
         }
-        let can_keep = is(&frame.displayed, &trying.wish);
+        let can_keep = match is(&frame.displayed, &trying.wish) {
+            true if frame.has_shown => Keep::Now,
+            true => Keep::NotYet,
+            false => Keep::Never,
+        };
         self.piece(asks, "", |around| {
             if asks.query("no").is_none() {
                 return widget::trying(words, trying, why, can_keep, ways, around);
@@ -313,8 +317,14 @@ impl Wishes {
             Ok(wish) => wish,
             Err(answer) => return answer,
         };
-        if !is(&frame.displayed, &wish) {
+        if !frame.has_shown || !is(&frame.displayed, &wish) {
             return self.stale(asks, self.is_another_tried(asks, frame).await);
+        }
+        // The frame can still have a page of it from before.
+        match self.parts.ledger.version(&wish).await {
+            Ok(Some(row)) if row.cannot_start => return self.stale(asks, false),
+            Ok(_) => {}
+            Err(error) => return self.parts.frame.manage_failed(&error),
         }
         match self.parts.trials.yes(asks.person(), &wish).await {
             Ok(Stands::Accepted) => self.piece(asks, "", |_| widget::kept().goes()),

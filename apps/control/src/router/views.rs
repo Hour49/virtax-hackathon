@@ -43,6 +43,8 @@ struct Record {
     forms: Option<Issued>,
     /// Our page about slow data has loaded itself again, and no page of the app was shown since.
     has_loaded_again: bool,
+    /// A page of the app was shown.
+    has_shown: bool,
     /// A browser has asked for this address, whatever the answer was. So "back" can bring it here.
     was_asked_for: bool,
     /// The path of the page in the frame, if somebody opened it and it can be asked for again.
@@ -169,6 +171,7 @@ impl Router {
             cookie: self.random(),
             forms: Some(Issued::default()),
             has_loaded_again: false,
+            has_shown: false,
             was_asked_for: false,
             page: None,
             second: second.clone(),
@@ -204,6 +207,7 @@ impl Router {
             show: grant.show,
             version: grant.binding.version.clone(),
             displayed: grant.binding.displayed.clone(),
+            has_shown: record.has_shown,
         })
     }
 
@@ -294,6 +298,7 @@ impl Router {
     pub(super) fn shows_the_app(&self, grant: &Grant) {
         if let Some(record) = self.views().records.get_mut(&grant.address) {
             record.has_loaded_again = false;
+            record.has_shown = true;
         }
     }
 
@@ -377,6 +382,7 @@ mod tests {
             cookie: secret("cookie"),
             forms: Some(Issued::default()),
             has_loaded_again: false,
+            has_shown: false,
             was_asked_for: false,
             page: None,
             second: None,

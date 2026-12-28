@@ -200,5 +200,11 @@
     // The change has to be seen, so on `try` only the small strip is open, and it takes no focus.
     if (["kept", "trying"].includes(piece()?.dataset.state)) opens(true);
   }
-  begins();
+  const began = begins();
+  // On `try` they can keep the change only once it is there. The first answer can be from before that.
+  app.addEventListener("load", async () => {
+    await began;
+    const waits = piece()?.dataset.state === "trying" && !panel.querySelector('form[action="/trial/yes"]');
+    if (waits) look(WISH, { quietly: true });
+  });
 })();

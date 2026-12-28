@@ -4,7 +4,7 @@
 use crate::app::{SECRET, STYLE};
 use crate::browser::Page;
 use crate::place::{panel, sends_with_the_line, town};
-use crate::town::{Person, at};
+use crate::town::{Person, Town, at};
 use crate::widget::{said, state};
 use crate::{BEN, ZOE};
 use scraper::{Html, Selector};
@@ -59,16 +59,24 @@ fn place(copy: &Page, name: &str) -> Option<String> {
 
 /// The address of the second frame, the code for it, and the page in the app's frame.
 struct Pointing {
+    /// How much the version had been asked for before "Show us the place".
+    asked: usize,
     at: String,
     code: String,
     inside: Page,
 }
 
-async fn points(who: &mut Person) -> Pointing {
+async fn points(town: &Town, who: &mut Person) -> Pointing {
     let (ours, inside) = who.opens_the_app().await;
     let at = address(&ours);
+    let asked = town.asked_for().len();
     let code = code(who, &inside).await;
-    Pointing { at, code, inside }
+    Pointing {
+        asked,
+        at,
+        code,
+        inside,
+    }
 }
 
 async fn code(who: &mut Person, inside: &Page) -> String {
@@ -97,8 +105,8 @@ impl Pointing {
 async fn a_click_on_a_name_opens_the_note() {
     let town = town().await;
     let mut ben = town.signs_in(BEN).await;
-    let pointing = points(&mut ben).await;
-    let before = (town.rows().await, town.asked_for().len());
+    let pointing = points(&town, &mut ben).await;
+    let before = town.rows().await;
     let copy = pointing.enters(&mut ben).await;
     assert_eq!(copy.status, 200);
     // It looks like the page that is open.
@@ -118,10 +126,10 @@ async fn a_click_on_a_name_opens_the_note() {
     assert_eq!(parsed.select(&ring).count(), 1, "{}", clicked.html);
     let note = panel(&mut ben, &pointing.inside, "&pointed").await;
     // One question for the page and one for its style, in the whole pointing. And a click changes nothing.
-    let mut asked = town.asked_for().split_off(before.1);
+    let mut asked = town.asked_for().split_off(pointing.asked);
     asked.sort();
     assert_eq!(asked, ["Get /", "Get /app.css"]);
-    assert_eq!(town.rows().await, before.0);
+    assert_eq!(town.rows().await, before);
     sends_with_the_line(&town, &mut ben, &note).await;
 }
 
@@ -130,7 +138,7 @@ async fn a_click_on_a_name_opens_the_note() {
 async fn nothing_at_that_address_reaches_the_version() {
     let town = town().await;
     let mut ben = town.signs_in(BEN).await;
-    let pointing = points(&mut ben).await;
+    let pointing = points(&town, &mut ben).await;
     let copy = pointing.enters(&mut ben).await;
     let before = town.asked_for();
     for path in [
@@ -165,7 +173,7 @@ async fn nothing_at_that_address_reaches_the_version() {
 async fn the_copy_is_as_closed_as_the_app() {
     let town = town().await;
     let mut ben = town.signs_in(BEN).await;
-    let pointing = points(&mut ben).await;
+    let pointing = points(&town, &mut ben).await;
     let copy = pointing.enters(&mut ben).await;
     let policy = directives(&copy);
     let ours = at("app", "");
@@ -187,7 +195,7 @@ async fn the_copy_is_as_closed_as_the_app() {
 async fn only_the_code_of_this_pointing_opens_the_copy() {
     let town = town().await;
     let (mut ben, mut zoe) = (town.signs_in(BEN).await, town.signs_in(ZOE).await);
-    let pointing = points(&mut ben).await;
+    let pointing = points(&town, &mut ben).await;
     let is_closed = |page: &Page| {
         assert!(page.status >= 400, "{}", page.status);
         assert!(!page.text().contains(SECRET[0]), "{}", page.text());
@@ -218,7 +226,7 @@ async fn only_the_code_of_this_pointing_opens_the_copy() {
 async fn the_copy_is_gone_after_a_while() {
     let town = town().await;
     let mut ben = town.signs_in(BEN).await;
-    let pointing = points(&mut ben).await;
+    let pointing = points(&town, &mut ben).await;
     let copy = pointing.enters(&mut ben).await;
     let deadline = place(&copy, "Deadline").unwrap();
     town.clock.pass(9 * 60);

@@ -526,13 +526,23 @@ pub fn not_like_this(words: &str, because: &str) -> String {
     format!("{words}\n\nNot like this: {because}")
 }
 
+/// Whether somebody can keep what they try. **Nobody keeps what they haven't seen.**
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keep {
+    Now,
+    /// The frame has not shown the change yet.
+    NotYet,
+    /// The version can't start, and the frame has the normal app.
+    Never,
+}
+
 /// The small strip on `try`, so that the change can be seen. **What a yes changes stands above the button,** because there is
 /// no second question.
 pub fn trying(
     words: &WishWords,
     it: &Trying,
     why: Option<&Problem>,
-    can_keep: bool,
+    can_keep: Keep,
     ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
@@ -560,12 +570,16 @@ pub fn trying(
             card_lines(&it.cards, &card_of),
         ),
     };
-    let (says_so, act) = if can_keep {
-        let yes = "If you keep it: from then on it can save and send in your name.";
-        (yes, act(&[no, keep]))
-    } else {
-        let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
-        (cant, act(&[no]))
+    let (says_so, act) = match can_keep {
+        Keep::Now => {
+            let yes = "If you keep it: from then on it can save and send in your name.";
+            (yes, act(&[no, keep]))
+        }
+        Keep::NotYet => ("You can keep it as soon as you see it here.", act(&[no])),
+        Keep::Never => {
+            let cant = "Your version can't start, so this is the normal app. You can't keep what you haven't seen.";
+            (cant, act(&[no]))
+        }
     };
     let below = format!(
         "{}<p>{says_so}</p>{update}{act}\
