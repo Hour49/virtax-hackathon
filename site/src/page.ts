@@ -17,11 +17,11 @@ export class Page {
       for (const { where, how } of marks) for (const e of this.#body.querySelectorAll(where)) e.classList.add(how)
     })
   }
-  /** Scrolls down until the first name in the table is in sight. `strip` is the popup that lies on the window. `news` keeps what the update has brought in sight, too: if there isn't room for both, the page stays where it is. */
-  aim(strip: DOMRect | null, news: boolean): void {
+  /** Scrolls down until the first name in the table is in sight. `over` is the popup that lies on the window. It is measured together with the page: while that was fetched, the fonts may have moved the window. `news` keeps what the update has brought in sight, too: if there isn't room for both, the page stays where it is. */
+  aim(over: Element | null, news: boolean): void {
     void this.ready.then(() => {
       const row = this.#body.querySelector('tbody th'), h1 = this.#body.querySelector('h1'), head = this.#body.querySelector('section h2'), menu = this.#body.querySelector(news ? 'nav .update' : 'nav .wish'); if (!row || !h1 || !head || !menu) return
-      const all = this.host.getBoundingClientRect(), k = all.width / this.host.offsetWidth, from = this.#body.getBoundingClientRect().top, line = (e: Element): DOMRect => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect() }, y = (n: number): number => (n - from) / k
+      const all = this.host.getBoundingClientRect(), strip = over?.isConnected ? over.getBoundingClientRect() : null, k = all.width / this.host.offsetWidth, from = this.#body.getBoundingClientRect().top, line = (e: Element): DOMRect => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect() }, y = (n: number): number => (n - from) / k
       if (!(k > 0)) return
       const free = strip && strip.left < line(head).right + 8 ? strip.top - all.top : all.height, beside = menu.getBoundingClientRect().right < h1.getBoundingClientRect().left, most = beside || news ? y(menu.getBoundingClientRect().top) - 10 : Infinity
       let to = Math.max(0, y(line(row).bottom) + 12 - free / k); const top = y(h1.getBoundingClientRect().top) - 8, end = y(h1.getBoundingClientRect().bottom) + 4

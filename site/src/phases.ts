@@ -10,8 +10,8 @@ export const NAME = 'Mira', SENTENCE = 'Show me who has missed two deadlines in 
 export type Step = { id: 'ask' | 'okay' | 'test' | 'build' | 'try' | 'keep' | 'others' | 'update'; name: string; p: number; phase: boolean; says: string }
 // The words of the wish check: begin
 export const OKAY: { step: Step; part: Part; title: string; wall: string; text: string } = {
-  step: { id: 'okay', name: 'Is it okay?', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it is meant to harm, nothing is built, and Mira reads why.' },
-  part: { name: 'Is it okay?', code: 'docs/specs/11-wish-okay.md', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what is meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
+  step: { id: 'okay', name: 'Is it okay?', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.' },
+  part: { name: 'Is it okay?', code: 'crates/wishes/src/build/okay.rs', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what is meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
   title: 'Nobody reads the code. So we check the wish before, and lock in the code after.',
   wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what is meant to harm. It can be fooled, so it is the first wall and never the only one.',
 }

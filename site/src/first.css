@@ -25,6 +25,7 @@
 .popups :focus-visible { outline: 3px solid #0b57c2; outline-offset: 2px; }
 .popups .tab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: .6em; writing-mode: vertical-rl; min-width: 2.5em; padding: .9em .45em; border: 1px solid #0b57c2; border-right: 0; border-radius: .6em 0 0 .6em; background: #0b57c2; color: white; font: 600 1em/1.4 system-ui, sans-serif; cursor: pointer; box-shadow: 0 .15em .6em rgb(0 0 0 / .2); }
 .popups .panel { position: absolute; right: 1em; bottom: 1em; width: min(21.5em, 100% - 2em); padding: .9em 1.1em 1.1em; background: white; border: 1px solid #c9ced6; border-radius: .9em; box-shadow: 0 .6em 2em rgb(0 0 0 / .22); animation: popup .18s cubic-bezier(.23, 1, .32, 1); }
+.popups .stands { animation: none; }
 @keyframes popup { from { opacity: 0; transform: translateY(.5em); } }
 .popups .strip { all: unset; position: absolute; right: 1em; bottom: 1em; width: min(21.5em, 100% - 2em); box-sizing: border-box; padding: .75em 1em .9em; background: white; border: 1px solid #c9ced6; border-radius: .9em; box-shadow: 0 .6em 2em rgb(0 0 0 / .22); }
 .popups .strip::before { content: none; }
@@ -83,7 +84,7 @@
 .phases .after.next [aria-current] i { background: none !important; border-color: white; }
 .hold .now { display: flex; align-items: center; gap: 32px; margin-top: 12px; }
 .hold .now p { flex: 0 1 720px; min-height: 2.5em; font-size: 22px; line-height: 1.26; font-weight: 600; letter-spacing: -.01em; text-wrap: pretty; display: flex; align-items: center; }
-.hold .go { margin: 0; background: var(--on-earth); color: var(--earth); min-width: 118px; }
+.hold .go { margin: 0; white-space: nowrap; background: var(--on-earth); color: var(--earth); min-width: 118px; }
 .hold .go:hover { background: white; }
 .hold .now { max-width: calc(100% - var(--made) - 32px); }
 .made { position: absolute; right: var(--pad); bottom: 62px; width: var(--made); font-size: 14px; line-height: 1.34; color: var(--on-earth-quiet); background: var(--earth); }

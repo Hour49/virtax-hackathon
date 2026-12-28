@@ -36,7 +36,7 @@ const pageNow = (): Name => step < TRY ? 'normal' : now().id === 'update' ? 'aft
 const widgetNow = (): Widget => said === 'no' ? 'removed' : step === 0 && !sent ? (shown === 'point' || shown === 'note' ? shown : open ? 'write' : 'shut') : step < TRY ? (step === at('build') && grow.target - grow.value < 0.12 ? (away ? 'ready-shut' : 'ready') : away ? 'building-shut' : OKAY_IS_IN && step < at('test') ? 'okay' : 'building') : step === TRY ? 'trying' : 'shut'
 function paint(): void {
   const w = widgetNow(), inside = popup.contains(document.activeElement)
-  if (w !== shown || !popup.firstChild) { shown = w; popup.innerHTML = widget(w, SENTENCE, place); if (inside) (popup.querySelector<HTMLElement>('#popup') ?? popup.querySelector('button'))?.focus({ preventScroll: true }) }
+  if (w !== shown || !popup.firstChild) { const stood = !!popup.querySelector('.panel:not(.strip)'); shown = w; popup.innerHTML = widget(w, SENTENCE, place); if (stood) popup.querySelector('.panel')?.classList.add('stands'); if (inside) (popup.querySelector<HTMLElement>('#popup') ?? popup.querySelector('button'))?.focus({ preventScroll: true }) }
   const field = popup.querySelector('#typed'); if (field) say(field, SENTENCE.slice(0, Math.ceil(SENTENCE.length * typed)))
   const page = show(pageNow()); if (w !== 'point' && w !== 'note') page.still()
   aim()
@@ -47,12 +47,12 @@ function paint(): void {
 }
 
 /** One sees the answer to the sentence, and not only its heading: the page is scrolled until the first pupil's name is in sight, above the strip. */
-function aim(): void { const name = pageNow(); if (name !== 'normal') pages.get(name)?.aim(popup.querySelector('.strip')?.getBoundingClientRect() ?? null, name === 'after') }
+function aim(): void { const name = pageNow(); if (name !== 'normal') pages.get(name)?.aim(popup.querySelector('.strip'), name === 'after') }
 
 const later = (ms: number, f: () => void): void => { timers.push(window.setTimeout(f, ms)) }
 const stop = (): void => { for (const t of timers) clearTimeout(t); timers = [] }
 function go(to: number, atOnce = false): void {
-  stop(); step = to; said = null; sent = true; open = true; typed = 1; shown = null; grow.to(now().p, atOnce); draw(); paint()
+  stop(); step = to; said = null; sent = true; open = true; typed = 1; grow.to(now().p, atOnce); draw(); paint()
 }
 /** After "Send" everything up to the trial goes on by itself. With less movement each step waits for "Next". */
 function send(): void {
