@@ -122,7 +122,8 @@ impl Wishes {
             typed = field(asks.request.body(), WORDS).unwrap_or_else(|| asks.sent(BECAUSE));
         }
         let piece = widget::stale(&typed).says(says);
-        let piece = if is_another_tried {
+        // To open the page anew would take their words away.
+        let piece = if is_another_tried && typed.is_empty() {
             piece.opens_try()
         } else {
             piece
@@ -217,7 +218,6 @@ impl Wishes {
         let Now::Ready { words, trying, .. } = &page.now else {
             return self.piece(asks, "", widget::nothing_to_try);
         };
-        // Two tabs, and in the other one they have decided about this one already.
         if !is(&frame.version, &trying.wish) {
             return self.stale(asks, true);
         }
@@ -241,7 +241,7 @@ impl Wishes {
             Err(answer) => return answer,
         };
         if !is(&frame.displayed, &wish) {
-            return self.is_not_beside(asks, frame).await;
+            return self.stale(asks, self.is_another_tried(asks, frame).await);
         }
         match self.parts.trials.yes(asks.person(), &wish).await {
             Ok(Stands::Accepted) => self.piece(asks, "", |_| widget::kept().goes()),
@@ -258,13 +258,12 @@ impl Wishes {
         }
     }
 
-    /// A right button for a version that isn't the one in the frame.
-    async fn is_not_beside(&self, asks: &Asks<'_>, frame: &InFrame) -> Answer {
+    /// Two tabs, and in the other one they have decided about this one already.
+    async fn is_another_tried(&self, asks: &Asks<'_>, frame: &InFrame) -> bool {
         let page = self.stands(asks.person()).await;
-        let is_another_tried = page.is_ok_and(|page| {
+        page.is_ok_and(|page| {
             matches!(&page.now, Now::Ready { trying, .. } if !is(&frame.version, &trying.wish))
-        });
-        self.stale(asks, is_another_tried)
+        })
     }
 
     /// "Just remove it", and "Send, and build it again".
@@ -273,9 +272,10 @@ impl Wishes {
             Ok(wish) => wish,
             Err(answer) => return answer,
         };
-        // Also if the frame has the normal app, because the version can't start.
-        if !is(&frame.version, &wish) {
-            return self.is_not_beside(asks, frame).await;
+        // The version can be one that can't start, and then the frame has the normal app. They can say no to it all the same.
+        let is_another_tried = self.is_another_tried(asks, frame).await;
+        if is_another_tried || !is(&frame.version, &wish) {
+            return self.stale(asks, is_another_tried);
         }
         if asks.sent(THEN) == AGAIN {
             return self.asks_again(asks, &wish).await;

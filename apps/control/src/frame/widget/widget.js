@@ -17,7 +17,6 @@
   // sight for this long, in one piece. Starting value.
   const SIGHT = 500;
   let sight = 0;
-  let mayKeep = false;
 
   const piece = () => panel.querySelector("section.wish");
   const isBusy = () => panel.hasAttribute("aria-busy");
@@ -44,8 +43,9 @@
   /** The strip has just come into sight, or it is out of it. */
   function seesAnew() {
     clearTimeout(sight);
-    mayKeep = false;
-    if (piece()?.dataset.state === "trying" && !panel.hidden && !document.hidden) sight = setTimeout(() => (mayKeep = true), SIGHT);
+    const keep = panel.querySelector('form[action="/trial/yes"] button');
+    keep?.setAttribute("aria-disabled", "true");
+    if (keep && !panel.hidden && !document.hidden) sight = setTimeout(() => keep.removeAttribute("aria-disabled"), SIGHT);
   }
 
   function show(next) {
@@ -143,7 +143,7 @@
   side.addEventListener("keydown", (event) => event.key === "Escape" && !panel.hidden && close.click());
   panel.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (event.target.getAttribute("action") === "/trial/yes" && !mayKeep) return;
+    if (event.target.querySelector("[aria-disabled]")) return;
     if (!isBusy()) send(event.target, event.submitter);
   });
   panel.addEventListener("click", (event) => {
