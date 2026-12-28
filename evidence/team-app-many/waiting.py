@@ -112,6 +112,14 @@ def verdict(parts):
     return "partly the lock"
 
 
+def waited(presses):
+    """How long the saves waited for the lock: the median, the longest, and how many waited at least a millisecond."""
+    all_ = [one["waited"] for press in presses for one in press["saves"]]
+    if not all_:
+        return "no save with the lock"
+    return f"a save waited for the lock {median(all_):.1f} ms in the median, {max(all_):.1f} ms at most, and {sum(one >= 1 for one in all_)} of {len(all_)} at least 1 ms"
+
+
 def says(parts, saves, lost):
     """The verdict, or that there is none (LOCK.md, "When the run says nothing")."""
     if not saves or lost > 0.05 * saves:
@@ -141,7 +149,7 @@ def counts_for(before, during):
     """What a run at this load can answer (LOCK.md, "When the run says nothing")."""
     if before > 4 or during is None or during > 4:
         return "the computer was busy: the verdict on the lock is for a computer with this load, and the run says nothing about the busy computer"
-    return "the computer was quiet: the run counts for both questions"
+    return "the computer was quiet"
 
 
 def main():
@@ -167,6 +175,7 @@ def main():
                  sum(one["commit"] for one in press["saves"])) for press in own]
         cells = [median(one[i] for one in sums) for i in range(4)] + [median(one[0] - one[1] - one[2] for one in sums)]
         print(f"  {kind:22} " + " ".join(f"{cell:8.1f} ms" for cell in cells))
+    print(waited(presses))
     print(says(parts, saves, lost))
     if ask.load:
         load, begin = read(ask.load), min(press["at"] for press in presses)

@@ -121,3 +121,18 @@ A press that is saved leads to a second page, so it counts as two. And no save o
 - **The six runs before are touched too.** 60 people pressed at the same moment, and their saves reached the app one after the other. The [README](README.md) says what that leaves.
 - `wire.rs` is a part of the test and not of the product. There the doorman finds out whose app asks. How the product behaves when many save at the same time, this test has not shown.
 - The test gets repaired, and then runs once more. Until then this question is open.
+
+## The third try, with the repaired test: what we decided before it
+
+**Written on 28 December 2026 at 15:32, before the run.** The repair: the address of the container says whose app asks, as on virtax the doorman knows the machine. Pages of one machine run together, and different containers don't wait for each other. Machines with the same files share a container and take turns there.
+
+- **It answers one question only: is it the lock?** The limits are the ones from the start: the lock is taken at least 80 % of the time in at least 12 of the 15 moments, or under 40 % in at least 12, or else "partly". Again it says nothing if more than 5 % of the saves fit no press.
+- **The question about the busy computer falls away.** Its limit of 0.35 s came from the times of the runs before, and those were mostly our queue.
+- **The run counts only if at least 4 saves were open at the same time at some moment.** The test fails otherwise. We chose this number before any run had counted it.
+- We also say how long a save waited for the lock, in the median and at most, whatever the verdict is.
+- It waits up to 10 minutes for a load under 4, and then starts also above it. The load is told beside the result.
+- It is one run, and it counts whatever comes out.
+
+**What we knew when we wrote this:** a run without the measuring had passed with the repaired test, with 24 saves open at once and 0.24 s for a new task in the median ([README](README.md), run 8). It doesn't say how long saves waited for the lock.
+
+    evidence/team-app-many/measure together
