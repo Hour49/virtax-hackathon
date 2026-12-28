@@ -1,13 +1,17 @@
 <!-- Both views at once. Above the line: the take of the filmed update run of 25 December 2026
-     (golden-2-2026-12-25-041815), one piece from its second 295.1 to its end, nothing drawn on it: the owner's
+     (golden-2-2026-12-25-041815), one piece of 17.8 s from its second 295.1, nothing drawn on it: the owner's
      question, then the switch, then each of the four people presses "Open again". From 9.6 s into the shot, when the
      four windows fill the take and their yellow bars come, the take is enlarged by a third, to the picture's width:
-     its title line leaves the picture at the top and its lower strip goes behind the ground; for the last sentence
-     it stands whole again, with the strip's count of saves. Below the line: the ten steps that the switch had in that run, as
-     its code named them at e158c5e6 (crates/updates/src/switch/steps.rs), in their order. The run stored no time
-     for a step, and the row says so: the steps are lit one after the other, the name of the lit one large above
-     the row, so that "switch" is lit when the take's own strip changes from "release-1" to "release-2" (4.9 s
-     into this shot), and that is all the row claims. -->
+     its title line leaves the picture at the top and its lower strip goes behind the ground, and so it stays to
+     the shot's end. That each answered save is there once is said one shot on, for the kill, and no longer here
+     (the orchestrator, 28 December 2026: at most 175 s, and no sentence twice). Below the line: the phases of an update with "Switch"
+     lit, and one mark, "the one moment", which comes when the take's own strip changes from "release-1" to
+     "release-2" (4.9 s into this shot). That is all the row claims: the run stored no time for a step.
+     Mira is one of the four people of that run. Her version in it was built earlier, outside of our server, from
+     the same sentence: the line of origin says so, and no sentence joins it to the wish of the first shot.
+     THIS TAKE CAN BE REPLACED by one of Mira's own tab (planned for 29 and 30 December 2026): then the <video>, the
+     two numbers FLIP and NEAR, the second of the sentence x2 in film.json and the line of origin change, and
+     nothing else. -->
 <template>
   <style>
     #root {
@@ -19,119 +23,66 @@
       top: 8px;
       width: 1408px;
       height: 792px;
-    }
-    /* the take grows from the middle of its upper edge; what is then lower than the ground line is behind the ground */
-    #sw-window {
+      /* the take grows from the middle of its upper edge; what is then lower than the ground line is behind the ground */
       transform-origin: 50% 0%;
     }
     #sw-earth {
       top: 812px;
     }
-    #sw-steps {
+    #sw-phases {
+      top: 44px;
+    }
+    /* the one moment: killed before it, the update goes back; after it, forward */
+    #sw-moment {
       position: absolute;
-      left: 80px;
-      top: 870px;
-      width: 1760px;
-      display: flex;
-      justify-content: space-between;
-      font-size: 20px;
+      top: 38px;
+      height: 64px;
+      padding-left: 26px;
+      font-size: 30px;
       font-weight: 700;
-      z-index: 7;
-    }
-    #sw-steps i {
-      display: block;
-      height: 44px;
-      padding: 0 12px;
-      border-radius: 22px;
-      background: var(--earth-2);
-      font-style: normal;
-      line-height: 44px;
-      color: var(--on-earth);
+      line-height: 64px;
       white-space: nowrap;
-      position: relative;
+      color: var(--on-earth);
     }
-    /* the mark: killed before it, the update goes back; after it, forward */
-    #sw-mark {
-      display: block;
+    #sw-moment i {
+      position: absolute;
+      left: 0;
+      top: 0;
       width: 6px;
       height: 64px;
-      margin-top: -10px;
       border-radius: 3px;
       background: var(--on-earth);
-    }
-    /* the name of the step that is lit, once and large, above its place in the row */
-    .sw-now {
-      position: absolute;
-      top: 818px;
-      font-size: 42px;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: -0.02em;
-      color: var(--on-earth);
-      white-space: nowrap;
-      z-index: 7;
-    }
-    #sw-what {
-      position: absolute;
-      left: 80px;
-      top: 922px;
-      font-size: 22px;
-      font-weight: 500;
-      color: var(--on-earth-quiet);
-      z-index: 7;
     }
   </style>
   <div id="root" class="wt-scene" data-composition-id="switch" data-width="1920" data-height="1080">
     <div class="wt-take" id="sw-window">
-      <video id="sw-take" class="clip" src="assets/takes/update.mp4" data-start="0" data-duration="21" data-media-start="295.1" data-track-index="1" muted playsinline></video>
+      <video id="sw-take" class="clip" src="assets/takes/update.mp4" data-start="0" data-duration="17.8" data-media-start="295.1" data-track-index="1" muted playsinline></video>
     </div>
-    <div id="sw-earth" class="wt-earth"></div>
-    <div id="sw-what">the ten steps of this run’s switch, in their order, and its mark · how long each took was not stored</div>
-    <div id="sw-steps">
-      <i>begin</i><i>hold pages</i><i>pause saves</i><i>write down open yeses</i><i>take the point</i><i>wait for the point</i><i>change the database</i><i>switch</i><b id="sw-mark"></b><i>let saves in</i><i>let pages in and clear up</i>
+    <div id="sw-earth" class="wt-earth">
+      <div id="sw-phases" class="wt-phases"></div>
+      <div id="sw-moment"><i></i><span>the one moment</span></div>
     </div>
-    <div class="wt-origin">recorded, enlarged for the four windows · the filmed update, another run of 25 December 2026 · all five people are test programs · below the line: a drawing</div>
+    <div class="wt-origin two">recorded, enlarged for the four windows · the filmed update, another run of 25 December 2026 · Mira’s version in it was built earlier, outside of our server, from the same sentence · all five people are test programs · below the line: a drawing</div>
     <div class="wt-view"><i></i>both views</div>
   </div>
   <script>
     (() => {
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("switch");
-      // The take's strip shows "release-2" from 4.9 s into the shot. The steps are lit in their order, the lit
-      // one's name large above the row, so that "switch" is lit at that moment; the two after the mark follow it.
+      // The take's strip shows "release-2" from 4.9 s into the shot: then the mark comes, behind the row of phases.
       const FLIP = 4.9;
-      const EACH = 0.36;
-      const row = document.getElementById("sw-steps");
-      const steps = gsap.utils.toArray("#sw-steps i");
-      steps.forEach((step, i) => {
-        const at = i < 7 ? FLIP - (7 - i) * EACH : i === 7 ? FLIP : FLIP + 1.0 + (i - 8) * 0.5;
-        const lit = i === 7 ? 1.0 : i === 9 ? 1.0 : i === 8 ? 0.5 : EACH;
-        tl.set(step, { backgroundColor: "#2a2e55", color: "#8f96bd" }, 0);
-        tl.to(step, { backgroundColor: "#6fb1f7", color: "#1b2340", duration: 0.08, ease: "power2.out" }, at);
-        tl.to(step, { backgroundColor: "#383d6b", duration: 0.14, ease: "power2.in" }, at + lit);
-        tl.set(step, { color: "#eceffa" }, at + lit + 0.07); // at once, so that the word is never grey on grey
-        // its name, large: above the step, and never outside the row's width
-        const name = document.createElement("div");
-        name.className = "sw-now";
-        name.textContent = step.textContent;
-        row.parentNode.insertBefore(name, row);
-        const middle = row.offsetLeft + step.offsetLeft + step.offsetWidth / 2;
-        const left = Math.min(Math.max(middle - name.offsetWidth / 2, 80), 1840 - name.offsetWidth);
-        gsap.set(name, { left: Math.round(left), opacity: 0 });
-        tl.set(name, { opacity: 1 }, at);
-        tl.set(name, { opacity: 0 }, at + lit);
-      });
-      tl.fromTo("#sw-mark", { scaleY: 0.3, opacity: 0.4 }, { scaleY: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, FLIP + 0.9);
+      const row = document.getElementById("sw-phases");
+      WT.phases(tl, row, "update", "switch");
+      gsap.set("#sw-moment", { left: row.offsetLeft + row.offsetWidth + 44 });
+      tl.fromTo("#sw-moment i", { scaleY: 0.2, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, FLIP);
+      tl.fromTo("#sw-moment span", { opacity: 0 }, { opacity: 1, duration: 0.25 }, FLIP + 0.1);
 
       // The four windows: from 9.6 s they fill the take, and their yellow bars come one after the other until 16 s.
       // The take grows slowly to the picture's width (1872 of 1920), and goes up by its title line (96 px of the
       // take) and the 8 px above it, so that the four windows begin at the picture's upper edge.
       const NEAR = 9.6;
-      const BACK = S.x4.at - 0.3;
       const WIDE = 1872 / 1408;
       tl.fromTo("#sw-window", { scale: 1, y: 0 }, { scale: WIDE, y: -8 - (96 * 1872) / 1920, duration: 3.4, ease: "power1.inOut" }, NEAR);
-      // "Each answered save is there once": the whole take again, with its strip and the strip's count.
-      tl.to("#sw-window", { scale: 1, y: 0, duration: 1.0, ease: "power2.inOut" }, BACK);
       tl.set({}, {}, WT.length("switch"));
       window.__timelines["switch"] = tl;
     })();
