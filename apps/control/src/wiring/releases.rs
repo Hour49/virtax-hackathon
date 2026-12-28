@@ -52,6 +52,14 @@ const OURS: [Contract; 2] = [
 
 /// What our app calls things before any wish.
 const NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
+/// More texts of our app that somebody can point at. **They are not in that file, because it is part of the questions to the AI,**
+/// and each stored answer belongs to a question to the letter. Both releases have them word for word.
+const ONLY_TO_POINT_AT: [&str; 4] = [
+    "Assignments to view",
+    "Messages to read",
+    "Status",
+    "Your classes",
+];
 
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
@@ -444,9 +452,15 @@ impl KnownNames for NamesOfToday {
                 Err(ReleaseError::Missing) => (None, vec![]),
                 Err(error) => return Err(error),
             };
-            let package = self.package.as_deref();
-            let names = package.map_or(NAMES, |package| package.names_of(contract));
-            Ok(names_today(&all_names(names)?, &renames))
+            let names = match self.package.as_deref() {
+                Some(package) => all_names(package.names_of(contract))?,
+                None => {
+                    let mut names = all_names(NAMES)?;
+                    names.extend(ONLY_TO_POINT_AT.map(str::to_owned));
+                    names
+                }
+            };
+            Ok(names_today(&names, &renames))
         })
     }
 }

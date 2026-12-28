@@ -1,16 +1,23 @@
 //! What the tests of vx-widget in `pointing` leave open (spec 12, part 2b).
 
 use crate::app::SECRET;
+use crate::author::WISH;
 use crate::browser::Page;
 use crate::place::{panel, town};
 use crate::town::Person;
-use crate::widget::said;
+use crate::widget::{said, state};
 use crate::{BEN, ZOE};
 
 /// They point in one more tab. Gives our page there and the address of its second frame, with the copy open in it.
 async fn points(who: &mut Person) -> (Page, String) {
     let (ours, inside) = who.opens_the_app().await;
-    let write = panel(who, &inside, "").await;
+    let second = points_at(who, &ours, &inside).await;
+    (ours, second)
+}
+
+/// The same at the page that is open in this frame. Gives the address of the second one.
+async fn points_at(who: &mut Person, ours: &Page, inside: &Page) -> String {
+    let write = panel(who, inside, "").await;
     let point = who.browser.follows(&write, "Show us the place").await;
     let code = said(&point, "data-code").unwrap();
     let second = ours.html.split_once("data-point=\"");
@@ -19,7 +26,7 @@ async fn points(who: &mut Person) -> (Page, String) {
     let enter = format!("{second}/_enter?code={code}");
     let copy = who.browser.opens(&enter).await;
     assert!(copy.text().contains(SECRET[0]), "{}", copy.text());
-    (ours, second)
+    second
 }
 
 async fn is_open(who: &mut Person, second: &str) -> bool {
@@ -55,4 +62,42 @@ async fn a_sign_out_closes_the_copy() {
         assert!(page.status >= 400, "{path}: {}", page.status);
         assert!(!page.text().contains(SECRET[0]), "{path}: {}", page.text());
     }
+}
+
+/// Red when it is off: a page of theirs stays in our memory, and open, after they have gone on to something else.
+#[tokio::test(start_paused = true)]
+async fn the_copy_closes_when_the_panel_is_about_something_else() {
+    let town = town().await;
+    let mut ben = town.signs_in(BEN).await;
+    let (ours, inside) = ben.opens_the_app().await;
+    for (way, is) in [
+        ("", "write"),
+        ("&list", "list"),
+        ("&place=Deadline&page=Assignments", "note"),
+    ] {
+        let second = points_at(&mut ben, &ours, &inside).await;
+        // This one is about the pointing itself.
+        let page = panel(&mut ben, &inside, "&pointed").await;
+        assert_eq!(state(&page), "point", "{way}");
+        assert!(is_open(&mut ben, &second).await, "{way}");
+        let page = panel(&mut ben, &inside, way).await;
+        assert_eq!(state(&page), is, "{way}");
+        assert!(!is_open(&mut ben, &second).await, "{way}");
+    }
+}
+
+/// The note stands there while the copy is still open, so that they can click another place. Red when it is off.
+#[tokio::test(start_paused = true)]
+async fn the_copy_closes_when_the_wish_is_sent() {
+    let town = town().await;
+    let mut ben = town.signs_in(BEN).await;
+    let (ours, inside) = ben.opens_the_app().await;
+    let second = points_at(&mut ben, &ours, &inside).await;
+    ben.browser.opens(&format!("{second}/place/0")).await;
+    let note = panel(&mut ben, &inside, "&pointed").await;
+    assert_eq!(state(&note), "note");
+    assert!(is_open(&mut ben, &second).await);
+    ben.browser.presses(&note, "Send", &[("words", WISH)]).await;
+    assert!(town.wish().await.words.as_str().ends_with(WISH));
+    assert!(!is_open(&mut ben, &second).await);
 }
