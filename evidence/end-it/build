@@ -51,7 +51,7 @@ def said(*command):
 
 
 # True for each stored run with kills so far, and for runs 16 and 17 of golden path 2. The same words are in ../break-it/page and ../site/index.template.html (docs/specs/09-evidence.md).
-SINCE = ("That run does not show a pause that our switch has since then: the live database stands still while its backup is taken. "
+SINCE = ("That run does not show a pause that our switch has since then: the live database stands still while its snapshot is taken. "
          "Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them.")
 
 

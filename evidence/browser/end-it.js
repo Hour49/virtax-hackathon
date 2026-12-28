@@ -126,12 +126,15 @@ async function goTo(page, place) {
   return page.ended(place);
 }
 
+/** The page says it with the words of the front page: no release, no test world, no backup, no point. */
+const OLD_WORDS = /\brelease\b|\bworlds?\b|\bbackups?\b|\bthe point\b|\brouter\b/i;
+
 /** The words of a single end have to be what the program says about it, and never nicer. */
 async function tellsTheTruth(page, story) {
   const about = `place ${story.place}`;
   const part = async (name) => (await page.result.locator(`[data-part="${name}"]`).innerText()).replaceAll(",", "");
   const count = (text, one) => Number(text.match(new RegExp(`(\\d+) ${one}s?\\b`))?.[1] ?? NaN);
-  const releases = (text) => [...new Set([...text.matchAll(/release (\d)/g)].map((found) => `release-${found[1]}`))];
+  const releases = (text) => [...new Set([...text.matchAll(/the (old|new) (?:app|one)\b/g)].map((found) => ({ old: "release-1", new: "release-2" })[found[1]]))];
   const [sentence, died, repair, after] = [await part("sentence"), await part("died"), await part("repair"), await part("after")];
   const { saves } = story, lost = saves.lost.length;
 
@@ -146,7 +149,7 @@ async function tellsTheTruth(page, story) {
 
   assert.deepEqual(releases(died), [story.died.release], about);
   for (const [text, found] of [[died, story.died], [after, story.after]]) {
-    assert.deepEqual(["app machine", "test world", "snapshot"].map((one) => count(text, one)), [found.machines, found.test_worlds, found.snapshots], `${about}: ${text}`);
+    assert.deepEqual(["app machine", "test cop(?:y|ie)", "snapshot"].map((one) => count(text, one)), [found.machines, found.test_worlds, found.snapshots], `${about}: ${text}`);
   }
   const half = story.died.half_done.map((kind) => kind.split("/").at(-1));
   assert.equal(died.includes("Nothing was half done"), !half.length, `${about}: ${died}`);
@@ -159,9 +162,10 @@ async function tellsTheTruth(page, story) {
     assert.deepEqual(releases(line), [release], `${about}: ${line}`);
   }
 
+  assert.doesNotMatch(await page.tab.locator("main").innerText(), OLD_WORDS, about);
   const did = (when, what) => story.repair.filter((one) => one[0] === when && one[1] === what).length;
   assert.equal(repair.includes("Put the live database back"), did("after", "go_back") > 0, `${about}: ${repair}`);
-  assert.equal(Number(repair.match(/Made (\d+) test world/)?.[1] ?? 0), did("after", "copy_world"), `${about}: ${repair}`);
+  assert.equal(Number(repair.match(/Made (\d+) test cop(?:y|ies)\b/)?.[1] ?? 0), did("after", "copy_world"), `${about}: ${repair}`);
   assert.equal(Number(repair.match(/(\d+) more place/)?.[1] ?? 0), story.repair.length, `${about}: ${repair}`);
 }
 const inView = ({ x, y, width, height }, [wide, high]) => x >= 0 && y >= 0 && x + width <= wide && y + height <= high;
