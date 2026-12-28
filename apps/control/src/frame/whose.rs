@@ -94,10 +94,11 @@ fn label(words: Option<&WishWords>, made_by: Option<&str>) -> String {
         || "Your version".to_owned(),
         |name| format!("<bdi>{}</bdi>'s change", escape(&short(name))),
     );
+    // In a piece of its own, or the row puts its gap between the name and the "'s".
     let says = match words.map(|words| short(words.as_str())) {
         None => "The normal app".to_owned(),
-        Some(words) if words.is_empty() => whose,
-        Some(words) => format!("{whose}: <bdi>{}</bdi>", escape(&words)),
+        Some(words) if words.is_empty() => format!("<span>{whose}</span>"),
+        Some(words) => format!("<span>{whose}:</span> <bdi>{}</bdi>", escape(&words)),
     };
     format!("<p class=\"whose\">{says}</p>")
 }
