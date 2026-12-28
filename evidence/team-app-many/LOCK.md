@@ -171,9 +171,33 @@ It was on 28 December 2026, from commit 7049eba1. `measure together` waited from
 
 **What it doesn't say**
 
-- **Where the rest of the time goes.** The plan names what keeps presses apart: 4 PHP processes in each container, containers in which versions take turns, 16 connections. We haven't measured which of them it is.
+- **Where the rest of the time goes.** `waiting.py` doesn't look at that. We counted it afterwards, from the same log ([below](#where-the-rest-of-a-press-goes)).
 - **How it is with more saves at once than here.** While everybody worked, the lock was taken for up to 66 % of the time. With more containers and connections it can be more, and we haven't tried that.
 - **Anything about virtax.** The database there is on another disk and another machine.
 - It is one run, so there is no spread.
 
 **What follows:** saves wait for each other, and in this run nothing was lost by it. How much shorter a press would be with a lock for each team can't be said from this run.
+
+## Where the rest of a press goes
+
+**In this run, nearly all of it was the wait for one of the four PHP processes of the normal app.** 44 of the 60 people have that app, they press at the same moment, and it is one container. We asked this after the run, and counted it on 28 December 2026 from the log of the third try. Nothing ran again for it.
+
+A press is two pages: the save, and the page that comes after it. A move that is refused is one. `control` looks at the person before it lets a page through to the app, and the page's first question is who the person is. Between these two the page waits:
+
+| Median of a press | Presses | All | Before its pages begin | Its pages run |
+|---|---|---|---|---|
+| Task, normal app | 220 | 267 ms | 238 ms | 23 ms |
+| Move, normal app | 220 | 116 ms | 97 ms | 12 ms |
+| Comment, normal app | 220, each twice at once | 492 ms | 458 ms | not known |
+| Tick, `waiting-for` | 40 | 44 ms | 12 ms | 24 ms |
+
+- **Its part:** 88 % of the time of a new task in the normal app was before its pages, 82 % of a move, and 92 % of a comment. Starting PHP and connecting to it is in that too. For those who tick, that and everything else took 12 ms for both pages: they have a container of their own.
+- **Why we say that it is this queue:** in the ten moments with tasks and moves, never more than 4 pages of the normal app ran at once. In the five moments with ticks, up to 8 pages of `waiting-for` ran at once, each in its own container, through the same `control` and the same database.
+- **It is concluded, and not seen.** Apache doesn't log who waits in front of it. A run with 8 processes would show it: the wait should be about half. We haven't done that.
+- **It isn't only the test.** The app's own settings say four processes (`guests/team-app/config/apache.conf`), and on virtax the normal app is one machine with them too. The times there are not measured.
+- **For `busy-people` and `paste-a-list` the wait has another reason too:** four versions share a container here and take turns, which is our test.
+- This doesn't say that more processes would help: a page may take 64 MiB, and the machine has 256.
+
+      evidence/team-app-many/pages.py evidence/team-app-many/results/together-pages.jsonl
+
+`results/together-pages.jsonl` has one line for each page. `pages.py` made it from `together.jsonl` and the log of Postgres, which is too large to keep here (67 MB).
