@@ -63,7 +63,6 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
 #tip { position: absolute; left: 0; top: 0; z-index: 6; width: 260px; padding: 9px 12px 10px; background: var(--on-earth); color: var(--on-sky); border-radius: 8px; font-size: 14.5px; line-height: 1.3; pointer-events: none; }
 .go { margin-top: 22px; background: var(--on-sky); color: var(--sky); border: 0; border-radius: 10px; padding: 13px 20px 14px; font-weight: 640; font-size: 18px; cursor: pointer; }
 .go:hover { background: #2b3661; }
-.go.after-paper { margin-top: 200px; }
 .app { position: absolute; left: 0; top: 0; border-radius: 12px; background: white; box-shadow: 0 0 0 1.5px var(--on-sky); overflow: hidden; display: flex; flex-direction: column; }
 .app figcaption { flex: none; height: 38px; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 14px; font-size: 16px; font-weight: 640; background: var(--whose, var(--everyone)); color: var(--on-sky); white-space: nowrap; }
 #whose { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -122,8 +121,10 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
 .views input:checked + span { background: var(--on-earth); color: var(--earth); }
 .views input:focus-visible + span { outline: 3px solid var(--on-earth); outline-offset: 2px; }
 #origin { grid-column: 1 / -1; font-size: 14px; color: var(--on-earth-quiet); }
+#above.tight { top: 72px; }
+#below.tight p { font-size: 17px; }
+.ground.bare span { visibility: hidden; }
 .tight .go { margin-top: 12px; padding: 9px 16px 10px; font-size: 16px; }
-.tight .go.after-paper { margin-top: 118px; }
 .tight #see.lead { margin-top: 0; }
 .go.soon { animation: soon 1.5s ease-in-out infinite; }
 @keyframes soon { 50% { box-shadow: 0 0 0 7px rgb(27 35 64 / .16); } }
@@ -133,13 +134,18 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
 .pair > div + div { border-left: 3px solid var(--on-sky); }
 .pair .kept { position: absolute; left: -286px; top: -100px; width: 1280px; }
 #test-now { font-weight: 640; margin-top: 10px; }
+@media (max-width: 1250px) {
+  #steps li:not([aria-current]) { display: none; }
+  .tight #see.lead { font-size: 17px; line-height: 1.3; }
+}
 @media (max-width: 900px) {
   .more { display: none; }
+  #above.tight { top: 52px; }
+  #test-now { padding-right: 112px; }
   .pair { grid-template-columns: 480px 480px; }
   .pair b { padding: 20px 14px 16px; }
-  .pair .kept { left: -740px; top: -330px; }
+  .pair .kept { left: -740px; top: -478px; }
   #below { box-shadow: 0 -14px 0 var(--earth); }
-  .tight .go.after-paper { margin-top: 106px; }
   body { font-size: 16px; }
   #above { top: 52px; }
   #see { font-size: 18px; }
@@ -155,7 +161,6 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
   .into.named { padding: 0 9px 1px; font-size: 14px; }
   .into.named span { display: none; }
   .into.named i { display: inline; }
-  .go.after-paper { margin-top: 122px; }
   .bar { padding-block: 16px; }
   .words { width: auto; right: 16px; }
   .words p { font-size: 17px; }
@@ -174,3 +179,4 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
   .app figcaption button { font-size: 13px; padding: 0 8px; height: 26px; }
   #origin { grid-column: auto; font-size: 12.5px; line-height: 1.25; align-self: center; }
 }
+@media (max-width: 379px) { h1 { font-size: 28px; } }

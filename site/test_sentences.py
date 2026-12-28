@@ -1,0 +1,156 @@
+"""Holds each sentence of the first screen against the file that it comes from: `python3 site/test_sentences.py`.
+
+A sentence of src/story.ts or src/zoom.ts that is not in SENTENCES is an error, so nobody can change one without looking at its source.
+`{}` stands for what the page takes from src/story.json (test_story.py). A source is a file and a pattern that has to be in it."""
+import re
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+WISH = "evidence/golden-1/results/golden-1-2026-12-25-065015"
+RUN = "evidence/golden-2/results/golden-2-2026-12-25-072530"
+SAID, STEPS, UPDATE = f"{WISH}.txt", f"{RUN}-steps.txt", f"{RUN}.txt"
+MIRA, IONA, CAI, ELIA = "missed-deadlines", "put-away", "this-week", "handed-in"
+SPEC = "docs/specs/05-update-tester.md"
+ONE_FAILED = r"this-week: try {}, .*last failure .*\"/new-assignment\""
+
+
+def ok(words):
+    return rf"^ +ok  {words}"
+
+
+SENTENCES = {
+    # The wish (golden path 1)
+    "Everybody has the same school app. Iona, a parent, wants one thing more from it.": [(SAID, ok("everybody is on the main app, and nobody tries anything: wanted and got '0'"))],
+    "One machine runs the app for everybody. Another one keeps the data.": [(SAID, r"^ +machines, disks, networks, points: 2 2 2 2$")],
+    "Iona’s app stays as it is while the wish is built.": [(SAID, ok("parent-1 still uses the main app, and tries exactly their wish"))],
+    "The AI writes a test before any code. On the app of today the test has to fail, and it does: {}.": [
+        (f"{WISH}/control.said", r'(?s)prompt="wish-check".*?prompt="wish-code"'), (SAID, r"the own test of parent-1's wish, without the change: red, and there was no link \"This week\""), ("docs/specs/04-wish-builder.md", r"\*\*Test the check first,\*\* on the version without the wish")],
+    "Nobody else’s app has changed.": [(SAID, ok("nobody else's row has changed"))],
+    "Now it writes the code: one new page. The same {} steps run on two fresh copies, and pass on both.": [
+        (SAID, ok(r"parent-1 tries the files that passed the test \(pages/this-week\.php\): wanted and got 'yes'")), (SAID, ok("the wish's own test ran twice with this change, and passed both times: wanted and got 'true true'"))],
+    "The wish is ready. Iona tries it, and the real app stays as it is.": [(SAID, ok("during the trial: parent-1 has the normal app"))],
+    "A snapshot of the finished machine, and a fork of it that belongs to Iona.": [("site/test_sentences.py", "class TheTrial")],
+    "Iona keeps it. From now on this is Iona’s app, and nobody else’s has changed.": [(SAID, ok('parent-1 pressed "Keep it", and the page says "This is your app now"'))],
+    "Nothing is built again: what Iona keeps is what Iona tried.": [("site/test_sentences.py", "class TheTrial")],
+    # The update (golden path 2)
+    "Now four people, each with a wish of their own. Then the app itself gets a new release.": [(UPDATE, r"^== four people have a version, and one has none")],
+    "Each version runs in a machine of its own. All of them share one live database.": [(UPDATE, r"^ +memory, before the update: 6 machines"), (UPDATE, ok("there is one database: no test world is left: wanted and got '1'"))],
+    "People go on working. No save is refused.": [(UPDATE, ok("nobody who saved during the copy was refused: wanted and got '0'")), (UPDATE, ok("no save was refused in the whole run: wanted and got '0'"))],
+    "Saves wait for a moment while virtax takes a snapshot of the running database, with its memory.": [(UPDATE, r"^ +a save during the copy waited \d+ ms at most"), ("crates/updates/src/copy/mod.rs", r"A copy begins with the memory of the live database")],
+    "Still the old app, for everybody.": [(UPDATE, ok("parent-2 still sees their old version")), (UPDATE, ok("teacher-2 had each release once, in this order: wanted and got 'old new'"))],
+    "The new release goes first, without any wish: on a small test school, then on forks of that snapshot. If it failed, all would stop here.": [("site/test_sentences.py", "class TheNewRelease"), (SPEC, r"If the plain new app fails the owner's own checks, the update stops there\.")],
+    "Élia goes on with the old app.": [(UPDATE, ok("pupil-3 still sees their old version"))],
+    "Élia’s wish fits the new release by itself. To be sure, the same clicks run in five worlds side by side.": [(UPDATE, ok(f"{ELIA}: git moved it, and nobody asked the AI: wanted and got 'carried_over 1'")), (SPEC, r"The comparison has five test worlds at the same time")],
+    "Mira goes on with the old app.": [(UPDATE, ok("teacher-1 still sees their old version"))],
+    "Git moves Mira’s change without a conflict, and Mira’s page breaks all the same. Nobody has seen it, because it broke on a fork.": [
+        (STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":1,.*"how":"carried_over"'), (UPDATE, rf'{MIRA}: try 2, .*last failure .*"status":502'), (UPDATE, ok("nobody saw a broken page: of those who look, and of those who save: wanted and got '0 0'"))],
+    "The AI writes the change again. Now its test passes, but the pages look different. That question goes to the owner.": [
+        (STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, rf'{MIRA}: try 2, \{{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"\}}'), (UPDATE, rf"Migrated asks-the-owner {MIRA} {IONA}$")],
+    "Iona goes on with the old app.": [(UPDATE, ok("parent-1 still sees their old version"))],
+    "Iona’s wish no longer fits, so the AI writes it again. Its test passes, and here too the pages look different: a second question for the owner.": [
+        (STEPS, rf'^\d+ {IONA} \{{"tries":\{{"parent":null,"number":1,.*"how":"rebuilt"'), (UPDATE, rf'{IONA}: try 1, \{{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"\}}')],
+    "Cai goes on with the old app.": [(UPDATE, ok("parent-2 still sees their old version"))],
+    "Cai’s wish fails three times. Our own test looks for a label that the release has renamed.": [
+        (UPDATE, ONE_FAILED.format(2)), (UPDATE, ONE_FAILED.format(3)), (UPDATE, rf'{CAI}: try 3, \{{"own_check":"failed"\}}'), ("docs/KNOWN.md", r"looked for a label that the release had renamed")],
+    "Everybody still has the old app.": [(UPDATE, ok("teacher-1 still sees their old version"))],
+    "What if a wish can’t come along? The old versions of Cai, Mira and Iona are tried beside the new data, in four worlds each. All three are safe.": [
+        ("site/test_sentences.py", "class TheOldVersions"), *((UPDATE, rf"{name}: try \d, .*, old one safe,") for name in (CAI, MIRA, IONA))],
+    "Mira’s and Iona’s pages look different in the new release. Toma runs this app, and is asked: “{}”": [(UPDATE, rf'{MIRA}: asked "Is the new page fine\?"'), (UPDATE, rf'{IONA}: asked "Is the new page fine\?"'), (UPDATE, ok('the owner presses "Begin" on their page'))],
+    "Our code may not decide this. It showed {} pairs of pages for each wish. In this run a test program said yes, also to pages that it had not been shown.": [(UPDATE, rf"{MIRA}: asked .* 4 pairs of pages with content, said yes, also to what was not shown"), (UPDATE, rf"{IONA}: asked .* 4 pairs of pages with content, said yes, also to what was not shown")],
+    "Three wishes came along. Cai keeps the old version, and it still works.": [*((UPDATE, ok(f"{name}: did it come along: wanted and got 'yes'")) for name in (ELIA, MIRA, IONA)), (UPDATE, ok(f"{CAI}: did it come along: wanted and got 'no'")), (UPDATE, ok("parent-2 sees: wanted and got 'page old-with-wish-says-nothing'"))],
+    "Everybody moves at one moment, or nobody does. Only the live database says whether it has happened.": [("crates/updates/src/switch/mod.rs", r"everybody goes to the new release at one moment, or nobody does"), ("crates/updates/src/switch/mod.rs", r"Only the live database can say whether the switch happened")],
+    # Closer looks
+    "Somebody opens the app. Our server knows who it is, and looks up which version is theirs.": [("docs/specs/03-router.md", r"look up the version again, get a lease on a machine, and sign the pass")],
+    "The page is asked for in that version’s machine, with a signed pass for this person, this version and this one page.": [("docs/specs/02-data-service.md", r"The router signs it when it \*\*forwards\*\* a page request"), ("docs/specs/02-data-service.md", r"\| person, version, epoch \|")],
+    "The machine has no key, no way to the internet and no way to the data, except to ask us with that pass.": [("docs/ARCHITECTURE.md", r"It has no route to the database, to the internet or to other VMs"), ("CLAUDE.md", r"No secrets inside a version's VM")],
+    "When the page is done, the pass ends. A pass that is kept for later is worth nothing.": [("docs/specs/01-fleet.md", r"its pass ends with the page request")],
+    "A version’s machine wants data. The code in it was written by an AI and read by nobody, so what it says of itself counts for nothing.": [("CLAUDE.md", r"The guest is hostile: it runs AI-written code\. What it reports is a claim")],
+    "The doorman asks virtax which machine has this address.": [("apps/doorman/src/door.rs", r"who is it, read the whole request,")],
+    "It reads the whole request, and asks virtax again. A new machine can get the address of a removed one.": [("apps/doorman/src/door.rs", r"(?s)read the whole request,\n//! who is it now"), ("apps/doorman/src/door.rs", r"because addresses are used again")],
+    "Only if both answers are the same does it pass the request on, with the name of the machine.": [("apps/doorman/src/door.rs", r"who is it now, pass it on")],
+    "Our server compares that name with the pass. On virtax a hostile version tried six ways to another person’s data, and got nothing.": [("evidence/golden-3/README.md", r"It tries six ways to get data that isn't theirs\. All six have to\nfail")],
+    "People go on saving. For a moment our server holds the saves back: {} waited in this run, and none was refused.": [(UPDATE, ok("nobody who saved during the copy was refused: wanted and got '0'"))],
+    "virtax takes a point of the running database: its disk, its memory, its open connections and locks.": [("spikes/live/README.md", r"They stay, and they hold their locks")],
+    "The answer comes before the memory is taken. In one test, saves sent up to 127 ms later were in the copies. So we let nobody save until the point is ready.": [("spikes/live/README.md", r"Saves sent \*\*up to 127 ms\*\* after the call returned are in the copies"), (SPEC, r"The capture call returns before the memory is taken")],
+    "Then everything goes on. {} of the {} test worlds in this run began as a fork of this one point.": [("site/story.py", "worlds_of_the_live_data")],
+    "The old app runs twice. Whatever differs between these two is only noise.": [(SPEC, r"(?i)noise")],
+    "The old app with Mira’s wish shows what the wish adds.": [("site/story.py", r'FIVE = \("old", "old", "old\+wish", "new", "new\+wish"\)')],
+    "The new app shows what the release changes for everybody. Marked in red: a new line in the menu, “Upcoming work”.": [("site/src/marks.json", r'"everyone-after":.*"says": ?"Upcoming work"')],
+    "The new app with the wish has to show both. Marked in red: the words that Mira’s old page didn’t have. Here the rest looked different, so the owner was asked.": [("site/src/marks.json", r'"mira-after":.*"says": ?"Due date and time: '), (UPDATE, rf'{MIRA}: try 2, .*"comparison":"looks_different"')],
+    "It still makes mistakes. Of 20 harmless changes that we planted, it stopped 7, and it asked a person about 12 more.": [("evidence/faults/README.md", r"The comparison stops 7 of 20 harmless changes by mistake, and asks a person about 12 more"), ("README.md", r"7 of 20 harmless changes were stopped by mistake, and a person is asked about 12 more")],
+    "Pages and saves are held. The live database stands still, and virtax takes a point of it. That is the way back.": [("crates/updates/src/switch/steps.rs", r'(?s)"hold pages".*"pause saves".*"stand still".*TAKE_THE_POINT'), ("crates/updates/src/switch/mod.rs", r"Until the switch, everything can be taken back")],
+    "The data are changed to the new release while everybody waits.": [("crates/updates/src/switch/steps.rs", r'(?s)"hold pages".*"change the database".*"let saves in"')],
+    "One transaction in the live database says which release is live and who has which version. It counts for everybody at once.": [("crates/updates/src/switch/mod.rs", r"one transaction in the\n//! live database")],
+    "Saves and pages are let in again: {} saves waited in this run, and none was refused.": [(UPDATE, r"^ +a save during the switch waited \d+ ms at most, saved \d+, given back 0, refused 0, unknown 0$")],
+    "If our server dies in the middle, only the live database can say whether the switch has happened. Then it goes on, or back.": [("crates/updates/src/switch/mod.rs", r"so that a crash at any moment leaves something to go on")],
+}
+
+
+def on_the_page():
+    """The sentences of the page, as they stand in its source."""
+    found = []
+    for name in ("story.ts", "zoom.ts"):
+        text = (HERE / "src" / name).read_text(encoding="utf-8")
+        for quote, words in re.findall(r"\b(?:see|behind|says): (['`])(.+?)\1(?=,\n| \}|, lit)", text):
+            found.append(re.sub(r"\$\{.+?\}(?!\])", "{}", words) if quote == "`" else words)
+    return found
+
+
+class Sentences(unittest.TestCase):
+    def test_each_has_a_source_and_no_source_is_left_over(self):
+        page = on_the_page()
+        self.assertGreater(len(page), 50)
+        self.assertEqual(sorted(set(page) - set(SENTENCES)), [], "without a source")
+        self.assertEqual(sorted(set(SENTENCES) - set(page)), [], "not on the page any more")
+
+    def test_each_source_says_it(self):
+        for sentence, sources in SENTENCES.items():
+            for file, pattern in sources:
+                with self.subTest(sentence=sentence, file=file):
+                    self.assertIsNotNone(re.search(pattern, (ROOT / file).read_text(encoding="utf-8"), re.M), pattern)
+
+
+class FromTheLedger(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(HERE))
+        import story
+        cls.story = story
+
+
+class TheTrial(FromTheLedger):
+    def test_the_trial_and_the_kept_version_are_forks_of_one_point(self):
+        """Lines 34 to 40: publish makes a point, the trial is a fork of it, and so is what the person keeps."""
+        _, listed = self.story.operations(ROOT / WISH / "live.ledger")
+        at = {op["at"]: op for op in listed}
+        self.assertEqual([at[n]["kind"] for n in (34, 38, 39, 40)], ["try-wish", "fleet/publish", "fleet/fork", "fleet/fork"])
+        self.assertEqual(set(at[39]["points"]), set(at[40]["points"]))
+        self.assertEqual(len(set(at[39]["points"])), 1)
+        self.assertNotIn(at[39]["points"][0], at[38]["points"], "the point that publish began from is another one")
+
+
+class TheNewRelease(FromTheLedger):
+    def test_first_the_test_school_then_forks_of_the_live_data(self):
+        """Lines 17 to 24: the school is made, one world has it, and three are forks of the snapshot."""
+        _, listed = self.story.operations(ROOT / f"{RUN}.ledger")
+        at = {op["at"]: op for op in listed}
+        point = self.story.point_of(at[15])
+        self.assertEqual(at[17]["kind"], "updates/school")
+        self.assertEqual([point in at[n]["points"] for n in (19, 21, 23, 24)], [False, True, True, True])
+
+
+class TheOldVersions(FromTheLedger):
+    def test_four_worlds_for_each_of_three(self):
+        """Lines 190 to 211: Cai's old version, then Mira's, then Iona's. Élia's was not tried: that wish needed nobody's yes."""
+        update = self.story.the_update()
+        first = {line["from"]: line["whose"] for line in update["machines"] if line["role"] == "old+wish"}
+        whose = [first[at] for at, name in update["tests"] if name == "old version"]
+        self.assertEqual(whose, ["cai"] * 4 + ["mira"] * 4 + ["iona"] * 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

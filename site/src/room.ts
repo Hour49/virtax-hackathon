@@ -63,7 +63,7 @@ export class Room {
     }
     // The snapshot is there from the copy on until the update clears up.
     const taken = run === 'update' && m.op > update.places.copy + 0.3 && m.op < update.places.switch + 6 ? clamp((m.op - update.places.copy - 0.3) * 2) : 0; roots.snapshot = ease(taken)
-    const [body, lid] = [...this.#snapshot.children]; set(body!, { d: drum(l.drum * 1.05) }); set(lid!, { d: rim(l.drum * 1.05) }); set(this.#snapshot, { transform: `translate(${l.snapshot.x} ${l.snapshot.y})`, opacity: taken * seen }); set(this.#snapshotName, { x: l.snapshot.x + (l.wide ? 0 : lerp(0, l.drum + 40, tests)), y: l.snapshot.y + (l.wide ? l.drum * 1.05 + 20 : lerp(l.drum + 20, 5, tests)), opacity: taken * seen })
+    const [body, lid] = [...this.#snapshot.children]; set(body!, { d: drum(l.drum * 1.05) }); set(lid!, { d: rim(l.drum * 1.05) }); set(this.#snapshot, { transform: `translate(${l.snapshot.x} ${l.snapshot.y})`, opacity: taken * seen }); set(this.#snapshotName, { x: l.snapshot.x + (l.wide ? 0 : lerp(0, l.drum + 40, tests)), y: l.snapshot.y + (l.wide ? l.drum * 1.05 + 20 : lerp(l.drum + 20, 5, tests)), opacity: taken * seen * (l.wide || l.ground < l.H * 0.3 ? 1 : 0) })
     const worlds = new Map<number, Alive[]>(); for (const a of now) if (a.machine.world > 0) worlds.set(a.machine.world, [...(worlds.get(a.machine.world) ?? []), a])
     const five = m.beat.who && run === 'update' ? update.people[m.beat.who].five.find(([a, b]) => m.op >= a! - 0.2 && m.op < b! + 5.9) : undefined, first = five ? all.find((x) => x.from === five[0])?.world ?? 0 : Math.min(...worlds.keys()), dim = lerp(0.35, 1, tests)
     for (const [id, inside] of worlds) {

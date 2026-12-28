@@ -30,8 +30,8 @@ export const PARTS: Record<Zone, Part> = {
     { says: 'It still makes mistakes. Of 20 harmless changes that we planted, it stopped 7, and it asked a person about 12 more.', lit: [0, 1, 2, 3, 4] }] },
   switch: { title: 'The switch', p: indexOf('switch') + 0.12, scale: 1.45, code: 'crates/updates/src/switch/mod.rs', raw: RAW, at: (l) => ({ x: l.store.x, y: (l.app + l.data) / 2 }), steps: [
     { says: 'Pages and saves are held. The live database stands still, and virtax takes a point of it. That is the way back.', lit: 'store' },
-    { says: 'The data are changed to the new release, under one lock.', lit: 'store' },
-    { says: 'One line in the live database says which release is live and who has which version. It changes for everybody at once.', lit: 'store' },
+    { says: 'The data are changed to the new release while everybody waits.', lit: 'store' },
+    { says: 'One transaction in the live database says which release is live and who has which version. It counts for everybody at once.', lit: 'store' },
     { says: `Saves and pages are let in again: ${update.saves_in_the_switch} saves waited in this run, and none was refused.`, lit: 'live' },
-    { says: 'If our server dies in the middle, only that line says whether the switch has happened. Then it goes on, or back.', lit: 'store' }] },
+    { says: 'If our server dies in the middle, only the live database can say whether the switch has happened. Then it goes on, or back.', lit: 'store' }] },
 }

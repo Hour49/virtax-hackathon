@@ -1,0 +1,31 @@
+# The website
+
+One story in two views: "What you see" is the app, "Behind it" is what runs at the same moment. It plays two stored runs on virtax. No server is needed: it is a folder of files.
+
+    cd site && npm ci --ignore-scripts
+    npm run build                     # types, then dist/
+    npx vite preview --port 4177      # look at it
+
+## Where everything comes from
+
+- `story.py` makes `src/story.json` from the ledgers and outputs of two runs: `golden-1-2026-12-25-065015` (one wish, from the sentence to "Keep it") and `golden-2-2026-12-25-072530` (the update). `story.py --check` says whether the file is still what they give.
+- A place on the time line is a line of the ledger. It is an order and never a time, because the runs' own files say that their times are not for publishing.
+- Each pulse is a page that a test program opened in the run. The clicks in the five worlds are drawn: the run kept no list of them.
+- The pages in the window and in the machines are the ones that the run kept (`src/pages`, `public/mini` by `minis.mjs`). In a plain test world it is the page of Toma, who has no wish, because the run kept no page of a test world.
+- **Every sentence of the first screen has its source in `test_sentences.py`.** A new or changed sentence without one is a failed test.
+
+## Tests
+
+    python3 site/test_story.py        # story.py on changed copies of the runs: each rule refuses
+    python3 site/test_sentences.py    # each sentence against its file
+    CH=... FF=... node check.mjs [OUT]
+
+Both Python tests run in CI. `check.mjs` is by hand: it serves `dist/` with the headers of `public/_headers`, goes through all steps and views in Chromium and Firefox at 1440, 1024, 390 and 360 pixels, and looks for errors, blocked files, words that lie on each other or leave the screen, contrast under AA, keys, lost focus, reduced motion, and whether the story starts and stops as it should. `CH` and `FF` are the browsers of Playwright. `motion.mjs measure OUT` counts frames and bytes, `look.mjs` takes pictures.
+
+It doesn't see words inside the drawing (SVG and canvas). Look at those yourself.
+
+## The film and the page
+
+They share the shapes and `src/tokens.json`. `#p=10.6&view=behind` in the address opens a moment, and `dispatchEvent(new CustomEvent('go', { detail: 10.6 }))` goes there.
+
+`src/fonts/dots.py` made our Familjen Grotesk from the published one: the dots of i and j are a little higher, because on Linux "Behind it" read "BehInd It" at 15 and 16 pixels.
