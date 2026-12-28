@@ -93,12 +93,12 @@ export CONTROL_CLAUDE_ADDRESS=nobody@example.test
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
-wish() { # CASE TEST
+wish() { # CASE TEST. For `update` and `package-people` no test: the program of the live run
     local its=$work/$1 code=0
     part="the $1 answers"
     echo "== $part"
     # With a name that it doesn't have, the program would run nothing and end well.
-    if [ "$("$test_program" --ignored --exact "$2" --list --format terse)" != "$2: test" ]; then
+    if [ $# = 2 ] && [ "$("$test_program" --ignored --exact "$2" --list --format terse)" != "$2: test" ]; then
         echo "there is no test $2" >&2
         return 1
     fi
@@ -128,10 +128,14 @@ wish() { # CASE TEST
             ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: $cap, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
+    case $first in comes | people) # for the program of the live run: the system chooses its two ports
+        jq '.public_address = "127.0.0.1:0" | .data_address = "127.0.0.1:0"' "$its/live.json" >"$its/free.json"
+        mv "$its/free.json" "$its/live.json" ;;
+    esac
     if [ "$first" = comes ]; then
-        "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$test_program" "$2" "$updater" &
+        "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$live_program" "$updater" &
     elif [ "$first" = people ]; then
-        "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$test_program" "$2" &
+        "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$live_program" &
     else
         CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 "$longest" "$test_program" --ignored --nocapture --exact "$2" &
     fi
@@ -140,15 +144,20 @@ wish() { # CASE TEST
     program=''
     return "$code"
 }
+example() { # NAME: its path
+    local path
+    path=$(cargo build -q --locked -p control --example "$1" --message-format=json-render-diagnostics |
+        jq -r --arg name "$1" 'select(.reason == "compiler-artifact" and .target.name == $name and .executable).executable')
+    [ -x "$path" ] && echo "$path"
+}
+case $first in comes | people) live_program=$(example golden-1-live) ;; esac
 if [ "$first" = comes ]; then
-    updater=$(cargo build -q --locked -p control --example golden-2-live --message-format=json-render-diagnostics |
-        jq -r 'select(.reason == "compiler-artifact" and .target.name == "golden-2-live" and .executable).executable')
-    [ -x "$updater" ]
-    for case in $CASES; do wish "$case" a_wish_goes_through_an_update_while_the_script_asks; done
+    updater=$(example golden-2-live)
+    for case in $CASES; do wish "$case"; done
     exit
 fi
 if [ "$first" = people ]; then
-    wish people a_wish_goes_through_an_update_while_the_script_asks
+    wish people
     exit
 fi
 if [ "$first" = package ]; then

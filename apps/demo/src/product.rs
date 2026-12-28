@@ -271,7 +271,11 @@ impl Product {
         let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
         let header = HeaderValue::from_str(&doorman).map_err(text)?;
         let data = Data {
-            endpoint: Arc::new(DataEndpoint::new(Secret::new(doorman), mounted.access)),
+            endpoint: Arc::new(DataEndpoint::new(
+                Secret::new(doorman),
+                mounted.access,
+                None,
+            )),
             key: header,
             limits: LIMITS,
         };

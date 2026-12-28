@@ -295,7 +295,7 @@ impl Stage {
         let key = Secret::new(PASS_KEY);
         let (store, books) = (slow.clone(), ledger.clone());
         let access = Arc::new(Access::new(key, clock.clone(), books, store, vec![]));
-        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone(), None);
         *guest.data.lock().unwrap() = Some(Arc::new(endpoint));
         let mut settings = Settings::new(school_time());
         change(&mut settings);

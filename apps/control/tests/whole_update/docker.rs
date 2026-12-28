@@ -40,7 +40,7 @@ fn is_paused(name: &str) -> bool {
 
 fn note(all: &Mutex<Vec<Still>>, name: &str, still: Still) {
     let (whole, copy) = (still.whole.as_millis(), still.copy.as_millis());
-    println!("{name} stood still for a point: {whole} ms, the copy took {copy}");
+    eprintln!("{name} stood still for a point: {whole} ms, the copy took {copy}");
     all.lock().unwrap().push(still);
 }
 

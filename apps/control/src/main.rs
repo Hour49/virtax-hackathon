@@ -2,7 +2,6 @@
 
 use control::frame::{StartSteps, Starting};
 use control::router;
-use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell, Waiting};
 use control::shell::settings::{Outside, Settings, SettingsError};
@@ -120,6 +119,7 @@ async fn run() -> Result<(), StartError> {
         _ = interrupt.recv() => return Ok(()),
     };
     waiting.stop().await;
+    let endpoint = parts.data_endpoint();
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
@@ -127,9 +127,7 @@ async fn run() -> Result<(), StartError> {
         },
         Entrance {
             door: Box::new(data),
-            site: Arc::new(
-                DataEndpoint::new(parts.doorman_key, parts.access).with_app(parts.contract),
-            ),
+            site: Arc::new(endpoint),
         },
         parts.work,
         settings.limits,

@@ -7,7 +7,6 @@ mod browser;
 
 use browser::Browser;
 use control::frame::{StartStep, StartSteps};
-use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
 use control::shell::site::Public;
@@ -155,13 +154,14 @@ impl Server {
         let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = door.local_addr().unwrap();
         let parts = self.starts(self.real(), address.port()).await.unwrap();
+        let endpoint = parts.data_endpoint();
         let public = Entrance {
             door: Box::new(door),
             site: Arc::new(Public::new(&self.settings.host, parts.sites)),
         };
         let data = Entrance {
             door: Box::new(TcpListener::bind("127.0.0.1:0").await.unwrap()),
-            site: Arc::new(DataEndpoint::new(parts.doorman_key, parts.access)),
+            site: Arc::new(endpoint),
         };
         let shell = Shell::start(public, data, parts.work, self.settings.limits);
         Open { address, shell }

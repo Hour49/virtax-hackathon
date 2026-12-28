@@ -730,7 +730,7 @@ check the README itself, so `scripts-test/run` turns red with it.
 
 ```bash
 evidence/check-readme [--root DIR]      # DIR/README.md against the files below DIR. Without it: this repository
-evidence/check-readme --page INDEX.html # a built front page too. With "-" from a pipe: curl -s https://wishtree.bogdantruta.com | evidence/check-readme --page -
+evidence/check-readme --page INDEX.html # a front page that evidence/site/fill.py has built, too. With "-" from a pipe
 ```
 
 - **A number** is written in digits, or is one of the words one to ten, sixty and twice, in a cell of that table. Not the ones in the address of a link, and not
@@ -768,12 +768,15 @@ yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the 
 
 **Not compared, and written in words:** that two of the seven false alarms come from a page that is new in the release. That is a judgement and stands in no raw file. And that the page of #334 met one of its three conditions: the script that judged it is only in the branch of #334 (`evidence/faults/README.md`).
 
+**The front page here is the one of `evidence/site`,** which was online until 28 December 2026. The one that is online now is made in `site/`, and its numbers are held by `site/story.py --check`,
+`site/below.py --check` and `site/test_sentences.py` ([its README](../../site/README.md)). The old one stays, because this command and the README's pictures use it.
+
 **The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 379 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
 All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
 
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
-number that it has and the one that the runs have, also when it was right on the day when it was made. It is no part of the tests of the README, because the page that is online is not in the repository: run
-it before each deploy, and after it on the page that is online.
+number that it has and the one that the runs have, also when it was right on the day when it was made. It is no part of the tests of the README, because a built page is not in the repository. It says
+nothing about the page that is online now.
 
 **The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust, about 126,000 of them tests
 and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and

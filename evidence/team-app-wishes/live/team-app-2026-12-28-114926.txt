@@ -1,0 +1,72 @@
+command:  evidence/golden-1/live.sh 
+commit:   30ca11229d4287eed1984e99abcfeea0ffff9e7b
+date:     2026-12-28T11:49:26Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 14.39 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   light jobs of ours (scripts, a browser or one container, three at most) and other programs of this computer's owner. No merge check, no build and no Rust test: this run held heavy-1 and all four build places; connections of this computer at the start: 3050, load 14.39 21.61 27.80
+
+            load of this computer, at the start: 14.39 21.61 27.80 (1, 5 and 15 minutes), 16 processors
+            the app: team-app
+== build, the images, the doorman, and the first start of control (after 0 s)
+  45532 ms  control is ready
+== three people, and the wish "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, what is due first on top." (after 93 s)
+FAILED  ravi-menonte has "Page unavailable" in the frame, and not the app: 2026-12-28T11:51:01.278Z, http://e3e7eeddcc48e9f00e8c2cc2269c02f9.localhost:18180/
+FAILED  linnea-croft has "Page unavailable" in the frame, and not the app: 2026-12-28T11:51:01.280Z, http://5f55715ea6c8202c9873a16e562dd40a.localhost:18180/
+FAILED  greta-sommerfeld has "Page unavailable" in the frame, and not the app: 2026-12-28T11:51:01.299Z, http://bf3dd6a6b97c833f5a6c63e93f0e3c7c.localhost:18180/
+FAILED  emeka-strand has "Page unavailable" in the frame, and not the app: 2026-12-28T11:51:01.300Z, http://8961552c4813264a0cc54ace99b76437.localhost:18180/
+            ravi-menonte had in a tab: http://app.localhost:18180/: The normal app Make a wish Open again You are Ravi Menonte Sign out
+            ravi-menonte had in the frame: http://e3e7eeddcc48e9f00e8c2cc2269c02f9.localhost:18180/: Skip to content Tidewater Home My tasks Projects Calendar Activity People Page unavailable You can’t do this here. Reopen the page and check your role in the team. Return home
+            linnea-croft had in a tab: http://app.localhost:18180/: The normal app Make a wish Open again You are Linnea Croft Sign out
+            linnea-croft had in the frame: http://5f55715ea6c8202c9873a16e562dd40a.localhost:18180/: Skip to content Tidewater Home My tasks Projects Calendar Activity People Page unavailable You can’t do this here. Reopen the page and check your role in the team. Return home
+            greta-sommerfeld had in a tab: http://app.localhost:18180/: The normal app Make a wish Open again You are Greta Sommerfeld Sign out
+            greta-sommerfeld had in the frame: http://bf3dd6a6b97c833f5a6c63e93f0e3c7c.localhost:18180/: Skip to content Tidewater Home My tasks Projects Calendar Activity People Page unavailable You can’t do this here. Reopen the page and check your role in the team. Return home
+            emeka-strand had in a tab: http://app.localhost:18180/: The normal app Make a wish Open again You are Emeka Strand Sign out
+            emeka-strand had in the frame: http://8961552c4813264a0cc54ace99b76437.localhost:18180/: Skip to content Tidewater Home My tasks Projects Calendar Activity People Page unavailable You can’t do this here. Reopen the page and check your role in the team. Return home
+FAILED  the people in Chromium saw what they had to: wanted '0', got '1'
+== the AI, and what is kept (after 215 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+FAILED  the AI was asked for the check, and an answer has a cost: wanted 'yes', got 'asked [], with a cost []'
+FAILED  the AI was asked for the code, and an answer has a cost: wanted 'yes', got 'asked [], with a cost []'
+      6 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+cut: /data/virtax/tmp/tmp.96OevLbkjH/build-ravi-menonte: No such file or directory
+            the own test of ravi-menonte's wish, without the change: nobody knows. With it: 
+FAILED  the own test of ravi-menonte's wish was red without the change, and green twice with it: wanted 'red, true true', got 'nobody knows, '
+cut: /data/virtax/tmp/tmp.96OevLbkjH/build-greta-sommerfeld: No such file or directory
+            the own test of greta-sommerfeld's wish, without the change: nobody knows. With it: 
+FAILED  the own test of greta-sommerfeld's wish was red without the change, and green twice with it: wanted 'red, true true', got 'nobody knows, '
+cut: /data/virtax/tmp/tmp.96OevLbkjH/build-ravi-menonte: No such file or directory
+            the owner's checks on ravi-menonte's wish, before the yes: nobody knows
+FAILED  the owner's checks ran on ravi-menonte's wish before the yes, and have a clear answer: wanted 'yes', got 'nobody knows'
+cut: /data/virtax/tmp/tmp.96OevLbkjH/build-greta-sommerfeld: No such file or directory
+            the owner's checks on greta-sommerfeld's wish, before the yes: nobody knows
+FAILED  the owner's checks ran on greta-sommerfeld's wish before the yes, and have a clear answer: wanted 'yes', got 'nobody knows'
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said: wanted and got ''
+9 checks, 7 failed, 215 s
+==> /data/virtax/tmp/tmp.96OevLbkjH/control.said <==
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=17
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=17
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=19
+ WARN control::shell::refusals: data request refused machine=mch_28979824bf0d1350dbdb error=Operation unsaid_before=17
+
+==> /data/virtax/tmp/tmp.96OevLbkjH/first.said <==
+the live database is in the machine mch_515c2f2f68012e822296
+
+==> /data/virtax/tmp/tmp.96OevLbkjH/people.said <==
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.20.0
+what everybody said and saw is in /data/virtax/scratch/vx-data/live/rest/team-app
+1798458593 INFO ready listen=10.64.255.201:80
+            load of this computer, in the end: 17.71 20.66 26.17 (1, 5 and 15 minutes), 16 processors
+FAILED, see above
+
+ended with: 1
