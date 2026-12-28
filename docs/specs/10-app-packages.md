@@ -12,7 +12,7 @@ One folder, written by the owner of the app:
 | File | What it says |
 |---|---|
 | `contract.json` | Tables, operations, and who may do what |
-| `data.json` | Invented people and rows, and the fixed time of the test worlds |
+| `data.json` | Invented people and rows, and the fixed time of the test worlds. Only in the folder of the first contract |
 | `names.json` | The links, headings and labels that the app keeps |
 | `about.md` | What the app is and what each role sees, for the questions to the AI |
 | `releases/` | As today: the source or image of each release, the owner's checks, the facts |
@@ -40,9 +40,9 @@ Whoever can write into this folder decides who sees what. It is as trusted as ou
 | `LiveStore::{read, save, read_v2, save_v2}` | Stay. Beside it is a second port, `AppStore`, with `read_app` and `save_app`, on the same store |
 | `Operation` in `crates/access`, and its recording for the comparison of an update (`watch.rs`) | Two more kinds, `ReadApp` and `SaveApp`. Every line of the decision is the same code |
 | `Role` (pupil, teacher, parent) in `crates/core`, the wish builder, the frame | Gets one more kind, `Role::Of`, with the words of a package (decision 8) |
-| `apps/control/src/shell/data_request.rs`, the addresses | With a package, `/v1/<operation>` and the two of ours |
+| `apps/control/src/shell/data_request.rs`, the addresses | With a package, `/v<number of the contract>/<operation>`, such as `/v1/tasks.list`, and the two of ours |
 | `ContractName` (`class-app-v…`) and the contract in `release.json` | Any app's name |
-| `wiring/releases.rs`, our two contracts built in | With a package, the one of the package |
+| `wiring/releases.rs`, our two contracts built in | With a package, the ones in its folders |
 | `v1/school.rs`, `contracts/seed.json`, `demo-school.json` | With a package, tables and rows come from `contract.json` and `data.json`, in the live database and in test worlds alike |
 | `wiring/school.rs` and `frame/who.rs`, whom a visitor can choose | The people of `data.json`, sorted by role |
 | The first page of a wish: "As a teacher", and an example | "As admin, guest", and no example |
@@ -78,7 +78,7 @@ One suite, `crates/testkit/src/suite/app.rs`, runs on the fake and on a real Pos
 | Nobody changes their own role: a contract that allows it is refused | The contract is accepted |
 | A row has one group at most, in the contract and in the data | The second one is not looked at |
 | One person makes 50 rows a day in a table, and 500 that come with a save | They are not counted |
-| `control` doesn't start with another `contract.json` than the one that the database was made for | The two are not compared |
+| `control` doesn't start if the tables of the live database have a contract that none of its folders has | They are not compared |
 | A trial changes no row of the app | It counts as the current version |
 | Another world is not changed | |
 | The next contract takes nothing away that an old version asks for: such a contract is refused | The contract is accepted |
@@ -93,7 +93,7 @@ Only on Postgres, with two connections: a role that is taken away while a save r
 ## Done when
 
 - [x] Every rule in the table has its test, and each was seen red with the rule off (28 December).
-- [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update still do.
+- [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update don't either, since it can have one.
 - [x] A wish on it goes from the sentence to the yes in containers (28 December).
 - [x] The same on virtax (28 December, the second of two runs. The first one failed by a mistake of ours). One wish, one yes and one no.
 - [x] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored (28 December, in containers, [the runs](../../evidence/team-app-many/README.md)).

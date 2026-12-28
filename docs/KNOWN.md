@@ -706,8 +706,8 @@ State them plainly. The README and the video script are written from this file.
     although their old version works: its check wants exact numbers. This shows that an old version can stay, and not that it usually does. We gave the people of this
     case other roles after the fifth run: the one who stays has a wish whose check the saves of the run can't disturb. The version that was built again for `paste-a-list` can do less than before, 20 lines
     at a time and not 200.
-  - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in two runs only, in containers
-    (below). The wish says "what is due first on top": its own test checked that there,
+  - Not shown on virtax: an update of this app, and many people. Many people saving at the same time is shown in containers only, with two
+    stored runs (below). The wish says "what is due first on top": its own test checked that there,
     on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
   - Nobody can share a wish in it, and the page of a wish doesn't say what the AI decided.
   - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured. In one measured
@@ -717,6 +717,8 @@ State them plainly. The README and the video script are written from this file.
     one of the four PHP processes of the normal app, which 44 people used at the same moment. A save that waits for the lock
     keeps its process, so others wait behind it: of the time in which the normal app's pages with new tasks ran, a third was that. With more
     saves at once the waiting can be longer.
+  - On its boards, the button "To review" covers a part of the name of whoever does the task. We saw it in a window 1,000 pixels wide, in both
+    releases. We leave it so until after the event: with other styles, the stored answers, pictures and update runs would be those of an older app.
   - One `control` runs one app. Several apps are several installations.
   - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
     from the shared data can't be built.
