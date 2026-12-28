@@ -1,6 +1,7 @@
 //! What the builder leaves in the log: that the test of a wish ran with its change, and what it said. And when our own side
 //! is in trouble: which wish, and what kind of trouble. Never the text of an error, because it can repeat a row, a page or
-//! what the AI wrote. One test in a process of its own: what `tracing` remembers of a line counts for all threads.
+//! what the AI wrote. Only the one of a release is there: it is about the owner's own files. One test in a process of its
+//! own: what `tracing` remembers of a line counts for all threads.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use serde_json::json;
@@ -19,6 +20,7 @@ use yours_core::ports::guest::{CommandResult, DialError, Page};
 use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::model::ModelError;
+use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
@@ -34,6 +36,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Settings};
 
 /// Stands in every error and in every answer of the AI here.
@@ -97,6 +100,8 @@ struct Setup {
     ledger: Arc<FakeLedger>,
     model: Arc<FakeModel>,
     connections: Arc<FakeConnections>,
+    /// Nobody has written the live one down.
+    releases: Arc<FakeReleases>,
     builder: Builder,
 }
 
@@ -140,14 +145,11 @@ fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&s
     let model = Arc::new(FakeModel::new(answers));
     let runs = AtomicU8::new(1);
     let checks = FakeChecks::new(move |check, _, _| {
-        judge(
-            runs.fetch_add(1, Ordering::Relaxed),
-            &broken,
-            without,
-            check,
-        )
+        let number = runs.fetch_add(1, Ordering::Relaxed);
+        judge(number, &broken, without, check)
     });
     let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
+    let releases = Arc::<FakeReleases>::default();
     let ports = Ports {
         model: model.clone(),
         checks: Arc::new(checks),
@@ -158,7 +160,7 @@ fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&s
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
-        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
+        releases: releases.clone(),
         clock,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
     };
@@ -170,6 +172,7 @@ fn setup_and_cards(codes: &[&str], broken: Broken, without: u8, cards: Option<&s
         ledger,
         model,
         connections,
+        releases,
         builder: Builder::new(ports, settings).unwrap(),
     }
 }
@@ -218,6 +221,13 @@ fn all_that_can_go_wrong() {
     let why = PLANTED.to_owned();
     refused.model.faults.next((), ModelError::Refused { why });
     refused.waits("ai-refuses");
+
+    // The wish waits until the owner has repaired it, so somebody has to read what is wrong.
+    let damaged = setup(&[ONE], None);
+    let why = "checks/pages.json is not there".to_owned();
+    let faults = &damaged.releases.faults;
+    faults.next((), ReleaseError::Damaged { why });
+    damaged.waits("release-damaged");
 
     // The database of the test world, before a run and after it.
     for (id, call) in [
@@ -272,8 +282,8 @@ fn all_that_can_go_wrong() {
     }
 }
 
-#[test]
-fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
+/// Every line that this leaves in the log.
+fn log_of(what: fn()) -> String {
     let log = Log::default();
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -281,8 +291,13 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         .with_ansi(false)
         .with_writer(move || writer.clone())
         .finish();
-    tracing::subscriber::with_default(subscriber, all_that_can_go_wrong);
-    let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    tracing::subscriber::with_default(subscriber, what);
+    String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
+}
+
+#[test]
+fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
+    let log = log_of(all_that_can_go_wrong);
     // Nothing else keeps that the test of a wish ran with its change, and what it said.
     let runs = log.lines().filter(|line| line.contains("wish=fails-once"));
     let runs = runs.filter_map(|line| line.split_once("a test ran with the change "));
@@ -298,6 +313,16 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
             "wish=ai-refuses",
             "step=\"check-1\"",
             "AI: refused the question",
+        ],
+        [
+            "WARN",
+            "release=release-1",
+            "the release cannot be used: checks/pages.json is not there",
+        ],
+        [
+            "wish=release-damaged",
+            "step=\"check-1\"",
+            "release: can't be used",
         ],
         ["wish=no-database", "step=\"check-1\"", "database: failed"],
         ["wish=not-let-go", "step=\"check-1\"", "database: failed"],
@@ -329,6 +354,10 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         let lines = log.lines().filter(has_all).count();
         assert_eq!(lines, 1, "{parts:?}:\n{log}");
     }
+    // For a first release that is as it should be. After an update, it says why a wish hears an old label.
+    let not_there = "INFO yours_wishes::build::steps: nobody has written this release down, so a wish hears the names of \
+                     the first one release=release-1";
+    assert!(log.contains(not_there), "{log}");
     for text in [PLANTED, "Dorian", "10.0.0.7", REASON] {
         assert!(!log.contains(text), "{text:?} is in the log:\n{log}");
     }

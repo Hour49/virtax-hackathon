@@ -1,7 +1,7 @@
 //! What `tests/wishes/stands.rs` leaves open: answers that don't fit together, because one of the stores was
 //! read a moment earlier than the other.
 
-use super::{Answers, At, Became, Built, Choice, Facts, Now, Unclear};
+use super::{Answers, At, Became, Built, Choice, Facts, NotHere, Now, Unclear};
 use yours_core::access::PersonAccess;
 use yours_core::serves::AppVersion;
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
@@ -142,9 +142,11 @@ fn only_the_normal_app_and_their_own_can_get_a_wish() {
         ..built("clock")
     };
     let versions = vec![theirs, other];
-    let refused = |uses| facts(uses, versions.clone()).uses_another_wish();
-    assert!(!refused(AppVersion::Main) && !refused(wish("steps")));
-    assert!(refused(wish("clock")) && refused(wish("nowhere")));
+    let refused = |uses| facts(uses, versions.clone()).not_here();
+    let taken = [AppVersion::Main, wish("steps")].map(refused);
+    assert_eq!(taken, [None, None]);
+    let refused = [wish("clock"), wish("nowhere")].map(refused);
+    assert_eq!(refused, [Some(NotHere::AnothersWish); 2]);
 }
 
 /// The time of the older one is up, and nobody has tidied up yet. "What you saved while you tried it" would be about

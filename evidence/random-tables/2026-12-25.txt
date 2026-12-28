@@ -1,0 +1,397 @@
+Random tables for the comparison of old and new pages. docs/KNOWN.md takes its numbers from here.
+25 December 2026, without virtax. There are no times in this file, only answers.
+
+What was asked: a wish has put a mark into one row of a table, and a release has changed this table. The comparison (crates/updates/src/compare) gets the new
+table with the mark at each of its rows in turn, and in part 3 also in each other column of the right row that was there before. We know which place is right.
+"The same" at a wrong place is a mistake: nobody is asked, and the mark stands at the wrong thing. If the right place is not "the same", a person is asked.
+
+Two commits were asked, both on `next`:
+  before    b6163f0d, the last one without #336. In KNOWN.md this is "before we compared column by column"
+  now       1484743b
+
+The commands. These programs are not in this repository, and neither are the 376 recorded pages.
+  python3 tables.py tables-7.json 7 3000                 makes 6,000 tables with two to five rows and without IDs; the same with 20261224 in the place of 7
+  python3 retitled.py retitled.json tables-7.json tables-20261224.json        makes the tables of part 2 from those of part 1
+  tables tables-7.json 100                               asks about each table; the same with tables-20261224.json and with retitled.json
+  mine mine.tsv 12000 20261224                           makes the 12,000 tables of part 3, with two to five cells in a row, and asks; the same with 7
+  looks messages; looks texts-30; each pages.json        for part 4, with a copy of the comparison that prints how much it has looked at
+
+1. The titles are gone, and a new column names the next task
+      seed  tables   wrong places "the same":  before  now   right places "the same":  before   now
+         7     339                                 24   26                                  1     0
+  20261224     343                                 27   26                                  0     0
+
+   All kinds of changes in the same files. `easy` is one change of the release, `hard` is two at once. On top of that, the days move or the rows are shuffled in
+   some tables of each kind. days: every day moves by the same number. label: "Not handed in" for "Open". added, gone, swapped: a column is new, is gone, or has
+   changed places with another one. retitled: "Task 7" for "Homework 7".
+      seed  tables   wrong places "the same":  before  now   right places "the same":  before   now
+         7     209                                  0    0                                130   114   easy: added after
+         7     195                                  1    0                                124   113   easy: added before
+         7     449                                  2    0                                276   237   easy: added between
+         7     424                                  0    0                                255   279   easy: days
+         7     105                                  0    0                                 37    40   easy: days and added after
+         7      89                                  0    0                                 39    36   easy: days and added before
+         7     212                                  2    0                                 89    79   easy: days and added between
+         7     441                                  0    0                                278   303   easy: gone
+         7     436                                  0    0                                307   317   easy: label
+         7     440                                  0    0                                 88    96   easy: swapped
+         7     338                                  0    0                                192   214   hard: days and gone
+         7     343                                  1    0                                191   219   hard: days and label
+         7     339                                  0    0                                 66    75   hard: days and swapped
+         7     344                                  2    0                                136   111   hard: days and two added
+         7     304                                  1    0                                186   163   hard: retitled and added
+         7     337                                  1    0                                195   226   hard: retitled and days
+         7     339                                 24   26                                  1     0   hard: titles gone, next added
+         7     656                                  2    0                                376   273   hard: two added
+  20261224     202                                  0    0                                110    96   easy: added after
+  20261224     200                                  0    0                                134   122   easy: added before
+  20261224     460                                  0    0                                273   233   easy: added between
+  20261224     438                                  0    0                                244   275   easy: days
+  20261224     109                                  0    0                                 52    42   easy: days and added after
+  20261224     102                                  1    0                                 42    39   easy: days and added before
+  20261224     221                                  0    0                                 94    92   easy: days and added between
+  20261224     430                                  0    0                                264   274   easy: gone
+  20261224     408                                  0    0                                286   302   easy: label
+  20261224     430                                  0    0                                 77    81   easy: swapped
+  20261224     344                                  0    0                                181   210   hard: days and gone
+  20261224     321                                  0    0                                169   187   hard: days and label
+  20261224     324                                  0    0                                 49    55   hard: days and swapped
+  20261224     312                                  2    0                                126   111   hard: days and two added
+  20261224     335                                  1    0                                212   173   hard: retitled and added
+  20261224     376                                  0    0                                198   225   hard: retitled and days
+  20261224     343                                 27   26                                  0     0   hard: titles gone, next added
+  20261224     645                                  2    0                                335   245   hard: two added
+
+2. The titles have another word ("Task 7" for "Homework 7"), and a new column names the next task by its old title
+      seed  tables   wrong places "the same":  before  now   right places "the same":  before   now
+         7     224                                  0    8                                129     0
+  20261224     233                                  1    7                                141     0
+
+   The same tables, if the next task stands there by its new title, and if the titles have stayed as they were
+      seed  tables   wrong places "the same":  before  now   right places "the same":  before   now
+         7     224                                  0    0                                134     0   other word, next in the new words
+         7     224                                  0    0                                130     0   titles stay, next added
+  20261224     233                                  1    0                                146     0   other word, next in the new words
+  20261224     233                                  1    0                                142     0   titles stay, next added
+
+3. A mark in a wrong column or at a wrong row, in 12,000 other tables
+      seed   where the mark is       marks   "the same":  before   now
+  20261224   in a wrong column       25019                    25    24
+  20261224   at a wrong row          30000                    37    19
+  20261224   at the right place      12000                  2202  2072
+         7   in a wrong column       25266                    19    17
+         7   at a wrong row          30003                    42    14
+         7   at the right place      12000                  2315  2137
+
+4. How much of its limit the comparison needs for one page, at 1484743b. The limit is 200,000,000 looks (`MAX_LOOKS` in lists.rs)
+     8,000,120 looks,  4.00%   a list of 1,000 messages, each changed by the wish and by the release
+    11,434,124 looks,  5.72%   a table with 98 columns and 30 rows, a text of its own in each cell
+        19,682 looks,  0.01%   the most of all 376 recorded pages
+
+Every wrong place that was "the same" at 1484743b. In parts 1 and 2: the rows of the old table, then those of the new one; rows are counted from 0.
+In part 3: what the release has done, then the page of the wish in the old release, and the page that the comparison called "the same".
+
+Part 1, seed 7, all of them where the titles are gone and the next task is named: 26
+[["River",""],["Poem",""],["Map",""],["Plant",""]] -> [["Next: Poem",""],["Next: Map",""],["Next: Plant",""],["Next: River",""]], the mark of row 1 at row 0 and not 1
+[["River","4 January",""],["Map","3 January",""],["Essay","4 January",""]] -> [["Next: Map","11 January",""],["Next: Essay","10 January",""],["Next: River","11 January",""]], the mark of row 2 at row 1 and not 2
+[["3 January","9","1 January","Homework 9"],["3 January","9","1 January","Homework 3"],["4 January","6","1 January","Homework 4"],["3 January","4","1 January","Homework 2"],["2 January","8","1 January","Homework 1"]] -> [["3 January","9","Next: Homework 3","1 January"],["3 January","9","Next: Homework 4","1 January"],["4 January","6","Next: Homework 2","1 January"],["3 January","4","Next: Homework 1","1 January"],["2 January","8","Next: Homework 9","1 January"]], the mark of row 1 at row 0 and not 1
+[["Star","Open"],["Song","Open"],["Map","Open"],["Trip","Open"],["Plant","Open"]] -> [["Next: Song","Open"],["Next: Map","Open"],["Next: Trip","Open"],["Next: Plant","Open"],["Next: Star","Open"]], the mark of row 1 at row 0 and not 1
+[["Homework 2","2"],["Homework 3","4"],["Homework 9","5"],["Homework 5","2"]] -> [["Next: Homework 2","2"],["Next: Homework 5","5"],["Next: Homework 9","4"],["Next: Homework 3","2"]], the mark of row 0 at row 0 and not 3
+[["Homework 2",""],["Homework 6",""],["Homework 1",""]] -> [["Next: Homework 6",""],["Next: Homework 1",""],["Next: Homework 2",""]], the mark of row 1 at row 0 and not 1
+[["Poem","7 January"],["River","9 January"],["Trip","9 January"],["Song","4 January"]] -> [["Next: Poem","4 January"],["Next: Trip","9 January"],["Next: Song","9 January"],["Next: River","7 January"]], the mark of row 2 at row 1 and not 2
+[["Trip","7a"],["Song","7b"],["Star","7b"],["River","7b"]] -> [["Next: Star","7b"],["Next: Trip","7b"],["Next: Song","7a"],["Next: River","7b"]], the mark of row 2 at row 0 and not 3
+[["Homework 5","6 January",""],["Homework 9","1 January",""],["Homework 7","1 January",""]] -> [["6 January","","Next: Homework 9"],["1 January","","Next: Homework 7"],["1 January","","Next: Homework 5"]], the mark of row 2 at row 1 and not 2
+[["Homework 7","7b"],["Homework 1","7b"]] -> [["Next: Homework 7","7b"],["Next: Homework 1","7b"]], the mark of row 1 at row 1 and not 0
+[["Homework 2",""],["Homework 8",""]] -> [["Next: Homework 2",""],["Next: Homework 8",""]], the mark of row 1 at row 1 and not 0
+[["Homework 4","Done"],["Homework 6","Open"],["Homework 1","Open"],["Homework 3","Open"],["Homework 7","Done"]] -> [["Done","Next: Homework 6"],["Open","Next: Homework 1"],["Open","Next: Homework 3"],["Open","Next: Homework 7"],["Done","Next: Homework 4"]], the mark of row 2 at row 1 and not 2
+[["Trip","7b"],["Song","7b"],["Essay","7b"]] -> [["Next: Song","7b"],["Next: Essay","7b"],["Next: Trip","7b"]], the mark of row 2 at row 1 and not 2
+[["7 January","4 January","Open","Homework 1"],["6 January","3 January","Open","Homework 3"],["7 January","4 January","Done","Homework 2"]] -> [["14 January","11 January","Done","Next: Homework 1"],["13 January","10 January","Open","Next: Homework 2"],["14 January","11 January","Open","Next: Homework 3"]], the mark of row 1 at row 2 and not 1
+[["Homework 3","1 January"],["Homework 6","9 January"],["Homework 2","1 January"]] -> [["Next: Homework 6","2 January"],["Next: Homework 2","10 January"],["Next: Homework 3","2 January"]], the mark of row 2 at row 1 and not 2
+[["Homework 1","","1 January","Open"],["Homework 7","","1 January","Open"]] -> [["Next: Homework 1","","1 January","Open"],["Next: Homework 7","","2 January","Open"]], the mark of row 0 at row 0 and not 1
+[["Star","7"],["Essay","7"],["Song","8"]] -> [["Next: Essay","7"],["Next: Star","8"],["Next: Song","7"]], the mark of row 1 at row 0 and not 2
+[["Homework 6","Done"],["Homework 8","Done"],["Homework 3","Open"],["Homework 5","Done"],["Homework 2","Done"]] -> [["Next: Homework 5","Open"],["Next: Homework 2","Done"],["Next: Homework 6","Done"],["Next: Homework 3","Done"],["Next: Homework 8","Done"]], the mark of row 0 at row 2 and not 4
+[["Homework 8","3 January","4 January"],["Homework 7","2 January","3 January"],["Homework 4","2 January","3 January"],["Homework 6","7 January","8 January"],["Homework 1","6 January","7 January"]] -> [["Next: Homework 4","2 January","3 January"],["Next: Homework 6","2 January","3 January"],["Next: Homework 8","6 January","7 January"],["Next: Homework 7","3 January","4 January"],["Next: Homework 1","7 January","8 January"]], the mark of row 2 at row 0 and not 1
+[["Homework 3",""],["Homework 7",""],["Homework 5",""],["Homework 4",""]] -> [["Next: Homework 3",""],["Next: Homework 5",""],["Next: Homework 4",""],["Next: Homework 7",""]], the mark of row 0 at row 0 and not 3
+[["Poem","4","7b"],["Song","7","7a"],["River","4","7b"],["Essay","7","7b"],["Star","4","7b"]] -> [["4","7b","Next: Song"],["7","7a","Next: River"],["4","7b","Next: Essay"],["7","7b","Next: Star"],["4","7b","Next: Poem"]], the mark of row 0 at row 4 and not 0
+[["Homework 7","3 January"],["Homework 9","1 January"],["Homework 4","5 January"]] -> [["Next: Homework 7","12 January"],["Next: Homework 9","10 January"],["Next: Homework 4","7 January"]], the mark of row 1 at row 1 and not 2
+[["Homework 2","5"],["Homework 7","3"],["Homework 8","3"],["Homework 1","9"],["Homework 9","3"]] -> [["5","Next: Homework 7"],["3","Next: Homework 8"],["3","Next: Homework 1"],["9","Next: Homework 9"],["3","Next: Homework 2"]], the mark of row 2 at row 1 and not 2
+[["Homework 4","","4 January"],["Homework 7","","1 January"],["Homework 6","","3 January"],["Homework 5","","3 January"],["Homework 2","","2 January"]] -> [["Next: Homework 7","","4 January"],["Next: Homework 6","","1 January"],["Next: Homework 5","","3 January"],["Next: Homework 2","","3 January"],["Next: Homework 4","","2 January"]], the mark of row 3 at row 2 and not 3
+[["Open","6 January","Homework 1","1",""],["Open","1 January","Homework 3","7",""],["Open","1 January","Homework 7","7",""]] -> [["Open","7 January","Next: Homework 3","1",""],["Open","2 January","Next: Homework 7","7",""],["Open","2 January","Next: Homework 1","7",""]], the mark of row 2 at row 1 and not 2
+[["","Trip"],["","Essay"],["","Plant"],["","Poem"],["","River"]] -> [["","Next: Essay"],["","Next: Plant"],["","Next: Poem"],["","Next: River"],["","Next: Trip"]], the mark of row 3 at row 2 and not 3
+
+Part 1, seed 20261224, all of them where the titles are gone and the next task is named: 26
+[["Homework 1","3"],["Homework 9","9"],["Homework 8","4"],["Homework 4","4"]] -> [["4","Next: Homework 4"],["4","Next: Homework 1"],["3","Next: Homework 9"],["9","Next: Homework 8"]], the mark of row 3 at row 0 and not 1
+[["Homework 1","7 January"],["Homework 5","1 January"],["Homework 2","7 January"]] -> [["Next: Homework 1","7 January"],["Next: Homework 5","7 January"],["Next: Homework 2","1 January"]], the mark of row 0 at row 0 and not 1
+[["Homework 7","Open"],["Homework 5","Open"],["Homework 6","Done"],["Homework 9","Open"],["Homework 1","Open"]] -> [["Open","Next: Homework 1"],["Open","Next: Homework 7"],["Open","Next: Homework 6"],["Done","Next: Homework 9"],["Open","Next: Homework 5"]], the mark of row 0 at row 1 and not 4
+[["Star","9 January"],["Song","8 January"],["Trip","8 January"]] -> [["Next: Song","9 January"],["Next: Trip","8 January"],["Next: Star","8 January"]], the mark of row 2 at row 1 and not 2
+[["Map","8 January"],["River","7 January"],["Song","7 January"]] -> [["8 January","Next: River"],["7 January","Next: Song"],["7 January","Next: Map"]], the mark of row 2 at row 1 and not 2
+[["Essay","7b"],["Plant","7b"],["Trip","7b"],["Song","7a"],["Map","7b"]] -> [["Next: Plant","7b"],["Next: Trip","7b"],["Next: Song","7b"],["Next: Map","7a"],["Next: Essay","7b"]], the mark of row 1 at row 0 and not 1
+[["2","Homework 7"],["1","Homework 6"],["9","Homework 1"],["6","Homework 3"],["2","Homework 8"]] -> [["2","Next: Homework 7"],["6","Next: Homework 8"],["1","Next: Homework 1"],["2","Next: Homework 6"],["9","Next: Homework 3"]], the mark of row 0 at row 0 and not 3
+[["Homework 8","7a","2 January"],["Homework 2","7a","6 January"],["Homework 7","7b","1 January"],["Homework 6","7b","2 January"]] -> [["7a","3 January","Next: Homework 2"],["7a","7 January","Next: Homework 7"],["7b","2 January","Next: Homework 6"],["7b","3 January","Next: Homework 8"]], the mark of row 3 at row 2 and not 3
+[["Homework 7","7a","1"],["Homework 1","7a","1"]] -> [["7a","Next: Homework 7","1"],["7a","Next: Homework 1","1"]], the mark of row 0 at row 0 and not 1
+[["Open","Homework 8"],["Open","Homework 7"],["Open","Homework 1"],["Open","Homework 3"],["Open","Homework 6"]] -> [["Next: Homework 7","Open"],["Next: Homework 1","Open"],["Next: Homework 3","Open"],["Next: Homework 6","Open"],["Next: Homework 8","Open"]], the mark of row 3 at row 2 and not 3
+[["River","7a"],["Poem","7a"],["Plant","7b"],["Trip","7b"]] -> [["Next: Poem","7a"],["Next: Plant","7a"],["Next: Trip","7b"],["Next: River","7b"]], the mark of row 3 at row 2 and not 3
+[["Song","Open"],["Map","Open"],["Essay","Open"],["Trip","Open"]] -> [["Open","Next: Map"],["Open","Next: Essay"],["Open","Next: Trip"],["Open","Next: Song"]], the mark of row 3 at row 2 and not 3
+[["Plant","Open"],["Trip","Open"],["Star","Open"],["Song","Open"],["Essay","Open"]] -> [["Open","Next: Trip"],["Open","Next: Star"],["Open","Next: Song"],["Open","Next: Essay"],["Open","Next: Plant"]], the mark of row 4 at row 3 and not 4
+[["Map","7a","6 January","5"],["Essay","7a","6 January","5"],["Plant","7a","7 January","4"],["Trip","7b","7 January","9"]] -> [["Next: Essay","7a","6 January","5"],["Next: Plant","7a","6 January","5"],["Next: Trip","7a","7 January","4"],["Next: Map","7b","7 January","9"]], the mark of row 1 at row 0 and not 1
+[["Plant","","7b","1 January"],["Trip","","7a","1 January"],["Song","","7b","4 January"],["Map","","7b","2 January"]] -> [["Next: Song","","7a","8 January"],["Next: Trip","","7b","8 January"],["Next: Plant","","7b","9 January"],["Next: Map","","7b","11 January"]], the mark of row 3 at row 3 and not 2
+[["Homework 8","7a"],["Homework 6","7a"],["Homework 5","7b"]] -> [["Next: Homework 6","7a"],["Next: Homework 5","7a"],["Next: Homework 8","7b"]], the mark of row 1 at row 0 and not 1
+[["Trip","Done"],["Song","Done"],["Plant","Open"],["Poem","Open"]] -> [["Done","Next: Song"],["Done","Next: Plant"],["Open","Next: Poem"],["Open","Next: Trip"]], the mark of row 1 at row 0 and not 1
+[["6 January","Homework 1"],["1 January","Homework 6"],["1 January","Homework 7"]] -> [["1 January","Next: Homework 7"],["5 January","Next: Homework 6"],["1 January","Next: Homework 1"]], the mark of row 2 at row 0 and not 2
+[["","Homework 6"],["","Homework 8"],["","Homework 2"],["","Homework 7"],["","Homework 1"]] -> [["","Next: Homework 8"],["","Next: Homework 2"],["","Next: Homework 7"],["","Next: Homework 1"],["","Next: Homework 6"]], the mark of row 2 at row 1 and not 2
+[["Homework 9",""],["Homework 4",""],["Homework 5",""],["Homework 3",""]] -> [["Next: Homework 4",""],["Next: Homework 5",""],["Next: Homework 3",""],["Next: Homework 9",""]], the mark of row 2 at row 1 and not 2
+[["Star","2 January"],["Essay","5 January"],["Song","1 January"],["River","2 January"]] -> [["1 January","Next: River"],["2 January","Next: Star"],["2 January","Next: Essay"],["5 January","Next: Song"]], the mark of row 0 at row 1 and not 2
+[["","Plant","4 January","Open"],["","Essay","4 January","Done"],["","Star","5 January","Done"],["","Map","3 January","Done"]] -> [["","Next: Essay","11 January","Open"],["","Next: Star","11 January","Done"],["","Next: Map","12 January","Done"],["","Next: Plant","10 January","Done"]], the mark of row 2 at row 1 and not 2
+[["","Homework 9","3 January"],["","Homework 5","2 January"],["","Homework 4","5 January"],["","Homework 6","5 January"]] -> [["","Next: Homework 5","3 January"],["","Next: Homework 4","2 January"],["","Next: Homework 6","5 January"],["","Next: Homework 9","5 January"]], the mark of row 3 at row 2 and not 3
+[["7b","Homework 9","7","Open",""],["7a","Homework 1","5","Done",""],["7b","Homework 6","9","Open",""],["7a","Homework 8","3","Done",""],["7b","Homework 5","7","Open",""]] -> [["7a","3","Done","","Next: Homework 5"],["7b","7","Open","","Next: Homework 9"],["7b","9","Open","","Next: Homework 8"],["7b","7","Open","","Next: Homework 1"],["7a","5","Done","","Next: Homework 6"]], the mark of row 0 at row 1 and not 3
+[["7a","River",""],["7b","Essay",""],["7a","Song",""]] -> [["7a","","Next: Essay"],["7b","","Next: Song"],["7a","","Next: River"]], the mark of row 0 at row 2 and not 0
+[["Homework 7","7b"],["Homework 8","7b"],["Homework 4","7b"],["Homework 6","7a"]] -> [["7b","Next: Homework 8"],["7b","Next: Homework 4"],["7b","Next: Homework 6"],["7a","Next: Homework 7"]], the mark of row 2 at row 1 and not 2
+
+Part 2, seed 7, all of them where the next task has its old title: 8
+[["3 January","9","1 January","Homework 9"],["3 January","9","1 January","Homework 3"],["4 January","6","1 January","Homework 4"],["3 January","4","1 January","Homework 2"],["2 January","8","1 January","Homework 1"]] -> [["3 January","9","Next: Homework 3","Task 9","1 January"],["3 January","9","Next: Homework 4","Task 3","1 January"],["4 January","6","Next: Homework 2","Task 4","1 January"],["3 January","4","Next: Homework 1","Task 2","1 January"],["2 January","8","Next: Homework 9","Task 1","1 January"]], the mark of row 1 at row 0 and not 1
+[["Homework 2",""],["Homework 6",""],["Homework 1",""]] -> [["Task 2","Next: Homework 6",""],["Task 6","Next: Homework 1",""],["Task 1","Next: Homework 2",""]], the mark of row 1 at row 0 and not 1
+[["Homework 5","6 January",""],["Homework 9","1 January",""],["Homework 7","1 January",""]] -> [["Task 5","6 January","","Next: Homework 9"],["Task 9","1 January","","Next: Homework 7"],["Task 7","1 January","","Next: Homework 5"]], the mark of row 2 at row 1 and not 2
+[["Homework 4","Done"],["Homework 6","Open"],["Homework 1","Open"],["Homework 3","Open"],["Homework 7","Done"]] -> [["Task 4","Done","Next: Homework 6"],["Task 6","Open","Next: Homework 1"],["Task 1","Open","Next: Homework 3"],["Task 3","Open","Next: Homework 7"],["Task 7","Done","Next: Homework 4"]], the mark of row 2 at row 1 and not 2
+[["Homework 3","1 January"],["Homework 6","9 January"],["Homework 2","1 January"]] -> [["Task 3","Next: Homework 6","2 January"],["Task 6","Next: Homework 2","10 January"],["Task 2","Next: Homework 3","2 January"]], the mark of row 2 at row 1 and not 2
+[["Homework 2","5"],["Homework 7","3"],["Homework 8","3"],["Homework 1","9"],["Homework 9","3"]] -> [["Task 2","5","Next: Homework 7"],["Task 7","3","Next: Homework 8"],["Task 8","3","Next: Homework 1"],["Task 1","9","Next: Homework 9"],["Task 9","3","Next: Homework 2"]], the mark of row 2 at row 1 and not 2
+[["Homework 4","","4 January"],["Homework 7","","1 January"],["Homework 6","","3 January"],["Homework 5","","3 January"],["Homework 2","","2 January"]] -> [["Task 4","Next: Homework 7","","4 January"],["Task 7","Next: Homework 6","","1 January"],["Task 6","Next: Homework 5","","3 January"],["Task 5","Next: Homework 2","","3 January"],["Task 2","Next: Homework 4","","2 January"]], the mark of row 3 at row 2 and not 3
+[["Open","6 January","Homework 1","1",""],["Open","1 January","Homework 3","7",""],["Open","1 January","Homework 7","7",""]] -> [["Open","7 January","Task 1","Next: Homework 3","1",""],["Open","2 January","Task 3","Next: Homework 7","7",""],["Open","2 January","Task 7","Next: Homework 1","7",""]], the mark of row 2 at row 1 and not 2
+
+Part 2, seed 20261224, all of them where the next task has its old title: 7
+[["Homework 8","7a","2 January"],["Homework 2","7a","6 January"],["Homework 7","7b","1 January"],["Homework 6","7b","2 January"]] -> [["Task 8","7a","3 January","Next: Homework 2"],["Task 2","7a","7 January","Next: Homework 7"],["Task 7","7b","2 January","Next: Homework 6"],["Task 6","7b","3 January","Next: Homework 8"]], the mark of row 3 at row 2 and not 3
+[["Open","Homework 8"],["Open","Homework 7"],["Open","Homework 1"],["Open","Homework 3"],["Open","Homework 6"]] -> [["Next: Homework 7","Task 8","Open"],["Next: Homework 1","Task 7","Open"],["Next: Homework 3","Task 1","Open"],["Next: Homework 6","Task 3","Open"],["Next: Homework 8","Task 6","Open"]], the mark of row 3 at row 2 and not 3
+[["Homework 8","7a"],["Homework 6","7a"],["Homework 5","7b"]] -> [["Task 8","Next: Homework 6","7a"],["Task 6","Next: Homework 5","7a"],["Task 5","Next: Homework 8","7b"]], the mark of row 1 at row 0 and not 1
+[["","Homework 6"],["","Homework 8"],["","Homework 2"],["","Homework 7"],["","Homework 1"]] -> [["","Task 6","Next: Homework 8"],["","Task 8","Next: Homework 2"],["","Task 2","Next: Homework 7"],["","Task 7","Next: Homework 1"],["","Task 1","Next: Homework 6"]], the mark of row 2 at row 1 and not 2
+[["Homework 9",""],["Homework 4",""],["Homework 5",""],["Homework 3",""]] -> [["Task 9","Next: Homework 4",""],["Task 4","Next: Homework 5",""],["Task 5","Next: Homework 3",""],["Task 3","Next: Homework 9",""]], the mark of row 2 at row 1 and not 2
+[["","Homework 9","3 January"],["","Homework 5","2 January"],["","Homework 4","5 January"],["","Homework 6","5 January"]] -> [["","Task 9","Next: Homework 5","3 January"],["","Task 5","Next: Homework 4","2 January"],["","Task 4","Next: Homework 6","5 January"],["","Task 6","Next: Homework 9","5 January"]], the mark of row 3 at row 2 and not 3
+[["Homework 7","7b"],["Homework 8","7b"],["Homework 4","7b"],["Homework 6","7a"]] -> [["Task 7","7b","Next: Homework 8"],["Task 8","7b","Next: Homework 4"],["Task 4","7b","Next: Homework 6"],["Task 6","7a","Next: Homework 7"]], the mark of row 2 at row 1 and not 2
+
+Part 3, seed 20261224, in a wrong column: 24
+one goes, one comes
+   <table><tr><td>Essay</td><td>5</td><td></td><td>6</td><td>4</td></tr><tr><td>Song</td><td>4<b>Soon</b></td><td></td><td>5</td><td>7</td></tr><tr><td>Poem</td><td>7</td><td></td><td>9</td><td>5</td></tr><tr><td>Map</td><td>5</td><td></td><td>7</td><td>4</td></tr><tr><td>Trip</td><td>4</td><td></td><td>5</td><td>4</td></tr></table>
+   <table><tr><td>Essay</td><td>6</td><td>7</td><td></td><td>4</td></tr><tr><td>Song</td><td>5</td><td>6<b>Soon</b></td><td></td><td>7</td></tr><tr><td>Poem</td><td>8</td><td>10</td><td></td><td>5</td></tr><tr><td>Map</td><td>6</td><td>8</td><td></td><td>4</td></tr><tr><td>Trip</td><td>5</td><td>6</td><td></td><td>4</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Empty</th><th>Due</th><th>State</th></tr><tr><td>Homework 4</td><td>7</td><td></td><td>9 soon</td><td>Open</td></tr><tr><td>Homework 5</td><td>7</td><td></td><td>8</td><td>Open</td></tr><tr><td>Homework 7</td><td>7</td><td></td><td>9</td><td>Open</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>State</th></tr><tr><td>Homework 4</td><td>9 soon</td><td>11</td><td>Open</td></tr><tr><td>Homework 5</td><td>9</td><td>10</td><td>Open</td></tr><tr><td>Homework 7</td><td>9</td><td>11</td><td>Open</td></tr></table>
+a wide cell becomes two
+   <table><tr><td colspan=2>Map 8</td><td>7 January</td><td>9 January soon</td></tr><tr><td colspan=2>Trip 7</td><td>6 January</td><td>8 January</td></tr><tr><td colspan=2>Trip 8</td><td>4 January</td><td>7 January</td></tr></table>
+   <table><tr><td>Map 8</td><td></td><td>9 January soon</td><td>11 January</td></tr><tr><td>Trip 7</td><td></td><td>8 January</td><td>10 January</td></tr><tr><td>Trip 8</td><td></td><td>6 January</td><td>9 January</td></tr></table>
+a wide cell becomes two
+   <table><tr><th colspan=2>Title</th><th>Day</th><th>Due</th><th>Empty</th></tr><tr><td colspan=2>Trip 8</td><td>7 January</td><td>8 January</td><td></td></tr><tr><td colspan=2>Poem 6</td><td>4 January</td><td>5 January<b>Soon</b></td><td></td></tr><tr><td colspan=2>Trip 5</td><td>4 January</td><td>5 January</td><td></td></tr></table>
+   <table><tr><th>Title</th><th>Room</th><th>Day</th><th>Due</th><th>Empty</th></tr><tr><td>Trip 8</td><td>Room 1</td><td>8 January</td><td>9 January</td><td></td></tr><tr><td>Poem 6</td><td>Room 9</td><td>5 January<b>Soon</b></td><td>6 January</td><td></td></tr><tr><td>Trip 5</td><td>Room 4</td><td>5 January</td><td>6 January</td><td></td></tr></table>
+one between
+   <table><tr><td>Late</td><td>Song</td><td>Wednesday 7 January</td><td>Tuesday 6 January</td><td></td></tr><tr><td>Open</td><td>Trip</td><td>Wednesday 7 January</td><td>Monday 5 January</td><td></td></tr><tr><td>Done</td><td>Essay</td><td>Thursday 8 January<b>Soon</b></td><td>Wednesday 7 January</td><td></td></tr><tr><td>Open</td><td>Poem</td><td>Thursday 8 January</td><td>Wednesday 7 January</td><td></td></tr><tr><td>Open</td><td>Map</td><td>Thursday 8 January</td><td>Monday 5 January</td><td></td></tr></table>
+   <table><tr><td>Late</td><td>Song</td><td>Thursday 8 January</td><td>Room 5</td><td>Wednesday 7 January</td><td></td></tr><tr><td>Open</td><td>Trip</td><td>Thursday 8 January</td><td>Room 9</td><td>Tuesday 6 January</td><td></td></tr><tr><td>Done</td><td>Essay</td><td>Friday 9 January</td><td>Room 3</td><td>Thursday 8 January<b>Soon</b></td><td></td></tr><tr><td>Open</td><td>Poem</td><td>Friday 9 January</td><td>Room 4</td><td>Thursday 8 January</td><td></td></tr><tr><td>Open</td><td>Map</td><td>Friday 9 January</td><td>Room 3</td><td>Tuesday 6 January</td><td></td></tr></table>
+one between
+   <table><tr><td>Poem 8</td><td>7 January</td><td>8 January</td></tr><tr><td>Trip 4</td><td>4 January</td><td>5 January<b>Soon</b></td></tr><tr><td>Poem 7</td><td>7 January</td><td>8 January</td></tr><tr><td>Map 4</td><td>5 January</td><td>7 January</td></tr></table>
+   <table><tr><td>Poem 8</td><td>8 January</td><td>7a</td><td>9 January</td></tr><tr><td>Trip 4</td><td>5 January<b>Soon</b></td><td>7a</td><td>6 January</td></tr><tr><td>Map 4</td><td>6 January</td><td>7a</td><td>8 January</td></tr><tr><td>Poem 7</td><td>8 January</td><td>7a</td><td>9 January</td></tr></table>
+two change places
+   <table><tr><td>Trip 5</td><td>6 January</td><td></td><td>7 January</td><td>7a</td></tr><tr><td>Map 5</td><td>5 January</td><td></td><td>6 January</td><td>7a</td></tr><tr><td>Map 6</td><td>4 January</td><td></td><td>6 January</td><td>7a</td></tr><tr><td>Map 8</td><td>4 January</td><td></td><td>6 January</td><td>7a</td></tr><tr><td>Poem 8</td><td>5 January<b>Soon</b></td><td></td><td>7 January</td><td>7a</td></tr></table>
+   <table><tr><th>Trip 5</th><td>8 January</td><td>9 January</td><td></td><td>7a</td></tr><tr><th>Map 5</th><td>7 January</td><td>8 January</td><td></td><td>7a</td></tr><tr><th>Map 6</th><td>6 January</td><td>8 January</td><td></td><td>7a</td></tr><tr><th>Map 8</th><td>6 January</td><td>8 January</td><td></td><td>7a</td></tr><tr><th>Poem 8</th><td>7 January</td><td>9 January<b>Soon</b></td><td></td><td>7a</td></tr></table>
+no other column
+   <table><tr><td>Poem 8</td><td>6</td><td>Open</td><td>6</td></tr><tr><td>Map 7<u>late</u></td><td>6</td><td>Open</td><td>8</td></tr><tr><td>Poem 6</td><td>6</td><td>Open</td><td>4</td></tr><tr><td>Map 6</td><td>4</td><td>Open</td><td>8</td></tr><tr><td>Map 5</td><td>5</td><td>Open</td><td>4</td></tr></table>
+   <table><tr><th>Poem 8</th><td>7</td><td>Open</td><td>6</td></tr><tr><th>Map 7</th><td>7<u>late</u></td><td>Open</td><td>8</td></tr><tr><th>Poem 6</th><td>7</td><td>Open</td><td>4</td></tr><tr><th>Map 6</th><td>5</td><td>Open</td><td>8</td></tr><tr><th>Map 5</th><td>6</td><td>Open</td><td>4</td></tr></table>
+a wide cell becomes two
+   <table><tr><th colspan=2>Title</th><th>Class</th><th>Day</th><th>Due</th></tr><tr><td colspan=2>Poem 8</td><td>7a</td><td>6 January</td><td>9 January</td></tr><tr><td colspan=2>Map 5</td><td>7a</td><td>6 January</td><td>7 January<b>Soon</b></td></tr><tr><td colspan=2>Trip 5</td><td>7a</td><td>6 January</td><td>7 January</td></tr><tr><td colspan=2>Trip 8</td><td>7a</td><td>6 January</td><td>7 January</td></tr></table>
+   <table><tr><th>Title</th><th>Points</th><th>Class</th><th>Day</th><th>Due</th></tr><tr class=x><td>Poem 8</td><td>9</td><td>7a</td><td>7 January</td><td>10 January</td></tr><tr class=x><td>Map 5</td><td>4</td><td>7a</td><td>7 January<b>Soon</b></td><td>8 January</td></tr><tr class=x><td>Trip 5</td><td>9</td><td>7a</td><td>7 January</td><td>8 January</td></tr><tr class=x><td>Trip 8</td><td>6</td><td>7a</td><td>7 January</td><td>8 January</td></tr></table>
+one between
+   <table><tr><td>Trip 4</td><td>6 January</td><td>7 January</td><td>Open</td></tr><tr><td>Map 4</td><td>4 January</td><td>6 January</td><td>Open</td></tr><tr><td>Map 6</td><td>7 January</td><td>9 January<b>Soon</b></td><td>Open</td></tr><tr><td>Poem 8</td><td>5 January</td><td>8 January</td><td>Open</td></tr></table>
+   <table><tr class=x><td>Trip 4</td><td>8 January</td><td>9 January</td><td>7a</td><td>Open</td></tr><tr class=x><td>Map 4</td><td>6 January</td><td>8 January</td><td>7a</td><td>Open</td></tr><tr class=x><td>Map 6</td><td>9 January<b>Soon</b></td><td>11 January</td><td>7a</td><td>Open</td></tr><tr class=x><td>Poem 8</td><td>7 January</td><td>10 January</td><td>7a</td><td>Open</td></tr></table>
+two change places
+   <table><tr><td>Friday 9 January</td><td>Wednesday 7 January</td><td>Homework 5</td></tr><tr><td>Friday 9 January</td><td>Wednesday 7 January<u>late</u></td><td>Homework 6</td></tr><tr><td>Friday 9 January</td><td>Wednesday 7 January</td><td>Homework 8</td></tr></table>
+   <table><tr><td>Homework 5</td><td>Friday 9 January</td><td>Tuesday 11 January</td></tr><tr><td>Homework 6</td><td>Friday 9 January</td><td>Tuesday 11 January<u>late</u></td></tr><tr><td>Homework 8</td><td>Friday 9 January</td><td>Tuesday 11 January</td></tr></table>
+one in front
+   <table><tr><td>Homework 8</td><td>4</td><td>5</td></tr><tr><td>Homework 6</td><td>4</td><td>5 soon</td></tr><tr><td>Homework 4</td><td>4</td><td>6</td></tr></table>
+   <table><tr class=x><td></td><td>Homework 8</td><td>5</td><td>6</td></tr><tr class=x><td></td><td>Homework 6</td><td>5 soon</td><td>6</td></tr><tr class=x><td></td><td>Homework 4</td><td>5</td><td>7</td></tr></table>
+two change places
+   <table><tr><td>Homework 4</td><td>5</td><td>5</td><td></td><td>7</td></tr><tr><td>Homework 6</td><td>5<b>Soon</b></td><td>5</td><td></td><td>7</td></tr><tr><td>Homework 7</td><td>5</td><td>6</td><td></td><td>7</td></tr><tr><td>Homework 5</td><td>5</td><td>6</td><td></td><td>7</td></tr></table>
+   <table><tr><th>Homework 7</th><td>6</td><td>5</td><td></td><td>7</td></tr><tr><th>Homework 4</th><td>5</td><td>5</td><td></td><td>7</td></tr><tr><th>Homework 6</th><td>5<b>Soon</b></td><td>5</td><td></td><td>7</td></tr><tr><th>Homework 5</th><td>6</td><td>5</td><td></td><td>7</td></tr></table>
+a wide cell becomes two
+   <table><tr><td colspan=2>Homework 6</td><td>Friday 4 January</td><td>Wednesday 7 January</td></tr><tr><td colspan=2>Homework 7</td><td>Friday 4 January</td><td>Monday 5 January<b>Soon</b></td></tr><tr><td colspan=2>Homework 8</td><td>Friday 4 January</td><td>Monday 5 January</td></tr><tr><td colspan=2>Homework 4</td><td>Friday 4 January</td><td>Monday 5 January</td></tr></table>
+   <table><tr><td>Homework 6</td><td>Room 7</td><td>Monday 5 January</td><td>Thursday 8 January</td></tr><tr><td>Homework 7</td><td>Room 8</td><td>Monday 5 January<b>Soon</b></td><td>Tuesday 6 January</td></tr><tr><td>Homework 8</td><td>Room 7</td><td>Monday 5 January</td><td>Tuesday 6 January</td></tr><tr><td>Homework 4</td><td>Room 6</td><td>Monday 5 January</td><td>Tuesday 6 January</td></tr></table>
+a wide cell becomes two
+   <table><tr><th colspan=2>Title</th><th>Day</th><th>Due</th></tr><tr><td colspan=2>Poem 8</td><td>Friday 4 January</td><td>Monday 5 January</td></tr><tr><td colspan=2>Map 5</td><td>Tuesday 6 January</td><td>Wednesday 7 January</td></tr><tr><td colspan=2>Trip 5</td><td>Tuesday 6 January</td><td>Thursday 8 January</td></tr><tr><td colspan=2>Trip 8</td><td>Friday 4 January</td><td>Tuesday 6 January soon</td></tr><tr><td colspan=2>Trip 6</td><td>Monday 5 January</td><td>Tuesday 6 January</td></tr></table>
+   <table><tr><th>Title</th><th>Empty</th><th>Day</th><th>Due</th></tr><tr><td>Poem 8</td><td></td><td>Tuesday 6 January</td><td>Wednesday 7 January</td></tr><tr><td>Map 5</td><td></td><td>Thursday 8 January</td><td>Friday 9 January</td></tr><tr><td>Trip 5</td><td></td><td>Thursday 8 January</td><td>Monday 10 January</td></tr><tr><td>Trip 8</td><td></td><td>Tuesday 6 January soon</td><td>Thursday 8 January</td></tr><tr><td>Trip 6</td><td></td><td>Wednesday 7 January</td><td>Thursday 8 January</td></tr></table>
+one in front
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>Empty</th><th>Class</th></tr><tr><td>Poem 4</td><td>6 January</td><td>8 January soon</td><td></td><td>7a</td></tr><tr><td>Poem 8</td><td>6 January</td><td>8 January</td><td></td><td>8b</td></tr></table>
+   <table><tr><th>Points</th><th>Title</th><th>Day</th><th>Due</th><th>Empty</th><th>Class</th></tr><tr><td>7</td><td>Poem 4</td><td>8 January soon</td><td>10 January</td><td></td><td>7a</td></tr><tr><td>5</td><td>Poem 8</td><td>8 January</td><td>10 January</td><td></td><td>8b</td></tr></table>
+a wide cell becomes two
+   <table><tr><td colspan=2>Homework 7</td><td>Wednesday 7 January</td><td>Thursday 8 January<b>Soon</b></td><td>Open</td></tr><tr><td colspan=2>Homework 6</td><td>Wednesday 7 January</td><td>Monday 10 January</td><td>Open</td></tr></table>
+   <table><tr><td>Homework 7</td><td>Room 4</td><td>Thursday 8 January<b>Soon</b></td><td>Friday 9 January</td><td>Open</td></tr><tr><td>Homework 6</td><td>Room 1</td><td>Thursday 8 January</td><td>Tuesday 11 January</td><td>Open</td></tr></table>
+two in an element
+   <table><tr><td>6</td><td>Friday 9 January</td><td>Tuesday 6 January</td><td>Trip</td></tr><tr><td>9</td><td>Friday 9 January<u>late</u></td><td>Wednesday 7 January</td><td>Song</td></tr></table>
+   <table><tr class=x><td><span>6</span></td><td>7a</td><td><span>Tuesday 16 January</span></td><td>Thursday 13 January</td><td>Trip</td></tr><tr class=x><td><span>9</span></td><td>7a</td><td><span>Tuesday 16 January</span></td><td>Friday 14 January<u>late</u></td><td>Song</td></tr></table>
+titles in an element
+   <table><tr><th>Title</th><th>Day</th><th>Empty</th><th>Class</th><th>Points</th></tr><tr><td>Homework 4</td><td>5</td><td></td><td>8b</td><td>7</td></tr><tr><td>Homework 5</td><td>5</td><td></td><td>7a</td><td>6</td></tr><tr><td>Homework 7</td><td>5</td><td></td><td>8b</td><td>5</td></tr><tr><td>Homework 6</td><td>5</td><td></td><td>8b</td><td>7<b>Soon</b></td></tr><tr><td>Homework 8</td><td>5</td><td></td><td>7a</td><td>6</td></tr></table>
+   <table><tr><th>Title</th><th>Points</th><th>Empty</th><th>Class</th><th>Day</th></tr><tr><td><span>Homework 4</span></td><td>7</td><td></td><td>8b</td><td>7</td></tr><tr><td><span>Homework 5</span></td><td>6</td><td></td><td>7a</td><td>7</td></tr><tr><td><span>Homework 7</span></td><td>5</td><td></td><td>8b</td><td>7</td></tr><tr><td><span>Homework 6</span></td><td>7</td><td></td><td>8b</td><td>7<b>Soon</b></td></tr><tr><td><span>Homework 8</span></td><td>6</td><td></td><td>7a</td><td>7</td></tr></table>
+one goes
+   <table><tr><td>Trip</td><td>5</td><td>7a</td><td>6<b>Soon</b></td></tr><tr><td>Essay</td><td>5</td><td>7a</td><td>8</td></tr></table>
+   <table><tr><td>Trip</td><td>6<b>Soon</b></td><td>7</td></tr><tr><td>Essay</td><td>6</td><td>9</td></tr></table>
+no other column
+   <table><tr><td>6 January</td><td>9 January</td><td>Open</td><td>Map 4</td><td></td></tr><tr><td>6 January</td><td>8 January<u>late</u></td><td>Open</td><td>Map 6</td><td></td></tr></table>
+   <table><tr><td>8 January</td><td>11 January</td><td>Open</td><td>Map 4</td><td></td></tr><tr><td>8 January<u>late</u></td><td>10 January</td><td>Open</td><td>Map 6</td><td></td></tr></table>
+titles in an element
+   <table><tr><td>Homework 4</td><td>7 January</td><td>8 January</td><td>4</td><td>8b</td></tr><tr><td>Homework 8</td><td>4 January</td><td>5 January<b>Soon</b></td><td>4</td><td>8b</td></tr><tr><td>Homework 7</td><td>4 January</td><td>5 January</td><td>4</td><td>8b</td></tr></table>
+   <table><tr><th><span>Homework 4</span></th><td>8 January</td><td>9 January</td><td>8b</td><td>4</td></tr><tr><th><span>Homework 8</span></th><td>5 January<b>Soon</b></td><td>6 January</td><td>8b</td><td>4</td></tr><tr><th><span>Homework 7</span></th><td>5 January</td><td>6 January</td><td>8b</td><td>4</td></tr></table>
+a wide cell becomes two
+   <table><tr><td colspan=2>Homework 4</td><td>Wednesday 7 January</td><td>Thursday 8 January</td><td>7a</td></tr><tr><td colspan=2>Homework 8</td><td>Wednesday 7 January</td><td>Thursday 8 January soon</td><td>7a</td></tr></table>
+   <table><tr class=x><td>Homework 4</td><td>Room 6</td><td>Thursday 8 January</td><td>Friday 9 January</td><td>7a</td></tr><tr class=x><td>Homework 8</td><td>Room 2</td><td>Thursday 8 January soon</td><td>Friday 9 January</td><td>7a</td></tr></table>
+two change places
+   <table><tr><th>Title</th><th>Class</th><th>Empty</th><th>State</th><th>Day</th></tr><tr><td>Homework 4</td><td>7a</td><td></td><td>Late</td><td>6</td></tr><tr><td>Homework 5</td><td>7a</td><td></td><td>Late</td><td>6</td></tr><tr><td>Homework 7<b>Soon</b></td><td>7a</td><td></td><td>Done</td><td>5</td></tr></table>
+   <table><tr><th>Day</th><th>Class</th><th>Empty</th><th>State</th><th>Title</th></tr><tr><td>8</td><td>7a</td><td></td><td>Late</td><th>Homework 4</th></tr><tr><td>8</td><td>7a</td><td></td><td>Late</td><th>Homework 5</th></tr><tr><td>7<b>Soon</b></td><td>7a</td><td></td><td>Done</td><th>Homework 7</th></tr></table>
+
+Part 3, seed 20261224, at a wrong row: 19
+one goes, one comes
+   <table><tr><td>Homework 7</td><td>4</td><td>7</td><td>7a</td></tr><tr><td>Homework 6</td><td>7</td><td>10<b>Soon</b></td><td>7a</td></tr><tr><td>Homework 8</td><td>6</td><td>9</td><td>7a</td></tr><tr><td>Homework 4</td><td>5</td><td>6</td><td>7a</td></tr><tr><td>Homework 5</td><td>4</td><td>7</td><td>7a</td></tr></table>
+   <table><tr class=x><th>Homework 7</th><td>5</td><td></td><td>8</td></tr><tr class=x><th>Homework 6</th><td>8</td><td></td><td>11</td></tr><tr class=x><th>Homework 8</th><td>7</td><td></td><td>10<b>Soon</b></td></tr><tr class=x><th>Homework 4</th><td>6</td><td></td><td>7</td></tr><tr class=x><th>Homework 5</th><td>5</td><td></td><td>8</td></tr></table>
+one goes
+   <table><tr><td>Poem</td><td>6 January</td><td>9</td></tr><tr><td>Map</td><td>6 January</td><td>7</td></tr><tr><td>Trip</td><td>6 January<u>late</u></td><td>8</td></tr><tr><td>Song</td><td>6 January</td><td>4</td></tr></table>
+   <table><tr class=x><td>7 January</td><td>10</td></tr><tr class=x><td>7 January</td><td>9</td></tr><tr class=x><td>7 January</td><td>5</td></tr><tr class=x><td>7 January<u>late</u></td><td>8</td></tr></table>
+two in an element
+   <table><tr><td>Homework 4</td><td>7</td><td>Open</td><td>7a<u>late</u></td></tr><tr><td>Homework 5</td><td>6</td><td>Open</td><td>7a</td></tr></table>
+   <table><tr class=x><td><span>14</span></td><td>Room 1</td><td>Open</td><td>7a</td></tr><tr class=x><td><span>13</span></td><td>Room 7</td><td>Open</td><td>7a<u>late</u></td></tr></table>
+titles in an element
+   <table><tr><th colspan=2>Title</th><th>Due</th></tr><tr><td colspan=2>Homework 7</td><td>8 January</td></tr><tr><td colspan=2>Homework 4</td><td>9 January soon</td></tr><tr><td colspan=2>Homework 6</td><td>6 January</td></tr></table>
+   <table><tr><th>Title</th><th>Room</th><th>Due</th></tr><tr class=x><td><span>Homework 7</span></td><td>Room 4</td><td>9 January soon</td></tr><tr class=x><td><span>Homework 4</span></td><td>Room 2</td><td>10 January</td></tr><tr class=x><td><span>Homework 6</span></td><td>Room 4</td><td>7 January</td></tr></table>
+one goes, one comes
+   <table><tr><td>Homework 6</td><td>Wednesday 7 January</td><td></td></tr><tr><td>Homework 5</td><td>Wednesday 7 January</td><td> soon</td></tr><tr><td>Homework 8</td><td>Wednesday 7 January</td><td></td></tr><tr><td>Homework 7</td><td>Wednesday 7 January</td><td></td></tr></table>
+   <table><tr class=x><td>Room 1</td><td>Friday 9 January</td><td></td></tr><tr class=x><td>Room 9</td><td>Friday 9 January</td><td></td></tr><tr class=x><td>Room 5</td><td>Friday 9 January</td><td> soon</td></tr><tr class=x><td>Room 3</td><td>Friday 9 January</td><td></td></tr></table>
+one goes, one comes
+   <table><tr><td>Essay</td><td>Friday 4 January</td><td>Open</td><td></td></tr><tr><td>Trip</td><td>Tuesday 6 January<u>late</u></td><td>Open</td><td></td></tr></table>
+   <table><tr><td>9</td><td>Tuesday 11 January<u>late</u></td><td>Open</td><td></td></tr><tr><td>7</td><td>Thursday 13 January</td><td>Open</td><td></td></tr></table>
+two in an element
+   <table><tr><td>Homework 7</td><td>6 January</td><td></td></tr><tr><td>Homework 5</td><td>6 January</td><td><u>late</u></td></tr></table>
+   <table><tr class=x><td>Room 5</td><td><span>8 January</span></td><td><u>late</u></td></tr><tr class=x><td>Room 1</td><td><span>8 January</span></td><td></td></tr></table>
+one goes, one comes
+   <table><tr><td>Trip 4</td><td>6 January</td><td></td></tr><tr><td>Trip 5</td><td>6 January</td><td><u>late</u></td></tr><tr><td>Map 4</td><td>6 January</td><td></td></tr></table>
+   <table><tr><td>6 January</td><td></td><td>9</td></tr><tr><td>6 January</td><td><u>late</u></td><td>5</td></tr><tr><td>6 January</td><td></td><td>8</td></tr></table>
+one goes
+   <table><tr><th>Day</th><th>Class</th><th>Title</th></tr><tr><td>6 January</td><td>7a<b>Soon</b></td><td>Poem 8</td></tr><tr><td>5 January</td><td>7a</td><td>Trip 8</td></tr><tr><td>7 January</td><td>7a</td><td>Trip 5</td></tr><tr><td>7 January</td><td>7a</td><td>Map 8</td></tr></table>
+   <table><tr><th>Day</th><th>Class</th></tr><tr class=x><td>7 January</td><td>7a</td></tr><tr class=x><td>6 January</td><td>7a<b>Soon</b></td></tr><tr class=x><td>8 January</td><td>7a</td></tr><tr class=x><td>8 January</td><td>7a</td></tr></table>
+titles in an element
+   <table><tr><td>Trip 5</td><td>6 January</td><td>Open soon</td><td>7a</td></tr><tr><td>Map 6</td><td>5 January</td><td>Open</td><td>7a</td></tr><tr><td>Trip 4</td><td>4 January</td><td>Open</td><td>7a</td></tr></table>
+   <table><tr class=x><td>8 January</td><td>Open</td><td>7a</td></tr><tr class=x><td>7 January</td><td>Open</td><td>7a</td></tr><tr class=x><td>6 January</td><td>Open soon</td><td>7a</td></tr></table>
+titles in an element
+   <table><tr><th>Title</th><th>Day</th><th>State</th><th>Points</th></tr><tr><td>Map 5</td><td>Tuesday 6 January<b>Soon</b></td><td>Done</td><td>5</td></tr><tr><td>Map 7</td><td>Monday 5 January</td><td>Done</td><td>9</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>State</th><th>Points</th></tr><tr class=x><th><span>Map 5</span></th><td>Wednesday 7 January</td><td>Done</td><td>6</td></tr><tr class=x><th><span>Map 7</span></th><td>Tuesday 6 January<b>Soon</b></td><td>Done</td><td>10</td></tr></table>
+one goes
+   <table><tr><td>Map</td><td>7</td><td>8</td><td>7a</td></tr><tr><td>Song</td><td>7</td><td>10<u>late</u></td><td>7a</td></tr><tr><td>Essay</td><td>6</td><td>9</td><td>7a</td></tr><tr><td>Trip</td><td>4</td><td>7</td><td>7a</td></tr><tr><td>Poem</td><td>7</td><td>9</td><td>7a</td></tr></table>
+   <table><tr><td>8</td><td>9</td><td>7a</td></tr><tr><td>8</td><td>11</td><td>7a</td></tr><tr><td>7</td><td>10<u>late</u></td><td>7a</td></tr><tr><td>5</td><td>8</td><td>7a</td></tr><tr><td>8</td><td>10</td><td>7a</td></tr></table>
+one goes, one comes
+   <table><tr><th>Title</th><th>Day</th><th>Empty</th><th>Points</th><th>Due</th></tr><tr><td>Homework 4</td><td>7 January</td><td></td><td>7</td><td>8 January</td></tr><tr><td>Homework 8</td><td>6 January</td><td></td><td>7 soon</td><td>9 January</td></tr><tr><td>Homework 5</td><td>6 January</td><td></td><td>8</td><td>7 January</td></tr></table>
+   <table><tr><th>Day</th><th>Room</th><th>Empty</th><th>Points</th><th>Due</th></tr><tr><td>7 January</td><td>Room 4</td><td></td><td>8</td><td>8 January</td></tr><tr><td>8 January</td><td>Room 7</td><td></td><td>7 soon</td><td>9 January</td></tr><tr><td>7 January</td><td>Room 3</td><td></td><td>7</td><td>10 January</td></tr></table>
+one goes, one comes
+   <table><tr><th>Day</th><th>Due</th><th>Title</th></tr><tr><td>6</td><td>9<u>late</u></td><td>Song</td></tr><tr><td>5</td><td>8</td><td>Poem</td></tr></table>
+   <table><tr><th>Day</th><th>Points</th><th>Due</th></tr><tr><td>7</td><td>9</td><td>10</td></tr><tr><td>6</td><td>4</td><td>9<u>late</u></td></tr></table>
+one goes, one comes
+   <table><tr><td>Homework 4</td><td>Wednesday 7 January soon</td></tr><tr><td>Homework 5</td><td>Tuesday 6 January</td></tr></table>
+   <table><tr><td>4</td><td>Thursday 8 January</td></tr><tr><td>4</td><td>Wednesday 7 January soon</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>Class</th></tr><tr><td>Trip</td><td>7 January</td><td>8 January</td><td>7a</td></tr><tr><td>Map</td><td>5 January</td><td>7 January<b>Soon</b></td><td>7a</td></tr><tr><td>Poem</td><td>5 January</td><td>6 January</td><td>7a</td></tr></table>
+   <table><tr><th>Day</th><th>Due</th><th>Class</th></tr><tr><td>8 January</td><td>9 January</td><td>7a</td></tr><tr><td>6 January</td><td>8 January</td><td>7a</td></tr><tr><td>6 January</td><td>7 January<b>Soon</b></td><td>7a</td></tr></table>
+one goes, one comes
+   <table><tr><td>Trip</td><td>7 January</td><td><b>Soon</b></td><td>10 January</td><td>7a</td></tr><tr><td>Poem</td><td>7 January</td><td></td><td>8 January</td><td>7a</td></tr></table>
+   <table><tr class=x><td>9 January</td><td></td><td>12 January</td><td>7a</td><td></td></tr><tr class=x><td>9 January</td><td><b>Soon</b></td><td>10 January</td><td>7a</td><td></td></tr></table>
+two in an element
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>Class</th></tr><tr><td>Homework 8</td><td>Monday 5 January</td><td>Tuesday 6 January</td><td>8b</td></tr><tr><td>Homework 7</td><td>Monday 5 January</td><td>Wednesday 7 January</td><td>7a</td></tr><tr><td>Homework 6</td><td>Monday 5 January</td><td>Wednesday 7 January soon</td><td>8b</td></tr></table>
+   <table><tr><th>Title</th><th>Due</th><th>Class</th><th>Points</th></tr><tr><th><span>Homework 8</span></th><td>Wednesday 7 January soon</td><td>8b</td><td>9</td></tr><tr><th><span>Homework 7</span></th><td>Thursday 8 January</td><td>7a</td><td>8</td></tr><tr><th><span>Homework 6</span></th><td>Thursday 8 January</td><td>8b</td><td>9</td></tr></table>
+one goes, one comes
+   <table><tr><td>Homework 5</td><td>Thursday 8 January</td></tr><tr><td>Homework 6</td><td>Tuesday 6 January soon</td></tr><tr><td>Homework 7</td><td>Monday 5 January</td></tr></table>
+   <table><tr><td>Room 8</td><td>Friday 9 January</td></tr><tr><td>Room 5</td><td>Wednesday 7 January</td></tr><tr><td>Room 1</td><td>Tuesday 6 January soon</td></tr></table>
+
+Part 3, seed 7, in a wrong column: 17
+two change places
+   <table><tr><td>8b</td><td>5<u>late</u></td><td>Homework 6</td><td>7</td></tr><tr><td>8b</td><td>5</td><td>Homework 8</td><td>7</td></tr><tr><td>8b</td><td>4</td><td>Homework 4</td><td>6</td></tr><tr><td>7a</td><td>4</td><td>Homework 5</td><td>5</td></tr></table>
+   <table><tr><td>8b</td><td>7</td><td>9<u>late</u></td><td>Homework 6</td></tr><tr><td>8b</td><td>7</td><td>9</td><td>Homework 8</td></tr><tr><td>8b</td><td>6</td><td>8</td><td>Homework 4</td></tr><tr><td>7a</td><td>6</td><td>7</td><td>Homework 5</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>Class</th></tr><tr><td>Homework 4</td><td>Monday 5 January</td><td>Tuesday 6 January<b>Soon</b></td><td>7a</td></tr><tr><td>Homework 8</td><td>Friday 4 January</td><td>Tuesday 6 January</td><td>8b</td></tr><tr><td>Homework 7</td><td>Tuesday 6 January</td><td>Wednesday 7 January</td><td>7a</td></tr><tr><td>Homework 6</td><td>Monday 5 January</td><td>Wednesday 7 January</td><td>7a</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>Due</th></tr><tr><td>Homework 4</td><td>Tuesday 6 January<b>Soon</b></td><td>Wednesday 7 January</td></tr><tr><td>Homework 8</td><td>Monday 5 January</td><td>Wednesday 7 January</td></tr><tr><td>Homework 7</td><td>Wednesday 7 January</td><td>Thursday 8 January</td></tr><tr><td>Homework 6</td><td>Tuesday 6 January</td><td>Thursday 8 January</td></tr></table>
+two change places
+   <table><tr><td>Homework 8</td><td>Tuesday 6 January</td><td>Late</td><td>6</td><td>Wednesday 7 January<b>Soon</b></td></tr><tr><td>Homework 6</td><td>Tuesday 6 January</td><td>Open</td><td>4</td><td>Wednesday 7 January</td></tr></table>
+   <table><tr><td>Homework 8</td><td>Thursday 8 January</td><td>Late</td><td>6</td><td>Wednesday 7 January<b>Soon</b></td></tr><tr><td>Homework 6</td><td>Thursday 8 January</td><td>Open</td><td>4</td><td>Wednesday 7 January</td></tr></table>
+titles in an element
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>Empty</th></tr><tr><td>Homework 7</td><td>5 January</td><td>6 January soon</td><td></td></tr><tr><td>Homework 8</td><td>5 January</td><td>6 January</td><td></td></tr><tr><td>Homework 6</td><td>5 January</td><td>8 January</td><td></td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>Empty</th><th>Due</th></tr><tr><td><span>Homework 7</span></td><td>6 January soon</td><td></td><td>7 January</td></tr><tr><td><span>Homework 8</span></td><td>6 January</td><td></td><td>7 January</td></tr><tr><td><span>Homework 6</span></td><td>6 January</td><td></td><td>9 January</td></tr></table>
+two change places
+   <table><tr><td>Homework 5</td><td>4 January</td><td>5 January<u>late</u></td></tr><tr><td>Homework 7</td><td>4 January</td><td>5 January</td></tr><tr><td>Homework 8</td><td>4 January</td><td>5 January</td></tr></table>
+   <table><tr class=x><td>Homework 5</td><td>7 January</td><td>6 January<u>late</u></td></tr><tr class=x><td>Homework 7</td><td>7 January</td><td>6 January</td></tr><tr class=x><td>Homework 8</td><td>7 January</td><td>6 January</td></tr></table>
+one in front
+   <table><tr><td>Trip</td><td>6</td><td>9</td><td>Open</td></tr><tr><td>Essay</td><td>6</td><td>7<b>Soon</b></td><td>Open</td></tr></table>
+   <table><tr><td></td><td>Essay</td><td>7<b>Soon</b></td><td>8</td><td>Open</td></tr><tr><td></td><td>Trip</td><td>7</td><td>10</td><td>Open</td></tr></table>
+titles in an element
+   <table><tr><th>Title</th><th>State</th><th>Due</th><th>Day</th></tr><tr><td>Homework 7</td><td>Done</td><td>8 January<u>late</u></td><td>7 January</td></tr><tr><td>Homework 5</td><td>Done</td><td>7 January</td><td>6 January</td></tr></table>
+   <table><tr><th>Title</th><th>State</th><th>Due</th><th>Day</th></tr><tr class=x><td><span>Homework 7</span></td><td>Done</td><td>9 January</td><td>8 January<u>late</u></td></tr><tr class=x><td><span>Homework 5</span></td><td>Done</td><td>8 January</td><td>7 January</td></tr></table>
+two change places
+   <table><tr><td>Poem</td><td>6 January soon</td><td>5 January</td></tr><tr><td>Map</td><td>7 January</td><td>6 January</td></tr></table>
+   <table><tr><td>Poem</td><td>6 January soon</td><td>7 January</td></tr><tr><td>Map</td><td>7 January</td><td>8 January</td></tr></table>
+one at the end
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>State</th><th>Class</th></tr><tr><td>Trip</td><td>4 January</td><td>5 January</td><td>Open</td><td>7a</td></tr><tr><td>Song</td><td>4 January</td><td>5 January soon</td><td>Late</td><td>7a</td></tr><tr><td>Map</td><td>4 January</td><td>7 January</td><td>Open</td><td>7a</td></tr><tr><td>Poem</td><td>4 January</td><td>7 January</td><td>Late</td><td>7a</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>Due</th><th>State</th><th>Class</th><th>Points</th></tr><tr class=x><td>Map</td><td>5 January</td><td>8 January</td><td>Open</td><td>7a</td><td>4</td></tr><tr class=x><td>Trip</td><td>5 January</td><td>6 January</td><td>Open</td><td>7a</td><td>6</td></tr><tr class=x><td>Poem</td><td>5 January</td><td>8 January</td><td>Late</td><td>7a</td><td>8</td></tr><tr class=x><td>Song</td><td>5 January soon</td><td>6 January</td><td>Late</td><td>7a</td><td>9</td></tr></table>
+no other column
+   <table><tr><td>Trip 6</td><td>Tuesday 6 January</td><td>Wednesday 7 January soon</td></tr><tr><td>Map 6</td><td>Tuesday 6 January</td><td>Wednesday 7 January</td></tr></table>
+   <table><tr><td>Trip 6</td><td>Wednesday 7 January soon</td><td>Thursday 8 January</td></tr><tr><td>Map 6</td><td>Wednesday 7 January</td><td>Thursday 8 January</td></tr></table>
+one in front
+   <table><tr><td>Homework 5</td><td>6</td><td>5</td></tr><tr><td>Homework 8</td><td>6</td><td>9</td></tr><tr><td>Homework 6</td><td>6<u>late</u></td><td>5</td></tr></table>
+   <table><tr><td></td><td>Homework 5</td><td>7</td><td>6</td></tr><tr><td></td><td>Homework 8</td><td>7</td><td>10</td></tr><tr><td></td><td>Homework 6</td><td>7</td><td>6<u>late</u></td></tr></table>
+one at the end
+   <table><tr><th>Title</th><th>Day</th><th>State</th><th>Due</th></tr><tr><td>Map 8</td><td>6 January</td><td>Open</td><td>9 January</td></tr><tr><td>Map 4</td><td>6 January</td><td>Open</td><td>8 January<b>Soon</b></td></tr><tr><td>Map 7</td><td>6 January</td><td>Open</td><td>7 January</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>State</th><th>Due</th><th>Points</th></tr><tr><td>Map 4</td><td>8 January<b>Soon</b></td><td>To do</td><td>10 January</td><td>8</td></tr><tr><td>Map 7</td><td>8 January</td><td>To do</td><td>9 January</td><td>9</td></tr><tr><td>Map 8</td><td>8 January</td><td>To do</td><td>11 January</td><td>4</td></tr></table>
+a wide cell becomes two
+   <table><tr><td colspan=2>Poem 6</td><td>5 January</td><td>6 January</td></tr><tr><td colspan=2>Poem 8</td><td>7 January</td><td>8 January</td></tr><tr><td colspan=2>Trip 6</td><td>4 January</td><td>5 January</td></tr><tr><td colspan=2>Trip 4</td><td>5 January</td><td>6 January soon</td></tr><tr><td colspan=2>Map 4</td><td>5 January</td><td>8 January</td></tr></table>
+   <table><tr class=x><td>Poem 6</td><td>7a</td><td>6 January</td><td>7 January</td></tr><tr class=x><td>Poem 8</td><td>8b</td><td>8 January</td><td>9 January</td></tr><tr class=x><td>Trip 6</td><td>7a</td><td>5 January</td><td>6 January</td></tr><tr class=x><td>Trip 4</td><td>8b</td><td>6 January soon</td><td>7 January</td></tr><tr class=x><td>Map 4</td><td>7a</td><td>6 January</td><td>9 January</td></tr></table>
+one goes
+   <table><tr><td>Trip</td><td>7 January</td><td>8 January<u>late</u></td><td></td></tr><tr><td>Song</td><td>4 January</td><td>5 January</td><td></td></tr></table>
+   <table><tr><th>Trip</th><td>8 January<u>late</u></td><td>9 January</td></tr><tr><th>Song</th><td>5 January</td><td>6 January</td></tr></table>
+two change places
+   <table><tr><td>Homework 6</td><td>Monday 5 January</td><td>6</td><td>8b</td><td>Thursday 8 January</td></tr><tr><td>Homework 5</td><td>Wednesday 7 January<u>late</u></td><td>8</td><td>7a</td><td>Thursday 8 January</td></tr><tr><td>Homework 8</td><td>Wednesday 7 January</td><td>5</td><td>7a</td><td>Friday 9 January</td></tr></table>
+   <table><tr><td>Homework 6</td><td>Friday 9 January</td><td>7</td><td>8b</td><td>Tuesday 6 January</td></tr><tr><td>Homework 5</td><td>Friday 9 January<u>late</u></td><td>9</td><td>7a</td><td>Thursday 8 January</td></tr><tr><td>Homework 8</td><td>Monday 10 January</td><td>6</td><td>7a</td><td>Thursday 8 January</td></tr></table>
+one at the end
+   <table><tr><th>Title</th><th>Day</th><th>Points</th></tr><tr><td>Poem</td><td>4</td><td>8</td></tr><tr><td>Song</td><td>4</td><td>5<u>late</u></td></tr><tr><td>Essay</td><td>4</td><td>8</td></tr><tr><td>Map</td><td>4</td><td>9</td></tr><tr><td>Trip</td><td>4</td><td>7</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>Points</th><th>Class</th></tr><tr><td>Poem</td><td>5</td><td>9</td><td>8b</td></tr><tr><td>Song</td><td>5<u>late</u></td><td>6</td><td>8b</td></tr><tr><td>Essay</td><td>5</td><td>9</td><td>8b</td></tr><tr><td>Map</td><td>5</td><td>10</td><td>7a</td></tr><tr><td>Trip</td><td>5</td><td>8</td><td>8b</td></tr></table>
+titles in an element
+   <table><tr><td>Homework 4</td><td>Monday 5 January</td><td>Tuesday 6 January</td></tr><tr><td>Homework 7</td><td>Friday 4 January</td><td>Tuesday 6 January</td></tr><tr><td>Homework 5</td><td>Friday 4 January</td><td>Tuesday 6 January<b>Soon</b></td></tr></table>
+   <table><tr><td>Thursday 8 January</td><td>Wednesday 7 January</td><td><span>Homework 4</span></td></tr><tr><td>Thursday 8 January</td><td>Tuesday 6 January</td><td><span>Homework 7</span></td></tr><tr><td>Thursday 8 January</td><td>Tuesday 6 January<b>Soon</b></td><td><span>Homework 5</span></td></tr></table>
+
+Part 3, seed 7, at a wrong row: 14
+one goes
+   <table><tr><td>Trip 5</td><td>Thursday 8 January</td></tr><tr><td>Map 7</td><td>Friday 9 January<u>late</u></td></tr></table>
+   <table><tr><td>Friday 9 January<u>late</u></td></tr><tr><td>Monday 10 January</td></tr></table>
+one goes, one comes
+   <table><tr><td>Homework 5</td><td>7 January<u>late</u></td><td>9</td><td>7a</td></tr><tr><td>Homework 8</td><td>7 January</td><td>8</td><td>7a</td></tr><tr><td>Homework 4</td><td>7 January</td><td>6</td><td>7a</td></tr></table>
+   <table><tr><td>7 January</td><td></td><td>10</td><td>7a</td></tr><tr><td>7 January<u>late</u></td><td></td><td>9</td><td>7a</td></tr><tr><td>7 January</td><td></td><td>7</td><td>7a</td></tr></table>
+titles in an element
+   <table><tr><th colspan=2>Day</th><th>Title</th><th>Due</th></tr><tr><td colspan=2>Friday 4 January</td><td>Homework 8</td><td>Tuesday 6 January</td></tr><tr><td colspan=2>Monday 5 January</td><td>Homework 7</td><td>Thursday 8 January</td></tr><tr><td colspan=2>Tuesday 6 January soon</td><td>Homework 4</td><td>Friday 9 January</td></tr></table>
+   <table><tr><th>Day</th><th>Empty</th><th>Title</th><th>Due</th></tr><tr class=x><td>Monday 5 January</td><td></td><td><span>Homework 8</span></td><td>Wednesday 7 January</td></tr><tr class=x><td>Tuesday 6 January soon</td><td></td><td><span>Homework 7</span></td><td>Friday 9 January</td></tr><tr class=x><td>Wednesday 7 January</td><td></td><td><span>Homework 4</span></td><td>Monday 10 January</td></tr></table>
+titles in an element
+   <table><tr><th>Title</th><th>Day</th><th>State</th><th>Points</th></tr><tr><td>Homework 8</td><td>5 January</td><td>Late</td><td>9</td></tr><tr><td>Homework 5</td><td>5 January</td><td>Open</td><td>8</td></tr><tr><td>Homework 4</td><td>5 January</td><td>Done</td><td>9</td></tr><tr><td>Homework 6</td><td>5 January</td><td>Open soon</td><td>9</td></tr></table>
+   <table><tr><th>Room</th><th>Title</th><th>Day</th><th>State</th><th>Points</th></tr><tr><td>Room 3</td><td><span>Homework 5</span></td><td>6 January</td><td>Open soon</td><td>9</td></tr><tr><td>Room 5</td><td><span>Homework 8</span></td><td>6 January</td><td>Late</td><td>10</td></tr><tr><td>Room 5</td><td><span>Homework 4</span></td><td>6 January</td><td>Done</td><td>10</td></tr><tr><td>Room 2</td><td><span>Homework 6</span></td><td>6 January</td><td>Open</td><td>10</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Class</th></tr><tr><td>Homework 5</td><td>4 January</td><td>7a</td></tr><tr><td>Homework 4</td><td>5 January</td><td>7a soon</td></tr><tr><td>Homework 7</td><td>6 January</td><td>7a</td></tr></table>
+   <table><tr><th>Day</th><th>Class</th></tr><tr class=x><td>5 January</td><td>7a soon</td></tr><tr class=x><td>6 January</td><td>7a</td></tr><tr class=x><td>7 January</td><td>7a</td></tr></table>
+one goes
+   <table><tr><th>State</th><th>Title</th><th>Due</th></tr><tr><td>Done</td><td>Homework 6</td><td>9 January</td></tr><tr><td>Open</td><td>Homework 5</td><td>7 January</td></tr><tr><td>Open<u>late</u></td><td>Homework 4</td><td>8 January</td></tr></table>
+   <table><tr><th>State</th><th>Due</th></tr><tr><td>Done</td><td>10 January</td></tr><tr><td>Open<u>late</u></td><td>8 January</td></tr><tr><td>Open</td><td>9 January</td></tr></table>
+one goes, one comes
+   <table><tr><th>State</th><th>Day</th><th>Title</th></tr><tr><td>Open</td><td>6 soon</td><td>Homework 5</td></tr><tr><td>Open</td><td>6</td><td>Homework 8</td></tr><tr><td>Open</td><td>5</td><td>Homework 7</td></tr><tr><td>Open</td><td>4</td><td>Homework 4</td></tr></table>
+   <table><tr><th>State</th><th>Day</th><th>Points</th></tr><tr class=x><td>Open</td><td>7</td><td>5</td></tr><tr class=x><td>Open</td><td>7</td><td>6</td></tr><tr class=x><td>Open</td><td>6 soon</td><td>5</td></tr><tr class=x><td>Open</td><td>5</td><td>5</td></tr></table>
+titles in an element
+   <table><tr><th>Title</th><th>Day</th></tr><tr><td>Homework 5</td><td>Tuesday 6 January<u>late</u></td></tr><tr><td>Homework 7</td><td>Monday 5 January</td></tr></table>
+   <table><tr><th>Title</th><th>Day</th><th>Points</th></tr><tr><th><span>Homework 5</span></th><td>Wednesday 7 January</td><td>8</td></tr><tr><th><span>Homework 7</span></th><td>Tuesday 6 January<u>late</u></td><td>10</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Points</th><th>Class</th><th>Due</th></tr><tr><td>Map</td><td>7 January<b>Soon</b></td><td>6</td><td>7a</td><td>9 January</td></tr><tr><td>Essay</td><td>5 January</td><td>6</td><td>7a</td><td>8 January</td></tr><tr><td>Song</td><td>6 January</td><td>8</td><td>7a</td><td>8 January</td></tr></table>
+   <table><tr><th>Day</th><th>Points</th><th>Class</th><th>Due</th></tr><tr><td>8 January</td><td>7</td><td>7a</td><td>10 January</td></tr><tr><td>6 January</td><td>7</td><td>7a</td><td>9 January</td></tr><tr><td>7 January<b>Soon</b></td><td>9</td><td>7a</td><td>9 January</td></tr></table>
+one goes, one comes
+   <table><tr><th>Title</th><th>Due</th></tr><tr><td>Essay</td><td>6</td></tr><tr><td>Song</td><td>7 soon</td></tr></table>
+   <table><tr><th>Empty</th><th>Due</th></tr><tr><td></td><td>7 soon</td></tr><tr><td></td><td>8</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Class</th></tr><tr><td>Trip</td><td>6</td><td>8b</td></tr><tr><td>Map</td><td>7</td><td>7a</td></tr><tr><td>Essay</td><td>7</td><td>8b<b>Soon</b></td></tr><tr><td>Song</td><td>7</td><td>7a</td></tr></table>
+   <table><tr><th>Day</th><th>Class</th></tr><tr><td>7</td><td>8b<b>Soon</b></td></tr><tr><td>8</td><td>7a</td></tr><tr><td>8</td><td>8b</td></tr><tr><td>8</td><td>7a</td></tr></table>
+one goes, one comes
+   <table><tr><td>Wednesday 7 January<b>Soon</b></td><td>7a</td><td>Homework 8</td></tr><tr><td>Tuesday 6 January</td><td>7a</td><td>Homework 4</td></tr><tr><td>Tuesday 6 January</td><td>7a</td><td>Homework 5</td></tr><tr><td>Tuesday 6 January</td><td>7a</td><td>Homework 7</td></tr></table>
+   <table><tr class=x><td>Room 3</td><td>Thursday 8 January</td><td>7a</td></tr><tr class=x><td>Room 4</td><td>Wednesday 7 January</td><td>7a</td></tr><tr class=x><td>Room 8</td><td>Wednesday 7 January<b>Soon</b></td><td>7a</td></tr><tr class=x><td>Room 2</td><td>Wednesday 7 January</td><td>7a</td></tr></table>
+one goes, one comes
+   <table><tr><th>Title</th><th>Class</th><th>Due</th><th>Day</th></tr><tr><td>Homework 4</td><td>7a</td><td>8 January</td><td>5 January</td></tr><tr><td>Homework 5</td><td>8b</td><td>6 January</td><td>5 January</td></tr><tr><td>Homework 6</td><td>7a soon</td><td>9 January</td><td>6 January</td></tr></table>
+   <table><tr><th>Class</th><th>Empty</th><th>Due</th><th>Day</th></tr><tr><td>7a soon</td><td></td><td>9 January</td><td>6 January</td></tr><tr><td>8b</td><td></td><td>7 January</td><td>6 January</td></tr><tr><td>7a</td><td></td><td>10 January</td><td>7 January</td></tr></table>
+one goes
+   <table><tr><th>Title</th><th>Day</th><th>Empty</th><th>Due</th><th>Class</th></tr><tr><td>Homework 7</td><td>4 January</td><td></td><td>6 January</td><td>7a</td></tr><tr><td>Homework 6</td><td>4 January</td><td></td><td>5 January</td><td>7a</td></tr><tr><td>Homework 5</td><td>4 January</td><td></td><td>5 January</td><td>7a</td></tr><tr><td>Homework 8</td><td>4 January</td><td></td><td>6 January</td><td>8b</td></tr><tr><td>Homework 4</td><td>4 January<b>Soon</b></td><td></td><td>7 January</td><td>7a</td></tr></table>
+   <table><tr><th>Day</th><th>Empty</th><th>Due</th><th>Class</th></tr><tr class=x><td>5 January<b>Soon</b></td><td></td><td>7 January</td><td>7a</td></tr><tr class=x><td>5 January</td><td></td><td>6 January</td><td>7a</td></tr><tr class=x><td>5 January</td><td></td><td>6 January</td><td>7a</td></tr><tr class=x><td>5 January</td><td></td><td>7 January</td><td>8b</td></tr><tr class=x><td>5 January</td><td></td><td>8 January</td><td>7a</td></tr></table>

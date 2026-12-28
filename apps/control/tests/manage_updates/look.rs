@@ -1,5 +1,7 @@
 //! The owner looks at the two pages side by side and answers.
 
+mod in_pieces;
+
 use crate::browser::{MANAGE, NASTY, Shown, directives, header};
 use crate::office::{OWNER, Office, buttons, presses};
 use crate::stage::play;
@@ -46,6 +48,7 @@ pub fn pair(name: &str) -> PagePair {
         place: format!("journey check, {name}, on /messages"),
         old: page("before"),
         new: page("after"),
+        in_pieces: false,
     }
 }
 
@@ -62,6 +65,7 @@ pub fn pages(names: &[&str]) -> Differs {
     Differs {
         pairs: names.iter().map(|name| pair(name)).collect(),
         left_out: vec![],
+        in_pieces: false,
     }
 }
 
@@ -209,6 +213,31 @@ fn it_does_not_load_itself_again() {
     });
 }
 
+/// "Back" in the browser loads this page anew, with new addresses for its frames, but gives the frames those that they had before. Then
+/// both stay empty, with the question under them. So the owner has to know what helps.
+#[test]
+fn it_says_what_helps_when_a_frame_stays_empty() {
+    play(async {
+        let help = "If a frame stays empty, load this page again.";
+        let office = asks(&["steps"]).await;
+        let mut owner = office.person(OWNER).await;
+        let before = frames(&owner.open(MANAGE, &path("steps")).await);
+        let after_back = owner.open(MANAGE, &path("steps")).await;
+        let policy = directives(&after_back.policy);
+        for (host, _) in before {
+            assert!(!policy["frame-src"].contains(&host), "it is not empty");
+        }
+        assert!(after_back.text().contains(help), "{}", after_back.text());
+        for frame in frames(&owner.open(MANAGE, &path("steps")).await) {
+            assert!(opens(&office, &frame).await.contains("home"));
+        }
+        // Without a frame, there is nothing that loading helps with.
+        keeps(&office, &kept("steps", 1, Differs::default())).await;
+        let text = owner.open(MANAGE, &path("steps")).await.text();
+        assert!(text.contains(NOT_SHOWN) && !text.contains(help), "{text}");
+    });
+}
+
 /// A yes says something about everything that differs, so the owner has to know that there is more.
 #[test]
 fn it_names_what_was_left_out() {
@@ -218,6 +247,7 @@ fn it_names_what_was_left_out() {
         let with = |pairs| Differs {
             pairs,
             left_out: left_out.clone(),
+            in_pieces: false,
         };
         let mut texts = BTreeSet::new();
         for (pairs, shown) in [(vec![pair("one")], 2), (vec![], 0)] {

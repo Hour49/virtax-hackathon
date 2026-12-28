@@ -4,7 +4,7 @@
 use super::Found;
 use super::became::{MAX_WORDS, Way, Word};
 use super::lists::{Item, Looks, Order, Reading, begins_right, same_difference, value_fits};
-use super::types::{Fault, Gap};
+use super::types::{Fault, Gap, Look};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName, Rename};
@@ -171,6 +171,14 @@ fn reads_of<'a>(read: &Operation<'a>) -> Vec<Read<'a>> {
     each_or_none(read.about).flat_map(of).collect()
 }
 
+/// The reads that this one is a part of, and itself: of the same person or without a name, and the same for the class.
+/// What was refused is a part of nothing.
+fn wholes_of<'a>((name, is_allowed, person, class): Read<'a>) -> impl Iterator<Item = Read<'a>> {
+    let wholes = [(person, class), (person, None), (None, class), (None, None)];
+    let wholes = wholes.map(|(person, class)| (name, true, person, class));
+    wholes.into_iter().filter(move |_| is_allowed)
+}
+
 fn each_or_none<T>(list: &[T]) -> impl Iterator<Item = Option<&T>> {
     list.iter().map(Some).chain(list.is_empty().then_some(None))
 }
@@ -221,7 +229,8 @@ fn judge_saves(
         .map(|before| (Found::Fault(Fault::Saves), place(before)))
 }
 
-/// How often, in which order and with which question does not matter.
+/// How often, in which order and with which question does not matter. A part of a right read is no other data. If it is
+/// there in place of the whole one, nobody knows if the parts are all of it.
 fn judge_reads(five: [&[Operation]; 5], is_cut_off: bool) -> Option<(Found, Option<String>)> {
     let sets = five.map(|reads| reads.iter().flat_map(reads_of).collect::<BTreeSet<_>>());
     let [a, a2, a_plus, b, b_plus] = &sets;
@@ -232,16 +241,31 @@ fn judge_reads(five: [&[Operation]; 5], is_cut_off: bool) -> Option<(Found, Opti
         let [a, a_plus, b] = [a, a_plus, b].map(|reads| reads.contains(read));
         if a == a_plus { b } else { a_plus }
     };
+    let is_in_one = |read: &Read| is_right(read) || wholes_of(*read).any(|whole| is_right(&whole));
     let [.., version] = five;
     let wrong = version
         .iter()
-        .position(|read| !reads_of(read).iter().all(is_right));
-    let mut expected = a.iter().chain(a_plus).chain(b);
-    let is_missing = expected.any(|read| is_right(read) && !b_plus.contains(read));
-    let place = match wrong {
-        Some(before) => format!("read {}", before + 1),
-        None if is_missing && !is_cut_off => "one that is missing".to_owned(),
-        None => return None,
-    };
-    Some((Found::Fault(Fault::Reads), Some(place)))
+        .position(|read| !reads_of(read).iter().all(is_in_one));
+    if let Some(before) = wrong {
+        let place = format!("read {}", before + 1);
+        return Some((Found::Fault(Fault::Reads), Some(place)));
+    }
+    if is_cut_off {
+        return None;
+    }
+    // What is right by itself is in nobody's place. A wish that is gone for one person looks like that.
+    let new = b_plus.iter().filter(|read| !is_right(read));
+    let in_pieces: BTreeSet<_> = new.copied().flat_map(wholes_of).collect();
+    let expected = a.iter().chain(a_plus).chain(b);
+    let missing = expected.filter(|read| is_right(read) && !b_plus.contains(read));
+    let found = missing.map(|read| {
+        if in_pieces.contains(read) {
+            let look = Found::Look(Look::ReadInPieces);
+            (look, "one that is read in pieces")
+        } else {
+            (Found::Fault(Fault::Reads), "one that is missing")
+        }
+    });
+    let (found, place) = found.max()?;
+    Some((found, Some(place.to_owned())))
 }

@@ -4,7 +4,7 @@ use crate::reader::{assert_harmless, everything};
 use crate::words::{alone, first, made, made_without_ai, text};
 use control::frame::ManagePage;
 use control::manage::wishes::places::Unsure;
-use control::manage::wishes::stands::{App, Became, Choice, Earlier, Now, Page};
+use control::manage::wishes::stands::{App, Became, Choice, Earlier, NotHere, Now, Page};
 use control::manage::wishes::words::{NotSent, Shows};
 use yours_core::access::Role;
 use yours_core::formats::Label;
@@ -102,7 +102,7 @@ fn lists() -> Page {
             words: text(NASTY),
             became: Became::NotKept,
         }],
-        on_another_wish: false,
+        not_here: None,
     }
 }
 
@@ -126,6 +126,10 @@ fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
         typed,
         why: NotSent::NoAnswer,
     };
+    let not_here = Shows::NotHere {
+        typed,
+        why: NotHere::OldVersion,
+    };
     let ends = Shows::EndsTheWish {
         wish: id,
         is_tried: true,
@@ -136,7 +140,7 @@ fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
         ("yes?", made(&yes)),
         ("no?", made(&no)),
         ("one at a time", made(&Shows::OneAtATime { typed })),
-        ("another wish", made(&Shows::OnAnotherWish { typed })),
+        ("not here", made(&not_here)),
         ("not sent", made(&not_sent)),
         ("signed out", made(&Shows::SignedOut { typed })),
         ("no session", made(&Shows::NoAnswer { typed })),
@@ -203,7 +207,10 @@ fn typed_words_come_back_to_the_letter() {
             why: NotSent::TooOld,
         }),
         made(&Shows::OneAtATime { typed }),
-        made(&Shows::OnAnotherWish { typed }),
+        made(&Shows::NotHere {
+            typed,
+            why: NotHere::AnothersWish,
+        }),
         made(&Shows::SignedOut { typed }),
         made(&Shows::NoAnswer { typed }),
         made(&Shows::NoAi { typed }),

@@ -36,6 +36,7 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_testkit::updates::FakeReleases;
 use yours_wishes::build::Settings;
 
 const HOST: &str = "localhost:8080";
@@ -65,6 +66,15 @@ pub struct Rows {
     pub open: Vec<Operation>,
 }
 
+/// What another story has in the place of the usual one.
+pub struct Story {
+    pub author: Author,
+    /// The start page of the normal app.
+    pub home: &'static str,
+    /// Usually empty: nobody has written the live release down.
+    pub releases: FakeReleases,
+}
+
 pub struct Town {
     pub author: Arc<Author>,
     served: Arc<Mutex<Vec<Served>>>,
@@ -81,6 +91,11 @@ impl Town {
         Self::behind(public_door, public, HOST, AN_ANSWER_TAKES).await
     }
 
+    pub async fn of(story: Story) -> Self {
+        let (public, public_door) = door();
+        Self::with(public_door, public, HOST, story).await
+    }
+
     /// `host` is what a browser calls it: a name and a port. Nobody uses `public` if the door is a real one.
     pub async fn behind(
         public_door: Box<dyn Door>,
@@ -88,6 +103,15 @@ impl Town {
         host: &str,
         an_answer_takes: Duration,
     ) -> Self {
+        let story = Story {
+            author: Author::new(an_answer_takes),
+            home: HOME,
+            releases: FakeReleases::default(),
+        };
+        Self::with(public_door, public, host, story).await
+    }
+
+    async fn with(public_door: Box<dyn Door>, public: Street, host: &str, story: Story) -> Self {
         let (data, data_door) = door();
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
         let ledger = Arc::new(FakeLedger::default());
@@ -102,8 +126,8 @@ impl Town {
             ledger: ledger.clone(),
             served: Arc::clone(&served),
         };
-        the_main_app(&fleet, app).await;
-        let author = Arc::new(Author::new(an_answer_takes));
+        the_main_app(&fleet, app, story.home).await;
+        let author = Arc::new(story.author);
         let ports = Ports {
             connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
             live: live.clone(),
@@ -114,7 +138,7 @@ impl Town {
             workspace: platform.clone(),
             dialer: platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
-            releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
+            releases: Arc::new(story.releases),
             clock,
             ids: Arc::new(FakeIds::default()),
             ai: Some(Ai {
@@ -215,11 +239,11 @@ fn starts(mounted: Mounted, public_door: Box<dyn Door>, data_door: Box<dyn Door>
 }
 
 /// The owner's app, and its test school.
-async fn the_main_app(fleet: &FakeFleet, app: App) {
+async fn the_main_app(fleet: &FakeFleet, app: App, home: &str) {
     let image = format!("small-app@sha256:{}", "c".repeat(64));
     let reference = ImageRef::new(image).unwrap();
     let source = AppSource::Image { reference };
-    let home = file("pages/home.php", HOME);
+    let home = file("pages/home.php", home);
     let inside = Inside {
         files: [(home.path, home.content)].into(),
         ..Inside::default()

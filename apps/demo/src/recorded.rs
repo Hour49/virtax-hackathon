@@ -1,6 +1,7 @@
 //! The three wishes that the demo can play, and what stands in for the AI. The rules are in the spec, "Step 2".
 
 use std::future::ready;
+use std::iter::once;
 use yours_core::Answer;
 use yours_core::access::Role;
 use yours_core::ports::model::{Model, ModelError, Question, Reply, Usage};
@@ -79,6 +80,19 @@ fn name_of(role: Role) -> &'static str {
     }
 }
 
+/// For the wishes whose maker can open the app and find nothing new. A test compares this with the school.
+fn where_to_look(role: Role) -> Option<&'static str> {
+    match role {
+        Role::Pupil => Some(
+            "It shows in \"Keep a field notebook\" (class 7a) and in \"Plan next week's walk\" (class 7b). Short tasks stay as they are.",
+        ),
+        Role::Teacher => {
+            Some("In Toma's class nobody has missed two in a row, so that list is empty.")
+        }
+        Role::Parent => None,
+    }
+}
+
 /// Stands at the form for a wish, in place of the sentence about an AI service on the internet. Each line becomes a
 /// paragraph: in one block of text nobody finds theirs.
 pub fn note(wishes: &[Recorded]) -> String {
@@ -88,8 +102,10 @@ pub fn note(wishes: &[Recorded]) -> String {
         "If you use a version, change to the normal app first.",
     ];
     let last = "Any other wish comes back to you, and nobody works on it.";
-    let theirs = wishes.iter();
-    let theirs = theirs.map(|wish| format!("A {} can send: {}", name_of(wish.role), wish.words));
+    let theirs = wishes.iter().flat_map(|wish| {
+        let can_send = format!("A {} can send: {}", name_of(wish.role), wish.words);
+        once(can_send).chain(where_to_look(wish.role).map(str::to_owned))
+    });
     let lines = first.map(str::to_owned).into_iter().chain(theirs);
     lines
         .chain([last.to_owned()])

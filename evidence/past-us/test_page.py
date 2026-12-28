@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 RESULTS = ROOT / "evidence/faults/results"
-FAULTS, BEFORE = RESULTS / "2026-12-24-203835.json", RESULTS / "2026-12-24-163244.json"
+FAULTS, BEFORE = RESULTS / "2026-12-25-084023.json", RESULTS / "2026-12-24-163244.json"
 NOTHING = b"\0asm\1\0\0\0"
 FILES = {"index.html", "page.css", "page.js", "wasi.js", "worker.js", "past-us.wasm"}
 
@@ -167,11 +167,12 @@ class TheNumbers(Test):
 
     def test_they_are_those_of_the_stored_runs(self):
         said = self.counts()
-        for words in ("19 of 20", "17 of 20", "16 of 20", "11 of 20"):
+        for words in ("19 of 20 mistakes that we planted were noticed by all our tests together", "Before it: 17 of 20", "17 of 20 were noticed by the comparison alone",
+                      "7 of 20 harmless changes were stopped by the comparison, by mistake", "asks a person about 12 more", "our tests stop only 18 of 20 faulty versions, and ask a person about 2 more",
+                      "A version that forgets a piece of a list is only asked about, too"):
             with self.subTest(words=words):
-                self.assertIn(words, said)
+                self.assertRegex(said, rf"\b{re.escape(words)}\b")
         self.assertRegex(said, r"\b2 of (them|these)\b")
-        self.assertRegex(said, r"asks a person about 8 more\b")
         for words in ("by mistake", "comparison alone"):
             self.assertIn(words, said)
 
@@ -206,11 +207,11 @@ class TheNumbers(Test):
             for kind in ("comparison", "comparison_with_the_owners_journeys"):
                 lines["F21"][kind], lines["H10"][kind] = lines["W02"][kind], lines["W01"][kind]
         said = self.counts(faults=self.changed(FAULTS, one_less))
-        for words in ("18 of 20", "15 of 20", "10 of 20"):
+        for words in ("18 of 20 mistakes", "16 of 20 were noticed by the comparison alone", "6 of 20 harmless changes", "asks a person about 13 more",
+                      "only 17 of 20 faulty versions, and ask a person about 3 more"):
             with self.subTest(words=words):
-                self.assertIn(words, said)
+                self.assertRegex(said, rf"\b{re.escape(words)}\b")
         self.assertNotIn("19 of 20", said)
-        self.assertIn("asks a person about 9 more", said)
 
     def test_no_number_of_them_is_in_the_template(self):
         self.assertNotRegex((HERE / "index.html").read_text(encoding="utf-8"), r"\d+(\s|&nbsp;)+of(\s|&nbsp;)+\d+")

@@ -18,6 +18,7 @@ mod app;
 mod by_itself;
 #[path = "../../../../crates/access/tests/support/held.rs"]
 mod held;
+mod locked_out;
 mod lost_answer;
 mod on_the_page;
 #[allow(dead_code)]

@@ -35,10 +35,12 @@ struct Record {
     code: Option<Secret<String>>,
     code_until: Time,
     cookie: Secret<String>,
-    /// `None`: the view was pushed out by newer ones of its person.
+    /// `None`: the view is over. Newer ones of its person have pushed it out, or our page with another session has ended it.
     forms: Option<Issued>,
     /// Our page about slow data has loaded itself again, and no page of the app was shown since.
     has_loaded_again: bool,
+    /// A browser has asked for this address, whatever the answer was. So "back" can bring it here.
+    was_asked_for: bool,
 }
 
 #[derive(Default)]
@@ -151,10 +153,12 @@ impl Router {
             cookie: Secret::new(random()),
             forms: Some(Issued::default()),
             has_loaded_again: false,
+            was_asked_for: false,
         };
         self.views().insert(record, now)?;
         Ok(View {
             address,
+            show,
             enter,
             notice,
             words: route.words,
@@ -167,8 +171,10 @@ impl Router {
         request: &Request<Vec<u8>>,
     ) -> Result<Authenticated, ViewRefused> {
         let address = headers::address(request)?;
-        let views = self.views();
-        let record = views.records.get(address).ok_or(ViewRefused::Credential)?;
+        let mut views = self.views();
+        let record = views.records.get_mut(address);
+        let record = record.ok_or(ViewRefused::Credential)?;
+        record.was_asked_for = true;
         let path = request
             .uri()
             .path_and_query()
@@ -196,6 +202,24 @@ impl Router {
             grant: record.grant.clone(),
             code,
         })
+    }
+
+    /// Can "back" lead from our page with the view `now` to this address, which the same browser had before? Not if its frame has never
+    /// asked for it: each "back" makes one of those, and they would push out the right one. Yes if we don't know it, for example after a
+    /// restart.
+    ///
+    /// A view of another session ends here. If two people are chosen in two tabs at the same moment, both sessions run, and the app of
+    /// one of them must not stand below the name of the other.
+    pub fn back_leads_to(&self, address: &str, now: &str) -> bool {
+        let mut views = self.views();
+        let session = views.records.get(now).map(|now| now.grant.session.clone());
+        let Some(before) = views.records.get_mut(address) else {
+            return true;
+        };
+        if session.is_none_or(|now| now.expose() != before.grant.session.expose()) {
+            (before.forms, before.code) = (None, None);
+        }
+        before.was_asked_for
     }
 
     /// The cookie of the view, once.
@@ -298,6 +322,7 @@ mod tests {
             cookie: secret("cookie"),
             forms: Some(Issued::default()),
             has_loaded_again: false,
+            was_asked_for: false,
         }
     }
 

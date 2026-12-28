@@ -81,7 +81,8 @@ fn a_session_ends_also_if_the_store_forgets_the_time() {
         stage.clock.pass(week - 1);
         tab.shows("/").await;
         stage.clock.pass(1);
-        assert_eq!(stage.ours(&tab.get("/").await), OurPage::Refused);
+        let over = OurPage::SignedOut { typed: None };
+        assert_eq!(stage.ours(&tab.get("/").await), over);
     });
 }
 

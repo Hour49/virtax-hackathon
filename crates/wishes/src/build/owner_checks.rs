@@ -39,7 +39,8 @@ pub enum OwnerChecks {
 pub enum Misses {
     /// `expect_text`, if its place doesn't have the text or is missing. If the place is there twice, it is `Else`.
     Text(Text<4096>),
-    /// `expect_absent`, only if its place has the text. If the place is missing or there twice, it is `Else`.
+    /// `expect_absent`, only if its place has the text. If the place is missing or there twice, or if the page broke, it is
+    /// `Else`.
     NotAbsent(Text<4096>),
     /// `follow`, by its text.
     Link(Label),
@@ -51,8 +52,11 @@ pub enum Misses {
 
 impl Misses {
     /// A person reads it, so it may say no more than the reason does. If the place of a text is missing or there twice,
-    /// nobody has looked for the text.
-    fn of(step: &Step, reason: FailureReason) -> Self {
+    /// nobody has looked for the text. From 500 on, the check runner says nothing about it either.
+    fn of(step: &Step, failure: &Failure) -> Self {
+        let reason = failure.reason;
+        let status = failure.observed.status.map(u64::from);
+        let broke = status.is_some_and(|status| status >= 500);
         match step {
             Step::Expect(Expectation::ExpectText { contains, .. })
                 if reason != FailureReason::AmbiguousTarget =>
@@ -60,7 +64,7 @@ impl Misses {
                 Self::Text(contains.clone())
             }
             Step::Expect(Expectation::ExpectAbsent { text, .. })
-                if reason == FailureReason::ExpectationFailed =>
+                if reason == FailureReason::ExpectationFailed && !broke =>
             {
                 Self::NotAbsent(text.clone())
             }
@@ -144,8 +148,8 @@ impl Job {
     ) -> Result<Vec<Option<OwnerChecks>>, Stop> {
         let says = match self.new_world(fresh, checks).await {
             Ok(world) => {
-                self.play_in(&world, checks, ends_with_the_first_failure)
-                    .await
+                let says = self.play_in(&world, checks, ends_with_the_first_failure);
+                self.unless_taken(&world, says.await).await
             }
             Err(stop) => Err(stop),
         };
@@ -201,7 +205,7 @@ impl Job {
             StepRun::Failed(failure) if !can_be_our_silence(failure) => {
                 let role = self.tools.known.role(person);
                 let role = role.ok_or_else(|| later("check: a person who is not in the school"))?;
-                let misses = Misses::of(step, failure.reason);
+                let misses = Misses::of(step, failure);
                 Ok(Some(OwnerChecks::Fails { role, misses }))
             }
             StepRun::Passed | StepRun::Failed(_) | StepRun::NotReached => {

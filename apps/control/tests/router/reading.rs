@@ -1,6 +1,6 @@
 //! What a second reader found in the router (#80), each with the attack or the person it is about.
 
-use crate::stage::{ANA, BEN, Plan, Stage, enter, hello, play, text};
+use crate::stage::{ANA, BEN, Plan, Stage, enter, hello, play, settle, text};
 use control::frame::Pages;
 use control::router::{GivenBack, OurPage, Show};
 use http::{HeaderValue, Request};
@@ -131,11 +131,11 @@ fn a_save_in_a_new_tab_gives_the_text_back() {
         let mut foreign = save();
         let evil = HeaderValue::from_static("https://evil.test");
         foreign.headers_mut().insert("origin", evil);
-        assert_eq!(stage.ours(&stage.ask(foreign).await), OurPage::Refused);
+        assert_eq!(stage.ours(&stage.ask(foreign).await), OurPage::NotOpen);
         let mut elsewhere = in_a_new_tab(tab.page("/"));
         let name = HeaderValue::from_static("evil.test");
         elsewhere.headers_mut().insert("host", name);
-        assert_eq!(stage.ours(&stage.ask(elsewhere).await), OurPage::Refused);
+        assert_eq!(stage.ours(&stage.ask(elsewhere).await), OurPage::NotOpen);
         assert_eq!(stage.watch.sent().len(), 1);
     });
 }
@@ -152,7 +152,7 @@ fn a_code_is_used_up_only_when_the_cookie_goes_out() {
             let tab = stage.enter(view.clone()).await;
             tab.shows("/").await;
             let again = stage.ask(enter(&view)).await;
-            assert_eq!(stage.ours(&again), OurPage::Refused);
+            assert_eq!(stage.ours(&again), OurPage::NotOpen);
         }
     });
 }
@@ -163,9 +163,19 @@ fn a_code_lets_only_one_of_two_in() {
     play(async {
         let stage = Stage::new().await;
         let view = stage.view(ANA, Show::Current).await.unwrap();
-        let both = tokio::join!(stage.ask(enter(&view)), stage.ask(enter(&view)));
-        let mut both = [both.0.status().as_u16(), both.1.status().as_u16()];
-        both.sort_unstable();
-        assert_eq!(both, [303, 403]);
+        stage.turns.hold(true);
+        let go_on = async {
+            settle().await;
+            // The code was still good when they came, so both are past the door.
+            assert_eq!(stage.turns.waiting().len(), 2);
+            stage.turns.hold(false);
+        };
+        let ask = || stage.ask(enter(&view));
+        let (one, other, ()) = tokio::join!(ask(), ask(), go_on);
+        let mut both = [one, other];
+        both.sort_by_key(|answer| answer.status());
+        assert_eq!(both[0].status(), 303);
+        // As at the door when somebody has used the code before.
+        assert_eq!(stage.ours(&both[1]), OurPage::NotOpen);
     });
 }

@@ -7,7 +7,7 @@
 #     ASK_ABOUT_NAMES=1 evidence/faults/run.sh  the same without the rule about names, so F13 and F14 ask a person and are not stopped
 #     KEEP=FILE evidence/faults/run.sh H10  also writes FILE, the recording of the page "Try to get a mistake past us" (spec 09)
 #
-# It needs Docker, uv and jq, and no virtax, no key and no AI. Each wish has a network of its own without a way out, so
+# It needs Linux, Docker, git, uv, jq, Rust and a C compiler, and no virtax, no key and no AI. Each wish has a network of its own without a way out, so
 # AT_ONCE of them (3) run side by side. It opens no port. However it ends, it removes its containers, networks and images.
 set -euo pipefail
 
@@ -16,6 +16,16 @@ ROOT=$(cd "$HERE/../.." && pwd)
 RUN=faults-$$-$RANDOM
 export HERE ROOT RUN LABEL=faults=$RUN
 cd "$ROOT"
+
+# These come before minutes of building.
+stop() { printf '%s\n' "$@" >&2; exit 2; }
+[ "$(uname -s)" = Linux ] || stop "This runs on Linux only, and this is $(uname -s): it builds a program here and starts it in a container."
+missing=$(for one in docker git uv jq cargo cc; do command -v "$one" >/dev/null || printf ' %s' "$one"; done)
+[ -z "$missing" ] || stop "Missing here:$missing" \
+    "docker: https://docs.docker.com/engine/install, uv: https://docs.astral.sh/uv, cargo (Rust): https://rustup.rs, cc: a C compiler"
+why=$(timeout 20 docker version 2>&1 >/dev/null) ||
+    stop "Docker does not answer. ${why##*$'\n'}" "Start it, and check that \`docker version\` works without sudo."
+git rev-parse --verify HEAD >/dev/null || stop "This needs a clone made with git, because the result names its commit."
 
 not_committed() { git status --porcelain -- apps crates contracts guests releases evidence/faults ':!evidence/faults/results' | head -1; }
 KEEP=${KEEP:-}
@@ -58,11 +68,11 @@ trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first woul
 trap 'clean 143' TERM
 trap 'clean 129' HUP
 
-echo "== build. Raw output: $work"
+echo "== build. The first time, this compiles our server and downloads PHP: some minutes. Raw output: $work"
 # Whose entry the checks get their new label from: the one of release 2 if its owner has signed it, else one that versions.py makes up.
 labels=$(uv run -q "$HERE/versions.py" "$work" "$@")
 echo "== new labels: $labels"
-program=$(cargo test --locked -q -p control --test faults --no-run --message-format json-render-diagnostics |
+program=$(cargo test --locked -p control --test faults --no-run --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "faults") | .executable // empty')
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
 export program

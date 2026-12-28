@@ -8,6 +8,7 @@ const WHY = {
   asks: {
     LooksDifferent: "The wish touches this part of the page, and here it does not make the same difference as in the old app. The owner looks at both and says yes or no.",
     Noise: "The old app already differs from itself here, so our code can't tell what the wish did.",
+    ReadInPieces: "This version reads a list in smaller pieces, and our code can't tell if they are all of it. The two pages can look the same. So the owner is told, looks at both and says yes or no.",
   },
   unsure: {
     CheckUnknown: "Nobody knows what the test of the wish says about this version.",
