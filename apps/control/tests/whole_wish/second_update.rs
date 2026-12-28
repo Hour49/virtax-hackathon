@@ -132,11 +132,11 @@ async fn says_what_became_of_them(open: &Open) {
 }
 
 pub async fn builds_a_wish_again(server: Arc<Server>, open: Arc<Open>) {
-    carries_a_wish_over(server, &open, Ends::BuiltAgain).await;
+    carries_a_wish_over(&server, &open, Ends::BuiltAgain).await;
 }
 
 pub async fn keeps_an_old_version(server: Arc<Server>, open: Arc<Open>) {
-    carries_a_wish_over(server, &open, Ends::OnTheOldVersion).await;
+    carries_a_wish_over(&server, &open, Ends::OnTheOldVersion).await;
 }
 
 async fn carries_a_wish_over(server: &Server, open: &Open, ends: Ends) {

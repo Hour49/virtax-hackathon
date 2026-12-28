@@ -64,9 +64,9 @@ fn both_profiles_can_name_a_package_and_none_means_the_class_app() {
         assert!(settings(profile, &[]).unwrap().package.is_empty());
         let read = settings(profile, &[("package", json!("/srv/team-app"))]).unwrap();
         let folder = PathBuf::from("/srv/team-app");
-        assert_eq!(read.package, [folder.clone()]);
+        assert_eq!(read.package, std::slice::from_ref(&folder));
         if let Outside::Real(real) = read.outside {
-            assert_eq!(real.package, [folder.clone()]);
+            assert_eq!(real.package, std::slice::from_ref(&folder));
         }
         // With the next contract, in the order in which they came.
         let two = json!(["/srv/team-app", "/srv/team-app-v2"]);
@@ -225,15 +225,20 @@ fn team_app_2() -> PathBuf {
     team_app().join("../../team-app-v2/package")
 }
 
-/// The people and the data come from the first folder, and the second one has what is new.
+/// The people and the data come from the first folder, and the second one has what is new. Until the update the tables
+/// have the first contract, so nobody is answered in the second one.
 #[tokio::test]
-async fn control_starts_with_two_contracts_and_answers_in_both() {
+async fn control_starts_with_two_contracts_and_the_second_one_waits_for_the_update() {
+    let package = AppPackage::read_all(&[team_app(), team_app_2()]).unwrap();
+    let contracts = package.unwrap().contracts;
+    let names: Vec<_> = contracts.all().map(|one| one.name()).collect();
+    assert_eq!(names, ["team-app-v1", "team-app-v2"]);
     let folders = json!([team_app(), team_app_2()]);
     let settings = settings(OFFLINE, &[("package", folders)]).unwrap();
     let parts = connect(&settings, 8080, &StartSteps::of(true)).await;
-    let contracts = parts.unwrap().contracts.unwrap();
-    let names: Vec<_> = contracts.all().map(|one| one.name()).collect();
-    assert_eq!(names, ["team-app-v1", "team-app-v2"]);
+    let (parts, who) = (parts.unwrap(), "ilse-marrow");
+    assert_eq!(asks_for_data(&parts, who, "/v1/me.get").await, 200);
+    assert_eq!(asks_for_data(&parts, who, "/v2/me.get").await, 403);
 }
 
 #[test]
