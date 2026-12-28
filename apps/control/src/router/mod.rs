@@ -211,6 +211,8 @@ pub trait OurPages: Send + Sync {
     fn html(&self, page: &OurPage) -> Vec<u8>;
 }
 
+pub use request::NoPage;
+
 /// What our page wants to show in its frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Show {

@@ -4,7 +4,9 @@
 //! outside becomes markup only in `words::parts`, or goes through `escape` right here.
 
 use super::forms::{Decision, Deed};
+use super::place::{NoList, PAGE, PLACE, Spot};
 use super::stands::{At, NotHere, Now, Page};
+use super::words::NO_SUCH_PLACE;
 use super::words::first::{apps, heading, in_line, judged, once_more};
 use super::words::parts::{
     act, bright, card_lines, deed_field, hidden, in_a_field, press, quote, sentence, to_copy,
@@ -38,6 +40,9 @@ const GO_ON: &str = "<p class=\"quiet\">It can take a while. You can close this 
                      you when it is ready.</p>";
 const YOURS: &str = "<p>Only your own app changed. You can go back at any time, here under \"Which app do you use?\".</p>";
 
+/// `/wish?list` has the names of the places on the page that is open.
+pub const LIST: &str = "list";
+
 /// So many seconds later the script asks again. Starting value.
 const SECONDS: u8 = 10;
 
@@ -48,13 +53,36 @@ pub struct Ways<'a> {
     pub manage: &'a str,
     /// `Asks::view`. It goes along in each link, so that the next answer is about the same frame.
     pub view: &'a str,
+    /// The place that the next wish is about.
+    pub spot: Option<&'a Spot>,
+    pub can_point: bool,
 }
 
 impl Ways<'_> {
     /// `/wish` for this frame. Markup, and more can follow behind an `&amp;`.
     fn wish(&self) -> String {
-        format!("{WISH}?{VIEW}={}", escape(self.view))
+        wish_in(self.view)
     }
+
+    /// To the places of the page beside the panel, if there is a page that can have some.
+    fn show_us(&self) -> String {
+        let text = match self.spot {
+            Some(_) => "Another place",
+            None => "Show us the place",
+        };
+        if self.can_point {
+            format!(
+                "<p><a class=\"inline\" href=\"{}&amp;{LIST}\">{text}</a></p>",
+                self.wish()
+            )
+        } else {
+            String::new()
+        }
+    }
+}
+
+fn wish_in(view: &str) -> String {
+    format!("{WISH}?{VIEW}={}", escape(view))
 }
 
 /// One answer: the piece, and what the script has to know about it.
@@ -98,6 +126,12 @@ impl Piece {
             changes: true,
             ..self
         }
+    }
+
+    /// What they asked for did not work, and this is there all the same.
+    pub fn but(mut self, why: &str) -> Self {
+        self.below.insert_str(0, &problem(why));
+        self
     }
 
     /// To `app`, after a change.
@@ -162,16 +196,57 @@ fn who_reads(around: &Around<'_>) -> String {
     )
 }
 
-/// The form for a wish on `app`. `label` is only heard, because the heading says it.
-fn form(label: &'static str, typed: &str, around: &Around<'_>) -> String {
+/// The form for a wish on `app`. `label` is only heard, because the heading says it. If they have shown us a place, they read
+/// here what we make of it.
+fn form(label: &'static str, typed: &str, ways: Ways<'_>, around: &Around<'_>) -> String {
     let number = around.number;
+    let (mut line, mut names) = (String::new(), String::new());
+    if let Some(spot) = ways.spot {
+        line = format!("<p class=\"said\"><bdi>{}</bdi></p>", escape(&spot.line()));
+        names = hidden(PLACE, &spot.place);
+        names += &spot
+            .page
+            .as_ref()
+            .map_or_else(String::new, |page| hidden(PAGE, page));
+    }
     format!(
-        "<form method=\"post\" action=\"{WISH}\">{}{}{}<button class=\"main wide\">Send</button></form>{}",
+        "{line}<form method=\"post\" action=\"{WISH}\">{}{}{names}{}<button class=\"main wide\">Send</button></form>{}{}",
         deed_field(&Deed::Wish { number }, around),
         hidden(NUMBER, number),
         field(label, WORDS, typed),
+        ways.show_us(),
         who_reads(around),
     )
+}
+
+/// `write`, or `note` with a place.
+fn asks_for_words(ways: Ways<'_>) -> &'static str {
+    if ways.spot.is_some() { "note" } else { "write" }
+}
+
+/// Each name is a link, so a choice changes nothing yet.
+pub fn list(spots: &[Spot], view: &str) -> Piece {
+    let wish = wish_in(view);
+    let lines = spots.iter().map(|spot| {
+        let (to, name) = (spot.query(), escape(&spot.place));
+        format!("<li><a class=\"button wide\" href=\"{wish}{to}\"><bdi>{name}</bdi></a></li>")
+    });
+    let lines: String = lines.collect();
+    let below = format!(
+        "<p class=\"quiet\">These names stand on the page that is open.</p>\
+         <ul class=\"places\" role=\"list\">{lines}</ul><p><a class=\"inline\" href=\"{wish}\">Without a place</a></p>"
+    );
+    Piece::new("list", MAKE, "Which place do you mean?", below)
+}
+
+pub fn no_list(why: NoList) -> &'static str {
+    match why {
+        NoList::NotOpen => {
+            "There is no page open that we could look at. Write which place you mean."
+        }
+        NoList::Failed => "We can't look at the page right now. Write which place you mean.",
+        NoList::NoName => "We don't know a name on this page. Write which place you mean.",
+    }
 }
 
 fn field(label: &'static str, name: &'static str, typed: &str) -> String {
@@ -203,9 +278,15 @@ pub fn not_here_says(why: NotHere) -> &'static str {
 }
 
 /// The form, or the reason why there is none. Then the words stand there to be copied.
-fn form_or_why(label: &'static str, typed: &str, page: &Page, around: &Around<'_>) -> String {
+fn form_or_why(
+    label: &'static str,
+    typed: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    around: &Around<'_>,
+) -> String {
     match why_none(page.not_here, around) {
-        None => form(label, typed, around),
+        None => form(label, typed, ways, around),
         Some(why) if typed.is_empty() => format!("<p>{why}</p>"),
         Some(why) => format!("<p>{why}</p>{}", to_copy(typed)),
     }
@@ -214,7 +295,7 @@ fn form_or_why(label: &'static str, typed: &str, page: &Page, around: &Around<'_
 /// On `app`, everything that a page about a wish can show.
 pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
     let write = |says, why: &str, below: String| {
-        Piece::new("write", MAKE, WHAT, problem(why) + &below).says(says)
+        Piece::new(asks_for_words(ways), MAKE, WHAT, problem(why) + &below).says(says)
     };
     match *shows {
         Shows::First {
@@ -229,11 +310,13 @@ pub fn on_app(shows: &Shows<'_>, ways: Ways<'_>, around: &Around<'_>) -> Piece {
         Shows::OnlyTheApp { page } => about(page, ways, around),
         Shows::NotSent { typed, why } => {
             let (says, why) = not_sent(why);
-            write(says, why, form(WHAT, typed, around))
+            write(says, why, form(WHAT, typed, ways, around))
         }
-        Shows::OneAtATime { typed } => {
-            write(Says::NotPossible, ONE_AT_A_TIME, form(WHAT, typed, around))
-        }
+        Shows::OneAtATime { typed } => write(
+            Says::NotPossible,
+            ONE_AT_A_TIME,
+            form(WHAT, typed, ways, around),
+        ),
         Shows::NotHere { typed, why } => {
             write(Says::NotPossible, not_here_says(why), to_copy(typed))
         }
@@ -270,6 +353,7 @@ fn not_sent(why: NotSent) -> (Says, &'static str) {
         NotSent::Empty => (Says::NotUnderstood, "Write your wish first."),
         NotSent::TooLong => (Says::NotUnderstood, TOO_LONG),
         NotSent::Unseen => (Says::NotUnderstood, UNSEEN),
+        NotSent::NoSuchPlace => (Says::NotPossible, NO_SUCH_PLACE),
         NotSent::TooOld => (
             Says::NotPossible,
             "This page was too old, so your wish was not sent. Send it again.",
@@ -294,13 +378,13 @@ fn back(text: &'static str, ways: Ways<'_>) -> String {
 
 fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
     let mut piece = match &page.now {
-        Now::NoWish => write(WHAT, "", page, around),
+        Now::NoWish => write(WHAT, "", page, ways, around),
         Now::Again { words, card } => {
             let typed = match card {
                 Some(card) => not_like_this(words.as_str(), card.as_str()),
                 None => words.as_str().to_owned(),
             };
-            write(WHAT, &typed, page, around)
+            write(WHAT, &typed, page, ways, around)
         }
         Now::InLine { words, before } => {
             let below = quote(words) + &in_line(*before) + GO_ON;
@@ -330,19 +414,21 @@ fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
             Piece::new("ready", READY, READY, below)
         }
         Now::Own { .. } | Now::Normal => {
-            Piece::new("mine", MAKE, WHAT, form_or_why(WHAT, "", page, around))
+            let state = ways.spot.map_or("mine", |_| "note");
+            let below = form_or_why(WHAT, "", page, ways, around);
+            Piece::new(state, MAKE, WHAT, below)
         }
         Now::Over { words } => {
             let told = "<p>The trial changed nothing in your own app.</p>";
-            again("over", told, SAY_IT, words, page, around)
+            again("over", told, SAY_IT, words, page, ways, around)
         }
         Now::NotBuilt { words, no } => {
             let told = sentence(no) + judged(no);
-            again("no", &told, once_more(no), words, page, around)
+            again("no", &told, once_more(no), words, page, ways, around)
         }
         Now::OutOfDate { words } => {
             let told = sentence(&Problem::Changed);
-            again("old", &told, "Your wish", words, page, around)
+            again("old", &told, "Your wish", words, page, ways, around)
         }
     };
     // While a wish is open, a change of the app would end it, and nobody should do that by the way.
@@ -357,9 +443,15 @@ fn about(page: &Page, ways: Ways<'_>, around: &Around<'_>) -> Piece {
 
 const SAY_IT: &str = "Say it another way";
 
-fn write(label: &'static str, typed: &str, page: &Page, around: &Around<'_>) -> Piece {
-    let below = form_or_why(label, typed, page, around);
-    Piece::new("write", MAKE, WHAT, below)
+fn write(
+    label: &'static str,
+    typed: &str,
+    page: &Page,
+    ways: Ways<'_>,
+    around: &Around<'_>,
+) -> Piece {
+    let below = form_or_why(label, typed, page, ways, around);
+    Piece::new(asks_for_words(ways), MAKE, WHAT, below)
 }
 
 /// What became of a wish (`told` is markup), and the form with its words, so nobody has to type them twice.
@@ -369,9 +461,14 @@ fn again(
     label: &'static str,
     words: &WishWords,
     page: &Page,
+    ways: Ways<'_>,
     around: &Around<'_>,
 ) -> Piece {
-    let form = form_or_why(label, words.as_str(), page, around);
+    let form = form_or_why(label, words.as_str(), page, ways, around);
+    // They have read what became of it, and now they write.
+    if ways.spot.is_some() {
+        return Piece::new("note", MAKE, WHAT, form);
+    }
     let below = format!("{told}<h2>{label}</h2>{form}");
     Piece::new(state, MAKE, heading(page, around), below)
 }

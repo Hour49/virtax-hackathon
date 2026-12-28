@@ -2,8 +2,9 @@
 //! done, and when, is in `forms` and `stands`. Here is only what another address has to answer.
 
 use super::forms::{Decision, Taken, only_seen, plain_lines};
+use super::place::Spotted;
 use super::stands::Now;
-use super::widget::{self, AGAIN, BECAUSE, Piece, THEN, Ways};
+use super::widget::{self, AGAIN, BECAUSE, LIST, Piece, THEN, Ways};
 use super::words::{Around, Shows, WORDS};
 use super::{Answer, Asks, THE_APP, USE, VIEW, WISH, Wishes, card_at};
 use crate::frame::{Frame, Place, Says, TRIAL_NO, TRIAL_YES};
@@ -39,11 +40,13 @@ impl Site for AroundTheApp {
                         request.body()
                     };
                     let view = field(of_the_frame, VIEW).unwrap_or_default();
-                    let asks = &Asks {
+                    let asks = Asks {
                         request: &request,
                         session: &session,
                         place: self.place,
                         view: &view,
+                        spotted: Spotted::Nothing,
+                        can_point: self.place == Place::App && self.frame.has_page(&session, &view),
                     };
                     self.wishes.in_the_panel(asks).await
                 }
@@ -80,30 +83,35 @@ fn is(version: &AppVersion, wish: &VersionId) -> bool {
     matches!(version, AppVersion::Wish(one) if one == wish)
 }
 
-fn ways_of<'a>(asks: &Asks<'a>, manage: &'a str) -> Ways<'a> {
+fn ways_of<'a>(asks: &'a Asks<'_>, manage: &'a str) -> Ways<'a> {
     Ways {
         manage,
         view: asks.view,
+        spot: asks.spotted.spot(),
+        can_point: asks.can_point,
     }
 }
 
 impl Wishes {
     /// Only for what `is_of_the_widget` let through. **The panel is always about the app in the frame beside it.** If that one is
     /// another person's or from before a restart, nothing here is done, also with a right ID.
-    async fn in_the_panel(&self, asks: &Asks<'_>) -> Answer {
-        if asks.request.method() == Method::POST && !self.is_from_here(asks) {
+    async fn in_the_panel(&self, mut asks: Asks<'_>) -> Answer {
+        if asks.request.method() == Method::POST && !self.is_from_here(&asks) {
             return *self.parts.frame.wrong_form();
         }
-        let Some(frame) = self.beside(asks) else {
-            return self.stale(asks, false);
+        let Some(frame) = self.beside(&asks) else {
+            return self.stale(&asks, false);
         };
+        asks.spotted = self.spotted(&asks).await;
+        let asks = &asks;
         match (asks.request.method(), asks.request.uri().path()) {
             (&Method::POST, WISH) => self.wish(asks).await,
             (&Method::POST, USE) => self.use_app(asks).await,
             (&Method::POST, TRIAL_YES) => self.keeps(asks, &frame).await,
             (&Method::POST, TRIAL_NO) => self.says_no(asks, &frame).await,
             _ if asks.place == Place::Try => self.trial_now(asks, &frame, None).await,
-            _ => self.wish_now(asks).await,
+            _ if asks.query(LIST).is_some() => self.list(asks).await,
+            _ => self.wish_now(asks, None).await,
         }
     }
 
@@ -154,7 +162,7 @@ impl Wishes {
             return self.parts.frame.manage_goes_to(to);
         }
         if to != THE_APP {
-            return self.wish_now(asks).await;
+            return self.wish_now(asks, None).await;
         }
         let page = match self.facts(asks.person()).await {
             Ok(facts) => facts.page_of_the_app(),
@@ -169,8 +177,24 @@ impl Wishes {
         })
     }
 
-    /// `GET /wish` on `app`.
-    async fn wish_now(&self, asks: &Asks<'_>) -> Answer {
+    /// "Choose from a list". Without one, the field is still there, and they can write what they mean.
+    async fn list(&self, asks: &Asks<'_>) -> Answer {
+        // A wish that is open needs no place any more, and then nobody has to wait for the page.
+        let is_open = match self.stands(asks.person()).await {
+            Ok(page) => page.now.is_open(),
+            Err(unclear) => return self.cant_show(asks, unclear),
+        };
+        if is_open {
+            return self.wish_now(asks, None).await;
+        }
+        match self.places(asks).await {
+            Ok(spots) => self.piece(asks, "", |_| widget::list(&spots, asks.view)),
+            Err(why) => self.wish_now(asks, Some(widget::no_list(why))).await,
+        }
+    }
+
+    /// `GET /wish` on `app`. `why`: what they asked for did not work.
+    async fn wish_now(&self, asks: &Asks<'_>, why: Option<&'static str>) -> Answer {
         let facts = match self.facts(asks.person()).await {
             Ok(facts) => facts,
             Err(unclear) => return self.cant_show(asks, unclear),
@@ -199,7 +223,11 @@ impl Wishes {
             if is_kept {
                 return widget::kept();
             }
-            widget::on_app(&shows, ways, around).unless_read(was_read)
+            let piece = widget::on_app(&shows, ways, around).unless_read(was_read);
+            match why {
+                Some(why) => piece.but(why),
+                None => piece,
+            }
         });
         if let (Some(wish), Some(_)) = (wish, asks.query("read")) {
             frame.remember_read(&mut answer, person, wish);

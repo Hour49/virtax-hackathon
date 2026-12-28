@@ -18,6 +18,7 @@ pub mod system;
 pub mod tidying;
 
 use self::package::{AppPackage, Hosted, check_runner};
+use self::releases::NamesOfToday;
 use crate::frame::{self, Frame, Pages, Place, StartSteps, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::updates::shown::{self, ShownPages};
@@ -247,7 +248,11 @@ async fn mounted(
     pages.has_ai = ports.ai.is_some();
     let observations = visits_to_test_worlds(&ports, access.clone(), now);
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
-    let made = Made::new(&ports, observations.clone(), package)?;
+    let made = Made::new(
+        &ports,
+        observations.clone(),
+        app.as_ref().map(|app| app.package.clone()),
+    )?;
     made.write_down_yeses().await;
     let kept = ports.kept.clone();
     let shown_at = shown::Settings::new(&router.scheme, &router.host);
@@ -356,6 +361,7 @@ struct Made {
     rebuild: Arc<dyn Rebuild>,
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
+    names: Arc<NamesOfToday>,
     has_ai: bool,
     note: Option<String>,
 }
@@ -379,8 +385,14 @@ impl Made {
     fn new(
         ports: &Ports,
         observations: Arc<dyn Observations>,
-        package: Option<&AppPackage>,
+        package: Option<Arc<AppPackage>>,
     ) -> Result<Self, WiringError> {
+        let names = Arc::new(NamesOfToday {
+            releases: ports.releases.clone(),
+            release: ports.release.clone(),
+            package: package.clone(),
+        });
+        let package = package.as_deref();
         let checks = check_runner(package, observations)?;
         let (model, settings, at_once): (Arc<dyn Model>, _, _) = match &ports.ai {
             Some(ai) => (ai.model.clone(), ai.settings.clone(), ai.at_once),
@@ -432,6 +444,7 @@ impl Made {
             rebuild,
             trials,
             wishing: Arc::new(wishing),
+            names,
             has_ai: ports.ai.is_some(),
             note: ports.ai.as_ref().and_then(|ai| ai.note.clone()),
         })
@@ -455,6 +468,7 @@ impl Made {
             builder: self.builder.clone(),
             trials: self.trials.clone(),
             wishing: self.wishing.clone(),
+            names: self.names.clone(),
             has_ai: self.has_ai,
             note: self.note.clone(),
         })

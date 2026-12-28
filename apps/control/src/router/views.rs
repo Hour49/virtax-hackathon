@@ -41,6 +41,14 @@ struct Record {
     has_loaded_again: bool,
     /// A browser has asked for this address, whatever the answer was. So "back" can bring it here.
     was_asked_for: bool,
+    /// The path of the page in the frame, if somebody opened it and it can be asked for again.
+    page: Option<String>,
+}
+
+impl Record {
+    fn is_open_for(&self, session: &Secret<String>, now: Time) -> bool {
+        self.forms.is_some() && now < self.until && self.grant.session.expose() == session.expose()
+    }
 }
 
 #[derive(Default)]
@@ -154,6 +162,7 @@ impl Router {
             forms: Some(Issued::default()),
             has_loaded_again: false,
             was_asked_for: false,
+            page: None,
         };
         self.views().insert(record, now)?;
         Ok(View {
@@ -171,9 +180,7 @@ impl Router {
         let views = self.views();
         let record = views.records.get(address)?;
         let grant = &record.grant;
-        let is_theirs = record.forms.is_some()
-            && self.outside.clock.now() < record.until
-            && grant.session.expose() == key.expose();
+        let is_theirs = record.is_open_for(key, self.outside.clock.now());
         is_theirs.then(|| InFrame {
             show: grant.show,
             version: grant.binding.version.clone(),
@@ -271,6 +278,20 @@ impl Router {
         }
     }
 
+    pub(super) fn last_page(&self, key: &Secret<String>, address: &str) -> Option<(Grant, String)> {
+        let now = self.outside.clock.now();
+        let views = self.views();
+        let record = views.records.get(address)?;
+        let record = Some(record).filter(|record| record.is_open_for(key, now))?;
+        Some((record.grant.clone(), record.page.clone()?))
+    }
+
+    pub(super) fn opened(&self, grant: &Grant, page: Option<String>) {
+        if let Some(record) = self.views().records.get_mut(&grant.address) {
+            record.page = page;
+        }
+    }
+
     pub(super) fn view_is_over(&self, grant: &Grant) -> bool {
         self.views()
             .records
@@ -338,6 +359,7 @@ mod tests {
             forms: Some(Issued::default()),
             has_loaded_again: false,
             was_asked_for: false,
+            page: None,
         }
     }
 

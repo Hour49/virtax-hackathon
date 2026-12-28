@@ -17,6 +17,8 @@
   // sight for this long, in one piece. Starting value.
   const SIGHT = 500;
   let sight = 0;
+  // What they have typed so far, for the next field: on the way to a place, no field is there for a while.
+  let typedSoFar = "";
 
   const piece = () => panel.querySelector("section.wish");
   const isBusy = () => panel.hasAttribute("aria-busy");
@@ -97,8 +99,11 @@
       if (mine !== turn || !next) return;
       if (quietly && isTyped()) return;
       const hadFocus = panel.contains(document.activeElement);
+      typedSoFar = panel.querySelector("textarea:not([readonly])")?.value ?? typedSoFar;
       if (quietly && piece()?.isEqualNode(next)) return;
       show(next);
+      const field = panel.querySelector("textarea:not([readonly])");
+      if (!quietly && field && !field.value) field.value = typedSoFar;
       if (!quietly || (hadFocus && !panel.hidden)) focus();
       goes(next.dataset);
     } catch {
@@ -116,6 +121,7 @@
       const { next, title } = await ask(form.getAttribute("action"), new URLSearchParams(new FormData(form, pressed)));
       if (!next) return complain(title ?? LOST);
       show(next);
+      typedSoFar = "";
       focus();
       goes(next.dataset);
     } catch {

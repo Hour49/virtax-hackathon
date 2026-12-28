@@ -19,14 +19,23 @@ use yours_core::ports::guest::{DialError, Limits, Method, Page, PageRequest};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 
+mod again;
 #[cfg(test)]
 mod tests;
+
+pub use again::NoPage;
 
 struct Visit {
     grant: Grant,
     request: Request<Vec<u8>>,
     form: Option<Form>,
+    /// Nobody sees the answer: we read it ourselves.
+    is_for_us: bool,
 }
+
+/// It comes with each answer of the app, so that nobody takes a page of ours for one. No browser sees it.
+#[derive(Clone)]
+struct OfTheApp;
 
 /// Everything is asked and checked, and nothing was sent yet.
 struct Ready {
@@ -221,6 +230,7 @@ impl Router {
             grant: auth.grant,
             request,
             form,
+            is_for_us: false,
         };
         let Ok(_slot) = self
             .requests
@@ -243,7 +253,9 @@ impl Router {
         if self.view_is_over(&visit.grant) {
             return self.our_page(visit.moved());
         }
-        self.admitted(&visit).await
+        let answer = self.admitted(&visit).await;
+        self.remember_page(&visit, &answer);
+        answer
     }
 
     /// A page view that runs when the gate closes ends at once, whatever its app does. Then it waits like
@@ -378,7 +390,7 @@ impl Router {
                 Ok(id.clone())
             }
             // The app always gets an ID, but nobody can send a form with this one.
-            None if headers::is_part_of_a_page(visit.request.headers()) => {
+            None if visit.is_for_us || headers::is_part_of_a_page(visit.request.headers()) => {
                 Ok(FormId::random(self.outside.ids.as_ref()))
             }
             None => self.issue_form(&visit.grant).map_err(|_| visit.failed()),
@@ -525,7 +537,7 @@ impl Router {
         answer: Result<Response<Vec<u8>>, OurPage>,
         is_slow: bool,
     ) -> Response<Vec<u8>> {
-        let is_the_page = headers::is_the_page(visit.request.headers());
+        let is_the_page = !visit.is_for_us && headers::is_the_page(visit.request.headers());
         let is_usable = matches!(&answer, Ok(answer) if answer.status().as_u16() < 400);
         if is_slow && !is_usable {
             let loads_again = is_the_page && self.may_load_again(&visit.grant);
@@ -552,8 +564,10 @@ impl Router {
         match answer {
             Some(Ok(page)) => {
                 let (origin, limit) = (visit.origin(self), self.settings.answer_bytes);
-                headers::from_app(page, &origin, visit.request.uri(), limit)
-                    .map_err(|_| visit.unknown())
+                let answer = headers::from_app(page, &origin, visit.request.uri(), limit);
+                let mut answer = answer.map_err(|_| visit.unknown())?;
+                answer.extensions_mut().insert(OfTheApp);
+                Ok(answer)
             }
             Some(Err(DialError::NotReached { .. })) => Err(visit.failed()),
             None | Some(Err(DialError::NoAnswer { .. } | DialError::TooLarge)) => {

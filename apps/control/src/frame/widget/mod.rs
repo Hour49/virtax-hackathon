@@ -10,7 +10,7 @@ use super::manage::{Says, deed_form};
 use super::news::REMEMBERED;
 use super::whose::short;
 use super::{Answer, Frame, Or, SESSION_COOKIE};
-use crate::router::{InFrame, address, cookie};
+use crate::router::{InFrame, NoPage, address, cookie};
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
 use yours_core::ids::{FormId, Hash, PersonId, VersionId};
 use yours_core::ports::live::Session;
@@ -88,6 +88,18 @@ impl Frame {
         FormId::new(label).ok()?;
         let router = &self.outside.router;
         router.in_frame(&session.key, &self.host(label))
+    }
+
+    /// Whether there is a page in that frame that we can ask for once more. That goes only for a view of this session.
+    pub fn has_page(&self, session: &Session, label: &str) -> bool {
+        self.outside
+            .router
+            .has_page(&session.key, &self.host(label))
+    }
+
+    pub async fn page_again(&self, session: &Session, label: &str) -> Result<Vec<u8>, NoPage> {
+        let router = &self.outside.router;
+        router.page_again(&session.key, &self.host(label)).await
     }
 
     /// The hidden field of a form on this address, as `deed_field` makes it for `manage`.

@@ -31,6 +31,8 @@ section.wish .or{display:flex;align-items:center;gap:.75rem;margin:0 0 .75rem;co
 section.wish .or::before,section.wish .or::after{content:'';flex:1;height:1px;background:var(--line)}
 section.wish summary{min-height:2.75rem}
 section.wish .apps p:not(.using){flex-basis:9rem}
+section.wish .places{margin:0 0 .75rem;padding:0;list-style:none}
+section.wish .places .wide{margin:0 0 .4rem}
 @media (max-width:43.75rem){
 .ours.with-widget nav p{display:none}
 .wish-button{top:auto;right:1rem;bottom:1rem;translate:none;writing-mode:horizontal-tb;padding:.5rem 1.1rem;border-right:1px solid var(--strong);border-radius:2rem}
