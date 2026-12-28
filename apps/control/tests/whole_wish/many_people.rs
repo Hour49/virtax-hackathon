@@ -1,6 +1,7 @@
 //! All 60 people of the team app, 16 of them in a version of their own: everybody presses at the same moment, again and
-//! again, and `wire.rs` lets their pages through to the app one after the other. Then it is counted in the database and on everybody's pages. Is a save lost or there twice? Does somebody
-//! see a row of another team, or a tick of somebody else?
+//! again, and `wire.rs` lets their pages through to the app one after the other. Then it is counted in the database and
+//! on everybody's pages. Is a save lost or there twice? Does somebody see a row of another team, or a tick of somebody
+//! else?
 //!
 //! `whole-wish.sh many` starts it. Each save is one line in the file `VX_WISH_RAW`. With `VX_WISH_STATEMENTS`, another
 //! file, Postgres logs its statements while everybody saves, so that `evidence/team-app-many/waiting.py` can say how long

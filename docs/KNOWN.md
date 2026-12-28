@@ -687,7 +687,9 @@ State them plainly. The README and the video script are written from this file.
     on the invented data of the package. In the browser all tasks that these two ticked were due on the same day.
   - It can't be updated yet: a package has one data contract, and `control` doesn't start if that file changes. Nobody can share a wish in it, and
     the page of a wish doesn't say what the AI decided.
-  - Its saves run one after the other, for the whole app. How many a second that allows is not measured.
+  - Its saves take one lock, for the whole app, so they run one after the other. How many a second that allows is not measured, and neither is
+    how long they wait for each other when many people save at the same moment. In our test with 60 people everybody pressed at the same moment,
+    but the test let their pages through to the app one after the other ([evidence](../evidence/team-app-many/README.md)).
   - One `control` runs one app. Several apps are several installations.
   - A package can only say what its format has: no delete, no search, no counting, and rights by group or by person. A wish that needs more
     from the shared data can't be built.
