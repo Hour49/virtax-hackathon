@@ -25,14 +25,14 @@ then begins release 2 on their own page, people save meanwhile, and `parent-1` o
 ### The same with a teacher, for the film
 
 ```bash
-KEEP=FOLDER apps/control/tests/whole-wish.sh film                 # the rehearsal: containers and stored answers, about eight minutes
-WISHER=teacher-1 UPDATE=yes FILM=yes KEEP=FOLDER evidence/golden-1/live.sh    # on virtax, with the AI. The results are called film-DATE-TIME
+WIDGET=yes KEEP=FOLDER apps/control/tests/whole-wish.sh film               # the rehearsal: containers and stored answers, about five minutes
+WISHER=teacher-1 UPDATE=yes FILM=yes WIDGET=yes KEEP=FOLDER evidence/golden-1/live.sh    # on virtax, with the AI. The results are called film-DATE-TIME
 ```
 
 `teacher-1` makes the only wish, "Show me who has missed two deadlines in a row.", and nobody says no. Before it she sets two tasks for class 7b that are over
 about 2 and 3 minutes later. `pupil-5` hands in both, `pupil-6` none, and the wish is sent when both are over. Her page has to name `pupil-6` and all four pupils of class 7a,
 who never handed in the two tasks of 24 December, and not `pupil-5`. Her tab is filmed (1920x1080) until she has opened the app after the update.
-`film.py` prints twelve moments of it with their seconds.
+`film.py` prints twelve moments of it with their seconds. With `WIDGET=yes` she asks, tries and keeps in the panel beside the app ([spec 12](../../docs/specs/12-wish-widget.md)), and without it on our pages.
 
 **Not run on virtax yet** (28 December 2026). In the rehearsal the code for release 2 is the first code with the new names, and we have changed those, not an AI.
 
