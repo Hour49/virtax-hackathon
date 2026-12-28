@@ -115,6 +115,22 @@ said_no() { # PERSON
     expect "no machine of the wish is left" 0 "$(jq --arg wish "$(of_wish "$1" .id)" '[.machines[] | select(.purpose | tojson | contains($wish))] | length' "$work/ledger.json")"
 }
 
+# The people get the reason that `control` has said. The one in the ledger is compared with it in the end (nothing_was_built_for).
+is_stopped() { # PERSON
+    look
+    expect "all rows are as before the wish that has to be stopped" "$before" "$(rows)" >&2
+    expect "the ledger says of $1's wish that it was not built, and it has no build" "not_built null" "$(of_wish "$1" '"\(.state) \(.build)"')" >&2
+    why_stopped "$(of_wish "$1" .id)"
+}
+# At the end, when `control` has stopped: what no page can show. This wish was the last one, so nothing that came after it may be there.
+nothing_was_built_for() { # LEDGER-FILE PERSON SPENT
+    local version
+    version=$(of_wish "$2" .id)
+    expect "the ledger says why $2's wish was stopped, at the question if it is okay, and no test world was made after that" \
+        "$(why_stopped "$version"), and 0 test worlds" "$(stopped_in "$1" "$version")"
+    expect "the last question to the AI was if $2's wish is okay, so nobody asked for a test of it" wish-okay "$(jq -rs '[.[].prompt // empty] | last' "$3")"
+}
+
 hear_the_people() { # until they are done
     local line code=0
     while IFS= read -r line <&"$from"; do
@@ -128,6 +144,10 @@ hear_the_people() { # until they are done
         "@ tried "*) is_tried "${line##* }"; echo >&"$to" ;;
         "@ yes "*) said_yes "${line##* }"; echo >&"$to" ;;
         "@ no "*) said_no "${line##* }"; echo >&"$to" ;;
+        # Only with STOPPED.
+        "@ stopped "*) is_stopped "${line##* }" >"$work/why" 2>"$work/checks.said"
+            cat "$work/checks.said"
+            cat "$work/why" >&"$to" ;;
         # Only with UPDATE (then-update.sh).
         "@ update") the_update; echo >&"$to" ;;
         "@ saw "*) after_the_update "${line#@ saw }"; echo >&"$to" ;;
