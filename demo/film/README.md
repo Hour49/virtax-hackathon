@@ -36,7 +36,7 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 | `tools/film.py` | `speak` makes one WAV per sentence, also for those that a setting leaves out; `place` writes `assets/film.js`, `compositions/subs.html` and the marked part of `index.html`; `times` only prints. It refuses sentences that overlap or have less than 0.3 s between them (also from one scene to the next), a subtitle above 17 signs a second, and a film above 178 s |
 | `tools/heard.py` | `TRANSCRIPT.json CUT.wav`: compares what a speech recognition wrote down from a finished cut with the words that the voice was asked to say, word by word, and measures the silence between each two sentences in the cut's sound |
 | `tools/drawings.py` | `FOLDER`: copies the website's two drawings, `one-tree.js` and `one-diagram.js`, into `assets/` as plain scripts. It changes how they are loaded and nothing else: a drawing is changed in the website's file, never here |
-| `tools/test_film.py` | 31 tests of the first two tools, with voices and a transcript made in the test; of `film.json` itself (the voice says the subtitle's words, the kill has its two approved sentences, the phases have their names and order, and no word that the film may not say); of the plan (its table has the film's scenes, sentences and lines of origin, word for word); and of the numbers: "Against us" is counted from the raw files, and what the update's shot says of Mira's wish is read from its run's file |
+| `tools/test_film.py` | 32 tests of the first two tools, with voices and a transcript made in the test; of `film.json` itself (the voice says the subtitle's words, the kill has its two approved sentences, the phases have their names and order, and no word that the film may not say); of the plan (its table has the film's scenes, sentences and lines of origin, word for word); and of the numbers: "Against us" is counted from the raw files, and what the update's shot says of Mira's wish is read from its run's file, as are the days on which the refusal was tested |
 | `tools/test_drawings.py` | 6 tests of `drawings.py` |
 | `index.html` | Colours and type in one place, then the scenes, the subtitles and the sound in their order (written by `place`) |
 | `assets/world.css`, `assets/world.js` | What every scene shares: sky, ground line and earth, the one world with the app's window, the tree and the diagram, the list and the row of phases, and how a drawing follows the timeline |
@@ -108,7 +108,7 @@ when it is rendered.
 
 On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
 
-- `python3 demo/film/tools/test_film.py`: 31 tests passed. `python3 demo/film/tools/test_drawings.py`: 6 passed. The
+- `python3 demo/film/tools/test_film.py`: 32 tests passed. `python3 demo/film/tools/test_drawings.py`: 6 passed. The
   new test of the update's shot was seen to fail when the scene's line of origin or the run's file said something
   else.
 - `check`: ok, no error, before the last change of three lines of origin and not run again since. Its warnings that

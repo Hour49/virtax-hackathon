@@ -437,6 +437,15 @@ class TheNumbers(unittest.TestCase):
             self.assertTrue((film.HERE / picture).is_file())
         self.assertIn("her page as our test kept it, before the update and after it; the owner saw such a pair from the copy", scene)
 
+    def test_the_refusal_was_tested_on_virtax_on_the_days_that_the_wishs_line_of_origin_names(self):
+        (days,) = re.findall(r"the refusal: tested on virtax with a hostile version, (\d+) and (\d+) December 2026<", self.scene("wish"))
+        for day in days:
+            logs = [self.counts.page.log(path) for path in (self.root / "evidence/golden-3/results").glob(f"golden-3-2026-12-{day}-*[0-9].txt")]
+            with self.subTest(day):
+                self.assertTrue(logs)
+                self.assertEqual([log.failed for log in logs], [0] * len(logs))
+                self.assertTrue(all(log.checks for log in logs))
+
 
 if __name__ == "__main__":
     unittest.main()
