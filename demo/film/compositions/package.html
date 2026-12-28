@@ -42,8 +42,18 @@
       font-weight: 500;
       color: var(--on-sky-quiet);
     }
-    .pk-list.wt-phases.column {
+    /* the two lists stand one under the other, however many phases a wish has (five, or six with "Is it okay?") */
+    #pk-lists {
+      position: absolute;
       left: 1420px;
+      top: 70px;
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+      z-index: 9;
+    }
+    .pk-list.wt-phases.column {
+      position: static;
       gap: 10px;
       font-size: 34px;
       color: var(--on-sky);
@@ -55,8 +65,10 @@
   <div id="root" class="wt-scene" data-composition-id="package" data-width="1920" data-height="1080">
     <div id="pk-window"><img src="assets/pages/tidewater/people-after.png" alt="" /></div>
     <div id="pk-name">Tidewater <small>· another app, with a wish that the AI built</small></div>
-    <div id="pk-wish" class="pk-list wt-phases column" style="top: 70px"></div>
-    <div id="pk-update" class="pk-list wt-phases column" style="top: 460px"></div>
+    <div id="pk-lists">
+      <div id="pk-wish" class="pk-list wt-phases column"></div>
+      <div id="pk-update" class="pk-list wt-phases column"></div>
+    </div>
     <div class="wt-earth wt-floor"></div>
     <div class="wt-origin two">recorded page, enlarged, in containers with a fake virtax · Tidewater, our second app, 28 December 2026 · on virtax one wish went through, at the second try · its update in containers only, after five runs that didn’t pass</div>
     <div class="wt-view"><i></i>what you see</div>

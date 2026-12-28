@@ -6,14 +6,15 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". What is in the takes that it shows is in the same
 file, "What is in each take".
 
-**State, 28 December 2026: the sixth cut, not rendered yet.** Its twelve scenes, its voice and its subtitles exist,
-and it is 177.6 seconds long as set, with the phase "Is it okay?", because the wish check is in `next`
-since #519. Every scene was looked at in stills, by the agent that made it and by the
-orchestrator, and a second agent read its new words against their sources. Nobody has heard its voice, and no
-program has compared the voice with the script: both follow the first render. **Its first shot is a stand-in.** The
-take of Mira's wish in the widget, on virtax with the real AI, is planned for 30 December 2026; until then four
-stills of the widget stand there, with another person and another wish, and the shot's line of origin says so.
-Nothing here is online.
+**State, 28 December 2026: the sixth cut, rendered once as a draft.** Its twelve scenes, its voice and its
+subtitles exist. The draft was 177.6 seconds long, with the phase "Is it okay?", because the wish check is in `next`
+since #519. Its frames were looked at in a sheet, and a speech recognition wrote down its sound, which a script
+compared with the film's words (below). Nobody has heard it. Since the draft the film is 174.4 seconds: the switch
+no longer says that each answered save is there once, because the kill says it one shot on, and its take ends 3.2 s
+earlier. Two pictures were mended as well. These three changes were seen in stills and are not rendered yet.
+**Its first shot is a stand-in.** The take of Mira's wish in the widget, on virtax with the real AI, is planned for
+30 December 2026; until then four stills of the widget stand there, with another person and another wish, and the
+shot's line of origin says so. Nothing here is online.
 
 **Why a sixth cut.** The fifth showed four people, three wishes and a run's 168 machines, and the owner found it
 hard to understand at a first glance. The sixth follows Mira, a teacher, and her one wish from the first second to
@@ -46,7 +47,7 @@ subtitle. `tools/film.py` makes the voice, measures each sentence, and writes wh
 | `assets/pages/` | Pictures of pages that runs stored: Mira's page before and after the update (`run16/`), the People page of the second app (`evidence/team-app-wishes/pictures/busy-people-after.png`), and `kill-last.jpg`, the last frame that the film shows of the kill's take (its second 139.45), over which the ground rises in the next shot |
 | `assets/fonts/`, `assets/sfx/` | Familjen Grotesk (the website's file, with the dots of i and j raised), Patrick Hand and JetBrains Mono, each with its licence (OFL 1.1); four sound effects with their credits, of which this cut uses two |
 
-**Not in the repository,** and needed for a render: `assets/voice/` (48 WAVs, one for each sentence of `film.json`,
+**Not in the repository,** and needed for a render: `assets/voice/` (47 WAVs, one for each sentence of `film.json`,
 made by `film.py speak` with Kokoro's stock voice `af_heart` at speed 0.9, on this computer: nothing is sent
 anywhere, and nobody's voice is cloned) and `assets/takes/`: `kill.mp4` and `update.mp4`, the takes that
 `docs/DEMO.md` names, which were never in the repository, and `widget/`, the four stills that stand in for the
@@ -110,18 +111,32 @@ when it is rendered.
 On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the sixth cut:
 
 - `python3 demo/film/tools/test_film.py`: 32 tests passed. `python3 demo/film/tools/test_drawings.py`: 6 passed. The
-  new test of the update's shot was seen to fail when the scene's line of origin or the run's file said something
-  else.
-- `check`: ok, no error, before the last change of three lines of origin and not run again since. Its warnings that
-  stay: the line of origin and the name of the view are 24 px (22 px where a line of origin needs two lines), under
-  the tool's floor of 28 px for a phone; some of the tree's and the diagram's labels stand for less time than
-  their words need while the drawing moves on; and one frame near the end of the switch's take was not read in the
-  tool's browser (the take has frames to its last second, 316.05: to be looked at in the first render).
-- Stills of every scene were looked at, 45 at first and 23 more after the changes, among them the film with the
-  setting `okay` on.
-- **The length** with each setting, measured with the voice files: 177.6 s as set (`okay` on), 169.6 s with it
-  off, 177.4 s with both settings on. No test holds these, because the voice files are not in the repository: `film.py place` refuses a
-  film above 178 s.
-- **Not checked:** a render, the motion at full speed, what a speech recognition writes down from the finished
-  sound, the pauses in it, the loudness, and how it sounds to a person. `tools/heard.py` and the commands above do
-  the second to the fourth once a render exists.
+  two new tests, of the update's shot and of the days on which the refusal was tested, were seen to fail when the
+  scene or the run's file said something else.
+- `check`, on the film as it is now: ok, no error. Its warnings that stay: the line of origin and the name of the
+  view are 24 px (22 px where a line of origin needs two lines), and the diagram's numbers 26 px, under the tool's
+  floor of 28 px for a phone; some of the tree's and the diagram's labels stand for less time than their words need
+  while the drawing moves on; and twice nothing moves for a little more than three seconds, during the first
+  sentence of "Is it okay?" and while the second number of "Against us" is read.
+- **The draft render** (177.6 s, 1920x1080, 21,717,799 bytes, sha256
+  `fe02959615df2a946f1c9a449d5c721590abc72d8314694f092c79413d0efb1f`; not in the repository) was looked at in a
+  sheet of 45 frames, one every four seconds, and at three places large. It showed one mistake, which is mended:
+  the second app's two lists of phases ran into each other, because a wish has six phases now. The switch's take
+  played to its last frame.
+- **What was said in the draft.** Parakeet (`parakeet-tdt-0.6b-v3`, on this PC) wrote down its sound, and
+  `heard.py` compared it with the 428 words that the voice was asked to say. 427 were heard, and 5 places differ.
+  Three are spellings: "Wish Tree", and "Verdax" and "Verdic" for virtax. Two are words that it did not write
+  down right: "nothing" in "A no leaves nothing behind", and "twenty harmless changes", which it wrote as "2
+  harmlanges". Both voice files, written down alone by the same recognition, have every word, so these are misses
+  of the recognition in the whole cut. A person still has to hear both.
+- **The pauses in the draft.** Between each two of its 47 sentences the silence in the cut's sound is at least
+  0.45 s, except twice in the kill's take, where the sentences have fixed seconds: 0.34 s and 0.37 s. The tool's
+  limit is 0.3 s.
+- **The loudness of the draft:** -19.3 LUFS, true peak -1.0 dBFS.
+- **Stills** of every scene were looked at, 78 in all: with the wish check on, and of the three scenes that
+  changed after the draft.
+- **The length** with each setting, measured with the voice files: 174.4 s as set (`okay` on), 166.4 s with it
+  off, 174.2 s with both settings on. `film.py place` refuses a film above 178 s; no test holds these numbers,
+  because the voice files are not in the repository.
+- **Not checked:** how it sounds to a person (nobody listened), the motion at full speed (frames were looked at,
+  not the film), and a render of the film as it is now.

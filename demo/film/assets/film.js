@@ -1,6 +1,6 @@
 // Written by tools/film.py place from film.json and the voice: when each scene, sentence and phase begins.
 window.FILM = {
-  "length": 177.6,
+  "length": 174.4,
   "with": {
     "okay": true,
     "shared": "next"
@@ -205,7 +205,7 @@ window.FILM = {
     },
     "switch": {
       "start": 109.8,
-      "length": 21,
+      "length": 17.8,
       "said": {
         "x1": {
           "at": 0.4,
@@ -218,10 +218,6 @@ window.FILM = {
         "x3": {
           "at": 12.832,
           "end": 16.478
-        },
-        "x4": {
-          "at": 16.928,
-          "end": 18.822
         }
       },
       "phases": [
@@ -232,7 +228,7 @@ window.FILM = {
       ]
     },
     "kill": {
-      "start": 130.8,
+      "start": 127.6,
       "length": 15,
       "said": {
         "c1": {
@@ -255,7 +251,7 @@ window.FILM = {
       "phases": []
     },
     "mark": {
-      "start": 145.8,
+      "start": 142.6,
       "length": 5.3,
       "said": {
         "m1": {
@@ -270,7 +266,7 @@ window.FILM = {
       "phases": []
     },
     "along": {
-      "start": 151.1,
+      "start": 147.9,
       "length": 3.3,
       "said": {
         "l1": {
@@ -281,7 +277,7 @@ window.FILM = {
       "phases": []
     },
     "package": {
-      "start": 154.4,
+      "start": 151.2,
       "length": 5.1,
       "said": {
         "p1": {
@@ -292,7 +288,7 @@ window.FILM = {
       "phases": []
     },
     "against": {
-      "start": 159.5,
+      "start": 156.3,
       "length": 12.9,
       "said": {
         "g1": {
@@ -311,7 +307,7 @@ window.FILM = {
       "phases": []
     },
     "end": {
-      "start": 172.4,
+      "start": 169.2,
       "length": 5.2,
       "said": {
         "z1": {

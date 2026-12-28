@@ -70,13 +70,12 @@
     },
     {
       "id": "switch",
-      "length": 21,
-      "take": "the update: run.9O1n77/takes/update.mp4 from second 295.1 to its end",
+      "length": 17.8,
+      "take": "the update: run.9O1n77/takes/update.mp4 from second 295.1, 17.8 s in one piece",
       "lines": [
         {"id": "x1", "phase": "Switch", "sub": "Then the switch: everybody moves at one moment, or nobody."},
         {"id": "x2", "at": 10.5, "sub": "Mira has the new app, with her wish."},
-        {"id": "x3", "sub": "One parent keeps the old version: | the test for that wish failed."},
-        {"id": "x4", "sub": "Each answered save is there once."}
+        {"id": "x3", "sub": "One parent keeps the old version: | the test for that wish failed."}
       ]
     },
     {
