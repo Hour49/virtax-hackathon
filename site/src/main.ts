@@ -146,11 +146,11 @@ function paint(): void {
   const roots = room.draw(l, m, tests.value, seen, lit, { whose: m.beat.run === 'wish' && m.index < indexOf('try') ? 'everyone' : who ?? (doneOf(m, 'switch') > 0.4 ? 'mira' : 'everyone'), at: win }, clamp(view.value * 2), testNow(m))
   if (step && Array.isArray(step.lit)) { const on = step.lit; for (const t of roots.tests) if (!on.includes(t.n)) t.dim *= 0.25 }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - camera.x * k), dpr * (H / 2 - camera.y * k))
-  const sky = l.wide ? clamp((l.ground - 130) / 110) : clamp((l.ground - 120) / 90); const tree = sky > 0.01 ? drawTree(g, l, m, clock, pointer, person, sky) : null
+  const sky = l.wide ? clamp((l.ground - 130) / 110) : clamp((l.ground - 120) / 90); const paper = l.wide ? sky : clamp((l.ground - (l.short ? l.H * 0.42 : 215)) / 25), tree = sky > 0.01 ? drawTree(g, l, m, clock, pointer, person, sky, l.short ? 1 - paper : 0) : null
   drawRoots(g, l, m, roots, tree?.trunkW ?? 20, seen, person, clock, tests.value)
   const t = `translate(${(W / 2 - camera.x * k).toFixed(2)} ${(H / 2 - camera.y * k).toFixed(2)}) scale(${k.toFixed(4)})`; set(world, { transform: t }); set(worldOver, { transform: t })
-  // On a phone in "Both" the strips would hang into the earth. The machines below have the same names.
-  if (tree) drawStrips(l, m, tree.hung, (l.wide ? sky : clamp((l.ground - (l.short ? l.H * 0.42 : 215)) / 25)) * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
+  // On a phone in "Both" the strips would hang into the earth. Their first letters are at the branches, and the machines below have the names.
+  if (tree) drawStrips(l, m, tree.hung, paper * (1 - into.value)); else for (const who of PEOPLE) strips[who].b.style.visibility = 'hidden'
   drawDoors(l, m)
   svg.classList.toggle('stepping', !!step); for (const [i, name] of (['store', 'snapshot', 'live'] as const).entries()) svg.classList.toggle(`lit-${name}`, step?.lit === name && i >= 0)
   zoomBox.style.opacity = String(clamp(into.value * 2 - 1)); ground.style.transform = `translateY(${l.ground}px)`; ground.style.visibility = into.value > 0.5 ? 'hidden' : 'visible'; const leads = view.target < 0.25 ? 'Look behind it' : view.target > 0.75 ? 'Back to what you see' : 'All of it'; say(ground.firstElementChild!, leads); ground.setAttribute('aria-label', leads); ground.classList.toggle('bare', !l.wide && (view.target === 0.5 || (view.target === 0 && m.beat.run === 'update')))

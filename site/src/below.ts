@@ -98,8 +98,9 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
 
 /* Another app: the page before the wish, and the page with it wiped over it. */
 {
-  const at = el('any-at', HTMLInputElement), wipe = el('wipe', HTMLElement); let asked = 0
-  const show = (n: number): void => { at.value = String(n); wipe.style.setProperty('--at', `${n}%`); at.setAttribute('aria-valuetext', n < 5 ? 'before the wish' : n > 95 ? 'with the wish' : `${Math.round(n)} percent of the page with the wish`) }
+  const at = el('any-at', HTMLInputElement), wipe = el('wipe', HTMLElement), [with_, without] = [...wipe.querySelectorAll<HTMLElement>('.tag')] as [HTMLElement, HTMLElement]; let asked = 0
+  // Each side says what it shows, as long as there is room for the word on it.
+  const show = (n: number): void => { const wide = at.clientWidth, left = wide * n / 100; with_.classList.toggle('away', left < with_.offsetWidth + 20); without.classList.toggle('away', wide - left < without.offsetWidth + 20); at.value = String(n); wipe.style.setProperty('--at', `${n}%`); at.setAttribute('aria-valuetext', n < 5 ? 'before the wish' : n > 95 ? 'with the wish' : `${Math.round(n)} percent of the page with the wish`) }
   at.addEventListener('input', () => { cancelAnimationFrame(asked); show(Number(at.value)) })
   el('any-make', HTMLButtonElement).addEventListener('click', () => {
     // On a phone the page stands under the words, perhaps out of sight.
@@ -107,7 +108,7 @@ const words = (g: CanvasRenderingContext2D, text: string, x: number, y: number, 
     const began = performance.now(), step = (t: number): void => { const u = clamp((t - began) / 1400); show(100 * ease(u)); if (u < 1) asked = requestAnimationFrame(step) }
     asked = requestAnimationFrame(step)
   })
-  show(0)
+  show(0); new ResizeObserver(() => show(Number(at.value))).observe(wipe)
 }
 
 /* The numbers against us: one mark for each thing that was counted. */

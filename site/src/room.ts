@@ -48,6 +48,8 @@ export class Room {
   /** Draws the machines and says where the roots have to go. `from` is the window that a machine comes out of, and `out` how far it has. */
   draw(l: Layout, m: Moment, tests: number, seen: number, lit: Whose | null, from: { whose: Whose; at: Rect } | null, out: number, test: string): Roots {
     this.#used.clear()
+    // What can't be seen can't be pointed at either: "What you see" has no word about machines.
+    for (const group of [this.#bedGroup, this.#data]) group.style.display = seen < 0.1 ? 'none' : ''
     const run = m.beat.run, all = machinesOf[run], now = alive(m), roots: Roots = { live: new Map(), tests: [], store: null, snapshot: 0 }, away = l.wide ? 0 : clamp(tests * 1.6), dimLive = lerp(1, 0.42, tests) * (1 - away), own = (a: Alive): number => a.in * (1 - a.out)
     const light = (w: Whose, dim: number): number => (lit === null ? dim : w === lit ? 1 : 0.25), moved = run === 'update' && m.op > update.places.switch
     for (const a of now.filter((x) => x.machine.world === 0)) {
@@ -63,7 +65,7 @@ export class Room {
     }
     // The snapshot is there from the copy on until the update clears up.
     const taken = run === 'update' && m.op > update.places.copy + 0.3 && m.op < update.places.switch + 6 ? clamp((m.op - update.places.copy - 0.3) * 2) : 0; roots.snapshot = ease(taken)
-    const [body, lid] = [...this.#snapshot.children]; set(body!, { d: drum(l.drum * 1.05) }); set(lid!, { d: rim(l.drum * 1.05) }); set(this.#snapshot, { transform: `translate(${l.snapshot.x} ${l.snapshot.y})`, opacity: taken * seen }); set(this.#snapshotName, { x: l.snapshot.x + (l.wide ? 0 : lerp(0, l.drum + 40, tests)), y: l.snapshot.y + (l.wide ? l.drum * 1.05 + 20 : lerp(l.drum + 20, 5, tests)), opacity: taken * seen * (l.wide || l.ground < l.H * 0.3 ? 1 : 0) })
+    const [body, lid] = [...this.#snapshot.children]; set(body!, { d: drum(l.drum * 1.05) }); set(lid!, { d: rim(l.drum * 1.05) }); set(this.#snapshot, { transform: `translate(${l.snapshot.x} ${l.snapshot.y})`, opacity: taken * seen }); set(this.#snapshotName, { x: l.snapshot.x + (l.wide ? 0 : -lerp(0, l.drum + 40, tests)), y: l.snapshot.y + (l.wide ? l.drum * 1.05 + 20 : lerp(l.drum + 20, 5, tests)), opacity: taken * seen * (l.wide || l.ground < l.H * 0.3 ? 1 : 0) })
     const worlds = new Map<number, Alive[]>(); for (const a of now) if (a.machine.world > 0) worlds.set(a.machine.world, [...(worlds.get(a.machine.world) ?? []), a])
     const five = m.beat.who && run === 'update' ? update.people[m.beat.who].five.find(([a, b]) => m.op >= a! - 0.2 && m.op < b! + 5.9) : undefined, first = five ? all.find((x) => x.from === five[0])?.world ?? 0 : Math.min(...worlds.keys()), dim = lerp(0.35, 1, tests)
     for (const [id, inside] of worlds) {
@@ -112,6 +114,7 @@ export class Room {
     // A machine that is removed sinks to its place in the trace.
     const cx = lerp(x, p.x + p.w / 2, sink), cy = lerp(y, p.y + p.h / 2, sink * sink), scale = lerp(0.35, 1, k) * lerp(1, p.w / Math.max(w, p.w), sink)
     set(t.g, { transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${scale.toFixed(3)})`, opacity: k * show * (1 - sink * 0.3), visibility: 'visible' })
+    t.g.style.pointerEvents = k * show > 0.3 ? 'auto' : 'none'
     // A rounded square in the colour of whose it is, with its page in it and its name under the page.
     const box = { x: -w / 2, y: -h / 2, width: w, height: h }, files = picture === 'files', wrong = picture === 'wrong', edge = w * 0.055, pw = w - edge * 2, ph = pw * 0.75, talks = w > 57, page = { x: -pw / 2, y: -h / 2 + edge, width: pw, height: talks ? ph : h - edge * 2 }
     set(t.frame, { ...box, rx: w * 0.15, fill: colour }); set(t.back, { ...page, rx: w * 0.1, fill: files ? '#191b37' : wrong ? '#fff1ee' : '#faf9f5' })

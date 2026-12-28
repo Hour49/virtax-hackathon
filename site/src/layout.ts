@@ -27,16 +27,16 @@ export function layoutOf(W: number, H: number, view: number, tests: number, fore
   const under = wide ? 0 : 84, band = wide ? 30 : 26, server = ground + (wide ? 15 : 12) + under, first = server + band, span = Math.max(H - first, 150)
   const f = ease(tests), far = (i: number): number => left + room * (i + 0.5) / 5, near = wide ? 60 : (W - 28) / 6
   const liveW = lerp(wide ? Math.min(150, span * 0.34, room / 5 - 26) : W / 5 - 13, wide ? 54 : 40, f)
-  // On a phone the test worlds have the room for themselves: what people use goes away, and the snapshot stands under its forks.
+  // On a phone the test worlds have the room for themselves: what people use goes away, and the snapshot stands under its forks, on the right, because the line that counts the machines is on the left.
   const alone = wide ? 0 : f
   const from = wide ? lerp(left + room, trunk + near * 2 + 62, f) : 10, testRoom = (wide ? right : W - 10) - from, testW = Math.max(0, Math.min(wide ? 122 : 62, testRoom / 5 - (wide ? 14 : 9), span * 0.3))
   // On a small phone in "Both" the parts move up, so that the line that counts the machines has room under the live data.
   const small = wide ? 0 : both * (1 - f) * clamp((240 - span) / 40), app = first + span * (wide ? 0.29 : lerp(0.31, 0.25, small)), data = first + span * lerp(0.72, 0.665, small)
   return {
-    W, H, wide, short: !wide && H < 760, pad, textW, ground, server, band, door: first + span * lerp(0.525, 0.46, small), app, data: lerp(data, first + span * 0.6, alone), bed: first + span * 0.915,
+    W, H, wide, short: !wide && H < 760, pad, textW, ground, server, band, door: first + span * lerp(0.525, 0.46, small), app, data: lerp(data, first + span * 0.58, alone), bed: first + span * 0.915,
     trunk, outer, paper, tall: wide ? Math.min(ground - 76, lerp(600, Math.min(482, ground * 0.625, (ground - 186) / CROWN), fore)) : Math.min(ground * 0.44, 280, lerp(lerp((low - 262) * 0.76, Math.min(260, ground * 0.32), fore), (mid - 112) / CROWN, clamp(view * 2))),
     live: (i) => ({ x: lerp(far(i), trunk + (i - 2) * near, f), y: app - (wide ? 0 : f * span * 0.17) }), liveW,
     test: (n) => from + testRoom * (n + 0.5) / 5, testW, testY: app + (wide ? span * 0.02 : span * 0.02),
-    store: { x: lerp(wide ? left + room * 0.5 : W * 0.5, wide ? trunk : W * 0.24, f), y: data }, snapshot: { x: lerp(wide ? left + room * 0.7 : W * 0.8, wide ? trunk + near * 2 : W * 0.5, f), y: lerp(data, first + span * 0.77, alone) }, drum: clamp(span / 17, 13, 27),
+    store: { x: lerp(wide ? left + room * 0.5 : W * 0.5, wide ? trunk : W * 0.24, f), y: data }, snapshot: { x: lerp(wide ? left + room * 0.7 : W * 0.8, wide ? trunk + near * 2 : W - 34, f), y: lerp(data, first + span * 0.78, alone) }, drum: clamp(span / 17, 13, 27),
   }
 }

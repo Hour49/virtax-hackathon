@@ -35,7 +35,7 @@ const look = () => {
   const light = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   const behind = (e, r) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] === 1) if (x !== document.body && x !== document.documentElement) return c } return r.top + r.height / 2 > ground ? [30, 33, 64] : [220, 232, 238] }
   const found = []
-  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,nav small,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.switch span,.cue,.counts b,.wipe figcaption span,pre code')) {
+  for (const e of document.querySelectorAll('#title,#see,#turn,#behind,#test-now,#ground span,.strip,.into,a.name,nav a,nav small,#whose,#whens button,#zoom h2,#zoom p,#zoom button,#steps li,.views span,#origin,.part h2,.part p:not(:has(button)),.part button,.switch span,.cue,.counts b,.wipe .tag,pre code')) {
     if (e.closest('[hidden]') || seen(e) < 0.9 || !e.textContent.trim()) continue
     const r = e.getBoundingClientRect(); if (r.width < 2) continue
     const range = document.createRange(); range.selectNodeContents(e); const t = e.matches('button,.strip,#ground span') ? r : range.getBoundingClientRect(), c = rgb(getComputedStyle(e).color), a = light(c), b = light(behind(e, r))
@@ -96,9 +96,14 @@ async function keys(b, browser) {
   await p.locator('input[value=see]').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); ok(await p.locator('input[value=behind]').isChecked(), `${browser} keys: the arrows don't change the view`)
   await p.evaluate(() => window.dispatchEvent(new CustomEvent('go', { detail: 9.85 }))); await p.locator('.into[aria-label*="Five"]').waitFor(); await p.locator('.into[aria-label*="Five"]').focus(); await p.keyboard.press('Enter'); ok(await p.locator('#zoom').isVisible(), `${browser} keys: a closer look doesn't open`)
   await p.keyboard.press('Enter'); ok((await p.locator('#zoom-dots').getAttribute('aria-label'))?.startsWith('Step 2'), `${browser} keys: Enter doesn't go one step on`); await p.keyboard.press('Escape'); await p.waitForTimeout(100); ok(await p.locator('#zoom').isHidden(), `${browser} keys: Escape doesn't lead out`); ok(await p.evaluate(() => document.activeElement?.matches('.into')), `${browser} keys: the focus is lost after the closer look`)
+  // "What you see" says nothing about machines, also not where one is hidden behind the window.
+  await p.locator('.views label:has(input[value=see])').click(); await p.evaluate(() => { scrollTo(0, 0); window.dispatchEvent(new CustomEvent('go', { detail: 1.7 })) }); await p.waitForTimeout(100); const w = await p.locator('#app').boundingBox()
+  for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { await p.mouse.move(w.x + w.width * i / 8, w.y + w.height * j / 8); ok(await p.locator('#tip').isHidden(), `${browser}: in "What you see" a note says "${await p.locator('#tip').textContent()}"`) }
+  await p.mouse.move(2, 2)
   const said = () => p.locator('#attack-held').textContent(); await p.locator('#attack').focus(); await p.keyboard.press('ArrowRight'); ok((await p.locator('#attack').getAttribute('aria-valuetext')).startsWith('2 of 31'), `${browser} keys: the arrows don't choose an attack`)
   const held = await said(); await p.locator('#off').focus(); await p.keyboard.press('Space'); ok(await said() !== held, `${browser} keys: the switch changes nothing`)
   for (const [n, want] of [[10, 'goes back'], [11, 'goes on']]) { await p.locator('#place').fill(String(n)); await p.locator('#kill-it').focus(); await p.keyboard.press('Enter'); ok((await p.locator('#kill-said').textContent()).includes(want), `${browser} keys: killed at step ${n} it doesn't say "${want}"`) }
+  for (const [n, want] of [[0, 'Before'], [50, 'With the wish, Before'], [100, 'With the wish']]) { await p.locator('#any-at').fill(String(n)); ok(await p.evaluate(() => [...document.querySelectorAll('.tag:not(.away)')].map((e) => e.textContent).join(', ')) === want, `${browser}: at ${n} the pictures don't say "${want}"`) }
   await p.locator('#any-at').focus(); await p.keyboard.press('End'); ok(await p.locator('#any-at').getAttribute('aria-valuetext') === 'with the wish', `${browser} keys: the page before and after can't be wiped`)
   await p.close()
 }

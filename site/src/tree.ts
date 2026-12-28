@@ -1,4 +1,4 @@
-import { BEATS, PEOPLE, clamp, doneOf, ease, lerp, update, type Moment, type Who } from './story'
+import { BEATS, NAMES, PEOPLE, clamp, doneOf, ease, lerp, update, type Moment, type Who } from './story'
 import { type Layout, type Place } from './layout'
 import { chance, crooked, leaf, limb, wood, type Curve } from './draw'
 import { LEAVES, LINE, WHOSE } from './colours'
@@ -40,7 +40,7 @@ export function growth(m: Moment, who: Who): { grown: number; up: number; sketch
 
 /** Draws what is above the ground, and says where the wishes hang. `t` is the time for the sway, `pointer` pushes the leaves aside.
  *  The wood that everybody has is white like the machine of the app for all, its leaves are light green, and each wish's branch has the colour of the wish. */
-export function drawTree(g: CanvasRenderingContext2D, l: Layout, m: Moment, t: number, pointer: Place | null, lit: Who | null, seen: number): Tree {
+export function drawTree(g: CanvasRenderingContext2D, l: Layout, m: Moment, t: number, pointer: Place | null, lit: Who | null, seen: number, tags: number): Tree {
   const h = l.tall, x = l.trunk, foot = l.ground + 3, k = h / 560, second = m.beat.run === 'wish' ? 0 : ease(doneOf(m, 'copy') * 1.4), trunkW = clamp(0.09 * h, 14, 54), line = clamp(3 * k, 1.2, 3)
   // With release 2 the tree of everybody has grown a little.
   const tall = h * lerp(0.94, 1, second)
@@ -67,10 +67,15 @@ export function drawTree(g: CanvasRenderingContext2D, l: Layout, m: Moment, t: n
       const s = curve(m.beat.run === 'wish' ? 0 : 1); g.setLineDash([2, 8]); g.lineCap = 'round'; g.lineWidth = 3.4 * clamp(k, 0.7, 1); g.strokeStyle = who === 'cai' && doneOf(m, 'cai') > 0.55 ? '#b8301c' : LINE
       g.beginPath(); for (let i = 0; i <= 16; i++) { const p = crooked(s, i / 16 * sketch, n, 3 * k); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y) } g.stroke(); g.setLineDash([])
     }
-    const c = curve(up), any = chance(77 + n * 13), rope = clamp(26 * k, 7, 24) * clamp((grown - 0.8) * 5), end = crooked(c, Math.max(grown, 0.02), n * 2.1, 3 * k)
+    const c = curve(up), any = chance(77 + n * 13), rope = clamp(26 * k, 7, 24) * clamp((grown - 0.8) * 5) * (1 - tags), end = crooked(c, Math.max(grown, 0.02), n * 2.1, 3 * k)
     if (rope > 1) { g.strokeStyle = LINE; g.lineWidth = line; g.beginPath(); g.moveTo(end.x, end.y); g.lineTo(end.x, end.y + rope + 8); g.stroke() }
     if (grown > 0.02) for (let i = 0; i < 11; i++) { const u = 0.3 + i * 0.066 + any() * 0.02, p = crooked(c, u, n * 2.1, 3 * k), q = crooked(c, Math.min(1, u + 0.02), n * 2.1, 3 * k), along = Math.atan2(q.x - p.x, p.y - q.y), a = along + (i % 2 ? 1 : -1) * (0.84 + any() * 0.5), s = (0.85 + any() * 0.45) * k * clamp((grown - u) * 7); if (s > 0.03) blow(p.x, p.y, a, s, tint) }
     wood(g, [{ c, w0: 0.03 * h, w1: 0.0095 * h + 1, seed: n * 2.1, much: 3 * k, grown }], tint, LINE, line)
+    // Where a phone has no room for the strips, a small piece of the same paper with the first letter hangs at the tip.
+    if (tags > 0.02 && grown > 0.75) {
+      g.globalAlpha = seen * tags * (lit && lit !== who ? 0.3 : 1); g.fillStyle = tint; g.strokeStyle = LINE; g.lineWidth = 1.2; g.beginPath(); g.rect(end.x - 8.5, end.y, 17, 16); g.fill(); g.stroke()
+      g.fillStyle = LINE; g.font = '700 13px Familjen, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(NAMES[who][0]!, end.x, end.y + 12.5)
+    }
     hung[who] = { at: end, grown, line: rope }
   })
   // The trunk once more without its outline, so that the wishes' branches come out of it.
