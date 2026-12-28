@@ -562,7 +562,7 @@ class Writes(unittest.TestCase):
 
     def test_the_pause_that_three_pages_tell_of_is_done_in_the_ledger_of_the_run(self):
         """The run's output has no line about it. Its ledger has the steps of the switch, each with "done" or not."""
-        said = "Two updates on virtax have had that pause, on 25 December 2026, and nothing was killed in them."
+        said = "Updates on virtax have had that pause since 25 December 2026, and nothing was killed in them."
         for page in ("end-it/build", "break-it/page", "site/index.template.html"):
             self.assertEqual((EVIDENCE / page).read_text(encoding="utf-8").count(said), 1, page)
         for run in ("072530", "091235"):

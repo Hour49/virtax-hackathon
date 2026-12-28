@@ -32,6 +32,7 @@ for (const r of document.querySelectorAll<HTMLInputElement>('#how input[name=sta
 for (const r of document.querySelectorAll<HTMLInputElement>('#how input[name=about]')) r.addEventListener('change', () => { about = r.value === 'why' ? 'why' : r.value === 'fails' ? 'fails' : 'what'; tell() })
 next.addEventListener('click', () => { if (i < OF[state].length - 1) go(i + 1); else switchTo(state === 'wish' ? 'update' : 'wish') })
 new ResizeObserver(() => { const small = svg.parentElement!.getBoundingClientRect().width < 620; if (small !== narrow || !svg.hasAttribute('viewBox')) { narrow = small; set(svg, { viewBox: `0 0 ${boxOf(small).join(' ')}` }) } draw() }).observe(svg.parentElement!)
+find('#see-update', HTMLAnchorElement).addEventListener('click', () => switchTo('update'))
 // A place in the picture, for the tests: "update 3"
 addEventListener('how', (e) => { const [which, n] = String((e as CustomEvent).detail).split(' '); switchTo(which === 'update' ? 'update' : 'wish'); go(Math.min(OF[state].length, Math.max(1, Number(n))) - 1); p.to(p.target, true) })
 switchTo('wish')

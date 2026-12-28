@@ -107,7 +107,7 @@ if (OKAY_IS_IN) {
     if (gone || (dead && now >= 2)) { const q = crooked(c, go, 1, 8), z = wide ? 13 : 9; g.strokeStyle = FAILED; g.lineWidth = wide ? 5 : 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(q.x - z, q.y - z - 24); g.lineTo(q.x + z, q.y + z - 24); g.moveTo(q.x + z, q.y - z - 24); g.lineTo(q.x - z, q.y + z - 24); g.stroke() }
     words(g, gone ? 'dead' : dead && now >= 2 ? 'started again' : 'our server', clamp(p.x, wide ? 60 : 48, W - (wide ? 60 : 48)), p.y - (wide ? 54 : 46), wide ? 16 : 14, gone ? FAILED : ON_EARTH, 'center')
     drum(g, a, y, r, ON_EARTH); drum(g, b, y, r, WHOSE.database); const size = wide ? 15 : 13; words(g, 'the old app', 2, y + r + 26, size, ON_EARTH); words(g, 'the new app', W - 2, y + r + 26, size, ON_EARTH, 'right')
-    const k = crooked(c, (u(killed[0]!) + u(killed[1]!)) / 2, 1, 8); words(g, wide ? 'killed here on virtax' : 'on virtax', k.x, k.y + (wide ? 58 : 44), size, QUIET, 'center')
+    const k = crooked(c, (u(killed[0]!) + u(killed[1]!)) / 2, 1, 8); words(g, wide ? 'killed here on virtax' : 'on virtax', k.x, k.y + (wide ? 58 : 66), size, QUIET, 'center')
   }, () => field.ask())
   const tell = (): void => {
     range.value = String(at + 1); range.setAttribute('aria-valuetext', `Step ${at + 1} of ${steps.length}: ${PLAIN[steps[at]!]!}`); say(step, `${at + 1}. ${PLAIN[steps[at]!]!}`)
