@@ -38,7 +38,7 @@ what the four people saw (`-saw.json`) and the last look into the ledger (`-ledg
 **What to know about any result of it:**
 
 - We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the label "Deadline", which release 2 has renamed. An earlier wish whose test
-  does ("everything for this week") stayed on its old version in every run of golden path 2 that got to its end, up to run 16. Since release 2 names the new label it came along once, in run 17, which failed by an error page.
+  does ("everything for this week") stayed on its old version in every run of golden path 2 that got to its end, up to run 16. Since release 2 names the new label it came along twice: in run 17, which failed by an error page, and in run 18, which passed.
 - **We were wrong about the code.** We had written that the wish does not use that label either. Its page shows it on each row, and reads the field behind it, which release 2 calls `due_at` and not
   `deadline`. The first rehearsal showed it, on 24 December 2026: git moved the code without a conflict, the page was an error on release 2, and the wish's own test stopped it. So `parent-1`
   kept the old version, and our bar said why.
