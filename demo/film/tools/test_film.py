@@ -344,6 +344,36 @@ class ThePlan(unittest.TestCase):
                 self.assertEqual(['"' + line.strip() + '"' for line in shown], [row[4]])
 
 
+class TheTake(unittest.TestCase):
+    """The first shot shows pieces of one take. What the scene plays, and what its line of origin says of it: a piece
+    that moves, comes or goes turns these red until the line says the same."""
+
+    def setUp(self):
+        html = (film.HERE / "compositions" / "app.html").read_text(encoding="utf-8").split("<template>", 1)[1]
+        found = re.findall(r'<video [^>]*src="([^"]+)" data-start="([\d.]+)" data-duration="([\d.]+)" data-media-start="([\d.]+)"', html)
+        self.pieces = [(src, float(start), float(length), float(at)) for src, start, length, at in found]
+        (self.origin,) = re.findall(r'class="wt-origin(?: two)?">([^<]+)<', html)
+        self.scene = next(scene for scene in film.read_film()["scenes"] if scene["id"] == "app")
+
+    def test_the_pieces_are_of_one_file_and_fill_the_shot_without_a_hole(self):
+        self.assertEqual({src for src, *_ in self.pieces}, {"assets/takes/mira.mp4"})
+        at = 0.0
+        for _, start, length, _ in self.pieces:
+            self.assertAlmostEqual(start, at)
+            at = start + length
+        self.assertAlmostEqual(at, self.scene["length"])
+
+    def test_the_line_of_origin_says_how_many_pieces_what_is_left_out_between_them_and_which_run(self):
+        in_words = {2: "two", 3: "three", 4: "four"}
+        self.assertIn(f"{in_words[len(self.pieces)]} pieces of one take", self.origin)
+        left_out = [later[3] - (earlier[3] + earlier[2]) for earlier, later in zip(self.pieces, self.pieces[1:])]
+        self.assertTrue(all(seconds > 0 for seconds in left_out), left_out)  # no second of the take comes twice
+        said = [int(n) for n in re.findall(r"(\d+) s ", self.origin.split("left out:", 1)[1].split(" · ")[0])]
+        self.assertEqual(said, [round(seconds) for seconds in left_out])
+        (run,) = re.findall(r"· run (\S+)$", self.origin.strip())
+        self.assertIn(run + ".mp4", self.scene["take"])
+
+
 class TheNumbers(unittest.TestCase):
     """Each number of "Against us", counted from its raw file with the functions of evidence/check-readme: the README,
     the website and the film count in one way, and a newer run turns this red. And what the update's shot says of
