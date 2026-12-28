@@ -898,7 +898,7 @@ def our_updates(root):
     looks, broken, pages = its_pages(root, failed)
     record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
-        Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", from_root(root, last))]),
+        Count("We knew before how each of the {} wishes in our update runs would end", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", from_root(root, last))]),
         Count("The update failed {} between the {} passes: first", [
             runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
@@ -1036,7 +1036,7 @@ def our_faults(root):
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
     return [
         Count("has all {}", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
-        Count("of the {} mistakes above", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
+        Count("of the {} mistakes in the table below", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
     ]
 
 
