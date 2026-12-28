@@ -16,7 +16,7 @@ For the hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with 
 ## What it does
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change inside of [walls](#why-there-are-walls).
-On virtax, Mira's wish went this whole way and through an update [once](evidence/golden-1/results/film-2026-12-28-185502.txt), counted apart from the runs [below](#what-ran-and-what-didnt-pass).
+On virtax, Mira's wish went this whole way and through an update [once](evidence/golden-1/results/film-2026-12-28-185502.txt), counted apart from [those below](#what-ran-and-what-didnt-pass).
 
 ### A wish
 
@@ -109,9 +109,9 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 and Élia's [was chosen](evidence/fourth-wish/README.md) to come along by itself. Cai's first try had an unavailable page, the other two failed [by our own fault](evidence/golden-2/README.md):
 our test typed into "Deadline", a field that the release had renamed. With the new name Cai's wish came along twice, once in a run that failed.
 
-**Only these three wishes have gone the whole way in the counted runs on virtax:** one page "with everything for this week", one "with what my child still has to hand in" and,
+**Only these three wishes have gone the whole way in the counted virtax runs:** one page "with everything for this week", one "with what my child still has to hand in" and,
 in [our second app](evidence/team-app-wishes/README.md#on-virtax), to tick the tasks that I wait for. That app came as [a package](docs/specs/10-app-packages.md), and its first run of two failed, by a mistake of ours. [Its update](evidence/team-app-update/README.md) ran in containers only, after five runs that didn't pass.
-The update's four wishes were built outside of our server, and the ten wishes by a test program with stand-ins. The wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) once, as Mira's did: the AI rebuilt both. We chose the sentences and knew the release.
+The update's four wishes were built before, outside of our server, and the ten wishes by a test program with stand-ins. The wish about the child [met an update](evidence/golden-1/results/wish-update-2026-12-25-005217.txt) once, as Mira's did: the AI rebuilt both. We chose the sentences and knew the release.
 
 ## How to run it
 
