@@ -52,6 +52,19 @@ class Folder(unittest.TestCase):
         with self.assertRaises(folder.Wrong):
             folder.with_head(page)
 
+    def test_each_font_goes_online_with_its_licence(self):
+        folder.licences(self.temp)
+        texts = {file.name: file.read_text(encoding="utf-8") for file in (self.temp / "licences").iterdir()}
+        self.assertEqual(sorted(texts), ["familjen-grotesk.txt", "jetbrains-mono.txt", "patrick-hand.txt"])
+        for name, text in texts.items():
+            self.assertIn("SIL OPEN FONT LICENSE Version 1.1", text, name)
+        fonts = self.temp / "src/fonts"
+        fonts.mkdir(parents=True)
+        (fonts / "new-latin-400.woff2").write_bytes(b"")
+        (self.temp / "other").mkdir()
+        with mock.patch.object(folder, "HERE", self.temp), self.assertRaises(folder.Wrong):
+            folder.licences(self.temp / "other")
+
     def test_what_is_not_committed_and_a_full_folder_are_refused(self):
         full = self.temp / "full"
         full.mkdir()

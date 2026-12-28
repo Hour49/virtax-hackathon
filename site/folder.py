@@ -5,7 +5,8 @@
     site/folder.py FOLDER --try    also with changes that are not committed
 
 FOLDER must be new or empty. It gets the front page and 404.html (`npm run build`), /end-it/, /past-us/, /break-it and `_headers`.
-The stored results are the ones that evidence/check-readme counts, so the pages and the README never differ.
+The attacks and the planted faults are the runs that evidence/check-readme counts, so there the pages and the README never differ.
+KILLS and GOLDEN are written here. /licences/ has the licence of each font, because it has to go along with every copy.
 It needs `npm ci` in site/ and Rust with the target wasm32-wasip1. Then: FOLDER=... node check.mjs
 Exit code: 0 the folder is complete, 2 something is missing or wrong, and then there is no folder."""
 import argparse
@@ -66,6 +67,18 @@ def with_head(page):
         page.write_text(text.replace(VIEWPORT, VIEWPORT + "".join(missing)), encoding="utf-8")
 
 
+def licences(site):
+    """The licence of each font, as a text that a browser shows."""
+    fonts = HERE / "src/fonts"
+    (site / "licences").mkdir()
+    for font in sorted(fonts.glob("*.woff2")):
+        name = font.name.split("-latin")[0]
+        licence = fonts / f"{name}.LICENSE"
+        if not licence.is_file():
+            raise Wrong(f"{font.name} has no licence beside it")
+        shutil.copyfile(licence, site / "licences" / f"{name}.txt")
+
+
 def put_together(site, work):
     attacks, faults, before = stored()
     end, past = work / "end", work / "past"
@@ -80,6 +93,7 @@ def put_together(site, work):
     shutil.copytree(end / "end-it", site / "end-it")
     shutil.copytree(past / "past-us", site / "past-us")
     shutil.copyfile(work / "break-it.html", site / "break-it.html")
+    licences(site)
     (site / "_headers").write_text(headers([end, past]), encoding="utf-8")
     for page in site.rglob("*.html"):
         with_head(page)

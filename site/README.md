@@ -34,7 +34,7 @@ It doesn't see words inside the drawing (SVG and canvas), and of the canvas it o
 
 The repository is public from 2 January, so until then a visitor gets a 404 behind "Code". The page says so beside "Code" (`<small>` in `index.html`) and under "Run it yourself", because `git clone` fails until then. Take both out on 2 January, and the second one out of `test_sentences.py` too.
 
-`site/folder.py FOLDER` puts everything together that goes online: the front page, `404.html`, `/end-it/`, `/past-us/`, `/break-it` and one `_headers`. It takes a clean checkout, because the pages name their commit, and it publishes nothing. Walk it with `FOLDER=... node check.mjs` first. The three other pages keep their own builds and tests (`evidence/end-it`, `evidence/past-us`, `evidence/break-it`), and `/end-it/` and `/past-us/` share `evidence/end-it/look.css` with our colours and our font.
+`site/folder.py FOLDER` puts everything together that goes online: the front page, `404.html`, `/end-it/`, `/past-us/`, `/break-it`, the licences of the fonts and one `_headers`. It takes a clean checkout, because the pages name their commit, and it publishes nothing. Walk it with `FOLDER=... node check.mjs` first. The three other pages keep their own builds and tests (`evidence/end-it`, `evidence/past-us`, `evidence/break-it`), and `/end-it/` and `/past-us/` share `evidence/end-it/look.css` with our colours and our font.
 
 ## The film and the page
 
