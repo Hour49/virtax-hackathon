@@ -93,7 +93,7 @@ async fn main() {
                 let stage = stage::Stage::open(real).await;
                 wishes::put_in(&stage, Path::new(file)).await;
             } else {
-                desk::serve(&settings, file.into()).await;
+                desk::serve(&settings, real, file.into()).await;
             }
         }
         _ => panic!("start this with golden-2-live.sh"),
