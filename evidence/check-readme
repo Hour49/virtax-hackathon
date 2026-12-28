@@ -878,7 +878,7 @@ def our_last_update(root):
         raise Wrong(f"the result at the top {'does not say' if in_pieces else 'says'} \"though {IN_PIECES_AT_THE_TOP}\", and in {run}.txt a version may{'' if in_pieces else ' not'} have done that")
     versions, moved = moved_of(root / f"{run}.txt")
     wishes, saves, looks = (len(versions), "wishes in the ledger's row of the update", f"{run}.txt"), f"{run}-saves.txt", f"{run}-looks.txt"
-    return [Count("In the last run on virtax that passed, with test programs as the people and {} wishes that had met this release before, {} of {} came along, and each of {} confirmed saves was there once", [
+    return [Count("In the last run with {} wishes on virtax that passed, by test programs, with a release that they had met before, {} of {} came along, and each of {} confirmed saves was there once", [
         wishes, (len(moved), "wishes whose new version runs at the end", f"{run}.txt"), wishes,
         (len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}"),
     ])]
