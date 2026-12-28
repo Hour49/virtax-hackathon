@@ -60,6 +60,8 @@
 "experiments/pixelfed/wish/selftest.spec.mjs" = "needs a running Pixelfed: by hand (CHECK.md beside it)"
 "experiments/pixelfed/wish/untouched.spec.mjs" = "needs a running Pixelfed: run by experiments/pixelfed/wish/results.sh"
 "experiments/pixelfed/wish/week.spec.mjs" = "needs a running Pixelfed: run by experiments/pixelfed/wish/results.sh"
+"guests/team-app/test" = "needs Docker: run by the CI job team-app"
+"guests/team-app/tests/journeys.py" = "needs the running app: run by guests/team-app/test"
 "guests/class-app-v2/test" = "needs Docker: run by the CI job class-app"
 "guests/class-app-v2/tests/browser.py" = "needs Docker: run by guests/class-app-v2/test"
 "guests/class-app-v2/tests/review.py" = "needs Docker: run by guests/class-app-v2/test"
