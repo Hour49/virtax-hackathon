@@ -82,10 +82,10 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 
 ## What is new
 
-**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes. No code was brought in.
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes. No code was copied in; we use public libraries.
 
 - **We built** the server that makes and tests wishes, the door to the data, the updates, and two small apps.
-- **Not ours:** virtax, Postgres, the AI (Claude) and Pixelfed. The agents' rules ([CLAUDE.md](CLAUDE.md)) and the first files in `docs/` were adapted from rules older than the event.
+- **Not ours:** virtax, Postgres, the AI (Claude) and Pixelfed. The agents' rules ([CLAUDE.md](CLAUDE.md)) and the first files in `docs/` were adapted from older ones.
 - **The ideas aren't ours either:** testing [four sides of a merge](https://arxiv.org/abs/2310.02395), [the old version run twice](https://github.com/twitter-archive/diffy),
   [database branches](https://mwhittaker.github.io/publications/diff_testing.pdf) to compare saves, updates tried on [a fork of the process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
   [an AI that rewrites patches](https://github.com/with-fh/forkhub). We put them together for many versions of one live app.
@@ -97,7 +97,7 @@ is noise. The update's own changes should not be blamed on the wish, but a new p
 | **From a sentence to an app of your own,** with a real AI, and test programs as the people | virtax, the school app | **Passed in five of five runs with two sentences, last with [75 of 75 checks](evidence/golden-1/results/golden-1-2026-12-28-175758.txt)** ([pictures](evidence/golden-1/README.md)).<br>Two people asked for the same page each time: one kept it, one said no. In one of these runs the AI also stopped a wish that was meant to hurt somebody |
 | **An update from beginning to end,** with a real AI | virtax | **Passed six times, always with the same four wishes and release.** Two runs between the passes, 7 before them and one after them [did not pass](evidence/golden-2/README.md). The newest run, counted apart, [passed too](#what-doesnt-work).<br>**Last of those counted:** [48 of 48 checks](evidence/golden-2/results/golden-2-2026-12-25-072530.txt), 3 of 4 wishes came along, and each of 32 confirmed saves was there once.<br>Two of the wishes needed the owner's yes, which a test program gave. The owner sees at most four pairs of pages, and for Mira's wish six more that differ were only named. Not counted: two runs with planted mistakes. Before the last of these passes, the wishes' tests ran on the copy of the live system, not on invented data |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.**<br>One earlier run found both too, but did not get to its end |
-| **Our own server, killed twice in its switch** (no AI) | virtax | **It went back, then forward, in two runs: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt) and [35 of 35 checks](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt), with each answered save there once (98 and 75).**<br>Both at the same two chosen steps, in an earlier form of the switch: our script held the database there and started the server again |
+| **Our own server, killed in its switch** (no AI) | virtax | **In three runs our script killed it and started it again: [34 of 34](evidence/kill-switch/results/kill-switch-2026-12-25-043751.txt), [35 of 35](evidence/kill-switch/results/kill-switch-2026-12-25-051828.txt) and [48 of 48 checks](evidence/kill-switch/results/kill-switch-2026-12-28-194438.txt). Each answered save is there once (98, 75 and 204).**<br>We chose the moments: three in today's switch with twelve steps (the newest run), two in an earlier form. To hit them, the script held the database, and once stopped our server first |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of three runs, on 24 and 28 December.**<br>One of the six never worked, not even without our defences, so we can't say what stops it |
 | **31 attack scenes,** with their defence and, where possible, without | 15 on virtax, 16 without it | **[26 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).**<br>3 were stopped or not tried, and we can't show by what. [Two still work](evidence/attacks/README.md): two hostile versions together can hold every database connection, and a pupil's unescaped form can take a teacher's next click |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.**<br>Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -123,7 +123,7 @@ cd virtax-hackathon
 demo/start
 ```
 
-It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 December and 28 December, and really tests them. Any other wish comes back. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
+It plays an AI's answers to [three wishes](docs/specs/09-evidence.md#step-2-make-a-wish) on 24 and 28 December, and really tests them. Any other wish comes back. Containers stand in for virtax, and our program's memory for the database, so this shows [nothing about isolation, memory or speed](docs/KNOWN.md). Only our scripts have used it, on one Linux PC.
 
 **Our server on fakes, and the tests,** with Rust (rustup) and gcc:
 
@@ -174,7 +174,7 @@ Of what ran on virtax you have only the raw files.
 
 ## What virtax does here
 
-A *point* is a snapshot. In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). A switch that goes back uses a point of the live database, so that machine stands still while it is taken. Three updates on virtax had this pause. The way back has run there, but without it, and never with a hard stop of that machine afterwards, which would show lost writes.
+A *point* is a snapshot. In our 0.1.19, a point's disk can be older than its memory ([known](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). A switch that goes back uses a point of the live database, so that machine stands still while it is taken. One update on virtax went back with this pause, but no hard stop of that machine followed, which would show lost writes.
 
 - **To test an update on real data:** [a point of the running database, and forks of it](crates/updates/src/copy/mod.rs). virtax answers before the memory is taken: in one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 - **To know who is asking:** [our doorman](apps/doorman/src/door.rs) asks virtax `WhoIs` for the calling machine, before and after it reads a request, and refuses if the answers differ: a new fork [can get a removed one's address](spikes/live/README.md).

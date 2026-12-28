@@ -78,10 +78,13 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **Three runs on virtax with `kill -9` around the switch have passed, two of one kind and one of the other, and no more** (25 December).
-  *The real `control`, killed twice in its own switch, in two runs* (9385c11c, and ed47bf6f with a film, `evidence/kill-switch/`): before the mark of the switch it went back, and after it, before the saves were let in, it went forward. Each answered save was there
-  once: in the first run 51 after the first kill and 98 in all after the second, in the filmed one 54 and 75 in all. Our script held the database at both steps, so that the kill hit them, and it started `control` again: nothing does that by itself there. No AI wrote in these runs, and test
-  programs were the people. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. It is two runs and the same two of the ten steps that the switch had then (it has twelve now), so they say nothing about a kill at another step, and nothing about
+- **Four runs on virtax with `kill -9` around the switch have passed, three of one kind and one of the other, and no more** (25 and 28 December).
+  *The real `control`, killed in the middle of its own switch, in three runs* (`evidence/kill-switch/`). **The newest** (53cc616b, 28 December, 48 checks, 0 failed) killed it in today's switch with twelve steps, at three moments that we chose, in three updates one after the
+  other. First while the machine of the database stood still, just before a snapshot was asked for: it still stood still after the kill, the new `control` let it go on, and the old release stayed. This shows nothing about a kill during the snapshot itself. Then before the mark of the switch,
+  with the database changed already: it went back. Then after the mark, before the saves were let in: it went forward. Each answered save was there once: 93 after the first kill, 132 after the second and 204 in all after the third. **The two older runs** (9385c11c, and ed47bf6f with a film, 25 December)
+  had an earlier form of the switch with ten steps, without the standstill, and killed `control` at the last two of these moments: 51 answered saves after the first kill and 98 in all after the second, in the filmed one 54 and 75.
+  **We helped each kill to hit.** Our script held the database at the last two moments. At the first one it stopped `control` (SIGSTOP) and killed it a second later. It also started `control` again: nothing does that by itself there. No AI wrote in these runs, and test
+  programs were the people and the owner. At each kill three saves were under way, which the script had made for it, and their senders never learned what became of them. So these runs say nothing about a kill at another step, and nothing about
   a power cut: only `control` was killed.
   *A test program in its place* (4100bce4, `evidence/copy-switch/`): three times a test program made of `control`'s parts was killed around the switch, and the real
   `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. In that run the real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
@@ -374,8 +377,8 @@ State them plainly. The README and the video script are written from this file.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
   changed, the live database goes on from a snapshot, and with the fault an older save could be missing after a later restart. So a switch lets
-  the machine of the live database stand still while the snapshot is taken, as their issue advises. Three updates on virtax have done that
-  (runs 16 and 17 on 25 December 2026, run 18 on 28 December): it shows that the way works, and not that the pause was needed. No switch has gone back on virtax with it. The snapshot for the test worlds is taken of a machine that runs, so a test could still see such a fault. No live data comes from there.
+  the machine of the live database stand still while the snapshot is taken, as their issue advises. Updates on virtax have done that since
+  25 December 2026 (run 16 of golden path 2 was the first), and on 28 December one went back with it, after a kill: the live database went on from its snapshot, with each of 132 answered saves there once (`evidence/kill-switch/`). It shows that the way works, and not that the pause was needed: nobody stopped that machine hard afterwards, which is when the fault would show. The snapshot for the test worlds is taken of a machine that runs, so a test could still see such a fault. No live data comes from there.
 - **If somebody's app has over 200 addresses, an update can't finish the search for the records that their version saved.** It opens at most 200,
   and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
   the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
