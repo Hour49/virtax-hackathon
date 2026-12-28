@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_check_readme import (
-    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, a_save_less_after_the_second_kill, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
+    COMMAND, LINE, NEWEST_APART, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, IN_THE_PAUSE, a_moment_less, a_right_line_is_lost, a_save_less_after_the_second_kill, a_save_less_at_the_end, call, check, did_not_pass, faults, first, it_passed, killed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, update, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -244,6 +244,8 @@ RAW = {
     "another wish in the second app's run that passed": ([OUTSIDE], lambda: with_json(f"{TEAM_APP_RUN}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), "different wishes"),
     "the second app's run did not pass": ([OUTSIDE], lambda: once(f"{TEAM_APP_RUN}.txt", "\nended with: 0\n", "\nended with: 1\n"), "different wishes"),
     "a save less after a kill of our server": ([SITE], a_save_less_after_the_second_kill, "after going forward"),
+    "a save less at the end of the newest run with kills": ([SITE], lambda: a_save_less_at_the_end(IN_THE_PAUSE), "after going forward"),
+    "a kill and its moment less in the newest run with kills": ([SITE], lambda: a_moment_less(IN_THE_PAUSE), "ended by kill -9"),
     "both kills of our server at one step": ([SITE], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), "held the database"),
     "a kill of our server less": ([SITE], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), "ended by kill -9"),
     "a moved wish lost a right line": ([OUTSIDE, SITE], a_moved_wish_lost_a_right_line, "moved"),

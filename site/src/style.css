@@ -226,6 +226,7 @@ pre { background: var(--earth); color: var(--on-earth); border-radius: 10px; pad
   .wipe img { width: 236%; max-width: none; left: -40%; }
   .field { height: 330px; }
   .field.low { height: 190px; }
+  #kill { gap: 12px; }
   .switch { margin: 14px 0; }
   .counts li { grid-template-columns: 1fr; gap: 8px; padding: 16px 0; }
   pre { font-size: 13px; }

@@ -594,16 +594,30 @@ def in_each_run_with_kills(old, new):
     return once(f"{killed()}.txt", old, new) | once(f"{killed(1)}.txt", old, new)
 
 
+def a_moment_less(*names):
+    """In each of these runs: the last kill never came, and what the script held was the step before it."""
+    changed = {}
+    for name in names:
+        before, after = read(f"{name}.txt").rsplit("ok  control ended by kill -9", 1)
+        changed[f"{name}.txt"] = f"{before}ok  control ended by itself{after}".replace('THE DATABASE at the step "let saves in"', 'THE DATABASE at the step "switch"')
+    return changed
+
+
 def a_save_less_after_the_second_kill(which=0):
+    return a_save_less_at_the_end(killed(which))
+
+
+def a_save_less_at_the_end(name):
     """In the run's file and in the list of the saves."""
-    name, count = f"{killed(which)}.txt", re.search(r"after going forward: each of (\d+) answered", read(f"{killed(which)}.txt"))
-    return once(name, count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{killed(which)}-saves.txt", " saved\n", " unknown\n")
+    count = re.search(r"after going forward: each of (\d+) answered", read(f"{name}.txt"))
+    return once(f"{name}.txt", count[0], count[0].replace(count[1], str(int(count[1]) - 1))) | once(f"{name}-saves.txt", " saved\n", " unknown\n")
 
 
 # Words of the first cell of each row that turns red, one change in the raw files, and by how much the counts of some
 # numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 UPDATE, PLANTED_ROW, A_SENTENCE, HOSTILE, SCENES = "An update", "The same update", "From a sentence", "A hostile version", "attack scenes"
 KILLED = "Our own server"
+IN_THE_PAUSE = "evidence/kill-switch/results/kill-switch-2026-12-28-194438"
 THIRD_KILLED = "evidence/kill-switch/results/kill-switch-2026-12-24-000000"
 BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "sentences, built by agents", "Faults", "A real app"
 CHANGES = {
@@ -636,14 +650,23 @@ CHANGES = {
     "in each run, the one who kept it said no": ([A_SENTENCE], lambda: in_each_run(said_no), [-1, 1]),
     "a check less in the run with kills": ([KILLED], lambda: without_lines(f"{killed()}.txt", "Cai uses his own version"), [-1, -1]),
     "a check less in the second run with kills": ([KILLED], lambda: without_lines(f"{killed(1)}.txt", "Cai uses his own version"), [-1, -1]),
-    "a kill less in each run": ([KILLED], lambda: in_each_run_with_kills("ok  control ended by kill -9", "ok  control ended by itself"), [-1]),
+    "a kill less in each run": ([KILLED], lambda: in_each_run_with_kills("ok  control ended by kill -9", "ok  control ended by itself"), []),
     "a kill less in one run": ([KILLED], lambda: once(f"{killed()}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), []),
     "a save less after the second kill": ([KILLED], a_save_less_after_the_second_kill, [-1]),
     "a save less in the second run with kills": ([KILLED], lambda: a_save_less_after_the_second_kill(1), [-1]),
     "the list of the saves has one less": ([KILLED], lambda: once(f"{killed()}-saves.txt", " saved\n", " unknown\n"), []),
     "the run with kills ended with 1": ([KILLED], lambda: once(f"{killed()}.txt", "\nended with: 0\n", "\nended with: 1\n"), []),
-    "both kills at one step in each run": ([KILLED], lambda: in_each_run_with_kills('at the step "let saves in"', 'at the step "switch"'), [-1]),
+    "both kills at one step in each run": ([KILLED], lambda: in_each_run_with_kills('at the step "let saves in"', 'at the step "switch"'), []),
     "both kills at one step in one run": ([KILLED], lambda: once(f"{killed()}.txt", 'at the step "let saves in"', 'at the step "switch"'), []),
+    "a save less in the run with a kill in the pause": ([KILLED], lambda: once(f"{IN_THE_PAUSE}-saves.txt", " saved\n", " unknown\n"), []),
+    "a kill less in the run with a kill in the pause": ([KILLED], lambda: once(f"{IN_THE_PAUSE}.txt", "ok  control ended by kill -9", "ok  control ended by itself"), []),
+    "the run with a kill in the pause doesn't say what became of it": ([KILLED], lambda: once(f"{IN_THE_PAUSE}.txt", "ok  after the pause: each of", "ok  after it: each of"), []),
+    "a save less at the end of the run with a kill in the pause": ([KILLED], lambda: a_save_less_at_the_end(IN_THE_PAUSE), [-1]),
+    "a kill and its moment less in the run with a kill in the pause": ([KILLED], lambda: a_moment_less(IN_THE_PAUSE), [-1]),
+    "a kill and its moment less in each older run": ([KILLED], lambda: a_moment_less(killed(), killed(1)), [-1]),
+    "a check less in the run with a kill in the pause": ([KILLED], lambda: without_lines(f"{IN_THE_PAUSE}.txt", "Cai uses his own version"), [-1, -1]),
+    "the run with a kill in the pause never stopped our server first": ([KILLED], lambda: once(f"{IN_THE_PAUSE}.txt", "THE SCRIPT STOPPED control FIRST", "THE SCRIPT LEFT control ALONE"), []),
+    "the switch has another step": ([KILLED], lambda: once("crates/updates/src/switch/steps.rs", "const ALL: [(Does, &str); 12]", "const ALL: [(Does, &str); 13]"), []),
     "a third run with kills": ([KILLED], lambda: {f"{name}{end}": read(f"{killed()}{end}") for name in (THIRD_KILLED, killed()) for end in (".txt", "-saves.txt")}, [1]),
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),

@@ -229,7 +229,7 @@ class Built(unittest.TestCase):
         self.assertEqual(made.returncode, 0, made.stderr[-500:])
         said = page.text("data-virtax")
         [counts] = re.findall(r"^\s*(\d+ checks, \d+ failed)", text, re.M)
-        for words in ("This part of our server", "virtax", "2026-12-24", counts, "a fixture for test_page.py", "does not show a pause that our switch has since then", "Updates on virtax have had that pause since 25 December 2026, and nothing was killed in them"):
+        for words in ("This part of our server", "virtax", "2026-12-24", counts, "a fixture for test_page.py", "does not show a pause that our switch has since then", "On 28 December 2026 our script killed the real server on virtax in that pause, just before the snapshot was asked for. We chose that moment, and the script had stopped the server first. No AI took part. Each answered save was there once"):
             with self.subTest(words=words):
                 self.assertIn(words, said)
         self.assertIn("/break-it", [link.get("href") for link in page.tags("a")])

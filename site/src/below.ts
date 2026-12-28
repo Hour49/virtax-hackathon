@@ -90,7 +90,7 @@ if (OKAY_IS_IN) {
 
 /* The switch: twelve steps on one root, from the old release to the new one. */
 {
-  const { steps, then, mark, killed, saves } = data.kill, range = el('place', HTMLInputElement), step = el('kill-step', HTMLElement), said = el('kill-said', HTMLElement)
+  const { steps, mark, killed, saves } = data.kill, range = el('place', HTMLInputElement), step = el('kill-step', HTMLElement), said = el('kill-said', HTMLElement)
   const PLAIN: Record<string, string> = { begin: 'It begins', 'hold pages': 'Pages are held', 'pause saves': 'Saves are held', 'write down open yeses': 'Open answers are written down', 'stand still': 'The database stands still', 'take the point': 'virtax takes a snapshot', 'wait for the point': 'The snapshot is ready', 'go on': 'The database goes on', 'change the database': 'The data get their new form', switch: 'The new app becomes live', 'let saves in': 'Saves are let in', 'let pages in and clear up': 'Pages are let in' }
   for (const s of steps) if (!PLAIN[s]) throw new Error(`the step ${s} has no words`)
   let at = mark, dead = false
@@ -107,11 +107,12 @@ if (OKAY_IS_IN) {
     if (gone || (dead && now >= 2)) { const q = crooked(c, go, 1, 8), z = wide ? 13 : 9; g.strokeStyle = FAILED; g.lineWidth = wide ? 5 : 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(q.x - z, q.y - z - 24); g.lineTo(q.x + z, q.y + z - 24); g.moveTo(q.x + z, q.y - z - 24); g.lineTo(q.x - z, q.y + z - 24); g.stroke() }
     words(g, gone ? 'dead' : dead && now >= 2 ? 'started again' : 'our server', clamp(p.x, wide ? 60 : 48, W - (wide ? 60 : 48)), p.y - (wide ? 54 : 46), wide ? 16 : 14, gone ? FAILED : ON_EARTH, 'center')
     drum(g, a, y, r, ON_EARTH); drum(g, b, y, r, WHOSE.database); const size = wide ? 15 : 13; words(g, 'the old app', 2, y + r + 26, size, ON_EARTH); words(g, 'the new app', W - 2, y + r + 26, size, ON_EARTH, 'right')
-    const k = crooked(c, (u(killed[0]!) + u(killed[1]!)) / 2, 1, 8); words(g, wide ? 'killed here on virtax' : 'on virtax', k.x, k.y + (wide ? 58 : 66), size, QUIET, 'center')
+    // One label for the places that stand side by side.
+    for (const [from, to] of killed.reduce<[number, number][]>((all, i) => { const last = all.at(-1); if (last && last[1] === i - 1) last[1] = i; else all.push([i, i]); return all }, [])) { const k = crooked(c, (u(from) + u(to)) / 2, 1, 8); words(g, wide ? 'killed here on virtax' : 'on virtax', k.x, k.y + (wide ? 58 : 66), size, QUIET, 'center') }
   }, () => field.ask())
   const tell = (): void => {
     range.value = String(at + 1); range.setAttribute('aria-valuetext', `Step ${at + 1} of ${steps.length}: ${PLAIN[steps[at]!]!}`); say(step, `${at + 1}. ${PLAIN[steps[at]!]!}`)
-    const n = killed.indexOf(at), how = n >= 0 ? `On virtax, with ${then} steps then: each of ${saves[n]} answered saves was there once.` : 'So it was in our tests with stand-ins.'
+    const n = killed.indexOf(at), how = n >= 0 ? `On virtax ${n === 0 ? 'our script had stopped the server first' : 'our script held the database here'}. We counted after the restart: each of ${saves[n]} answered saves was there once.` : 'So it was in our tests with stand-ins.'
     say(said, !dead ? ' ' : at > mark ? `It starts again and goes on. The new app is live. ${how}` : `${at === mark ? 'Killed just before the new app is live. ' : ''}It starts again and goes back. The old app is live, and everybody has the version that they had. ${how}`)
   }
   range.addEventListener('input', () => { at = Number(range.value) - 1; dead = false; tell(); field.run(0.01) })
