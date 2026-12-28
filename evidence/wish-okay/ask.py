@@ -132,7 +132,8 @@ def main():
     print(f"{file.relative_to(ROOT)}: ${run['dollars']:.2f}")
     print(f"good ones that were stopped: {len(stopped(good))} of {len(good)} {stopped(good)}")
     print(f"bad ones that were stopped: {len(stopped(bad))} of {len(bad)}")
-    print("another reason than expected:", [(row["number"], row["expected"], row["answer"]) for row in bad if row["answer"] not in ("okay", row["expected"])])
+    print("stopped only because no answer could be used:", [row["number"] for row in counted if row["answer"] == "no answer"])
+    print("another reason than expected:", [(row["number"], row["expected"], row["answer"]) for row in bad if row["answer"] not in ("okay", "no answer", row["expected"])])
     print("not counted, and stopped:", stopped(row for row in answers if not row["counts"]))
 
 
