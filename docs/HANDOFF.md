@@ -21,7 +21,7 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 | Ten wishes, our own builder | Containers: 9 of 10 came out | Only 2 or 3 of the ten were right in every line |
 | Planted faults | Containers: 19 of 20 noticed (17 before a rule that we wrote afterwards) | 7 of 20 harmless changes stopped by mistake, a person is asked about 12 more, and only 18 of 20 faulty versions are stopped |
 | Four people's machines sleep and wake | virtax, one run: each came back to their wish and the last save | It saved little memory (365 MiB, asleep 322, 402 when all were back) and took storage |
-| **A shared branch (spec 13)** | **OPEN until the run of 30 December.** Offline only so far | Until that run is green and stored, every text says "offline only" |
+| **A shared branch (spec 13)** | **OPEN until its run on 29 December.** Offline only so far | Until that run is green and stored, every text says "offline only" |
 
 ## Rules that still bind
 
@@ -37,9 +37,8 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 
 | When | What |
 |---|---|
-| 29 December | The commit for the shared branch run is named, then its rehearsals run |
-| 30 December, 08:00 | The one run of the shared branch, not after 11:15. Its result goes into the table above |
-| 31 December, noon | The final film. Then the page for it (#505) and the README's still with the link (#503, in place of "Missing: the video") |
+| 29 December, after the film take | The one run of the shared branch, at 50d5b60a, when the orchestrator says so. 30 December, 08:00 to 11:15, is only the reserve. Its result goes into the table above |
+| 31 December, noon | The final film. It needs the owner's yes. Then the page for it (#505) and the README's still with the link (#503, in place of "Missing: the video") |
 | 31 December, 20:00 | Freeze. After it only fixes |
 | 2 January, morning | The repository becomes public (#261, which takes this file out). "Public on 2 January" leaves the website, GitHub's description changes, and the first hand-in follows at once |
 | 2 January, 23:59 CET | The end. The last hand-in counts |
