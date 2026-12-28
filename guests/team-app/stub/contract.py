@@ -129,7 +129,7 @@ class Store:
             return type(value) is int and 0 < value <= WHOLE
         return isinstance(value, str) and bool(WORD.fullmatch(value))
 
-    def check_value(self, field, value):
+    def check_value(self, field, value, has_to_exist=True):
         if value is None:
             need(field.get('optional'), 'null')
             return
@@ -140,7 +140,21 @@ class Store:
               'day': lambda: is_time(value, '%Y-%m-%d'),
               'time': lambda: is_time(value),
               'one_of': lambda: value in field['values'],
-              'ref': lambda: self.is_id(field['to'], value) and value in self.rows[field['to']]}[kind](), 'value of type ' + kind)
+              'ref': lambda: self.is_id(field['to'], value) and (not has_to_exist or value in self.rows[field['to']])}[kind](), 'value of type ' + kind)
+
+    def asked_for(self, field, text):
+        """A filter as it stands in an address. A ref to nothing is fine: it finds nothing."""
+        kind = field['type']
+        need(kind not in ('text', 'time'), 'nobody can ask for a text or a time')
+        value = text
+        if kind == 'whole' or kind == 'ref' and self.tables[field['to']]['id'] == 'number':
+            need(re.fullmatch(r'0|-?[1-9][0-9]{0,15}', text), 'number')
+            value = int(text)
+        elif kind == 'yes_no':
+            need(text in ('true', 'false'), 'yes or no')
+            value = text == 'true'
+        self.check_value(field, value, has_to_exist=False)
+        return value
 
     def check_unique(self, name, row):
         for fields in self.tables[name].get('unique', []):
@@ -186,7 +200,7 @@ class Store:
         mine = [row for row in self.rows[scope['table']].values() if row[scope['person']] == person]
         return {'person': {'id': person} | {key: self.rows['people'][person][key] for key in shown['person']}, 'now': self.now,
                 'groups': [{'id': row[scope['group']]} | {key: self.rows[groups][row[scope['group']]][key] for key in shown['group']}
-                           | {'role': row[scope['role']]} for row in sorted(mine, key=lambda row: row['id'])]}
+                           | {'role': row[scope['role']]} for row in sorted(mine, key=lambda row: row[scope['group']])]}
 
     def read(self, person, name, query):
         read = self.contract['reads'].get(name)
@@ -195,10 +209,7 @@ class Store:
         fields = self.tables[table]['fields']
         wanted = {}
         for key, text in query.items():
-            number = self.tables[table]['id'] == 'number' if key == 'id' else (
-                fields[key]['type'] == 'whole' or fields[key]['type'] == 'ref' and self.tables[fields[key]['to']]['id'] == 'number')
-            need(not number or re.fullmatch(r'[1-9][0-9]{0,15}', text), 'number')
-            wanted[key] = int(text) if number else text
+            wanted[key] = self.asked_for({'type': 'ref', 'to': table} if key == 'id' else fields[key], text)
         rows = [row for row in self.rows[table].values() if all(row[key] == value for key, value in wanted.items())
                 and self.allowed(read['who'], person, {}, row, table)]
         most, space, kept = min(read.get('newest_rows', 1000), 1000), 409600, []
@@ -238,7 +249,7 @@ class Store:
         for field in write['input']:
             self.check_value(fields[field], body[field])
         if 'saw' in write:
-            self.check_value(fields[write['saw']], body['from'])
+            self.check_value(fields[write['saw']], body['from'], has_to_exist=False)
             if before[write['saw']] != body['from']:
                 raise Changed()
         for rule in write.get('must', []):
