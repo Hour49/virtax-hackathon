@@ -122,6 +122,8 @@ It says only what a machine can't guess: `"owner": {"type": "ref", "to": "people
 - **The same save again** gets the same answer, also if the change came in between.
 - **The comparison of an update** knows from `was` which fields are the same ones, so the release has no `operation_renames`.
 
+**The release needs its facts file too** (`releases/<ID>.facts.json`, [spec 05](05-update-tester.md#what-the-owner-says-about-the-app)): the days of its people, the parts that all pages share, and the list of pages. An app with a page that links on without an end, such as a calendar, names it there as `endless_pages`. Otherwise nobody can say that every page was seen, and a wish that made it through its tests can still end as "we don't know".
+
 `control` doesn't start with a contract that doesn't follow the one before it:
 
 - Every table, field, read and save is still there, with the same types, the same `unique` and the same `scope`. A read shows at least what it showed and has all its filters. If it could not be cut before (`refuse`), it can't be cut now.

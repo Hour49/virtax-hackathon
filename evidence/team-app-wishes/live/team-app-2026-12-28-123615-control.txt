@@ -1,0 +1,11 @@
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79584 output_tokens=3232 cost_micro_dollars=382976 spent_micro_dollars=382976
+ INFO yours_adapter_llm: asked the AI question="14bdce18f42a" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77538 output_tokens=3461 cost_micro_dollars=379372 spent_micro_dollars=762348
+ INFO yours_wishes::build::code: a test ran with the change wish=03d40c9073154153b5f824f8ad54c0e6 try_number=1 own=true steps=34 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=03d40c9073154153b5f824f8ad54c0e6 try_number=1 own=true steps=34 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=03d40c9073154153b5f824f8ad54c0e6 shown=0 missing=[]
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=0 cost_micro_dollars=0 spent_micro_dollars=762348
+ INFO yours_adapter_llm: asked the AI question="d9eceadd190d" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77625 output_tokens=3399 cost_micro_dollars=378480 spent_micro_dollars=1140828
+ INFO yours_wishes::build::code: a test ran with the change wish=491295c7fea599115fec8c48b7741c69 try_number=1 own=true steps=34 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=491295c7fea599115fec8c48b7741c69 try_number=1 own=true steps=34 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=491295c7fea599115fec8c48b7741c69 shown=0 missing=[]
