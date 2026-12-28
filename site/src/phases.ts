@@ -11,7 +11,7 @@ export const OKAY: { step: Step; part: Part; title: string; wall: string; text: 
   step: { id: 'okay', name: 'Checking your wish', p: 1.5, phase: true, says: 'An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.' },
   part: { name: 'Checking your wish', code: 'crates/wishes/src/build/okay.rs', what: 'An AI looks at your words, before anything is built. It gets no code and no data of the app.', why: 'It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.', fails: 'You read why, you can say it another way, and nothing is built.' },
   title: 'Nobody reads the code. So we check the wish before, and lock in the code after.',
-  wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged two sentences, both chosen by us, and stopped the harmful one.',
+  wall: 'The wish is checked', text: 'An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged three sentences, all chosen by us, and stopped the harmful one.',
 }
 // The words of the wish check: end
 export const STEPS: Step[] = [
@@ -25,8 +25,8 @@ export const STEPS: Step[] = [
   { id: 'update', name: 'An update', p: 7, phase: false, says: 'With an update, Mira’s wish comes along, written again and tested again.' },
 ]
 export const MADE = 'A drawing with invented people. No person has made a wish with it yet, only our test programs.'
-/** Where Mira's pages come from. Mira's version was made before the run, before the wish check was built, and not through the button. */
-export const FROM = 'Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Checking your wish” are newer: no wish has gone through the button on virtax yet.'
+/** Where Mira's pages come from. That version was made before the run, and not through the button. The film take of 28 December went the whole way, but its pages are not the ones shown here. */
+export const FROM = 'Mira’s page is from a stored update run of 25 December, and that version was built before it, outside of our server. On 28 December the same sentence went the whole way once on virtax: from the button to “Keep it”, and then through an update. We had chosen the sentence, and test programs were the people, also the owner of the app.'
 export const NOTHING_LEFT = 'Mira said no. The copy is gone, and Mira’s app is as it was.'
 
 export type Part = { name: string; what: string; why: string; fails: string; code: string }
