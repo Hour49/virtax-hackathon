@@ -20,11 +20,12 @@ SHARED=yes evidence/golden-1/live.sh             # on virtax, with the AI. The r
 ```
 
 `parent-1` makes the wish and keeps it, and nobody says no. Then `parent-1` offers it to others, `teacher-2` (the owner) reads the whole code and opens it, `parent-2` tries it and
-keeps it, and in the end the owner takes it back. `teacher-1` and `pupil-3` are offered nothing, and each sends a made-up request with the right form field.
-`shared.js` only tells what these people saw at seven moments, and `then-shared.sh` decides if it was right, together with the database, the ledger, the files in both machines and virtax's own list.
+keeps it, and in the end the owner takes it back. Then `parent-2` chooses the normal app and asks for the change once more with a made-up request. `teacher-1` and `pupil-3` are offered nothing, and each sends a made-up request with the right form field.
+`shared.js` only tells what these people saw at eight moments, and `then-shared.sh` decides if it was right, together with the database, the ledger, the files in both machines and virtax's own list.
 
 The answers of the AI to "Is it okay?" and about the test are the kept ones of the run of 28 December (`results/golden-1-2026-12-28-175758`), because those questions are the same to the letter.
-The code and the cards are asked anew. The output says which answers were kept.
+The code and the cards are asked anew. The output says which answers were kept. So this is no further run of "Is it okay?", and not one more of the whole path from a sentence.
+All raw files go to `evidence/shared-branch/results/shared-branch-DATE-TIME`, beside the output, also when the run is red.
 
 **Not run on virtax yet** (28 December 2026). The rehearsal can't ask virtax for the two machines, and not from inside of one machine for the other. It says "not asked without virtax: 3 checks".
 

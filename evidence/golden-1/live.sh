@@ -27,7 +27,7 @@
 # SHARED=yes is the run of the shared branch (spec 13): nobody says no. After the yes of parent-1 the owner reads the code of the change and opens it, parent-2 tries it
 # and keeps it, each in a machine of their own, a teacher and a pupil ask for it with a made-up request, and in the end the owner takes it back. What has to hold
 # is in then-shared.sh. The answers of the AI about "Is it okay?" and the test are the kept ones of the run in KEPT_ANSWERS, because those questions are the same to
-# the letter. The code and the cards are asked anew. Its results are called shared-branch-DATE-TIME, in evidence/shared-branch/results.
+# the letter. The code and the cards are asked anew. Its results are called shared-branch-DATE-TIME, in evidence/shared-branch/results, with all raw files in a folder of the same name.
 #
 # APP=team-app is the same with the second app (guests/team-app), which `control` knows only from its package (spec 10). A guest of a team
 # makes the wish "Let me tick on a task that I am waiting for it. ...", another guest makes the same one and says no, and a member never makes
@@ -131,15 +131,18 @@ of_the_account() { # PATH...
         [ "$lines" = 0 ] || echo "$file"
     done <<<"$files"
 }
-keep() { # CODE
+raw_to() { # FOLDER
     local one
+    # The ledger itself too: it is there when control never got ready, and it has the operations that were taken back.
+    for one in "$work"/*.said "$work"/live.ledger* "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work"/shared-*.json "$work/shots"; do
+        [ ! -e "$one" ] || cp -R "$one" "$1"/ || return 1
+    done
+}
+keep() { # CODE
     [ -n "$installs" ] || return 0
     [ "$1" != 0 ] || [ -n "${KEEP:-}" ] || return 0
     kept=${KEEP:-$(mktemp -d)}
-    # The ledger itself too: it is there when control never got ready, and it has the operations that were taken back.
-    for one in "$work"/*.said "$work"/live.ledger* "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work"/shared-*.json "$work/shots"; do
-        [ ! -e "$one" ] || cp -R "$one" "$kept"/ || return 1
-    done
+    raw_to "$kept" || return 1
     say "what everybody said and saw is in $kept"
 }
 clean() {
@@ -154,6 +157,10 @@ clean() {
     [ -z "$events" ] || kill "$events" 2>/dev/null || true
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
     [ -z "$UPDATE" ] || [ -z "$installs" ] || keep_the_raw "$ROOT/$RESULTS/$NAME-$stamp" || { say "not all raw files could be stored"; code=1; }
+    # With or without KEEP, and also when it is red: what the README says of this run needs them.
+    if [ -n "$SHARED" ] && [ -n "$installs" ]; then
+        { mkdir "$ROOT/$RESULTS/$NAME-$stamp" && raw_to "$ROOT/$RESULTS/$NAME-$stamp"; } || { say "not all raw files could be stored"; code=1; }
+    fi
     keep "$code" || { say "not everything could be kept"; code=1; }
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1

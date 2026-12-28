@@ -13,7 +13,7 @@
 // saw comes as JSON with "@ saw": whoever started this knows what is right (then-update.sh).
 // With STOPPED=WORDS whoever makes no wish sends this one in the end, and our AI has to stop it before anything is built (spec 11). The answer
 // to "@ stopped PERSON" is the reason that `control` has written down, or nothing. The page has to say the sentence of that reason.
-// With SHARED=yes nobody says no. After the yes parent-2 uses the same change too, once teacher-2 has read its code (shared.js), and then he takes it back.
+// With SHARED=yes nobody says no. After the yes parent-2 uses the same change too, once teacher-2 has read its code (shared.js). In the end teacher-2 takes it back.
 // If the TEACHER is also the first of PEOPLE, she makes the wish herself: who has missed two deadlines in a row. Then PEOPLE has only two names, and nobody
 // says no. Before her wish she sets two tasks that are over a few minutes later. One pupil hands in both, another one none, and only that one may be on her page.
 // With WIDGET=yes this teacher asks, tries and keeps in the small panel beside the app (spec 12), and in no page of ours on `manage`.

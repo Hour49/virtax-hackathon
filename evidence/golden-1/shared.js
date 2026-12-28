@@ -1,5 +1,5 @@
 // Somebody else uses the change that its author has kept (spec 13): the people of live.sh with SHARED=yes. people.js starts it after the author's yes.
-// They click what stands on our pages without scripts, and at seven moments they only tell what they saw, as "@ shared MOMENT JSON". then-shared.sh
+// They click what stands on our pages without scripts, and at eight moments they only tell what they saw, as "@ shared MOMENT JSON". then-shared.sh
 // knows what is right. The six checks here are the ones that people.js has for each wish.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -10,7 +10,8 @@ const [OTHERS, TRY, SHARING, USE] = ["/others", "/others/try", "/sharing", "/use
 const NOBODYS = "0".repeat(32);
 const plain = (text) => text.replace(/\s+/g, " ").trim();
 const seen = async (tab, response) => ({ status: response.status(), text: plain(await tab.locator("body").innerText()), html: await tab.content() });
-const presses = async (tab, name) => (await Promise.all([tab.waitForNavigation(), tab.getByRole("button", { name, exact: true }).click()]))[0];
+const clicks = async (tab, button) => (await Promise.all([tab.waitForNavigation(), button.click()]))[0];
+const presses = (tab, name) => clicks(tab, tab.getByRole("button", { name, exact: true }));
 
 /** In the page of the owner: what stands there of the code, and where. `<strong>U+00A0</strong>` is ours, and stands for that character. */
 function code() {
@@ -114,15 +115,24 @@ export async function othersUseItToo({ author, joins, owner, teacher, pupil, mar
   const back = await seen(reads, await presses(reads, "Take it back"));
   await owner.picture(reads, "took-it-back");
   const next = await joins.tab();
-  await goes(next, app);
-  const after = { label: plain(await next.locator(".whose").innerText()), text: plain(await next.locator("body").innerText()) };
+  const opensIt = async () => {
+    await goes(next, app);
+    return { label: plain(await next.locator(".whose").innerText()), text: plain(await next.locator("body").innerText()) };
+  };
+  const after = await opensIt();
   await joins.picture(next, "after-the-no");
   await tells("taken-back", {
     page: back,
     app: after,
     list: await opens(joins, "/?app"),
-    made_up: { try: await madeUp(joins, TRY, "try", version), back: await madeUp(joins, USE, "use", version) },
+    made_up: { try: await madeUp(joins, TRY, "try", version) },
   });
+
+  // First to the normal app: our server ends a request to go where somebody already is, before it asks who may go there.
+  await goes(offer, labelled("manage", "/?app"));
+  await clicks(offer, offer.locator(`form[action="${USE}"]`).filter({ has: offer.locator('[name="version"][value="main"]') }).getByRole("button"));
+  const goesBack = { this: await madeUp(joins, USE, "use", version), nobodys: await madeUp(joins, USE, "use", NOBODYS) };
+  await tells("goes-back", { made_up: goesBack, app: await opensIt() });
   for (const tab of [offer, trial, next, reads]) await tab.close();
 
   const kept = await author.opensTheApp(marks, "keeps-theirs");

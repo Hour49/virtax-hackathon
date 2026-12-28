@@ -6,7 +6,7 @@
 # **Nothing here ends the script early.** Whatever is missing, a machine or an answer, makes its check red, and the next ones are still asked.
 # It needs what `said_yes` has left (`before`, build-AUTHOR and used-AUTHOR), and WORDS, AUTHOR, JOINS, OWNER, OTHER_ROLES, SPENT, PROMPTS and NO_VIRTAX. With virtax also AT, from in-the-vm.sh.
 
-MOMENTS='before offered read opened tries joined taken-back'
+MOMENTS='before offered read opened tries joined taken-back goes-back'
 SCHOOL=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/contracts/seed.json
 came='' moment='' rows_of_both='' asked_until='' its_machine='' other_machine=''
 
@@ -55,30 +55,32 @@ reaches() { # MACHINE ADDRESS: an address of virtax, or the word `doorman`
     [ "$address" != doorman ] || address=$AT
     vx machine exec "$1" --no-terminal --timeout 15s -- php -r 'echo @stream_socket_client("tcp://$argv[1]:80", $code, $why, 3) ? "answers\n" : "nothing\n";' -- "$address" 2>>"$work/shared.said"
 }
-meets() { # MACHINE ADDRESS: what the other one answers there, and what our doorman does. If the doorman says nothing either, the first one shows nothing.
-    [ -n "$1" ] && [ -n "$2" ] || { echo "a machine or its address is missing"; return; }
-    echo "$(reaches "$1" "$2" || echo "not asked") $(reaches "$1" doorman || echo "not asked")"
+# What answers at its own address, at that of the other one, and at our doorman's. If its own app or the doorman says nothing, "nothing" at the other one shows nothing.
+meets() { # MACHINE ITS-ADDRESS OTHER-ADDRESS
+    [ -n "$1" ] && [ -n "$2" ] && [ -n "$3" ] || { echo "a machine or an address is missing"; return; }
+    echo "$(reaches "$1" "$2" || echo "not asked") $(reaches "$1" "$3" || echo "not asked") $(reaches "$1" doorman || echo "not asked")"
 }
 two_in_virtax() {
-    local one other its others phase network disk address
+    local one other its others phase network disk its_address other_address
     if [ "${NO_VIRTAX:-}" = yes ]; then echo "            not asked without virtax: 3 checks"; return; fi
     one=$([ -z "$its_machine" ] || of_virtax "$its_machine" || true)
     other=$([ -z "$other_machine" ] || of_virtax "$other_machine" || true)
     its=$(in_the_ledger "$its_machine") others=$(in_the_ledger "$other_machine")
     expect "rule 4: virtax has both machines too, and each runs on the network and the disk that the ledger names" "running ${its:-?}, running ${others:-?}" \
         "$(cut -d ' ' -f 1-3 <<<"$one"), $(cut -d ' ' -f 1-3 <<<"$other")"
-    read -r phase network disk address <<<"$other"
-    expect "rule 4: from the machine of $AUTHOR nothing answers at that of $JOINS, and our doorman does" "nothing answers" "$(meets "$its_machine" "$address")"
-    read -r phase network disk address <<<"$one"
-    expect "rule 4: from the machine of $JOINS nothing answers at that of $AUTHOR, and our doorman does" "nothing answers" "$(meets "$other_machine" "$address")"
+    read -r phase network disk its_address <<<"$one"
+    read -r phase network disk other_address <<<"$other"
+    expect "rule 4: from the machine of $AUTHOR its own app answers, nothing at that of $JOINS, and our doorman answers" "answers nothing answers" "$(meets "$its_machine" "$its_address" "$other_address")"
+    expect "rule 4: from the machine of $JOINS its own app answers, nothing at that of $AUTHOR, and our doorman answers" "answers nothing answers" "$(meets "$other_machine" "$other_address" "$its_address")"
 }
 
-# --- the seven moments
+# --- the eight moments
 nobody_has_asked() {
     expect "rule 2: before the yes of $AUTHOR nobody is offered anything" yes "$(saw '[.others[$joins, ($others | split(" ")[])] | is_offered_nothing] | if all then "yes" else "no" end')"
 }
 the_author_says_yes() {
     asked_until=$(questions)
+    [[ $asked_until =~ ^[0-9]+$ ]] || asked_until='' # two unknown numbers are equal, and show nothing
     expect "rule 2: $AUTHOR reads first that others will see their name and this sentence" yes "$(saw '.question | if .status == 200
         and (.text | contains("They will see your name and this sentence") and contains($name) and contains($words)) then "yes" else .text end')"
     expect "rule 2: the yes of $AUTHOR alone offers nothing to $JOINS" yes "$(saw 'if .others[$joins] | is_offered_nothing then "yes" else "no" end')"
@@ -119,7 +121,7 @@ they_try_it() {
 }
 they_have_it_too() {
     local version epoch trial trial_epoch who
-    rows_of_both=$(rows_now)
+    rows_of_both=$(rows) || rows_of_both='' # two answers that did not come would be equal
     expect "rule 2: before their yes $JOINS reads whose wish it was, and that it can save and send in their name" "yes and our bar says whose it is" "$(saw '.question | if .status == 200
         and (.text | contains("\($name) wished for:") and contains($words) and contains("From then on it can save and send in your name.")) then "yes" else .text end') and $(
         saw 'if .label == "\($name)'\''s change: \($words | if length > 60 then .[:60] + "…" else . end)" then "our bar says whose it is" else .label end')"
@@ -154,9 +156,16 @@ sees_only_their_own() { # PERSON
 the_owner_says_no() {
     expect "rule 6: after the no of $OWNER the next page of $JOINS is the normal app, and says why" "The normal app, and why: true" \
         "$(saw '.app | "\(.label), and why: \(.text | contains("This change was taken back"))"')"
-    # A 403 would be our form check, and then nobody has asked if it is still open.
-    expect "rule 6: $JOINS finds no way back in their list, and can't try it again" "true true" "$(saw '"\(.list | nothing_of_it) \(.made_up.try.status | IN(404, 409))"')"
-    nobody_moved 6 "the no, also with a made-up request to go back," "${rows_of_both:-nobody had it}"
+    # The second half is no proof of the no: whoever has joined once can't try it a second time in any case.
+    expect "rule 6: $JOINS finds no way back in their list, and a second trial isn't begun for whoever has joined once" "true true" "$(saw '"\(.list | nothing_of_it) \(.made_up.try.status | IN(404, 409))"')"
+    nobody_moved 6 "the no" "${rows_of_both:-nobody had it}"
+}
+# They have gone to the normal app by the button in their list. While their row still had the change, a request to go there would have asked nobody.
+they_go_back() {
+    expect "rule 6: the made-up request of $JOINS to go back gets the answer for a change that doesn't exist" yes \
+        "$(saw '.made_up | if .this.status == 404 and .this == .nobodys then "yes" else tojson end')"
+    expect "rule 6: after it $JOINS is still on the normal app, and nobody else's row has changed" \
+        "$(awk -v who="$JOINS" '$1 == who { print who, "main", "-"; next } { print }' <<<"${rows_of_both:-nobody had it}"), The normal app" "$(rows_now), $(saw .app.label)"
 }
 
 at_shared() { # MOMENT JSON
@@ -171,6 +180,7 @@ at_shared() { # MOMENT JSON
     tries) they_try_it ;;
     joined) they_have_it_too ;;
     taken-back) the_owner_says_no ;;
+    goes-back) they_go_back ;;
     esac # Another one makes rule 0 red.
 }
 
@@ -221,7 +231,7 @@ shared_at_the_end() { # LEDGER-FILE
     expect "rule 5: both machines are forks of the clean point of the change" yes "${found[0]:-nobody knows}"
     expect "rule 2: the ledger has the yes of $AUTHOR, the yes of $OWNER to this build, only $JOINS as who joined, and the no" yes "${found[1]:-nobody knows}"
     expect "rule 4: nobody has approved a shared machine, and every version is private" yes "${found[2]:-nobody knows}"
-    expect "rule 5: one wish was built, and nobody asked the AI after the yes of $AUTHOR" "1 wish, ${asked_until:-?} questions" "${found[3]:-?} wish, $(questions) questions"
+    expect "rule 5: one wish was built, and nobody asked the AI after the yes of $AUTHOR" "1 wish, ${asked_until:-a number of} questions" "${found[3]:-?} wish, $(questions) questions"
     expect "rule 0: all moments were asked, each once" "$MOMENTS" "$came"
     which_answers
 }
