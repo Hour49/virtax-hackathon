@@ -6,17 +6,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use yours_core::access::Refusal;
 use yours_core::app::{
-    Asked, Contract, Data, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Save, Word,
+    Asked, Contract, Contracts, Data, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Save, Way,
+    Word,
 };
 use yours_core::formats::class_app_v1::SENDER_SECONDS;
+use yours_core::formats::release::{ContractName, Migration};
 use yours_core::ids::{Hash, PersonId};
-use yours_core::ports::live::DataError;
+use yours_core::ports::live::{DataError, StoreError};
 use yours_core::time::{TextTime, Time};
 
 const REFUSED: DataError = DataError::Refused(Refusal::AppRule);
 
 #[derive(Debug, Clone)]
 pub struct AppRows {
+    contracts: Contracts,
+    /// Which of them the tables have.
+    place: usize,
     contract: Arc<Contract>,
     tables: BTreeMap<Word, Vec<Row>>,
 }
@@ -40,13 +45,37 @@ fn why_not(not_done: NotDone) -> DataError {
 }
 
 impl AppRows {
-    pub fn new(contract: Arc<Contract>, data: &Data) -> Self {
+    pub fn new(contracts: Contracts, data: &Data) -> Self {
+        let contract = contracts.first().clone();
         let tables = contract.tables.keys();
         let tables = tables.map(|table| (table.clone(), data.rows(table.as_str()).to_vec()));
         Self {
             tables: tables.collect(),
+            place: 0,
+            contracts,
             contract,
         }
+    }
+
+    pub fn way(&self, asked: &ContractName) -> Result<Way<'_>, Refusal> {
+        let way = self.contracts.way(asked, self.place);
+        way.ok_or(Refusal::OperationNotAllowed)
+    }
+
+    /// To the next contract, if the migration names it.
+    pub fn migrate(&mut self, migration: &Migration) -> Result<(), StoreError> {
+        let next = self.contracts.steps().nth(self.place);
+        let next = next.filter(|step| step.new.hash() == migration.sha256);
+        let step = next.ok_or_else(|| StoreError::Refused {
+            why: "it is not the contract after the one of these tables".to_owned(),
+        })?;
+        let tables = step.new.tables.keys().map(|table| {
+            let rows = self.tables.get(table).map(Vec::as_slice);
+            (table.clone(), step.rows(table, rows.unwrap_or_default()))
+        });
+        let (tables, contract) = (tables.collect(), Arc::new(step.new.clone()));
+        (self.tables, self.contract, self.place) = (tables, contract, self.place + 1);
+        Ok(())
     }
 
     pub fn contract_hash(&self) -> Hash {

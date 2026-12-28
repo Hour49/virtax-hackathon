@@ -7,13 +7,13 @@ use crate::lock;
 use crate::school::School;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal, Role};
-use yours_core::app::{AppRead, AppWrite, Contract, Data};
+use yours_core::app::{AppRead, AppWrite, Contracts, Data};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
-use yours_core::formats::release::{Migration, MigrationId};
+use yours_core::formats::release::{ContractName, Migration, MigrationId};
 use yours_core::ids::{
     ActionId, ExtraKey, FamilyId, Hash, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
     SaveStep,
@@ -80,7 +80,8 @@ fn extra_id(person: &PersonId, extra: &ExtraRef) -> ExtraId {
 enum Asked {
     V1(Write),
     V2(class_app_v2::Write),
-    App(AppWrite),
+    /// In the contract in which it was asked.
+    App(ContractName, AppWrite),
 }
 
 /// One database.
@@ -238,14 +239,21 @@ impl FakeLive {
     }
 
     /// Adds a world with the database of an app package, or replaces its database.
-    pub fn add_app(&self, world: World, contract: Arc<Contract>, data: &Data, release: ReleaseId) {
+    /// It has the tables of the first contract.
+    pub fn add_app(
+        &self,
+        world: World,
+        contracts: impl Into<Contracts>,
+        data: &Data,
+        release: ReleaseId,
+    ) {
         self.add_world(world.clone(), School::nobody(), release);
         if let Some(database) = lock(&self.state).worlds.get_mut(&world) {
             let people = data
                 .people()
                 .map(|(id, _)| (id, PersonAccess::new_person()));
             database.people = people.collect();
-            database.app = Some(AppRows::new(contract, data));
+            database.app = Some(AppRows::new(contracts.into(), data));
         }
     }
 
@@ -450,7 +458,7 @@ impl Database {
                 return Err(DataError::Refused(Refusal::OperationNotAllowed));
             }
             Asked::V2(write) => write.in_v1(),
-            Asked::App(_) => return Err(DataError::Refused(Refusal::OperationNotAllowed)),
+            Asked::App(..) => return Err(DataError::Refused(Refusal::OperationNotAllowed)),
         };
         let is_teacher_only = matches!(
             asked,
@@ -492,7 +500,7 @@ impl Database {
         }
         let answer = match asked {
             Asked::V1(_) => answer,
-            Asked::V2(_) | Asked::App(_) => self.in_v2(answer),
+            Asked::V2(_) | Asked::App(..) => self.in_v2(answer),
         };
         self.repeats.insert(key, (asked.clone(), answer.clone()));
         Ok(Saved::Now(answer))
@@ -504,10 +512,18 @@ impl Database {
         })
     }
 
-    fn read_app(&self, from: &Arrived, read: &AppRead, now: Time) -> Result<Value, DataError> {
+    fn read_app(
+        &self,
+        from: &Arrived,
+        contract: &ContractName,
+        asked: &AppRead,
+        now: Time,
+    ) -> Result<Value, DataError> {
         let app = self.app()?;
         let admitted = self.admit(from, now).map_err(DataError::Refused)?;
-        let answer = match read {
+        let way = app.way(contract).map_err(DataError::Refused)?;
+        let not_there = DataError::Refused(Refusal::OperationNotAllowed);
+        let answer = match &way.read(asked).ok_or(not_there)? {
             AppRead::Me => app.me(from.person(), now),
             AppRead::List(asked) => app.list(from.person(), asked),
             AppRead::Extra(extra) => {
@@ -520,6 +536,7 @@ impl Database {
                 )
             }
         };
+        let answer = answer.map(|answer| way.read_answer(asked, answer));
         answer.map_err(DataError::Refused)
     }
 
@@ -527,7 +544,8 @@ impl Database {
         &mut self,
         from: &Arrived,
         step: SaveStep,
-        write: &AppWrite,
+        contract: &ContractName,
+        sent: &AppWrite,
         now: Time,
     ) -> Result<Saved, DataError> {
         if self.gate == Gate::Closed {
@@ -536,6 +554,9 @@ impl Database {
         let admitted = self.admit(from, now).map_err(DataError::Refused)?;
         let is_trial = admitted.is_trial();
         let person = from.person();
+        let way = self.app()?.way(contract).map_err(DataError::Refused)?;
+        let not_there = DataError::Refused(Refusal::OperationNotAllowed);
+        let write = &way.write(sent).ok_or(not_there)?;
         let facts = match write {
             AppWrite::Change(asked) => {
                 admitted.may_change_the_app().map_err(DataError::Refused)?;
@@ -557,7 +578,7 @@ impl Database {
             }
         };
         let key = (person.clone(), from.action().clone(), step);
-        let asked = Asked::App(write.clone());
+        let asked = Asked::App(contract.clone(), sent.clone());
         if let Some((before, answer)) = self.repeats.get(&key) {
             return if *before == asked {
                 Ok(Saved::Before(answer.clone()))
@@ -584,6 +605,8 @@ impl Database {
                 return Err(DataError::Refused(Refusal::OperationNotAllowed));
             }
         };
+        let way = self.app()?.way(contract).map_err(DataError::Refused)?;
+        let answer = way.saved_answer(sent, answer);
         self.repeats.insert(key, (asked, answer.clone()));
         Ok(Saved::Now(answer))
     }
@@ -784,12 +807,13 @@ impl AppStore for FakeLive {
     fn read_app<'a>(
         &'a self,
         from: &'a Arrived,
+        contract: &'a ContractName,
         read: &'a AppRead,
         now: Time,
     ) -> Answer<'a, Value, DataError> {
         Box::pin(async move {
             self.plain_read(LiveCall::Read, from.world(), |database| {
-                database.read_app(from, read, now)
+                database.read_app(from, contract, read, now)
             })
         })
     }
@@ -798,12 +822,13 @@ impl AppStore for FakeLive {
         &'a self,
         from: &'a Arrived,
         step: SaveStep,
+        contract: &'a ContractName,
         write: &'a AppWrite,
         now: Time,
     ) -> Answer<'a, Saved, DataError> {
         Box::pin(async move {
             self.transaction(Some(LiveCall::Save), from.world(), |database| {
-                database.save_app(from, step, write, now)
+                database.save_app(from, step, contract, write, now)
             })
         })
     }
@@ -1054,7 +1079,10 @@ impl ReleaseState for FakeLive {
                 database.migrations.extend(names);
                 let change = contract_2().sha256;
                 database.is_changed |= done.iter().any(|one| one.sha256 == change);
-                Ok::<_, StoreError>(())
+                match &mut database.app {
+                    Some(app) => done.iter().try_for_each(|one| app.migrate(one)),
+                    None => Ok(()),
+                }
             })?;
             match fault {
                 None => Ok(()),

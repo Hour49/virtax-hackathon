@@ -16,6 +16,7 @@ use tokio_postgres::{Client, NoTls};
 use yours_adapter_postgres::app::{AppSeed, fill};
 use yours_adapter_postgres::v1::Postgres;
 use yours_core::access::Refusal;
+use yours_core::formats::release::Migration;
 use yours_core::ids::TestWorldId;
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::live::{DataError, Gate, ReleaseState, Saved};
@@ -23,7 +24,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{Visitor, release, school_time, step};
 use yours_testkit::live::FakeLive;
-use yours_testkit::suite::app::{Setup, change, compare};
+use yours_testkit::suite::app::{Setup, change, compare, in_v1};
 use yours_testkit::{club, suite};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -41,8 +42,9 @@ async fn connect(address: &str) -> Client {
 
 fn seed() -> AppSeed {
     AppSeed {
-        contract: Arc::new(club::contract()),
+        contracts: club::contracts(),
         data: Arc::new(club::data()),
+        migrations: Vec::new(),
     }
 }
 
@@ -55,6 +57,14 @@ struct Case {
 
 impl Case {
     async fn new() -> Self {
+        Self::with(Vec::new()).await
+    }
+
+    async fn with(migrations: Vec<Migration>) -> Self {
+        let seed = AppSeed {
+            migrations,
+            ..seed()
+        };
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let test_world = World::Test(TestWorldId::new("test-1").unwrap());
         let mut databases = Vec::new();
@@ -63,13 +73,9 @@ impl Case {
             let sql = format!("CREATE DATABASE {name}");
             connect(&admin()).await.batch_execute(&sql).await.unwrap();
             let address = format!("{} dbname={name}", admin());
-            fill(
-                &Secret::new(address.clone()),
-                &seed(),
-                &release("release-1"),
-            )
-            .await
-            .unwrap();
+            fill(&Secret::new(address.clone()), &seed, &release("release-1"))
+                .await
+                .unwrap();
             databases.push((world, address));
         }
         let address = databases[0].1.clone();
@@ -77,7 +83,7 @@ impl Case {
         let databases = databases.map(|(world, address)| (world, Secret::new(address)));
         let store = Postgres::connect(databases.collect()).await.unwrap();
         Self {
-            store: Arc::new(store.with_app(Arc::new(club::contract()))),
+            store: Arc::new(store.with_app(club::contracts())),
             test_world,
             address,
         }
@@ -121,7 +127,7 @@ impl Case {
             json!({ "id": 3, "from": "planned", "state": to }),
         );
         self.store
-            .save_app(&from, step(1), &write, school_time())
+            .save_app(&from, step(1), &in_v1(), &write, school_time())
             .await
     }
 
@@ -137,13 +143,76 @@ async fn postgres_passes_the_suite() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn postgres_passes_the_suite_of_the_next_contract() {
+    suite::app_next::run(async || Case::new().await.setup()).await;
+}
+
+/// A new database for a wish on release 2: the data of the package, and then what its releases have changed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_database_can_begin_with_the_next_contract() {
+    let case = Case::with(vec![club::change()]).await;
+    for world in [&World::Live, &case.test_world] {
+        let made_for = case.store.made_for(world).await;
+        assert_eq!(made_for, Ok(club::contract_2().hash()));
+    }
+    let fake = FakeLive::default();
+    let release = release("release-1");
+    fake.add_app(World::Live, club::contracts(), &club::data(), release);
+    fake.migrate(&World::Live, &[club::change()]).await.unwrap();
+    compare(4, 500, &in_v1(), &fake, &*case.store).await;
+}
+
+/// It has looked at the contract of the tables, and its lists come after that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_read_that_has_begun_holds_up_a_change_of_the_tables() {
+    let case = Arc::new(Case::new().await);
+    let read = connect(&case.address).await;
+    let sql = r#"BEGIN; LOCK TABLE app."memberships" IN ACCESS SHARE MODE"#;
+    read.batch_execute(sql).await.unwrap();
+    let its = case.clone();
+    let change = tokio::spawn(async move {
+        its.store.close_gate(&World::Live).await.unwrap();
+        its.store.migrate(&World::Live, &[club::change()]).await
+    });
+    case.waiting(1).await;
+    // It is still at its first statement, so nothing is half done.
+    let sql = r#"SELECT count(*) FROM app."games" WHERE referee = 'bo'"#;
+    let seen: i64 = read.query_one(sql, &[]).await.unwrap().get(0);
+    assert_eq!(seen, 1);
+    // A read of ours that comes now waits for the change, and then sees all of it.
+    let its = case.clone();
+    let later = tokio::spawn(async move {
+        let from = Visitor::new("bo").arrive();
+        let games = suite::app::list("games.list", &[("referee", "bo")]);
+        its.store
+            .read_app(&from, &in_v1(), &games, school_time())
+            .await
+    });
+    case.waiting(2).await;
+    read.batch_execute("COMMIT").await.unwrap();
+    assert_eq!(change.await.unwrap(), Ok(()));
+    let later = later.await.unwrap().unwrap();
+    assert_eq!(later["items"][0]["referee"]["id"], "bo");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn postgres_and_the_fake_give_the_same_answers() {
-    for seed in [1, 2, 3] {
+    // The last one is asked in contract 1 on the tables of contract 2.
+    for (seed, is_changed) in [(1, false), (2, false), (3, true)] {
         let case = Case::new().await;
         let fake = FakeLive::default();
-        let contract = Arc::new(club::contract());
-        fake.add_app(World::Live, contract, &club::data(), release("release-1"));
-        let compared = compare(seed, 1500, &fake, &*case.store).await;
+        fake.add_app(
+            World::Live,
+            club::contracts(),
+            &club::data(),
+            release("release-1"),
+        );
+        if is_changed {
+            let changes = [club::change()];
+            fake.migrate(&World::Live, &changes).await.unwrap();
+            case.store.migrate(&World::Live, &changes).await.unwrap();
+        }
+        let compared = compare(seed, 1500, &in_v1(), &fake, &*case.store).await;
         println!("seed {seed}: {compared:?}");
         assert!(compared.answered > 300 && compared.refused > 100 && compared.changed > 5);
     }

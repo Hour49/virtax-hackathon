@@ -29,7 +29,7 @@ mod worlds;
 
 pub use worlds::{Login, Tunnel, Tunnels};
 
-use crate::app::AppSql;
+use crate::app::Apps;
 use crate::v2::{Asked, Contract as ClassAppContract};
 use pool::Pool;
 use serde_json::Value;
@@ -39,10 +39,10 @@ use std::time::Duration;
 use worlds::Worlds;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess, Role};
-use yours_core::app::{AppRead, AppWrite, Contract};
+use yours_core::app::{AppRead, AppWrite, Contracts};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
-use yours_core::formats::release::Migration;
+use yours_core::formats::release::{ContractName, Migration};
 use yours_core::ids::{ExtraKey, FamilyId, Hash, JobId, MachineId, PersonId, SaveStep};
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::connections::Connections;
@@ -64,7 +64,7 @@ pub struct Postgres {
     tunnels: Option<Arc<dyn Tunnels>>,
     pause_limit: Duration,
     /// Without it, the store has the class app.
-    app: Option<Arc<AppSql>>,
+    app: Option<Arc<Apps>>,
 }
 
 /// One transaction: commit if the step went well, undo it if not.
@@ -130,12 +130,12 @@ impl Postgres {
     }
 
     /// The databases have the tables of this app package, and not those of the class app.
-    pub fn with_app(mut self, contract: Arc<Contract>) -> Self {
-        self.app = Some(Arc::new(AppSql::new(contract)));
+    pub fn with_app(mut self, contracts: impl Into<Contracts>) -> Self {
+        self.app = Some(Arc::new(Apps::new(contracts.into())));
         self
     }
 
-    fn app(&self) -> Result<&AppSql, StoreError> {
+    fn app(&self) -> Result<&Apps, StoreError> {
         let app = self.app.as_deref();
         app.ok_or_else(|| pool::failed("the app", "this store has the class app"))
     }
@@ -165,13 +165,14 @@ impl AppStore for Postgres {
     fn read_app<'a>(
         &'a self,
         from: &'a Arrived,
+        contract: &'a ContractName,
         read: &'a AppRead,
         now: Time,
     ) -> Answer<'a, Value, DataError> {
         Box::pin(async move {
             let app = self.app()?;
             let tx = self.pool(from.world())?.read().await?;
-            let result = crate::app::read(&tx, app, from, read, now).await;
+            let result = crate::app::read(&tx, app, from, contract, read, now).await;
             tx.undo().await;
             result
         })
@@ -181,13 +182,14 @@ impl AppStore for Postgres {
         &'a self,
         from: &'a Arrived,
         step: SaveStep,
+        contract: &'a ContractName,
         write: &'a AppWrite,
         now: Time,
     ) -> Answer<'a, Saved, DataError> {
         Box::pin(async move {
             let app = self.app()?;
             let tx = self.pool(from.world())?.write().await?;
-            let result = crate::app::save(&tx, app, from, step, write, now).await;
+            let result = crate::app::save(&tx, app, from, step, contract, write, now).await;
             tx.finish(result).await
         })
     }
@@ -379,7 +381,9 @@ impl ReleaseState for Postgres {
         world: &'a World,
         migrations: &'a [Migration],
     ) -> Answer<'a, (), StoreError> {
-        Box::pin(async move { migrate::migrate(&self.pool(world)?, migrations).await })
+        Box::pin(async move {
+            migrate::migrate(&self.pool(world)?, self.app.as_deref(), migrations).await
+        })
     }
 
     fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
