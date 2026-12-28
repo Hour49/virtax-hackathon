@@ -15,7 +15,7 @@
 
 **Run 2 failed before anybody saved, by a mistake in our test.** It began at 13:19. A person came to the app while it was starting, got "The app is starting", and asked for the address of the frame a second time. That address works once, so the answer was 403, "This page is not open here". A browser loads the page behind it again, and since then our test person does so too. In run 3 this happened three times, and all three got in.
 
-**Four attempts before these six didn't pass either,** between 12:49 and 13:11, while we were still writing the test: we stopped the first, because its limit of 300 seconds for a wish was too short, the second ended when the Docker of the computer was stopped by mistake, the third met "The app is starting" and didn't wait, and a short one with three versions stopped at a mistake in our own query. None of them got as far as the last checks, so they say nothing about the saves.
+**Four attempts before these six didn't pass either,** between 12:49 and 13:11, while we were still writing the test: we stopped the first, because its limit of 300 seconds for a wish was too short, the second ended when a safety stop of ours ended all test containers, the third met "The app is starting" and didn't wait, and a short one with three versions stopped at a mistake in our own query. None of them got as far as the last checks, so they say nothing about the saves.
 
 ## What everybody does in a round
 
@@ -31,7 +31,8 @@ From the press to the page that comes after it, while 60 people press at once. T
 
 | Run | Commit | Load before, after | Comment | Task | List of 4 | Tick | Move |
 |---|---|---|---|---|---|---|---|
-| 1 | 04bcb411 with the files of 6bc390d7 | 49.0 (13:13), 12.7 (13:18) | 1.5 s, 2.4 s | 0.8 s, 1.2 s | 1.0 s, 1.2 s | 0.8 s, 1.1 s | 0.4 s, 0.8 s |
+| 1 | 04bcb411 with the files of 6bc390d7 | by hand: 49.0 while it ran, 12.7 half a minute after | 1.5 s, 2.4 s | 0.8 s, 1.2 s | 1.0 s, 1.2 s | 0.8 s, 1.1 s | 0.4 s, 0.8 s |
+| 2 | f7018af2 | 17.0, not written down | - | - | - | - | - |
 | 3 | a0e3706c | 23.1, 41.2 | 3.7 s, 5.9 s | 1.9 s, 3.2 s | 2.1 s, 3.3 s | 1.8 s, 3.3 s | 0.7 s, 2.0 s |
 | 4 | 81160eb6 | 41.2, 18.4 | 1.2 s, 1.7 s | 0.7 s, 1.4 s | 0.8 s, 1.4 s | 0.7 s, 1.3 s | 0.3 s, 0.6 s |
 | 5 | 81160eb6 | 17.7, 34.3 | 4.2 s, 7.0 s | 2.1 s, 3.2 s | 2.1 s, 3.1 s | 2.0 s, 3.2 s | 1.0 s, 2.1 s |
@@ -47,13 +48,13 @@ Each cell is the median and the longest. We don't know yet how much of that is t
 
 ## What it doesn't show
 
-- "A move that was refused is never saved" stands on runs 4 and 5 only. The raw files of runs 1 and 3 don't have the rows of the database, and the check of that time would not have noticed it.
+- "A move that was refused is never saved" stands on runs 4 and 5 only. The raw files of runs 1 and 3 don't have the rows of the database, and the check of that time would not have noticed it. That no save was lost or there twice in those two is what the test itself found, and nobody can count it again.
 - Five saves of one person are few. It is a test of many at the same moment, and not of a long day.
 - How many saves a second are possible was not measured. All saves of an app run one after the other.
 
 ## Do it again
 
-    VX_WISH_RAW=FILE.jsonl apps/control/tests/whole-wish.sh many   # 6 to 8 minutes, needs Docker
+    VX_WISH_RAW=FILE.jsonl apps/control/tests/whole-wish.sh many   # 5 to 8 minutes, needs Docker
     evidence/team-app-many/count.py                                # counts the stored files again
 
-`results/run-N.jsonl` has one line for each press: who, in which app, what it should save, the answer and the time. From run 4 on, one more line has the rows of the database. `results/run-2.txt` is the output of the one that failed. On dev1: Ryzen 7 9800X3D (8 cores, 16 threads), 30 GB, Debian 13, Docker. The commit of each run is in the table of times.
+`results/run-N.jsonl` has one line for each press: who, in which app, what it should save, the answer and the time. From run 4 on, one more line has the rows of the database. `results/run-N.txt` is the output of each run, also of the one that failed and the one that we stopped, with its commit, times and load on top. On dev1: Ryzen 7 9800X3D (8 cores, 16 threads), 30 GB, Debian 13, Docker. The commit of run 6 is 81160eb6, and those of the others are in the table of times.

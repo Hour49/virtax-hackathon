@@ -1,3 +1,7 @@
+# Written beside the run:
+# commit f7018af2522b2915ea9ea59f31d27a9c8684f85b
+# before it began, /proc/loadavg 16.99 25.52 28.06 29/3763 277006
+# The output of whole-wish.sh many, without its colours:
 == build
 == the many answers
 
