@@ -3,14 +3,19 @@
 
 use crate::browser::{APP, MANAGE, Shown, TRY, all};
 use crate::stage::{ANA, BEN, play};
-use crate::town::{CLOCK, Person, STEPS, Town};
+use crate::town::{CLOCK, Person, STEPS, Town, with_check};
 use crate::widget_view::{Tab, is_stale, said, wishes};
 use control::frame::{FORM_ID, Place};
 use control::manage::shared::{
     Deed, EPOCH, OPEN, SHARE, SHARING, STOP, TAKE_BACK, TRY as TRY_IT, VERSION,
 };
+use serde_json::json;
+use std::sync::Arc;
 use yours_core::ids::VersionId;
+use yours_core::ports::updates::{NewRelease, Releases};
 use yours_core::serves::AppVersion;
+use yours_testkit::build::release;
+use yours_testkit::updates::FakeReleases;
 
 const OWNER: &str = "teacher-1";
 const WISH: &str = "/wish";
@@ -27,8 +32,7 @@ fn has_form(page: &Shown, action: &str) -> bool {
 }
 
 /// Ana keeps `STEPS`, all of it in the panel.
-async fn kept() -> (Town, Person, VersionId) {
-    let town = Town::owned_by(&[OWNER], |_| {}).await;
+async fn kept(town: Town) -> (Town, Person, VersionId) {
     let ana = town.signs_in(ANA).await;
     let version = wishes(&town, &ana, STEPS).await;
     let tab = Tab::new(&town, &ana, TRY).await;
@@ -40,7 +44,11 @@ async fn kept() -> (Town, Person, VersionId) {
 
 /// Ana offers it from the link in the panel, and the owner opens it.
 async fn opened() -> (Town, Person, VersionId) {
-    let (town, mut ana, version) = kept().await;
+    opened_in(Town::owned_by(&[OWNER], |_| {}).await).await
+}
+
+async fn opened_in(town: Town) -> (Town, Person, VersionId) {
+    let (town, mut ana, version) = kept(town).await;
     let tab = Tab::new(&town, &ana, APP).await;
     let page = tab.looks(&town, &ana, WISH).await;
     let links = page.all("section.wish a", "href");
@@ -337,12 +345,36 @@ fn a_change_of_others_that_ben_has_not_seen_yet_is_not_kept() {
     });
 }
 
+/// The release has given a known name to the heading of the start page, so there is a place to show.
+async fn with_a_known_name() -> FakeReleases {
+    let check = json!([{ "open": "/" }, { "expect_text": { "target": { "page": true }, "contains": "Home" } }]);
+    let plain = with_check(&check).release(&release("release-1")).await;
+    let renamed = json!({
+        "from": "Deadline", "to": "Home",
+        "reviewed_by": "owner-1", "reviewed_at": "2026-12-28T12:00:00Z",
+    });
+    let named = NewRelease {
+        label_renames: vec![serde_json::from_value(renamed).unwrap()],
+        ..plain.unwrap()
+    };
+    let releases = FakeReleases::default();
+    releases.add(named);
+    releases
+}
+
 /// While Ben tries Ana's change, there is no form for a wish, so there is nothing to show a place for either.
 #[test]
 fn nobody_shows_a_place_while_they_try_the_change_of_somebody_else() {
     play(async {
-        let (town, _, _) = opened().await;
+        let releases = Arc::new(with_a_known_name().await);
+        let town = Town::owned_by(&[OWNER], |ports| ports.releases = releases).await;
+        let (town, _, _) = opened_in(town).await;
         let ben = town.signs_in(BEN).await;
+        let app = Tab::new(&town, &ben, APP).await;
+        for (path, state) in [("/wish?list", "list"), ("/wish?point", "point")] {
+            let page = app.looks(&town, &ben, path).await;
+            assert_eq!(said(&page, "data-state"), state, "{path}: {}", page.html);
+        }
         tries(&town, &ben).await;
         let app = Tab::new(&town, &ben, APP).await;
         for path in ["/wish?list", "/wish?point", "/wish?pointed"] {
