@@ -424,7 +424,7 @@ State them plainly. The README and the video script are written from this file.
   there also share that person's 32 open pages and 50 messages a day.
 - **Others can use a change that one person has kept, each in a machine of their own** ([spec 13](specs/13-shared-branch.md)). It has [run on virtax once, and passed](../evidence/shared-branch/README.md),
   on 28 December, in the class app only: one wish, one who joined, and test programs as all the people. The owner's page showed the whole code, and a program pressed yes, so nobody judged that code.
-  At most five people ever join one change, and two clicks at the same moment can make it six. That was tested offline only.
+  At most five people ever join one change. That rule was tested offline only. Two clicks at the same moment can make it six: we know that from reading the code, and no test shows it.
   - Not in that run, and tested offline only: an update of a shared branch. A harmful change that is shared was not tried, on virtax or offline. Two things that stand against one have tests: the rule about roles, and that the owner's page shows the whole code.
     Also not in the run: a second one who joins, a save through the shared change (its page only reads), and the panel beside the app.
   - What a hostile change still gains: in the machine of each new person it reads and saves as that person. It can hand in work or write to a teacher in a

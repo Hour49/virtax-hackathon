@@ -90,7 +90,7 @@ In each new person's machine it reads and saves as that person. It can hand in w
 
 ## What we say
 
-"Mira's change became a branch that others use. Each of them has a machine of their own, from the same tested start." Beside it: a person approved **the first build,** the same role only, and where it ran. **"On virtax" only for what [the one run](../../evidence/shared-branch/README.md) had.** Never "shared machine" or "safe for everybody". Until the merge, the tree keeps its dashed line.
+"Mira's change became a branch that others use. Each of them has a machine of their own, from the same tested start." Beside it: a person approved **the first build,** the same role only, and where it ran. **"On virtax" only for what [the one run](../../evidence/shared-branch/README.md) had.** Never "shared machine" or "safe for everybody".
 
 ## Done when
 

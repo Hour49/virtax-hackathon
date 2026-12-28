@@ -82,7 +82,7 @@ The normal app, run by its owner. People who change nothing use it and cost noth
 
 ## Part 2: shared VMs
 
-**State, 28 December 2026: a plan, and nothing of it is open.** What is built is a smaller way ([spec 13](docs/specs/13-shared-branch.md)): up to five other people with the same role use one person's change, each in a machine of their own, after an owner has read its code. The code is shared and the machine never. It has run offline only.
+**State, 28 December 2026: a plan, and nothing of it is open.** What is built is a smaller way ([spec 13](docs/specs/13-shared-branch.md)): up to five other people with the same role use one person's change, each in a machine of their own, after an owner was shown its code and said yes. The code is shared and the machine never. It has run on virtax once, with one person who joined, and passed ([the run, and what it does not show](evidence/shared-branch/README.md)).
 
 For changes that many people want. One VM serves everyone on that version, with more copies if it gets busy. Forty people with the same change then need one VM, one rebuild and one update test, instead of forty.
 

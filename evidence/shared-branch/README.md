@@ -27,7 +27,7 @@ It counts apart from the five runs of golden path 1. All the people in it are te
 - **The owner's page showed the whole code above the button,** each file as it is in the ledger, to the byte, and nothing of it had to be scrolled in a box. A program pressed yes, so nobody judged this code. [The page](results/shared-branch-2026-12-28-204529/shots/06-teacher-2-reads.png).
 - **Another role got nothing.** The made-up requests of the teacher and the pupil got the answer for a change that doesn't exist, and nobody's version changed.
 - **Two machines, and none of them shared.** Iona and Cai used the same build and the same tested files, to the byte. Each had a machine, a network and a disk of their own, in our ledger and in virtax's own list.
-  From inside each of the two machines its own app and our doorman answered, and nothing at the other's.
+  From inside each of the two machines its own app and our doorman answered, and nothing at the other's app. The script asked at port 80 only, where the app listens.
 - **Each saw their own child.** Iona's page has a child of Iona's and none of Cai's, and the other way round. [Cai's app](results/shared-branch-2026-12-28-204529/shots/10-parent-2-uses-it-too.png).
 - **Nothing was built again,** and nobody asked the AI after Iona's yes.
 - **After the owner took it back,** Cai's next page was the normal app, and [said why](results/shared-branch-2026-12-28-204529/shots/12-parent-2-after-the-no.png). Cai found no way back in the list, and a made-up request to go back got the answer for a change that doesn't exist. Iona [kept the version](results/shared-branch-2026-12-28-204529/shots/13-parent-1-keeps-theirs.png).
