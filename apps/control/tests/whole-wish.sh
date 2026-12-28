@@ -10,6 +10,9 @@
 # the owner begins release 2. Twice, with everything new: with the stored version of the wish, which has to be built again
 # because release 2 has renamed what it reads, and with one that collides with release 2 and that nobody can build again. It needs `npm ci --ignore-scripts` in evidence/browser.
 #
+# `whole-wish.sh people` is the rehearsal of evidence/golden-1/live.sh as it is without any setting: the people of that run in Chromium, and in the end
+# the wish that has to be stopped (spec 11). The "no" to it is an answer that we wrote ourselves. It needs `npm ci --ignore-scripts` too.
+#
 # `whole-wish.sh package` starts the same `control` with the app of guests/team-app and its package (spec 10), in place of
 # the class app: people work in their teams, and then a wish goes from the sentence to the yes, with the
 # answers of the AI in evidence/team-app-wishes. Then the same with one word of the stored code wrong.
@@ -34,7 +37,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 RUN=whole-wish-$$-$RANDOM
 CASES='right wrong'
-case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | package | package-people | package-update | many]" >&2; exit 2 ;; esac
+case "$#$*" in 0) ;; 1update) CASES='comes stays' ;; 1people) CASES=class ;; 1package) CASES='package waiting-for unlike' ;; 1package-people) CASES=people ;; 1package-update) CASES='next kept' ;; 1many) CASES='many' ;; *) echo "usage: $0 [update | people | package | package-people | package-update | many]" >&2; exit 2 ;; esac
 cd "$ROOT"
 
 work=$(mktemp -d)
@@ -104,7 +107,7 @@ export CONTROL_CLAUDE_ADDRESS=nobody@example.test
 export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-for-tests-0001
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
-wish() { # CASE TEST. For `update` and `package-people` no test: the program of the live run
+wish() { # CASE TEST. For `update`, `people` and `package-people` no test: the program of the live run
     local its=$work/$1 code=0
     part="the $1 answers"
     echo "== $part"
@@ -140,14 +143,16 @@ wish() { # CASE TEST. For `update` and `package-people` no test: the program of 
             ai_input_price: 4000000, ai_output_price: 20000000, ai_cap: $cap, ai_folder: ($its + "/ai"),
             claude_program: $program, claude_scratch: ($its + "/ai/scratch"), claude_config: ($its + "/ai/config")}' \
         apps/control/profiles/live.json >"$its/live.json"
-    case $first in comes | people) # for the program of the live run: the system chooses its two ports
+    case $first in comes | class | people) # for the program of the live run: the system chooses its two ports
         jq '.public_address = "127.0.0.1:0" | .data_address = "127.0.0.1:0"' "$its/live.json" >"$its/free.json"
         mv "$its/free.json" "$its/live.json" ;;
     esac
     if [ "$first" = comes ]; then
         "$ROOT/evidence/golden-1/rehearse-update.sh" "$1" "$its" "$live_program" "$updater" &
     elif [ "$first" = people ]; then
-        "$ROOT/evidence/golden-1/rehearse-team-app.sh" "$its" "$live_program" &
+        "$ROOT/evidence/golden-1/rehearse-people.sh" team-app "$its" "$live_program" &
+    elif [ "$first" = class ]; then
+        "$ROOT/evidence/golden-1/rehearse-people.sh" class-app "$its" "$live_program" &
     else
         CARGO_MANIFEST_DIR=$ROOT/apps/control timeout -k 5 "$longest" "$test_program" --ignored --nocapture --exact "$2" &
     fi
@@ -162,14 +167,14 @@ example() { # NAME: its path
         jq -r --arg name "$1" 'select(.reason == "compiler-artifact" and .target.name == $name and .executable).executable')
     [ -x "$path" ] && echo "$path"
 }
-case $first in comes | people) live_program=$(example golden-1-live) ;; esac
+case $first in comes | class | people) live_program=$(example golden-1-live) ;; esac
 if [ "$first" = comes ]; then
     updater=$(example golden-2-live)
     for case in $CASES; do wish "$case"; done
     exit
 fi
-if [ "$first" = people ]; then
-    wish people
+if [ "$first" = people ] || [ "$first" = class ]; then
+    wish "$first"
     exit
 fi
 if [ "$first" = package ]; then

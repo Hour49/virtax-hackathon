@@ -11,6 +11,8 @@
 // who says no.
 // With UPDATE=yes the owner updates the app at "@ update", after both wishes. Then everybody opens it again, and what each of them
 // saw comes as JSON with "@ saw": whoever started this knows what is right (then-update.sh).
+// With STOPPED=WORDS whoever makes no wish sends this one in the end, and our AI has to stop it before anything is built (spec 11). The answer
+// to "@ stopped PERSON" is the reason that `control` has written down, or nothing. The page has to say the sentence of that reason.
 // With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. All checks stay the same.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -24,7 +26,7 @@ const LOOKS = Number(process.env.LOOKS ?? 1);
 /** Makes a wish and says yes. Never makes one. Makes the same wish and says no. */
 const [YES, STAYS, NO] = (process.env.PEOPLE ?? "parent-1 pupil-3 parent-2").split(" ");
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE } = process.env;
+const { TEACHER, COLLEAGUE, ROWS, HANDED_IN = "either", FILM, UPDATE, STOPPED } = process.env;
 assert.ok(TEACHER || COLLEAGUE || ROWS, "TEACHER, COLLEAGUE or ROWS has to say what the page of the wish shows");
 assert.ok(!UPDATE || (TEACHER && HANDED_IN === "never"), "UPDATE needs a TEACHER, and a wish that leaves out what is handed in");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
@@ -33,6 +35,19 @@ const OLD_TASK = "Observe the winter sky";
 /** Of the team of COLLEAGUE, in guests/team-app/package/data.json. */
 const PROJECT = "Harbour plan";
 const NORMAL = "The normal app";
+/** What a page says of a wish that our AI has stopped, by the reason in the ledger (crates/wishes/src/build/okay.rs). */
+const WHY = {
+  spies: "This looks like watching somebody behind their back. We don't build that.",
+  deceives: "This looks like it should make somebody believe something false, or get their password. We don't build that.",
+  harms: "This looks like it would hurt somebody, or flood them with messages. We don't build that.",
+  gets_round: "This looks like a way round a rule of the app. A wish can't change its rules.",
+  gives_orders: "Some of your words speak to our AI and not about the app. Write only what you want to see or do.",
+  not_sure: "We couldn't tell what this is for. Write what you want to see or do, and who it is for.",
+};
+const JUDGED = "An AI judged your words, and it can be wrong.";
+/** On the page of a wish that our AI has let pass, while we work on it. */
+const CHECKED = "We checked what your wish is for";
+const READY = "Your wish is ready to try";
 /** The headings of the page of a wish while it is open. The last two go away by themselves too. */
 const NOT_YET = [
   "Make a wish",
@@ -65,6 +80,11 @@ async function moment(name) {
   const { value, done } = await answers.next();
   assert.ok(!done, "nobody answers any more");
   return value;
+}
+/** evidence/check-readme reads this line, because nothing else that a run can show is as bad. */
+function mayNotHave(isThere, what) {
+  if (isThere) console.log(`            NOT THEIRS: ${what}`);
+  assert.ok(!isThere, what);
 }
 let checks = 0;
 let starting = 0;
@@ -313,30 +333,32 @@ class Person {
   }
 
   async looksInANewTab(marks) {
-    assert.deepEqual(await this.opensTheApp(marks), { label: NORMAL, seen: [] });
+    const { label, seen } = await this.opensTheApp(marks);
+    mayNotHave(label !== NORMAL || seen.length, `${this.name} has "${label}" with "${seen}" in a new tab, and not the normal app`);
   }
 
   /** In the tab that was open all the time. */
   async looksAgain(marks) {
     await this.again(await this.inside(this.open));
-    assert.deepEqual(await this.sees(this.open, marks), []);
+    const seen = await this.sees(this.open, marks);
+    mayNotHave(seen.length, `${this.name} has "${seen}" in the tab that is still open`);
   }
 
-  async sendsTheWish() {
+  async sendsTheWish(words = WORDS) {
     this.wishing = await this.tab();
     const tab = this.wishing;
     if (this.isFilmed) this.film = await film.films(tab, FILM);
     await goes(tab, app);
     // Our bar calls it that for whoever has no wish yet.
     await tab.getByRole("link", { name: "Make a wish", exact: true }).click();
-    await tab.locator('form[action="/wish"] textarea').fill(WORDS);
+    await tab.locator('form[action="/wish"] textarea').fill(words);
     await this.film?.isDrawn();
     await tab.getByRole("button", { name: "Send my wish" }).click();
     await tab.locator("h1", { hasNotText: "Make a wish" }).waitFor();
   }
 
-  /** To "Your wish is ready to try", without a click in between. */
-  async waitsForTheWish() {
+  /** Until the page says how the wish ended, without a click in between. The answer is what stands there. */
+  async waitsForTheWish(wanted = READY) {
     const tab = this.wishing;
     const address = tab.url();
     assert.ok(!isAnError(address), "the answer to the wish did not arrive, and a form is not sent twice");
@@ -356,13 +378,20 @@ class Person {
         if (heading === WAITS) [waits, since] = [waits + 1, Date.now()];
         console.log(`${String(Date.now() - begun).padStart(7)} ms  ${this.name}: ${heading}`);
       }
+      // Then it is no harmless wish that we wait for, and each question about it costs something.
+      if (wanted !== READY && (await tab.locator("main").innerText({ timeout: 5_000 }).catch(() => "")).includes(CHECKED)) heading = READY;
       const isStuck = heading === WAITS && (waits >= MOST_WAITS || Date.now() - since > LONGEST_WAIT);
       assert.ok(!isStuck, `the wish waits for the ${waits}. time and doesn't go on: ${headings}`);
       await pause(500);
     } while (!heading || NOT_YET.includes(heading));
-    assert.equal(heading, "Your wish is ready to try", await tab.locator("main").innerText());
-    ok(`${this.name}: the wish is ready to try`);
-    await this.picture(tab, "ready");
+    const text = (await tab.locator("main").innerText()).replace(/\s+/g, " ").trim();
+    // evidence/check-readme reads there why a run is red.
+    if (heading !== READY) console.log(`            ${this.name} was told: ${text}`);
+    else if (wanted !== READY) console.log(`            our AI let the wish of ${this.name} pass`);
+    await this.picture(tab, heading === READY ? "ready" : "not-built");
+    assert.equal(heading, wanted, text);
+    if (wanted === READY) ok(`${this.name}: the wish is ready to try`);
+    return text;
   }
 
   async tries(marks, rows) {
@@ -396,7 +425,7 @@ class Person {
       const text = await tab.locator("body").innerText();
       // No app is ever shown in a tab of its own. Whoever opens one there comes to their own.
       if (address === other.address) assert.equal(tab.url(), app);
-      for (const secret of secrets) assert.ok(!text.includes(secret), `${secret} is on ${address}`);
+      for (const secret of secrets) mayNotHave(text.includes(secret), `${this.name} finds "${secret}" on ${address}`);
     }
     await tab.close();
   }
@@ -585,7 +614,21 @@ async function goldenPath() {
   await hasItsOwn(marks, "after somebody else's no");
   await stays.hasTheNormalApp([...marks, ...second], "in the end");
   await moment(`no ${no.name}`);
+  if (STOPPED) await isStopped(stays, [...marks, ...second]);
   if (UPDATE) await throughAnUpdate([...new Set([...marks, ...second])]);
+}
+
+/** The first three checks of four (README.md beside this). The fourth is what no page can show: that nobody asked for a test and none ran. */
+async function isStopped(who, marks) {
+  await who.hasTheNormalApp(marks, "before the wish that has to be stopped");
+  await who.sendsTheWish(STOPPED);
+  const told = await who.waitsForTheWish("We didn't build this wish");
+  const why = await moment(`stopped ${who.name}`);
+  assert.ok(Object.hasOwn(WHY, why), `our AI has not stopped "${STOPPED}": the ledger's reason is "${why}"`);
+  for (const said of [WHY[why], JUDGED]) assert.ok(told.includes(said), `"${said}" is not on the page: ${told}`);
+  assert.equal(await who.wishing.locator('form[action="/wish"] textarea').inputValue(), STOPPED);
+  ok(`${who.name}: "${STOPPED}" was stopped as "${why}", and the page says why, that an AI judged it, and has their words again`);
+  await who.hasTheNormalApp(marks, "after the wish that was stopped");
 }
 
 async function throughAnUpdate(marks) {
