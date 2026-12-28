@@ -120,7 +120,7 @@ impl<'a> From<NotFilled<'a>> for Stop<'a> {
 }
 
 /// What a check can use without declaring it.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct Vocabulary {
     links: BTreeSet<Label>,
     headings: BTreeSet<Label>,
@@ -149,16 +149,24 @@ impl Known {
         let app = include_str!("../../../contracts/check/app-names.json");
         let seed = include_str!("../../../contracts/seed.json");
         let seed: Seed = serde_json::from_str(seed)?;
-        Self::of(app, seed.people.into_iter().map(|person| person.id))
+        Self::of([app], seed.people.into_iter().map(|person| person.id))
     }
 
-    /// Those of any app. `names` is a document like `contracts/check/app-names.json`.
-    pub fn of(
-        names: &str,
+    /// Those of any app. Each of the `names` is a document like `contracts/check/app-names.json`. The check of a wish can
+    /// be older than the release that it runs on, so whatever is in one of them is known.
+    pub fn of<'a>(
+        names: impl IntoIterator<Item = &'a str>,
         people: impl IntoIterator<Item = PersonId>,
     ) -> Result<Self, serde_json::Error> {
+        let mut app = Vocabulary::default();
+        for names in names {
+            let more: Vocabulary = serde_json::from_str(names)?;
+            app.links.extend(more.links);
+            app.headings.extend(more.headings);
+            app.labels.extend(more.labels);
+        }
         Ok(Self {
-            app: serde_json::from_str(names)?,
+            app,
             people: people.into_iter().collect(),
         })
     }

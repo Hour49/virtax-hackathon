@@ -114,7 +114,8 @@ impl Updates {
         let world = self.world(record, &on_live).await.map_err(not_now)?;
         self.still_passes(&world, &that_only_read(&questions))
             .await?;
-        self.looks_quick(&world, &on_live.people).await
+        self.looks_quick(&world, &on_live.people, &release.endless_pages)
+            .await
     }
 
     async fn still_passes(
@@ -124,9 +125,11 @@ impl Updates {
     ) -> Result<(), Halt> {
         match self.ask(world, asked).await.map_err(not_now)? {
             Says::Passed => Ok(()),
-            Says::Failed(_) | Says::Silent(_) | Says::TooSlow | Says::Unsure { .. } => {
-                Err(not_now("the new app does not pass now"))
-            }
+            Says::Failed(_)
+            | Says::Silent(_)
+            | Says::TooSlow
+            | Says::NoCheck { .. }
+            | Says::Unsure { .. } => Err(not_now("the new app does not pass now")),
         }
     }
 

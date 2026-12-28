@@ -1,0 +1,76 @@
+at 31679da591aaea8fcb8d660bdf93ce352c2a065f, changed files: 0, 2026-12-28 15:50:38
+== build
+== the next answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-840723-15748-next-1 stood still for a point: 107 ms, the copy took 65
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=388488
+ INFO yours_adapter_llm: asked the AI question="603806466a83" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=753296
+ INFO yours_wishes::build::code: a test ran with the change wish=007ddf605ccb948469799d60b60298a1 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=007ddf605ccb948469799d60b60298a1 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=007ddf605ccb948469799d60b60298a1 shown=0 missing=[]
+ 12167 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=1156664
+ INFO yours_adapter_llm: asked the AI question="06b7d8becc2d" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1487572
+ INFO yours_wishes::build::code: a test ran with the change wish=76349488ac57c0b1f089b30579324314 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=76349488ac57c0b1f089b30579324314 try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=76349488ac57c0b1f089b30579324314 shown=0 missing=[]
+  7058 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="07f8f14c3b76" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79546 output_tokens=2526 cost_micro_dollars=368704 spent_micro_dollars=1856276
+ INFO yours_adapter_llm: asked the AI question="9dc87ea34c31" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77615 output_tokens=2934 cost_micro_dollars=369140 spent_micro_dollars=2225416
+ INFO yours_wishes::build::code: a test ran with the change wish=043e558c9b16caca97a99fc74f6badb0 try_number=1 own=true steps=18 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=043e558c9b16caca97a99fc74f6badb0 try_number=1 own=true steps=18 passed=true
+ WARN control::shell::refusals: data request refused machine=machine-0152 error=Body unsaid_before=0
+ INFO yours_wishes::build::cards: the cards of a wish wish=043e558c9b16caca97a99fc74f6badb0 shown=0 missing=[]
+  7572 ms  Your wish is ready to try
+ INFO control::updates: an update begins update=58f4e176f04edaf8b94af9b57372f4ee release=release-2
+     0 ms  Works
+whole-wish-840723-15748-next-0 stood still for a point: 109 ms, the copy took 68
+whole-wish-840723-15748-next-43 stood still for a point: 105 ms, the copy took 63
+ INFO yours_updates::record: the plain new app was recorded twice steps=1066 seconds=28 bytes=[29262694, 29262694]
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again has been running for over 60 seconds
+ WARN control::shell::refusals: data request refused machine=machine-0282 error=Body unsaid_before=0
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=043e558c9b16caca97a99fc74f6badb0 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="4147745e5c1d" prompt="app-wish-code" prompt_version=1 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77560 output_tokens=2080 cost_micro_dollars=351840 spent_micro_dollars=2577256
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=76349488ac57c0b1f089b30579324314 number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="9a9befe9aa7a" prompt="app-wish-code" prompt_version=1 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77055 output_tokens=480 cost_micro_dollars=317820 spent_micro_dollars=2895076
+ INFO control::updates: the update waits for the owner update=58f4e176f04edaf8b94af9b57372f4ee state=Migrated questions=2
+180737 ms  WaitsForOwner { questions: [Question { version: VersionId("007ddf605ccb948469799d60b60298a1"), new: VersionId("8b00b73c65739bf63219ba5ead9042a1"), build: BuildHash(Hash("3ed8c10dac74d9e2c73398e004405e029fc1f42ddc21b45094fefecb047f6a44")) }, Question { version: VersionId("043e558c9b16caca97a99fc74f6badb0"), new: VersionId("a855d7abe9bc18e5380c0b0fae9fa4d1"), build: BuildHash(Hash("b0d4ff271a7f1c4bf7ba84dc45aa3a1827bb42618857ca628718adb945a14e8c")) }] }
+the update: Migrated, None
+007ddf605ccb948469799d60b60298a1: {"tries":{"parent":null,"number":1,"last":{"built":{"version":"8b00b73c65739bf63219ba5ead9042a1","build":"3ed8c10dac74d9e2c73398e004405e029fc1f42ddc21b45094fefecb047f6a44","how":"carried_over","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"ravi-menonte":"passed"},"had_in_the_copy":{"ravi-menonte":"8a9dbd6ea94b9cbd8612895e7ffebd1d02ba09368eec6d8ce3ed79dd76abc8b5"},"owner":null,"not_seen":{"pages":["/my-tasks","/new-date","/new-project","/new-task"],"journeys":["day-of-agnes-thornbury","day-of-aiko-brenner","day-of-alistair-penhallow","day-of-amara-oyelle","day-of-anselm-dupree","day-of-beatrix-oduya","day-of-benoit-achterberg","day-of-bram-osterley","day-of-callum-redfern","day-of-chiara-bellweather","day-of-clara-weissmann-diaz","day-of-cormac-adeyemi","day-of-delphine-moreau-finch","day-of-dimitri-halvard","day-of-elias-winterbourne","day-of-emeka-strand","day-of-finn-garrowby","day-of-florin-aldea-hart","day-of-freya-holmqvist","day-of-greta-sommerfeld","day-of-gustav-brandt-olsen","day-of-hana-novotna-reed","day-of-idris-calloway","day-of-ilse-marrow","day-of-ingrid-salvatore","day-of-joana-vidreiro","day-of-jonah-whitlock","day-of-kaspar-lindgren-shaw","day-of-kwame-ashdown","day-of-leila-farrow","day-of-linnea-croft","day-of-lucian-petrescu-vale","day-of-marek-dovrin","day-of-maren-solberg","day-of-mateo-rivas-lund","day-of-miriam-castellane","day-of-nadia-fenwick","day-of-noor-hadid-payne","day-of-obi-ramsgate","day-of-odette-marchetti","day-of-oskar-lindqvale","day-of-pavel-zorin","day-of-petra-longfield","day-of-priya-sandoval","day-of-rosalind-okafor-bly","day-of-rukmini-hale","day-of-samir-delacroix","day-of-saoirse-kettle","day-of-stellan-vogt","day-of-suri-valdane","day-of-teodor-quill","day-of-theo-blackwater","day-of-tomasz-birch","day-of-vera-lockridge","day-of-wren-abernoth","day-of-yuki-tamsin","day-of-zofia-klimt"]}}}},"old_version":{"build":"0893ab549f49878ffcfc864a4e4b376d86b9ac95c25b765634ab08c80d9e59f6","safety":"unsafe"},"rounds":{"0893ab549f49878ffcfc864a4e4b376d86b9ac95c25b765634ab08c80d9e59f6":1,"3ed8c10dac74d9e2c73398e004405e029fc1f42ddc21b45094fefecb047f6a44":1},"goes":1,"silent":{},"last_failure":null,"failures":{}}
+043e558c9b16caca97a99fc74f6badb0: {"tries":{"parent":null,"number":2,"last":{"built":{"version":"a855d7abe9bc18e5380c0b0fae9fa4d1","build":"b0d4ff271a7f1c4bf7ba84dc45aa3a1827bb42618857ca628718adb945a14e8c","how":"rebuilt","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"joana-vidreiro":"passed"},"had_in_the_copy":{"joana-vidreiro":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},"owner":null,"not_seen":{"pages":["/new-project"],"journeys":["day-of-agnes-thornbury","day-of-aiko-brenner","day-of-alistair-penhallow","day-of-amara-oyelle","day-of-anselm-dupree","day-of-beatrix-oduya","day-of-benoit-achterberg","day-of-bram-osterley","day-of-callum-redfern","day-of-chiara-bellweather","day-of-clara-weissmann-diaz","day-of-cormac-adeyemi","day-of-delphine-moreau-finch","day-of-dimitri-halvard","day-of-elias-winterbourne","day-of-emeka-strand","day-of-finn-garrowby","day-of-florin-aldea-hart","day-of-freya-holmqvist","day-of-greta-sommerfeld","day-of-gustav-brandt-olsen","day-of-hana-novotna-reed","day-of-idris-calloway","day-of-ilse-marrow","day-of-ingrid-salvatore","day-of-jonah-whitlock","day-of-kaspar-lindgren-shaw","day-of-kwame-ashdown","day-of-leila-farrow","day-of-linnea-croft","day-of-lucian-petrescu-vale","day-of-marek-dovrin","day-of-maren-solberg","day-of-mateo-rivas-lund","day-of-miriam-castellane","day-of-noor-hadid-payne","day-of-obi-ramsgate","day-of-odette-marchetti","day-of-oskar-lindqvale","day-of-pavel-zorin","day-of-petra-longfield","day-of-priya-sandoval","day-of-ravi-menonte","day-of-rosalind-okafor-bly","day-of-rukmini-hale","day-of-samir-delacroix","day-of-saoirse-kettle","day-of-stellan-vogt","day-of-suri-valdane","day-of-tamar-eliasvili","day-of-teodor-quill","day-of-theo-blackwater","day-of-tomasz-birch","day-of-vera-lockridge","day-of-wren-abernoth","day-of-yuki-tamsin","day-of-zofia-klimt"]}}}},"old_version":{"build":"5d0fc435cac8e619b3e4f296b51bb1b843bb247a1fa831698ccf66c8fdcc9a96","safety":"unsafe"},"rounds":{"5d0fc435cac8e619b3e4f296b51bb1b843bb247a1fa831698ccf66c8fdcc9a96":1,"a1f98bcd9e1e39dc2e954db296eac383062f3b6212fc4ecb49c3eefa9b0a556f":1,"b0d4ff271a7f1c4bf7ba84dc45aa3a1827bb42618857ca628718adb945a14e8c":1},"goes":1,"silent":{},"last_failure":{"check_failed":{"version":1,"scene":1,"step":4,"operation":"expect_count","reason":"expectation_failed","observed":{"path":"/board","status":200,"text":"","truncated":false}}},"failures":{"1":{"check_failed":{"version":1,"scene":1,"step":4,"operation":"expect_count","reason":"expectation_failed","observed":{"path":"/board","status":200,"text":"","truncated":false}}}}}
+76349488ac57c0b1f089b30579324314: {"tries":{"parent":null,"number":2,"last":{"built":{"version":"4607331cd27c8ae482e8f3e1bc2d80d0","build":"3657a043e669254c5b7191f9ef2fb0bbaea727530b13c761d111d736a8373e9f","how":"rebuilt","found":{"own_check":"passed","owner_checks":"passed","comparison":"passed"},"records_of":{"gustav-brandt-olsen":"passed"},"had_in_the_copy":{"gustav-brandt-olsen":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},"owner":null,"not_seen":{"pages":[],"journeys":["day-of-agnes-thornbury","day-of-aiko-brenner","day-of-alistair-penhallow","day-of-amara-oyelle","day-of-anselm-dupree","day-of-beatrix-oduya","day-of-benoit-achterberg","day-of-bram-osterley","day-of-callum-redfern","day-of-chiara-bellweather","day-of-clara-weissmann-diaz","day-of-cormac-adeyemi","day-of-delphine-moreau-finch","day-of-dimitri-halvard","day-of-elias-winterbourne","day-of-emeka-strand","day-of-finn-garrowby","day-of-florin-aldea-hart","day-of-freya-holmqvist","day-of-greta-sommerfeld","day-of-hana-novotna-reed","day-of-hugo-nightingale-roux","day-of-idris-calloway","day-of-ingrid-salvatore","day-of-joana-vidreiro","day-of-jonah-whitlock","day-of-kaspar-lindgren-shaw","day-of-kwame-ashdown","day-of-leila-farrow","day-of-linnea-croft","day-of-lucian-petrescu-vale","day-of-marek-dovrin","day-of-maren-solberg","day-of-mateo-rivas-lund","day-of-miriam-castellane","day-of-nadia-fenwick","day-of-noor-hadid-payne","day-of-obi-ramsgate","day-of-odette-marchetti","day-of-oskar-lindqvale","day-of-pavel-zorin","day-of-petra-longfield","day-of-priya-sandoval","day-of-ravi-menonte","day-of-rosalind-okafor-bly","day-of-rukmini-hale","day-of-samir-delacroix","day-of-saoirse-kettle","day-of-stellan-vogt","day-of-suri-valdane","day-of-tamar-eliasvili","day-of-teodor-quill","day-of-theo-blackwater","day-of-tomasz-birch","day-of-vera-lockridge","day-of-wren-abernoth","day-of-yuki-tamsin","day-of-zofia-klimt"]}}}},"old_version":null,"rounds":{"3657a043e669254c5b7191f9ef2fb0bbaea727530b13c761d111d736a8373e9f":1,"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27":2},"goes":1,"silent":{"own_check":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}}},"owner_checks":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"other_test":{"why":"the owner's check got no answer: check 1, scene 1, step 17"}}},"comparison":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"other_test":{"why":"journey day-of-ilse-marrow, step 19, on /people: no answer in time"}}}},"last_failure":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}},"failures":{"1":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}}}}
+
+thread 'tokio-rt-worker' (841960) panicked at apps/control/tests/whole_wish/second_update.rs:156:9:
+no answer is written down for the version of ravi-menonte: Question { version: VersionId("007ddf605ccb948469799d60b60298a1"), new: VersionId("8b00b73c65739bf63219ba5ead9042a1"), build: BuildHash(Hash("3ed8c10dac74d9e2c73398e004405e029fc1f42ddc21b45094fefecb047f6a44")) }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the ledger: wish 007ddf605ccb948469799d60b60298a1 is Accepted
+the ledger: wish 76349488ac57c0b1f089b30579324314 is Accepted
+the ledger: wish 043e558c9b16caca97a99fc74f6badb0 is Accepted
+the ledger: wish 8b00b73c65739bf63219ba5ead9042a1 is Accepted
+the ledger: wish ecf9d33f0cb0f1fbabadd5f24a12d839 is Accepted
+the ledger: wish a855d7abe9bc18e5380c0b0fae9fa4d1 is Accepted
+the ledger: wish 54526ae699cf98d1f9fecf79d80b801f is Accepted
+the ledger: wish 4607331cd27c8ae482e8f3e1bc2d80d0 is Accepted
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again ... FAILED
+
+failures:
+
+failures:
+    an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 209.97s
+
+whole wish: FAILED in the next answers, exit 101, 215 s

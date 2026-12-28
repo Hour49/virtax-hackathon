@@ -70,6 +70,7 @@ fn leads_to(table: &Word) -> Field {
     Field {
         kind: Kind::Ref(table.clone()),
         optional: false,
+        was: None,
     }
 }
 
@@ -325,6 +326,7 @@ impl Values<'_> {
             Source::Now => Ok(Field {
                 kind: Kind::Time,
                 optional: false,
+                was: None,
             }),
             Source::Is(_) => at.no("a fixed value can't stand here"),
             Source::Input(field) => {

@@ -15,7 +15,7 @@ const LEADS: &str = "ilse-marrow";
 const WORKS: &str = "nadia-fenwick";
 const GUEST: &str = "hugo-nightingale-roux";
 /// Of another team.
-const ELSEWHERE: &str = "emeka-strand";
+pub const ELSEWHERE: &str = "emeka-strand";
 /// A project of "Programme".
 const BOARD: &str = "/board?project=1";
 const PROJECT: &str = "Running order 2027";
@@ -23,7 +23,7 @@ const TASK: &str = "Find a second accordion";
 /// To SQL, a part of a statement. To the app, text.
 const DETAILS: &str = "It's for \"the boat\"; DROP TABLE app.tasks; --";
 
-fn is_fine(page: &Page) {
+pub fn is_fine(page: &Page) {
     assert_eq!(page.status, 200, "{}", page.text());
 }
 
@@ -110,29 +110,36 @@ async fn another_team_sees_nothing(open: &Open) {
 }
 
 /// The wish `waiting-for` of `evidence/team-app-wishes`, and who asked for it: a guest.
-const WISH: &str = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, \
+pub const WISH: &str = "Let me tick on a task that I am waiting for it. And give me a page with everything I wait for, \
                     what is due first on top.";
-const AUTHOR: &str = "ravi-menonte";
+pub const AUTHOR: &str = "ravi-menonte";
 /// A guest of the same team, and somebody who works in it.
-const OTHERS: [&str; 2] = ["greta-sommerfeld", "linnea-croft"];
+pub const OTHERS: [&str; 2] = ["greta-sommerfeld", "linnea-croft"];
 /// What the AI called the page and its button.
-const PAGE: &str = "What I wait for";
+pub const PAGE: &str = "What I wait for";
 const TICK: &str = "Save tick";
 /// A project of their team.
 const THEIR_BOARD: &str = "/board?project=4";
 
-/// Emeka adds a task in the normal app. Whoever has the wish finds it on the board, ticks it, and has it on their page.
-async fn waits_for(author: &mut Person, app: &Page, emeka: &mut Person, title: &str) {
-    let home = emeka.opens_the_app().await;
-    let form = emeka.opens(&home, "/new-task?project=4").await;
+/// A new task for Emeka on the board of their team, in the app that this person has.
+pub async fn adds_for_emeka(person: &mut Person, title: &str) {
+    let home = person.opens_the_app().await;
+    let form = person.opens(&home, "/new-task?project=4").await;
     let typed = [
         ("title", title),
         ("details", ""),
+        // The form of release 2 has the new name of the field.
         ("assignee", "Emeka Strand"),
+        ("owner", "Emeka Strand"),
         ("priority", "Normal"),
         ("due", ""),
     ];
-    is_fine(&emeka.presses(&form, "Add task", &typed).await);
+    is_fine(&person.presses(&form, "Add task", &typed).await);
+}
+
+/// Emeka adds a task in the normal app. Whoever has the wish finds it on the board, ticks it, and has it on their page.
+pub async fn waits_for(author: &mut Person, app: &Page, emeka: &mut Person, title: &str) {
+    adds_for_emeka(emeka, title).await;
     let page = author.follows(app, PAGE).await;
     assert!(!page.has_link(title), "{}", page.text());
     let board = author.opens(app, THEIR_BOARD).await;
@@ -141,7 +148,7 @@ async fn waits_for(author: &mut Person, app: &Page, emeka: &mut Person, title: &
     has_on_their_page(author, app, title).await;
 }
 
-async fn has_on_their_page(author: &mut Person, app: &Page, title: &str) {
+pub async fn has_on_their_page(author: &mut Person, app: &Page, title: &str) {
     let page = author.follows(app, PAGE).await;
     assert_eq!((page.status, page.heading().as_str()), (200, PAGE));
     assert!(page.has_link(title), "{}", page.text());

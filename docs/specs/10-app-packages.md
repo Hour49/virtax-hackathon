@@ -3,7 +3,7 @@
 **Job:** run an app that isn't the class app, without a change in our program for it.
 **Code:** `crates/core/src/app`, `crates/adapters/postgres/src/app`, `crates/testkit/src/app.rs`. **Needs:** 02, 03, 04. **The format:** [10-contract-format.md](10-contract-format.md).
 
-**State, 28 December 2026: a second app runs from its package, in containers and on virtax.** `control` starts with the folder of `guests/team-app`, people work in their teams, and a wish has gone from the sentence to the yes, with stored answers of the real AI (`apps/control/tests/whole-wish.sh package`). virtax was a fake there. On virtax it had two runs. The first one failed by a mistake of ours, before the AI was asked, and in the second one a wish went from the sentence to the yes, with the real AI ([both runs](../../evidence/team-app-wishes/README.md#on-virtax)). **Not built:** an update of its app, sharing a wish in it, and the cards about what the AI decided. An update is the next step (contract 2). If it doesn't pass in containers by 30 December at 20:00, it stays a plan.
+**State, 28 December 2026: a second app runs from its package, in containers and on virtax.** `control` starts with the folder of `guests/team-app`, people work in their teams, and a wish has gone from the sentence to the yes, with stored answers of the real AI (`apps/control/tests/whole-wish.sh package`). virtax was a fake there. On virtax it had two runs. The first one failed by a mistake of ours, before the AI was asked, and in the second one a wish went from the sentence to the yes, with the real AI ([both runs](../../evidence/team-app-wishes/README.md#on-virtax)). **Not built:** sharing a wish in it, and the cards about what the AI decided. **An update of it, to a release with contract 2, has passed in containers** (`whole-wish.sh package-update`, [the runs](../../evidence/team-app-update/README.md)). It has not run on virtax.
 
 ## What a package is
 
@@ -17,7 +17,7 @@ One folder, written by the owner of the app:
 | `about.md` | What the app is and what each role sees, for the questions to the AI |
 | `releases/` | As today: the source or image of each release, the owner's checks, the facts |
 
-The profile of `control` names the folder. Without that setting it runs the class app, as now. **One `control` runs one app.** Several apps are several installations.
+The profile of `control` names the folder, or a list with one folder for each contract ([the next contract](10-contract-format.md#the-next-contract)). Without that setting it runs the class app, as now. **One `control` runs one app.** Several apps are several installations.
 
 Whoever can write into this folder decides who sees what. It is as trusted as our program, so it lies on our server, and no machine and no answer of the AI ever gets there. A release names the contract by its SHA-256.
 
@@ -49,12 +49,12 @@ Whoever can write into this folder decides who sees what. It is as trusted as ou
 | The three prompts (`wish-check`, `wish-code`, `wish-cards`) | New ones for packages, with `about.md` and the contract as parts. The old ones stay to the letter, or stored answers wouldn't fit any more. No cards for packages at first |
 | `checks/document.rs` and `build/answer.rs`: known names and people | From `names.json` and `data.json` |
 | `Names` for the comparison of an update | `people.name` of the package |
-| `migrate`, the change of the data for release 2 | Second step: it follows from the two contracts |
+| `migrate`, the change of the data for release 2 | It follows from the two contracts |
 | The doorman | Must let the 409 through. Nothing else |
 
 ## Cut
 
-- **Not before the gate:** an update of the second app (contract 2 on the same rows), sharing a wish in it, the cards about what the AI decided.
+- **Not before the gate:** sharing a wish in it, the cards about what the AI decided.
 - **Not planned:** deleting rows, counting and searching in the service, rights that follow more than one `ref`, lists inside a row, several apps in one `control`, a package that somebody uploads.
 - **What a package can't express, it can't have:** for example "only if both teams agree". Two kinds of rights are enough for a team app, a club or a household, and not for everything.
 
@@ -81,6 +81,10 @@ One suite, `crates/testkit/src/suite/app.rs`, runs on the fake and on a real Pos
 | `control` doesn't start with another `contract.json` than the one that the database was made for | The two are not compared |
 | A trial changes no row of the app | It counts as the current version |
 | Another world is not changed | |
+| The next contract takes nothing away that an old version asks for: such a contract is refused | The contract is accepted |
+| An old version has the rights of the contract that the tables have now | It has its old ones |
+| A request in a contract that is newer than the tables is refused | It is tried |
+| A read sees the tables of one contract from beginning to end | The change doesn't wait for it |
 
 Only on Postgres, with two connections: a role that is taken away while a save runs, the same save twice at once, and the gate that waits for running saves.
 
@@ -92,5 +96,6 @@ Only on Postgres, with two connections: a role that is taken away while a save r
 - [x] `team-app` starts from its package in containers. No page that it has today says "class app" or "school". The pages of an update still do.
 - [x] A wish on it goes from the sentence to the yes in containers (28 December).
 - [x] The same on virtax (28 December, the second of two runs. The first one failed by a mistake of ours). One wish, one yes and one no.
-- [ ] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored.
+- [x] Many people save at once through different versions, nobody sees or loses another's data, and the raw output is stored (28 December, in containers, [the runs](../../evidence/team-app-many/README.md)).
+- [x] Its app gets an update with a new contract, and each wish comes along, is built again, or leaves its person where it is safe (28 December, in containers).
 - [x] The class app passes as before: `whole-wish.sh`, `whole-update.sh` and `run-postgres.sh` (28 December).

@@ -5,10 +5,11 @@ mod fill;
 mod sql;
 
 pub use fill::{AppSeed, fill, fill_machine};
-pub(crate) use sql::AppSql;
+use sql::AppSql;
 
 use crate::v1::access;
 use crate::v1::extras;
+use crate::v1::migrate::record;
 pub(crate) use crate::v1::pool::damaged;
 use crate::v1::pool::{Param, Tx, get, number};
 use crate::v1::release::{hold_gate, live_release};
@@ -18,14 +19,17 @@ use sql::{as_text, parameters};
 use std::collections::BTreeMap;
 use yours_core::access::{Arrived, Refusal, Role, Trial};
 use yours_core::app::{
-    AppRead, AppWrite, Asked, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Save, Word,
+    AppRead, AppWrite, Asked, Contracts, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Save, Way,
+    Word,
 };
 use yours_core::formats::class_app_v1::{MOST_LIST_TEXT, Read, SENDER_SECONDS, Write as Record};
+use yours_core::formats::release::{ContractName, Migration};
 use yours_core::ids::{Hash, PersonId, SaveStep};
 use yours_core::ports::live::{DataError, Gate, Saved, StoreError};
 use yours_core::time::{TextTime, Time};
 
 const AGAINST_THE_RULES: DataError = DataError::Refused(Refusal::AppRule);
+const NOT_THERE: DataError = DataError::Refused(Refusal::OperationNotAllowed);
 /// After the gate and the person's row, so a save that waits here holds nobody up but other saves.
 const ONE_BY_ONE: &str = "SELECT pg_advisory_xact_lock(hashtext('app'), hashtext('saves'))";
 
@@ -52,7 +56,90 @@ fn people() -> Result<Word, StoreError> {
     Word::new(PEOPLE).map_err(damaged)
 }
 
-/// The contract that `AppSql::empty_tables` wrote down.
+/// The app with all its contracts, and the statements for the tables of each.
+pub(crate) struct Apps {
+    contracts: Contracts,
+    /// In their order.
+    sql: Vec<AppSql>,
+    /// From each to the next one.
+    changes: Vec<&'static str>,
+    hold: &'static str,
+}
+
+/// What a request finds: the tables with their contract.
+pub(crate) struct Tables<'a> {
+    app: &'a AppSql,
+    contracts: &'a Contracts,
+    place: usize,
+}
+
+impl Tables<'_> {
+    /// Refused like an address that we don't have, if the tables are older than what is asked for.
+    fn way(&self, asked: &ContractName) -> Result<Way<'_>, DataError> {
+        let way = self.contracts.way(asked, self.place);
+        way.ok_or(NOT_THERE)
+    }
+}
+
+impl Apps {
+    pub fn new(contracts: Contracts) -> Self {
+        Self {
+            sql: contracts.all().cloned().map(AppSql::new).collect(),
+            changes: contracts.steps().map(sql::change).collect(),
+            hold: sql::hold_tables(contracts.first()),
+            contracts,
+        }
+    }
+
+    /// For a transaction that holds the gate, so nobody changes the tables meanwhile.
+    async fn tables(&self, tx: &Tx) -> Result<Tables<'_>, StoreError> {
+        // With one contract, the start has compared it, and nothing changes the tables.
+        let place = if self.changes.is_empty() {
+            Some(0)
+        } else {
+            self.contracts.place(&made_for(tx).await?)
+        };
+        let found = place.and_then(|place| Some((place, self.sql.get(place)?)));
+        let found = found.ok_or_else(|| damaged("we don't have the contract of the tables"))?;
+        let (place, app) = found;
+        Ok(Tables {
+            app,
+            contracts: &self.contracts,
+            place,
+        })
+    }
+
+    /// For a transaction that only reads. It has to be its first statement: what it sees is from the moment of the next
+    /// one, when a change of the tables is over.
+    async fn tables_for_a_read(&self, tx: &Tx) -> Result<Tables<'_>, StoreError> {
+        if !self.changes.is_empty() {
+            tx.batch("hold the tables", self.hold).await?;
+        }
+        self.tables(tx).await
+    }
+
+    /// The next contract, if this migration names it. In a transaction that the caller ends.
+    pub async fn change(&self, tx: &Tx, migration: &Migration) -> Result<(), StoreError> {
+        let id = migration.id.as_str();
+        let place = self.contracts.place(&migration.sha256);
+        let change = place.and_then(|place| place.checked_sub(1));
+        let change = change.and_then(|before| Some((before, *self.changes.get(before)?)));
+        let (before, change) = change.ok_or_else(|| StoreError::Refused {
+            why: format!("migration {id}: we have no next contract with this hash"),
+        })?;
+        record(tx, id, &migration.sha256).await?;
+        if self.contracts.place(&made_for(tx).await?) != Some(before) {
+            return Err(StoreError::Refused {
+                why: format!(
+                    "migration {id}: the tables have another contract than the one before"
+                ),
+            });
+        }
+        tx.batch_change("the next contract", change).await
+    }
+}
+
+/// The contract that the tables have now, as `empty_tables` or a change of ours wrote it down.
 pub(crate) async fn made_for(tx: &Tx) -> Result<Hash, StoreError> {
     let sql = "SELECT obj_description('app'::regnamespace, 'pg_namespace') AS contract";
     let row = tx.row("the contract of the tables", sql, &[]).await?;
@@ -65,9 +152,10 @@ pub(crate) async fn made_for(tx: &Tx) -> Result<Hash, StoreError> {
 /// What this person is. `None`: nobody has this ID.
 pub(crate) async fn role(
     tx: &Tx,
-    app: &AppSql,
+    apps: &Apps,
     person: &PersonId,
 ) -> Result<Option<Role>, StoreError> {
+    let app = apps.tables_for_a_read(tx).await?.app;
     let person = person.as_str().to_owned();
     if some(tx, app, &people()?, &[person.clone().into()])
         .await?
@@ -80,7 +168,8 @@ pub(crate) async fn role(
 }
 
 /// Everybody in the app. An error says nothing about whom it is about.
-pub(crate) async fn names(tx: &Tx, app: &AppSql) -> Result<BTreeMap<PersonId, String>, StoreError> {
+pub(crate) async fn names(tx: &Tx, apps: &Apps) -> Result<BTreeMap<PersonId, String>, StoreError> {
+    let app = apps.tables_for_a_read(tx).await?.app;
     let people = rows(tx, app.everybody()?, &[]).await?;
     if people.is_empty() {
         return Err(damaged("there is nobody in the app"));
@@ -101,11 +190,13 @@ pub(crate) async fn names(tx: &Tx, app: &AppSql) -> Result<BTreeMap<PersonId, St
 
 pub(crate) async fn read(
     tx: &Tx,
-    app: &AppSql,
+    apps: &Apps,
     from: &Arrived,
-    read: &AppRead,
+    contract: &ContractName,
+    asked: &AppRead,
     now: Time,
 ) -> Result<Value, DataError> {
+    let tables = apps.tables_for_a_read(tx).await?;
     let person = from.person();
     let access = access::look(tx, person).await?;
     let access = access.ok_or(DataError::Refused(Refusal::NotCurrent))?;
@@ -113,19 +204,22 @@ pub(crate) async fn read(
     let admitted = from
         .admit(&access, &live, now)
         .map_err(DataError::Refused)?;
-    match read {
-        AppRead::Me => me(tx, app, person, now).await,
-        AppRead::List(asked) => list(tx, app, person, asked).await,
+    let (app, way) = (tables.app, tables.way(contract)?);
+    let read = way.read(asked).ok_or(NOT_THERE)?;
+    let answer = match &read {
+        AppRead::Me => me(tx, app, person, now).await?,
+        AppRead::List(asked) => list(tx, app, person, asked).await?,
         AppRead::Extra(extra) => {
             let may = admitted.may_read(&Read::Extra(extra.clone()));
             may.map_err(DataError::Refused)?;
             let trial = access.stored_trial().filter(|_| admitted.is_trial());
-            Ok(match extras::find(tx, person, extra, trial).await? {
+            match extras::find(tx, person, extra, trial).await? {
                 Some(value) => json!({ "found": true, "value": value }),
                 None => json!({ "found": false }),
-            })
+            }
         }
-    }
+    };
+    Ok(way.read_answer(asked, answer))
 }
 
 async fn me(tx: &Tx, app: &AppSql, person: &PersonId, now: Time) -> Result<Value, DataError> {
@@ -161,13 +255,19 @@ async fn list(tx: &Tx, app: &AppSql, person: &PersonId, asked: &Asked) -> Result
     Ok(list.answer(&kept, &others))
 }
 
+/// A save as the version sent it.
+pub(crate) struct Sent<'a> {
+    pub step: SaveStep,
+    pub contract: &'a ContractName,
+    pub write: &'a AppWrite,
+}
+
 /// The order of the steps is the one of `v1::saves`.
 pub(crate) async fn save(
     tx: &Tx,
-    app: &AppSql,
+    apps: &Apps,
     from: &Arrived,
-    step: SaveStep,
-    write: &AppWrite,
+    sent: Sent<'_>,
     now: Time,
 ) -> Result<Saved, DataError> {
     if hold_gate(tx).await? == Gate::Closed {
@@ -180,6 +280,9 @@ pub(crate) async fn save(
     let admitted = from
         .admit(&access, &live, now)
         .map_err(DataError::Refused)?;
+    let tables = apps.tables(tx).await?;
+    let (app, way) = (tables.app, tables.way(sent.contract)?);
+    let write = &way.write(sent.write).ok_or(NOT_THERE)?;
     let facts = match write {
         AppWrite::Change(asked) => {
             admitted.may_change_the_app().map_err(DataError::Refused)?;
@@ -198,7 +301,7 @@ pub(crate) async fn save(
         }
     };
 
-    let name = Name::of_app(from, step, write.content(&app.contract));
+    let name = Name::of_app(from, sent.step, way.content(sent.write));
     if let Claimed::Before(answer) = name.claim(tx).await? {
         return Ok(Saved::Before(answer));
     }
@@ -211,6 +314,7 @@ pub(crate) async fn save(
             small_record(tx, person, write, trial).await?
         }
     };
+    let answer = way.saved_answer(sent.write, answer);
     name.store(tx, status, &answer, now).await?;
     name.forget_old(tx, now).await?;
     Ok(Saved::Now(answer))

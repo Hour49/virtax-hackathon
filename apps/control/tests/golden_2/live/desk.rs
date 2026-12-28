@@ -94,7 +94,7 @@ pub async fn serve(settings: &Settings, steps: PathBuf) {
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let port = settings.public_address.port();
-    let begins = StartSteps::of(settings.package.is_some());
+    let begins = StartSteps::of(!settings.package.is_empty());
     let parts = connect(settings, port, &begins).await.unwrap();
     let endpoint = parts.data_endpoint();
     let Parts {

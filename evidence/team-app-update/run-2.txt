@@ -1,0 +1,60 @@
+== build
+== the next answers
+
+running 1 test
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+whole-wish-196520-2385-next-1 stood still for a point: 94 ms, the copy took 56
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="29de9f377d83" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79462 output_tokens=3532 cost_micro_dollars=388488 spent_micro_dollars=388488
+ INFO yours_adapter_llm: asked the AI question="20836b898b37" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77687 output_tokens=2703 cost_micro_dollars=364808 spent_micro_dollars=753296
+ INFO yours_wishes::build::code: a test ran with the change wish=4dfee57181abb96ba591f10004ecc089 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=4dfee57181abb96ba591f10004ecc089 try_number=1 own=true steps=33 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=4dfee57181abb96ba591f10004ecc089 shown=0 missing=[]
+ 12116 ms  Your wish is ready to try
+     0 ms  We are working on your wish
+ INFO yours_adapter_llm: asked the AI question="19ba9c471c69" prompt="app-wish-check" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=79662 output_tokens=4236 cost_micro_dollars=403368 spent_micro_dollars=1156664
+ INFO yours_adapter_llm: asked the AI question="5c784d836520" prompt="app-wish-code" prompt_version=1 try_number=1 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77662 output_tokens=1013 cost_micro_dollars=330908 spent_micro_dollars=1487572
+ INFO yours_wishes::build::code: a test ran with the change wish=fb24f257136441dffe3f47ee7761561e try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::code: a test ran with the change wish=fb24f257136441dffe3f47ee7761561e try_number=1 own=true steps=9 passed=true
+ INFO yours_wishes::build::cards: the cards of a wish wish=fb24f257136441dffe3f47ee7761561e shown=0 missing=[]
+  8571 ms  Your wish is ready to try
+ INFO control::updates: an update begins update=2fe37eea742ad6130fe48f47a94d95e0 release=release-2
+     0 ms  Works
+whole-wish-196520-2385-next-0 stood still for a point: 102 ms, the copy took 62
+whole-wish-196520-2385-next-31 stood still for a point: 95 ms, the copy took 58
+ INFO yours_updates::record: the plain new app was recorded twice steps=1066 seconds=23 bytes=[29208651, 29208651]
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again has been running for over 60 seconds
+ INFO yours_updates::rebuild: the AI is asked to build a version again version=fb24f257136441dffe3f47ee7761561e number=2 why="what the try before made did not pass"
+ INFO yours_adapter_llm: asked the AI question="fee49508310b" prompt="app-wish-code" prompt_version=1 try_number=2 model="claude-opus-5-6" outcome="answer" requests=1 input_tokens=77055 output_tokens=480 cost_micro_dollars=317820 spent_micro_dollars=1805392
+whole-wish-196520-2385-next-0 stood still for a point: 209 ms, the copy took 90
+ INFO control::updates: the update is over update=2fe37eea742ad6130fe48f47a94d95e0 switched=true
+200110 ms  Over { update: UpdateId("2fe37eea742ad6130fe48f47a94d95e0"), how: Switched }
+the update: Done, None
+4dfee57181abb96ba591f10004ecc089: {"tries":{"parent":null,"number":1,"last":{"built":{"version":"6f9167e00ddb61de749a847849efe566","build":"102301ed8aeedb48f3686c1f24ab8e375721676af3ac8c33e0eaf4e8564a559e","how":"carried_over","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"ravi-menonte":"unsure"},"had_in_the_copy":{"ravi-menonte":"0b9c99047a5830cc74130efc1cb53cc5d60eda5ed80e015b4c19eec3e41299b5"},"owner":null,"not_seen":{"pages":["/my-tasks","/new-date","/new-project","/new-task"],"journeys":["day-of-agnes-thornbury","day-of-aiko-brenner","day-of-alistair-penhallow","day-of-amara-oyelle","day-of-anselm-dupree","day-of-beatrix-oduya","day-of-benoit-achterberg","day-of-bram-osterley","day-of-callum-redfern","day-of-chiara-bellweather","day-of-clara-weissmann-diaz","day-of-cormac-adeyemi","day-of-delphine-moreau-finch","day-of-dimitri-halvard","day-of-elias-winterbourne","day-of-emeka-strand","day-of-finn-garrowby","day-of-florin-aldea-hart","day-of-freya-holmqvist","day-of-greta-sommerfeld","day-of-gustav-brandt-olsen","day-of-hana-novotna-reed","day-of-idris-calloway","day-of-ilse-marrow","day-of-ingrid-salvatore","day-of-joana-vidreiro","day-of-jonah-whitlock","day-of-kaspar-lindgren-shaw","day-of-kwame-ashdown","day-of-leila-farrow","day-of-linnea-croft","day-of-lucian-petrescu-vale","day-of-marek-dovrin","day-of-maren-solberg","day-of-mateo-rivas-lund","day-of-miriam-castellane","day-of-nadia-fenwick","day-of-noor-hadid-payne","day-of-obi-ramsgate","day-of-odette-marchetti","day-of-oskar-lindqvale","day-of-pavel-zorin","day-of-petra-longfield","day-of-priya-sandoval","day-of-rosalind-okafor-bly","day-of-rukmini-hale","day-of-samir-delacroix","day-of-saoirse-kettle","day-of-stellan-vogt","day-of-suri-valdane","day-of-teodor-quill","day-of-theo-blackwater","day-of-tomasz-birch","day-of-vera-lockridge","day-of-wren-abernoth","day-of-yuki-tamsin","day-of-zofia-klimt"]}}}},"old_version":null,"rounds":{"102301ed8aeedb48f3686c1f24ab8e375721676af3ac8c33e0eaf4e8564a559e":3,"69279cf2bd8b4cded29ab2194bb799ba64e52360e499aef33483ab9a4acba940":3},"goes":1,"silent":{},"last_failure":null,"failures":{}}
+fb24f257136441dffe3f47ee7761561e: {"tries":{"parent":null,"number":2,"last":{"built":{"version":"d46894900f575fcaf48dd63d8435e00e","build":"3657a043e669254c5b7191f9ef2fb0bbaea727530b13c761d111d736a8373e9f","how":"rebuilt","found":{"own_check":"passed","owner_checks":"passed","comparison":"passed"},"records_of":{"gustav-brandt-olsen":"passed"},"had_in_the_copy":{"gustav-brandt-olsen":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},"owner":null,"not_seen":{"pages":[],"journeys":["day-of-agnes-thornbury","day-of-aiko-brenner","day-of-alistair-penhallow","day-of-amara-oyelle","day-of-anselm-dupree","day-of-beatrix-oduya","day-of-benoit-achterberg","day-of-bram-osterley","day-of-callum-redfern","day-of-chiara-bellweather","day-of-clara-weissmann-diaz","day-of-cormac-adeyemi","day-of-delphine-moreau-finch","day-of-dimitri-halvard","day-of-elias-winterbourne","day-of-emeka-strand","day-of-finn-garrowby","day-of-florin-aldea-hart","day-of-freya-holmqvist","day-of-greta-sommerfeld","day-of-hana-novotna-reed","day-of-hugo-nightingale-roux","day-of-idris-calloway","day-of-ingrid-salvatore","day-of-joana-vidreiro","day-of-jonah-whitlock","day-of-kaspar-lindgren-shaw","day-of-kwame-ashdown","day-of-leila-farrow","day-of-linnea-croft","day-of-lucian-petrescu-vale","day-of-marek-dovrin","day-of-maren-solberg","day-of-mateo-rivas-lund","day-of-miriam-castellane","day-of-nadia-fenwick","day-of-noor-hadid-payne","day-of-obi-ramsgate","day-of-odette-marchetti","day-of-oskar-lindqvale","day-of-pavel-zorin","day-of-petra-longfield","day-of-priya-sandoval","day-of-ravi-menonte","day-of-rosalind-okafor-bly","day-of-rukmini-hale","day-of-samir-delacroix","day-of-saoirse-kettle","day-of-stellan-vogt","day-of-suri-valdane","day-of-tamar-eliasvili","day-of-teodor-quill","day-of-theo-blackwater","day-of-tomasz-birch","day-of-vera-lockridge","day-of-wren-abernoth","day-of-yuki-tamsin","day-of-zofia-klimt"]}}}},"old_version":null,"rounds":{"3657a043e669254c5b7191f9ef2fb0bbaea727530b13c761d111d736a8373e9f":1,"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27":2},"goes":1,"silent":{"own_check":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}}},"owner_checks":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"other_test":{"why":"the owner's check got no answer: check 1, scene 1, step 17"}}},"comparison":{"build":"ab45c250adb963e8975458ab5da0a66347ee24d7d7bdc02e3a54ecefa2986a27","round":1,"why":{"other_test":{"why":"journey day-of-ilse-marrow, step 19, on /people: no answer in time"}}}},"last_failure":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}},"failures":{"1":{"check_failed":{"version":1,"scene":1,"step":2,"operation":"expect_order","reason":"not_found","observed":{"path":"/people","status":502,"text":"","truncated":false}}}}}
+40 tasks were added while it ran
+the stored answers were asked: ["app-wish-check-1", "app-wish-code-1", "app-wish-check-1", "app-wish-code-1", "app-wish-code-1"]
+
+thread 'tokio-rt-worker' (198143) panicked at apps/control/tests/whole_wish/person.rs:57:43:
+no link "What I wait for": Skip to content Tidewater Home This week Projects Calendar Activity People Your teams Site and Stages RM Ravi Menonte Harbour office Mon 28 Dec Hello, Ravi Nothing is waiting for you A task shows up here when somebody gives it to you. Waiting for a second look Send the site drawing to the harbour office In review High Wed 30 Dec Harbour plan Close the west quay for cars In review High Thu 31 Dec Build days List the lights for the paths In review Sat 2 Jan Power and water Agree the build order with Programme In review Sun 3 Jan Stages Your projects Harbour plan One drawing with everything that stands, runs or floats. 2 of 49 done Power and water Cables, tanks, taps and what happens when one of them fails. 1 of 6 done Stages Three stages, built in four days and gone in two. 1 of 6 done Build days Four days in which everything goes up, in the right order. 1 of 13 done Next two weeks Thu 31 Dec Walk around the harbour Site and Stages Fri 1 Jan Office closed Site and Stages Thu 7 Jan Harbour office answers Site and Stages Today ES Emeka Strand added Lamp 39 of the update 13:22 ES Emeka Strand added Lamp 38 of the update 13:22 ES Emeka Strand added Lamp 37 of the update 13:22 ES Emeka Strand added Lamp 36 of the update 13:22 ES Emeka Strand added Lamp 35 of the update 13:22 ES Emeka Strand added Lamp 34 of the update 13:22
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-check-1
+the stored answers were asked: app-wish-code-1
+the stored answers were asked: app-wish-code-1
+the ledger: wish 4dfee57181abb96ba591f10004ecc089 is Accepted
+the ledger: wish fb24f257136441dffe3f47ee7761561e is Accepted
+the ledger: wish 6f9167e00ddb61de749a847849efe566 is Accepted
+the ledger: wish b3e89eea109c75c63a9c1d0490370b42 is Accepted
+the ledger: wish d46894900f575fcaf48dd63d8435e00e is Accepted
+test an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again ... FAILED
+
+failures:
+
+failures:
+    an_update_of_the_second_app_carries_a_wish_over_and_builds_another_one_again
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 223.37s
+
+whole wish: FAILED in the next answers, exit 101, 231 s

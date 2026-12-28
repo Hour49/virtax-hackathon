@@ -159,6 +159,58 @@ fn what_we_did_not_see_is_unsure_unless_the_rest_decides_it() {
     }
 }
 
+/// Every month links to the next one. The list has these records, and month 5 has one.
+fn endless(on_the_list: &[&str], in_month_5: &[&str]) -> App {
+    let months = (0..300).map(|month| {
+        let next = format!("/calendar?month={}", month + 1);
+        let keys = if month == 5 { in_month_5 } else { &[] };
+        (format!("/calendar?month={month}"), page(keys, &[&next]))
+    });
+    let links = ["/list", "/calendar?month=0"];
+    let first = [
+        ("/".to_owned(), page(&[], &links)),
+        ("/list".to_owned(), page(on_the_list, &[])),
+    ];
+    App::new(first.into_iter().chain(months))
+}
+
+/// Nobody ever sees all of such an app. If the old version has shown every record before that, it can't show another one
+/// further on. What the new version doesn't show is still not found, and nobody calls that a pass.
+#[test]
+fn an_old_version_that_has_shown_every_record_needs_no_other_page() {
+    for (old, new, expected) in [
+        (["a", "b"].as_slice(), ["a", "b"].as_slice(), Passed),
+        (&["a", "b"], &["a"], Unsure),
+        (&["a", "b"], &[], Unsure),
+        // The other one could stand further on in the old version.
+        (&["a"], &["a"], Unsure),
+    ] {
+        let (old_app, new_app) = (endless(old, &[]), endless(new, &[]));
+        let stage = Stage::new(&["a", "b"], &["a", "b"], old_app, new_app);
+        assert_eq!(verdict(&stage), expected, "{old:?} {new:?}");
+    }
+    // We have seen all of this new version, so it is lost.
+    let stage = Stage::new(
+        &["a", "b"],
+        &["a", "b"],
+        endless(&["a", "b"], &[]),
+        asks(&["a"]),
+    );
+    assert_eq!(verdict(&stage), Failed);
+}
+
+/// With the owner's word for it, the look comes to its end. The price: a record in a month further on is not looked for.
+#[test]
+fn a_page_that_the_owner_calls_endless_holds_up_nobody() {
+    let look = |old, new| {
+        let stage = Stage::new(&["a", "b"], &["a", "b"], old, new);
+        verdict(&stage.named_endless("/calendar"))
+    };
+    assert_eq!(look(endless(&["a"], &[]), endless(&["a"], &[])), Passed);
+    assert_eq!(look(endless(&["a"], &[]), endless(&[], &[])), Failed);
+    assert_eq!(look(endless(&["a"], &["b"]), endless(&["a"], &[])), Passed);
+}
+
 fn broken(status: u16) -> Result<Observation, VisitError> {
     Ok(html(status, "We could not load this page"))
 }
@@ -265,4 +317,25 @@ fn a_failure_of_our_own_is_an_error() {
             assert_eq!(stage.are_found(), Err(CheckError::Visit(failure.clone())));
         }
     }
+}
+
+/// A month that the calendar names first, and another page later.
+#[test]
+fn a_version_with_another_menu_loses_nothing() {
+    let app = |menu: [&str; 2]| {
+        let months = (0..9).map(|month| {
+            let next = format!("/calendar?month={}", month + 1);
+            let keys: &[&str] = if month == 2 { &["b"] } else { &[] };
+            (format!("/calendar?month={month}"), page(keys, &[&next]))
+        });
+        let first = [
+            ("/".to_owned(), page(&["a"], &menu)),
+            ("/project".to_owned(), page(&[], &["/calendar?month=1"])),
+        ];
+        App::new(first.into_iter().chain(months))
+    };
+    let old = app(["/project", "/calendar?month=0"]);
+    let new = app(["/calendar?month=0", "/project"]);
+    let stage = Stage::new(&["a", "b"], &["a", "b"], old, new).named_endless("/calendar");
+    assert_eq!(verdict(&stage), Passed);
 }

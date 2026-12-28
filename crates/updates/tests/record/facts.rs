@@ -2,6 +2,7 @@
 
 use crate::site::*;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use yours_testkit::build::release;
 use yours_updates::record::{AppFacts, BadFacts, BadJourney};
 
@@ -126,4 +127,21 @@ fn a_journey_opens_only_known_pages() {
         why,
         "journeys: one opens /messages, which is not in known_pages"
     );
+}
+
+/// Only the owner says it, and only about a page of the app. A slip would leave the page as it is, and nobody would hear why
+/// an update never comes to its end.
+#[test]
+fn an_endless_page_is_one_of_the_known_pages() {
+    assert_eq!(read(&good()).unwrap().endless_pages, BTreeSet::new());
+    let mut file = good();
+    file["endless_pages"] = json!(["/messages"]);
+    let expected = BTreeSet::from(["/messages".to_owned()]);
+    assert_eq!(read(&file).unwrap().endless_pages, expected);
+    for wrong in ["/calendar", "/messages?of=me", "messages"] {
+        let why = refused(|file| file["endless_pages"] = json!(["/messages", wrong]));
+        assert_eq!(why, "endless_pages, entry 2: it is not in known_pages");
+    }
+    let why = refused(|file| file["endless_pages"] = json!(["/messages", "/messages"]));
+    assert_eq!(why, "endless_pages, entry 2: it is there twice");
 }

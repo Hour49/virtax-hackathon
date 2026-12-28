@@ -56,6 +56,8 @@ impl Kind {
 pub struct Field {
     pub kind: Kind,
     pub optional: bool,
+    /// Its name in the contract before this one.
+    pub was: Option<Word>,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +71,7 @@ struct Form {
     to: Option<Word>,
     #[serde(default)]
     optional: bool,
+    was: Option<Word>,
 }
 
 impl TryFrom<Form> for Field {
@@ -109,6 +112,7 @@ impl TryFrom<Form> for Field {
         Ok(Self {
             kind,
             optional: form.optional,
+            was: form.was,
         })
     }
 }

@@ -97,6 +97,7 @@ fn a_new_wish_can_be_built_on_a_release_that_has_renamed_a_label() {
         keeps: vec![],
         renames: vec![],
         label_renames: vec![label_rename(OLD, NEW)],
+        endless_pages: [].into(),
     });
     let end = setup.start();
     assert!(

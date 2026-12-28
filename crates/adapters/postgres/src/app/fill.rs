@@ -1,6 +1,6 @@
 //! Fills an empty database with our own tables, and with the tables and rows of an app package.
 
-use super::AppSql;
+use super::{AppSql, Apps};
 use crate::v1::Tunnels;
 use crate::v1::migrate::SCHEMA;
 use crate::v1::pool::{Pool, Tx, damaged, failed};
@@ -8,7 +8,8 @@ use crate::v1::school::{in_machine, must_be_empty};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
-use yours_core::app::{Contract, Data, PEOPLE};
+use yours_core::app::{Contracts, Data, PEOPLE};
+use yours_core::formats::release::Migration;
 use yours_core::ids::{MachineId, ReleaseId};
 use yours_core::ports::live::StoreError;
 use yours_core::secret::Secret;
@@ -21,8 +22,11 @@ const EVERYONE: &str = "INSERT INTO access (person, version, epoch, last_epoch)
 /// What a new database of a package begins with.
 #[derive(Clone)]
 pub struct AppSeed {
-    pub contract: Arc<Contract>,
+    pub contracts: Contracts,
+    /// They fit the first contract.
     pub data: Arc<Data>,
+    /// What the releases up to the one of the new database have changed, the oldest first.
+    pub migrations: Vec<Migration>,
 }
 
 /// The database at this address, whose password stays the same.
@@ -66,10 +70,11 @@ pub(crate) async fn tables_and_rows(
     let ours = SCHEMA.find(OURS).and_then(|from| SCHEMA.get(from..));
     let ours = ours.ok_or_else(|| failed("our tables", "the schema has another form"))?;
     tx.batch("our tables", ours).await?;
-    let app = AppSql::new(seed.contract.clone());
+    let first = seed.contracts.first();
+    let app = AppSql::new(first.clone());
     tx.batch("the tables of the app", app.empty_tables())
         .await?;
-    for table in seed.contract.tables.keys() {
+    for table in first.tables.keys() {
         let rows = seed.data.rows(table.as_str());
         let rows = serde_json::to_value(rows).map_err(damaged)?;
         tx.run("the rows of the app", app.table(table)?.fill, &[&rows])
@@ -81,5 +86,9 @@ pub(crate) async fn tables_and_rows(
     tx.run("everyone's access", EVERYONE, &[&people]).await?;
     let sql = "UPDATE release SET release = $1";
     tx.run("the release", sql, &[&release.as_str()]).await?;
+    let apps = Apps::new(seed.contracts.clone());
+    for migration in &seed.migrations {
+        apps.change(tx, migration).await?;
+    }
     Ok(())
 }

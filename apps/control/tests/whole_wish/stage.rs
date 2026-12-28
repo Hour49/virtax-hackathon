@@ -8,6 +8,7 @@ use control::frame::StartSteps;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{LiveSchool, Outside, Real, Settings};
 use control::shell::site::Public;
+use control::updates::OwnersUpdate;
 use control::wiring::alone::Alone;
 use control::wiring::databases::Databases;
 use control::wiring::live::{self, Live};
@@ -49,6 +50,8 @@ pub struct Open {
     pub address: SocketAddr,
     /// Its own connection. Whoever opens the file a second time holds up its commits.
     pub ledger: Arc<dyn Ledger>,
+    /// What the owner's pages work with.
+    pub update: Option<Arc<OwnersUpdate>>,
     shell: Shell,
     /// The ledger is ours until then.
     alone: Alone,
@@ -101,17 +104,16 @@ impl Server {
             };
             fake.add_image(&ImageRef::new(image).unwrap(), Arc::new(app), files);
         };
-        let guest = match &settings.package {
-            // guests/team-app/package
-            Some(package) => {
-                let app = package.parent().unwrap().file_name().unwrap();
-                app.to_str().unwrap()
-            }
-            None => "class-app",
-        };
-        add(setting("VX_WISH_APP"), app.clone(), guest);
+        // guests/team-app/package, and one for each next contract.
+        let guests = settings.package.iter().map(|package| {
+            let app = package.parent().unwrap().file_name().unwrap();
+            app.to_str().unwrap()
+        });
+        let guests: Vec<_> = guests.collect();
+        let guest = |place: usize, class_app| guests.get(place).copied().unwrap_or(class_app);
+        add(setting("VX_WISH_APP"), app.clone(), guest(0, "class-app"));
         if let Ok(next) = std::env::var("VX_WISH_NEXT_APP") {
-            add(next, app_of("release-2"), "class-app-v2");
+            add(next, app_of("release-2"), guest(1, "class-app-v2"));
         }
         let database = real(&settings).database_image.clone();
         // The database itself is in the container of the machine.
@@ -169,6 +171,7 @@ impl Server {
         Open {
             address,
             ledger: parts.ledger,
+            update: parts.owners_update,
             shell: Shell::start(public, data, parts.work, self.settings.limits),
             alone,
         }

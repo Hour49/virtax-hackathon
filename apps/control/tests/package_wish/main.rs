@@ -4,6 +4,7 @@
 //! the clock are fakes, so nothing here says anything about virtax or Postgres.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod again;
 #[path = "../first_wish/notes.rs"]
 mod notes;
 mod stage;
