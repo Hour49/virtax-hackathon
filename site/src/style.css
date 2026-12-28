@@ -94,7 +94,7 @@ h1 { font-size: clamp(34px, 3.12vw, 46px); line-height: 1.05; letter-spacing: -.
 .strip.large { font-size: 25px; padding: 19px 16px 13px; min-height: 112px; }
 .strip.large b { font-size: 17px; }
 .strip[aria-pressed=true] { box-shadow: 0 0 0 2.5px var(--on-sky); }
-.strip:hover { box-shadow: 0 0 0 2px var(--on-sky); }
+.people .strip:hover { box-shadow: 0 0 0 2px var(--on-sky); }
 .ground { position: absolute; left: 0; right: 0; height: 36px; margin-top: -18px; background: none; border: 0; cursor: ns-resize; z-index: 4; touch-action: none; }
 .ground span { position: absolute; right: clamp(16px, 4vw, 56px); bottom: 17px; background: var(--earth); color: var(--on-earth); font-weight: 600; font-size: 16px; padding: 7px 18px 6px; border-radius: 10px 10px 0 0; white-space: nowrap; }
 .ground:hover span { background: var(--earth-3); }
