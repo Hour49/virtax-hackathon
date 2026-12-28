@@ -14,6 +14,7 @@ The app is [Tidewater](../../guests/team-app/README.md), and its [release 2](../
 | [4](run-4.txt), 28 December 2026 | `31679da5` | **Red, at the owner's question again.** The same as run 3 | No answer was written down yet, on purpose. This time the pages were kept, and we looked at them (below). The log also calls the old versions of Ravi and Joana unsafe, without a reason |
 | [5](run-5.txt), 28 December 2026, only the case `kept` | `a715acdd` | **Red.** Gustav got the main app, and the run wanted him on his old version | The program says now why an old version is unsafe, and we changed nothing else, to hear the reason. The reasons are below |
 | [6](run-6.txt), 28 December 2026 | `654d3aab` | **Passed,** both cases, 309 s | Release 2 has checks with texts of its own, and the case `kept` has other roles |
+| [7](run-7.txt), 28 December 2026 | `85d04043` | **Passed,** both cases, 321 s | Once more after small changes. New: in `kept`, Joana's old version also shows whom a task was given to, and reads that from the field with the new name. Everybody ended as in run 6 |
 
 What stopped the first three was our fault, and not of the app or of the AI's code. What we changed is in [spec 05](../../docs/specs/05-update-tester.md): the limits of the owner's part, and pages that go on without an end.
 
@@ -30,7 +31,7 @@ The sixth run is the first green one. The five before it were red. Run 1 and 2 f
 
 - **In `kept` nobody built Gustav's and Joana's wishes again because our stand-in for the AI gives no answer there.** We made it so, to see what happens then. The log calls it "the answer got lost". It is no failure of the AI.
 - 40 tasks were saved during each of the two updates, and each was there once.
-- **Refused requests in the log.** None was from a person, all came from test worlds. `error=Body`, four times: twice from the version of `paste-a-list` with one block of its code taken out, which our program tries for every wish, to see if its check would notice; and twice from its old code on release 2, which still sends `assignee`. That is why it was built again. `StoreUnavailable` and `PageEnded`, two of each, come from test worlds of Gustav's old version. When one world says "unsafe", the others are cut off in the middle of a page. We found this by reading the code and the places in the log.
+- **Refused requests in the log.** None was from a person, all came from test worlds. `error=Body`, four times: twice from the version of `paste-a-list` with one block of its code taken out, which our program tries for every wish, to see if its check would notice; and twice from its old code on release 2, which still sends `assignee`. That is why it was built again. `StoreUnavailable` and `PageEnded`, two of each, come from test worlds of Gustav's old version. When one world says "unsafe", the others are cut off in the middle of a page. We found this by reading the code and the places in the log. Run 7 has the same kinds of lines, and one more: a machine that was left over could not be removed at once, and the program says that it tries again. When the run was over, no container was left.
 
 ## Why the old versions were unsafe
 
