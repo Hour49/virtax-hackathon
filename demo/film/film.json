@@ -41,7 +41,7 @@
     {
       "id": "keep",
       "sounds": [{ "play": "whoosh", "at": 0.45 }, { "play": "pop", "at": "k1", "plus": 3.37 }, { "play": "pop", "at": "k1", "plus": 5.57 }],
-      "length": 15,
+      "length": 13.4,
       "lines": [
         { "id": "k1", "sub": "Below, the check runs on fresh forks: | first without the change, where it has to fail, then with it." },
         { "id": "k2", "sub": "Her trial is a fork of the tested build." },
@@ -138,12 +138,14 @@
     },
     {
       "id": "platform",
-      "length": 11.6,
+      "length": 14,
       "sounds": [{ "play": "whoosh", "at": 0.4 }, { "play": "pop", "at": "p2", "plus": 0.1 }],
       "lines": [
         { "id": "p1", "sub": "A second app runs from a package | that describes its data." },
         { "id": "p2", "sub": "The AI’s first answer to this wish passed its check.", "say": "The AI's first answer to this wish passed its check." },
-        { "id": "p3", "gap": 0.9, "sub": "In containers so far, not on virtax.", "say": "In containers so far, not on Virtax." }
+        { "id": "p3", "gap": 0.75, "sub": "In containers." },
+        { "id": "p4", "sub": "On virtax, one run failed, by our mistake.", "say": "On Virtax, one run failed, by our mistake." },
+        { "id": "p5", "sub": "Then another wish passed." }
       ]
     },
     {

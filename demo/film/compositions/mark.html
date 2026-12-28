@@ -90,8 +90,8 @@
         <div class="wt-say" id="mk-line"><span class="mk-a">Two kills.</span> <span class="mk-a">One mark.</span></div>
       </div>
     </div>
-    <div class="wt-origin">drawing · from the kill run’s output, 25 December 2026: release-1 after the first kill, release-2 after the second</div>
-    <div class="wt-view behind"><i></i>behind it</div>
+    <div id="mk-origin" class="wt-origin">drawing · from the kill run’s output, 25 December 2026: release-1 after the first kill, release-2 after the second</div>
+    <div id="mk-view" class="wt-view behind"><i></i>behind it</div>
   </div>
   <script>
     (() => {
@@ -119,6 +119,8 @@
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("mark");
       tl.fromTo("#mk-earth", { y: 850 }, { y: 0, duration: 0.8, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#mk-origin, #mk-view", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.8);
       // the take goes under the ground, and the trunk comes back above it
       tl.fromTo("#mk-sky", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.45);
       tl.set("#mk-was", { visibility: "hidden" }, 0.8);

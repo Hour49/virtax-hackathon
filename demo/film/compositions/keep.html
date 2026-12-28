@@ -120,8 +120,8 @@
         </div>
       </div>
     </div>
-    <div class="wt-origin">replay · the ledger of this wish’s fourth run, 25 December 2026 · the parent is a test program · a drawing</div>
-    <div class="wt-view behind"><i></i>behind it</div>
+    <div id="kp-origin" class="wt-origin">replay · the ledger of this wish’s fourth run, 25 December 2026 · the parent is a test program · a drawing</div>
+    <div id="kp-view" class="wt-view behind"><i></i>behind it</div>
   </div>
   <script>
     (() => {
@@ -160,6 +160,8 @@
       const S = WT.said("keep");
       // The ground comes up over the take: the same minute, opened up.
       tl.fromTo("#kp-earth", { y: 850 }, { y: 0, duration: 0.9, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#kp-origin, #kp-view", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.9);
       tl.fromTo(".kp-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.3, ease: "power2.out" }, 0.9);
       tl.fromTo("#kp-base, #kp-count", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 0.8);
 
@@ -236,7 +238,7 @@
       tl.fromTo("#kp-own", { opacity: 0, y: -60 }, { opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.4)" }, YES + 0.15);
       tl.fromTo("#kp-word-own", { opacity: 0 }, { opacity: 1, duration: 0.25 }, YES + 0.5);
       made(20, YES + 0.2);
-      tl.fromTo(".kp-b", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, stagger: 0.5, ease: "power2.out" }, YES + 0.2);
+      tl.fromTo(".kp-b", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, stagger: 0.4, ease: "power2.out" }, YES - 0.1);
       // "What she tried is what she keeps."
       tl.fromTo(
         "#kp-point",

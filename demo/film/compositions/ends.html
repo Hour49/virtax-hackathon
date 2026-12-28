@@ -4,7 +4,8 @@
      different, and the owner said yes; Iona's put-away was written again, looked different, and the owner said yes;
      Cai's this-week was stopped three times by its own check at /new-assignment, and his old version was tested with
      the new data: "old one safe". The owner is a test program. The band is that run's 168 machines; at its end 162
-     were removed. The pages are the ones that the run stored for each person after the switch. -->
+     were removed. The pages are the ones that the run stored for each person after the switch; each stands pale under
+     its wish from the start, and gets its colour when its turn comes. -->
 <template>
   <style>
     #root {
@@ -58,12 +59,12 @@
       left: 0;
       top: 250px;
       width: 392px;
-      height: 258px;
+      height: 300px;
       padding: 10px;
       border-radius: 26px;
     }
     .en-m div {
-      height: 238px;
+      height: 280px;
       border-radius: 17px;
       overflow: hidden;
       background: #fff;
@@ -75,7 +76,7 @@
     .en-end {
       position: absolute;
       left: 0;
-      top: 522px;
+      top: 564px;
       width: 400px;
       font-size: 40px;
       font-weight: 700;
@@ -92,8 +93,8 @@
     }
     #en-line {
       left: 96px;
-      top: 808px;
-      font-size: 52px;
+      top: 832px;
+      font-size: 42px;
     }
   </style>
   <div id="root" class="wt-scene" data-composition-id="ends" data-width="1920" data-height="1080">
@@ -178,7 +179,12 @@
       const clock = { step: 115 };
       band(115);
 
-      const drop = (what, at) => tl.fromTo(what, { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.45, ease: "back.out(1.5)" }, at);
+      // A person's page stands pale under the wish from the start: its turn gives it its colour.
+      tl.fromTo(".en-m", { opacity: 0 }, { opacity: 0.28, duration: 0.4, stagger: 0.1, ease: "power2.out" }, 0.25);
+      const drop = (what, at) => {
+        tl.to(what, { opacity: 1, duration: 0.3, ease: "power2.out" }, at);
+        tl.fromTo(what, { scale: 0.95 }, { scale: 1, duration: 0.45, ease: "back.out(1.6)", immediateRender: false }, at);
+      };
       const stamp = (what, at) =>
         tl.fromTo(what, { opacity: 0, scale: 1.7 }, { opacity: 1, scale: 1, duration: 0.2, ease: "power3.in" }, at);
       const show = (what, at) => tl.fromTo(what, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, at);

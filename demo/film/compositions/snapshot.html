@@ -108,8 +108,8 @@
         <div class="wt-say" id="sn-line"><span class="sn-a">A snapshot of the</span><br /><span class="sn-a">running database.</span></div>
       </div>
     </div>
-    <div class="wt-origin">replay · run 16, 25 December 2026: the five steps of its copy; a save waited 440 ms at most · the dots are a drawing</div>
-    <div class="wt-view behind"><i></i>behind it</div>
+    <div id="sn-origin" class="wt-origin">replay · run 16, 25 December 2026: the five steps of its copy; a save waited 440 ms at most · the dots are a drawing</div>
+    <div id="sn-view" class="wt-view behind"><i></i>behind it</div>
   </div>
   <script>
     (() => {
@@ -122,6 +122,8 @@
       const END = WT.length("snapshot");
 
       tl.fromTo("#sn-earth", { y: 850 }, { y: 0, duration: 0.9, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#sn-origin, #sn-view", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.9);
       // the page of the shot before goes under the ground, and the trunk comes back above it
       tl.fromTo("#sn-sky", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.5);
       tl.set("#sn-was", { visibility: "hidden" }, 0.9);

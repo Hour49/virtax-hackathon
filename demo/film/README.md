@@ -6,14 +6,18 @@ second is the same picture in every render. Its plan, scene by scene with the fi
 [docs/DEMO.md](../../docs/DEMO.md), "The film in two views". The cut of 25 December is still made by `demo/cut/`, from
 the rows below that part.
 
-**State, 28 December 2026:** a third full cut of 177.2 seconds with voice, subtitles and a few sounds. It was
+**State, 28 December 2026:** a fourth full cut of 178.0 seconds with voice, subtitles and a few sounds. It was
 rendered on a desktop PC and looked at in sheets of frames, and a speech recognition on the same PC wrote down its
 voice, which a script compared with the film's words (below). Nobody has heard it yet. Since the second cut it has
 the shot of the second app (in `next` since #489) in place of the take of the page "Try to break it", whose scene
 `breakit` is switched off in `film.json`. The third cut answers what the orchestrator asked for after the second:
 no empty moment where the view changes, the second app's page close, the switch enlarged with its steps lit one
-after the other, the kill's command large enough for a phone, and at least 0.3 s between two sentences. Nothing
-here is online.
+after the other, the kill's command large enough for a phone, and at least 0.3 s between two sentences. The
+fourth, on that base: the name of the switch's lit step stands once, large, above the row; where the ground rises,
+the line of origin comes when it stands; the other half of "Against us" is as large as the texts under its
+numbers; and the second app's last sentence became three, which say what happened on virtax on 28 December: one
+run failed by our mistake, then another wish passed. The shot's two pictures are still the ones from containers,
+and its line of origin says so. Nothing here is online.
 
 ## How it is put together
 
@@ -68,7 +72,7 @@ Every scene says in its lower left corner what it is: **recorded**, a **replay**
 ## Make it
 
 It needs Node, ffmpeg and, for the voice, Python with `kokoro-onnx` and `soundfile`. From this folder (we ran the
-same version through an installed copy of the tool: 0.10.79 for the first two cuts, 0.10.80 for the third):
+same version through an installed copy of the tool: 0.10.79 for the first two cuts, 0.10.80 from the third on):
 
 ```bash
 python3 tools/film.py speak                                   # the voice, once, and again for a changed sentence
@@ -88,29 +92,30 @@ when it is rendered.
 
 ## What was checked, and what was not
 
-On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the third cut:
+On 28 December 2026, on a desktop PC (16 cores, Debian 13), for the fourth cut:
 
 - `python3 demo/film/tools/test_film.py`: 26 tests passed. Three of them compare the plan in `docs/DEMO.md` with the
   film, two count the film's numbers from the raw files, two hold the pause between sentences, and three are about
   `heard.py`.
 - `check`: ok, no error. Its warnings that stay: the line of origin and the name of the view are 24 px, under the
-  tool's floor of 28 px for a phone, and so are the labels of the switch's steps while they are not lit; each step
-  is lit for less time than its words need (ten in under five seconds: they show an order, and are not there to be
-  read one by one); the small line under the three numbers stands for less time than its 59 words need; for 3.3 s
-  nothing moves while the second app's two windows stand side by side.
+  tool's floor of 28 px for a phone, and so are the labels of the switch's steps; the name of the lit step stands
+  above the row for less time than its words need (ten in under five seconds: they show an order, and are not
+  there to be read one by one); the line of origin of the two kills' mark, 20 words, stands 4.1 s, because it comes
+  when the ground stands; one label of the opening's drawing has too little contrast. Gone since the third cut: the
+  small line under the three numbers, and the 3.3 s in which nothing moved beside the second app's two windows.
 - A render of the whole film, and sheets of its frames every 2.5 seconds, were looked at by the agent that made it.
 - **What was said.** Parakeet (`parakeet-tdt-0.6b-v3`, on this PC) wrote down the cut's sound, and `heard.py`
-  compared it with the 389 words that the voice was asked to say. 389 words were heard, and 10 places differ. Nine
-  are spellings: "Wish Tree", "hours" for "ours", "Verdax", "Verdex" and "Vertex" for virtax, "Aliy's" for Élia's,
-  "Miras" for Mira's, "20" for "twenty", "2" for "too". The tenth: the last word of "and we wanted nine" was not
-  written down. The cut's sound in that second is as loud as the voice's file, twentieth of a second by twentieth
-  (within 3 in 100), and the same recognition wrote "nine" down from the render before this one, which had the same
-  file there. So we take it for a miss of the recognition, and a person has to hear it.
-- **What that check changed.** The first render of this cut had "the A.I.'s code" and "The A.I.'s first answer":
+  compared it with the 396 words that the voice was asked to say. 396 words were heard, and 11 places differ. Ten
+  are spellings or the same sound: "Wish Tree", "get" for "git", "hours" for "ours", "Verdax" and twice "Vertex"
+  for virtax, "Aliy's" for Élia's, "Miras" for Mira's, "20" for "twenty", "2" for "too". The eleventh: the last
+  word of "and we wanted nine" was not written down, as in the third cut. That sentence's voice file, written down
+  alone by the same recognition, has the word, so it is a miss of the recognition in the whole cut. "git" was
+  written down right from the third cut, which has the same voice file there. A person still has to hear both.
+- **What that check changed.** The first render of the third cut had "the A.I.'s code" and "The A.I.'s first answer":
   the voice spelled the letters out, and the recognition wrote "A, I, S". Both sentences are now made from "AI's",
   which it writes down as "AI's". "virtax" was heard as "Verdax"; with a capital letter the voice says a harder t
-  ("Vertax"), so the three sentences with the name are made from "Virtax". The subtitles did not change.
-- **The pauses.** Between each two of the film's 44 sentences, the silence in the cut's sound is at least 0.45 s,
+  ("Vertax"), so the sentences with the name are made from "Virtax". The subtitles did not change.
+- **The pauses.** Between each two of the film's 46 sentences, the silence in the cut's sound is at least 0.45 s,
   except twice in the opening, where a sound effect plays between two sentences and 0.21 s are silent.
 - **Not checked:** how it sounds to a person (the loudness was measured, -19.1 LUFS; nobody listened), and the
   motion at full speed (frames were looked at, not the film).

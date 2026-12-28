@@ -115,8 +115,8 @@
         <div class="wt-say" id="ho-line"><span class="ho-a">Every version</span><br /><span class="ho-a">counts as hostile.</span></div>
       </div>
     </div>
-    <div class="wt-origin">drawing · golden path 3 ran on virtax on 24 December 2026: 51 of 51 checks, in each of two runs</div>
-    <div class="wt-view behind"><i></i>behind it</div>
+    <div id="ho-origin" class="wt-origin">drawing · golden path 3 ran on virtax on 24 December 2026: 51 of 51 checks, in each of two runs</div>
+    <div id="ho-view" class="wt-view behind"><i></i>behind it</div>
   </div>
   <script>
     (() => {
@@ -124,6 +124,8 @@
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("hostile");
       tl.fromTo("#ho-earth", { y: 850 }, { y: 0, duration: 0.9, ease: "power3.inOut" }, 0);
+      // what rises with the ground passes where the line of origin and the view's name stand: they come when it stands
+      tl.fromTo("#ho-origin, #ho-view", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.9);
 
       // "... so every version counts as hostile": one machine turns red at its edge, and reaches for another person's rows.
       const TURN = S.a1.at + 2.8;

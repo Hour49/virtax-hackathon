@@ -1,6 +1,6 @@
 // Written by tools/film.py place from film.json and the voice: when each scene and each sentence begins.
 window.FILM = {
-  "length": 177.2,
+  "length": 178.0,
   "scenes": {
     "hook": {
       "start": 0.0,
@@ -52,7 +52,7 @@ window.FILM = {
     },
     "keep": {
       "start": 34.0,
-      "length": 15,
+      "length": 13.4,
       "said": {
         "k1": {
           "at": 0.4,
@@ -73,7 +73,7 @@ window.FILM = {
       }
     },
     "release": {
-      "start": 49.0,
+      "start": 47.4,
       "length": 9.4,
       "said": {
         "n1": {
@@ -87,7 +87,7 @@ window.FILM = {
       }
     },
     "snapshot": {
-      "start": 58.4,
+      "start": 56.8,
       "length": 7.5,
       "said": {
         "s1": {
@@ -101,7 +101,7 @@ window.FILM = {
       }
     },
     "worlds": {
-      "start": 65.9,
+      "start": 64.3,
       "length": 11,
       "said": {
         "f1": {
@@ -119,7 +119,7 @@ window.FILM = {
       }
     },
     "ends": {
-      "start": 76.9,
+      "start": 75.3,
       "length": 17.6,
       "said": {
         "e1": {
@@ -141,7 +141,7 @@ window.FILM = {
       }
     },
     "switch": {
-      "start": 94.5,
+      "start": 92.9,
       "length": 21,
       "said": {
         "x1": {
@@ -163,7 +163,7 @@ window.FILM = {
       }
     },
     "hostile": {
-      "start": 115.5,
+      "start": 113.9,
       "length": 12,
       "said": {
         "a1": {
@@ -177,7 +177,7 @@ window.FILM = {
       }
     },
     "kill": {
-      "start": 127.5,
+      "start": 125.9,
       "length": 15,
       "said": {
         "c1": {
@@ -199,7 +199,7 @@ window.FILM = {
       }
     },
     "mark": {
-      "start": 142.5,
+      "start": 140.9,
       "length": 5,
       "said": {
         "m1": {
@@ -213,8 +213,8 @@ window.FILM = {
       }
     },
     "platform": {
-      "start": 147.5,
-      "length": 11.6,
+      "start": 145.9,
+      "length": 14,
       "said": {
         "p1": {
           "at": 0.4,
@@ -225,13 +225,21 @@ window.FILM = {
           "end": 6.776
         },
         "p3": {
-          "at": 7.676,
-          "end": 10.097
+          "at": 7.526,
+          "end": 8.429
+        },
+        "p4": {
+          "at": 8.879,
+          "end": 11.522
+        },
+        "p5": {
+          "at": 11.972,
+          "end": 13.237
         }
       }
     },
     "against": {
-      "start": 159.1,
+      "start": 159.9,
       "length": 12.9,
       "said": {
         "g1": {
@@ -249,7 +257,7 @@ window.FILM = {
       }
     },
     "end": {
-      "start": 172.0,
+      "start": 172.8,
       "length": 5.2,
       "said": {
         "z1": {

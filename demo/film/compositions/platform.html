@@ -2,21 +2,34 @@
      and on 28 December 2026 the real AI built three wishes for it, each at the first try
      (evidence/team-app-wishes/README.md). The two pictures are that run's own, of the wish "busy-people": the People
      page before, and with the AI's code (evidence/team-app-wishes/pictures/busy-people-before.png and -after.png).
-     The first window shows its whole page for a second and is then enlarged to the first person of the first column,
+     The first window stands large in the middle of the picture until the second comes, and then goes to its place.
+     It shows its whole page for a second and is then enlarged to the first person of the first column,
      Emeka Strand; the second window shows the same person in the page with the wish, where "5 open, 1 late" stands
-     under his name, at the same size; during the last sentence that page moves down its list by one person.
+     under his name, at the same size; during the last three sentences that page moves down its list by one person.
      Nothing is drawn on either picture. The wish's words are ours, the people are invented, and it
-     ran in containers, with fakes for virtax and the database: nobody said yes to this version, and nothing of this
-     app has run on virtax (docs/KNOWN.md). -->
+     ran in containers, with fakes for virtax and the database: nobody said yes to this version, and the line of
+     origin says where the pictures are from. On virtax the app ran twice on 28 December 2026: the first run failed
+     at the first page by a mistake of ours (9 checks, 7 failed), the second passed with another wish, "waiting-for"
+     (30 checks behind the pages and 32 in Chromium, 0 failed): evidence/team-app-wishes/README.md, "On virtax".
+     The voice says both, in the orchestrator's words. -->
 <template>
   <style>
     #root {
       position: absolute;
       inset: 0;
     }
-    .pf-win {
+    /* a window with its name under it: they move as one */
+    .pf-g {
       position: absolute;
       top: 250px;
+      width: 840px;
+      height: 660px;
+      transform-origin: 50% 0%;
+    }
+    .pf-win {
+      position: absolute;
+      top: 0;
+      left: 0;
       width: 840px;
       height: 588px;
       border-radius: 12px;
@@ -30,15 +43,17 @@
       width: 1440px;
       transform-origin: 0 0;
     }
-    #pf-before {
+    #pf-g-before {
       left: 96px;
     }
-    #pf-after {
+    #pf-g-after {
       left: 984px;
     }
     .pf-name {
       position: absolute;
-      top: 858px;
+      left: 0;
+      top: 608px;
+      white-space: nowrap;
       font-size: 32px;
       font-weight: 700;
       color: var(--on-sky);
@@ -72,10 +87,14 @@
     <div class="wt-strip" id="pf-strip">
       On the People page, show me next to each person how many open tasks they have and how many of those are late …
     </div>
-    <div class="pf-win" id="pf-before"><img src="assets/pages/tidewater/people-before.png" alt="" /></div>
-    <div class="pf-win" id="pf-after"><img src="assets/pages/tidewater/people-after.png" alt="" /></div>
-    <div class="pf-name" id="pf-name-before" style="left: 96px">before</div>
-    <div class="pf-name" id="pf-name-after" style="left: 984px">with the wish <small>· the AI’s first answer</small></div>
+    <div class="pf-g" id="pf-g-before">
+      <div class="pf-win" id="pf-before"><img src="assets/pages/tidewater/people-before.png" alt="" /></div>
+      <div class="pf-name" id="pf-name-before">before</div>
+    </div>
+    <div class="pf-g" id="pf-g-after">
+      <div class="pf-win" id="pf-after"><img src="assets/pages/tidewater/people-after.png" alt="" /></div>
+      <div class="pf-name" id="pf-name-after">with the wish <small>· the AI’s first answer</small></div>
+    </div>
     <div id="pf-earth" class="wt-earth wt-floor"></div>
     <div class="wt-origin">recorded pages, enlarged · Tidewater, our second app, 28 December 2026 · the wish’s words are ours · in containers, with a fake virtax</div>
     <div class="wt-view"><i></i>what you see</div>
@@ -91,7 +110,10 @@
       // Back above the ground: the line goes down, and the second app's page stands behind it already.
       tl.fromTo("#pf-earth", { y: -850 }, { y: 0, duration: 0.7, ease: "power3.inOut" }, 0);
       tl.fromTo(".pf-a", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, stagger: 0.35, ease: "power2.out" }, 0.25);
-      tl.fromTo("#pf-name-before", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.8);
+      // Alone, the first window stands in the middle, 1.15 times its size (its lower edge just above the ground).
+      const SPLIT = S.p2.at + 0.3;
+      tl.fromTo("#pf-g-before", { x: 444, scale: 1.15 }, { x: 0, scale: 1, duration: 0.8, ease: "power3.inOut" }, SPLIT);
+      tl.fromTo("#pf-name-before", { opacity: 0 }, { opacity: 1, duration: 0.3 }, SPLIT + 0.7);
       // "A second app runs from a package": its whole page for a second, then close to one person of the list
       const NEAR = S.p1.at + 1.3;
       tl.fromTo("#pf-before img", { scale: WHOLE, x: 0, y: 0 }, { ...close(225), duration: 1.3, ease: "power2.inOut" }, NEAR);
@@ -103,11 +125,11 @@
         S.p2.at - 0.3,
       );
       tl.set("#pf-after img", close(123), 0);
-      tl.fromTo("#pf-after", { opacity: 0, x: -130 }, { opacity: 1, x: 0, duration: 0.75, ease: "power3.out" }, S.p2.at + 0.4);
-      tl.fromTo("#pf-name-after", { opacity: 0 }, { opacity: 1, duration: 0.3 }, S.p2.at + 1.0);
-      // "In containers so far, not on virtax": the page with the wish moves down its list by one person (122 px of the
+      tl.fromTo("#pf-g-after", { opacity: 0, x: 220 }, { opacity: 1, x: 0, duration: 0.8, ease: "power3.out" }, SPLIT + 0.1);
+      tl.fromTo("#pf-name-after", { opacity: 0 }, { opacity: 1, duration: 0.3 }, SPLIT + 0.7);
+      // "In containers. On virtax, one run failed, by our mistake. Then another wish passed.": the page with the wish moves down its list by one person (122 px of the
       // page), so that the next people's lines are seen too. The page before stays where it is.
-      tl.to("#pf-after img", { y: -245 * CLOSE, duration: 2.6, ease: "power1.inOut" }, S.p3.at - 0.2);
+      tl.to("#pf-after img", { y: -245 * CLOSE, duration: S.p5.at - S.p3.at + 0.2, ease: "power1.inOut" }, S.p3.at - 0.2);
       tl.set({}, {}, WT.length("platform"));
       window.__timelines["platform"] = tl;
     })();

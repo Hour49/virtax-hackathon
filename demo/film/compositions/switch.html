@@ -5,8 +5,9 @@
      its title line leaves the picture at the top and its lower strip goes behind the ground; for the last sentence
      it stands whole again, with the strip's count of saves. Below the line: the ten steps that the switch had in that run, as
      its code named them at e158c5e6 (crates/updates/src/switch/steps.rs), in their order. The run stored no time
-     for a step, and the row says so: the steps are lit one after the other so that "switch" is lit when the take's
-     own strip changes from "release-1" to "release-2" (4.9 s into this shot), and that is all the row claims. -->
+     for a step, and the row says so: the steps are lit one after the other, the name of the lit one large above
+     the row, so that "switch" is lit when the take's own strip changes from "release-1" to "release-2" (4.9 s
+     into this shot), and that is all the row claims. -->
 <template>
   <style>
     #root {
@@ -29,7 +30,7 @@
     #sw-steps {
       position: absolute;
       left: 80px;
-      top: 858px;
+      top: 870px;
       width: 1760px;
       display: flex;
       justify-content: space-between;
@@ -58,10 +59,22 @@
       border-radius: 3px;
       background: var(--on-earth);
     }
+    /* the name of the step that is lit, once and large, above its place in the row */
+    .sw-now {
+      position: absolute;
+      top: 818px;
+      font-size: 42px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: var(--on-earth);
+      white-space: nowrap;
+      z-index: 7;
+    }
     #sw-what {
       position: absolute;
       left: 80px;
-      top: 824px;
+      top: 922px;
       font-size: 22px;
       font-weight: 500;
       color: var(--on-earth-quiet);
@@ -84,20 +97,29 @@
     (() => {
       const tl = gsap.timeline({ paused: true });
       const S = WT.said("switch");
-      // The take's strip shows "release-2" from 4.9 s into the shot. The steps are lit in their order, each large
-      // while it is lit, so that "switch" is lit at that moment; the two after the mark follow it.
+      // The take's strip shows "release-2" from 4.9 s into the shot. The steps are lit in their order, the lit
+      // one's name large above the row, so that "switch" is lit at that moment; the two after the mark follow it.
       const FLIP = 4.9;
-      const EACH = 0.32;
+      const EACH = 0.36;
+      const row = document.getElementById("sw-steps");
       const steps = gsap.utils.toArray("#sw-steps i");
       steps.forEach((step, i) => {
-        const at = i < 7 ? FLIP - (7 - i) * EACH : i === 7 ? FLIP : FLIP + 1.0 + (i - 8) * 0.45;
-        const lit = i === 7 ? 1.0 : i === 9 ? 0.9 : i === 8 ? 0.45 : EACH;
-        const from = i < 3 ? "0% 50%" : i > 7 ? "100% 50%" : "50% 50%";
-        tl.set(step, { backgroundColor: "#2a2e55", color: "#8f96bd", scale: 1, zIndex: 0, transformOrigin: from }, 0);
-        tl.set(step, { zIndex: 2 }, at);
-        tl.to(step, { backgroundColor: "#6fb1f7", color: "#1b2340", scale: 1.7, duration: 0.1, ease: "power2.out" }, at);
-        tl.to(step, { backgroundColor: "#383d6b", color: "#eceffa", scale: 1, duration: 0.14, ease: "power2.in" }, at + lit);
-        tl.set(step, { zIndex: 0 }, at + lit + 0.14);
+        const at = i < 7 ? FLIP - (7 - i) * EACH : i === 7 ? FLIP : FLIP + 1.0 + (i - 8) * 0.5;
+        const lit = i === 7 ? 1.0 : i === 9 ? 1.0 : i === 8 ? 0.5 : EACH;
+        tl.set(step, { backgroundColor: "#2a2e55", color: "#8f96bd" }, 0);
+        tl.to(step, { backgroundColor: "#6fb1f7", color: "#1b2340", duration: 0.08, ease: "power2.out" }, at);
+        tl.to(step, { backgroundColor: "#383d6b", duration: 0.14, ease: "power2.in" }, at + lit);
+        tl.set(step, { color: "#eceffa" }, at + lit + 0.07); // at once, so that the word is never grey on grey
+        // its name, large: above the step, and never outside the row's width
+        const name = document.createElement("div");
+        name.className = "sw-now";
+        name.textContent = step.textContent;
+        row.parentNode.insertBefore(name, row);
+        const middle = row.offsetLeft + step.offsetLeft + step.offsetWidth / 2;
+        const left = Math.min(Math.max(middle - name.offsetWidth / 2, 80), 1840 - name.offsetWidth);
+        gsap.set(name, { left: Math.round(left), opacity: 0 });
+        tl.set(name, { opacity: 1 }, at);
+        tl.set(name, { opacity: 0 }, at + lit);
       });
       tl.fromTo("#sw-mark", { scaleY: 0.3, opacity: 0.4 }, { scaleY: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, FLIP + 0.9);
 
