@@ -37,8 +37,11 @@ It is the first run in which release 2 names its renamed label (#144), and it co
   a 502, as in runs 8, 10 and 11. The comparison said "looks different", so the yes was the owner's.
 - **What failed.** `parent-2` opened their page at 11:16:29, before the switch, while the wishes were tested, and got the 503 after 6,665 ms. A look at the database beside it took 5,875 ms. Nothing in `control` waited: the ledger 10 ms at most,
   and its own threads were not late. One more page took 4.8 s soon after, and one 2.2 s. The tests noticed the slow database too and were done again later.
-- **Why the database was slow is not proven.** In the 8 seconds from 11:16:28 on, at least one program on this desktop waited for memory (6.9 s of them) and for the disk (7.0 s) nearly all the time, and our look at the load, due every 2 seconds, came after
-  8 (`-load.txt`). That would fit if the VM with virtax in it was among those that waited, but nobody measured that. In the files of runs 14, 15 and 16 the longest such wait in one look is 1.0 s. Which program took the memory, we don't know. There were 10.8 GB available at the start.
+- **Why the database was slow is not proven, but the whole VM seems to have stood still.** A look at the VM's memory runs inside it once a second. It has a gap from 11:16:29.7 to 11:16:35.4 (5.7 s), just when the
+  database was asked, and one of 3.3 s from 11:16:48.9, when the other slow look at the database (3,217 ms) was under way (`-memory.txt`, `-waits.txt`). In the 16 runs before, the longest such gap is 2.4 s. This desktop waited in the same
+  seconds: in the 8 from 11:16:28 on, at least one program waited for memory for 6.9 s and for the disk for 7.0 s, and our look at the load, due every 2 seconds, came after 8 (`-load.txt`). In the files of runs 14, 15 and 16 the longest
+  such wait in one look is 0.5 s for memory and 1.0 s for the disk. What this doesn't prove: the look inside the VM asks virtax too, so virtax alone may have hung. And no file says why the VM would have waited, or which program took the memory. There were 10.8 GB
+  available at the start. (Tudor's agent found the gaps, in the review of #473.)
 - **This is not the cause of run 12.** There a data request waited for our ledger. Here the ledger was quick.
 - **Saves:** 33 were answered with "saved", and each is in the database once. None was refused or given back, eleven came during the switch. No rule broken in 194 pages with messages, 1,931 times a finished save had to be on one, 290 of them
   across the switch (`-history.txt`).
