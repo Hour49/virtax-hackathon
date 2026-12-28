@@ -74,6 +74,7 @@ A contract is one JSON file, written by the app's owner. A release names it by i
 - `id` is a field that everybody has and nobody lists. `"number"`: we count, and the app can't choose. `"word"`, such as `team-north`: such rows come only from the data of the package, and no operation creates one.
 - **Types:** `text` (`min`, `max` in bytes, `max` at most 16,384), `whole` (`min`, `max`), `yes_no`, `day` (`2026-12-23`), `time` (`2026-12-23T12:00:00Z`), `one_of` (`values`), `ref` (`to`). `"optional": true` allows `null`.
 - The texts of one row have at most 72 KiB together.
+- **One group for each row:** at most one field of a table leads to the groups, and the table of the groups has none.
 - `unique`: fields of which each combination may be there once. A save that breaks it is refused, and no `update` changes such a field.
 
 ## Rights: `who`
@@ -85,6 +86,9 @@ A contract is one JSON file, written by the app's owner. A release names it by i
 
 `"who"` can also be a list: then one of them is enough. In a read it decides about each row, and a row that doesn't fit is left out as if it weren't there. In a save it comes before the record of repeated saves.
 
+- **An `update` doesn't change a field that gives the right to it.** Otherwise the same save again would be refused after the first one counted.
+- **Nobody changes their own role.** An update of the role in the table of `scope` needs the right of a group, and `{"not_me": "row.<the person>"}` in `must`.
+
 ## Saves
 
 - **Values** in `set`: `person`, `now`, `{"is": <a fixed value>}`, `input.<field>`, `row.<field>` (the row as it is before an `update`, or the new one in `also`), and **one step along a `ref`** of the input: `input.project.team`. So a new row gets its team from its project, and the version can't choose it.
@@ -92,7 +96,8 @@ A contract is one JSON file, written by the app's owner. A release names it by i
 - **`insert`:** `input` and `set` together have every field of the table once. What is in `input` is written as it is.
 - **`update`:** the body has `id` too. `input` and `set` are the fields that change. With `saw`, the body has `from`, and the save is answered with 409 if this field has another value by now.
 - **`must`:** `{"member": <value>, "of": <group>, "roles": [...]}` (`null` is fine if the field is optional), `{"not_me": <value>}`, `{"later": [<value>, <value>]}`. They come after the record of repeated saves, and after the look at `saw`. `null` is fine in all three.
-- **`also`:** one more new row in the same transaction.
+- **`also`:** one more new row in the same transaction. It has a field set to `person` and one set to `now` too: one person makes at most 500 such rows in 24 hours in one table, with 72 KiB of text, and the whole save is refused after that.
+- **The answer of a save has every field of the row,** also one that no list shows. So whoever may save a row may see all of it.
 - A table with an `insert` needs a field that is set to `person` and one that is set to `now`: `insert` counts what a person has made in 24 hours by them, 50 rows and 72 KiB of text for each table.
 - There is no delete.
 
@@ -102,7 +107,9 @@ A contract is one JSON file, written by the app's owner. A release names it by i
 
 ## The data of the package
 
-`{"version": 1, "now": "2026-12-23T12:00:00Z", "tables": {"people": [{"id": "person-1", "name": "..."}], "tasks": [{"id": 1, ...}]}}`. Every field is written out, optional ones as `null`. The rules on types, `ref` and `unique` hold for it too.
+`{"version": 1, "now": "2026-12-23T12:00:00Z", "tables": {"people": [{"id": "person-1", "name": "..."}], "tasks": [{"id": 1, ...}]}}`. Every field is written out, optional ones as `null`. The rules on types, `ref` and `unique` hold for it too, and a row is in the same group as every row that it hangs on.
+
+**The live database keeps the hash of the `contract.json` that it was made for.** With another file, `control` doesn't start: the tables would not fit, or new rights would count without a word.
 
 ## The next contract (second step, not begun)
 

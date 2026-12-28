@@ -11,6 +11,10 @@ use crate::time::{TextTime, Time};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+/// The rows of `also` that one person may make in 24 hours in one table. An update makes no other row, so without this
+/// one page could fill the table and push everybody's history out of a list.
+const MOST_ALSO: usize = 500;
+
 /// The rows that decide about a save.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Needs {
@@ -31,19 +35,37 @@ pub struct Facts {
     pub roles: Roles,
 }
 
+/// A row to make, without its id.
+#[derive(Debug, Clone, PartialEq)]
+pub struct New {
+    pub table: Word,
+    pub row: Row,
+    /// By these two fields the store finds what this person has made lately in this table.
+    pub made_by: Word,
+    pub made_at: Word,
+    /// The text in it.
+    size: usize,
+    /// How many rows one person may make in 24 hours.
+    most: usize,
+}
+
+impl New {
+    /// May this person make one more? `before` is what they made in this table in the last 24 hours: how many rows,
+    /// and how much text.
+    pub fn has_room(&self, before: (usize, usize)) -> bool {
+        before.0 < self.most && before.1 + self.size <= MOST_SENT_TEXT
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Plan {
-    /// The new row, without its id. `made_by` and `made_at` are the fields by which the store finds what this person
-    /// has made lately, and `size` is the text in the new row.
-    Insert {
-        table: Word,
-        row: Row,
-        made_by: Word,
-        made_at: Word,
-        size: usize,
-    },
+    Insert(New),
     /// The fields that change.
-    Update { table: Word, id: Value, fields: Row },
+    Update {
+        table: Word,
+        id: Value,
+        fields: Row,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,19 +215,8 @@ impl Write {
             }),
             (Does::Update { .. }, None) => Err(NotDone::AgainstTheRules),
             (Does::Insert, _) => {
-                let set_to = |source: &Source| {
-                    let field = self.set.iter().find(|(_, one)| *one == source);
-                    field
-                        .map(|(field, _)| field.clone())
-                        .ok_or(NotDone::AgainstTheRules)
-                };
-                Ok(Plan::Insert {
-                    made_by: set_to(&Source::Person)?,
-                    made_at: set_to(&Source::Now)?,
-                    size: contract.size(&table, fields.keys().map(String::as_str), &fields),
-                    row: fields,
-                    table,
-                })
+                let new = contract.new_row(&table, &self.set, fields, MOST_SENT)?;
+                Ok(Plan::Insert(new))
             }
         }
     }
@@ -213,13 +224,16 @@ impl Write {
     /// The second new row, if there is one. `row` is the first one as it is after the change.
     pub fn also(
         &self,
+        contract: &Contract,
         asked: &Asked,
         facts: &Facts,
         row: &Row,
         person: &PersonId,
         now: Time,
-    ) -> Option<(&Word, Row)> {
-        let also = self.also.as_ref()?;
+    ) -> Result<Option<New>, NotDone> {
+        let Some(also) = &self.also else {
+            return Ok(None);
+        };
         let row = Some(row);
         let from = From {
             asked,
@@ -228,7 +242,8 @@ impl Write {
             person,
             now,
         };
-        Some((&also.table, from.all(&also.set)))
+        let new = contract.new_row(&also.table, &also.set, from.all(&also.set), MOST_ALSO)?;
+        Ok(Some(new))
     }
 }
 
@@ -248,7 +263,34 @@ fn holds(must: &Must, from: &From<'_>) -> bool {
     }
 }
 
+/// The field that is set to `person`, and the one that is set to `now`. `check` refuses a new row without them.
+pub fn who_and_when(set: &BTreeMap<Word, Source>) -> Option<(&Word, &Word)> {
+    let field = |source: &Source| {
+        let mut set = set.iter();
+        set.find(|(_, one)| *one == source).map(|(field, _)| field)
+    };
+    field(&Source::Person).zip(field(&Source::Now))
+}
+
 impl Contract {
+    fn new_row(
+        &self,
+        table: &Word,
+        set: &BTreeMap<Word, Source>,
+        row: Row,
+        most: usize,
+    ) -> Result<New, NotDone> {
+        let (made_by, made_at) = who_and_when(set).ok_or(NotDone::AgainstTheRules)?;
+        Ok(New {
+            table: table.clone(),
+            made_by: made_by.clone(),
+            made_at: made_at.clone(),
+            size: self.size(table, row.keys().map(String::as_str), &row),
+            most,
+            row,
+        })
+    }
+
     /// The text in these fields, in bytes: only what somebody typed counts.
     pub fn size<'a>(
         &self,
@@ -268,10 +310,4 @@ impl Contract {
         let texts = texts.filter_map(|name| row.get(name)?.as_str());
         texts.map(str::len).sum()
     }
-}
-
-/// May this person make one more row? `before` is what they made in this table in the last 24 hours: how many rows,
-/// and how much text.
-pub fn has_room(before: (usize, usize), size: usize) -> bool {
-    before.0 < MOST_SENT && before.1 + size <= MOST_SENT_TEXT
 }

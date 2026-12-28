@@ -5,11 +5,9 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use yours_core::access::Refusal;
-use yours_core::app::{
-    Asked, Contract, Data, Facts, NotDone, PEOPLE, Plan, Roles, Row, Word, has_room,
-};
+use yours_core::app::{Asked, Contract, Data, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Word};
 use yours_core::formats::class_app_v1::SENDER_SECONDS;
-use yours_core::ids::PersonId;
+use yours_core::ids::{Hash, PersonId};
 use yours_core::ports::live::DataError;
 use yours_core::time::{TextTime, Time};
 
@@ -32,6 +30,13 @@ fn place(row: &Row) -> (u64, String) {
     (number, word.to_owned())
 }
 
+fn why_not(not_done: NotDone) -> DataError {
+    match not_done {
+        NotDone::AgainstTheRules => REFUSED,
+        NotDone::Changed => DataError::Changed,
+    }
+}
+
 impl AppRows {
     pub fn new(contract: Arc<Contract>, data: &Data) -> Self {
         let tables = contract.tables.keys();
@@ -40,6 +45,10 @@ impl AppRows {
             tables: tables.collect(),
             contract,
         }
+    }
+
+    pub fn contract_hash(&self) -> Hash {
+        self.contract.hash()
     }
 
     fn rows(&self, table: &str) -> &[Row] {
@@ -130,24 +139,9 @@ impl AppRows {
         let contract = self.contract.clone();
         let write = contract.write(asked).ok_or(REFUSED)?;
         let plan = write.plan(&contract, asked, facts, person, now);
-        let plan = plan.map_err(|not_done| match not_done {
-            NotDone::AgainstTheRules => REFUSED,
-            NotDone::Changed => DataError::Changed,
-        })?;
+        let plan = plan.map_err(why_not)?;
         let row = match plan {
-            Plan::Insert {
-                table,
-                row,
-                made_by,
-                made_at,
-                size,
-            } => {
-                let before = self.made_lately(person, (&table, &made_by, &made_at), now);
-                if !has_room(before, size) {
-                    return Err(REFUSED);
-                }
-                self.insert(&table, row)?
-            }
+            Plan::Insert(new) => self.insert(person, new, now)?,
             Plan::Update {
                 table,
                 id: its,
@@ -160,15 +154,20 @@ impl AppRows {
                 row.clone()
             }
         };
-        if let Some((table, also)) = write.also(asked, facts, &row, person, now) {
-            self.insert(table, also)?;
+        let also = write.also(&contract, asked, facts, &row, person, now);
+        if let Some(also) = also.map_err(why_not)? {
+            self.insert(person, also, now)?;
         }
         Ok(Value::Object(row))
     }
 
-    fn insert(&mut self, table: &Word, mut row: Row) -> Result<Row, DataError> {
-        let unique = &self.contract.table(table).ok_or(REFUSED)?.unique;
-        let rows = self.tables.entry(table.clone()).or_default();
+    fn insert(&mut self, person: &PersonId, new: New, now: Time) -> Result<Row, DataError> {
+        if !new.has_room(self.made_lately(person, &new, now)) {
+            return Err(REFUSED);
+        }
+        let New { table, mut row, .. } = new;
+        let unique = &self.contract.table(&table).ok_or(REFUSED)?.unique;
+        let rows = self.tables.entry(table).or_default();
         let is_the_same = |other: &Row| {
             let mut unique = unique.iter();
             unique.any(|fields| {
@@ -189,12 +188,8 @@ impl AppRows {
         Ok(row)
     }
 
-    fn made_lately(
-        &self,
-        person: &PersonId,
-        (table, by, at): (&Word, &Word, &Word),
-        now: Time,
-    ) -> (usize, usize) {
+    fn made_lately(&self, person: &PersonId, new: &New, now: Time) -> (usize, usize) {
+        let (table, by, at) = (&new.table, &new.made_by, &new.made_at);
         let is_lately = |row: &&Row| {
             let at = row.get(at.as_str()).and_then(Value::as_str);
             let at = at.and_then(|at| TextTime::try_from(at.to_owned()).ok());

@@ -313,4 +313,17 @@ mod tests {
             refused
         );
     }
+
+    #[test]
+    fn a_small_record_of_a_package_has_one_address() {
+        let club = club::contract();
+        let is_known = |address: &str| {
+            let request = Request::builder().uri(address).body(Vec::new()).unwrap();
+            request::operation(&request, Some(&club)).is_ok()
+        };
+        assert!(is_known("/v1/extras/family-steps/one"));
+        for other in ["/v1//extras", "/v1extras", "//v1/extras", "/v1/extras/"] {
+            assert!(!is_known(&format!("{other}/family-steps/one")), "{other}");
+        }
+    }
 }

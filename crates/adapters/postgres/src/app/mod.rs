@@ -18,10 +18,10 @@ use sql::{as_text, parameters};
 use std::collections::BTreeMap;
 use yours_core::access::{Arrived, Refusal, Role, Trial};
 use yours_core::app::{
-    AppRead, AppWrite, Asked, Facts, NotDone, PEOPLE, Plan, Roles, Row, Word, has_room,
+    AppRead, AppWrite, Asked, Facts, New, NotDone, PEOPLE, Plan, Roles, Row, Word,
 };
 use yours_core::formats::class_app_v1::{MOST_LIST_TEXT, Read, SENDER_SECONDS, Write as Record};
-use yours_core::ids::{PersonId, SaveStep};
+use yours_core::ids::{Hash, PersonId, SaveStep};
 use yours_core::ports::live::{DataError, Gate, Saved, StoreError};
 use yours_core::time::{TextTime, Time};
 
@@ -50,6 +50,16 @@ async fn roles(tx: &Tx, app: &AppSql, people: &[String]) -> Result<Roles, StoreE
 
 fn people() -> Result<Word, StoreError> {
     Word::new(PEOPLE).map_err(damaged)
+}
+
+/// The contract that `AppSql::empty_tables` wrote down.
+pub(crate) async fn made_for(tx: &Tx) -> Result<Hash, StoreError> {
+    let sql = "SELECT obj_description('app'::regnamespace, 'pg_namespace') AS contract";
+    let row = tx.row("the contract of the tables", sql, &[]).await?;
+    let row = row.ok_or_else(|| damaged("the tables have no contract"))?;
+    let hash: Option<String> = get(&row, "contract")?;
+    let hash = hash.ok_or_else(|| damaged("the tables name no contract"))?;
+    Hash::new(hash).map_err(damaged)
 }
 
 /// What this person is. `None`: nobody has this ID.
@@ -260,6 +270,13 @@ async fn allowed(
     }
 }
 
+fn why_not(not_done: NotDone) -> DataError {
+    match not_done {
+        NotDone::AgainstTheRules => AGAINST_THE_RULES,
+        NotDone::Changed => DataError::Changed,
+    }
+}
+
 /// The change with its status and answer.
 async fn change(
     tx: &Tx,
@@ -271,16 +288,11 @@ async fn change(
 ) -> Result<(i32, Value), DataError> {
     let write = app.write(asked)?;
     let plan = write.plan(&app.contract, asked, facts, person, now);
-    let plan = plan.map_err(|not_done| match not_done {
-        NotDone::AgainstTheRules => AGAINST_THE_RULES,
-        NotDone::Changed => DataError::Changed,
-    })?;
+    let plan = plan.map_err(why_not)?;
     let (status, row) = match plan {
-        Plan::Insert {
-            table, row, size, ..
-        } => {
-            check_lately(tx, app.made(asked)?, person, size, now).await?;
-            (201, insert(tx, app, &table, row).await?)
+        Plan::Insert(new) => {
+            check_lately(tx, app.made(asked)?, person, &new, now).await?;
+            (201, insert(tx, app, new).await?)
         }
         Plan::Update { id, fields, .. } => {
             let values = Value::Object(fields.clone());
@@ -294,17 +306,20 @@ async fn change(
             (200, row)
         }
     };
-    if let Some((table, also)) = write.also(asked, facts, &row, person, now) {
-        insert(tx, app, table, also).await?;
+    let also = write.also(&app.contract, asked, facts, &row, person, now);
+    if let Some(also) = also.map_err(why_not)? {
+        check_lately(tx, app.made_also(asked)?, person, &also, now).await?;
+        insert(tx, app, also).await?;
     }
     Ok((status, Value::Object(row)))
 }
 
 /// The row with its new id. Without one, there is a row that it may not stand beside.
-async fn insert(tx: &Tx, app: &AppSql, table: &Word, mut row: Row) -> Result<Row, DataError> {
+async fn insert(tx: &Tx, app: &AppSql, new: New) -> Result<Row, DataError> {
+    let New { table, mut row, .. } = new;
     let values = Value::Object(row.clone());
     let new = tx
-        .row("a new row", app.table(table)?.insert, &[&values])
+        .row("a new row", app.table(&table)?.insert, &[&values])
         .await?;
     let new = new.ok_or(AGAINST_THE_RULES)?;
     row.insert("id".to_owned(), get(&new, "id")?);
@@ -316,7 +331,7 @@ async fn check_lately(
     tx: &Tx,
     sql: &'static str,
     person: &PersonId,
-    size: usize,
+    new: &New,
     now: Time,
 ) -> Result<(), DataError> {
     // Whole seconds, so the oldest that still counts is one second younger than the limit.
@@ -327,7 +342,7 @@ async fn check_lately(
     let row = tx.row("what was made lately", sql, &params).await?;
     let row = row.ok_or_else(|| damaged("a count has no row"))?;
     let count = |column| usize::try_from(get::<i64>(&row, column)?).map_err(damaged);
-    if has_room((count("count")?, count("size")?), size) {
+    if new.has_room((count("count")?, count("size")?)) {
         Ok(())
     } else {
         Err(AGAINST_THE_RULES)

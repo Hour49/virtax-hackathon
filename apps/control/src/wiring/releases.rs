@@ -200,8 +200,9 @@ impl Found {
             return Err(damaged(format!("it is not a release of {app}")));
         }
         let schema = match package {
-            Some(package) => (package.contract.number == contract.version)
-                .then_some(package.contract_text.as_str()),
+            Some(package) => {
+                (package.contract.number == contract.version).then_some(package.contract.text())
+            }
             None => {
                 let ours = OURS.iter().find(|ours| ours.version == version);
                 ours.map(|ours| ours.schema)

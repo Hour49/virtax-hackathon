@@ -15,7 +15,7 @@ use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{Migration, MigrationId};
 use yours_core::ids::{
-    ActionId, ExtraKey, FamilyId, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
+    ActionId, ExtraKey, FamilyId, Hash, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
     SaveStep,
 };
 use yours_core::ports::app_store::AppStore;
@@ -773,6 +773,14 @@ impl Names for FakeLive {
 }
 
 impl AppStore for FakeLive {
+    fn made_for<'a>(&'a self, world: &'a World) -> Answer<'a, Hash, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Read, world, |database| {
+                Ok(database.app()?.contract_hash())
+            })
+        })
+    }
+
     fn read_app<'a>(
         &'a self,
         from: &'a Arrived,

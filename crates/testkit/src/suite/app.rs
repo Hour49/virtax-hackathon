@@ -62,8 +62,10 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         text_that_looks_like_sql_is_only_text
         a_person_makes_at_most_50_rows_a_day
         a_person_makes_at_most_72_kib_of_text_a_day
+        a_person_makes_at_most_500_second_rows_a_day
         a_long_list_has_the_newest_rows_or_is_refused
         worlds_do_not_see_each_other
+        a_world_knows_the_contract_that_it_was_made_for
         somebody_we_do_not_know_gets_nothing
     }
 }
@@ -681,6 +683,26 @@ async fn a_person_makes_at_most_72_kib_of_text_a_day(it: Setup) {
     assert_eq!(it.saves("ada", &report("a".to_owned())).await, Err(REFUSED));
 }
 
+/// An update makes no row of its own, but the one that comes with it stays: `log` here.
+async fn a_person_makes_at_most_500_second_rows_a_day(it: Setup) {
+    let now = school_time();
+    let ada = |seconds: u64| Visitor::new("ada").at(at(now.seconds() + seconds));
+    let there_and_back = [state(1, "played", "lost"), state(1, "lost", "played")];
+    for (number, change) in (0..500).zip(there_and_back.iter().cycle()) {
+        it.save(&ada(number), change).await.unwrap();
+    }
+    let [one_more, _] = &there_and_back;
+    assert_eq!(it.save(&ada(500), one_more).await, Err(REFUSED));
+    // Nothing of it counts, and others go on.
+    assert_eq!(it.ids("bo", "log.list").await, [498, 499, 500]);
+    it.save(&Visitor::new("bo").at(at(now.seconds() + 500)), one_more)
+        .await
+        .unwrap();
+    const DAY: u64 = 24 * 60 * 60;
+    let [_, back] = &there_and_back;
+    it.save(&ada(DAY), back).await.unwrap();
+}
+
 async fn a_long_list_has_the_newest_rows_or_is_refused(it: Setup) {
     // `log.list` has three rows at most.
     for (from, to) in [
@@ -719,6 +741,13 @@ async fn worlds_do_not_see_each_other(it: Setup) {
     assert_eq!(it.ids("ada", "games.list").await, [4, 1, 3]);
     let seen = it.read(&there, &list("games.list", &[])).await.unwrap();
     assert_eq!(ids(seen["items"].as_array().unwrap()), [4, 1, 3, 5]);
+}
+
+async fn a_world_knows_the_contract_that_it_was_made_for(it: Setup) {
+    for world in [&World::Live, &it.test_world] {
+        let made_for = it.app.made_for(world).await;
+        assert_eq!(made_for, Ok(club::contract().hash()));
+    }
 }
 
 async fn somebody_we_do_not_know_gets_nothing(it: Setup) {

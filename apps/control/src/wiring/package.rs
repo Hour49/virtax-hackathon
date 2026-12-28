@@ -10,15 +10,13 @@ use std::sync::Arc;
 use yours_adapter_postgres::app::AppSeed;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::access::Role;
-use yours_core::app::{Contract, Data, PEOPLE, Roles, Row};
+use yours_core::app::{Contract, Data, Roles, Row};
 use yours_core::ids::PersonId;
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::versions::Observations;
+use yours_core::serves::World;
 use yours_core::time::Time;
-use yours_wishes::build::{Package, Somebody};
-
-/// The fields in which people write what something is called. No name in a check may be one of these texts.
-const TITLES: [&str; 2] = ["name", "title"];
+use yours_wishes::build::Package;
 
 /// It fits together: the data have the tables of the contract, and each person is somebody in it.
 #[derive(Debug, Clone)]
@@ -26,7 +24,6 @@ pub struct AppPackage {
     pub contract: Arc<Contract>,
     pub data: Arc<Data>,
     /// The files as they are, for the questions to the AI.
-    pub contract_text: String,
     data_text: String,
     /// `names.json`: what the app calls things before any wish.
     pub names: String,
@@ -38,6 +35,16 @@ pub struct AppPackage {
 pub struct Hosted {
     pub package: Arc<AppPackage>,
     pub store: Arc<dyn AppStore>,
+}
+
+impl Hosted {
+    /// The live database was made for one contract. With another file there now, the start ends here.
+    pub async fn fits_its_database(&self) -> Result<(), WiringError> {
+        let made_for = self.store.made_for(&World::Live).await;
+        let made_for = made_for.map_err(|error| not_connected("the live database")(&error))?;
+        let is_the_same = made_for == self.package.contract.hash();
+        is_the_same.then_some(()).ok_or(WiringError::OtherContract)
+    }
 }
 
 fn text(row: &Row, field: &str) -> Option<String> {
@@ -62,7 +69,6 @@ impl AppPackage {
         Ok(Self {
             contract: Arc::new(contract),
             data: Arc::new(data),
-            contract_text,
             data_text,
             names: file("names.json")?,
             about: file("about.md")?,
@@ -115,24 +121,9 @@ impl AppPackage {
 
     /// For the builder.
     pub(super) fn for_questions(&self) -> Package {
-        let people = self.people().into_iter().map(|one| Somebody {
-            id: one.id,
-            name: one.name,
-            role: one.role,
-        });
-        let tables = self.contract.tables.keys().map(|table| table.as_str());
-        let rows = tables
-            .filter(|table| *table != PEOPLE)
-            .flat_map(|table| self.data.rows(table));
-        let titles = rows.flat_map(|row| TITLES.iter().filter_map(|field| text(row, field)));
-        Package {
-            about: self.about.clone(),
-            contract: self.contract_text.clone(),
-            data: self.data_text.clone(),
-            names: self.names.clone(),
-            people: people.collect(),
-            titles: titles.collect(),
-        }
+        let texts = [self.contract.text(), &self.data_text, &self.names];
+        let texts = texts.map(str::to_owned);
+        Package::new(self.about.clone(), texts, &self.contract, &self.data)
     }
 }
 

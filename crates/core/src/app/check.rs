@@ -105,6 +105,13 @@ pub(super) fn check(contract: &Contract) -> Checked {
 fn check_table(at: &At<'_>, table: &Table) -> Checked {
     at.rule(!table.fields.is_empty(), "it has no field")?;
     at.rule(table.fields.len() <= MOST_FIELDS, "too many fields")?;
+    // Only the right to one of them would be checked. A group is its own, so it has none.
+    let is_the_group = at.contract.groups().map(Word::as_str) == Some(at.place.as_str());
+    let groups = table.fields.values().filter(|field| at.is_a_group(field));
+    at.rule(
+        groups.count() + usize::from(is_the_group) <= 1,
+        "two fields lead to a group",
+    )?;
     let mut text = 0;
     for (name, field) in &table.fields {
         at.rule(
@@ -226,15 +233,7 @@ impl At<'_> {
     }
 
     fn is_a_group(&self, field: &Field) -> bool {
-        matches!(&field.kind, Kind::Ref(to) if Some(to) == self.contract.groups())
-    }
-
-    /// The field that says to which group a row of this table belongs.
-    fn group_field<'t>(&self, table: &'t Table) -> Option<&'t Word> {
-        let mut fields = table.fields.iter();
-        fields
-            .find(|(_, field)| self.is_a_group(field))
-            .map(|(name, _)| name)
+        self.contract.is_a_group(field)
     }
 }
 
@@ -477,7 +476,7 @@ fn check_insert(at: &At<'_>, write: &Write, table: &Table) -> Checked {
         sets(&Source::Person) && sets(&Source::Now),
         "no field is set to `person`, or none to `now`",
     )?;
-    let Some(field) = at.group_field(table) else {
+    let Some(field) = at.contract.group_field(table) else {
         return at.rule(
             leads_into_groups(at, write)?.is_none(),
             "it hangs on a row of a group and has none itself",
@@ -507,7 +506,7 @@ fn leads_into_groups(at: &At<'_>, write: &Write) -> Checked<Option<Source>> {
         let Kind::Ref(to) = &at.field(&write.table, field)?.kind else {
             continue;
         };
-        if let Some(group) = at.group_field(at.table(to)?) {
+        if let Some(group) = at.contract.group_field(at.table(to)?) {
             at.rule(found.is_none(), "two fields of the input lead into groups")?;
             found = Some(Source::Along(field.clone(), group.clone()));
         }
@@ -525,10 +524,33 @@ fn check_update(at: &At<'_>, write: &Write, table: &Table) -> Checked {
         )?;
         let is_unique = table.unique.iter().flatten().any(|one| one == field);
         at.rule(!is_unique, "it changes a field in `unique`")?;
+        let gives_the_right = write
+            .who
+            .iter()
+            .any(|right| matches!(right, Right::Person(fields) if fields.contains(field)));
+        at.rule(
+            !gives_the_right,
+            "it changes the field that gives the right to it, so the same save again would be refused",
+        )?;
+        check_role_change(at, write, field)?;
     }
     at.rule(
         leads_into_groups(at, write)?.is_none(),
         "it hangs the row on one that can be of another group",
+    )
+}
+
+/// Whoever changes a role does it by the right of a group, and never their own.
+fn check_role_change(at: &At<'_>, write: &Write, field: &Word) -> Checked {
+    let scope = &at.contract.scope;
+    if write.table != scope.table || *field != scope.role {
+        return Ok(());
+    }
+    let not_me = Must::NotMe(Source::Row(scope.person.clone()));
+    let by_a_group = |right: &Right| matches!(right, Right::Group { .. });
+    at.rule(
+        write.must.contains(&not_me) && write.who.iter().all(by_a_group),
+        "somebody could change their own role",
     )
 }
 
@@ -545,6 +567,11 @@ fn check_also(at: &At<'_>, write: &Write, also: &Also) -> Checked {
     at.rule(
         also.set.keys().eq(table.fields.keys()),
         "`also` doesn't have every field",
+    )?;
+    let sets = |source: &Source| also.set.values().any(|one| one == source);
+    at.rule(
+        sets(&Source::Person) && sets(&Source::Now),
+        "no field of `also` is set to `person`, or none to `now`",
     )?;
     let row = Some(&write.table);
     Values { at, write, row }.all_fit(&also.table, &also.set)

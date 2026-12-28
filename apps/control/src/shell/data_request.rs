@@ -114,7 +114,7 @@ fn app_read(request: &Request<Vec<u8>>, app: &Contract) -> Result<AppRead, Error
         }
         return match path {
             "me.get" => Ok(AppRead::Me),
-            path => Ok(AppRead::Extra(extra(path)?)),
+            path => Ok(AppRead::Extra(extra_of_app(path)?)),
         };
     }
     let name = OperationName::new(path).map_err(|_| Error::Operation)?;
@@ -125,10 +125,12 @@ fn app_write(request: &Request<Vec<u8>>, app: &Contract) -> Result<AppWrite, Err
     let path = in_app(request, app)?;
     match *request.method() {
         Method::PUT => Ok(AppWrite::PutExtra(
-            extra(path)?,
+            extra_of_app(path)?,
             body::<Put>(request)?.value,
         )),
-        Method::DELETE if request.body().is_empty() => Ok(AppWrite::DeleteExtra(extra(path)?)),
+        Method::DELETE if request.body().is_empty() => {
+            Ok(AppWrite::DeleteExtra(extra_of_app(path)?))
+        }
         Method::POST => {
             let name = OperationName::new(path).map_err(|_| Error::Operation)?;
             app.ask_write(name, body(request)?).map_err(|_| Error::Body)
@@ -192,8 +194,13 @@ fn read(request: &Request<Vec<u8>>, path: &str) -> Result<Read, Error> {
     Ok(read)
 }
 
+/// `path` begins with a slash, as all addresses of the class app do here.
 fn extra(path: &str) -> Result<ExtraRef, Error> {
-    let path = path.strip_prefix('/').unwrap_or(path);
+    extra_of_app(path.strip_prefix('/').ok_or(Error::Operation)?)
+}
+
+/// `path` is what stands behind `/v1/`.
+fn extra_of_app(path: &str) -> Result<ExtraRef, Error> {
     let path = path.strip_prefix("extras/").ok_or(Error::Operation)?;
     let (family, key) = path.split_once('/').ok_or(Error::Operation)?;
     Ok(ExtraRef {

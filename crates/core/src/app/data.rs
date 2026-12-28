@@ -1,6 +1,6 @@
 //! `data.json`: the invented people and rows of a package, and the time of its test worlds.
 
-use super::contract::{Contract, Word};
+use super::contract::{Contract, Table, Word};
 use super::field::Kind;
 use super::{ID, PEOPLE, Row};
 use crate::formats::FormatOne;
@@ -73,8 +73,8 @@ impl Data {
         })
     }
 
-    fn ids(&self, contract: &Contract) -> Result<BTreeSet<(Word, String)>, BadData> {
-        let mut ids = BTreeSet::new();
+    fn ids(&self, contract: &Contract) -> Result<Ids, BadData> {
+        let mut ids = Ids::new();
         for (table, rows) in &self.tables {
             let Some(known) = contract.table(table) else {
                 return bad(table, "the contract has no such table");
@@ -84,7 +84,9 @@ impl Data {
                 let Some(id) = id else {
                     return bad(table, "a row has no id, or one of another type");
                 };
-                if !ids.insert((table.clone(), id.to_string())) {
+                let its_group = group(contract, known, row).cloned();
+                let before = ids.insert((table.clone(), id.to_string()), its_group);
+                if before.is_some() {
                     return bad(table, format!("the id {id} is there twice"));
                 }
             }
@@ -107,13 +109,16 @@ impl Data {
     }
 }
 
+/// Every row that is there, by its table and id, with the group that it belongs to.
+type Ids = BTreeMap<(Word, String), Option<Value>>;
+
+fn group<'a>(contract: &Contract, table: &Table, row: &'a Row) -> Option<&'a Value> {
+    let group = row.get(contract.group_field(table)?.as_str());
+    group.filter(|group| !group.is_null())
+}
+
 /// Every field once, with a value of its type, and each `ref` leads to a row.
-fn fits(
-    contract: &Contract,
-    name: &Word,
-    row: &Row,
-    ids: &BTreeSet<(Word, String)>,
-) -> Result<(), BadData> {
+fn fits(contract: &Contract, name: &Word, row: &Row, ids: &Ids) -> Result<(), BadData> {
     let place = || format!("{name} {}", row.get(ID).unwrap_or(&Value::Null));
     let Some(table) = contract.table(name) else {
         return bad(name, "the contract has no such table");
@@ -126,9 +131,15 @@ fn fits(
             return bad(place(), format!("{field} has another type"));
         }
         if let Kind::Ref(to) = &kind.kind {
-            let leads = value.is_null() || ids.contains(&(to.clone(), value.to_string()));
-            if !leads {
+            if value.is_null() {
+                continue;
+            }
+            let Some(its_group) = ids.get(&(to.clone(), value.to_string())) else {
                 return bad(place(), format!("{field} leads to no row"));
+            };
+            // Every right looks at the group of one row, so what hangs together is in one group.
+            if its_group.is_some() && its_group.as_ref() != group(contract, table, row) {
+                return bad(place(), format!("{field} leads into another group"));
             }
         }
     }

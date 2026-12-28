@@ -5,6 +5,7 @@ use super::check::{BadContract, check};
 use super::field::{Field, IdKind};
 use crate::formats::FormatOne;
 use crate::formats::release::{ContractVersion, OperationName};
+use crate::ids::Hash;
 use crate::text::{Invalid, checked_text};
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -45,6 +46,9 @@ pub struct Contract {
     pub reads: BTreeMap<OperationName, List>,
     #[serde(deserialize_with = "each_once")]
     pub writes: BTreeMap<OperationName, Write>,
+    /// The file as it is.
+    #[serde(skip)]
+    text: String,
 }
 
 /// The table that says who belongs to which group, and as what.
@@ -329,12 +333,22 @@ where
 
 impl Contract {
     pub fn read(text: &str) -> Result<Self, BadContract> {
-        let contract: Self = serde_json::from_str(text).map_err(|error| BadContract {
+        let mut contract: Self = serde_json::from_str(text).map_err(|error| BadContract {
             place: "contract".to_owned(),
             why: error.to_string(),
         })?;
         check(&contract)?;
+        text.clone_into(&mut contract.text);
         Ok(contract)
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Of the file. A release names its contract by it, and so does a database.
+    pub fn hash(&self) -> Hash {
+        Hash::of(self.text.as_bytes())
     }
 
     pub fn table(&self, name: &Word) -> Option<&Table> {
@@ -358,5 +372,17 @@ impl Contract {
             .fields
             .get(&self.scope.group)?;
         field.kind.leads_to()
+    }
+
+    pub(super) fn is_a_group(&self, field: &Field) -> bool {
+        let to = field.kind.leads_to();
+        to.is_some() && to == self.groups()
+    }
+
+    /// The field that says to which group a row of this table belongs. There is one at most.
+    pub(super) fn group_field<'t>(&self, table: &'t Table) -> Option<&'t Word> {
+        let mut fields = table.fields.iter();
+        let found = fields.find(|(_, field)| self.is_a_group(field));
+        found.map(|(name, _)| name)
     }
 }

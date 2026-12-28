@@ -7,7 +7,7 @@ use std::sync::Arc;
 use yours_core::access::Refusal;
 use yours_core::app::{
     Asked, Contract, Does, Field, IdKind, Kind, List, PEOPLE, Roles, Row, Source, Table, Word,
-    Write,
+    Write, who_and_when,
 };
 use yours_core::formats::release::OperationName;
 use yours_core::ids::PersonId;
@@ -20,6 +20,8 @@ pub struct AppSql {
     updates: BTreeMap<OperationName, &'static str>,
     /// How much a person has made lately: $1 is the person, $2 and $3 are the first and the last time that count.
     made: BTreeMap<OperationName, &'static str>,
+    /// The same for the row that comes with a save.
+    made_also: BTreeMap<OperationName, &'static str>,
     /// The roles of the people in $1.
     pub roles: &'static str,
 }
@@ -73,11 +75,19 @@ impl AppSql {
             scope.person
         );
         let (mut updates, mut made) = (BTreeMap::new(), BTreeMap::new());
+        let mut made_also = BTreeMap::new();
         for (operation, write) in &contract.writes {
             match write.does {
                 Does::Update { .. } => updates.insert(operation.clone(), update(&contract, write)),
-                Does::Insert => made.insert(operation.clone(), made_by(&contract, write)),
+                Does::Insert => {
+                    let sql = made_by(&contract, &write.table, &write.set);
+                    made.insert(operation.clone(), sql)
+                }
             };
+            if let Some(also) = &write.also {
+                let sql = made_by(&contract, &also.table, &also.set);
+                made_also.insert(operation.clone(), sql);
+            }
         }
         Self {
             tables: tables.collect(),
@@ -85,6 +95,7 @@ impl AppSql {
             roles: fixed(roles),
             updates,
             made,
+            made_also,
             contract,
         }
     }
@@ -123,6 +134,11 @@ impl AppSql {
         sql.ok_or_else(|| super::damaged("a save is no insert"))
     }
 
+    pub fn made_also(&self, asked: &Asked) -> Result<&'static str, StoreError> {
+        let sql = self.made_also.get(asked.operation()).copied();
+        sql.ok_or_else(|| super::damaged("no row comes with this save"))
+    }
+
     /// The empty tables, in a schema of their own: an app can have a table `access` too, and it is not ours.
     pub fn empty_tables(&self) -> &'static str {
         let tables = self.contract.tables.iter().map(|(table, of)| {
@@ -134,12 +150,10 @@ impl AppSql {
             let columns: Vec<_> = [id.to_owned()].into_iter().chain(fields).collect();
             format!("CREATE TABLE {} ({});\n", name(table), columns.join(", "))
         });
-        fixed(
-            ["CREATE SCHEMA app;\n".to_owned()]
-                .into_iter()
-                .chain(tables)
-                .collect(),
-        )
+        // A hash has only 0-9 and a-f.
+        let hash = self.contract.hash();
+        let schema = format!("CREATE SCHEMA app;\nCOMMENT ON SCHEMA app IS '{hash}';\n");
+        fixed([schema].into_iter().chain(tables).collect())
     }
 
     fn column(&self, field: &Word, of: &Field) -> String {
@@ -272,18 +286,13 @@ fn update(contract: &Contract, write: &Write) -> &'static str {
     ))
 }
 
-fn made_by(contract: &Contract, write: &Write) -> &'static str {
-    let field = |source: &Source| {
-        let mut set = write.set.iter();
-        set.find(|(_, one)| *one == source).map(|(field, _)| field)
-    };
-    let who_and_when = field(&Source::Person).zip(field(&Source::Now));
-    let found = who_and_when.zip(contract.table(&write.table));
+fn made_by(contract: &Contract, table: &Word, set: &BTreeMap<Word, Source>) -> &'static str {
+    let from = name(table);
+    let found = who_and_when(set).zip(contract.table(table));
     let Some(((who, when), table)) = found else {
         return "";
     };
     let size = size(table, table.fields.keys());
-    let from = name(&write.table);
     fixed(format!(
         r#"SELECT count(*) AS count, coalesce(sum({size}), 0)::bigint AS size FROM {from} r
          WHERE r."{who}" = $1::text AND r."{when}" COLLATE "C" BETWEEN $2::text AND $3::text"#
