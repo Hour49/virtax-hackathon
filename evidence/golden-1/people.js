@@ -445,6 +445,7 @@ class Person {
 
   /** Until the page says how the wish ended, without a click in between. The answer is what stands there. */
   async waitsForTheWish(wanted = READY) {
+    this.film?.marks("the wait begins");
     if (this.hasTheWidget) return this.waitsInTheWidget();
     const tab = this.wishing;
     const address = tab.url();

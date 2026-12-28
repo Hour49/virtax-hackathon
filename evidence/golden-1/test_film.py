@@ -112,6 +112,13 @@ class Marks(unittest.TestCase):
         between = ["mark 111.5 the page says: Your wish is in line\n"]
         self.assertEqual(missing("".join(["00001.jpg 100.0\n", *self.MARKS[:2], *between, *self.MARKS[2:], "end 200.0\n"])), [])
 
+    def test_a_wish_that_is_built_between_two_looks_of_the_panel_misses_nothing(self):
+        """The rehearsal of 28 December 2026, 20:06. The panel asks every 10 seconds, so it went from "in line" to "ready" and never said that we work on it."""
+        said = ["Make a wish", "the first letter", "Send", "the wait begins", "the page says: Your wish is in line", "the page says: Your wish is ready to try",
+                "Try it", "the new page stands", "Keep it", "the own app stands", "the update starts", "the tab says what became of the version",
+                "the page after the update stands"]
+        self.assertEqual(missing("".join(["00001.jpg 100.0\n", *(f"mark {101 + at} {words}\n" for at, words in enumerate(said)), "end 200.0\n"])), [])
+
     def test_a_moment_that_is_gone_or_in_the_wrong_place_is_named(self):
         for number, words in enumerate(film.MOMENTS):
             without = [*self.MARKS[:number], *self.MARKS[number + 1:]]

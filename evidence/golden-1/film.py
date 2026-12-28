@@ -12,8 +12,9 @@ import sys
 from pathlib import Path
 
 
-# In a film of a wish and an update, in this order (people.js marks them). Between them there can be others.
-MOMENTS = ["Make a wish", "the first letter", "Send", "the page says: We are working on your wish", "the page says: Your wish is ready to try", "Try it",
+# In a film of a wish and an update, in this order (people.js marks them). Between them there can be others, such as each state of the wish that the page
+# has shown: "the page says: We are working on your wish". A wish that is built quickly can skip that one.
+MOMENTS = ["Make a wish", "the first letter", "Send", "the wait begins", "the page says: Your wish is ready to try", "Try it",
            "the new page stands", "Keep it", "the own app stands", "the update starts", "the tab says what became of the version",
            "the page after the update stands"]
 
