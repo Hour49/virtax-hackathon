@@ -29,6 +29,27 @@ pub const FAMILY: &str = "the-family";
 /// In a file: what is sent from this page is work for assignment 5. That is a save of the app itself, and not a
 /// small record of a wish.
 pub const HANDS_IN: &str = "{hands in}";
+/// In a file: a message to this person, as the data service has it. It stands on the page and in no file, so nobody finds it in
+/// a question because of the files in there.
+pub const MESSAGE: &str = "{message}";
+pub const SECRET: [&str; 2] = ["Ana Mara", "0700 000 000"];
+/// The start page of an app whose names we know (`contracts/check/app-names.json`).
+pub const TASKS: &str = r#"<link rel="stylesheet" href="/app.css">
+<nav><a href="/">Assignments</a> <a href="/messages">Messages</a></nav>
+<h1>Assignments</h1>
+<p>{message}</p>
+<h2><a href="/assignment">Compare two leaves</a></h2>
+<p><span>Deadline: 30 Dec 2026, 16:00</span></p>
+"#;
+/// The other page of that app. Its form is answered with a page and not with a redirect.
+const MESSAGES: &str = r#"<h1>Messages</h1><p>{message}</p>
+<form method="post" action="/messages"><input type="hidden" name="_form_id" value="{form}">
+<label>Work <input name="text"></label><button>Send message</button></form>
+"#;
+/// It opens once, and then the app can't show it any more.
+pub const ONCE: &str = "/once";
+/// Its style file.
+pub const STYLE: &str = "h1{color:rgb(1,2,3)}";
 /// What the class app says about every refusal (`DataFailure` in its `lib/api.php`). Its machine learns no more.
 pub const REFUSED: &str =
     "The data service refused this request. Reopen the page and check your access.";
@@ -39,6 +60,8 @@ const KEY: &str = "step";
 pub struct Served {
     pub serves: Serves,
     pub files: BTreeMap<FilePath, Hash>,
+    /// Method and path.
+    pub asked: String,
 }
 
 pub struct App {
@@ -64,14 +87,19 @@ impl App {
             self.served.lock().unwrap().push(Served {
                 serves,
                 files: hashes.collect(),
+                asked: format!("{:?} {path}", visit.request.method),
             });
         }
-        let name = if path == "/" { "/home" } else { path };
-        let file = FilePath::new(format!("pages{name}.php")).unwrap();
-        let Some(text) = files.get(&file) else {
+        if path == "/app.css" {
+            return Page {
+                status: 200,
+                headers: vec![("content-type".into(), "text/css; charset=utf-8".into())],
+                body: STYLE.into(),
+            };
+        }
+        let Some(text) = self.shows(path, &files) else {
             return html(404, "no such page");
         };
-        let text = String::from_utf8(text.clone()).unwrap();
         if text.contains(THROWS) {
             return html(502, "<h1>Page unavailable</h1>");
         }
@@ -103,6 +131,27 @@ impl App {
         let note: Value = serde_json::from_str(answer.rsplit("\r\n\r\n").next().unwrap()).unwrap();
         let note = note["value"].as_str().unwrap_or("nothing yet");
         html(200, &format!("{before}{note}{after}"))
+    }
+
+    /// What stands in the file of this page, or one of the pages that every app of ours has.
+    fn shows(&self, path: &str, files: &BTreeMap<FilePath, Vec<u8>>) -> Option<String> {
+        let name = if path == "/" { "/home" } else { path };
+        let file = FilePath::new(format!("pages{name}.php")).unwrap();
+        let text = match files.get(&file) {
+            Some(text) => String::from_utf8(text.clone()).unwrap(),
+            None if path == "/messages" => MESSAGES.to_owned(),
+            None if path == ONCE && self.was_asked_for(ONCE) < 2 => TASKS.to_owned(),
+            None if path == ONCE => THROWS.to_owned(),
+            None => return None,
+        };
+        let [name, number] = SECRET;
+        Some(text.replace(MESSAGE, &format!("Dear {name}, call me on {number}")))
+    }
+
+    fn was_asked_for(&self, path: &str) -> usize {
+        let served = self.served.lock().unwrap();
+        let same = served.iter().filter(|one| one.asked.ends_with(path));
+        same.count()
     }
 
     /// The page with the form, and what became of it on top.

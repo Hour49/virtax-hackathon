@@ -77,11 +77,11 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 
 **The way: a second copy of the page, in which the known names are links of ours.**
 
-1. Our page has a second frame from the beginning, empty and hidden, with one more random address. `frame-src` names exactly this one, and never a star. The frame is as closed as the app's: no `allow-scripts`, and no `allow-forms`, too.
-2. "Show us the place" makes a code for this address that works once. Each pointing gets a new code. The router remembers for each view the last page that somebody **opened** in it, in memory only. It asks the version for it once more, as a page view that can't save. After a form, or if no page was opened, there is only the list.
+1. Our page on `app` has one more random address from the beginning, in `data-point`, and `frame-src` names exactly the app's addresses and then this one, never a star. Our script makes the second frame when somebody points, and takes it away afterwards. It is as closed as the app's: no `allow-scripts`, and no `allow-forms`, too.
+2. "Show us the place" makes a code for this address that works once. Each pointing gets a new code, and the one before ends. The router remembers for each view the last page that somebody **opened** in it, in memory only. It asks the version for it once more, as a page view that can't save. If the last thing in the view was the answer to a form, or no page was opened, there is nothing to ask for, and the panel has only the field.
 3. **Our code writes the copy anew** with a real HTML parser (`crates/pages`). Only elements and attributes from a list of ours come over, with the app's style files inside the page. Scripts, forms, frames, `meta`, `base` and every address of the app stay behind. **Each known name becomes a link of ours,** `/place/<number>`: a link or a button is exchanged for it, and in a heading or a label it stands around the text and takes its colour. So the look stays, but a button looks like a plain one of ours. No link lies over something: without a script nobody knows where a name stands.
 4. The copy begins at its top. Above it our page says "Click what you mean", with "Choose from a list" and "Stop".
-5. **A click on a name** loads `/place/<number>`. Our router answers it itself and remembers the number for this view. The answer is the copy once more, with a ring around the name and room above it (`scroll-margin`: without it, Chromium cuts the ring off). It is in memory until the pointing ends, 10 minutes at most (starting value), one for each view and with the size limit of a page, and the version isn't asked again. The frame says to our page that it has loaded something, and nothing else, and our script asks `GET /wish`. **The note opens in the panel,** at the side and not under the pointer: nobody knows where that was.
+5. **A click on a name** loads `/place/<number>`. Our router answers it itself and remembers the number for this view. Numbers count the places of the copy, from 0. The answer is the copy once more, with a ring around the name and room above it (`scroll-margin`: without it, Chromium cuts the ring off). It is in memory until the pointing ends, 10 minutes at most (starting value), one for each view and with the size limit of a page, and the version isn't asked again. The frame says to our page that it has loaded something, and nothing else, and our script asks `GET /wish`. **The note opens in the panel,** at the side and not under the pointer: nobody knows where that was.
 6. The person reads the line before they send it: `At "Deadline" on the page "Assignments"`. The server makes it from the number. The page's name is its first heading, if that is a known name. **"Send" is the form for a wish, with its ID.** The click before it has changed nothing.
 7. Every other address there is answered by our router too: "We don't know a name for this place."
 8. **Without a place, the words go to the AI to the letter as typed.** So stored answers stay valid. With one, the line stands in front of them and is part of the wish.
@@ -97,7 +97,16 @@ One `<section class="wish">` with an `<h2>`. The tests and the script know it by
 
 What comes out is always a word of our own list and never a piece of the page. If somebody's message begins with "Deadline: ", the line names the wrong place, and still nothing of the message is in it. Capital letters count, and the longest name that fits wins.
 
-**"Choose from a list" (part 2a)** offers the same names as buttons in the panel, from the same reading of the page. It needs no copy and no second frame.
+**"Choose from a list" (part 2a)** offers the same names as buttons in the panel, each once and in the order of the page, from the same reading of it. It needs no copy and no second frame. Without part 2b, "Show us the place" leads to it.
+
+### The piece in part 2
+
+- Our script asks with `/wish?view=<view>`: the first label of the address that the app's frame has in this tab. The server takes it only for a view of this session, and without it there is no "Show us the place". Every link and form in the answer has it already: `&point`, `&list`, and `&place=Deadline&page=Assignments` for a name of the list.
+- Three more states. `point`: "Click what you mean", with "Choose from a list" and "Stop". `list`: a link for each name. `note`: the line, the field, "Send" and "Another place".
+- `data-code` on `point`: the script opens `<data-point>/_enter?code=<data-code>` in the second frame. Whenever that frame has loaded something, it asks `/wish?view=<view>&pointed`: `point` without `data-code` before a click, and `note` after it. The frame stays as long as the state is `point`, or `note` after a click. After the 10 minutes the answer is `write`.
+- The form of `note` has the two names in `place` and `page`, not a number: after an update a number could mean another name. The server takes only names from its list, and refuses everything else as a wrong form of a wish: 409, with the text in the field.
+- The copy stands at `/` of that address. If the version doesn't answer our question, the panel has a `.problem` and the field.
+- What was typed goes along from one state to the next: the script puts it into the new field.
 
 **What an attacker would gain:** a click in the person's name, or a text of the page in the question to the AI.
 
@@ -108,7 +117,8 @@ What comes out is always a word of our own list and never a piece of the page. I
 | To hear of the pointing | After our one question, nothing at that address reaches the version | A request there that a machine gets |
 | To have a place chosen by itself | There is no script and no refresh, and a place alone changes nothing | A `/place/2` without a wish leaves all rows as they are |
 | To name something else, by its text or its style | Nothing. The person sees a wrong name before "Send" | |
-| To get a piece of its text to the AI | Only the number counts, and a number that isn't on the list is refused | A name and a message on the page, looked for in the question |
+| To get a piece of its text to the AI | A click sends only a number, and a wish only names from our list. Everything else is refused | A name and a message on the page, looked for in the question, and sent as a place |
+| To point at a page of somebody else | The view has to be one of this session | The view of another person, and of another session |
 
 **Tried before it is built** (`evidence/browser/point.js`, stand-ins in Chromium and Firefox): that such a copy keeps its look, that the click arrives, and that nothing of a hostile page comes along. If that fails, part 2 is the list alone.
 

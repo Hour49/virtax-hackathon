@@ -12,6 +12,8 @@ mod app;
 mod author;
 mod broken_page;
 mod browser;
+mod place;
+mod pointing;
 #[allow(dead_code)]
 #[path = "../shell/stage.rs"]
 mod shell;

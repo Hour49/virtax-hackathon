@@ -16,9 +16,9 @@ const TARGET = process.env.CARGO_TARGET_DIR ?? new URL("../../target", import.me
 // This only ends a run that hangs, and then as a failure.
 const GIVE_UP_AFTER = Number(process.env.PATIENCE ?? 240) * 1000;
 
-/** The program, and the address of `app` that it says. */
-async function starts() {
-  const child = spawn(`${TARGET}/debug/examples/golden-1-live`, ["rehearse", "127.0.0.1:0"], { stdio: ["pipe", "pipe", "ignore"] });
+/** The program, and the address of `app` that it says. `tasks`: its app has names that we know, so somebody can point at them. */
+async function starts(home) {
+  const child = spawn(`${TARGET}/debug/examples/golden-1-live`, ["rehearse", "127.0.0.1:0", ...home], { stdio: ["pipe", "pipe", "ignore"] });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const { value: app, done } = await lines.next();
   assert.ok(!done, "the program ended before it said its address");
@@ -44,6 +44,10 @@ const button = (tab) => tab.locator(".wish-button");
 const piece = (tab, state) => tab.locator(`section.wish[data-state="${state}"]`);
 const says = (tab, words) => button(tab).filter({ hasText: words }).waitFor();
 const inTheApp = (tab) => tab.frameLocator("iframe").first();
+/** The copy in which the names are links. It is the only frame that may send nothing. */
+const copy = (tab) => tab.frameLocator('iframe[sandbox="allow-same-origin"]');
+const LINE = 'At "Deadline" on the page "Assignments"';
+const SECRET = "0700 000 000";
 
 /** All of it is in the window, large enough for a finger, and nothing makes the page wider. */
 async function fits(tab, state) {
@@ -58,11 +62,12 @@ async function fits(tab, state) {
   assert.ok((await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${at}: the page is too wide`);
 }
 
-async function everySize(tab, state, name) {
+/** `picture`: what the pictures are called. */
+async function everySize(tab, picture, name, state = picture) {
   for (const size of [...PHONES, WIDE]) {
     await tab.setViewportSize(size);
     await fits(tab, state);
-    await tab.screenshot({ path: new URL(`scratch/widget-${state}-${size.width}-${name}.png`, import.meta.url).pathname });
+    await tab.screenshot({ path: new URL(`scratch/widget-${picture}-${size.width}-${name}.png`, import.meta.url).pathname });
   }
 }
 
@@ -192,12 +197,100 @@ const STORIES = {
   },
 };
 
+/** Part 2: "Show us the place". */
+const PLACES = {
+  async "a name from the list, with the keyboard, and nothing typed is lost"(browser, app, name) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-2");
+    await button(tab).click();
+    await piece(tab, "write").locator("textarea").fill(WISH);
+    await piece(tab, "write").getByText("Show us the place").focus();
+    await tab.keyboard.press("Enter");
+    // With part 2b the list is one step further.
+    await piece(tab, "point").or(piece(tab, "list")).first().waitFor();
+    if (await piece(tab, "point").count()) {
+      await piece(tab, "point").getByText("Choose from a list").focus();
+      await tab.keyboard.press("Enter");
+    }
+    await piece(tab, "list").waitFor();
+    await everySize(tab, "list", name);
+    const names = await piece(tab, "list").locator('a[href*="place="]').allTextContents();
+    assert.deepEqual(names.map((one) => one.trim()), ["Assignments", "Messages", "Deadline"]);
+    await piece(tab, "list").getByText("Deadline", { exact: true }).focus();
+    await tab.keyboard.press("Enter");
+    await piece(tab, "note").getByText(LINE).waitFor();
+    assert.ok(await piece(tab, "note").evaluate((one) => one.contains(document.activeElement)), "the focus is not in the note");
+    assert.equal(await piece(tab, "note").locator("textarea").inputValue(), WISH);
+    assert.equal(await copy(tab).owner().count(), 0, "a second frame that nobody needs");
+    await everySize(tab, "note", name);
+    await sendsTheNote(tab);
+    assert.deepEqual(wrong, []);
+    await context.close();
+  },
+
+  async "a click on a name in the app, and no script but ours"(browser, app, name) {
+    const { context, tab, wrong } = await signsIn(browser, app, "pupil-1");
+    const second = await tab.locator("[data-point]").getAttribute("data-point");
+    const there = [];
+    tab.on("request", (one) => one.url().startsWith(second) && there.push(new URL(one.url()).pathname));
+    await button(tab).click();
+    await piece(tab, "write").locator("textarea").fill(WISH);
+    await piece(tab, "write").getByText("Show us the place").click();
+    await piece(tab, "point").getByText("Click what you mean").waitFor();
+    const deadline = copy(tab).locator('a[href^="/place/"]', { hasText: "Deadline" });
+    await deadline.waitFor();
+    await everySize(tab, "point", name);
+    // What is no name does nothing.
+    const before = there.length;
+    await copy(tab).getByText(SECRET).click();
+    await copy(tab).getByText("Compare two leaves").click();
+    await tab.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.deepEqual([there.length, await piece(tab, "point").count()], [before, 1], "a text without a name was taken");
+    await deadline.click();
+    await piece(tab, "note").getByText(LINE).waitFor();
+    assert.equal(await piece(tab, "note").locator("textarea").inputValue(), WISH);
+    // The ring can be seen beside the note, on a wide screen.
+    const [ring, note] = [await copy(tab).locator("a.here").boundingBox(), await piece(tab, "note").boundingBox()];
+    assert.ok(ring.y >= 0 && ring.y + ring.height <= WIDE.height && ring.x + ring.width <= note.x, "the note covers the place");
+    await everySize(tab, "note-clicked", name, "note");
+
+    // "Another place", with another name, and then "Stop": the frame goes away and the words stay.
+    await piece(tab, "note").getByText("Another place").click();
+    await piece(tab, "point").waitFor();
+    await copy(tab).locator('a[href^="/place/"]', { hasText: "Messages" }).first().click();
+    await piece(tab, "note").getByText('At "Messages" on the page "Assignments"').waitFor();
+    await piece(tab, "note").getByText("Another place").click();
+    await piece(tab, "point").getByText("Stop", { exact: true }).click();
+    await piece(tab, "write").waitFor();
+    assert.equal(await piece(tab, "write").locator("textarea").inputValue(), WISH);
+    assert.equal(await copy(tab).owner().count(), 0, "the copy is still there");
+    await inTheApp(tab).locator("h1").waitFor();
+
+    await piece(tab, "write").getByText("Show us the place").click();
+    await copy(tab).locator('a[href^="/place/"]', { hasText: "Deadline" }).click();
+    await sendsTheNote(tab);
+    assert.equal(await copy(tab).owner().count(), 0, "the copy is still there after the wish was sent");
+    assert.deepEqual(wrong, []);
+    await context.close();
+  },
+};
+
+/** The line stands in front of their words, and nothing else of the page. */
+async function sendsTheNote(tab) {
+  await piece(tab, "note").getByText(LINE).waitFor();
+  await piece(tab, "note").getByRole("button", { name: "Send", exact: true }).click();
+  const sent = tab.locator('section.wish:is([data-state="line"],[data-state="working"])');
+  await sent.waitFor();
+  const text = await sent.textContent();
+  assert.ok(text.includes(LINE) && text.includes(WISH) && !text.includes(SECRET), text);
+}
+
 async function visit(name) {
   const browser = await BROWSERS[name]();
   const failed = [];
-  for (const [story, plays] of Object.entries(STORIES)) {
+  const all = [STORIES, PLACES].flatMap((some) => Object.entries(some));
+  for (const [story, plays] of all) {
     // A program of its own for each, so that no wish waits for one of another story.
-    const program = await starts();
+    const program = await starts(story in PLACES ? ["tasks"] : []);
     try {
       await plays(browser, program.app, name);
       console.log(`ok  ${name}: ${story}`);
@@ -207,7 +300,7 @@ async function visit(name) {
     }
     program.end();
   }
-  console.log(`${name} ${browser.version()}: ${Object.keys(STORIES).length - failed.length} of ${Object.keys(STORIES).length} stories passed`);
+  console.log(`${name} ${browser.version()}: ${all.length - failed.length} of ${all.length} stories passed`);
   await browser.close();
   return failed.length === 0;
 }

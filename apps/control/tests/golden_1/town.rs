@@ -81,6 +81,7 @@ pub struct Town {
     live: Arc<FakeLive>,
     pub ledger: Arc<FakeLedger>,
     platform: Arc<FakePlatform>,
+    pub clock: Arc<FakeClock>,
     public: Street,
     _shell: Shell,
 }
@@ -103,9 +104,20 @@ impl Town {
         host: &str,
         an_answer_takes: Duration,
     ) -> Self {
+        Self::showing(HOME, public_door, public, host, an_answer_takes).await
+    }
+
+    /// The same, with another start page of the normal app.
+    pub async fn showing(
+        home: &'static str,
+        public_door: Box<dyn Door>,
+        public: Street,
+        host: &str,
+        an_answer_takes: Duration,
+    ) -> Self {
         let story = Story {
             author: Author::new(an_answer_takes),
-            home: HOME,
+            home,
             releases: FakeReleases::default(),
         };
         Self::with(public_door, public, host, story).await
@@ -139,7 +151,7 @@ impl Town {
             dialer: platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
             releases: Arc::new(story.releases),
-            clock,
+            clock: clock.clone(),
             ids: Arc::new(FakeIds::default()),
             ai: Some(Ai {
                 model: author.clone(),
@@ -159,6 +171,7 @@ impl Town {
             live,
             ledger,
             platform,
+            clock,
             public,
             _shell: shell,
         }
@@ -180,6 +193,12 @@ impl Town {
     /// Whose machine showed the last page of the live app, and from which files.
     pub fn last_served(&self) -> Served {
         self.served.lock().unwrap().last().unwrap().clone()
+    }
+
+    /// What the machines of the live app were asked, the oldest first.
+    pub fn asked_for(&self) -> Vec<String> {
+        let served = self.served.lock().unwrap();
+        served.iter().map(|one| one.asked.clone()).collect()
     }
 
     pub async fn rows(&self) -> Rows {
