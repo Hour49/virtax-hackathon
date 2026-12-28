@@ -11,7 +11,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), OF: Record<'wish' |
 let state: 'wish' | 'update' = 'wish', i = 0, about: 'what' | 'why' | 'fails' = 'what', narrow = false
 const p = new Follow(1, draw, calm, 9)
 function draw(): void { svg.innerHTML = oneDiagram(state, p.value, { narrow, okay: OKAY_IS_IN }) }
-/** Where a phase is done, in the drawing. "Is it okay?" stands between two others, at 1.5. */
+/** Where a phase is done, in the drawing. "Checking your wish" stands between two others, at 1.5. */
 const place = (n: number): number => OKAY_IS_IN && state === 'wish' ? [1, 1.5, 2, 3, 4, 5][n]! : n + 1
 function tell(): void {
   const all = OF[state], part = all[i]!; say(title, `${i + 1}. ${part.name}`); say(text, part[about]); code.href = REPO + part.code

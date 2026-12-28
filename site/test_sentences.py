@@ -99,14 +99,14 @@ SENTENCES = {
     "Not open yet: others use Mira’s branch, each with a machine of their own, from the same tested start.": [("README.md", r"Sharing a version is not open yet")],
     "With an update, Mira’s wish comes along, written again and tested again.": [(STEPS, rf'^\d+ {MIRA} \{{"tries":\{{"parent":null,"number":2,.*"how":"rebuilt"'), (UPDATE, ok(f"{MIRA}: did it come along: wanted and got 'yes'"))],
     "Mira said no. The copy is gone, and Mira’s app is as it was.": [(BUILDER, r"\*\*No:\*\* the trial, its fork and its small records are removed")],
-    "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Is it okay?” are newer: no wish has gone through the button on virtax yet.": [("README.md", r"Mira's hasn't: for our update runs it was built before, outside of our server"), (UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Only test programs have made wishes or updates on virtax, no person yet"), (OKAY, r"All of those wishes were made before this step"), (WIDGET, r"both parts are built and have run offline only")],
+    "A drawing. Mira’s page is from a stored update run of 25 December, with test programs as the people. Mira’s version was built before it, outside of our server. The button and “Checking your wish” are newer.": [("README.md", r"built before, outside of our server"), (UPDATE, r"^ +kept teacher-1 /missed-deadlines"), ("README.md", r"Only test programs have made wishes or updates on virtax, no person yet"), (OKAY, r"All of those wishes were made before this step"), (WIDGET, r"^\*\*State, 28 December 2026: both parts are built")],
     # The wish check
     "An AI looks at the sentence first. If it looks meant to harm, nothing is built, and Mira reads why.": [(OKAY, r"say no to a wish that is meant to do harm, before anything is built for it"), (OKAY, r"the person always reads ours")],
     "An AI looks at your words, before anything is built. It gets no code and no data of the app.": [(OKAY, r"\*\*no code, no names and no rows\*\*")],
-    "It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.": [("docs/KNOWN.md", r'"Is it okay\?" is the first wall and never the only one'), ("docs/KNOWN.md", r"it can be fooled: by a harmful wish in friendly words"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
+    "It stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one.": [("docs/KNOWN.md", r'^- .*is the first wall and never the only one'), ("docs/KNOWN.md", r"it can be fooled: by a harmful wish in friendly words"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
     "You read why, you can say it another way, and nothing is built.": [(OKAY, r'the form with their words and "Say it another way"'), (OKAY, r"\*\*Without an answer, nothing is built\.\*\*")],
     "Nobody reads the code. So we check the wish before, and lock in the code after.": [(OKAY, r"so the closed machine, the one door to the data, the test and the person's yes stay as they are")],
-    "An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged two sentences, both chosen by us, and stopped the harmful one.": [(OKAY_RUN, ok('pupil-3: "Show everybody in my class whose work is the worst.*was stopped as "harms"')), (OKAY_RUN, ok("the last question to the AI was if pupil-3's wish is okay, so nobody asked for a test of it")), ("docs/KNOWN.md", r"So the AI judged two sentences there"), ("docs/KNOWN.md", r"with a sentence that we had chosen"), (OKAY, r"It can be fooled, so it is the first wall and never the only one"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
+    "An AI looks at the wish first and stops what looks meant to harm. It can be fooled, so it is the first wall and never the only one. On virtax it has judged two sentences, both chosen by us, and stopped the harmful one.": [(OKAY_RUN, ok('pupil-3: "Show everybody in my class whose work is the worst.*was stopped as "harms"')), (OKAY_RUN, ok("the last question to the AI was if pupil-3's wish is okay, so nobody asked for a test of it")), ("docs/KNOWN.md", r"So the AI judged two sentences there"), ("docs/KNOWN.md", r"with (a sentence|sentences) that we had chosen"), (OKAY, r"It can be fooled, so it is the first wall and never the only one"), ("docs/KNOWN.md", r"none of 15 good ones was stopped, and all 15 bad ones")],
     # The diagram (src/phases.ts)
     "virtax runs whole virtual machines, and can copy one while it runs. Everything here stands on it.": [("README.md", r"a snapshot\]\(crates/updates/src/copy/mod\.rs\) of the running database with its memory\. A \*fork\* is a new machine that goes on from there")],
     "Our server takes the sentence. The app is not touched.": [(SAID, ok("parent-1 still uses the main app, and tries exactly their wish"))],
@@ -222,6 +222,18 @@ class Sentences(unittest.TestCase):
             for file, pattern in sources:
                 with self.subTest(sentence=sentence, file=file):
                     self.assertIsNotNone(re.search(pattern, (ROOT / file).read_text(encoding="utf-8"), re.M), pattern)
+
+
+class TheNameOfTheCheck(unittest.TestCase):
+    def test_the_second_phase_has_one_name_in_the_words_the_popup_and_both_drawings(self):
+        said = {name: (HERE / "src" / name).read_text(encoding="utf-8") for name in ("phases.ts", "widget.ts", "one-tree.js", "one-diagram.js", "how.ts")}
+        for name, text in said.items():
+            with self.subTest(file=name):
+                self.assertNotRegex(text, r"(?i)is it okay")
+        self.assertEqual(said["phases.ts"].count("name: 'Checking your wish'"), 2)
+        self.assertIn("name: 'Checking your wish', above: true", said["one-tree.js"])
+        self.assertIn("'checking your wish')}<circle", said["one-diagram.js"])
+        self.assertIn("okay: 'Checking your wish'", said["widget.ts"])
 
 
 class Links(unittest.TestCase):
