@@ -364,6 +364,10 @@ State them plainly. The README and the video script are written from this file.
   record is still found" say less: what stands two months away is not looked at. If the owner doesn't name the page, the search never ends, and the
   answer is "we don't know". That happened in the second run of an update of the second app (28 December 2026, in containers): one
   person got the main app although their version worked. The school has no such page.
+- **An update needs memory for `control` itself, and nobody reserves it.** To compare the new app with itself, it keeps all pages of both worlds: at
+  most 334 MiB with 61 MiB in each world, and 655 MiB if a page can be our own silence (one run on a desktop, `evidence/team-app-update/memory.sh`).
+  In our live runs `control` runs beside the server and not on it. On one computer with the machines, that much has to stay free. An app whose
+  pages are over 64 MiB in one world, all its owner's journeys together, can't be updated: the update stops and the owner reads why.
 - **An old version that answers with an error on a page isn't unsafe for that alone.** The test sees it only if a text is missing because of it, if the
   router can't show the answer, or on a page without an end. Found by reading, not run.
 - **A version that is slow only while it is tested costs everybody time.** Each check of it ends after 120 seconds, and the comparison sends nothing more after 10
