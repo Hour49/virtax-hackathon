@@ -567,7 +567,7 @@ def page(attack_groups, kill_groups, fault_group=None):
     hostile = [group_html(group, [card_html(card, next(numbers)) for card in group.cards]) for group in attack_groups]
     if any(group.has_x10 for group in attack_groups):
         x10 = ("One person's page can be shown to the next one (X10 in our list of attacks) in a machine that several people "
-               "share. That is why sharing will need a review first. It is not open yet.")
+               "share. That is why whoever uses another person's change gets a machine of their own.")
         hostile.append(f'<p class="note" data-note="shared">{x10}</p>')
     if kill_groups:
         killed = ["<p>Our controller moves everybody to a new release at once. A test program with the same code moved everybody, "
