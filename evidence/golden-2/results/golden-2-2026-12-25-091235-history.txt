@@ -1,0 +1,7 @@
+parent-1: 151 looks, 16 of them of the new release
+pupil-1: 8 looks, 3 of them of the new release
+pupil-2: 8 looks, 3 of them of the new release
+pupil-4: 12 looks, 5 of them of the new release
+teacher-1: 7 looks, 2 of them of the new release
+teacher-2: 8 looks, 3 of them of the new release
+194 looks, 1931 times a finished save had to be there, 290 of them across the switch
