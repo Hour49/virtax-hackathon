@@ -33,7 +33,7 @@ use crate::app::AppSql;
 use crate::v2::{Asked, Contract as ClassAppContract};
 use pool::Pool;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 use worlds::Worlds;
@@ -147,7 +147,13 @@ impl Postgres {
 
 impl Names for Postgres {
     fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
-        read!(self.pool(world), read, |tx| rights::names(&tx))
+        let app = self.app.as_deref();
+        read!(self.pool(world), read, |tx| async {
+            match app {
+                Some(app) => crate::app::names(&tx, app).await,
+                None => rights::names(&tx).await,
+            }
+        })
     }
 }
 
@@ -179,20 +185,6 @@ impl AppStore for Postgres {
             let tx = self.pool(from.world())?.write().await?;
             let result = crate::app::save(&tx, app, from, step, write, now).await;
             tx.finish(result).await
-        })
-    }
-
-    fn roles<'a>(
-        &'a self,
-        world: &'a World,
-        person: &'a PersonId,
-    ) -> Answer<'a, Option<BTreeSet<String>>, StoreError> {
-        Box::pin(async move {
-            let app = self.app()?;
-            let tx = self.pool(world)?.read().await?;
-            let result = crate::app::roles_of(&tx, app, person).await;
-            tx.undo().await;
-            result
         })
     }
 }
@@ -287,7 +279,13 @@ impl LiveStore for Postgres {
         world: &'a World,
         person: &'a PersonId,
     ) -> Answer<'a, Option<Role>, StoreError> {
-        read!(self.pool(world), read, |tx| rights::look(&tx, person))
+        let app = self.app.as_deref();
+        read!(self.pool(world), read, |tx| async {
+            match app {
+                Some(app) => crate::app::role(&tx, app, person).await,
+                None => rights::look(&tx, person).await,
+            }
+        })
     }
 
     fn access<'a>(

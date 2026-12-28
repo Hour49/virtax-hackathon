@@ -63,6 +63,14 @@ impl AppRows {
         Some(self.roles().words(person.as_str()))
     }
 
+    pub fn names(&self) -> BTreeMap<PersonId, String> {
+        let names = self.rows(PEOPLE).iter().filter_map(|row| {
+            let id = PersonId::new(id(row)?.as_str()?).ok()?;
+            Some((id, row.get("name")?.as_str()?.to_owned()))
+        });
+        names.collect()
+    }
+
     pub fn me(&self, person: &PersonId, now: Time) -> Result<Value, Refusal> {
         let own = self.row(PEOPLE, &person.as_str().into());
         let own = own.ok_or(Refusal::AppRule)?;

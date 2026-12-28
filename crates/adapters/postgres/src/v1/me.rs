@@ -52,7 +52,7 @@ pub async fn me(
     let contacts = match role {
         Role::Pupil => teachers_of(who, &classes),
         Role::Teacher => taught_by(tx, who, &classes).await?,
-        Role::Parent => Vec::new(),
+        Role::Parent | Role::Of(_) => Vec::new(),
     };
     if role != Role::Teacher {
         for class in &mut classes {

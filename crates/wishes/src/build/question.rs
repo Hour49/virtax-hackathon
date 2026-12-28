@@ -142,6 +142,7 @@ fn who(role: Role) -> Part {
         Role::Teacher => "teacher",
         Role::Pupil => "pupil",
         Role::Parent => "parent",
+        Role::Of(words) => words.as_str(),
     };
     part("WHO ASKS", role)
 }

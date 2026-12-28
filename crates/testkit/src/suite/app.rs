@@ -7,13 +7,13 @@ use crate::club;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use yours_core::access::Refusal;
+use yours_core::access::{Refusal, Role};
 use yours_core::app::{AppRead, AppWrite};
 use yours_core::formats::class_app_v1::ExtraValue;
 use yours_core::formats::release::OperationName;
 use yours_core::ports::app_store::AppStore;
 use yours_core::ports::live::{
-    AccessChange, DataError, LiveStore, ReleaseState, Saved, StoreError,
+    AccessChange, DataError, LiveStore, Names, ReleaseState, Saved, StoreError,
 };
 use yours_core::serves::World;
 
@@ -31,6 +31,7 @@ pub struct Setup {
     pub app: Arc<dyn AppStore>,
     pub live: Arc<dyn LiveStore>,
     pub state: Arc<dyn ReleaseState>,
+    pub names: Arc<dyn Names>,
     pub test_world: World,
 }
 
@@ -175,9 +176,11 @@ async fn me_has_the_groups_with_the_roles(it: Setup) {
         .await
         .unwrap();
     assert_eq!(alone["groups"], json!([]));
-    let roles = it.app.roles(&World::Live, &person("cy")).await.unwrap();
+    let roles = it.live.role(&World::Live, &person("cy")).await.unwrap();
     let expected = ["fan", "player"].map(str::to_owned);
-    assert_eq!(roles, Some(expected.into()));
+    assert_eq!(roles, Some(Role::of(&expected.into())));
+    let names = it.names.names(&World::Live).await.unwrap();
+    assert_eq!((names.len(), names[&person("cy")].as_str()), (6, "Cy Mără"));
 }
 
 async fn everybody_sees_the_rows_of_their_groups_only(it: Setup) {
@@ -325,13 +328,24 @@ async fn a_row_of_another_group_cannot_be_changed(it: Setup) {
 }
 
 async fn a_new_row_gets_the_group_of_the_row_it_hangs_on(it: Setup) {
-    let report = |game: u64| change("reports.create", json!({ "game": game, "text": "Well." }));
+    let report = |game: u64| {
+        change(
+            "reports.create",
+            json!({ "game": game, "witness": null, "text": "Well." }),
+        )
+    };
     // They are a player in the south only.
     assert_eq!(it.saves("cy", &report(1)).await, Err(REFUSED));
     assert_eq!(it.saves("cy", &report(2)).await.unwrap()["club"], "south");
     assert_eq!(it.saves("bo", &report(2)).await, Err(REFUSED));
     assert_eq!(it.saves("bo", &report(99)).await, Err(REFUSED));
-    let named = json!({ "game": 1, "text": "Well.", "club": "north" });
+    // No rule is about the witness, and still it has to be somebody.
+    let witness = |who: &str| json!({ "game": 1, "witness": who, "text": "Well." });
+    let nobody = change("reports.create", witness("zed"));
+    assert_eq!(it.saves("bo", &nobody).await, Err(REFUSED));
+    let somebody = change("reports.create", witness("eli"));
+    assert_eq!(it.saves("bo", &somebody).await.unwrap()["witness"], "eli");
+    let named = json!({ "game": 1, "witness": null, "text": "Well.", "club": "north" });
     let named =
         club::contract().ask_write(name("reports.create"), named.as_object().unwrap().clone());
     assert!(named.is_err(), "the version chooses the club");
@@ -399,8 +413,8 @@ async fn a_role_that_is_taken_away_counts_at_once(it: Setup) {
         Err(REFUSED)
     );
     assert_eq!(it.ids("bo", "reports.list").await, [0; 0]);
-    let roles = it.app.roles(&World::Live, &person("bo")).await.unwrap();
-    assert_eq!(roles, Some(["fan".to_owned()].into()));
+    let roles = it.live.role(&World::Live, &person("bo")).await.unwrap();
+    assert_eq!(roles, Some(Role::of(&["fan".to_owned()].into())));
 }
 
 async fn the_same_save_counts_once(it: Setup) {
@@ -643,7 +657,12 @@ async fn a_person_makes_at_most_50_rows_a_day(it: Setup) {
 }
 
 async fn a_person_makes_at_most_72_kib_of_text_a_day(it: Setup) {
-    let report = |text: String| change("reports.create", json!({ "game": 1, "text": text }));
+    let report = |text: String| {
+        change(
+            "reports.create",
+            json!({ "game": 1, "witness": null, "text": text }),
+        )
+    };
     for letter in ["a", "b", "c", "d"] {
         it.saves("ada", &report(letter.repeat(16_384)))
             .await
@@ -684,7 +703,7 @@ async fn a_long_list_has_the_newest_rows_or_is_refused(it: Setup) {
         let bo = Visitor::new("bo").at(at(now.seconds() + number / 4 * DAY + number % 4));
         let text = change(
             "reports.create",
-            json!({ "game": 1, "text": "x".repeat(16_384) }),
+            json!({ "game": 1, "witness": null, "text": "x".repeat(16_384) }),
         );
         it.save(&bo, &text).await.unwrap();
     }
@@ -708,7 +727,7 @@ async fn somebody_we_do_not_know_gets_nothing(it: Setup) {
     assert_eq!(it.read(&stranger, &AppRead::Me).await, nobody);
     assert_eq!(it.read(&stranger, &list("games.list", &[])).await, nobody);
     assert_eq!(it.save(&stranger, &game("north", "Mine")).await, nobody);
-    let roles = it.app.roles(&World::Live, &person("zed")).await;
+    let roles = it.live.role(&World::Live, &person("zed")).await;
     assert_eq!(roles, Ok::<_, StoreError>(None));
 }
 
@@ -782,7 +801,7 @@ fn some_write(dice: &mut Dice, number: usize) -> AppWrite {
         ),
         4 => change(
             "reports.create",
-            json!({ "game": id, "text": "x".repeat(dice.below(3) * 6000) }),
+            json!({ "game": id, "witness": null, "text": "x".repeat(dice.below(3) * 6000) }),
         ),
         5 => change("diary.create", json!({ "text": format!("Day {number}") })),
         _ => role(1 + dice.below(6) as u64, dice.one(&ROLES), dice.one(&ROLES)),

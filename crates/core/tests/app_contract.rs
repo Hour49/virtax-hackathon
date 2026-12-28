@@ -1,5 +1,12 @@
 //! Which contracts of an app package are refused at the start (spec 10). Each case breaks one rule of a contract that is
 //! fine, and looks for the words of this rule: another rule that says no would hide that it is gone.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::wildcard_enum_match_arm
+)]
 
 use serde_json::{Value, json};
 use yours_core::app::{Contract, Data};
@@ -114,7 +121,7 @@ fn a_new_row_gets_the_group_of_the_right_that_was_checked() {
     let changes = [
         (
             "/writes/reports.create/input",
-            json!(["club", "game", "text"]),
+            json!(["club", "game", "text", "witness"]),
         ),
         ("/writes/reports.create/who/group", json!("input.club")),
         ("/writes/reports.create/set/club", Value::Null),
@@ -124,7 +131,7 @@ fn a_new_row_gets_the_group_of_the_right_that_was_checked() {
     let changes = [
         (
             "/writes/reports.create/input",
-            json!(["club", "game", "text"]),
+            json!(["club", "game", "text", "witness"]),
         ),
         ("/writes/reports.create/set/club", Value::Null),
     ];

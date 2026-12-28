@@ -78,6 +78,7 @@ impl File {
                 classes(&|class| class.teachers.contains(id)),
                 " and ",
             ),
+            Role::Of(_) => return None,
             Role::Parent => {
                 let parent = self.parents.iter().find(|one| one.person == *id)?;
                 let person = |id: &PersonId| self.people.iter().find(|one| one.id == *id);

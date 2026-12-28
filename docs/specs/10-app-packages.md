@@ -37,9 +37,9 @@ Whoever can write into this folder decides who sees what. It is as trusted as ou
 
 | Place | What becomes of it |
 |---|---|
-| `LiveStore::{read, save, read_v2, save_v2}` | Stay. Beside them `read_app` and `save_app`, which take a checked operation of the contract |
-| `Operation` in `crates/access`, and its recording for the comparison of an update (`watch.rs`) | One more kind, `App`. Every line of the decision is the same code |
-| `Role` (pupil, teacher, parent) in `crates/core`, the wish builder, the frame | Stays for the class app. A package has words of its own (decision 8) |
+| `LiveStore::{read, save, read_v2, save_v2}` | Stay. Beside it is a second port, `AppStore`, with `read_app` and `save_app`, on the same store |
+| `Operation` in `crates/access`, and its recording for the comparison of an update (`watch.rs`) | Two more kinds, `ReadApp` and `SaveApp`. Every line of the decision is the same code |
+| `Role` (pupil, teacher, parent) in `crates/core`, the wish builder, the frame | Gets one more kind, `Role::Of`, with the words of a package (decision 8) |
 | `apps/control/src/shell/data_request.rs`, the addresses | With a package, `/v1/<operation>` and the two of ours |
 | `ContractName` (`class-app-v…`) and the contract in `release.json` | Any app's name |
 | `wiring/releases.rs`, our two contracts built in | With a package, the one of the package |

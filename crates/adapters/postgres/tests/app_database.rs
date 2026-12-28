@@ -88,6 +88,7 @@ impl Case {
             app: self.store.clone(),
             live: self.store.clone(),
             state: self.store.clone(),
+            names: self.store.clone(),
             test_world: self.test_world.clone(),
         }
     }
