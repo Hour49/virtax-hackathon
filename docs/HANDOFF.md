@@ -11,7 +11,7 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 | What | Result | Always say with it |
 |---|---|---|
 | Golden path 1, a wish, school app | virtax, real AI: 5 of 5 runs passed, the last one with 75 of 75 checks | Two sentences, chosen by us. One run also stopped one harmful wish, chosen by us too: that is no rate |
-| The film's run, a wish and then an update | virtax, 28 December: passed once, with Mira's own sentence from the panel | Counted apart from the 5 and from the 19 below. We knew the update |
+| The film's runs, a wish and then an update | virtax, 28 December: two runs, both passed, with Mira's own sentence from the panel | Counted apart from the 5 and from the 19 below. We knew the update |
 | The second app, Tidewater | virtax: 1 of 2 runs passed. Its update passed in containers only, after five runs that didn't | The first run failed by our own mistake. The app is ours too |
 | Golden path 2, an update | virtax, real AI: 19 stored runs. 7 did not pass, then 6 passed and 3 failed, and the newest passed (48 of 48 checks, 4 of 4 wishes). 2 more had planted mistakes, and one of those passed (51 of 51) | The six and the newest are never added up, and never without the failed ones. We knew how each of the four wishes would end. They were built before, outside of our server |
 | Golden path 3, a hostile version | virtax: 51 of 51 checks in each of three runs, on 24 and 28 December | One of the six attacks never worked, not even without our defences |
@@ -21,7 +21,7 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 | Ten wishes, our own builder | Containers: 9 of 10 came out | Only 2 or 3 of the ten were right in every line |
 | Planted faults | Containers: 19 of 20 noticed (17 before a rule that we wrote afterwards) | 7 of 20 harmless changes stopped by mistake, a person is asked about 12 more, and only 18 of 20 faulty versions are stopped |
 | Four people's machines sleep and wake | virtax, one run: each came back to their wish and the last save | It saved little memory (365 MiB, asleep 322, 402 when all were back) and took storage |
-| **A shared branch (spec 13)** | **OPEN until its run on 29 December.** Offline only so far | Until that run is green and stored, every text says "offline only" |
+| A shared branch (spec 13), school app | virtax, 28 December: one run, passed, 82 checks (62 of the script, 20 in Chromium). One person joined, in a machine of their own | Once, one wish, one who joined. Test programs, the owner's yes too: nobody judged the code. Two of the AI's answers were kept ones. "At most five", an update of a shared branch and a harmful change that is shared: tested offline only. Never "shared machine" |
 
 ## Rules that still bind
 
@@ -38,7 +38,6 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 
 | When | What |
 |---|---|
-| 29 December, after the film take | The one run of the shared branch, at 50d5b60a, when the orchestrator says so. 30 December, 08:00 to 11:15, is only the reserve. Its result goes into the table above |
 | 31 December, noon | The final film. It needs the owner's yes. Then the page for it (#505) and the README's still with the link (#503, in place of "Missing: the video") |
 | 31 December, 20:00 | Freeze. After it only fixes |
 | 2 January, morning | The repository becomes public (#261, which takes this file out and is not merged before that day). "Public on 2 January" leaves the website, GitHub's description changes, and the first hand-in follows at once |
@@ -50,5 +49,5 @@ Replace this file, don't append to it. At most 60 lines. **State: 28 December 20
 ## Owners of shared files
 
 - **Orchestrator:** `next` and `main`, the batches, what goes online, CI, `Cargo.toml` and `Cargo.lock`, this file.
-- **vx-core:** `evidence/check-readme` and its tests, `evidence/kill-switch`, the second app and its package. **vx-data:** README, KNOWN.md, the data contract, the shared branch run. **vx-widget:** sharing a version (spec 13), `then-shared.sh` and `shared.js`. **vx-share:** the panel, specs 11 and 12.
+- **vx-core:** `evidence/check-readme` and its tests, `evidence/kill-switch`, the second app and its package. **vx-data:** README, KNOWN.md, the data contract, `evidence/shared-branch`. **vx-widget:** sharing a version (spec 13), `then-shared.sh` and `shared.js`. **vx-share:** the panel, specs 11 and 12.
 - **vx-look:** `site/`, `evidence/site`, `end-it` and `break-it`. **vx-story:** the film and `docs/pictures`. **vx-read** reads each PR and owns no file.
